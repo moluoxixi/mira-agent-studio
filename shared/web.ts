@@ -90,7 +90,9 @@ export type WorkItem = {
   reason?: string
   operationName?: string
   approvedBy?: string
-  via?: 'a2a' | 'web'
+  via?: 'a2a' | 'web' | 'staff'
+  assignment?: import('./staff.ts').Assignment
+  requestedBy?: string
   messageId?: string
   caller?: string
 }
@@ -115,6 +117,7 @@ export type WorkSummary = Pick<
   | 'needsApproval'
   | 'requiredApproval'
   | 'via'
+  | 'requestedBy'
 > & { title: string }
 export type Conversation = {
   id: string

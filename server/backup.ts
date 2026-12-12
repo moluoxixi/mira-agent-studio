@@ -103,6 +103,12 @@ export function pauseRestored(db: DatabaseSync) {
   if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='skillReceipts'").get())
     db.exec('DELETE FROM skillReceipts')
   // Previous approvals and schedules must not trigger external side effects.
+  if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='staffPlans'").get()) {
+    db.exec(`
+      UPDATE staffPlans SET due=NULL,body=json_set(body,'$.active',json('false'),'$.error','备份恢复，待重新启用','$.rev',json_extract(body,'$.rev')+1) WHERE due IS NOT NULL;
+      UPDATE staffCases SET body=json_set(body,'$.status','failed','$.jobStatus','paused','$.rev',json_extract(body,'$.rev')+1) WHERE json_extract(body,'$.status')='working';
+    `)
+  }
   if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='jobs'").get()) {
     db.exec(
       "UPDATE jobs SET status='paused',body=json_set(json_remove(body,'$.approvedBy'),'$.status','paused','$.error','备份已恢复，请核对后重新运行') WHERE status IN ('approval','scheduled','queued','running'); UPDATE conversations SET body=json_set(body,'$.status','paused') WHERE json_extract(body,'$.status') IN ('approval','scheduled','queued','running');",

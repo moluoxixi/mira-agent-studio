@@ -149,3 +149,141 @@ test(
     await next.stop()
   },
 )
+
+test(
+  '数字员工通过 Web、PostgreSQL 与 BullMQ 办理事项，重启保留岗位记忆、计划与加密结果',
+  { timeout: 300000 },
+  async (t) => {
+    const lab = new Lab(t)
+    const { pg } = await central(lab)
+    const sql = new Client({
+      host: '127.0.0.1',
+      port: pg.port(5432),
+      user: 'mira',
+      database: 'mira',
+      password: pg.password,
+    })
+    await sql.connect()
+    sql.on('error', () => {})
+    lab.after(() => sql.end())
+    const first = await launch(lab, { db: await openStorage(lab.root) })
+    const { team, admin } = first
+    const api = first.api(team)
+    const actor = await api.state()
+    const agent = await api.act({
+      op: 'agent.save',
+      config: {
+        ...emptyConfig('local'),
+        name: '值班核对',
+        prompt: '按岗位记忆返回交接批次号，只输出四位数字。',
+      },
+    })
+    await api.act({ op: 'agent.publish', id: agent, rev: 1, note: '交接试岗', audience: 'team' })
+    const profile = {
+      op: 'profile',
+      name: '小勤',
+      department: '运营',
+      title: '值班',
+      duties: '按岗位记录核对交接事实。',
+      manager: actor.me.id,
+      agents: [agent],
+    }
+    await api.call('staff', { ...profile, stamp: actor.staffStamp }, 409)
+    const { id: staff } = await api.call('staff', { ...profile, stamp: (await api.state()).staffStamp })
+    await api.call('staff', { op: 'status', staff, rev: 1, status: 'active' })
+    const marker = '交接标记-' + secret().slice(0, 10)
+    await api.call('staff', {
+      op: 'remember',
+      staff,
+      lane: 'post',
+      text: '本周交接批次号为 4628。' + marker,
+      pinned: true,
+    })
+    const time = new Date(Date.now() + 14 * 3600000).toISOString().slice(11, 16)
+    const { id: plan } = await api.call('staff', {
+      op: 'plan',
+      staff,
+      title: '日检',
+      agent,
+      text: '核对班次',
+      repeat: 'daily',
+      time,
+      hours: 8,
+    })
+    const request = {
+      op: 'create',
+      staff,
+      lane: 'post',
+      title: '核对本周批次',
+      text: '本周交接批次号是多少？只回答数字。',
+      agent,
+      nonce: secret(),
+      deadline: Date.now() + 600000,
+    }
+    const [{ id }, repeat] = await Promise.all([api.call('staff', request), api.call('staff', request)])
+    assert.equal(id, repeat.id)
+    const read = { op: 'detail', staff, id }
+    const c = await until(
+      '数字员工隔离运行',
+      async () => {
+        const value = await api.call('staff', read)
+        return value.status !== 'working' ? value : undefined
+      },
+      155000,
+      250,
+    )
+    assert.equal(c.status, 'review', c.outputs[0]?.error)
+    assert.match(c.outputs[0].answer, /4628/)
+    assert.equal(first.dispatcher!.info().delivered, 1)
+    const [run] = first.db.runs(team)
+    assert.equal(run.staffCase, id)
+    assert.equal(run.user, staff)
+    assert.ok(
+      run.isolation?.harnessCompleted && run.isolation.policyChecked && run.isolation.state === 'released',
+    )
+    await api.call('staff', {
+      op: 'wait',
+      staff,
+      id,
+      rev: c.rev,
+      remindAt: Date.now() + 3600000,
+      note: '待回执',
+    })
+    const pending = { ...request, nonce: secret(), title: '次日跟进', approval: true, reason: '待人工审核' }
+    const nextCase = await api.call('staff', pending)
+    const outsider = first.db.onboard()
+    await first.api(team, outsider).call('staff', read, 403)
+    const rows = (
+      await sql.query(
+        "SELECT relation,payload FROM mira_records WHERE relation IN ('staffCases','staffMemories','staffPlans')",
+      )
+    ).rows
+    assert.equal(rows.length, 4)
+    for (const r of rows)
+      for (const term of [marker, '日检', '批次号', '待回执']) assert.ok(!r.payload.includes(term))
+    await first.stop()
+    const second = await launch(lab, { db: await openStorage(lab.root), admin })
+    const again = second.api(team)
+    const board = await again.call('staff', { op: 'board', staff })
+    assert.equal(board.cases.length, 2)
+    assert.equal(board.plans[0].id, plan)
+    assert.equal(board.plans[0].active, true)
+    assert.ok(board.memories[0].text.includes(marker))
+    const detail = await again.call('staff', read)
+    assert.equal(detail.status, 'waiting')
+    assert.equal(detail.outputs[0].answer, c.outputs[0].answer)
+    assert.equal(detail.events.at(-1).note, '待回执')
+    assert.deepEqual(await again.call('staff', pending), nextCase)
+    const waiting = await again.call('staff', { ...read, id: nextCase.id })
+    assert.equal(waiting.jobStatus, 'approval')
+    await again.call('jobs', { op: 'approve', id: waiting.job }, 403)
+    await again.call('staff', { op: 'status', staff, status: 'paused', rev: 2 })
+    const handover = await again.call('staff', { op: 'board', staff })
+    assert.ok(handover.cases.every((c: { status: string }) => c.status === 'human'))
+    assert.equal(handover.plans[0].active, false)
+    assert.equal(second.db.runs(team).length, 1)
+    assert.equal(second.dispatcher!.info().delivered, 0)
+    assert.ok(!existsSync(join(lab.root, 'mira.sqlite')))
+    await second.stop()
+  },
+)

@@ -133,6 +133,7 @@ test(
       MIRA_BROKER_KEY: 'broker-fixture',
       MIRA_BROKER_ROUTES: JSON.stringify({ stock: base + '/mcp' }),
       MIRA_BROKER_ALLOW_LOCAL: '1',
+      MIRA_BROKER_ALLOW_EMPLOYEES: '0',
       MIRA_OPERATORS: '',
     })) {
       const old = process.env[key]
@@ -273,6 +274,90 @@ test(
     assert.equal(records.total, 2)
     assert.ok(records.items.every((r: { trace: string }) => r.trace === job.runId))
     assert.doesNotMatch(JSON.stringify(records), /C58|附件只对主助手|按核查制度/)
+    await t.test('数字员工的岗位凭据与个人委托分开换取，审批人和协作助手拿不到私有记忆', async () => {
+      const { id: staff } = await call('staff', {
+        op: 'profile',
+        stamp: (await state()).staffStamp,
+        name: '小查',
+        code: 'K-58',
+        department: '仓库',
+        title: '查库存',
+        duties: '复核库存',
+        manager: reader.user,
+        agents: [id],
+        tools: [{ service: tool.id, cap: tool.caps[0], field: 'code', values: ['C58'] }],
+      })
+      await call('staff', { op: 'status', staff, status: 'active', rev: 1 })
+      await call('staff', { op: 'remember', staff, lane: 'post', text: '岗位专用备注' }, reader)
+      await call('staff', { op: 'remember', staff, lane: 'personal', text: '个人专用备注' }, reader)
+      async function order(lane: string, nonce: string) {
+        calls.length = 0
+        const { id: caseId } = await call(
+          'staff',
+          {
+            ...item,
+            op: 'create',
+            staff,
+            lane,
+            nonce,
+            title: '库存核对',
+            deadline: Date.now() + 120000,
+            confirmed: true,
+          },
+          reader,
+        )
+        const read = () => call('staff', { op: 'detail', staff, id: caseId }, reader)
+        const { job } = await read()
+        await call('jobs', { op: 'approve', id: job })
+        for (let n = 0; n < 120; n++) {
+          const detail = await read()
+          if (detail.status !== 'working') return detail
+          await delay(40)
+        }
+        throw Error('员工执行超时')
+      }
+      const blocked = await order('post', 'blocked')
+      assert.equal(blocked.status, 'failed')
+      assert.ok(!calls.some((c) => c.path === '/exchange' || c.method === 'tools/call'))
+      process.env.MIRA_BROKER_ALLOW_EMPLOYEES = '1'
+      const work = await order('post', 'post')
+      assert.equal(work.status, 'review', work.outputs[0]?.error)
+      const grant = calls.find((c) => c.path === '/exchange')!
+      assert.equal(grant.body.actor, staff)
+      assert.deepEqual(grant.body.employee, { code: 'K-58', caseId: work.id })
+      assert.equal(grant.body.subject, undefined)
+      assert.equal(grant.body.trace, work.outputs[0].runId)
+      assert.equal(calls.filter((c) => c.method === 'tools/call').length, 1)
+      const main = calls.find((c) => c.path === '/v1/responses')!.body.instructions
+      assert.match(main, /岗位专用备注/)
+      assert.doesNotMatch(main, /个人专用备注/)
+      assert.doesNotMatch(
+        JSON.stringify(calls.find((c) => c.method === 'SendMessage')!.body),
+        /专用备注|附件只对主助手/,
+      )
+      const privateWork = await order('personal', 'personal')
+      assert.equal(privateWork.status, 'review', privateWork.outputs[0]?.error)
+      const personal = calls.find((c) => c.path === '/exchange')!
+      assert.equal(personal.body.actor, reader.user)
+      assert.equal(personal.body.employee, undefined)
+      const own = calls.find((c) => c.path === '/v1/responses')!.body.instructions
+      assert.match(own, /个人专用备注/)
+      assert.doesNotMatch(own, /岗位专用备注/)
+      await call('staff', { op: 'detail', staff, id: privateWork.id }, admin, 403)
+      assert.doesNotMatch(JSON.stringify(await state()), /专用备注|附件只对主助手/)
+      await call('staff', {
+        op: 'profile',
+        stamp: (await state()).staffStamp,
+        id: staff,
+        rev: 2,
+        name: '小查',
+        department: '仓库',
+        title: '查库存',
+        duties: '复核库存',
+        manager: admin.user,
+        agents: [],
+      })
+    })
     await act({ op: 'member.remove', id: reader.user })
     await call('jobs', { op: 'list', session: task.session }, reader, 403)
   },

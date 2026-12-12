@@ -12,7 +12,7 @@ export const publish = computed(() => canPublish(state.value.role))
 export const current = ref(location.hash.slice(1) || 'agents')
 export const page = computed(() => current.value.split('/')[0])
 export const routeTeam = computed(() =>
-  ['edit', 'use', 'chat'].includes(page.value) ? current.value.split('/')[2] : '',
+  ['edit', 'use', 'chat', 'staff', 'runs'].includes(page.value) ? current.value.split('/')[2] : '',
 )
 export const active = computed(() => team.value.agents.find((a) => a.id === current.value.split('/')[1]))
 export const ui = reactive({

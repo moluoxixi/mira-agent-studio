@@ -144,9 +144,16 @@ function expire() {
             <div class="grow">
               <strong>{{ m.name }}</strong>
               <span class="hint">{{ m.id === state.me.id ? '（我）' : '' }}</span>
-              <div class="hint">ID · {{ m.id.slice(-5) }}</div>
+              <div class="hint">{{ m.digital ? '数字员工' : '真人成员' }} · {{ m.id.slice(-5) }}</div>
             </div>
-            <template v-if="admin && m.role !== 'owner'">
+            <Btn
+              v-if="m.digital"
+              class="text-btn"
+              :why="m.staffVisible ? '' : '请管理员指定你为主管或授予个人委托权限后上岗'"
+              @click="go('staff/' + m.id + '/' + team.id)"
+              >查看岗位</Btn
+            >
+            <template v-else-if="admin && m.role !== 'owner'">
               <select :aria-label="m.name + '的角色'" :value="m.role" @change="change($event, m)">
                 <option v-for="r in ['member', 'editor', 'publisher'] as const" :value="r">
                   {{ roles[r] }}

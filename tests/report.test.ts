@@ -120,3 +120,21 @@ test('验收核对入口和所有页面资源，保留旧标签页仍使用的�
   rmSync(file)
   assert.ok(!matchesBuild(uiFiles, buildManifest(dir)))
 })
+
+test('数字员工验收证据必须来自两个不同的已回收 DSH 工作区', () => {
+  const report = sample()
+  const workers = ['work-a', 'work-b'].map((workspace) => ({
+    workspace,
+    release: 'released',
+    tokens: 20,
+    dsh: true,
+    policy: true,
+  }))
+  report.stages[0].evidence.push({ test: 'employee', matched: '4628', closed: true, workers })
+  assert.match(renderReport(report), /数字员工与协作 Agent/)
+  workers[0].dsh = false
+  assert.throws(() => renderReport(report), /验收证据/)
+  workers[0].dsh = true
+  workers[1].workspace = workers[0].workspace
+  assert.throws(() => renderReport(report), /验收证据/)
+})

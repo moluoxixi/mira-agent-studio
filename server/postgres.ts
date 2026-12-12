@@ -20,6 +20,9 @@ export const tables = [
   'audit',
   'jobs',
   'conversations',
+  'staffCases',
+  'staffMemories',
+  'staffPlans',
   'catalog',
   'skillReceipts',
 ] as const

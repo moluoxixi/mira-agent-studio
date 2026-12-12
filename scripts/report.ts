@@ -8,6 +8,12 @@ type WorkerLimit = {
   cpus: number
 }
 export type Evidence =
+  | {
+      test: 'employee'
+      matched: string
+      closed: boolean
+      workers: (Workspace & { dsh: boolean; policy: boolean })[]
+    }
   | { test: 'two-teams'; matchedReferences: string[]; workers: Workspace[] }
   | {
       test: 'concurrent-opensandbox' | 'concurrent-docker'
@@ -118,6 +124,11 @@ export function validateReport(report: Report) {
     ...(scope === 'all' || scope === 'stack' ? ['langfuse'] : []),
     ...(scope === 'isolated' ? [] : ['combined']),
   ]
+  if (
+    (scope === 'isolated' || scope === 'all') &&
+    stages.some((s) => s.cases.some((c) => c.includes('数字员工在独立工作区')))
+  )
+    required.push('employee')
   const records = stages.flatMap((s) => s.evidence)
   const workspaces = (rows: Workspace[], count: number) =>
     rows.length === count &&
@@ -144,6 +155,13 @@ export function validateReport(report: Report) {
           row.workersStillActive === 0 &&
           row.stockCallsAfterRestart === 1 &&
           row.restoredAttachments === 1
+        break
+      case 'employee':
+        ok =
+          workspaces(row.workers, 2) &&
+          row.workers.every((w) => w.dsh === true && w.policy === true) &&
+          row.closed === true &&
+          row.matched === '4628'
         break
       case 'two-teams':
         ok = workspaces(row.workers, 2) && row.matchedReferences.join(',') === '3194,8752'
@@ -177,6 +195,8 @@ export function validateReport(report: Report) {
 
 function proof(row: Evidence) {
   switch (row.test) {
+    case 'employee':
+      return `<article><h3>数字员工与协作 Agent</h3><p>主 Agent 从岗位记忆中核对出测试批次 <b>${esc(row.matched)}</b>。主 Agent 和协作 Agent 使用独立工作区，均通过策略检查、完成 DSH 并已回收。事项通过人工核验流程结案。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> 已回收`).join('　')}</p></article>`
     case 'two-teams':
       return `<article><h3>两个团队同时提问</h3><p>两边使用同名资料，回答分别命中自己的编号 <b>${row.matchedReferences.map(esc).join('、')}</b>。跨团队访问和读取他人会话均被拦截。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> ${w.release === 'released' ? '已回收' : '待核对'}`).join('　')}</p></article>`
     case 'combined': {

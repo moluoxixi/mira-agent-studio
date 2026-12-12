@@ -2,13 +2,13 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Search, RefreshCw, ThumbsUp, ThumbsDown, ChevronDown } from '@lucide/vue'
 import { csv } from '../web'
-import { page, team, edit, go, dateTime, attempt, toast, api, intoClipboard } from '../studio'
+import { page, team, edit, go, current, dateTime, attempt, toast, api, intoClipboard } from '../studio'
 import type { Run, Audit } from '../../shared/types'
 import Empty from '../components/Empty.vue'
 const runs = page.value === 'runs',
-  query = ref(''),
+  query = ref(runs ? current.value.split('/')[1] || '' : ''),
   status = ref('全部'),
-  expanded = ref('')
+  expanded = ref(query.value)
 const isolation = {
   creating: '创建中',
   active: '运行中',
@@ -43,6 +43,8 @@ function writeRows(entries: (Run | Audit)[]) {
         '链路',
         '父任务',
         '任务 ID',
+        '员工事项编号',
+        '交办人 ID',
         'Agent',
         '运行人',
         '模型',
@@ -68,6 +70,8 @@ function writeRows(entries: (Run | Audit)[]) {
         r.trace,
         r.parent,
         r.job,
+        r.staffCase,
+        r.commissionedBy,
         r.agent,
         r.by,
         r.model,
@@ -201,7 +205,7 @@ onBeforeUnmount(() => {
       ><Search /><input
         v-model="query"
         maxlength="120"
-        :placeholder="runs ? '搜索名称或运行编号' : '搜索变更记录'"
+        :placeholder="runs ? '搜索名称、运行或事项编号' : '搜索变更记录'"
     /></label>
   </div>
   <div class="records" v-if="runs ? logs.length : changes.length">
@@ -283,6 +287,12 @@ onBeforeUnmount(() => {
                 </div>
                 <div v-if="r.parent"><span>上级运行</span>{{ r.parent }}</div>
                 <div v-if="r.job"><span>任务编号</span>{{ r.job }}</div>
+                <div v-if="r.staffCase"><span>员工事项</span>{{ r.staffCase }}</div>
+                <div v-if="r.commissionedBy">
+                  <span>交办人</span
+                  >{{ team.members.find((m) => m.id === r.commissionedBy)?.name || '已离开团队' }} ·
+                  {{ r.commissionedBy }}
+                </div>
                 <div v-if="r.inputTokens !== undefined">
                   <span>Token</span>输入 {{ r.inputTokens }} · 输出 {{ r.outputTokens }} · ¥{{ r.cost || 0
                   }}{{ r.estimated ? '（估算）' : '' }}

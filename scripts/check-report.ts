@@ -4,7 +4,7 @@ import { buildManifest, hash, matchesBuild, sourceDigest } from './fingerprint.t
 import { check, AppError } from '../server/core.ts'
 
 try {
-  const file = process.argv[2] || 'docs/验收结果.json'
+  const file = process.argv[2] || 'docs/数字员工验收结果.json'
   check(/\.json$/i.test(file) && existsSync(file), '请指定验收报告的 JSON 文件')
   const report: Report = JSON.parse(readFileSync(file, 'utf8'))
   const page = file.replace(/\.json$/i, '.html')

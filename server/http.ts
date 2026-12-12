@@ -24,7 +24,7 @@ import type { Store } from './store.ts'
 import type { Generate } from './models.ts'
 import { discover } from './mcp.ts'
 
-const releaseReport = new URL('../docs/验收结果.html', import.meta.url)
+const releaseReport = new URL('../docs/数字员工验收结果.html', import.meta.url)
 const root = process.env.MIRA_DIST
   ? resolve(process.env.MIRA_DIST)
   : fileURLToPath(new URL('../dist/', import.meta.url))
@@ -318,6 +318,7 @@ export function application(
         }
         return reply(result)
       }
+      if (url.pathname === '/api/staff') return reply(jobs.staff.handle(user, input, login))
       if (url.pathname === '/api/jobs') {
         if (input.op === 'list') return reply(jobs.list(user, input))
         if (input.op === 'send') return reply(jobs.start(user, input, undefined, login))

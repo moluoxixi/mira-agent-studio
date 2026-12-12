@@ -12,6 +12,7 @@ export type Identity = {
   team: string
   subject?: string
   issuer?: string
+  employee?: { code: string; caseId: string }
   trace?: string
   exchange?: Exchange
 }
@@ -130,12 +131,18 @@ export async function authorization(
     allow(actor && (!ep.team || ep.team === actor.team) && (!ep.key || viaGateway), '该业务系统尚未授权')
     const resource = route(ep.target, ep.url, viaGateway)
     if (keycloakRoutes().has(ep.target)) {
+      allow(!actor.employee, '此服务需要真人企业登录，请改用已授权的个人委托')
       allow(actor.subject && actor.exchange, '本次企业登录已过期，请重新登录并提交任务')
       const bearer = await actor.exchange(ep.target, signal)
       signal.throwIfAborted()
       return bearerHeaders(bearer)
     }
-    allow(actor.subject || process.env.MIRA_BROKER_ALLOW_LOCAL === '1', '访问该系统需要企业单点登录')
+    if (actor.employee)
+      allow(
+        process.env.MIRA_BROKER_ALLOW_EMPLOYEES === '1',
+        '此业务系统未启用数字员工身份，请联系管理员配置岗位授权或使用个人委托',
+      )
+    else allow(actor.subject || process.env.MIRA_BROKER_ALLOW_LOCAL === '1', '访问该系统需要企业单点登录')
     const url = safeUrl(process.env.MIRA_BROKER_URL!)
     const res = await fetch(url, {
       method: 'POST',
@@ -144,6 +151,7 @@ export async function authorization(
       headers: { Authorization: 'Bearer ' + process.env.MIRA_BROKER_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         actor: actor.user,
+        employee: actor.employee,
         issuer: actor.issuer,
         subject: actor.subject,
         team: actor.team,

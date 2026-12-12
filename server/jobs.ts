@@ -1,4 +1,6 @@
 import { permitted } from './access.ts'
+import { Staff } from './staff.ts'
+import type { Assignment } from '../shared/staff.ts'
 import {
   canPublish,
   type Action,
@@ -46,6 +48,7 @@ const meta = (j: WorkItem, title: string): WorkSummary => ({
   needsApproval: j.needsApproval,
   requiredApproval: j.requiredApproval,
   via: j.via,
+  requestedBy: j.assignment?.by,
   title,
 })
 function cleanFiles(files: unknown) {
@@ -73,6 +76,7 @@ function request(j: WorkItem): ChatRequest {
 export class Jobs {
   store: Store
   runtime: Runtime
+  staff: Staff
   private active = new Map<string, AbortController>()
   // Only a one-way reference to the submitting login lives in memory. No
   // tokens are stored in a job. A retry after a restart binds a new login.
@@ -96,6 +100,16 @@ export class Jobs {
     this.dispatcher = dispatcher
     this.runtime = runtime
     this.store = runtime.store
+    this.staff = new Staff(runtime, {
+      enqueue: (user, x, assignment, login) =>
+        this.record(this.enqueue(user, x, undefined, login, undefined, assignment).id),
+      cancel: (j) => {
+        this.active.get(j.id)?.abort()
+        j.status = 'cancelled'
+        j.error = j.operation ? '已停止，请核对外部操作状态' : '已停止'
+        this.save(j, j.error)
+      },
+    })
   }
   startWorker() {
     if (this.clock) return
@@ -172,6 +186,7 @@ export class Jobs {
   }
   private savedScope(j: WorkItem) {
     this.checkPeer(j)
+    if (j.assignment) this.staff.context(j)
     const s = this.session(j.session)
     const r = this.runtime.resolve(j.owner, request(j))
     allow(s.value.access === stamp(r.me) && s.scope === r.scope, '权限、版本或资料已变更，请新建对话')
@@ -278,7 +293,10 @@ export class Jobs {
     }
     return { conversations, jobs, approvals, items }
   }
-  private save(item: WorkItem, event?: string, runId?: string, fresh = false) {
+  private save(item: WorkItem, event?: string, runId?: string, fresh = false): void {
+    // Keep the job, conversation and staff timeline at the same durable revision.
+    if (item.assignment && !this.store.db.isTransaction)
+      return this.store.atomic(() => this.save(item, event, runId, fresh))
     if (!pendingJob(item.status)) {
       this.logins.delete(item.id)
       this.peers.delete(item.id)
@@ -306,6 +324,7 @@ export class Jobs {
         JSON.stringify(item),
       )
     this.setSession(c, s.scope)
+    if (item.assignment && !fresh && item.status !== 'cancelled' && event) this.staff.changed(item)
   }
   private checkPendingLimit(user: string) {
     const count = Number(
@@ -318,144 +337,153 @@ export class Jobs {
     check(count < 50, '当前已有 50 项未完成任务，请先处理', 429)
   }
   start(user: string, x: Action, messageId?: string, login?: string, peer?: Grant) {
-    const r = this.store.atomic(() => {
-      const team = text(x.team),
-        agent = text(x.agent),
-        v = number(x.v, 1000000)
-      const content = text(x.text, 5000)
-      const now = Date.now()
-      if (peer) {
-        allow(messageId)
-        peer.valid()
-      }
-      const messageKey = messageId || (x.nonce ? text(x.nonce, 128) : undefined)
-      if (messageKey) {
-        const existing = this.store.db
-          .prepare(
-            "SELECT body FROM jobs WHERE user=? AND team=? AND json_extract(body,'$.messageId')=? AND json_extract(body,'$.via')=? AND coalesce(json_extract(body,'$.caller'),'')=?",
-          )
-          .get(user, team, messageKey, messageId ? 'a2a' : 'web', peer?.caller || '')
-        if (existing) {
-          const prev = parse<WorkItem>(existing)
-          allow(prev.agent === agent && prev.text === content)
-          this.read(user, team, prev.id)
-          return { id: prev.id, session: prev.session }
-        }
-      }
-      const files = cleanFiles(x.files)
-      let operation: ChatRequest['operation']
-      if (x.operation) {
-        check(
-          x.confirmed === true &&
-            x.operation.args &&
-            typeof x.operation.args === 'object' &&
-            !Array.isArray(x.operation.args) &&
-            JSON.stringify(x.operation.args).length <= 12000,
-          '请核对并确认 MCP 操作及参数',
+    return this.store.atomic(() => this.enqueue(user, x, messageId, login, peer))
+  }
+  private enqueue(
+    user: string,
+    x: Action,
+    messageId?: string,
+    login?: string,
+    peer?: Grant,
+    assignment?: Assignment,
+  ) {
+    const team = text(x.team),
+      agent = text(x.agent),
+      v = number(x.v, 1000000)
+    const content = text(x.text, 5000)
+    const now = Date.now()
+    if (peer) {
+      allow(messageId)
+      peer.valid()
+    }
+    const messageKey = messageId || (x.nonce ? text(x.nonce, 128) : undefined)
+    if (messageKey) {
+      const existing = this.store.db
+        .prepare(
+          "SELECT body FROM jobs WHERE user=? AND team=? AND json_extract(body,'$.messageId')=? AND json_extract(body,'$.via')=? AND coalesce(json_extract(body,'$.caller'),'')=?",
         )
-        operation = {
-          service: text(x.operation.service),
-          cap: text(x.operation.cap, 300),
-          args: x.operation.args,
-        }
+        .get(user, team, messageKey, messageId ? 'a2a' : 'web', peer?.caller || '')
+      if (existing) {
+        const prev = parse<WorkItem>(existing)
+        allow(prev.agent === agent && prev.text === content)
+        this.read(user, team, prev.id)
+        return { id: prev.id, session: prev.session }
       }
-      const r = this.runtime.resolve(user, {
-        team,
-        id: agent,
-        mode: 'live',
-        rev: v,
-        text: content,
-        operation,
-      })
-      const cap = r.deps.bindings
-        .find((b) => b.service.id === operation?.service)
-        ?.caps.find((c) => c.id === operation?.cap)
-      if (operation) validateOperation(required(cap), operation.args)
-      const due = x.due ? number(x.due, now + 365 * 86400000, now - 60000) : now
-      const needsApproval = !!(r.needsApproval || x.approval)
-      const reason = needsApproval ? text(x.reason || '请求运行 ' + r.config.name, 240) : undefined
-      const status = needsApproval ? 'approval' : due > now ? 'scheduled' : 'queued'
-      const session = x.session ? text(x.session) : uid()
-      this.checkPendingLimit(user)
-      if (x.session) {
-        const s = this.session(session)
-        allow(
-          this.canRead(r.team, r.me, s.value) && s.scope === r.scope && s.value.agent === agent,
-          '权限、版本或资料已变更，请新建对话',
-        )
-        const prev = this.items(session).at(-1)
-        allow(prev?.via === (messageId ? 'a2a' : 'web') && prev.caller === peer?.caller, '请在原渠道继续对话')
-        check(!pendingJob(s.value.status) && s.value.status !== 'paused', '请等待本轮任务完成或先取消')
-        check(s.value.count < 100, '每个对话最多 100 轮，请新建对话')
-      } else {
-        const conversation: StoredConversation = {
-          id: session,
-          team,
-          owner: user,
-          access: stamp(r.me),
-          agent,
-          name: r.config.name,
-          icon: r.config.icon,
-          v,
-          created: now,
-          updated: now,
-          title: content.replace(/\s+/g, ' ').slice(0, 38),
-          pinned: false,
-          count: 0,
-          status,
-          current: true,
-        }
-        this.setSession(conversation, r.scope)
+    }
+    const files = cleanFiles(x.files)
+    let operation: ChatRequest['operation']
+    if (x.operation) {
+      check(
+        x.confirmed === true &&
+          x.operation.args &&
+          typeof x.operation.args === 'object' &&
+          !Array.isArray(x.operation.args) &&
+          JSON.stringify(x.operation.args).length <= 12000,
+        '请核对并确认 MCP 操作及参数',
+      )
+      operation = {
+        service: text(x.operation.service),
+        cap: text(x.operation.cap, 300),
+        args: x.operation.args,
       }
-      const item: WorkItem = {
-        id: uid(),
+    }
+    const r = this.runtime.resolve(user, {
+      team,
+      id: agent,
+      mode: 'live',
+      rev: v,
+      text: content,
+      operation,
+    })
+    allow(Boolean(r.me.digital) === Boolean(assignment), '数字员工只能从已授权的工作事项执行')
+    const cap = r.deps.bindings
+      .find((b) => b.service.id === operation?.service)
+      ?.caps.find((c) => c.id === operation?.cap)
+    if (operation) validateOperation(required(cap), operation.args)
+    const due = x.due ? number(x.due, now + 365 * 86400000, now - 60000) : now
+    const needsApproval = !!(r.needsApproval || x.approval)
+    const reason = needsApproval ? text(x.reason || '请求运行 ' + r.config.name, 240) : undefined
+    const status = needsApproval ? 'approval' : due > now ? 'scheduled' : 'queued'
+    const session = x.session ? text(x.session) : uid()
+    this.checkPendingLimit(user)
+    if (x.session) {
+      const s = this.session(session)
+      allow(
+        this.canRead(r.team, r.me, s.value) && s.scope === r.scope && s.value.agent === agent,
+        '权限、版本或资料已变更，请新建对话',
+      )
+      const prev = this.items(session).at(-1)
+      allow(prev?.via === (messageId ? 'a2a' : 'web') && prev.caller === peer?.caller, '请在原渠道继续对话')
+      check(!pendingJob(s.value.status) && s.value.status !== 'paused', '请等待本轮任务完成或先取消')
+      check(s.value.count < 100, '每个对话最多 100 轮，请新建对话')
+    } else {
+      const conversation: StoredConversation = {
+        id: session,
         team,
         owner: user,
-        by: r.me.name,
+        access: stamp(r.me),
         agent,
         name: r.config.name,
         icon: r.config.icon,
         v,
-        session,
         created: now,
         updated: now,
-        due,
+        title: content.replace(/\s+/g, ' ').slice(0, 38),
+        pinned: false,
+        count: 0,
         status,
-        attempt: 1,
-        text: content,
-        files,
-        operation,
-        operationName: cap?.name,
-        answer: '',
-        history: [],
-        sources: [],
-        skills: [],
-        needsApproval,
-        requiredApproval: r.needsApproval,
-        reason,
-        via: messageId ? 'a2a' : 'web',
-        messageId: messageKey,
-        caller: peer?.caller,
+        current: true,
       }
-      this.save(
-        item,
-        status === 'approval' ? '已提交审批' : status === 'scheduled' ? '定时任务已创建' : '已加入运行队列',
-        undefined,
-        true,
-      )
-      if (needsApproval)
-        this.store.audit(team, {
-          at: now,
-          by: r.me.name,
-          action: '提交任务审批',
-          target: item.name,
-          detail: item.id,
-        })
-      if (login) this.logins.set(item.id, login)
-      if (peer) this.peers.set(item.id, peer)
-      return { id: item.id, session }
-    })
-    return r
+      this.setSession(conversation, r.scope)
+    }
+    const item: WorkItem = {
+      id: uid(),
+      team,
+      owner: user,
+      by: r.me.name,
+      agent,
+      name: r.config.name,
+      icon: r.config.icon,
+      v,
+      session,
+      created: now,
+      updated: now,
+      due,
+      status,
+      attempt: 1,
+      text: content,
+      files,
+      operation,
+      operationName: cap?.name,
+      answer: '',
+      history: [],
+      sources: [],
+      skills: [],
+      needsApproval,
+      requiredApproval: r.needsApproval,
+      reason,
+      via: assignment ? 'staff' : messageId ? 'a2a' : 'web',
+      assignment,
+      messageId: messageKey,
+      caller: peer?.caller,
+    }
+    this.save(
+      item,
+      status === 'approval' ? '已提交审批' : status === 'scheduled' ? '定时任务已创建' : '已加入运行队列',
+      undefined,
+      true,
+    )
+    if (needsApproval)
+      this.store.audit(team, {
+        at: now,
+        by: r.me.name,
+        action: '提交任务审批',
+        target: item.name,
+        detail: item.id,
+      })
+    if (login) this.logins.set(item.id, login)
+    if (peer) this.peers.set(item.id, peer)
+    return { id: item.id, session }
   }
   update(user: string, x: Action, login?: string) {
     return this.store.atomic(() => {
@@ -483,8 +511,8 @@ export class Jobs {
         check(item.status === 'approval', '该审批已处理', 409)
         if (x.op === 'approve') {
           const r = this.savedScope(item)
-          if (r.needsApproval || team.requireReview)
-            allow(user !== item.owner, '该操作需要另一位发布人或管理员审批')
+          if (item.assignment || r.needsApproval || team.requireReview)
+            allow(user !== item.owner && user !== item.assignment?.by, '该操作需要另一位发布人或管理员审批')
           item.status = item.due > now ? 'scheduled' : 'queued'
           item.approvedBy = me.id
           this.save(item, me.name + ' 已批准运行')
@@ -502,7 +530,7 @@ export class Jobs {
         })
         return
       }
-      allow(item.owner === user)
+      allow(!item.assignment && item.owner === user)
       allow(this.canRead(team, me, this.session(item.session).value), '此任务已不可访问')
       if (x.op === 'cancel') {
         check(pendingJob(item.status) || item.status === 'paused', '任务已结束')
@@ -587,7 +615,9 @@ export class Jobs {
   private authorized(item: WorkItem, team: Space, required: boolean) {
     if (required || item.needsApproval) {
       allow(
-        item.approvedBy && (!(required || team.requireReview) || item.approvedBy !== item.owner),
+        item.approvedBy &&
+          (!(item.assignment || required || team.requireReview) ||
+            (item.approvedBy !== item.owner && item.approvedBy !== item.assignment?.by)),
         '请重新提交审批',
       )
       allow(
@@ -599,8 +629,9 @@ export class Jobs {
   pump() {
     if (this.closing || (this.store.control && !this.store.control.info().online)) return
     const changed = this.store.revision !== this.seenRevision
+    const staffChanged = this.staff.tick()
     this.invalidate()
-    if (changed && this.store.control) void this.store.control.flush().catch(() => {})
+    if ((changed || staffChanged) && this.store.control) void this.store.control.flush().catch(() => {})
     const rows = this.store.db
       .prepare(
         "SELECT body FROM jobs WHERE status IN ('scheduled','queued') AND due<=? ORDER BY due,rowid LIMIT 80",
@@ -689,10 +720,12 @@ export class Jobs {
         },
         () => {
           this.checkPeer(item)
+          if (item.assignment) this.staff.context(item)
           if (item.needsApproval)
             this.authorized(item, this.store.space(item.owner, item.team).team, resolved.needsApproval)
         },
         {
+          staff: item.assignment ? this.staff.context(item) : undefined,
           login: this.logins.get(item.id),
           remote: this.peers.get(item.id)?.context,
           history,
@@ -703,6 +736,7 @@ export class Jobs {
       )
       ctl.signal.throwIfAborted()
       check(completed, item.error || '任务没有完成')
+      if (item.assignment) this.staff.context(item)
       item.status = 'done'
       this.save(item, '已完成')
     } catch (error) {

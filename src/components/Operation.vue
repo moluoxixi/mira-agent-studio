@@ -2,18 +2,21 @@
 import { computed, ref, watch } from 'vue'
 import { Cable } from '@lucide/vue'
 import type { AgentConfig, ChatRequest } from '../../shared/types'
+import type { StaffTool } from '../../shared/staff'
 import { team } from '../studio'
 import Modal from './Modal.vue'
-const props = defineProps<{ config: AgentConfig; value?: ChatRequest['operation'] }>()
+const props = defineProps<{ config?: AgentConfig; tools?: StaffTool[]; value?: ChatRequest['operation'] }>()
 const emit = defineEmits<{ change: [op?: ChatRequest['operation']]; close: [] }>()
-const choices = computed(() =>
-  props.config.services.flatMap((link) => {
-    const service = team.value.services.find((s) => s.id === link.id && s.enabled)
-    if (!service) return []
-    return service.capabilities
-      .filter((c) => c.kind === 'tool' && service.allowed.includes(c.id) && link.caps.includes(c.id))
-      .map((cap) => ({ service, cap, key: service.id + '/' + cap.id }))
-  }),
+const choices = computed<(StaffTool & { key: string })[]>(
+  () =>
+    props.tools?.map((t) => ({ ...t, key: t.service.id + '/' + t.cap.id })) ??
+    (props.config?.services || []).flatMap((link) => {
+      const service = team.value.services.find((s) => s.id === link.id && s.enabled)
+      if (!service) return []
+      return service.capabilities
+        .filter((c) => c.kind === 'tool' && service.allowed.includes(c.id) && link.caps.includes(c.id))
+        .map((cap) => ({ service, cap, key: service.id + '/' + cap.id }))
+    }),
 )
 const key = ref(props.value ? props.value.service + '/' + props.value.cap : choices.value[0]?.key || '')
 const tool = computed(() => choices.value.find((c) => c.key === key.value))
@@ -76,6 +79,7 @@ function choose() {
           {{ tool.cap.desc || '未提供操作说明'
           }}<template v-if="tool.service.approval"> · 执行前需要审批</template>
         </p>
+        <p class="hint" v-if="tool.limit">岗位授权范围 · {{ tool.limit }}</p>
         <template v-if="simple"
           ><label class="field" v-for="[k, f] of fields" :key="k"
             ><span>{{ k }}<i v-if="mandatory(k)" class="req">*</i></span>

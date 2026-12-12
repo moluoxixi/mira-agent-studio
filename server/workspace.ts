@@ -33,6 +33,7 @@ import {
   list,
   fingerprint,
 } from './core.ts'
+import { visible as employeeVisible } from './staff-policy.ts'
 import { setQuota } from './usage.ts'
 import { resources } from './skills.ts'
 import { documentService } from './mcp.ts'
@@ -416,8 +417,14 @@ export function change({ team, me, providers, discovered, runs, origin }: Change
   }
   if (op === 'member.update' || op === 'member.remove') {
     const other = required(team.members.find((m) => m.id === id))
+    allow(!other.digital, '请在数字员工页面管理岗位和停用交接')
     check(other.id !== me.id && other.role !== 'owner', '不能修改管理员本人的权限')
     if (op === 'member.remove') {
+      check(
+        !team.employees?.some((e) => e.manager === id && e.status !== 'retired'),
+        '请先为该成员负责的数字员工更换主管',
+      )
+      for (const e of team.employees || []) e.dispatchers = e.dispatchers.filter((u) => u !== id)
       team.members = team.members.filter((m) => m.id !== id)
       for (const a of team.agents) {
         if (liveOf(a)?.members.includes(id)) {
@@ -452,7 +459,14 @@ export function change({ team, me, providers, discovered, runs, origin }: Change
 }
 
 export function projectSpace(space: Space, me: Member) {
-  space.members = space.members.map(({ id, name, role }) => ({ id, name, role }))
+  const accessible = new Set(space.employees?.filter((e) => employeeVisible(me, e)).map((e) => e.id))
+  delete space.employees
+  space.members = space.members.map(({ id, name, role, digital }) => ({
+    id,
+    name,
+    role,
+    ...(digital ? { digital: true, staffVisible: accessible.has(id) } : {}),
+  }))
   // Never send draft prompts, private Skill text or deployment secrets to end users.
   if (!canPublish(me.role)) space.quotas = space.quotas?.filter((q) => q.scope === 'member' && q.id === me.id)
   if (isEditor(me.role)) {

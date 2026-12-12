@@ -51,8 +51,11 @@ const selected = computed(() => view.value.jobs.find((j) => j.id === key.value))
 const pending = computed(() => view.value.approvals.some((j) => j.id === key.value))
 const canDecide = computed(() => pending.value && publish.value)
 const selfWhy = computed(() =>
-  picked.value?.owner === state.value.me.id &&
-  (team.value.requireReview || team.value.approveTasks || picked.value?.requiredApproval)
+  (picked.value?.owner === state.value.me.id || picked.value?.requestedBy === state.value.me.id) &&
+  (picked.value?.via === 'staff' ||
+    team.value.requireReview ||
+    team.value.approveTasks ||
+    picked.value?.requiredApproval)
     ? '请另一位发布人或管理员处理此申请'
     : '',
 )
@@ -70,7 +73,7 @@ function choose(t: string) {
   source.value = ''
 }
 async function update(op: string) {
-  if (op === 'approve' && !confirm('确认按原申请人的权限运行该任务？')) return
+  if (op === 'approve' && !confirm('确认按原申请的权限运行该任务？')) return
   if (
     op === 'cancel' &&
     picked.value?.operationName &&
@@ -87,7 +90,10 @@ async function update(op: string) {
       <h1>任务中心</h1>
       <p>查看对话和协作任务的进度，管理定时执行与失败重试。</p>
     </div>
-    <button class="primary" @click="go('chat')"><Plus />新建任务</button>
+    <div class="row wrap">
+      <button class="secondary" @click="go('staff')">员工事项</button
+      ><button class="primary" @click="go('chat')"><Plus />新建任务</button>
+    </div>
   </header>
   <div class="stack">
     <div class="web-metrics">
@@ -145,8 +151,8 @@ async function update(op: string) {
             <strong class="ellipsis">{{ j.title }}</strong>
           </button>
           <p class="subtle ellipsis">
-            {{ j.name }} · v{{ j.v }} · {{ j.by }} · {{ j.via === 'a2a' ? 'A2A' : 'Web' }} · 第
-            {{ j.attempt }} 次
+            {{ j.name }} · v{{ j.v }} · {{ j.by }} ·
+            {{ j.via === 'a2a' ? 'A2A' : j.via === 'staff' ? '数字员工' : 'Web' }} · 第 {{ j.attempt }} 次
           </p>
         </div>
         <span class="pill" :class="j.status">{{ jobLabel[j.status] }}</span>
@@ -180,6 +186,10 @@ async function update(op: string) {
         <div>
           <span>任务编号</span><code>{{ picked.id }}</code>
         </div>
+        <div v-if="picked.requestedBy">
+          <span>交办人</span
+          >{{ team.members.find((m) => m.id === picked?.requestedBy)?.name || '成员已离开团队' }}
+        </div>
         <div><span>提交时间</span>{{ dateTime(picked.created) }}</div>
         <div><span>计划执行</span>{{ picked.due > picked.created ? dateTime(picked.due) : '尽快执行' }}</div>
         <div v-if="picked.operationName"><span>MCP 操作</span>{{ picked.operationName }}</div>
@@ -187,7 +197,11 @@ async function update(op: string) {
       </div>
       <p class="info warn" v-if="picked.error">{{ picked.error }}</p>
       <p class="info" v-if="canDecide">
-        批准后以申请人的身份执行。这里仅展示申请说明和操作名称，请在确认业务用途后批准。
+        {{
+          picked.via === 'staff'
+            ? '数字员工按提交时的岗位或个人授权执行，审批不会增加权限。'
+            : '批准后以申请人的身份执行。'
+        }}这里仅展示申请说明和操作名称，请在确认业务用途后批准。
       </p>
       <label class="field" v-if="mode === 'reject'"
         ><span>驳回原因</span><textarea v-model="reason" rows="3" maxlength="240" />

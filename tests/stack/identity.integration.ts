@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { prepareSSO } from './sso.ts'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { Lab } from './engine.ts'
+import { Lab, until } from './engine.ts'
 import { launch, type Actor } from './web.ts'
 import { inventory } from './inventory.ts'
 import { contextForge } from './forge.ts'
@@ -99,6 +99,61 @@ test(
     const denied = await submit()
     assert.equal(denied.status, 'error')
     assert.ok(!denied.answer && service.calls.length === 2 && !service.calls[1].allowed)
+    await t.test('数字员工不会借用主管或审批人的企业身份，个人委托按本人换票并响应撤权', async () => {
+      const { id: staff } = await operator.call('staff', {
+        op: 'profile',
+        stamp: (await operator.state()).staffStamp,
+        name: '库存复核员',
+        department: '运营',
+        title: '库存复核',
+        duties: '查询库存，给出商品编码和数量。',
+        manager: reader.user,
+        agents: [id],
+        tools: [{ service: tool.id, cap: tool.caps[0], field: 'code', values: ['C58'] }],
+      })
+      await operator.call('staff', { op: 'status', staff, status: 'active', rev: 1 })
+      async function checkStock(lane: 'post' | 'personal', nonce: string) {
+        const { id: caseId } = await member.call('staff', {
+          ...input,
+          op: 'create',
+          title: '库存检查',
+          lane,
+          staff,
+          deadline: Date.now() + 600000,
+          nonce,
+        })
+        const read = () => member.call('staff', { op: 'detail', staff, id: caseId })
+        const waiting = await read()
+        assert.equal(waiting.jobStatus, 'approval')
+        await operator.call('jobs', { op: 'approve', id: waiting.job })
+        return until(
+          '等待岗位库存查询',
+          async () => {
+            const done = await read()
+            return done.status === 'working' ? undefined : done
+          },
+          90000,
+          250,
+        )
+      }
+      acl.set(readerId.subject!, '37')
+      const count = service.calls.length
+      const blocked = await checkStock('post', 'staff-no-oidc')
+      assert.equal(blocked.status, 'failed')
+      assert.equal(service.calls.length, count)
+      const personal = await checkStock('personal', 'employee-reader')
+      assert.equal(personal.status, 'review', personal.outputs[0]?.error)
+      assert.match(personal.outputs[0].answer, /37/)
+      assert.doesNotMatch(personal.outputs[0].answer, /92/)
+      assert.deepEqual(service.calls.at(-1), { subject: readerId.subject, code: 'C58', allowed: true })
+      await operator.call('staff', { op: 'detail', staff, id: personal.id }, 403)
+      acl.delete(readerId.subject!)
+      const revoked = await checkStock('personal', 'employee-revoked')
+      assert.equal(revoked.status, 'failed')
+      assert.equal(revoked.outputs[0].answer, undefined)
+      assert.deepEqual(service.calls.at(-1), { subject: readerId.subject, code: 'C58', allowed: false })
+      assert.equal(service.calls.length, count + 2)
+    })
     await t.test(
       '两人经同一 ContextForge 和 Keycloak 访问库存，各取本人数字，业务撤权立即生效',
       async (sub) => {
@@ -267,7 +322,8 @@ test(
       /失效/,
     )
     const rows = web.db.runs(team)
-    assert.equal(rows.length, 7)
+    assert.equal(rows.filter((r) => !r.staffCase).length, 7)
+    assert.equal(rows.filter((r) => r.staffCase && r.commissionedBy === reader.user).length, 3)
     assert.ok(
       rows
         .filter((r) => r.modelId !== 'a2a')

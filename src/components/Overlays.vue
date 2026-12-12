@@ -177,6 +177,14 @@ async function submit() {
           </button>
         </div>
         <div class="prose">
+          <strong>怎么安排数字员工跟进工作？</strong>
+          <p>
+            管理员在「数字员工」建档，选一位真人主管和已发布的
+            Agent。试岗时可以添加岗位记忆、交办任务、核对结果。确认上岗后，再启用周期计划或授权成员提交个人委托。
+          </p>
+          <button class="text-btn" @click="go('staff')">打开数字员工</button>
+        </div>
+        <div class="prose">
           <strong>什么时候要用 Skills 和 MCP？</strong>
           <p>
             把常用的步骤写成 Skill，多个助手可以复用。需要读取外部资料或查询系统时再选择

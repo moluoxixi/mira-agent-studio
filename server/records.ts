@@ -20,6 +20,8 @@ export function records(store: Store, user: string, x: Action) {
         'id',
         'trace',
         'job',
+        'staffCase',
+        'commissionedBy',
         'parent',
         'user',
         'agentId',

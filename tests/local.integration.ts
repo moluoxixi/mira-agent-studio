@@ -6,6 +6,9 @@ import { join } from 'node:path'
 import { makeRunner } from '../server/controller.ts'
 import { Store } from '../server/store.ts'
 import { Runtime } from '../server/runtime.ts'
+import { Jobs } from '../server/jobs.ts'
+import type { CaseDetail } from '../shared/staff.ts'
+import { setTimeout as delay } from 'node:timers/promises'
 import { unload } from '../server/models.ts'
 import { emptyConfig, type Action, type ChatRequest } from '../shared/types.ts'
 import { importSkill } from '../shared/skill.ts'
@@ -361,3 +364,90 @@ test(
     await originalModel()
   },
 )
+
+test('数字员工在独立工作区运行已发布 Agent，并核对岗位记忆与协作记录', { timeout: 240000 }, async (t) => {
+  const db = new Store(':memory:')
+  const runtime = setupRuntime(db, t)
+  const jobs = new Jobs(runtime)
+  t.after(async () => {
+    await jobs.close()
+    await unload()
+    db.db.close()
+  })
+  const { user } = db.onboard()
+  const { team } = db.space(user, db.profile(user).teams[0].id)
+  const primary = team.agents[3],
+    child = team.agents[0]
+  primary.releases[0].config = {
+    ...emptyConfig('local'),
+    name: '核对员',
+    prompt: '根据授权的岗位事实，只需给出本周交接批次号的四个数字。',
+    links: [{ id: child.id, v: 1, brief: '只检查是否提到交接事项。不知道时说待确认。' }],
+  }
+  db.write(team)
+  const call = (x: Action) => jobs.staff.handle(user, { ...x, team: team.id })
+  const { id: staff } = call({
+    op: 'profile',
+    stamp: db.state(user, team.id).staffStamp,
+    name: '小勤',
+    department: '值班组',
+    title: '交接复核',
+    manager: user,
+    duties: '按岗位记录核对交接事实。',
+    agents: [primary.id],
+  }) as { id: string }
+  call({ op: 'status', staff, status: 'active', rev: 1 })
+  call({ op: 'remember', staff, lane: 'post', text: '本周交接批次号为 4628。', pinned: true })
+  const { id } = call({
+    op: 'create',
+    staff,
+    lane: 'post',
+    title: '核对本周批次',
+    text: '本周交接批次号是多少？只回答数字。',
+    agent: primary.id,
+    nonce: 'shift',
+    deadline: Date.now() + 300000,
+  }) as { id: string }
+  jobs.pump()
+  const read = () => call({ op: 'detail', staff, id }) as CaseDetail
+  const end = Date.now() + 180000
+  while (read().status === 'working' && Date.now() < end) await delay(200)
+  const c = read()
+  assert.equal(c.status, 'review', c.outputs[0]?.error)
+  assert.match(c.outputs[0].answer || '', /4628/)
+  assert.deepEqual(c.outputs[0].memoryReferences, ['本周交接批次号为 4628。'])
+  const runs = db.runs(team.id)
+  if (process.env.MIRA_TEST_SANDBOX) {
+    assert.deepEqual(c.outputs[0].isolation, {
+      provider: 'opensandbox',
+      state: 'released',
+      policyChecked: true,
+      harnessCompleted: true,
+    })
+  }
+  assert.equal(runs.length, 2)
+  assert.ok(
+    runs.every(
+      (r) => r.status === 'done' && r.user === staff && r.staffCase === id && r.commissionedBy === user,
+    ),
+  )
+  assert.equal(runs.find((r) => r.agentId === child.id)!.parent, c.outputs[0].runId)
+  call({ op: 'close', staff, id, rev: c.rev, note: '已复核批次号' })
+  assert.equal(read().status, 'closed')
+  if (process.env.MIRA_TEST_SANDBOX)
+    t.diagnostic(
+      'MIRA-EVIDENCE ' +
+        JSON.stringify({
+          test: 'employee',
+          matched: c.outputs[0].answer?.match(/4628/)?.[0],
+          closed: read().status === 'closed',
+          workers: runs.map((r) => ({
+            workspace: r.isolation?.worker,
+            release: r.isolation?.state,
+            tokens: r.tokens,
+            dsh: r.isolation?.harnessCompleted,
+            policy: r.isolation?.policyChecked,
+          })),
+        }),
+    )
+})

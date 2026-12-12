@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watchEffect } from 'vue'
+import { computed, defineAsyncComponent, onMounted, watchEffect } from 'vue'
 import {
   Bot,
   MessagesSquare,
@@ -22,6 +22,7 @@ import {
   Check,
   Plus,
   UserRoundPlus,
+  ContactRound,
   Layers3,
   UserRound,
   LogIn,
@@ -70,11 +71,13 @@ import Usage from './pages/Usage.vue'
 import Connections from './pages/Connections.vue'
 import Directory from './pages/Directory.vue'
 import Platform from './pages/Platform.vue'
+const Employees = defineAsyncComponent(() => import('./pages/Employees.vue'))
 const nav = computed(() => [
   {
     title: '工作空间',
     items: [
       { key: 'agents', label: 'Agent 中心', icon: Bot },
+      { key: 'staff', label: '数字员工', icon: ContactRound },
       { key: 'chat', label: '对话工作台', icon: MessagesSquare },
       { key: 'tasks', label: '任务中心', icon: ListChecks },
       { key: 'catalog', label: '资源广场', icon: Compass },
@@ -194,6 +197,9 @@ function returnHome() {
               @click="go(item.key)"
             >
               <component :is="item.icon" /><span>{{ item.label }}</span
+              ><span v-if="item.key === 'staff' && state.badge?.staff" class="badge">{{
+                state.badge.staff
+              }}</span
               ><span v-if="item.key === 'reviews' && badge" class="badge">{{ badge }}</span>
             </button>
           </section>
@@ -229,6 +235,7 @@ function returnHome() {
         </div>
         <main :key="team.id + current">
           <Agents v-if="page === 'agents'" />
+          <Employees v-else-if="page === 'staff'" />
           <Workroom v-else-if="page === 'chat'" />
           <Tasks v-else-if="page === 'tasks'" />
           <Directory v-else-if="page === 'directory'" />

@@ -16,6 +16,7 @@ import {
 } from '../shared/types.ts'
 import { uid, number, required, allow, check, text, digest, trialHash, fingerprint } from './core.ts'
 import { newSpace } from './examples.ts'
+import { staffAttention, staffStamp } from './staff-policy.ts'
 import { change, projectSpace } from './workspace.ts'
 import { teamSources } from './mcp.ts'
 import type { PlatformInfo, PlatformTeam } from '../shared/web.ts'
@@ -103,6 +104,14 @@ export class Store {
       CREATE INDEX IF NOT EXISTS catalog_team ON catalog(team,status);
       CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,team TEXT,user TEXT,agent TEXT,scope TEXT,updated INTEGER,body TEXT);
       CREATE INDEX IF NOT EXISTS conv_owner ON conversations(team,user,updated);
+      CREATE TABLE IF NOT EXISTS staffCases(id TEXT PRIMARY KEY,team TEXT,employee TEXT,lane TEXT,nonce TEXT,alarm INTEGER,updated INTEGER,body TEXT,UNIQUE(team,employee,lane,nonce));
+      CREATE INDEX IF NOT EXISTS staff_case_due ON staffCases(alarm) WHERE alarm IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS staff_case_team ON staffCases(team,employee,lane,updated);
+      CREATE TABLE IF NOT EXISTS staffMemories(id TEXT PRIMARY KEY,team TEXT,employee TEXT,lane TEXT,body TEXT);
+      CREATE INDEX IF NOT EXISTS staff_recall ON staffMemories(team,employee,lane);
+      CREATE TABLE IF NOT EXISTS staffPlans(id TEXT PRIMARY KEY,team TEXT,employee TEXT,due INTEGER,body TEXT);
+      CREATE INDEX IF NOT EXISTS staff_plan_due ON staffPlans(due) WHERE due IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS staff_plans ON staffPlans(team,employee);
       CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,team TEXT,user TEXT,session TEXT,status TEXT,due INTEGER,updated INTEGER,body TEXT);
       CREATE INDEX IF NOT EXISTS job_owner ON jobs(team,user,session,updated);
       CREATE INDEX IF NOT EXISTS job_session ON jobs(session);
@@ -174,6 +183,8 @@ export class Store {
     return row?.user as string | undefined
   }
   issue(user: string) {
+    // Service identities never own interactive sessions.
+    this.account(user)
     const token = randomBytes(32).toString('base64url')
     this.db
       .prepare('INSERT INTO sessions VALUES(?,?,?)')
@@ -391,7 +402,8 @@ export class Store {
       .prepare('INSERT INTO spaces VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
       .run(team.id, JSON.stringify({ ...team, directory: undefined }))
     this.db.prepare('DELETE FROM memberships WHERE team=?').run(team.id)
-    for (const m of team.members) this.db.prepare('INSERT INTO memberships VALUES(?,?)').run(m.id, team.id)
+    for (const m of team.members)
+      if (!m.digital) this.db.prepare('INSERT INTO memberships VALUES(?,?)').run(m.id, team.id)
   }
   audit(teamId: string, event: Audit) {
     this.touch(teamId)
@@ -454,9 +466,11 @@ export class Store {
     }
     return {
       me: profile,
+      staffStamp: owner ? staffStamp(team) : undefined,
       stamp: this.stamps.get(team.id) || this.boot,
       role: me.role,
       badge: {
+        staff: staffAttention(team, me, this.db),
         reviews: (team.reviews || []).filter(
           (r) => r.status === 'pending' && (canPublish(me.role) || r.user === user),
         ).length,

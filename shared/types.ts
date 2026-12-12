@@ -7,7 +7,14 @@ export const roles = {
 } as const
 export type Role = keyof typeof roles
 export type Team = { id: string; name: string; role: Role }
-export type Member = { id: string; name: string; role: Role; access?: string }
+export type Member = {
+  id: string
+  name: string
+  role: Role
+  access?: string
+  digital?: boolean
+  staffVisible?: boolean
+}
 export type Model = {
   id: string
   name: string
@@ -150,6 +157,8 @@ export type Run = {
   trace?: string
   parent?: string
   job?: string
+  staffCase?: string
+  commissionedBy?: string
   steps?: { label: string; ms: number }[]
   skills: string[]
   mcp: string[]
@@ -173,6 +182,7 @@ export type Space = {
   skills: Skill[]
   services: Service[]
   members: Member[]
+  employees?: import('./staff.ts').Employee[]
   models: string[]
   modelStamps?: Record<string, number>
   defaultModel: string
@@ -187,6 +197,7 @@ export type Space = {
   directory?: AgentDirectory[]
 }
 export type State = {
+  staffStamp?: string
   stamp?: string
   me: Profile
   role: Role
@@ -197,7 +208,7 @@ export type State = {
   audits: Audit[]
   today: number
   inviteOnly?: boolean
-  badge?: { reviews: number; tasks: number; contributions: number }
+  badge?: { reviews: number; tasks: number; contributions: number; staff?: number }
   sso?: boolean
 }
 export type Action = { op: string; [key: string]: any }
