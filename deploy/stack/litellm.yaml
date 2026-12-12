@@ -1,0 +1,19 @@
+model_list:
+  - model_name: mira-local
+    litellm_params:
+      model: hosted_vllm/qwen3.5-2b
+      api_base: os.environ/MIRA_INFERENCE_URL
+      api_key: os.environ/MIRA_INFERENCE_KEY
+    model_info:
+      mode: chat
+      max_input_tokens: 6550
+      max_output_tokens: 1024
+litellm_settings:
+  drop_params: true
+  num_retries: 0
+  request_timeout: 100
+  turn_off_message_logging: true
+  telemetry: false
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  disable_spend_logs: true

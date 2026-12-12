@@ -1,0 +1,41 @@
+routes:
+  - id: mira-login
+    host: __HOST__
+    uri: /api/login
+    methods:
+      - POST
+    priority: 10
+    plugins:
+      limit-count:
+        count: 12
+        time_window: 60
+        key_type: var
+        key: remote_addr
+        policy: local
+        rejected_code: 429
+    upstream_id: 1
+  - id: mira-web
+    host: __HOST__
+    uri: /*
+    upstream_id: 1
+upstreams:
+  - id: 1
+    type: roundrobin
+    pass_host: rewrite
+    upstream_host: "__AUTHORITY__"
+    retries: 0
+    timeout:
+      connect: 5
+      send: 30
+      read: 165
+    nodes:
+      "__UPSTREAM__": 1
+ssls:
+  - id: 1
+    snis:
+      - __HOST__
+    cert: |
+__CERT__
+    key: |
+__KEY__
+#END

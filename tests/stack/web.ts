@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { application } from '../../server/http.ts'
+import { openQueue, closeStorage } from '../../server/storage.ts'
+import { Store } from '../../server/store.ts'
+import { unload, type Generate } from '../../server/models.ts'
+import { pendingJob, type WorkList } from '../../shared/web.ts'
+import type { State } from '../../shared/types.ts'
+import { type Lab, close, listen, until } from './engine.ts'
+
+export type Actor = { user: string; token: string }
+export async function launch(
+  lab: Lab,
+  options: {
+    inviteOnly?: boolean
+    origin?: string
+    generate?: Generate
+    db?: Store
+    admin?: Actor
+    bao?: boolean
+  } = {},
+) {
+  const db = options.db || new Store(join(lab.root, 'mira.sqlite'))
+  const admin = options.admin || db.onboard()
+  const pool = lab.sandbox()
+  const dispatcher = await openQueue()
+  const web = application(db, { ...options, sandbox: pool, dispatcher })
+  const local = await listen(web)
+  const base = options.origin || local
+  let stopped: Promise<void> | undefined
+  const stop = () =>
+    (stopped ??= (async () => {
+      await web.closeWorker()
+      await close(web)
+      await unload()
+      await pool.shutdown()
+      await closeStorage(db)
+    })())
+  lab.after(stop)
+  const api = (team: string, actor: Actor = admin) => apiFor(base, team, actor)
+  return { base, local, db, pool, admin, stop, dispatcher, team: db.profile(admin.user).teams[0].id, api }
+}
+
+export function apiFor(base: string, team: string, actor: Actor) {
+  const cookie = base.startsWith('https:') ? '__Host-mira_session' : 'mira_session'
+
+  async function call(path: string, body: object = {}, expected = 200) {
+    const response = await fetch(base + '/api/' + path, {
+      method: 'POST',
+      headers: {
+        Origin: base,
+        'Content-Type': 'application/json',
+        Cookie: cookie + '=' + actor.token,
+        'X-Mira-User': actor.user,
+      },
+      body: JSON.stringify({ team, ...body }),
+      signal: AbortSignal.timeout(90000),
+    })
+    const result = await response.json()
+    assert.equal(response.status, expected, path + ' · ' + (result.message || '响应异常'))
+    return result
+  }
+  const act = async (body: object) => (await call('action', body)).result as string
+  const state = async (): Promise<State> => call('state')
+  async function grant(source: string, approval = false) {
+    const id = await act({ op: 'service.add', source })
+    const s = (await state()).team.services.find((x) => x.id === id)!
+    assert.deepEqual(s.allowed, [])
+    assert.ok(s.capabilities.length)
+    const caps = s.capabilities.map((c) => c.id)
+    await act({ op: 'service.update', id, at: s.at, enabled: true, allowed: caps, approval })
+    return { id, caps }
+  }
+  const job = async (task: { id: string; session: string }) =>
+    until(
+      '执行任务',
+      async () => {
+        const list: WorkList = await call('jobs', { op: 'list', session: task.session })
+        const item = list.items.find((i) => i.id === task.id)
+        return item && !pendingJob(item.status) ? item : undefined
+      },
+      155000,
+      250,
+    )
+  return { call, act, state, grant, job }
+}

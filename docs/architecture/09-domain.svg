@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="1260" height="730" viewBox="0 0 1260 730" role="img" aria-labelledby="title desc">
+<title id="title">团队和资源如何关联</title>
+<desc id="desc">同一个账号可以加入多个团队。每次操作都以当前团队成员身份和资源范围为准。</desc>
+<defs>
+<marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#6246d8"/>
+</marker>
+<marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#225dbe"/>
+</marker>
+<marker id="arrow-teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#08785e"/>
+</marker>
+<marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#a14a13"/>
+</marker>
+<marker id="arrow-ink" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#27324e"/>
+</marker>
+<marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#ad374a"/>
+</marker>
+</defs>
+<g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1260" height="730" rx="0" fill="#fff" stroke="none" />
+<rect x="44" y="35" width="6" height="32" rx="3" fill="#674de3" stroke="none" />
+<text x="66" y="60" font-size="31" font-weight="680" fill="#1b2540" text-anchor="start">团队和资源如何关联</text>
+<text x="66" y="94" font-size="17" font-weight="430" fill="#54627a" text-anchor="start">同一个账号可以加入多个团队。每次操作都以当前团队成员身份和资源范围为准。</text>
+<text x="1212" y="54" font-size="17" font-weight="650" fill="#6954cf" text-anchor="end">MIRA  /  09</text>
+<g id="diagram">
+<g aria-label="账号">
+<rect x="46" y="145" width="251" height="86" rx="14" fill="#eef5ff" stroke="#c8daf9" />
+<text x="171.5" y="182.5" font-size="21" font-weight="650" fill="#225dbe" text-anchor="middle">账号</text>
+<text x="171.5" y="208.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">登录方式与企业身份</text>
+</g>
+<path d="M302 188H377" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<g aria-label="成员关系">
+<rect x="382" y="145" width="236" height="86" rx="14" fill="#eef5ff" stroke="#c8daf9" />
+<text x="500" y="182.5" font-size="21" font-weight="650" fill="#225dbe" text-anchor="middle">成员关系</text>
+<text x="500" y="208.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">团队角色与授权版本</text>
+</g>
+<path d="M623 188H693" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<g aria-label="团队">
+<rect x="698" y="145" width="246" height="86" rx="14" fill="#6246d8" stroke="#6246d8" />
+<text x="821" y="182.5" font-size="21" font-weight="650" fill="#fff" text-anchor="middle">团队</text>
+<text x="821" y="208.5" font-size="16" font-weight="440" fill="#fff" text-anchor="middle">额度、策略、共享范围</text>
+</g>
+<path d="M948 188H1008" fill="none" stroke="#6246d8" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+<g aria-label="连接">
+<rect x="1014" y="145" width="200" height="86" rx="14" fill="#fff5e9" stroke="#f3d7b6" />
+<text x="1114" y="182.5" font-size="21" font-weight="650" fill="#a14a13" text-anchor="middle">连接</text>
+<text x="1114" y="208.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">受信任的地址</text>
+</g>
+<path d="M819 235V302" fill="none" stroke="#6246d8" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+<g aria-label="Agent">
+<rect x="698" y="308" width="246" height="99" rx="14" fill="#f3f0ff" stroke="#d7cffb" />
+<text x="821" y="352" font-size="21" font-weight="650" fill="#6246d8" text-anchor="middle">Agent</text>
+<text x="821" y="378" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">负责人、草稿与发布记录</text>
+</g>
+<path d="M1114 235V302" fill="none" stroke="#a14a13" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" />
+<g aria-label="服务">
+<rect x="1014" y="308" width="200" height="99" rx="14" fill="#fff5e9" stroke="#f3d7b6" />
+<text x="1114" y="352" font-size="21" font-weight="650" fill="#a14a13" text-anchor="middle">服务</text>
+<text x="1114" y="378" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">按能力授权</text>
+</g>
+<path d="M1010 357H949" fill="none" stroke="#a14a13" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" />
+<g aria-label="角色模板与技能">
+<rect x="382" y="308" width="236" height="99" rx="14" fill="#eef5ff" stroke="#c8daf9" />
+<text x="500" y="352" font-size="21" font-weight="650" fill="#225dbe" text-anchor="middle">角色模板与技能</text>
+<text x="500" y="378" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">复制正文或固定版本</text>
+</g>
+<path d="M622 357H693" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<path d="M173 235V304" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<g aria-label="私有对话">
+<rect x="46" y="310" width="251" height="93" rx="14" fill="#eef5ff" stroke="#c8daf9" />
+<text x="171.5" y="351" font-size="21" font-weight="650" fill="#225dbe" text-anchor="middle">私有对话</text>
+<text x="171.5" y="377" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">发起人和可见性检查</text>
+</g>
+<path d="M173 409V492" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<g aria-label="工作任务">
+<rect x="46" y="498" width="251" height="94" rx="14" fill="#f5f7fb" stroke="#d9dfeb" />
+<text x="171.5" y="539.5" font-size="21" font-weight="650" fill="#27324e" text-anchor="middle">工作任务</text>
+<text x="171.5" y="565.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">审批、时间、输入与结果</text>
+</g>
+<path d="M820 413V492" fill="none" stroke="#6246d8" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+<g aria-label="发布版本">
+<rect x="698" y="498" width="246" height="94" rx="14" fill="#f3f0ff" stroke="#d7cffb" />
+<text x="821" y="539.5" font-size="21" font-weight="650" fill="#6246d8" text-anchor="middle">发布版本</text>
+<text x="821" y="565.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">配置快照与使用范围</text>
+</g>
+<g aria-label="运行记录">
+<rect x="382" y="498" width="236" height="94" rx="14" fill="#ebf9f5" stroke="#b8e6d8" />
+<text x="500" y="539.5" font-size="21" font-weight="650" fill="#08785e" text-anchor="middle">运行记录</text>
+<text x="500" y="565.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">用量与隔离结果</text>
+</g>
+<path d="M303 545H377" fill="none" stroke="#08785e" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+<path d="M693 545H623" fill="none" stroke="#08785e" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+<g aria-label="文档版本">
+<rect x="1014" y="498" width="200" height="94" rx="14" fill="#ebf9f5" stroke="#b8e6d8" />
+<text x="1114" y="539.5" font-size="21" font-weight="650" fill="#08785e" text-anchor="middle">文档版本</text>
+<text x="1114" y="565.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">可用的检索片段</text>
+</g>
+<path d="M1114 412V492" fill="none" stroke="#08785e" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+</g>
+<path d="M46 669H1214" fill="none" stroke="#e4e8f2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<text x="46" y="706" font-size="15" font-weight="500" fill="#657189" text-anchor="start">Mira Studio   ·   Web   /   管理</text>
+<text x="1214" y="706" font-size="15" font-weight="450" fill="#657189" text-anchor="end">server/store.ts   ·   shared/types.ts   ·   shared/web.ts</text>
+</g>
+</svg>

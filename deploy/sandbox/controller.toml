@@ -1,0 +1,18 @@
+# Library mode. No HTTP server is bound and no model credential is present.
+[server]
+host = "127.0.0.1"
+max_sandbox_timeout_seconds = 180
+[runtime]
+type = "docker"
+execd_image = "opensandbox/execd@sha256:6cf7dba2f21f0b536e100563d841ac58a9f31c2b0a081b7ac76796a24d6f47e2"
+[docker]
+network_mode = "none"
+publish_host = "127.0.0.1"
+api_timeout = 15
+drop_capabilities = ["ALL"]
+no_new_privileges = true
+pids_limit = 64
+[storage]
+allowed_host_paths = []
+[renew_intent]
+enabled = false

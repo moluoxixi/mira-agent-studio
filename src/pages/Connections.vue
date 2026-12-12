@@ -1,0 +1,368 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import {
+  Plus,
+  ArrowLeft,
+  Cpu,
+  Cable,
+  BookOpenText,
+  Network,
+  GitBranch,
+  KeyRound,
+  Activity,
+  Power,
+  PencilLine,
+  Trash2,
+  ArrowRight,
+} from '@lucide/vue'
+import { team, current, admin, go, act, attempt, api, ui, toast } from '../studio'
+import type { Connector, EndpointKind } from '../../shared/web'
+import Modal from '../components/Modal.vue'
+import Empty from '../components/Empty.vue'
+const viaPlatform = current.value.startsWith('connections/')
+const destination = viaPlatform ? current.value.split('/')[1] : team.value.id
+const localAdmin = destination === team.value.id && admin.value
+const targetName = ref(viaPlatform ? '' : team.value.name)
+const defaultModel = ref(viaPlatform ? '' : team.value.defaultModel)
+const labels = {
+  responses: 'Open Responses',
+  chat: 'Chat Completions',
+  mcp: 'MCP 服务',
+  ragflow: 'RAGFlow',
+  a2a: 'A2A 助手',
+  skill: 'Git · SKILL.md',
+}
+const icons = { responses: Cpu, chat: Cpu, mcp: Cable, ragflow: BookOpenText, a2a: Network, skill: GitBranch }
+const hints = {
+  responses: '填写模型网关基址，含所需的 /v1 前缀。请求会加上 /responses 并启用流式输出。',
+  chat: '填写兼容网关基址，例如 LiteLLM 的 /v1。请求会加上 /chat/completions。',
+  mcp: '填写 Streamable HTTP 服务地址，例如 https://example.com/mcp。登记后请在 MCP 服务中接入并授权。',
+  ragflow: '填写 RAGFlow 部署根地址。请求会加上 /api/v1/retrieval，需要指定允许访问的数据集。',
+  a2a: '填写 Agent 基址或直接指向 Agent Card 的 JSON 地址。服务需支持同源的 A2A 1.0 JSONRPC 和纯文本。',
+  skill:
+    '填写可信 Git 仓库中的 SKILL.md 原始文本地址。推荐使用固定提交版本。只会读取该文件，不克隆仓库或执行代码。',
+}
+const links: Record<EndpointKind, string> = {
+  responses: 'models',
+  chat: 'models',
+  mcp: 'mcp',
+  ragflow: 'mcp',
+  a2a: 'directory',
+  skill: 'skills',
+}
+const titles = {
+  responses: '选择模型',
+  chat: '选择模型',
+  mcp: '接入服务',
+  ragflow: '接入服务',
+  a2a: '协作目录',
+  skill: '导入技能',
+}
+const rows = ref<Connector[]>([]),
+  targets = ref<string[]>([]),
+  ready = ref(false)
+const type = ref(''),
+  key = ref(''),
+  cleared = ref(false),
+  datasets = ref(''),
+  modal = ref(false)
+const blank = () => ({
+  id: '',
+  url: '',
+  name: '',
+  kind: 'responses' as EndpointKind,
+  at: 0,
+  description: '',
+  model: '',
+  inputPrice: 0,
+  outputPrice: 0,
+  context: 16384,
+  target: '',
+  keySet: false,
+  viaContextForge: false,
+})
+const form = ref(blank())
+const isModel = computed(() => ['responses', 'chat'].includes(form.value.kind))
+const busy = computed(() => (ui.pending ? '请等待当前操作完成' : ''))
+const why = computed(() => {
+  const f = form.value
+  return (
+    busy.value ||
+    (f.viaContextForge && !f.keySet && !key.value.trim() ? '请填写 ContextForge 网关凭据后保存' : '') ||
+    (!f.name.trim() || !f.url.trim()
+      ? '请填写名称和完整地址'
+      : isModel.value && !f.model.trim()
+        ? '请填写网关接受的模型 ID'
+        : isModel.value && (!Number.isInteger(f.context) || f.context < 2048)
+          ? '请填写至少 2048 的上下文长度'
+          : f.kind === 'ragflow' && !datasets.value.trim()
+            ? '请至少填写一个数据集 ID'
+            : '')
+  )
+})
+const list = computed(() => rows.value.filter((c) => !type.value || c.kind === type.value))
+async function load() {
+  const next = await attempt(() =>
+    api<{ connections: Connector[]; targets: string[]; name?: string; defaultModel?: string }>(
+      viaPlatform ? 'platform' : 'connections',
+      { team: destination, op: viaPlatform ? 'connections' : 'list' },
+    ),
+  )
+  if (next) {
+    targetName.value = next.name || team.value.name
+    defaultModel.value = next.defaultModel || team.value.defaultModel
+    rows.value = next.connections
+    targets.value = next.targets
+  }
+  ready.value = true
+}
+onMounted(load)
+function open(c?: Connector) {
+  form.value = { ...blank(), ...c }
+  datasets.value = c?.datasets?.join(', ') || ''
+  cleared.value = false
+  key.value = ''
+  modal.value = true
+}
+function close() {
+  modal.value = false
+  key.value = ''
+}
+function changeIdentity() {
+  form.value.viaContextForge = false
+  key.value = ''
+  cleared.value = false
+}
+function changed() {
+  form.value.target = ''
+  changeIdentity()
+}
+async function change(params: { op: string; [key: string]: unknown }, msg: string) {
+  if (!viaPlatform) return act(params, msg)
+  const ok = await attempt(() => api('platform', { ...params, team: destination }))
+  if (ok) toast(msg)
+  return ok
+}
+async function save() {
+  const result = await change(
+    {
+      op: 'connector.save',
+      ...form.value,
+      datasets: datasets.value.split(/[\s,，]+/).filter(Boolean),
+      key: key.value,
+      clearKey: cleared.value,
+    },
+    '已登记连接',
+  )
+  if (result) {
+    close()
+    type.value = ''
+    await load()
+  }
+}
+async function test(c: Connector) {
+  if (
+    ['responses', 'chat'].includes(c.kind) &&
+    !confirm('将向此模型发送一条不含业务数据的测试请求，计入团队用量，并可能产生服务商费用。继续吗？')
+  )
+    return
+  const result = await attempt(() => api('connections', { op: 'test', team: team.value.id, id: c.id }))
+  if (result) toast(result.message)
+}
+async function update(c: Connector, remove = false) {
+  if (
+    (c.enabled || remove) &&
+    !confirm(
+      (remove ? '彻底删除' : '停用') +
+        '「' +
+        c.name +
+        '」会让绑定的助手失去访问权限。MCP 能力需要重新授权。确认继续？',
+    )
+  )
+    return
+  if (
+    await change({ op: remove ? 'connector.remove' : 'connector.toggle', id: c.id, at: c.at }, '已更新连接')
+  )
+    await load()
+}
+</script>
+<template>
+  <header class="page-head web-header">
+    <div>
+      <h1>连接管理</h1>
+      <p v-if="targetName">为「{{ targetName }}」登记可信服务。只有部署管理员可以管理地址和凭据。</p>
+    </div>
+    <div class="row wrap">
+      <button v-if="viaPlatform" class="secondary" @click="go('platform')"><ArrowLeft />平台管理</button>
+      <button v-else class="secondary" @click="go('models')"><ArrowLeft />模型设置</button>
+      <button v-if="targetName" class="primary" @click="open()"><Plus />登记连接</button>
+    </div>
+  </header>
+  <div class="stack">
+    <p v-if="viaPlatform" class="info">
+      目标团队 ID · {{ destination }}。{{
+        localAdmin ? '你也是此团队的管理员。' : '可登记和维护连接。使用及测试需进入目标团队，按成员权限操作。'
+      }}
+    </p>
+    <div class="row wrap">
+      <select v-model="type" class="auto" aria-label="筛选连接类型">
+        <option value="">全部类型</option>
+        <option v-for="(label, k) in labels" :value="k">{{ label }}</option>
+      </select>
+      <span class="hint">{{ list.length }} 项 Web 登记的连接 · 环境文件中配置的服务由部署者单独管理</span>
+    </div>
+    <div class="web-list" v-if="list.length">
+      <div class="entry" v-for="c in list" :key="c.id">
+        <span class="icon-sq"><component :is="icons[c.kind]" /></span>
+        <div class="grow">
+          <div class="row wrap">
+            <strong>{{ c.name }}</strong><span class="pill" :class="{ good: c.enabled }">{{
+              c.enabled ? '可用' : '已停用'
+            }}</span>
+          </div>
+          <p class="hint ellipsis" :title="c.url">
+            {{ labels[c.kind] }} · {{ c.viaContextForge ? 'ContextForge · ' : ''
+            }}{{ c.model || c.target || (c.keySet ? '已配置凭据' : '无固定凭据') }} ·
+            {{ c.url }}
+          </p>
+        </div>
+        <div class="row wrap">
+          <Btn v-if="c.enabled && localAdmin" class="text-btn" @click="go(links[c.kind])"
+            >{{ titles[c.kind] }}<ArrowRight
+          /></Btn>
+          <Btn
+            v-if="localAdmin"
+            class="ico"
+            :why="busy || (!c.enabled ? '启用连接后可以测试' : '')"
+            tip="测试连接"
+            @click="test(c)"
+            ><Activity
+          /></Btn>
+          <Btn class="ico" tip="编辑连接" @click="open(c)"><PencilLine /></Btn>
+          <Btn class="ico" :tip="c.enabled ? '停用连接' : '启用连接'" :why="busy" @click="update(c)"
+            ><Power
+          /></Btn>
+          <Btn
+            class="ico danger-text"
+            tip="删除连接"
+            :why="busy || (c.id === defaultModel ? '请先更换团队默认模型' : '')"
+            @click="update(c, true)"
+            ><Trash2
+          /></Btn>
+        </div>
+      </div>
+    </div>
+    <Empty
+      v-else-if="ready && targetName"
+      title="没有符合条件的连接"
+      detail="本机模型和示例 MCP 无需登记。需要接入外部服务时，在这里设置地址和身份。"
+      ><button class="secondary" @click="open()"><Plus />添加连接</button></Empty
+    >
+    <p class="role-note">
+      本机默认允许首次创建的账号登记连接。模型连接登记后还需在模型设置中启用。使用外部服务前，请核对目标主机、数据范围和授权方式。
+    </p>
+  </div>
+  <Modal v-if="modal" :title="form.id ? '编辑连接' : '登记可信连接'" :width="570" :exit="close">
+    <div class="stack">
+      <p class="hint" v-if="viaPlatform">分配至「{{ targetName }}」 · {{ destination }}</p>
+      <div class="form-cols">
+        <label class="field"
+          ><span>服务类型</span><strong v-if="form.id">{{ labels[form.kind] }}</strong
+          ><select v-else v-model="form.kind" @change="changed">
+            <option v-for="(label, k) in labels" :value="k">{{ label }}</option>
+          </select></label
+        >
+        <label class="field"
+          ><span>显示名称</span><input v-model="form.name" maxlength="48" placeholder="例如，业务模型网关"
+        /></label>
+      </div>
+      <label class="field"
+        ><span>服务地址</span
+        ><input
+          type="url"
+          :readonly="!!form.id"
+          v-model.trim="form.url"
+          placeholder="https://"
+          maxlength="512"
+          autocomplete="off"
+        /><small class="hint">{{ hints[form.kind] }}</small></label
+      >
+      <label v-if="!isModel" class="field"
+        ><span>用途</span
+        ><input maxlength="160" placeholder="简要介绍用途及使用范围" v-model="form.description"
+      /></label>
+      <div class="form-cols" v-if="isModel">
+        <label class="field"
+          ><span>模型 ID</span><input :readonly="!!form.id" v-model.trim="form.model" maxlength="120"
+        /></label>
+        <label class="field"
+          ><span>上下文长度</span><input type="number" min="2048" v-model.number="form.context"
+        /></label>
+        <label class="field"
+          ><span>输入单价（元 / 百万 Token）</span
+          ><input type="number" min="0" step="0.01" v-model.number="form.inputPrice"
+        /></label>
+        <label class="field"
+          ><span>输出单价（元 / 百万 Token）</span
+          ><input type="number" min="0" step="0.01" v-model.number="form.outputPrice"
+        /></label>
+      </div>
+      <label v-if="form.kind === 'ragflow'" class="field"
+        ><span>数据集 ID</span
+        ><textarea rows="2" placeholder="多个 ID 用逗号分隔" :readonly="!!form.id" v-model="datasets" />
+      </label>
+      <label v-if="!isModel && targets.length && !form.id" class="field"
+        ><span>身份来源</span
+        ><select v-model="form.target" @change="changeIdentity">
+          <option value="">固定凭据或匿名</option>
+          <option v-for="t in targets" :value="t">按用户换取短期凭据 · {{ t }}</option>
+        </select></label
+      >
+      <template v-if="form.target">
+        <p class="info">每次使用「{{ form.target }}」都按提交人的身份换取短期凭据。业务系统核对数据权限。</p>
+        <label v-if="form.kind === 'mcp' && !form.id" class="web-check">
+          <input v-model="form.viaContextForge" type="checkbox" @change="key = ''" />通过 ContextForge
+          网关转发个人凭据
+        </label>
+        <label v-if="form.viaContextForge" class="field">
+          <span>ContextForge 网关凭据</span>
+          <input
+            v-model.trim="key"
+            type="password"
+            maxlength="8192"
+            autocomplete="new-password"
+            :placeholder="form.keySet ? '已设置，留空保留原值' : '填写网关的 Bearer 令牌'"
+          />
+          <small class="hint"
+            >只连接与受众绑定的专用虚拟服务。网关须将用户凭据转发给对应的业务系统，业务系统按个人授权。</small
+          >
+        </label>
+      </template>
+      <template v-else>
+        <label class="field"
+          ><span>Bearer 凭据（可选）</span
+          ><input
+            v-model="key"
+            type="password"
+            maxlength="8192"
+            autocomplete="new-password"
+            :placeholder="form.keySet ? '已设置，留空保留原值' : '无需认证时留空'"
+        /></label>
+        <label class="web-check" v-if="form.keySet && !key"
+          ><input type="checkbox" v-model="cleared" />清除已保存的凭据</label
+        >
+        <div class="role-note">
+          <KeyRound :size="14" />
+          固定凭据对这个团队共用。需要区分加盟商、供应商等个人权限时，请为业务系统配置身份代理。
+        </div>
+      </template>
+      <p class="hint">
+        只接受 HTTPS 或本机 HTTP。地址不能带参数。为保护凭据，保存后更换地址、业务身份或模型需新建连接。
+      </p>
+    </div>
+    <template #footer
+      ><button class="secondary" @click="close">取消</button
+      ><Btn class="primary" :why="why" @click="save">保存连接</Btn></template
+    >
+  </Modal>
+</template>

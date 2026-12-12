@@ -1,0 +1,20 @@
+# Keep the SDK directory and session providers on the per-run RAM disk.
+# Disable the built-in tools, remote session reporting and shell providers.
+- {id: persistent-bash, disabled: true}
+- {id: persistent-pwsh, disabled: true}
+- {id: terminal-bash, disabled: true}
+- {id: terminal-pwsh, disabled: true}
+- {id: tool-fs, disabled: true}
+- {id: pty, disabled: true}
+- {id: subprocess, disabled: true}
+- {id: session-log-deepseek, disabled: true}
+- {id: plugin-package-inventory-deepseek, disabled: true}
+- {id: deepseek-llm-api-extensions, disabled: true}
+- {id: llm-retry, disabled: true}
+- {id: session-title, disabled: true}
+- {id: image-offload, disabled: true}
+- {id: mcp-resources, disabled: true}
+- {id: attachment-local, disabled: true}
+- {id: sandbox, disabled: true}
+- {id: sandbox-policy, disabled: true}
+- {id: session-checkpoint-policy, disabled: true}

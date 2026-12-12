@@ -1,0 +1,122 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { buildManifest, matchesBuild } from '../scripts/fingerprint.ts'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { renderReport, type Report } from '../scripts/report.ts'
+
+const sample = (): Report => ({
+  scope: 'full',
+  started: '2026-12-01T01:00:00Z',
+  finished: '2026-12-01T01:01:03Z',
+  node: 'v24',
+  platform: 'fixture',
+  version: '0.0.0',
+  sourceSha256: '0',
+  imagesSha256: '1',
+  lockSha256: '2',
+  isolation: { image: '3', revision: '4' },
+  total: 1,
+  passed: 1,
+  stages: [
+    {
+      name: '流程',
+      tests: 1,
+      pass: 1,
+      fail: 0,
+      skipped: 0,
+      cancelled: 0,
+      todo: 0,
+      ms: 50000,
+      cases: ['测试 </li><script>unsafe()</script> & <返回>'],
+      evidence: [
+        {
+          test: 'combined',
+          submitterVerified: true,
+          enterpriseUsers: 3,
+          services: { application: 8, knowledge: 6, observability: 7 },
+          verifiedValues: ['47', '61'],
+          records: ['ticket-a', 'ticket-b', 'ticket-c', 'ticket-d'].map((workspace) => ({
+            workspace,
+            dsh: true,
+            policy: true,
+            release: 'released',
+            tokens: 100,
+          })),
+          queueDeliveries: 1,
+          observations: 2,
+          tracesSent: 4,
+          tracesDropped: 0,
+          workersStillActive: 0,
+          pendingCleanup: 0,
+          stockCallsAfterRestart: 1,
+          restoredAttachments: 1,
+        },
+      ],
+    },
+  ],
+})
+
+test('离线验收报告按实际运行数据呈现，检查名称作为纯文本展示', () => {
+  const data = sample()
+  const html = renderReport(data)
+  for (const literal of [
+    '1 / 1 项通过',
+    '21 个服务容器',
+    '47 瓶',
+    '61 瓶',
+    '1 分 3 秒',
+    'ticket-c',
+    '&lt;script&gt;',
+    '&amp; &lt;返回&gt;',
+  ])
+    assert.ok(html.includes(literal), literal)
+  assert.doesNotMatch(html, /<script|https?:\/\//i)
+  assert.equal(renderReport(data), html)
+})
+
+test('跳过、失败、取消、计数不符、缺失证据时不能生成通过报告', () => {
+  for (const key of ['fail', 'skipped', 'todo', 'cancelled'] as const) {
+    const data = sample()
+    data.stages[0][key] = 1
+    assert.throws(() => renderReport(data))
+  }
+  const data = sample()
+  assert.throws(() => renderReport({ ...data, total: 2 }))
+  assert.throws(() => renderReport({ ...data, scope: 'all' }))
+  data.stages[0].cases = []
+  assert.throws(() => renderReport(data))
+  const inconsistent = sample()
+  const row = inconsistent.stages[0].evidence[0]
+  assert.ok(row.test === 'combined')
+  row.submitterVerified = false
+  assert.throws(() => renderReport(inconsistent), /验收证据/)
+  row.submitterVerified = true
+  row.records[0].workspace = row.records[1].workspace
+  assert.throws(() => renderReport(inconsistent), /验收证据/)
+  const incomplete = sample()
+  incomplete.stages[0].evidence = []
+  assert.throws(() => renderReport(incomplete))
+})
+
+test('验收核对入口和所有页面资源，保留旧标签页仍使用的历史资源', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'mira-build-check-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'assets'))
+  const file = join(dir, 'assets', 'bundle.js')
+  writeFileSync(join(dir, 'index.html'), 'html')
+  writeFileSync(file, 'original')
+  const uiFiles = buildManifest(dir)
+  assert.deepEqual(Object.keys(uiFiles), ['assets/bundle.js', 'index.html'])
+  const data = { ...sample(), uiSha256: uiFiles['index.html'], uiFiles }
+  assert.match(renderReport(data), /assets\/bundle\.js/)
+  assert.throws(() => renderReport({ ...data, uiSha256: 'wrong' }), /清单/)
+  assert.throws(() => renderReport({ ...data, uiFiles: undefined }), /清单/)
+  writeFileSync(join(dir, 'assets', 'older.js'), 'history')
+  assert.ok(matchesBuild(uiFiles, buildManifest(dir)))
+  writeFileSync(file, 'changed')
+  assert.ok(!matchesBuild(uiFiles, buildManifest(dir)))
+  rmSync(file)
+  assert.ok(!matchesBuild(uiFiles, buildManifest(dir)))
+})

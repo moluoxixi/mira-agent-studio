@@ -1,0 +1,69 @@
+{
+  "name": "mira-agent-studio",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env server/main.ts --dev",
+    "model": "node scripts/model.ts",
+    "model:4b": "node scripts/model.ts --4b",
+    "model:embedding": "node scripts/model.ts --embedding",
+    "sandbox:setup": "node --env-file-if-exists=.env scripts/sandbox.ts",
+    "sandbox:check": "node --env-file-if-exists=.env scripts/sandbox.ts --ensure",
+    "backup": "node --env-file-if-exists=.env scripts/data.ts backup",
+    "restore": "node --env-file-if-exists=.env scripts/data.ts restore",
+    "central:backup": "node --env-file-if-exists=.env scripts/central.ts backup",
+    "central:restore": "node --env-file-if-exists=.env scripts/central.ts restore",
+    "central:import": "node --env-file-if-exists=.env scripts/central.ts import",
+    "format": "prettier --write src shared server scripts tests index.html vite.config.ts tsconfig.json package.json",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "start": "node --env-file-if-exists=.env server/main.ts",
+    "test": "node --test --test-concurrency=1 tests/*.test.ts",
+    "test:local": "node scripts/model.ts && node scripts/model.ts --4b && node --test tests/local.integration.ts",
+    "test:isolated": "node scripts/verify.ts isolated",
+    "test:stack": "node scripts/verify.ts stack",
+    "test:full": "node scripts/verify.ts full",
+    "verify": "node scripts/verify.ts all",
+    "report:check": "node scripts/check-report.ts"
+  },
+  "dependencies": {
+    "@a2a-js/sdk": "1.3.0",
+    "@aws-sdk/client-s3": "3.1189.0",
+    "@lucide/vue": "1.90.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0",
+    "bullmq": "6.7.13",
+    "casbin": "5.51.1",
+    "fflate": "0.8.4",
+    "ioredis": "6.1.0",
+    "jose": "6.3.1",
+    "node-llama-cpp": "3.22.4",
+    "openid-client": "6.9.1",
+    "pdfjs-dist": "6.5.438",
+    "pg": "8.23.1",
+    "vue": "3.5.47",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@vitejs/plugin-vue": "6.1.1",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "vue-tsc": "3.4.1"
+  },
+  "overrides": {
+    "casbin": {
+      "csv-parse": "7.0.3",
+      "minimatch": "11.0.12"
+    },
+    "cmake-js": {
+      "tar": "8.1.7"
+    }
+  }
+}

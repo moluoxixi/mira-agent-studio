@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="1260" height="730" viewBox="0 0 1260 730" role="img" aria-labelledby="title desc">
+<title id="title">团队自己能做什么</title>
+<desc id="desc">部署管理员登记可用资源。团队决定如何搭建、谁来发布，以及谁能实际使用。</desc>
+<defs>
+<marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#6246d8"/>
+</marker>
+<marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#225dbe"/>
+</marker>
+<marker id="arrow-teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#08785e"/>
+</marker>
+<marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#a14a13"/>
+</marker>
+<marker id="arrow-ink" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#27324e"/>
+</marker>
+<marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#ad374a"/>
+</marker>
+</defs>
+<g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1260" height="730" rx="0" fill="#fff" stroke="none" />
+<rect x="44" y="35" width="6" height="32" rx="3" fill="#674de3" stroke="none" />
+<text x="66" y="60" font-size="31" font-weight="680" fill="#1b2540" text-anchor="start">团队自己能做什么</text>
+<text x="66" y="94" font-size="17" font-weight="430" fill="#54627a" text-anchor="start">部署管理员登记可用资源。团队决定如何搭建、谁来发布，以及谁能实际使用。</text>
+<text x="1212" y="54" font-size="17" font-weight="650" fill="#6954cf" text-anchor="end">MIRA  /  03</text>
+<g id="diagram">
+<g aria-label="编辑者">
+<rect x="46" y="137" width="280" height="413" rx="15" fill="white" stroke="#d7cffb" stroke-width="1.6"/>
+<rect x="47" y="138" width="278" height="57" rx="14" fill="#f3f0ff" stroke="none" />
+<rect x="47" y="171" width="278" height="24" rx="0" fill="#f3f0ff" stroke="none" />
+<text x="66" y="175" font-size="21" font-weight="650" fill="#6246d8" text-anchor="start">编辑者</text>
+<circle cx="71" cy="234.125" r="4.2" fill="#6246d8"/>
+<text x="88" y="241.125" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">角色提示词</text>
+<text x="88" y="266.125" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">编写说明与示例</text>
+<circle cx="71" cy="316.375" r="4.2" fill="#6246d8"/>
+<text x="88" y="323.375" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">技能与资料</text>
+<text x="88" y="348.375" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">选择团队授权的版本</text>
+<circle cx="71" cy="398.625" r="4.2" fill="#6246d8"/>
+<text x="88" y="405.625" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">草稿试跑</text>
+<text x="88" y="430.625" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">保存并测试问题</text>
+<circle cx="71" cy="480.875" r="4.2" fill="#6246d8"/>
+<text x="88" y="487.875" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">申请发布</text>
+<text x="88" y="512.875" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">提交可用范围</text>
+</g>
+<g aria-label="发布人">
+<rect x="342" y="137" width="280" height="413" rx="15" fill="white" stroke="#c8daf9" stroke-width="1.6"/>
+<rect x="343" y="138" width="278" height="57" rx="14" fill="#eef5ff" stroke="none" />
+<rect x="343" y="171" width="278" height="24" rx="0" fill="#eef5ff" stroke="none" />
+<text x="362" y="175" font-size="21" font-weight="650" fill="#225dbe" text-anchor="start">发布人</text>
+<circle cx="367" cy="234.125" r="4.2" fill="#225dbe"/>
+<text x="384" y="241.125" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">审核申请</text>
+<text x="384" y="266.125" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">核对角色与试跑结果</text>
+<circle cx="367" cy="316.375" r="4.2" fill="#225dbe"/>
+<text x="384" y="323.375" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">上线管理</text>
+<text x="384" y="348.375" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">切换、回滚与下架</text>
+<circle cx="367" cy="398.625" r="4.2" fill="#225dbe"/>
+<text x="384" y="405.625" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">执行审批</text>
+<text x="384" y="430.625" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">核对申请人与原因</text>
+<circle cx="367" cy="480.875" r="4.2" fill="#225dbe"/>
+<text x="384" y="487.875" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">用量检查</text>
+<text x="384" y="512.875" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">查团队运行情况</text>
+</g>
+<g aria-label="使用者">
+<rect x="638" y="137" width="280" height="413" rx="15" fill="white" stroke="#b8e6d8" stroke-width="1.6"/>
+<rect x="639" y="138" width="278" height="57" rx="14" fill="#ebf9f5" stroke="none" />
+<rect x="639" y="171" width="278" height="24" rx="0" fill="#ebf9f5" stroke="none" />
+<text x="658" y="175" font-size="21" font-weight="650" fill="#08785e" text-anchor="start">使用者</text>
+<circle cx="663" cy="234.125" r="4.2" fill="#08785e"/>
+<text x="680" y="241.125" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">发现助手</text>
+<text x="680" y="266.125" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">按可见范围打开</text>
+<circle cx="663" cy="316.375" r="4.2" fill="#08785e"/>
+<text x="680" y="323.375" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">发起会话</text>
+<text x="680" y="348.375" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">附加文件或输入问题</text>
+<circle cx="663" cy="398.625" r="4.2" fill="#08785e"/>
+<text x="680" y="405.625" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">确认操作</text>
+<text x="680" y="430.625" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">逐次核对业务参数</text>
+<circle cx="663" cy="480.875" r="4.2" fill="#08785e"/>
+<text x="680" y="487.875" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">跟踪结果</text>
+<text x="680" y="512.875" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">取消、评价、导出</text>
+</g>
+<g aria-label="团队管理员">
+<rect x="934" y="137" width="280" height="413" rx="15" fill="white" stroke="#f3d7b6" stroke-width="1.6"/>
+<rect x="935" y="138" width="278" height="57" rx="14" fill="#fff5e9" stroke="none" />
+<rect x="935" y="171" width="278" height="24" rx="0" fill="#fff5e9" stroke="none" />
+<text x="954" y="175" font-size="21" font-weight="650" fill="#a14a13" text-anchor="start">团队管理员</text>
+<circle cx="959" cy="234.125" r="4.2" fill="#a14a13"/>
+<text x="976" y="241.125" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">人员管理</text>
+<text x="976" y="266.125" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">邀请、改角色、移除</text>
+<circle cx="959" cy="316.375" r="4.2" fill="#a14a13"/>
+<text x="976" y="323.375" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">能力授权</text>
+<text x="976" y="348.375" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">控制可用资料与操作</text>
+<circle cx="959" cy="398.625" r="4.2" fill="#a14a13"/>
+<text x="976" y="405.625" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">发布策略</text>
+<text x="976" y="430.625" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">要求测试或双人审批</text>
+<circle cx="959" cy="480.875" r="4.2" fill="#a14a13"/>
+<text x="976" y="487.875" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">用量限制</text>
+<text x="976" y="512.875" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">设置成员和模型配额</text>
+</g>
+<rect x="46" y="586" width="1168" height="49" rx="11" fill="#f5f7fb" stroke="#d9dfeb" />
+<text x="630" y="617" font-size="17" font-weight="550" fill="#27324e" text-anchor="middle">部署管理员单独分配接入点和团队上限。这项身份本身不会开放其他团队的会话、文档或草稿。</text>
+</g>
+<path d="M46 669H1214" fill="none" stroke="#e4e8f2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<text x="46" y="706" font-size="15" font-weight="500" fill="#657189" text-anchor="start">Mira Studio   ·   Web   /   全貌</text>
+<text x="1214" y="706" font-size="15" font-weight="450" fill="#657189" text-anchor="end">server/workspace.ts   ·   server/access.ts   ·   server/catalog.ts</text>
+</g>
+</svg>

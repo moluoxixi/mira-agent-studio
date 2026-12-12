@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="1260" height="730" viewBox="0 0 1260 730" role="img" aria-labelledby="title desc">
+<title id="title">草稿、版本与发布范围</title>
+<desc id="desc">草稿和上线版本相互独立。回滚会创建一个新发布版本，保留原来的发布历史。</desc>
+<defs>
+<marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#6246d8"/>
+</marker>
+<marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#225dbe"/>
+</marker>
+<marker id="arrow-teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#08785e"/>
+</marker>
+<marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#a14a13"/>
+</marker>
+<marker id="arrow-ink" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#27324e"/>
+</marker>
+<marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#ad374a"/>
+</marker>
+</defs>
+<g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1260" height="730" rx="0" fill="#fff" stroke="none" />
+<rect x="44" y="35" width="6" height="32" rx="3" fill="#674de3" stroke="none" />
+<text x="66" y="60" font-size="31" font-weight="680" fill="#1b2540" text-anchor="start">草稿、版本与发布范围</text>
+<text x="66" y="94" font-size="17" font-weight="430" fill="#54627a" text-anchor="start">草稿和上线版本相互独立。回滚会创建一个新发布版本，保留原来的发布历史。</text>
+<text x="1212" y="54" font-size="17" font-weight="650" fill="#6954cf" text-anchor="end">MIRA  /  11</text>
+<g id="diagram">
+<rect x="46" y="129" width="71" height="28" rx="9" fill="#f3f0ff" stroke="none" />
+<text x="81.5" y="148" font-size="15" font-weight="600" fill="#6246d8" text-anchor="middle">上线前</text>
+<g aria-label="保存草稿">
+<rect x="46" y="177" width="257.5" height="107" rx="14" fill="#f3f0ff" stroke="#d7cffb" />
+<text x="174.75" y="225" font-size="21" font-weight="650" fill="#6246d8" text-anchor="middle">保存草稿</text>
+<text x="174.75" y="251" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">角色、技能、服务</text>
+</g>
+<path d="M307.5 230.5h37" fill="none" stroke="#6246d8" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+<g aria-label="独立试跑">
+<rect x="349.5" y="177" width="257.5" height="107" rx="14" fill="#eef5ff" stroke="#c8daf9" />
+<text x="478.25" y="225" font-size="21" font-weight="650" fill="#225dbe" text-anchor="middle">独立试跑</text>
+<text x="478.25" y="251" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">按需跑测试集</text>
+</g>
+<path d="M611 230.5h37" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<g aria-label="提交申请">
+<rect x="653" y="177" width="257.5" height="107" rx="14" fill="#fff5e9" stroke="#f3d7b6" />
+<text x="781.75" y="225" font-size="21" font-weight="650" fill="#a14a13" text-anchor="middle">提交申请</text>
+<text x="781.75" y="251" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">锁定草稿与可见范围</text>
+</g>
+<path d="M914.5 230.5h37" fill="none" stroke="#a14a13" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" />
+<g aria-label="审核通过">
+<rect x="956.5" y="177" width="257.5" height="107" rx="14" fill="#ebf9f5" stroke="#b8e6d8" />
+<text x="1085.25" y="225" font-size="21" font-weight="650" fill="#08785e" text-anchor="middle">审核通过</text>
+<text x="1085.25" y="251" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">发布新版本</text>
+</g>
+<path d="M1084 288V359H242V414" fill="none" stroke="#08785e" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+<rect x="440" y="342" width="388" height="33" rx="16" fill="#fff" stroke="none" />
+<text x="634" y="365" font-size="17" font-weight="560" fill="#08785e" text-anchor="middle">用户按发布范围访问，不受未发布改动影响</text>
+<g aria-label="维护当前版本">
+<rect x="46" y="420" width="380" height="113" rx="14" fill="#08785e" stroke="#08785e" />
+<text x="236" y="471" font-size="21" font-weight="650" fill="#fff" text-anchor="middle">维护当前版本</text>
+<text x="236" y="497" font-size="16" font-weight="440" fill="#fff" text-anchor="middle">定期检查用量、评价与权限</text>
+</g>
+<path d="M430 459H510" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<g aria-label="继续编辑">
+<rect x="516" y="410" width="282" height="88" rx="14" fill="#eef5ff" stroke="#c8daf9" />
+<text x="657" y="448.5" font-size="21" font-weight="650" fill="#225dbe" text-anchor="middle">继续编辑</text>
+<text x="657" y="474.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">下一版先形成草稿</text>
+</g>
+<path d="M801 455H885" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<g aria-label="再发布">
+<rect x="891" y="410" width="323" height="88" rx="14" fill="#eef5ff" stroke="#c8daf9" />
+<text x="1052.5" y="448.5" font-size="21" font-weight="650" fill="#225dbe" text-anchor="middle">再发布</text>
+<text x="1052.5" y="474.5" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">保留上一版本的记录</text>
+</g>
+<path d="M430 499H469V576H510" fill="none" stroke="#a14a13" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" />
+<g aria-label="回滚">
+<rect x="516" y="530" width="282" height="93" rx="14" fill="#fff5e9" stroke="#f3d7b6" />
+<text x="657" y="571" font-size="21" font-weight="650" fill="#a14a13" text-anchor="middle">回滚</text>
+<text x="657" y="597" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">按旧配置发新版本</text>
+</g>
+<path d="M429 516H448V644H1051V629" fill="none" stroke="#ad374a" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)" stroke-dasharray="6 6"/>
+<g aria-label="下架">
+<rect x="891" y="530" width="323" height="93" rx="14" fill="#fff1f3" stroke="#f5cbd4" />
+<text x="1052.5" y="571" font-size="21" font-weight="650" fill="#ad374a" text-anchor="middle">下架</text>
+<text x="1052.5" y="597" font-size="16" font-weight="440" fill="#4a5670" text-anchor="middle">阻止新增调用</text>
+</g>
+</g>
+<path d="M46 669H1214" fill="none" stroke="#e4e8f2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<text x="46" y="706" font-size="15" font-weight="500" fill="#657189" text-anchor="start">Mira Studio   ·   Web   /   管理</text>
+<text x="1214" y="706" font-size="15" font-weight="450" fill="#657189" text-anchor="end">server/workspace.ts   ·   server/catalog.ts</text>
+</g>
+</svg>

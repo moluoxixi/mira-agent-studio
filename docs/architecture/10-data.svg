@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="1260" height="730" viewBox="0 0 1260 730" role="img" aria-labelledby="title desc">
+<title id="title">资料分别保存在哪里</title>
+<desc id="desc">本机和中心模式二选一。中心模式中，单个 Web 实例持有写锁，在内存里重建查询视图。</desc>
+<defs>
+<marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#6246d8"/>
+</marker>
+<marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#225dbe"/>
+</marker>
+<marker id="arrow-teal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#08785e"/>
+</marker>
+<marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#a14a13"/>
+</marker>
+<marker id="arrow-ink" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#27324e"/>
+</marker>
+<marker id="arrow-red" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+<path d="M0 0 L8 4 L0 8 L2 4Z" fill="#ad374a"/>
+</marker>
+</defs>
+<g font-family="Inter, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif">
+<rect x="0" y="0" width="1260" height="730" rx="0" fill="#fff" stroke="none" />
+<rect x="44" y="35" width="6" height="32" rx="3" fill="#674de3" stroke="none" />
+<text x="66" y="60" font-size="31" font-weight="680" fill="#1b2540" text-anchor="start">资料分别保存在哪里</text>
+<text x="66" y="94" font-size="17" font-weight="430" fill="#54627a" text-anchor="start">本机和中心模式二选一。中心模式中，单个 Web 实例持有写锁，在内存里重建查询视图。</text>
+<text x="1212" y="54" font-size="17" font-weight="650" fill="#6954cf" text-anchor="end">MIRA  /  10</text>
+<g id="diagram">
+<g aria-label="主服务核对身份  →  保存任务  →  记录执行与结果">
+<rect x="46" y="133" width="1168" height="71" rx="14" fill="#6246d8" stroke="#6246d8" />
+<text x="630" y="175.5" font-size="21" font-weight="650" fill="#fff" text-anchor="middle">主服务核对身份  →  保存任务  →  记录执行与结果</text>
+</g>
+<path d="M228 208V258" fill="none" stroke="#6246d8" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+<path d="M631 208V258" fill="none" stroke="#225dbe" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+<path d="M1030 208V258" fill="none" stroke="#08785e" stroke-opacity=".82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)" />
+<g aria-label="本机模式  ·  SQLite">
+<rect x="46" y="264" width="365" height="374" rx="15" fill="white" stroke="#d7cffb" stroke-width="1.6"/>
+<rect x="47" y="265" width="363" height="57" rx="14" fill="#f3f0ff" stroke="none" />
+<rect x="47" y="298" width="363" height="24" rx="0" fill="#f3f0ff" stroke="none" />
+<text x="66" y="302" font-size="21" font-weight="650" fill="#6246d8" text-anchor="start">本机模式  ·  SQLite</text>
+<circle cx="71" cy="356.25" r="4.2" fill="#6246d8"/>
+<text x="88" y="363.25" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">工作数据</text>
+<text x="88" y="388.25" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">团队、版本、文档、对话、任务</text>
+<circle cx="71" cy="428.75" r="4.2" fill="#6246d8"/>
+<text x="88" y="435.75" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">本机文件</text>
+<text x="88" y="460.75" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">mira.sqlite 与单实例锁分开</text>
+<circle cx="71" cy="501.25" r="4.2" fill="#6246d8"/>
+<text x="88" y="508.25" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">连接凭据</text>
+<text x="88" y="533.25" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">单独的主密钥或环境配置</text>
+<circle cx="71" cy="573.75" r="4.2" fill="#6246d8"/>
+<text x="88" y="580.75" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">恢复方式</text>
+<text x="88" y="605.75" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">校验快照后恢复到新目录</text>
+</g>
+<g aria-label="中心模式  ·  PostgreSQL">
+<rect x="447" y="264" width="367" height="374" rx="15" fill="white" stroke="#c8daf9" stroke-width="1.6"/>
+<rect x="448" y="265" width="365" height="57" rx="14" fill="#eef5ff" stroke="none" />
+<rect x="448" y="298" width="365" height="24" rx="0" fill="#eef5ff" stroke="none" />
+<text x="467" y="302" font-size="21" font-weight="650" fill="#225dbe" text-anchor="start">中心模式  ·  PostgreSQL</text>
+<circle cx="472" cy="356.25" r="4.2" fill="#225dbe"/>
+<text x="489" y="363.25" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">持久记录</text>
+<text x="489" y="388.25" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">按安装标识、表和行保存密文</text>
+<circle cx="472" cy="428.75" r="4.2" fill="#225dbe"/>
+<text x="489" y="435.75" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">本地读写视图</text>
+<text x="489" y="460.75" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">仅内存 SQLite 和全文索引</text>
+<circle cx="472" cy="501.25" r="4.2" fill="#225dbe"/>
+<text x="489" y="508.25" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">对象存储可选</text>
+<text x="489" y="533.25" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">S3 保存加密的文档、附件和结果</text>
+<circle cx="472" cy="573.75" r="4.2" fill="#225dbe"/>
+<text x="489" y="580.75" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">故障边界</text>
+<text x="489" y="605.75" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">持久化失败就停止确认写入</text>
+</g>
+<g aria-label="辅助服务  ·  可选">
+<rect x="849" y="264" width="365" height="374" rx="15" fill="white" stroke="#b8e6d8" stroke-width="1.6"/>
+<rect x="850" y="265" width="363" height="57" rx="14" fill="#ebf9f5" stroke="none" />
+<rect x="850" y="298" width="363" height="24" rx="0" fill="#ebf9f5" stroke="none" />
+<text x="869" y="302" font-size="21" font-weight="650" fill="#08785e" text-anchor="start">辅助服务  ·  可选</text>
+<circle cx="874" cy="356.25" r="4.2" fill="#08785e"/>
+<text x="891" y="363.25" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">Redis 和 BullMQ</text>
+<text x="891" y="388.25" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">只派发任务编号和尝试次数</text>
+<circle cx="874" cy="428.75" r="4.2" fill="#08785e"/>
+<text x="891" y="435.75" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">OpenBao</text>
+<text x="891" y="460.75" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">按只读权限加载指定的密钥</text>
+<circle cx="874" cy="501.25" r="4.2" fill="#08785e"/>
+<text x="891" y="508.25" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">OpenTelemetry</text>
+<text x="891" y="533.25" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">发送允许的状态、用量和耗时</text>
+<circle cx="874" cy="573.75" r="4.2" fill="#08785e"/>
+<text x="891" y="580.75" font-size="18" font-weight="580" fill="#27324e" text-anchor="start">Langfuse</text>
+<text x="891" y="605.75" font-size="15.5" font-weight="410" fill="#505f78" text-anchor="start">按追踪 ID 查看父子关系</text>
+</g>
+</g>
+<path d="M46 669H1214" fill="none" stroke="#e4e8f2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<text x="46" y="706" font-size="15" font-weight="500" fill="#657189" text-anchor="start">Mira Studio   ·   Web   /   管理</text>
+<text x="1214" y="706" font-size="15" font-weight="450" fill="#657189" text-anchor="end">server/postgres.ts   ·   server/objects.ts   ·   server/central-backup.ts</text>
+</g>
+</svg>

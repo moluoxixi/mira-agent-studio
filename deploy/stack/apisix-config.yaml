@@ -1,0 +1,19 @@
+apisix:
+  node_listen: 9080
+  enable_admin: false
+  enable_control: false
+  ssl:
+    enable: true
+    listen:
+      - port: 9443
+    ssl_protocols: TLSv1.2 TLSv1.3
+  dns_resolver:
+    - 127.0.0.11
+nginx_config:
+  worker_processes: 1
+  http:
+    enable_access_log: false
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml

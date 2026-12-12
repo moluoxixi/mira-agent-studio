@@ -1,0 +1,294 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue'
+import {
+  Plus,
+  Search,
+  RefreshCw,
+  CalendarClock,
+  CheckCircle2,
+  Hourglass,
+  CircleAlert,
+  ChevronRight,
+  ArrowUpRight,
+  ArrowLeft,
+} from '@lucide/vue'
+import { pendingJob, jobLabel, type WorkSummary } from '../../shared/web'
+import { dateTime, go, team, current, publish, state } from '../studio'
+import { dateInput, useWork, openChat } from '../web'
+import Empty from '../components/Empty.vue'
+import Avatar from '../components/Avatar.vue'
+import Modal from '../components/Modal.vue'
+const approval = publish.value && current.value === 'tasks/review'
+const { view, ready, error, busy, action, load } = useWork()
+const tab = ref(approval ? '待我审批' : '全部'),
+  q = ref(''),
+  source = ref(''),
+  status = ref('')
+const tabs = computed(() => ['全部', '进行中', '待处理', '已结束', ...(publish.value ? ['待我审批'] : [])])
+const group = (key: string) => {
+  if (key === '待我审批') return view.value.approvals
+  if (key === '进行中')
+    return view.value.jobs.filter((j) => ['queued', 'running', 'scheduled'].includes(j.status))
+  if (key === '待处理')
+    return view.value.jobs.filter((j) => ['approval', 'paused', 'error', 'rejected'].includes(j.status))
+  if (key === '已结束') return view.value.jobs.filter((j) => ['done', 'cancelled'].includes(j.status))
+  return view.value.jobs
+}
+const items = computed(() =>
+  group(tab.value).filter(
+    (j) =>
+      (!source.value || source.value === j.via) &&
+      (!status.value || status.value === j.status) &&
+      (j.name + ' ' + j.id + ' ' + j.title + ' ' + j.by).toLowerCase().includes(q.value.trim().toLowerCase()),
+  ),
+)
+const key = ref(''),
+  mode = ref(''),
+  reason = ref(''),
+  date = ref('')
+const picked = computed(() => group(tab.value).find((j) => j.id === key.value))
+const selected = computed(() => view.value.jobs.find((j) => j.id === key.value))
+const pending = computed(() => view.value.approvals.some((j) => j.id === key.value))
+const canDecide = computed(() => pending.value && publish.value)
+const selfWhy = computed(() =>
+  picked.value?.owner === state.value.me.id &&
+  (team.value.requireReview || team.value.approveTasks || picked.value?.requiredApproval)
+    ? '请另一位发布人或管理员处理此申请'
+    : '',
+)
+const isBusy = computed(() => (busy.value ? '正在处理，请稍候' : ''))
+function open(item: WorkSummary) {
+  key.value = item.id
+  mode.value = 'detail'
+  reason.value = ''
+  date.value = dateInput(Math.max(item.due, Date.now() + 120000))
+}
+function choose(t: string) {
+  tab.value = t
+  status.value = ''
+  q.value = ''
+  source.value = ''
+}
+async function update(op: string) {
+  if (op === 'approve' && !confirm('确认按原申请人的权限运行该任务？')) return
+  if (
+    op === 'cancel' &&
+    picked.value?.operationName &&
+    !confirm('已执行的外部操作不会自动撤回。继续停止吗？')
+  )
+    return
+  if (await action({ op, id: key.value, reason: reason.value, due: Date.parse(date.value) }, '已处理任务'))
+    key.value = ''
+}
+</script>
+<template>
+  <header class="page-head web-header">
+    <div>
+      <h1>任务中心</h1>
+      <p>查看对话和协作任务的进度，管理定时执行与失败重试。</p>
+    </div>
+    <button class="primary" @click="go('chat')"><Plus />新建任务</button>
+  </header>
+  <div class="stack">
+    <div class="web-metrics">
+      <div class="web-card">
+        <span><Hourglass />运行与排队</span
+        ><b>{{ view.jobs.filter((j) => ['running', 'queued'].includes(j.status)).length }}</b>
+      </div>
+      <div class="web-card">
+        <span><CalendarClock />已定时</span
+        ><b>{{ view.jobs.filter((j) => j.status === 'scheduled').length }}</b>
+      </div>
+      <div class="web-card">
+        <span><CircleAlert />待处理</span><b>{{ group('待处理').length }}</b>
+      </div>
+      <div class="web-card">
+        <span><CheckCircle2 />已完成</span><b>{{ view.jobs.filter((j) => j.status === 'done').length }}</b>
+      </div>
+    </div>
+    <div class="row wrap">
+      <div class="tabs slim task-tabs">
+        <button
+          v-for="t in tabs"
+          :key="t"
+          :class="{ active: tab === t }"
+          :aria-pressed="tab === t"
+          @click="choose(t)"
+        >
+          {{ t }}<span>{{ group(t).length }}</span>
+        </button>
+      </div>
+      <div class="row wrap push">
+        <label class="search"
+          ><Search /><input v-model="q" aria-label="搜索任务" placeholder="搜索任务标题、Agent 或编号"
+        /></label>
+        <Btn class="ico" tip="刷新" @click="load"><RefreshCw /></Btn>
+      </div>
+    </div>
+    <div class="filter-set" v-if="tab === '全部'">
+      <select aria-label="状态" v-model="status">
+        <option value="">全部状态</option>
+        <option v-for="(label, k) in jobLabel" :value="k">{{ label }}</option>
+      </select>
+      <select v-model="source" aria-label="来源">
+        <option value="">全部来源</option>
+        <option value="web">Web 对话</option>
+        <option value="a2a">A2A 调用</option>
+      </select>
+    </div>
+    <p v-if="error" class="info warn">{{ error }}</p>
+    <div class="web-list" v-if="items.length">
+      <div class="entry task" v-for="j in items" :key="j.id">
+        <Avatar :icon="j.icon" :size="39" />
+        <div class="grow">
+          <button class="task-name" @click="open(j)">
+            <strong class="ellipsis">{{ j.title }}</strong>
+          </button>
+          <p class="subtle ellipsis">
+            {{ j.name }} · v{{ j.v }} · {{ j.by }} · {{ j.via === 'a2a' ? 'A2A' : 'Web' }} · 第
+            {{ j.attempt }} 次
+          </p>
+        </div>
+        <span class="pill" :class="j.status">{{ jobLabel[j.status] }}</span>
+        <div class="task-date">
+          <span class="hint">{{ j.due > j.created && pendingJob(j.status) ? '预定执行' : '最后更新' }}</span>
+          <p>{{ dateTime(j.due > j.created && pendingJob(j.status) ? j.due : j.updated) }}</p>
+        </div>
+        <button class="text-btn" @click="open(j)">
+          {{ tab === '待我审批' ? '处理' : '详情' }}<ChevronRight />
+        </button>
+      </div>
+    </div>
+    <Empty
+      v-else-if="ready && !error"
+      :title="tab === '待我审批' ? '暂无待审批任务' : '暂无符合条件的任务'"
+      detail="在对话工作台发送消息即可创建任务。点击输入框下方的日历图标可安排执行时间。"
+      ><button class="secondary" @click="go('chat')">前往工作台<ArrowUpRight /></button
+    ></Empty>
+  </div>
+  <Modal v-if="picked" title="任务详情" :exit="() => (key = '')">
+    <div class="stack">
+      <div class="row">
+        <Avatar :icon="picked.icon" :size="42" />
+        <div class="grow">
+          <h3>{{ picked.name }}</h3>
+          <small>v{{ picked.v }} · {{ picked.by }}</small>
+        </div>
+        <span class="pill" :class="picked.status">{{ jobLabel[picked.status] }}</span>
+      </div>
+      <div class="summary-table">
+        <div>
+          <span>任务编号</span><code>{{ picked.id }}</code>
+        </div>
+        <div><span>提交时间</span>{{ dateTime(picked.created) }}</div>
+        <div><span>计划执行</span>{{ picked.due > picked.created ? dateTime(picked.due) : '尽快执行' }}</div>
+        <div v-if="picked.operationName"><span>MCP 操作</span>{{ picked.operationName }}</div>
+        <div v-if="picked.reason"><span>申请说明</span>{{ picked.reason }}</div>
+      </div>
+      <p class="info warn" v-if="picked.error">{{ picked.error }}</p>
+      <p class="info" v-if="canDecide">
+        批准后以申请人的身份执行。这里仅展示申请说明和操作名称，请在确认业务用途后批准。
+      </p>
+      <label class="field" v-if="mode === 'reject'"
+        ><span>驳回原因</span><textarea v-model="reason" rows="3" maxlength="240" />
+      </label>
+      <label class="field" v-else-if="mode === 'time'"
+        ><span>新的执行时间</span
+        ><input type="datetime-local" v-model="date" :min="dateInput(Date.now() + 60000)"
+      /></label>
+      <div class="row wrap" v-else-if="selected">
+        <button class="secondary sm" @click="openChat(selected.agent, selected.session)">
+          查看对话与进度<ArrowUpRight />
+        </button>
+        <button
+          class="secondary sm"
+          v-if="['approval', 'scheduled', 'queued'].includes(selected.status)"
+          @click="mode = 'time'"
+        >
+          调整时间
+        </button>
+        <Btn
+          class="text-btn danger-text"
+          v-if="pendingJob(selected.status) || selected.status === 'paused'"
+          :why="isBusy"
+          @click="update('cancel')"
+          >取消任务</Btn
+        >
+        <Btn
+          v-if="['error', 'cancelled', 'rejected', 'paused'].includes(selected.status)"
+          class="secondary sm"
+          :why="isBusy || (selected.operationName ? '请先核对外部操作结果，再从对话中重新发起并确认' : '')"
+          @click="update(selected.status === 'paused' ? 'resume' : 'retry')"
+          >{{ selected.status === 'paused' ? '从原输入恢复' : '重新运行' }}</Btn
+        >
+      </div>
+    </div>
+    <template #footer>
+      <button v-if="mode !== 'detail'" class="secondary" @click="mode = 'detail'"><ArrowLeft />返回</button
+      ><button v-else class="secondary" @click="key = ''">关闭</button>
+      <Btn
+        class="primary"
+        v-if="mode === 'reject'"
+        :why="isBusy || (!reason.trim() ? '请填写驳回原因' : '')"
+        @click="update('reject')"
+        >确认驳回</Btn
+      >
+      <Btn
+        class="primary"
+        v-else-if="mode === 'time'"
+        :why="isBusy || (!date || Date.parse(date) <= Date.now() ? '请设置未来的时间' : '')"
+        @click="update('reschedule')"
+        >保存时间</Btn
+      >
+      <template v-else-if="canDecide"
+        ><button class="secondary danger-text" @click="mode = 'reject'">驳回</button
+        ><Btn class="primary" :why="isBusy || selfWhy" @click="update('approve')">批准运行</Btn></template
+      >
+    </template>
+  </Modal>
+</template>
+<style scoped>
+.task-name {
+  max-width: 100%;
+  font-size: 14px;
+  justify-content: flex-start;
+  display: flex;
+}
+.task-name:hover {
+  color: var(--purple);
+}
+.task-date {
+  font-size: 12px;
+  min-width: 141px;
+  margin: 0 clamp(0px, 1vw, 20px);
+}
+.task .pill {
+  min-width: 66px;
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .task-date {
+    margin: 0;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    flex: 1 0 52%;
+  }
+  .task > .grow {
+    flex-basis: 50%;
+  }
+}
+@media (max-width: 455px) {
+  .tabs.task-tabs {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .tabs.task-tabs button {
+    flex-direction: column;
+    flex: 1 0 auto;
+    height: 51px;
+    gap: 3px;
+  }
+}
+</style>

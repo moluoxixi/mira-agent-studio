@@ -1,0 +1,5 @@
+*
+!worker.py
+!requirements.txt
+!cordis.patch.yml
+!Dockerfile
