@@ -1,0 +1,68 @@
+name: Mira dual OpenSandbox proof
+on:
+  push:
+    branches: ['codex/mira-two-real-sandboxes-20261213']
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    if: github.repository == 'moluoxixi/mira-agent-studio' && github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      MIRA_SANDBOX: opensandbox
+      MIRA_SANDBOX_LIMIT: '2'
+      DOCKER_HOST: unix:///var/run/docker.sock
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.9.5'
+          enable-cache: false
+      - name: Verify pinned Mira files and local Linux Docker
+        id: check
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          uv --version
+          df -h .
+          node --check scripts/mira-dual-opensandbox.mjs
+          node scripts/mira-dual-opensandbox.mjs --preflight
+          test -z "$(docker ps -aq --filter label=mira-lease)"
+          test ! -e .env
+      - name: Install locked server runtime dependencies
+        run: npm ci --ignore-scripts --omit=dev --omit=optional --no-audit --no-fund
+      - name: Run stock OpenSandbox setup and real DSH self-check
+        id: setup
+        run: npm run sandbox:setup
+      - name: Stock simultaneous container and file isolation test
+        shell: bash
+        run: |
+          node --test --test-reporter=tap --test-name-pattern='^opensandbox 同时启动两个独立容器' tests/isolation.integration.ts | tee "$RUNNER_TEMP/native.tap"
+          grep -qx '# pass 1' "$RUNNER_TEMP/native.tap"
+      - name: Original local delegation - return, cancellation, timeout and revoked access
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: node scripts/mira-dual-opensandbox.mjs --mode=stock > "$RUNNER_TEMP/stock.json"
+      - name: In-process A2A prototype - same four real sandbox checks
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: node scripts/mira-dual-opensandbox.mjs --mode=local-lease > "$RUNNER_TEMP/a2a.json"
+      - name: Check for leaked test workers, remove on failure
+        if: ${{ always() && steps.check.outcome == 'success' }}
+        shell: bash
+        run: |
+          ids="$(docker ps -aq --filter label=mira-lease --filter label=io.mira.worker=dsh-0.2.3a3-execd-1.1.0)"
+          if [ -n "$ids" ]; then
+            echo "::error::Mira test worker(s) left behind before cleanup"
+            printf '%s\n' "$ids" | xargs -r docker rm -f
+            exit 1
+          fi
+          echo "No Mira workers remain on this disposable Docker engine."
