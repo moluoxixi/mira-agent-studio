@@ -4,11 +4,13 @@ export type Harness = keyof typeof runtimeVersion
 export type ExecutionMode = 'answer' | 'auto' | 'flow'
 export const modeNames = { answer: '问答', auto: '自主', flow: '流程' }
 export const harnessNames = { dsh: 'DSH', codex: 'Codex' }
+export const sandboxNames = { default: '跟随部署', opensandbox: 'OpenSandbox', docker: 'Docker 直连' }
 export type Environment = {
   id: string
   name: string
   engine: Harness
-  sandbox: 'opensandbox' | 'docker' | 'default'
+  // Omitted from team-facing views. A stored execution profile must always specify a sandbox.
+  sandbox?: keyof typeof sandboxNames
   steps: number
   enabled: boolean
   revision: number

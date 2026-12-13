@@ -468,8 +468,11 @@ export function change({ team, me, providers, discovered, runs, origin }: Change
   check(false, '未知的操作')
 }
 
-export function projectSpace(space: Space, me: Member) {
+export function projectSpace(space: Space, me: Member, operator = false) {
   const accessible = new Set(space.employees?.filter((e) => employeeVisible(me, e)).map((e) => e.id))
+  if (space.environments && !(operator && me.role === 'owner')) {
+    space.environments = space.environments.map(({ sandbox, image, ...settings }) => settings)
+  }
   space.services = space.services
     .filter((s) => !isLibrary(s) || me.role === 'owner' || libraryGrant(s, me).level !== 'none')
     .map((s) => (isLibrary(s) ? projectedLibrary(s, me) : s))

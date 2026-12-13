@@ -148,6 +148,28 @@ test('工号、成员目录、主管移交、非交互身份及管理员边界',
   assert.throws(() => f.call({ op: 'detail', team: f.db.profile(f.user).teams[1].id, staff, id: 'missing' }))
 })
 
+test('个人委托可以核对隔离和回收状态，事项详情不展示沙箱底座', async (t) => {
+  const f = setup(t)
+  const who = f.invite()
+  const staff = f.hire({ dispatchers: [who] })
+  const id = f.act(f.task(staff, { lane: 'personal' }), who)
+  const done = await f.run(staff, id, who)
+  assert.equal(done.status, 'review')
+  const run = f.db.runs(f.team).find((r) => r.id === done.outputs[0].runId)!
+  const status = {
+    state: 'released',
+    engine: 'codex',
+    policyChecked: true,
+    harnessCompleted: true,
+    rounds: 2,
+  } as const
+  f.db.saveRun(f.team, { ...run, isolation: { ...status, provider: 'docker' } })
+  const result = f.get(staff, id, who).outputs[0].isolation!
+  assert.ok(!('provider' in result))
+  assert.deepEqual(result, { ...status, environment: undefined })
+  assert.equal(f.db.runs(f.team)[0].isolation?.provider, 'docker')
+})
+
 test('岗位与个人委托的记忆、结果、附件不互通，使用同一 Agent 的两名员工也隔离', async (t) => {
   const f = setup(t),
     a = f.invite(),

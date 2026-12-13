@@ -15,6 +15,15 @@ const budget = 512 * 1024 * 1024
 const binary = ['python', '-IBu', '/opt/mira/worker.py']
 const failure = '运行隔离检查未通过，任务已停止。请在平台管理中检查执行环境。'
 const noDocker = '隔离服务不可用，请确认 Docker 已启动、执行镜像已准备好，然后重试。'
+// A failed start can be saved in a shared job, including when the initiator is an operator.
+// Only an explicit diagnostic probe should receive the underlying service error.
+class WorkspaceStartError extends AppError {
+  diagnostic: string
+  constructor(diagnostic: string, status = 503) {
+    super('无法启动独立工作区，请联系部署管理员检查运行环境后重试。', status)
+    this.diagnostic = diagnostic
+  }
+}
 type Mode = Exclude<SandboxMode, 'text'>
 export type SandboxOptions = {
   mode: Mode
@@ -234,6 +243,7 @@ export class Sandboxes {
     profile: Environment = standardEnvironment,
   ): Promise<ExecutionLease> {
     signal.throwIfAborted()
+    check(profile.sandbox, '运行环境缺少沙箱配置，请重新验证', 409)
     const opts = profile.sandbox === 'default' ? this.options : { ...this.options, mode: profile.sandbox }
     check(
       profile.enabled &&
@@ -242,7 +252,8 @@ export class Sandboxes {
       '运行环境已停用或镜像已变更，请重新检查',
       409,
     )
-    check(opts.mode === 'docker' || opts.controller, '此部署未安装 OpenSandbox 控制器', 409)
+    if (opts.mode !== 'docker' && !opts.controller)
+      throw new WorkspaceStartError('此部署未安装 OpenSandbox 控制器', 409)
     const slots = reservation || this.reserve(1)
     check(this.grants.has(slots) && slots.busy < slots.size, failure, 503)
     slots.busy++
@@ -334,7 +345,7 @@ export class Sandboxes {
       await close()
       if (signal.aborted) throw signal.reason
       this.problem = e instanceof AppError ? e.message : noDocker
-      throw new AppError(this.problem, 503)
+      throw new WorkspaceStartError(this.problem)
     }
   }
   private probing = false
@@ -370,6 +381,9 @@ export class Sandboxes {
       const record = run.isolation
       check(record?.policyChecked && record.harnessCompleted && record.state === 'released', failure, 503)
       return record
+    } catch (error) {
+      if (error instanceof WorkspaceStartError) throw new AppError(error.diagnostic, error.status)
+      throw error
     } finally {
       this.probing = false
     }

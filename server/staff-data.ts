@@ -141,7 +141,7 @@ export class StaffData {
       this.log(c, j.by, j.status === 'done' ? '已提交结果，等待人工核对' : '执行中止，需人工处理')
     }
   }
-  private isolation(j: WorkItem): CaseOutput['isolation'] {
+  private isolation(j: WorkItem, operator: boolean): CaseOutput['isolation'] {
     if (!j.runId) return
     const row = this.db
       .prepare(
@@ -151,12 +151,21 @@ export class StaffData {
     if (!row?.body) return
     const { provider, state, policyChecked, harnessCompleted, engine, rounds, environment } =
       parse<NonNullable<CaseOutput['isolation']>>(row)
-    return { provider, state, policyChecked, harnessCompleted, engine, rounds, environment }
+    return {
+      ...(operator ? { provider } : {}),
+      state,
+      policyChecked,
+      harnessCompleted,
+      engine,
+      rounds,
+      environment,
+    }
   }
   detail(team: Space, me: Member, x: Action): CaseDetail {
     const { c, e } = this.read(team, me, x)
     const { team: _, scope, nonce, requestHash, ...detail } = c
     const outputs: CaseOutput[] = []
+    const operator = this.store.registry.operator(me.id)
     // Reuse the caller's current memory scope. Never copy old memory text into a job or a case log.
     let memories: Map<string, StaffMemory> | undefined
     const providers = this.store.providers(team.id)
@@ -175,7 +184,7 @@ export class StaffData {
           ...base,
           ...publicProgress(j.progress, j.status === 'done'),
           runId: j.runId,
-          isolation: this.isolation(j),
+          isolation: this.isolation(j, operator),
           operation: j.operation,
           operationName: j.operationName,
           continued: !!j.assignment.previous,

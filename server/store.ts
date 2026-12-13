@@ -18,6 +18,7 @@ import { uid, number, required, allow, check, text, digest, trialHash, fingerpri
 import { newSpace } from './examples.ts'
 import { staffAttention, staffStamp } from './staff-policy.ts'
 import { change, projectSpace } from './workspace.ts'
+import { auditSource, projectRun } from './records.ts'
 import { teamSources } from './mcp.ts'
 import type { PlatformInfo, PlatformTeam } from '../shared/web.ts'
 import { Registry, type Exchange, type Identity, targets } from './registry.ts'
@@ -443,6 +444,7 @@ export class Store {
   }
   state(user: string, teamId?: string): State {
     const profile = this.profile(user)
+    const operator = !!profile.operator
     const { team, me } = this.space(user, teamId || required(profile.teams[0], '当前账号尚未加入团队').id)
     const owner = me.role === 'owner',
       canRead = me.role !== 'member'
@@ -491,20 +493,22 @@ export class Store {
             )
           : 0,
       },
-      team: projectSpace(team, me),
+      team: projectSpace(team, me, operator),
       providers: this.providers(team.id),
       sources: owner ? teamSources(team.id, this.registry.sources(team.id)) : [],
       runs: recent
         .filter((r) => me.role === 'publisher' || owner || r.user === user)
-        .map(({ hash, checkStamp, ...r }) => ({
-          ...r,
-          currentDraft: canRead && current.get(r.agentId) === hash,
-          currentCheck: canRead && !!checkStamp && checks.get(r.agentId + '/' + r.checkId) === checkStamp,
+        .map((r) => ({
+          ...projectRun(r, operator),
+          currentDraft: canRead && current.get(r.agentId) === r.hash,
+          currentCheck: canRead && !!r.checkStamp && checks.get(r.agentId + '/' + r.checkId) === r.checkStamp,
         })),
       today: this.today(team.id),
       audits: canRead
         ? this.db
-            .prepare('SELECT body FROM audit WHERE team=? ORDER BY rowid DESC LIMIT 200')
+            .prepare(
+              'SELECT body FROM ' + auditSource(operator) + ' WHERE team=? ORDER BY rowid DESC LIMIT 200',
+            )
             .all(team.id)
             .map((r) => parse<Audit>(r))
         : [],

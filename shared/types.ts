@@ -140,7 +140,8 @@ export type IsolationRecord = {
   revision?: number
   rounds?: number
   image?: string
-  provider: Exclude<SandboxMode, 'text'>
+  // Only deployment operators receive the sandbox provider in the web UI.
+  provider?: Exclude<SandboxMode, 'text'>
   state: 'creating' | 'active' | 'released' | 'cleanup-pending' | 'failed'
   worker?: string
   receipt?: string

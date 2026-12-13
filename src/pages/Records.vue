@@ -4,6 +4,7 @@ import { Search, RefreshCw, ThumbsUp, ThumbsDown, ChevronDown } from '@lucide/vu
 import { csv } from '../web'
 import { page, team, edit, go, current, dateTime, attempt, toast, api, intoClipboard } from '../studio'
 import type { Run, Audit } from '../../shared/types'
+import { sandboxNames } from '../../shared/execution'
 import Empty from '../components/Empty.vue'
 const runs = page.value === 'runs',
   query = ref(runs ? current.value.split('/')[1] || '' : ''),
@@ -86,7 +87,7 @@ function writeRows(entries: (Run | Audit)[]) {
         r.tokens,
         r.cost,
         r.ms,
-        r.isolation?.provider,
+        r.isolation && (r.isolation.provider || '独立工作区'),
         r.isolation?.worker,
         r.isolation && isolation[r.isolation.state],
         r.isolation?.policyChecked ? '通过' : '',
@@ -271,8 +272,10 @@ onBeforeUnmount(() => {
                 <div><span>版本</span>{{ r.v ? '在线 v' + r.v : '草稿第 ' + r.rev + ' 次保存' }}</div>
                 <div><span>模型</span>{{ r.model }}</div>
                 <div v-if="r.isolation">
-                  <span>独立工作区</span
-                  >{{ r.isolation.provider === 'opensandbox' ? 'OpenSandbox' : 'Docker' }} ·
+                  <span>独立工作区</span>
+                  <template v-if="r.isolation.provider">
+                    {{ sandboxNames[r.isolation.provider] }} ·
+                  </template>
                   {{ isolation[r.isolation.state] }} {{ r.isolation.worker ? ' · ' + r.isolation.worker : ''
                   }}{{ r.isolation.recovered ? ' · 重启后已核对' : '' }}
                   {{ r.isolation.ms ? ' · ' + (r.isolation.ms / 1000).toFixed(1) + ' 秒' : '' }}

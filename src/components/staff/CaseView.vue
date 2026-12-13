@@ -15,6 +15,7 @@ import { api, team, state, dateTime, go, publish, intoClipboard } from '../../st
 import { dateInput } from '../../web'
 import { type Badge, type EmployeeView, type CaseDetail, caseLabels, finalCase } from '../../../shared/staff'
 import { jobLabel } from '../../../shared/web'
+import { sandboxNames } from '../../../shared/execution'
 import { canAssign, pending, save, stopped } from './api'
 import Modal from '../Modal.vue'
 import JobSteps from '../JobSteps.vue'
@@ -262,7 +263,7 @@ async function submit() {
             <p class="task-content">{{ d.text }}</p>
           </details>
           <div v-if="j.isolation" class="hint">
-            {{ j.isolation.provider === 'opensandbox' ? 'OpenSandbox' : 'Docker' }}
+            {{ j.isolation.provider ? sandboxNames[j.isolation.provider] : '独立工作区' }}
             <template v-if="j.isolation.policyChecked"> · 隔离检查通过</template>
             <template v-if="j.isolation.harnessCompleted">
               · {{ j.isolation.engine === 'codex' ? 'Codex' : 'DSH' }} 已完成 ·
