@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">对话、附件与任务提交</title><desc id="d">业务同事选用自己有权限的发布版。每次发送会创建一个可追踪的任务，可以立刻办，也可以预约一次执行。 每轮最多 4 份附件，合计提取文字不超过 12 万字。每个对话最多 100 轮。删除对话后仍保留团队运行与用量记录。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">资料与对话</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="15-ragflow.svg" aria-label="15 本地检索与 RAGFlow 切换"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="17-execution-modes.svg" aria-label="17 问答、自主与流程模式"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">16</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="360" lengthAdjust="spacingAndGlyphs">对话、附件与任务提交</text>
+<text x="988.346" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="239.654" lengthAdjust="spacingAndGlyphs">对话工作台 → 新对话 / 历史对话</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="945.6" lengthAdjust="spacingAndGlyphs">业务同事选用自己有权限的发布版。每次发送会创建一个可追踪的任务，可以立刻办，也可以预约一次执行。</text>
+</g><g id="diagram">
+<text x="168.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">01</text>
+<g aria-label="选用在线 Agent">
+<rect x="52" y="236" width="249" height="140" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="70" y="288.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="148.145" lengthAdjust="spacingAndGlyphs">选用在线 Agent</text>
+<text x="70" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">新建或继续自己的对话</text>
+<text x="70" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">核对当前版本和使用权限</text>
+</g>
+<path d="M310 306 L350 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M342 301.52 L350 306 L342 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M176.5 385 L176.5 468" fill="none" stroke="#9B5413" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M180.644 460.6 L176.5 468 L172.356 460.6" fill="none" stroke="#9B5413" stroke-width="1.55"/>
+<rect x="111.9" y="410" width="129.2" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="121.9" y="429.616" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="109.2" lengthAdjust="spacingAndGlyphs">版本或权限变化</text>
+<g aria-label="重新开对话">
+<rect x="52" y="477" width="249" height="146" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="70" y="532.197" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="97.5" lengthAdjust="spacingAndGlyphs">重新开对话</text>
+<text x="70" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="132" lengthAdjust="spacingAndGlyphs">无法继续旧会话时</text>
+<text x="70" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="165" lengthAdjust="spacingAndGlyphs">先确认旧内容仍可读取</text>
+</g>
+<text x="477.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">02</text>
+<g aria-label="准备本轮内容">
+<rect x="361" y="236" width="249" height="140" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="379" y="288.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">准备本轮内容</text>
+<text x="379" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">填写问题、检查附件文字</text>
+<text x="379" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">按需手动选择操作与参数</text>
+</g>
+<path d="M619 306 L659 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M651 301.52 L659 306 L651 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M485.5 385 L485.5 468" fill="none" stroke="#9B5413" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M489.644 460.6 L485.5 468 L481.356 460.6" fill="none" stroke="#9B5413" stroke-width="1.55"/>
+<rect x="428.7" y="410" width="113.6" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="438.7" y="429.616" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="93.6" lengthAdjust="spacingAndGlyphs">选择手动操作</text>
+<g aria-label="逐项确认参数">
+<rect x="361" y="477" width="249" height="146" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="379" y="532.197" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="117" lengthAdjust="spacingAndGlyphs">逐项确认参数</text>
+<text x="379" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">需要审批的动作还要送审</text>
+<text x="379" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="165" lengthAdjust="spacingAndGlyphs">不自动转交全文和附件</text>
+</g>
+<text x="786.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">03</text>
+<g aria-label="提交办理">
+<rect x="670" y="236" width="249" height="140" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="688" y="288.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="81.6" lengthAdjust="spacingAndGlyphs">提交办理</text>
+<text x="688" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">记录本次版本、环境和身份</text>
+<text x="688" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">按规则进入审批或调度</text>
+</g>
+<path d="M928 306 L968 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M960 301.52 L968 306 L960 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M794.5 385 L794.5 468" fill="none" stroke="#275AA1" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M798.644 460.6 L794.5 468 L790.356 460.6" fill="none" stroke="#275AA1" stroke-width="1.55"/>
+<rect x="737.7" y="410" width="113.6" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="747.7" y="429.616" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="93.6" lengthAdjust="spacingAndGlyphs">预约或缺材料</text>
+<g aria-label="任务中心跟进">
+<rect x="670" y="477" width="249" height="146" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="688" y="532.197" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="117" lengthAdjust="spacingAndGlyphs">任务中心跟进</text>
+<text x="688" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="198" lengthAdjust="spacingAndGlyphs">到时再排队，办理中可补件</text>
+<text x="688" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">离开网页不影响后台调度</text>
+</g>
+<text x="1095.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">04</text>
+<g aria-label="查看答复与产物">
+<rect x="979" y="236" width="249" height="140" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="997" y="288.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">查看答复与产物</text>
+<text x="997" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">核对来源、文稿和操作结果</text>
+<text x="997" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">可评价、追问或导出对话</text>
+</g>
+<path d="M1103.5 385 L1103.5 468" fill="none" stroke="#405977" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M1107.644 460.6 L1103.5 468 L1099.356 460.6" fill="none" stroke="#405977" stroke-width="1.55"/>
+<rect x="1062.3" y="410" width="82.4" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="1072.3" y="429.616" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="62.4" lengthAdjust="spacingAndGlyphs">整理历史</text>
+<g aria-label="管理自己的对话">
+<rect x="979" y="477" width="249" height="146" rx="12" fill="#F2F6FA" stroke="#D3E0EA" stroke-width="1.25"/>
+<text x="997" y="532.197" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="136.5" lengthAdjust="spacingAndGlyphs">管理自己的对话</text>
+<text x="997" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="165" lengthAdjust="spacingAndGlyphs">可搜索、置顶和重命名</text>
+<text x="997" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="148.5" lengthAdjust="spacingAndGlyphs">下载前重新核对来源</text>
+</g>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="919.914" lengthAdjust="spacingAndGlyphs">每轮最多 4 份附件，合计提取文字不超过 12 万字。每个对话最多 100 轮。删除对话后仍保留团队运行与用量记录。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="160.052" lengthAdjust="spacingAndGlyphs">src/pages/Workroom.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/pages/Workroom.vue" aria-label="src/pages/Workroom.vue"><rect x="128" y="762" width="168.052" height="32" fill="transparent"/></a>
+<text x="315.052" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="86.449" lengthAdjust="spacingAndGlyphs">jobs.ts · L539</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/jobs.ts#L539" aria-label="server/jobs.ts#L539"><rect x="311.052" y="762" width="94.449" height="32" fill="transparent"/></a>
+<text x="424.502" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="63.218" lengthAdjust="spacingAndGlyphs">runtime.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/runtime.ts" aria-label="server/runtime.ts"><rect x="420.502" y="762" width="71.218" height="32" fill="transparent"/></a>
+<text x="1059.684" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">22  任务状态、暂停与取消</text>
+<a href="22-task-states.svg" aria-label="22 任务状态、暂停与取消"><rect x="1053.684" y="761" width="180.316" height="34" fill="transparent"/></a>
+<text x="868.368" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">17  问答、自主与流程模式</text>
+<a href="17-execution-modes.svg" aria-label="17 问答、自主与流程模式"><rect x="862.368" y="761" width="180.316" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

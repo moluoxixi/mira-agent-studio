@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">Mira Agent Studio 整体架构</title><desc id="d">Agent 定义能做什么，数字员工用自己的工号承担工作。Mira 管理授权、交办与进度，每次本地执行都用独立沙箱。 执行程序、沙箱和知识检索可分别更换。切换 DSH 或 Codex 后，团队模型、岗位授权、审批和记忆仍由 Mira 管理。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="115.5" lengthAdjust="spacingAndGlyphs">架构与功能图册</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">01</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="462.6" lengthAdjust="spacingAndGlyphs">Mira Agent Studio 整体架构</text>
+<text x="1024.999" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="203.001" lengthAdjust="spacingAndGlyphs">当前实现  /  仅 Web 工作台</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="1016.815" lengthAdjust="spacingAndGlyphs">Agent 定义能做什么，数字员工用自己的工号承担工作。Mira 管理授权、交办与进度，每次本地执行都用独立沙箱。</text>
+</g><g id="diagram">
+<rect x="52" y="195" width="376" height="75" rx="10" fill="#F2F6FA" stroke="#CBDAE7" stroke-width="1.2"/>
+<text x="141.94" y="225.2" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="196.12" lengthAdjust="spacingAndGlyphs">Web 工作台 · Vue 3</text>
+<text x="147.6" y="254.048" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">业务同事、主管和管理员</text>
+<path d="M240 277 L240 302" fill="none" stroke="#314461" stroke-width="1.85"/>
+<path d="M244.48 294 L240 302 L235.52 294" fill="none" stroke="#314461" stroke-width="1.85"/>
+<rect x="452" y="195" width="376" height="75" rx="10" fill="#F2F6FA" stroke="#CBDAE7" stroke-width="1.2"/>
+<text x="560" y="225.2" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="160" lengthAdjust="spacingAndGlyphs">数字员工自动派工</text>
+<text x="530.8" y="254.048" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="218.4" lengthAdjust="spacingAndGlyphs">定时计划或已批准的业务事件</text>
+<path d="M640 277 L640 302" fill="none" stroke="#314461" stroke-width="1.85"/>
+<path d="M644.48 294 L640 302 L635.52 294" fill="none" stroke="#314461" stroke-width="1.85"/>
+<rect x="852" y="195" width="376" height="75" rx="10" fill="#F2F6FA" stroke="#CBDAE7" stroke-width="1.2"/>
+<text x="974.66" y="225.2" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="130.68" lengthAdjust="spacingAndGlyphs">外部 A2A 请求</text>
+<text x="939.2" y="254.048" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">按需接入，携带获准的身份</text>
+<path d="M1040 277 L1040 302" fill="none" stroke="#314461" stroke-width="1.85"/>
+<path d="M1044.48 294 L1040 302 L1035.52 294" fill="none" stroke="#314461" stroke-width="1.85"/>
+<rect x="52" y="309" width="1176" height="101" rx="13" fill="#162744" stroke="none" stroke-width="1.2"/>
+<text x="77" y="348.38" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.5" font-weight="600" textLength="214.246" lengthAdjust="spacingAndGlyphs">Mira 主服务 · Node.js</text>
+<text x="77" y="384.228" fill="#DBE6F9" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.3" font-weight="400" textLength="164.558" lengthAdjust="spacingAndGlyphs">跨 Agent 编排与授权</text>
+<path d="M315 330 L315 390" fill="none" stroke="#587093" stroke-width="1.25"/>
+<text x="343" y="349.2" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="100" lengthAdjust="spacingAndGlyphs">身份与权限</text>
+<text x="343" y="383.264" fill="#DBE6F9" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.4" font-weight="400" textLength="139.2" lengthAdjust="spacingAndGlyphs">账号、团队、工号</text>
+<text x="556" y="349.2" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="125.24" lengthAdjust="spacingAndGlyphs">Agent 与事项</text>
+<text x="556" y="383.264" fill="#DBE6F9" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.4" font-weight="400" textLength="139.2" lengthAdjust="spacingAndGlyphs">草稿、发布、派工</text>
+<text x="770" y="349.2" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="100" lengthAdjust="spacingAndGlyphs">任务与审批</text>
+<text x="770" y="383.264" fill="#DBE6F9" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.4" font-weight="400" textLength="139.2" lengthAdjust="spacingAndGlyphs">协作、暂停、续办</text>
+<text x="990" y="349.2" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="140" lengthAdjust="spacingAndGlyphs">每次调用前核验</text>
+<text x="990" y="383.264" fill="#DBE6F9" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.4" font-weight="400" textLength="139.2" lengthAdjust="spacingAndGlyphs">范围、参数、预算</text>
+<path d="M240 417 L240 464" fill="none" stroke="#5640BA" stroke-width="1.7"/>
+<path d="M244.2 456.5 L240 464 L235.8 456.5" fill="none" stroke="#5640BA" stroke-width="1.7"/>
+<path d="M235.8 424.5 L240 417 L244.2 424.5" fill="none" stroke="#5640BA" stroke-width="1.7"/>
+<text x="253" y="445.688" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.8" font-weight="600" textLength="126.4" lengthAdjust="spacingAndGlyphs">分配、执行、回收</text>
+<rect x="52" y="471" width="376" height="170" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="71" y="504.2" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="140" lengthAdjust="spacingAndGlyphs">本地执行与隔离</text>
+<path d="M71 517 L409 517" fill="none" stroke="#CFC6F2" stroke-width="1.15"/>
+<rect x="71" y="529" width="164" height="40" rx="7" fill="#FFFFFF" stroke="#CFC6F2" stroke-width="1.2"/>
+<text x="83" y="554.904" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.4" font-weight="600" textLength="49.036" lengthAdjust="spacingAndGlyphs">沙箱 A</text>
+<text x="186.53" y="553.348" fill="#5640BA" font-family="Arial, sans-serif" font-size="16.8" font-weight="600" textLength="35.47" lengthAdjust="spacingAndGlyphs">DSH</text>
+<rect x="245" y="529" width="164" height="40" rx="7" fill="#FFFFFF" stroke="#CFC6F2" stroke-width="1.2"/>
+<text x="257" y="554.904" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.4" font-weight="600" textLength="46.314" lengthAdjust="spacingAndGlyphs">沙箱 B</text>
+<text x="344.657" y="553.348" fill="#5640BA" font-family="Arial, sans-serif" font-size="16.8" font-weight="600" textLength="51.343" lengthAdjust="spacingAndGlyphs">Codex</text>
+<text x="71" y="594.868" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.3" font-weight="400" textLength="306.098" lengthAdjust="spacingAndGlyphs">默认 OpenSandbox 搭配 DSH，可换引擎</text>
+<text x="71" y="622.868" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.3" font-weight="400" textLength="240.409" lengthAdjust="spacingAndGlyphs">Docker 直连仅在高级配置中提供</text>
+<path d="M640 417 L640 464" fill="none" stroke="#087568" stroke-width="1.7"/>
+<path d="M644.2 456.5 L640 464 L635.8 456.5" fill="none" stroke="#087568" stroke-width="1.7"/>
+<path d="M635.8 424.5 L640 417 L644.2 424.5" fill="none" stroke="#087568" stroke-width="1.7"/>
+<text x="653" y="445.688" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.8" font-weight="600" textLength="110.6" lengthAdjust="spacingAndGlyphs">请求与返回结果</text>
+<rect x="452" y="471" width="376" height="170" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="471" y="504.2" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="180" lengthAdjust="spacingAndGlyphs">受控能力与外部服务</text>
+<path d="M471 517 L809 517" fill="none" stroke="#ADE0D2" stroke-width="1.15"/>
+<text x="471" y="549.976" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="83" lengthAdjust="spacingAndGlyphs">模型与技能</text>
+<text x="580" y="550.156" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="400" textLength="157.97" lengthAdjust="spacingAndGlyphs">已选模型、文字 Skills</text>
+<text x="471" y="584.976" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="83" lengthAdjust="spacingAndGlyphs">业务与协作</text>
+<text x="580" y="585.156" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="400" textLength="130.097" lengthAdjust="spacingAndGlyphs">MCP、外部 A2A</text>
+<text x="471" y="619.976" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="49.8" lengthAdjust="spacingAndGlyphs">知识库</text>
+<text x="580" y="620.156" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="400" textLength="164.844" lengthAdjust="spacingAndGlyphs">本地检索或 RAGFlow</text>
+<path d="M1040 417 L1040 464" fill="none" stroke="#275AA1" stroke-width="1.7"/>
+<path d="M1044.2 456.5 L1040 464 L1035.8 456.5" fill="none" stroke="#275AA1" stroke-width="1.7"/>
+<path d="M1035.8 424.5 L1040 417 L1044.2 424.5" fill="none" stroke="#275AA1" stroke-width="1.7"/>
+<text x="1053" y="445.688" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.8" font-weight="600" textLength="110.6" lengthAdjust="spacingAndGlyphs">写入与恢复进度</text>
+<rect x="852" y="471" width="376" height="170" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="871" y="504.2" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="140" lengthAdjust="spacingAndGlyphs">持久化业务记录</text>
+<path d="M871 517 L1209 517" fill="none" stroke="#BBD4F4" stroke-width="1.15"/>
+<text x="871" y="550.12" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17" font-weight="400" textLength="238" lengthAdjust="spacingAndGlyphs">任务步骤、协作关系、操作回执</text>
+<text x="871" y="585.12" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17" font-weight="400" textLength="272" lengthAdjust="spacingAndGlyphs">岗位与个人记忆、引用、用量、审计</text>
+<text x="871" y="620.12" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17" font-weight="600" textLength="292.383" lengthAdjust="spacingAndGlyphs">默认 SQLite，可用 PostgreSQL 中心库</text>
+<a href="28-isolation.svg" aria-label="28 沙箱隔离、停止与回收"><rect x="52" y="471" width="376" height="170" fill="transparent"/></a>
+<a href="19-receipts.svg" aria-label="19 模型调用与操作回执"><rect x="452" y="471" width="376" height="170" fill="transparent"/></a>
+<a href="31-deployment.svg" aria-label="31 本机与中心部署"><rect x="852" y="471" width="376" height="170" fill="transparent"/></a>
+<a href="26-staff-scheduling.svg" aria-label="26 定时计划与业务事件"><rect x="452" y="195" width="376" height="75" fill="transparent"/></a>
+<a href="21-remote-a2a.svg" aria-label="21 跨服务 A2A 交办"><rect x="852" y="195" width="376" height="75" fill="transparent"/></a>
+<a href="04-roles.svg" aria-label="04 登录与团队权限"><rect x="52" y="195" width="376" height="75" fill="transparent"/></a>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="937.779" lengthAdjust="spacingAndGlyphs">执行程序、沙箱和知识检索可分别更换。切换 DSH 或 Codex 后，团队模型、岗位授权、审批和记忆仍由 Mira 管理。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="76.036" lengthAdjust="spacingAndGlyphs">src/App.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/App.vue" aria-label="src/App.vue"><rect x="128" y="762" width="84.036" height="32" fill="transparent"/></a>
+<text x="231.036" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="46.413" lengthAdjust="spacingAndGlyphs">main.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/main.ts" aria-label="server/main.ts"><rect x="227.036" y="762" width="54.413" height="32" fill="transparent"/></a>
+<text x="300.449" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="63.218" lengthAdjust="spacingAndGlyphs">runtime.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/runtime.ts" aria-label="server/runtime.ts"><rect x="296.449" y="762" width="71.218" height="32" fill="transparent"/></a>
+<text x="386.667" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="42.413" lengthAdjust="spacingAndGlyphs">staff.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/staff.ts" aria-label="server/staff.ts"><rect x="382.667" y="762" width="50.413" height="32" fill="transparent"/></a>
+<text x="452.08" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="69.645" lengthAdjust="spacingAndGlyphs">sandbox.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/sandbox.ts" aria-label="server/sandbox.ts"><rect x="448.08" y="762" width="77.645" height="32" fill="transparent"/></a>
+<text x="544.724" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="123.272" lengthAdjust="spacingAndGlyphs">knowledge-index.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/knowledge-index.ts" aria-label="server/knowledge-index.ts"><rect x="540.724" y="762" width="131.272" height="32" fill="transparent"/></a>
+<text x="1059.684" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">28  沙箱隔离、停止与回收</text>
+<a href="28-isolation.svg" aria-label="28 沙箱隔离、停止与回收"><rect x="1053.684" y="761" width="180.316" height="34" fill="transparent"/></a>
+<text x="868.368" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">03  一笔采购核对怎样办完</text>
+<a href="03-purchase.svg" aria-label="03 一笔采购核对怎样办完"><rect x="862.368" y="761" width="180.316" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

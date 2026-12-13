@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">发布审核与版本回滚</title><desc id="d">发布决定谁能使用哪个版本。团队可以分别开启测试要求和双人审核。回滚也按当下的发布规则办理。 例如 v2 上线后回滚到 v1 的配置，会发布 v3。要重新核对使用范围，之前撤销的权限不会恢复。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">发布与复用</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="07-agent-draft.svg" aria-label="07 创建 Agent 与试跑"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="09-skills.svg" aria-label="09 角色提示词与 Skills"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">08</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="324" lengthAdjust="spacingAndGlyphs">发布审核与版本回滚</text>
+<text x="983.997" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="244.003" lengthAdjust="spacingAndGlyphs">Agent 中心 / 审核中心 → 待审核</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="886.5" lengthAdjust="spacingAndGlyphs">发布决定谁能使用哪个版本。团队可以分别开启测试要求和双人审核。回滚也按当下的发布规则办理。</text>
+</g><g id="diagram">
+<text x="278" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="169.952" lengthAdjust="spacingAndGlyphs">01    选定版本和使用范围</text>
+<text x="613" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="93.452" lengthAdjust="spacingAndGlyphs">02    谁作决定</text>
+<text x="948" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="93.452" lengthAdjust="spacingAndGlyphs">03    版本结果</text>
+<path d="M52 228 L1228 228" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<rect x="52" y="269" width="4" height="68" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="71" y="296.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">直接发布</text>
+<text x="71" y="326.724" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.9" font-weight="400" textLength="111.3" lengthAdjust="spacingAndGlyphs">未强制双人审核</text>
+<g aria-label="发布人或管理员操作">
+<rect x="263" y="247.5" width="295" height="111" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="281" y="285.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="183.6" lengthAdjust="spacingAndGlyphs">发布人或管理员操作</text>
+<text x="281" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">选全团队、仅负责人</text>
+<text x="281" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="134.4" lengthAdjust="spacingAndGlyphs">或指定成员和工号</text>
+</g>
+<path d="M564 303 L590 303" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 299.64 L590 303 L584 306.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="核对可用资源和测试">
+<rect x="598" y="247.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="285.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="183.6" lengthAdjust="spacingAndGlyphs">核对可用资源和测试</text>
+<text x="616" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">按团队规则检查当前草稿</text>
+<text x="616" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="117.6" lengthAdjust="spacingAndGlyphs">及所绑定的依赖</text>
+</g>
+<path d="M899 303 L925 303" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 299.64 L925 303 L919 306.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="生成新的发布版">
+<rect x="933" y="247.5" width="295" height="111" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="951" y="285.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">生成新的发布版</text>
+<text x="951" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">保存说明、使用范围和版本</text>
+<text x="951" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">使用者可在工作台选用</text>
+</g>
+<rect x="52" y="406" width="4" height="68" rx="2" fill="#275AA1" stroke="none" stroke-width="1.2"/>
+<text x="71" y="433.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">提交审核</text>
+<text x="71" y="463.724" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.9" font-weight="400" textLength="127.2" lengthAdjust="spacingAndGlyphs">编辑者或强制双人</text>
+<g aria-label="申请人提交">
+<rect x="263" y="384.5" width="295" height="111" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="281" y="422.172" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="102" lengthAdjust="spacingAndGlyphs">申请人提交</text>
+<text x="281" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">锁定修订号和配置摘要</text>
+<text x="281" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">同时记录测试集版本</text>
+</g>
+<path d="M564 440 L590 440" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 436.64 L590 440 L584 443.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="发布人核对差异">
+<rect x="598" y="384.5" width="295" height="111" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="616" y="422.172" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">发布人核对差异</text>
+<text x="616" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">强制双人时须另一人批准</text>
+<text x="616" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">配置变了须重新申请</text>
+</g>
+<path d="M899 440 L925 440" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 436.64 L925 440 L919 443.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="通过后上线">
+<rect x="933" y="384.5" width="295" height="111" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="951" y="422.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="102" lengthAdjust="spacingAndGlyphs">通过后上线</text>
+<text x="951" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="117.6" lengthAdjust="spacingAndGlyphs">驳回须说明原因</text>
+<text x="951" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">申请人也可在决定前撤回</text>
+</g>
+<rect x="52" y="543" width="4" height="68" rx="2" fill="#405977" stroke="none" stroke-width="1.2"/>
+<text x="71" y="570.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="109" lengthAdjust="spacingAndGlyphs">回滚或下架</text>
+<text x="71" y="600.724" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.9" font-weight="400" textLength="95.4" lengthAdjust="spacingAndGlyphs">已有发布记录</text>
+<g aria-label="从版本记录选择">
+<rect x="263" y="521.5" width="295" height="111" rx="12" fill="#F2F6FA" stroke="#D3E0EA" stroke-width="1.25"/>
+<text x="281" y="559.172" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">从版本记录选择</text>
+<text x="281" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">仅恢复为草稿便于再编辑</text>
+<text x="281" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">回滚则要重新走发布流程</text>
+</g>
+<path d="M564 577 L590 577" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 573.64 L590 577 L584 580.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="复核旧配置">
+<rect x="598" y="521.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="559.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="102" lengthAdjust="spacingAndGlyphs">复核旧配置</text>
+<text x="616" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">检查当前授权和使用范围</text>
+<text x="616" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">按现行规则决定是否送审</text>
+</g>
+<path d="M899 577 L925 577" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 573.64 L925 577 L919 580.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="新增版本或停止上线">
+<rect x="933" y="521.5" width="295" height="111" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="951" y="559.172" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="183.6" lengthAdjust="spacingAndGlyphs">新增版本或停止上线</text>
+<text x="951" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">回滚沿用旧配置并发新版</text>
+<text x="951" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">下架保留历史，停止新使用</text>
+</g>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="770.589" lengthAdjust="spacingAndGlyphs">例如 v2 上线后回滚到 v1 的配置，会发布 v3。要重新核对使用范围，之前撤销的权限不会恢复。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="128.862" lengthAdjust="spacingAndGlyphs">workspace.ts · L128</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/workspace.ts#L128" aria-label="server/workspace.ts#L128"><rect x="128" y="762" width="136.862" height="32" fill="transparent"/></a>
+<text x="283.862" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="43.214" lengthAdjust="spacingAndGlyphs">core.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/core.ts" aria-label="server/core.ts"><rect x="279.862" y="762" width="51.214" height="32" fill="transparent"/></a>
+<text x="350.076" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="192.895" lengthAdjust="spacingAndGlyphs">src/components/Releases.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/components/Releases.vue" aria-label="src/components/Releases.vue"><rect x="346.076" y="762" width="200.895" height="32" fill="transparent"/></a>
+<text x="565.971" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="148.064" lengthAdjust="spacingAndGlyphs">src/pages/Reviews.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/pages/Reviews.vue" aria-label="src/pages/Reviews.vue"><rect x="561.971" y="762" width="156.064" height="32" fill="transparent"/></a>
+<text x="1059.684" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">18  运行审批、复核与补件</text>
+<a href="18-approvals.svg" aria-label="18 运行审批、复核与补件"><rect x="1053.684" y="761" width="180.316" height="34" fill="transparent"/></a>
+<text x="889.944" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="146.74" lengthAdjust="spacingAndGlyphs">07  创建 Agent 与试跑</text>
+<a href="07-agent-draft.svg" aria-label="07 创建 Agent 与试跑"><rect x="883.944" y="761" width="158.74" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

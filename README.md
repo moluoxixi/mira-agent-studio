@@ -1,6 +1,6 @@
 # Mira Studio · 团队 Agent 工作台
 
-[打开本机工作台](http://127.0.0.1:48231/)　·　[整体架构设计](docs/整体架构设计.md)　·　[给管理员的部署和接入手册](docs/部署与接入.md)　·　[试点验收清单](docs/Web验收清单.md)　·　[完整联调记录](docs/联调实测.md)　·　[数字员工使用指南](docs/数字员工使用指南.md)　·　[查看逐项报告](docs/Mira架构联调.html)
+[打开本机工作台](http://127.0.0.1:48231/)　·　[架构与功能流程图](docs/architecture/current/README.md)　·　[整体架构设计](docs/整体架构设计.md)　·　[给管理员的部署和接入手册](docs/部署与接入.md)　·　[试点验收清单](docs/Web验收清单.md)　·　[完整联调记录](docs/联调实测.md)　·　[数字员工使用指南](docs/数字员工使用指南.md)　·　[查看逐项报告](docs/Mira架构联调.html)
 
 业务团队在网页里写角色提示词，试跑满意后自行发布。可以从一个问题开始，暂时不用准备 API Key、MCP 服务或 Skill。首次体验会创建两支示例团队。日常体验默认用 Qwen3.5-2B。核对多行表格时，建议按下文启用 Qwen3.5-4B。
 
@@ -54,7 +54,7 @@ cd mira-agent-studio
 
 1. 点左下角头像 → [平台管理](http://127.0.0.1:48231/#platform) → 「隔离自检」。它会创建临时工作区，核对文件、网络、资源限制和执行通道，再回收工作区。这个入口只对部署管理员显示。
 2. 自检通过后，试用同一助手两次，打开「运行记录」，展开两条记录。工作区编号应当不同，两条都应显示已回收。正式对话保存在平台上，可以接着聊。
-3. 想看运行过程，可在「平台管理」底部点「查看架构图册」，直接看[第 13 张隔离图](http://127.0.0.1:48231/api/architecture/#p13)。也可以离线打开[架构图册](docs/architecture/index.html)。
+3. 看本版的[沙箱隔离与回收流程](docs/architecture/current/28-isolation.svg)，或下载[完整图册 PDF](docs/architecture/current/mira-architecture.pdf)。平台管理里的「查看架构图册」保留了[早期隔离图](http://127.0.0.1:48231/api/architecture/#p13)及其[离线版](docs/architecture/index.html)。
 
 0.4.0 连续两轮验收均为 **170 / 170 项通过**。[逐项报告](docs/Mira架构联调.html)、[原始记录](docs/Mira架构联调.json)和[复验报告](docs/Mira架构复验.html)包含主助手与协作助手的独立工作区检查，以及同一采购助手交叉切换 OpenSandbox、Docker 直连和 DSH、Codex 的五次结果。统计含父子测试和不同模式下的复测。[数字员工版](docs/数字员工验收结果.html)、[首轮](docs/验收结果.html)与[复验](docs/复验结果.html)分别保留为历史记录。详见[联调实测](docs/联调实测.md)。
 

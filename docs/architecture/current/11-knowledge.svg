@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">知识入库与文档版本</title><desc id="d">以采购制度为例，团队管理员建库、导入文字，再给人员和工号划定可查的文档。默认只有创建人有权读取新库。 全团队开放时，使用者和数字员工可检索片段，编辑者及以上可读原文。旧库保留原规则，需要逐库核对。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">发布与复用</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="10-mcp.svg" aria-label="10 MCP 服务与操作授权"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="12-catalog.svg" aria-label="12 资源广场与跨团队复用"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">11</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="324" lengthAdjust="spacingAndGlyphs">知识入库与文档版本</text>
+<text x="971.746" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="256.254" lengthAdjust="spacingAndGlyphs">知识库 → 文档与版本 / 人员与岗位</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="985" lengthAdjust="spacingAndGlyphs">以采购制度为例，团队管理员建库、导入文字，再给人员和工号划定可查的文档。默认只有创建人有权读取新库。</text>
+</g><g id="diagram">
+<text x="168.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">01</text>
+<g aria-label="新建知识库">
+<rect x="52" y="236" width="249" height="140" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="70" y="288.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="102" lengthAdjust="spacingAndGlyphs">新建知识库</text>
+<text x="70" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="117.6" lengthAdjust="spacingAndGlyphs">填写名称和用途</text>
+<text x="70" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">先保留仅创建人可读</text>
+</g>
+<path d="M310 306 L350 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M342 301.52 L350 306 L342 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M176.5 385 L176.5 468" fill="none" stroke="#9B5413" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M180.644 460.6 L176.5 468 L172.356 460.6" fill="none" stroke="#9B5413" stroke-width="1.55"/>
+<rect x="111.9" y="410" width="129.2" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="121.9" y="429.616" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="109.2" lengthAdjust="spacingAndGlyphs">维护正文的条件</text>
+<g aria-label="需要全库原文权限">
+<rect x="52" y="477" width="249" height="146" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="70" y="532.197" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="156" lengthAdjust="spacingAndGlyphs">需要全库原文权限</text>
+<text x="70" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">管理员也要核对阅读权限</text>
+<text x="70" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="198" lengthAdjust="spacingAndGlyphs">远程索引启用时先切回本地</text>
+</g>
+<text x="477.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">02</text>
+<g aria-label="添加本地文档">
+<rect x="361" y="236" width="249" height="140" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="379" y="288.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">添加本地文档</text>
+<text x="379" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">粘贴正文或批量导入</text>
+<text x="379" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">核对名称与提取出的文字</text>
+</g>
+<path d="M619 306 L659 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M651 301.52 L659 306 L651 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M485.5 385 L485.5 468" fill="none" stroke="#275AA1" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M489.644 460.6 L485.5 468 L481.356 460.6" fill="none" stroke="#275AA1" stroke-width="1.55"/>
+<rect x="444.3" y="410" width="82.4" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="454.3" y="429.616" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="62.4" lengthAdjust="spacingAndGlyphs">版本更新</text>
+<g aria-label="保存为下一版">
+<rect x="361" y="477" width="249" height="146" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="379" y="532.197" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="117" lengthAdjust="spacingAndGlyphs">保存为下一版</text>
+<text x="379" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="148.5" lengthAdjust="spacingAndGlyphs">有权者可查阅旧版本</text>
+<text x="379" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">并选取历史正文另存新版</text>
+</g>
+<text x="786.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">03</text>
+<g aria-label="保存并建立索引">
+<rect x="670" y="236" width="249" height="140" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="688" y="288.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">保存并建立索引</text>
+<text x="688" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">按段切分并记录文档版本</text>
+<text x="688" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="193.536" lengthAdjust="spacingAndGlyphs">本地使用 SQLite 全文检索</text>
+</g>
+<path d="M928 306 L968 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M960 301.52 L968 306 L960 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M794.5 385 L794.5 468" fill="none" stroke="#AE3A3E" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M798.644 460.6 L794.5 468 L790.356 460.6" fill="none" stroke="#AE3A3E" stroke-width="1.55"/>
+<rect x="753.3" y="410" width="82.4" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="763.3" y="429.616" fill="#AE3A3E" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="62.4" lengthAdjust="spacingAndGlyphs">删除文档</text>
+<g aria-label="移除全部版本">
+<rect x="670" y="477" width="249" height="146" rx="12" fill="#FDEDEB" stroke="#F1C4BF" stroke-width="1.25"/>
+<text x="688" y="532.197" fill="#AE3A3E" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="117" lengthAdjust="spacingAndGlyphs">移除全部版本</text>
+<text x="688" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="132" lengthAdjust="spacingAndGlyphs">检索索引同步清除</text>
+<text x="688" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="148.5" lengthAdjust="spacingAndGlyphs">关联的旧回答会受限</text>
+</g>
+<text x="1095.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">04</text>
+<g aria-label="授权与验证">
+<rect x="979" y="236" width="249" height="140" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="997" y="288.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="102" lengthAdjust="spacingAndGlyphs">授权与验证</text>
+<text x="997" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">按人或工号选择资料范围</text>
+<text x="997" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">用实际身份试查并核对来源</text>
+</g>
+<path d="M1103.5 385 L1103.5 468" fill="none" stroke="#405977" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M1107.644 460.6 L1103.5 468 L1099.356 460.6" fill="none" stroke="#405977" stroke-width="1.55"/>
+<rect x="1062.3" y="410" width="82.4" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="1072.3" y="429.616" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="62.4" lengthAdjust="spacingAndGlyphs">四档权限</text>
+<g aria-label="按需开放">
+<rect x="979" y="477" width="249" height="146" rx="12" fill="#F2F6FA" stroke="#D3E0EA" stroke-width="1.25"/>
+<text x="997" y="532.197" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="78" lengthAdjust="spacingAndGlyphs">按需开放</text>
+<text x="997" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="198" lengthAdjust="spacingAndGlyphs">不授权、仅目录、检索片段</text>
+<text x="997" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="198" lengthAdjust="spacingAndGlyphs">或查看原文，可限具体文档</text>
+</g>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="850.7" lengthAdjust="spacingAndGlyphs">全团队开放时，使用者和数字员工可检索片段，编辑者及以上可读原文。旧库保留原规则，需要逐库核对。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="128.883" lengthAdjust="spacingAndGlyphs">knowledge.ts · L198</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/knowledge.ts#L198" aria-label="server/knowledge.ts#L198"><rect x="128" y="762" width="136.883" height="32" fill="transparent"/></a>
+<text x="283.883" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="104.02" lengthAdjust="spacingAndGlyphs">library-access.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/library-access.ts" aria-label="server/library-access.ts"><rect x="279.883" y="762" width="112.02" height="32" fill="transparent"/></a>
+<text x="410.903" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="132.082" lengthAdjust="spacingAndGlyphs">shared/knowledge.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/shared/knowledge.ts" aria-label="shared/knowledge.ts"><rect x="406.903" y="762" width="140.082" height="32" fill="transparent"/></a>
+<text x="565.985" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="164.904" lengthAdjust="spacingAndGlyphs">src/pages/Knowledge.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/pages/Knowledge.vue" aria-label="src/pages/Knowledge.vue"><rect x="561.985" y="762" width="172.904" height="32" fill="transparent"/></a>
+<text x="1032.279" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="195.721" lengthAdjust="spacingAndGlyphs">15  本地检索与 RAGFlow 切换</text>
+<a href="15-ragflow.svg" aria-label="15 本地检索与 RAGFlow 切换"><rect x="1026.279" y="761" width="207.721" height="34" fill="transparent"/></a>
+<text x="884.463" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="124.816" lengthAdjust="spacingAndGlyphs">14  知识检索与撤权</text>
+<a href="14-retrieval.svg" aria-label="14 知识检索与撤权"><rect x="878.463" y="761" width="136.816" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

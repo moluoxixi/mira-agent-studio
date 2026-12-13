@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">备份、故障与恢复</title><desc id="d">区分日常重启和从备份恢复。先检查已发生的业务操作，再决定能否继续处理，避免同一条通知或请求被重复送出。 备份恢复后，旧会话和邀请码失效，待办任务与员工计划暂停。重新登录，核对授权、连接和业务回执，再逐项恢复计划。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">运维与数据</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="31-deployment.svg" aria-label="31 本机与中心部署"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">32</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="288" lengthAdjust="spacingAndGlyphs">备份、故障与恢复</text>
+<text x="1021.546" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="206.454" lengthAdjust="spacingAndGlyphs">运维操作  /  本机或中心存储</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="1004.7" lengthAdjust="spacingAndGlyphs">区分日常重启和从备份恢复。先检查已发生的业务操作，再决定能否继续处理，避免同一条通知或请求被重复送出。</text>
+</g><g id="diagram">
+<text x="278" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="93.452" lengthAdjust="spacingAndGlyphs">01    发生什么</text>
+<text x="613" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="108.752" lengthAdjust="spacingAndGlyphs">02    核查与恢复</text>
+<text x="948" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="124.052" lengthAdjust="spacingAndGlyphs">03    恢复后的处理</text>
+<path d="M52 228 L1228 228" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<rect x="52" y="269" width="4" height="68" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="71" y="296.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">服务重启</text>
+<text x="71" y="326.724" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.9" font-weight="400" textLength="95.4" lengthAdjust="spacingAndGlyphs">仍使用原数据</text>
+<g aria-label="进程中断或停止">
+<rect x="263" y="247.5" width="295" height="111" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="281" y="285.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">进程中断或停止</text>
+<text x="281" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="134.4" lengthAdjust="spacingAndGlyphs">进行中的执行暂停</text>
+<text x="281" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">持久进度与操作编号保留</text>
+</g>
+<path d="M564 303 L590 303" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 299.64 L590 303 L584 306.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="按租约核查遗留沙箱">
+<rect x="598" y="247.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="285.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="183.6" lengthAdjust="spacingAndGlyphs">按租约核查遗留沙箱</text>
+<text x="616" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">到期队列重新查状态和授权</text>
+<text x="616" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">回执不明的步骤先人工核实</text>
+</g>
+<path d="M899 303 L925 303" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 299.64 L925 303 L919 306.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="按原记录继续跟进">
+<rect x="933" y="247.5" width="295" height="111" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="951" y="285.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="163.2" lengthAdjust="spacingAndGlyphs">按原记录继续跟进</text>
+<text x="951" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="218.4" lengthAdjust="spacingAndGlyphs">已开始的外部操作不自动重放</text>
+<text x="951" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">需要时重新申请并确认</text>
+</g>
+<rect x="52" y="406" width="4" height="68" rx="2" fill="#275AA1" stroke="none" stroke-width="1.2"/>
+<text x="71" y="433.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">本机快照</text>
+<text x="71" y="462.115" fill="#516782" font-family="Arial, sans-serif" font-size="15.9" font-weight="400" textLength="48.608" lengthAdjust="spacingAndGlyphs">SQLite</text>
+<g aria-label="生成在线快照">
+<rect x="263" y="384.5" width="295" height="111" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="281" y="422.172" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">生成在线快照</text>
+<text x="281" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">数据库和清单一起保存</text>
+<text x="281" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="208.572" lengthAdjust="spacingAndGlyphs">校验完整性和 SHA-256 摘要</text>
+</g>
+<path d="M564 440 L590 440" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 436.64 L590 440 L584 443.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="恢复到全新目录">
+<rect x="598" y="384.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="422.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">恢复到全新目录</text>
+<text x="616" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">密钥、模型与环境配置另存</text>
+<text x="616" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">原数据库和已有目录保留</text>
+</g>
+<path d="M899 440 L925 440" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 436.64 L925 440 L919 443.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="核对后切换目录">
+<rect x="933" y="384.5" width="295" height="111" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="951" y="422.172" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">核对后切换目录</text>
+<text x="951" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">使用已绑定账号重新登录</text>
+<text x="951" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">本机快照须单独保护</text>
+</g>
+<rect x="52" y="543" width="4" height="68" rx="2" fill="#405977" stroke="none" stroke-width="1.2"/>
+<text x="71" y="570.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">中心备份</text>
+<text x="71" y="599.115" fill="#516782" font-family="Arial, sans-serif" font-size="15.9" font-weight="400" textLength="86.612" lengthAdjust="spacingAndGlyphs">PostgreSQL</text>
+<g aria-label="先停该安装的服务">
+<rect x="263" y="521.5" width="295" height="111" rx="12" fill="#F2F6FA" stroke="#D3E0EA" stroke-width="1.25"/>
+<text x="281" y="559.172" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="163.2" lengthAdjust="spacingAndGlyphs">先停该安装的服务</text>
+<text x="281" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">备份包含业务记录和对象</text>
+<text x="281" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">用原主密钥加密，密钥另存</text>
+</g>
+<path d="M564 577 L590 577" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 573.64 L590 577 L584 580.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="恢复到新安装标识">
+<rect x="598" y="521.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="559.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="163.2" lengthAdjust="spacingAndGlyphs">恢复到新安装标识</text>
+<text x="616" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">校验内容、顺序和凭据</text>
+<text x="616" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">拒绝覆盖已有业务数据</text>
+</g>
+<path d="M899 577 L925 577" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 573.64 L925 577 L919 580.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="逐项验证后切换入口">
+<rect x="933" y="521.5" width="295" height="111" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="951" y="559.172" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="183.6" lengthAdjust="spacingAndGlyphs">逐项验证后切换入口</text>
+<text x="951" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">清点团队、版本和待办事项</text>
+<text x="951" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">核实授权并重新启用计划</text>
+</g>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="977.4" lengthAdjust="spacingAndGlyphs">备份恢复后，旧会话和邀请码失效，待办任务与员工计划暂停。重新登录，核对授权、连接和业务回执，再逐项恢复计划。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="106.467" lengthAdjust="spacingAndGlyphs">backup.ts · L108</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/backup.ts#L108" aria-label="server/backup.ts#L108"><rect x="128" y="762" width="114.467" height="32" fill="transparent"/></a>
+<text x="261.467" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="109.652" lengthAdjust="spacingAndGlyphs">central-backup.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/central-backup.ts" aria-label="server/central-backup.ts"><rect x="257.467" y="762" width="117.652" height="32" fill="transparent"/></a>
+<text x="394.12" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="56.827" lengthAdjust="spacingAndGlyphs">leases.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/leases.ts" aria-label="server/leases.ts"><rect x="390.12" y="762" width="64.827" height="32" fill="transparent"/></a>
+<text x="473.946" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="213.687" lengthAdjust="spacingAndGlyphs">tests/stack/recovery.integration.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/tests/stack/recovery.integration.ts" aria-label="tests/stack/recovery.integration.ts"><rect x="469.946" y="762" width="221.687" height="32" fill="transparent"/></a>
+<text x="1103.184" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="124.816" lengthAdjust="spacingAndGlyphs">31  本机与中心部署</text>
+<a href="31-deployment.svg" aria-label="31 本机与中心部署"><rect x="1097.184" y="761" width="136.816" height="34" fill="transparent"/></a>
+<text x="911.868" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">22  任务状态、暂停与取消</text>
+<a href="22-task-states.svg" aria-label="22 任务状态、暂停与取消"><rect x="905.868" y="761" width="180.316" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

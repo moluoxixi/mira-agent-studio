@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">任务状态、暂停与取消</title><desc id="d">工作台中的一次提交对应一项任务。任务可能运行多次，每次本地执行都有独立运行编号和沙箱。 仅允许对符合条件的末轮任务重试。手动操作或回执不明时先人工核对。取消父任务会停止从属执行，外部取消还需确认。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">执行与协作</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="21-remote-a2a.svg" aria-label="21 跨服务 A2A 交办"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="23-staff-lifecycle.svg" aria-label="23 数字员工入职与离岗"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">22</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="360" lengthAdjust="spacingAndGlyphs">任务状态、暂停与取消</text>
+<text x="1021.546" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="206.454" lengthAdjust="spacingAndGlyphs">任务中心 → 详情 / 办理进度</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="847.1" lengthAdjust="spacingAndGlyphs">工作台中的一次提交对应一项任务。任务可能运行多次，每次本地执行都有独立运行编号和沙箱。</text>
+</g><g id="diagram">
+<g aria-label="提交任务">
+<rect x="52" y="209.5" width="252" height="127" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="70" y="255.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="81.6" lengthAdjust="spacingAndGlyphs">提交任务</text>
+<text x="70" y="283.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">需要时先进入待审批</text>
+<text x="70" y="308.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">获批后按执行时间分派</text>
+</g>
+<path d="M312 273 L350 273" fill="none" stroke="#516782" stroke-width="1.75"/>
+<path d="M342 268.52 L350 273 L342 277.48" fill="none" stroke="#516782" stroke-width="1.75"/>
+<g aria-label="排队中">
+<rect x="360" y="209.5" width="252" height="127" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="378" y="255.172" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="61.2" lengthAdjust="spacingAndGlyphs">排队中</text>
+<text x="378" y="283.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">已定时的任务到点后入队</text>
+<text x="378" y="308.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">等待可用工作区名额</text>
+</g>
+<path d="M620 273 L658 273" fill="none" stroke="#516782" stroke-width="1.75"/>
+<path d="M650 268.52 L658 273 L650 277.48" fill="none" stroke="#516782" stroke-width="1.75"/>
+<g aria-label="运行中">
+<rect x="668" y="209.5" width="252" height="127" rx="12" fill="#162744" stroke="#162744" stroke-width="1.25"/>
+<text x="686" y="255.172" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="61.2" lengthAdjust="spacingAndGlyphs">运行中</text>
+<text x="686" y="283.948" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">读取保存的版本和权限</text>
+<text x="686" y="308.308" fill="#FFFFFF" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="117.6" lengthAdjust="spacingAndGlyphs">按步骤上报进度</text>
+</g>
+<path d="M928 273 L966 273" fill="none" stroke="#516782" stroke-width="1.75"/>
+<path d="M958 268.52 L966 273 L958 277.48" fill="none" stroke="#516782" stroke-width="1.75"/>
+<g aria-label="已完成">
+<rect x="976" y="209.5" width="252" height="127" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="994" y="255.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="61.2" lengthAdjust="spacingAndGlyphs">已完成</text>
+<text x="994" y="283.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">可查看结果、引用及用量</text>
+<text x="994" y="308.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">员工事项还要人工确认</text>
+</g>
+<path d="M794 345 L794 396" fill="none" stroke="#9B5413" stroke-width="1.9"/>
+<path d="M798.48 388 L794 396 L789.52 388" fill="none" stroke="#9B5413" stroke-width="1.9"/>
+<text x="812" y="375.58" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="77.5" lengthAdjust="spacingAndGlyphs">需要人处理</text>
+<g aria-label="待审批或已暂停">
+<rect x="668" y="405" width="252" height="110" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="686" y="442.172" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="142.8" lengthAdjust="spacingAndGlyphs">待审批或已暂停</text>
+<text x="686" y="470.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">展示申请、缺失材料或进度</text>
+<text x="686" y="495.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="117.6" lengthAdjust="spacingAndGlyphs">释放当前工作区</text>
+</g>
+<path d="M658 460 L622 460" fill="none" stroke="#5640BA" stroke-width="1.8"/>
+<path d="M630 464.48 L622 460 L630 455.52" fill="none" stroke="#5640BA" stroke-width="1.8"/>
+<g aria-label="按原任务续办">
+<rect x="360" y="405" width="252" height="110" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="378" y="442.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">按原任务续办</text>
+<text x="378" y="470.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">获批、补件或主动恢复</text>
+<text x="378" y="495.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">重新检查权限和有效期</text>
+</g>
+<path d="M486 396 L486 345" fill="none" stroke="#5640BA" stroke-width="1.9"/>
+<path d="M481.52 353 L486 345 L490.48 353" fill="none" stroke="#5640BA" stroke-width="1.9"/>
+<text x="504" y="375.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="93" lengthAdjust="spacingAndGlyphs">通过后再入队</text>
+<g aria-label="已驳回">
+<rect x="52" y="405" width="252" height="110" rx="12" fill="#FDEDEB" stroke="#F1C4BF" stroke-width="1.25"/>
+<text x="70" y="442.172" fill="#AE3A3E" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="61.2" lengthAdjust="spacingAndGlyphs">已驳回</text>
+<text x="70" y="470.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="117.6" lengthAdjust="spacingAndGlyphs">审批人拒绝放行</text>
+<text x="70" y="495.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">记录原因，本次停止</text>
+</g>
+<path d="M178 345 L178 396" fill="none" stroke="#AE3A3E" stroke-width="1.9"/>
+<path d="M182.48 388 L178 396 L173.52 388" fill="none" stroke="#AE3A3E" stroke-width="1.9"/>
+<text x="196" y="375.58" fill="#AE3A3E" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="62" lengthAdjust="spacingAndGlyphs">审批驳回</text>
+<g aria-label="失败">
+<rect x="976" y="405" width="252" height="110" rx="12" fill="#FDEDEB" stroke="#F1C4BF" stroke-width="1.25"/>
+<text x="994" y="442.172" fill="#AE3A3E" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="40.8" lengthAdjust="spacingAndGlyphs">失败</text>
+<text x="994" y="470.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">授权变化、依赖不可用</text>
+<text x="994" y="495.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="134.4" lengthAdjust="spacingAndGlyphs">或某一步执行失败</text>
+</g>
+<path d="M929 316 L953 316 L953 460 L967 460" fill="none" stroke="#AE3A3E" stroke-width="1.65"/>
+<path d="M960.5 456.36 L967 460 L960.5 463.64" fill="none" stroke="#AE3A3E" stroke-width="1.65"/>
+<rect x="52" y="548" width="1176" height="90" rx="12" fill="#F2F6FA" stroke="#CBDAE7" stroke-width="1.2"/>
+<text x="74" y="600.2" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="60" lengthAdjust="spacingAndGlyphs">已取消</text>
+<path d="M184 568 L184 618" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="209" y="586.192" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.2" font-weight="400" textLength="619.2" lengthAdjust="spacingAndGlyphs">可从定时、待审批、排队、运行或暂停中取消。必经子任务被取消时，流程停止。</text>
+<text x="209" y="614.192" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.2" font-weight="400" textLength="567.6" lengthAdjust="spacingAndGlyphs">已送达的操作仍要核对业务回执。对方岗位已经接单的协办事项独立保留。</text>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="977.4" lengthAdjust="spacingAndGlyphs">仅允许对符合条件的末轮任务重试。手动操作或回执不明时先人工核对。取消父任务会停止从属执行，外部取消还需确认。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="86.449" lengthAdjust="spacingAndGlyphs">jobs.ts · L691</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/jobs.ts#L691" aria-label="server/jobs.ts#L691"><rect x="128" y="762" width="94.449" height="32" fill="transparent"/></a>
+<text x="241.449" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="86.449" lengthAdjust="spacingAndGlyphs">jobs.ts · L967</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/jobs.ts#L967" aria-label="server/jobs.ts#L967"><rect x="237.449" y="762" width="94.449" height="32" fill="transparent"/></a>
+<text x="350.898" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="89.648" lengthAdjust="spacingAndGlyphs">shared/web.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/shared/web.ts" aria-label="shared/web.ts"><rect x="346.898" y="762" width="97.648" height="32" fill="transparent"/></a>
+<text x="463.547" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="192.902" lengthAdjust="spacingAndGlyphs">src/components/JobSteps.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/components/JobSteps.vue" aria-label="src/components/JobSteps.vue"><rect x="459.547" y="762" width="200.902" height="32" fill="transparent"/></a>
+<text x="1074.184" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="153.816" lengthAdjust="spacingAndGlyphs">25  事项办理与人工接管</text>
+<a href="25-staff-cases.svg" aria-label="25 事项办理与人工接管"><rect x="1068.184" y="761" width="165.816" height="34" fill="transparent"/></a>
+<text x="882.868" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">18  运行审批、复核与补件</text>
+<a href="18-approvals.svg" aria-label="18 运行审批、复核与补件"><rect x="876.868" y="761" width="180.316" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

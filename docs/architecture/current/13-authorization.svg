@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">不同身份能看哪些资料</title><desc id="d">读图时把「且」理解成每一项都要允许。右边以小王委托数字员工小采为例，假设 Agent 和事项都允许查询采购制度。 转交后只能继续收窄。即使协作 Agent 本身能查供应商底价，也不能替这次个人委托取得底价。批准人的权限同样不会转移。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">资料与对话</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="12-catalog.svg" aria-label="12 资源广场与跨团队复用"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="14-retrieval.svg" aria-label="14 知识检索与撤权"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">13</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="360" lengthAdjust="spacingAndGlyphs">不同身份能看哪些资料</text>
+<text x="988.346" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="239.654" lengthAdjust="spacingAndGlyphs">知识库 → 人员与岗位 / 数字员工</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="1034.486" lengthAdjust="spacingAndGlyphs">读图时把「且」理解成每一项都要允许。右边以小王委托数字员工小采为例，假设 Agent 和事项都允许查询采购制度。</text>
+</g><g id="diagram">
+<text x="52" y="219.2" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="120" lengthAdjust="spacingAndGlyphs">本次可用范围</text>
+<path d="M52 235 L653 235" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="63" y="279.948" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.3" font-weight="600" textLength="115.8" lengthAdjust="spacingAndGlyphs">本人直接查库</text>
+<path d="M207 273 L235 273" fill="none" stroke="#516782" stroke-width="1.6"/>
+<path d="M228.2 269.192 L235 273 L228.2 276.808" fill="none" stroke="#516782" stroke-width="1.6"/>
+<text x="253" y="279.228" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.3" font-weight="400" textLength="276.8" lengthAdjust="spacingAndGlyphs">本人当前拥有的库、文档及操作权限</text>
+<path d="M52 309.5 L653 309.5" fill="none" stroke="#E3EAF3" stroke-width="1"/>
+<text x="63" y="354.948" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.3" font-weight="600" textLength="101.557" lengthAdjust="spacingAndGlyphs">委托 Agent</text>
+<path d="M207 348 L235 348" fill="none" stroke="#516782" stroke-width="1.6"/>
+<path d="M228.2 344.192 L235 348 L228.2 351.808" fill="none" stroke="#516782" stroke-width="1.6"/>
+<text x="253" y="354.228" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.3" font-weight="400" textLength="268.358" lengthAdjust="spacingAndGlyphs">本人获准，且发布版 Agent 已绑定</text>
+<path d="M52 384.5 L653 384.5" fill="none" stroke="#E3EAF3" stroke-width="1"/>
+<text x="63" y="429.948" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.3" font-weight="600" textLength="77.2" lengthAdjust="spacingAndGlyphs">岗位工作</text>
+<path d="M207 423 L235 423" fill="none" stroke="#516782" stroke-width="1.6"/>
+<path d="M228.2 419.192 L235 423 L228.2 426.808" fill="none" stroke="#516782" stroke-width="1.6"/>
+<text x="253" y="429.228" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.3" font-weight="400" textLength="302.958" lengthAdjust="spacingAndGlyphs">岗位获准，且在 Agent 和本事项范围内</text>
+<path d="M52 459.5 L653 459.5" fill="none" stroke="#E3EAF3" stroke-width="1"/>
+<rect x="48" y="466" width="605" height="64" rx="10" fill="#F1EEFF" stroke="none" stroke-width="1.2"/>
+<text x="63" y="504.948" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.3" font-weight="600" textLength="77.2" lengthAdjust="spacingAndGlyphs">个人委托</text>
+<path d="M207 498 L235 498" fill="none" stroke="#5640BA" stroke-width="1.6"/>
+<path d="M228.2 494.192 L235 498 L228.2 501.808" fill="none" stroke="#5640BA" stroke-width="1.6"/>
+<text x="253" y="504.228" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.3" font-weight="400" textLength="311.4" lengthAdjust="spacingAndGlyphs">岗位工作所需条件，且委托人本人也获准</text>
+<text x="63" y="579.948" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.3" font-weight="600" textLength="92.91" lengthAdjust="spacingAndGlyphs">A 转交给 B</text>
+<path d="M207 573 L235 573" fill="none" stroke="#516782" stroke-width="1.6"/>
+<path d="M228.2 569.192 L235 573 L228.2 576.808" fill="none" stroke="#516782" stroke-width="1.6"/>
+<text x="253" y="579.228" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.3" font-weight="400" textLength="329.98" lengthAdjust="spacingAndGlyphs">限原任务可转交部分、本次分工和 B 的权限</text>
+<path d="M52 609.5 L653 609.5" fill="none" stroke="#E3EAF3" stroke-width="1"/>
+<path d="M686 199 L686 632" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="720" y="219.2" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20" font-weight="600" textLength="260" lengthAdjust="spacingAndGlyphs">示例  ·  小王委托小采查资料</text>
+<text x="805.8" y="284.264" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.4" font-weight="600" textLength="104.4" lengthAdjust="spacingAndGlyphs">小王本人可查</text>
+<text x="1039.8" y="284.264" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.4" font-weight="600" textLength="104.4" lengthAdjust="spacingAndGlyphs">小采岗位可查</text>
+<circle cx="890" cy="435" r="137" fill="#F1EEFF" stroke="none" stroke-width="1.3"/>
+<circle cx="1052" cy="435" r="137" fill="#EAF2FF" stroke="none" stroke-width="1.3"/>
+<path d="M971 324.51 L973.932 326.721 L976.804 329.009 L979.614 331.374 L982.359 333.813 L985.038 336.325 L987.649 338.908 L990.189 341.559 L992.658 344.278 L995.052 347.062 L997.371 349.91 L999.613 352.818 L1001.777 355.785 L1003.86 358.81 L1005.861 361.889 L1007.779 365.021 L1009.612 368.202 L1011.36 371.432 L1013.02 374.708 L1014.592 378.027 L1016.074 381.387 L1017.465 384.785 L1018.766 388.219 L1019.973 391.687 L1021.087 395.187 L1022.107 398.714 L1023.032 402.268 L1023.862 405.846 L1024.595 409.444 L1025.232 413.061 L1025.771 416.693 L1026.213 420.339 L1026.557 423.995 L1026.803 427.659 L1026.951 431.328 L1027 435 L1026.951 438.672 L1026.803 442.341 L1026.557 446.005 L1026.213 449.661 L1025.771 453.307 L1025.232 456.939 L1024.595 460.556 L1023.862 464.154 L1023.032 467.732 L1022.107 471.286 L1021.087 474.813 L1019.973 478.313 L1018.766 481.781 L1017.465 485.215 L1016.074 488.613 L1014.592 491.973 L1013.02 495.292 L1011.36 498.568 L1009.612 501.798 L1007.779 504.979 L1005.861 508.111 L1003.86 511.19 L1001.777 514.215 L999.613 517.182 L997.371 520.09 L995.052 522.938 L992.658 525.722 L990.189 528.441 L987.649 531.092 L985.038 533.675 L982.359 536.187 L979.614 538.626 L976.804 540.991 L973.932 543.279 L971 545.49 L971 545.49 L968.068 543.279 L965.196 540.991 L962.386 538.626 L959.641 536.187 L956.962 533.675 L954.351 531.092 L951.811 528.441 L949.342 525.722 L946.948 522.938 L944.629 520.09 L942.387 517.182 L940.223 514.215 L938.14 511.19 L936.139 508.111 L934.221 504.979 L932.388 501.798 L930.64 498.568 L928.98 495.292 L927.408 491.973 L925.926 488.613 L924.535 485.215 L923.234 481.781 L922.027 478.313 L920.913 474.813 L919.893 471.286 L918.968 467.732 L918.138 464.154 L917.405 460.556 L916.768 456.939 L916.229 453.307 L915.787 449.661 L915.443 446.005 L915.197 442.341 L915.049 438.672 L915 435 L915.049 431.328 L915.197 427.659 L915.443 423.995 L915.787 420.339 L916.229 416.693 L916.768 413.061 L917.405 409.444 L918.138 405.846 L918.968 402.268 L919.893 398.714 L920.913 395.187 L922.027 391.687 L923.234 388.219 L924.535 384.785 L925.926 381.387 L927.408 378.027 L928.98 374.708 L930.64 371.432 L932.388 368.202 L934.221 365.021 L936.139 361.889 L938.14 358.81 L940.223 355.785 L942.387 352.818 L944.629 349.91 L946.948 347.062 L949.342 344.278 L951.811 341.559 L954.351 338.908 L956.962 336.325 L959.641 333.813 L962.386 331.374 L965.196 329.009 L968.068 326.721 L971 324.51 Z" fill="#C4EBDE" stroke="none" stroke-width="0"/>
+<circle cx="890" cy="435" r="137" fill="none" stroke="#9683DA" stroke-width="1.55"/>
+<circle cx="1052" cy="435" r="137" fill="none" stroke="#709CD9" stroke-width="1.55"/>
+<text x="803" y="429.48" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18" font-weight="600" textLength="72" lengthAdjust="spacingAndGlyphs">费用标准</text>
+<text x="815.3" y="461.688" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.8" font-weight="400" textLength="47.4" lengthAdjust="spacingAndGlyphs">仅本人</text>
+<text x="1060" y="429.48" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18" font-weight="600" textLength="90" lengthAdjust="spacingAndGlyphs">供应商底价</text>
+<text x="1081.3" y="461.688" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.8" font-weight="400" textLength="47.4" lengthAdjust="spacingAndGlyphs">仅岗位</text>
+<text x="950.7" y="427.308" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.3" font-weight="600" textLength="40.6" lengthAdjust="spacingAndGlyphs">采购</text>
+<text x="950.7" y="458.308" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.3" font-weight="600" textLength="40.6" lengthAdjust="spacingAndGlyphs">制度</text>
+<text x="829.25" y="617.804" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.9" font-weight="600" textLength="283.5" lengthAdjust="spacingAndGlyphs">本次可查的共同资料只有采购制度</text>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="1004.767" lengthAdjust="spacingAndGlyphs">转交后只能继续收窄。即使协作 Agent 本身能查供应商底价，也不能替这次个人委托取得底价。批准人的权限同样不会转移。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="132.834" lengthAdjust="spacingAndGlyphs">library-access.ts · L7</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/library-access.ts#L7" aria-label="server/library-access.ts#L7"><rect x="128" y="762" width="140.834" height="32" fill="transparent"/></a>
+<text x="287.834" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="84.023" lengthAdjust="spacingAndGlyphs">staff-policy.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/staff-policy.ts" aria-label="server/staff-policy.ts"><rect x="283.834" y="762" width="92.023" height="32" fill="transparent"/></a>
+<text x="394.858" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="63.218" lengthAdjust="spacingAndGlyphs">runtime.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/runtime.ts" aria-label="server/runtime.ts"><rect x="390.858" y="762" width="71.218" height="32" fill="transparent"/></a>
+<text x="481.076" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="132.082" lengthAdjust="spacingAndGlyphs">shared/knowledge.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/shared/knowledge.ts" aria-label="shared/knowledge.ts"><rect x="477.076" y="762" width="140.082" height="32" fill="transparent"/></a>
+<text x="1074.184" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="153.816" lengthAdjust="spacingAndGlyphs">24  岗位记忆与个人记忆</text>
+<a href="24-staff-memory.svg" aria-label="24 岗位记忆与个人记忆"><rect x="1068.184" y="761" width="165.816" height="34" fill="transparent"/></a>
+<text x="926.368" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="124.816" lengthAdjust="spacingAndGlyphs">14  知识检索与撤权</text>
+<a href="14-retrieval.svg" aria-label="14 知识检索与撤权"><rect x="920.368" y="761" width="136.816" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

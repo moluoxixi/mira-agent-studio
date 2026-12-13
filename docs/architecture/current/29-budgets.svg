@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">用量、预算与费用估算</title><desc id="d">平台可以给团队设置用量上限，团队再限制成员或工号、Agent 和模型。每一轮模型请求都重新检查。 未配置单价时记 0 元。外部 A2A 的对端费用不在本地结算。图中费用用于估算，实际金额要与上游账单核对。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">运维与数据</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="28-isolation.svg" aria-label="28 沙箱隔离、停止与回收"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="30-audit.svg" aria-label="30 运行追踪与变更审计"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">29</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="360" lengthAdjust="spacingAndGlyphs">用量、预算与费用估算</text>
+<text x="1046.446" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="181.554" lengthAdjust="spacingAndGlyphs">用量与预算 / 团队与权限</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="891.661" lengthAdjust="spacingAndGlyphs">平台可以给团队设置用量上限，团队再限制成员或工号、Agent 和模型。每一轮模型请求都重新检查。</text>
+</g><g id="diagram">
+<text x="168.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">01</text>
+<g aria-label="设定每日额度">
+<rect x="52" y="236" width="249" height="140" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="70" y="288.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">设定每日额度</text>
+<text x="70" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">检查平台与团队两级上限</text>
+<text x="70" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">取同时生效的较小值</text>
+</g>
+<path d="M310 306 L350 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M342 301.52 L350 306 L342 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M176.5 385 L176.5 468" fill="none" stroke="#405977" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M180.644 460.6 L176.5 468 L172.356 460.6" fill="none" stroke="#405977" stroke-width="1.55"/>
+<rect x="135.3" y="410" width="82.4" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="145.3" y="429.616" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="62.4" lengthAdjust="spacingAndGlyphs">何时重置</text>
+<g aria-label="按服务器日期">
+<rect x="52" y="477" width="249" height="146" rx="12" fill="#F2F6FA" stroke="#D3E0EA" stroke-width="1.25"/>
+<text x="70" y="532.197" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="117" lengthAdjust="spacingAndGlyphs">按服务器日期</text>
+<text x="70" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="165" lengthAdjust="spacingAndGlyphs">每日零点重置当日额度</text>
+<text x="70" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="165" lengthAdjust="spacingAndGlyphs">周期计划另按北京时间</text>
+</g>
+<text x="477.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">02</text>
+<g aria-label="请求前做检查">
+<rect x="361" y="236" width="249" height="140" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="379" y="288.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">请求前做检查</text>
+<text x="379" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="172.402" lengthAdjust="spacingAndGlyphs">按成员、Agent 和模型</text>
+<text x="379" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">核对次数、频率和并发</text>
+</g>
+<path d="M619 306 L659 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M651 301.52 L659 306 L651 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M485.5 385 L485.5 468" fill="none" stroke="#275AA1" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M489.644 460.6 L485.5 468 L481.356 460.6" fill="none" stroke="#275AA1" stroke-width="1.55"/>
+<rect x="418.856" y="410" width="133.287" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="428.856" y="429.616" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="113.287" lengthAdjust="spacingAndGlyphs">Agent 之间协作</text>
+<g aria-label="同一调用链">
+<rect x="361" y="477" width="249" height="146" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="379" y="532.197" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="97.5" lengthAdjust="spacingAndGlyphs">同一调用链</text>
+<text x="379" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="99" lengthAdjust="spacingAndGlyphs">并发只占一次</text>
+<text x="379" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">每个协作子任务单独计次</text>
+</g>
+<text x="786.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">03</text>
+<g aria-label="预留 Token 和费用">
+<rect x="670" y="236" width="249" height="140" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="688" y="288.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="170.197" lengthAdjust="spacingAndGlyphs">预留 Token 和费用</text>
+<text x="688" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">按最大上下文和较高单价</text>
+<text x="688" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">为本次模型调用预留额度</text>
+</g>
+<path d="M928 306 L968 306" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M960 301.52 L968 306 L960 310.48" fill="none" stroke="#516782" stroke-width="1.8"/>
+<path d="M794.5 385 L794.5 468" fill="none" stroke="#AE3A3E" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M798.644 460.6 L794.5 468 L790.356 460.6" fill="none" stroke="#AE3A3E" stroke-width="1.55"/>
+<rect x="753.3" y="410" width="82.4" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="763.3" y="429.616" fill="#AE3A3E" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="62.4" lengthAdjust="spacingAndGlyphs">额度不足</text>
+<g aria-label="本轮不再执行">
+<rect x="670" y="477" width="249" height="146" rx="12" fill="#FDEDEB" stroke="#F1C4BF" stroke-width="1.25"/>
+<text x="688" y="532.197" fill="#AE3A3E" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="117" lengthAdjust="spacingAndGlyphs">本轮不再执行</text>
+<text x="688" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">提示相应上限，核对用量</text>
+<text x="688" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">必要时由管理者调整额度</text>
+</g>
+<text x="1095.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">04</text>
+<g aria-label="按用量结算">
+<rect x="979" y="236" width="249" height="140" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="997" y="288.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="102" lengthAdjust="spacingAndGlyphs">按用量结算</text>
+<text x="997" y="316.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">优先使用模型返回的用量</text>
+<text x="997" y="341.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">缺少明细时按文字量估算</text>
+</g>
+<path d="M1103.5 385 L1103.5 468" fill="none" stroke="#9B5413" stroke-width="1.55" stroke-dasharray="4 4"/>
+<path d="M1107.644 460.6 L1103.5 468 L1099.356 460.6" fill="none" stroke="#9B5413" stroke-width="1.55"/>
+<rect x="1054.5" y="410" width="98" height="29" rx="3" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="1064.5" y="429.616" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="78" lengthAdjust="spacingAndGlyphs">试跑或失败</text>
+<g aria-label="已开始的运行也计次">
+<rect x="979" y="477" width="249" height="146" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="997" y="532.197" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="175.5" lengthAdjust="spacingAndGlyphs">已开始的运行也计次</text>
+<text x="997" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="148.5" lengthAdjust="spacingAndGlyphs">含停止、试跑和失败</text>
+<text x="997" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="181.5" lengthAdjust="spacingAndGlyphs">可按日期和对象查看明细</text>
+</g>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="879.443" lengthAdjust="spacingAndGlyphs">未配置单价时记 0 元。外部 A2A 的对端费用不在本地结算。图中费用用于估算，实际金额要与上游账单核对。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="91.259" lengthAdjust="spacingAndGlyphs">usage.ts · L75</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/usage.ts#L75" aria-label="server/usage.ts#L75"><rect x="128" y="762" width="99.259" height="32" fill="transparent"/></a>
+<text x="246.259" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="63.218" lengthAdjust="spacingAndGlyphs">runtime.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/runtime.ts" aria-label="server/runtime.ts"><rect x="242.259" y="762" width="71.218" height="32" fill="transparent"/></a>
+<text x="332.477" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="135.274" lengthAdjust="spacingAndGlyphs">src/pages/Usage.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/pages/Usage.vue" aria-label="src/pages/Usage.vue"><rect x="328.477" y="762" width="143.274" height="32" fill="transparent"/></a>
+<text x="490.751" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="84.03" lengthAdjust="spacingAndGlyphs">workspace.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/workspace.ts" aria-label="server/workspace.ts"><rect x="486.751" y="762" width="92.03" height="32" fill="transparent"/></a>
+<text x="1074.184" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="153.816" lengthAdjust="spacingAndGlyphs">30  运行追踪与变更审计</text>
+<a href="30-audit.svg" aria-label="30 运行追踪与变更审计"><rect x="1068.184" y="761" width="165.816" height="34" fill="transparent"/></a>
+<text x="897.368" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="153.816" lengthAdjust="spacingAndGlyphs">19  模型调用与操作回执</text>
+<a href="19-receipts.svg" aria-label="19 模型调用与操作回执"><rect x="891.368" y="761" width="165.816" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

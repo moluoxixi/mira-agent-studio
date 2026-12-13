@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">功能流程目录</title><desc id="d">第一次看，先读第 3 页的采购实例。按章节选题时，点击标题即可跳转，页顶的「目录」可以随时返回。 </desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="115.5" lengthAdjust="spacingAndGlyphs">架构与功能图册</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="01-overview.svg" aria-label="01 Mira Agent Studio 整体架构"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="03-purchase.svg" aria-label="03 一笔采购核对怎样办完"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">02</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="216" lengthAdjust="spacingAndGlyphs">功能流程目录</text>
+<text x="1052.057" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="175.943" lengthAdjust="spacingAndGlyphs">1 张总图  /  30 张功能图</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="907.264" lengthAdjust="spacingAndGlyphs">第一次看，先读第 3 页的采购实例。按章节选题时，点击标题即可跳转，页顶的「目录」可以随时返回。</text>
+</g><g id="diagram">
+<rect x="52" y="195" width="376" height="258" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.2"/>
+<rect x="53" y="196" width="374" height="55" rx="11" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<rect x="53" y="235" width="374" height="16" rx="0" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<text x="73" y="230.56" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="105" lengthAdjust="spacingAndGlyphs">概览与配置</text>
+<text x="342.695" y="226.778" fill="#516782" font-family="Arial, sans-serif" font-size="14.6" font-weight="600" textLength="63.305" lengthAdjust="spacingAndGlyphs">P. 03 - 07</text>
+<text x="73" y="277.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">03</text>
+<text x="112" y="279.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">一笔采购核对怎样办完</text>
+<path d="M397 268.9 L401.3 273 L397 277.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 292 L408 292" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="03-purchase.svg" aria-label="03 一笔采购核对怎样办完"><rect x="60" y="255" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="316.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">04</text>
+<text x="112" y="318.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="123.2" lengthAdjust="spacingAndGlyphs">登录与团队权限</text>
+<path d="M397 307.9 L401.3 312 L397 316.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 331 L408 331" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="04-roles.svg" aria-label="04 登录与团队权限"><rect x="60" y="294" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="355.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">05</text>
+<text x="112" y="357.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="123.2" lengthAdjust="spacingAndGlyphs">模型与外部连接</text>
+<path d="M397 346.9 L401.3 351 L397 355.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 370 L408 370" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="05-connections.svg" aria-label="05 模型与外部连接"><rect x="60" y="333" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="394.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">06</text>
+<text x="112" y="396.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">运行环境与高级配置</text>
+<path d="M397 385.9 L401.3 390 L397 394.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 409 L408 409" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="06-environments.svg" aria-label="06 运行环境与高级配置"><rect x="60" y="372" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="433.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">07</text>
+<text x="112" y="435.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="149.811" lengthAdjust="spacingAndGlyphs">创建 Agent 与试跑</text>
+<path d="M397 424.9 L401.3 429 L397 433.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<a href="07-agent-draft.svg" aria-label="07 创建 Agent 与试跑"><rect x="60" y="411" width="360" height="36" fill="transparent"/></a>
+<rect x="452" y="195" width="376" height="258" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.2"/>
+<rect x="453" y="196" width="374" height="55" rx="11" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<rect x="453" y="235" width="374" height="16" rx="0" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<text x="473" y="230.56" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="105" lengthAdjust="spacingAndGlyphs">发布与复用</text>
+<text x="742.695" y="226.778" fill="#516782" font-family="Arial, sans-serif" font-size="14.6" font-weight="600" textLength="63.305" lengthAdjust="spacingAndGlyphs">P. 08 - 12</text>
+<text x="473" y="277.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">08</text>
+<text x="512" y="279.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">发布审核与版本回滚</text>
+<path d="M797 268.9 L801.3 273 L797 277.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 292 L808 292" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="08-release.svg" aria-label="08 发布审核与版本回滚"><rect x="460" y="255" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="316.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">09</text>
+<text x="512" y="318.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="144.989" lengthAdjust="spacingAndGlyphs">角色提示词与 Skills</text>
+<path d="M797 307.9 L801.3 312 L797 316.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 331 L808 331" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="09-skills.svg" aria-label="09 角色提示词与 Skills"><rect x="460" y="294" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="355.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">10</text>
+<text x="512" y="357.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="168.502" lengthAdjust="spacingAndGlyphs">MCP 服务与操作授权</text>
+<path d="M797 346.9 L801.3 351 L797 355.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 370 L808 370" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="10-mcp.svg" aria-label="10 MCP 服务与操作授权"><rect x="460" y="333" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="394.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">11</text>
+<text x="512" y="396.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">知识入库与文档版本</text>
+<path d="M797 385.9 L801.3 390 L797 394.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 409 L808 409" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="11-knowledge.svg" aria-label="11 知识入库与文档版本"><rect x="460" y="372" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="433.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">12</text>
+<text x="512" y="435.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">资源广场与跨团队复用</text>
+<path d="M797 424.9 L801.3 429 L797 433.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<a href="12-catalog.svg" aria-label="12 资源广场与跨团队复用"><rect x="460" y="411" width="360" height="36" fill="transparent"/></a>
+<rect x="852" y="195" width="376" height="258" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.2"/>
+<rect x="853" y="196" width="374" height="55" rx="11" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<rect x="853" y="235" width="374" height="16" rx="0" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<text x="873" y="230.56" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="105" lengthAdjust="spacingAndGlyphs">资料与对话</text>
+<text x="1142.695" y="226.778" fill="#516782" font-family="Arial, sans-serif" font-size="14.6" font-weight="600" textLength="63.305" lengthAdjust="spacingAndGlyphs">P. 13 - 17</text>
+<text x="873" y="277.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">13</text>
+<text x="912" y="279.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">不同身份能看哪些资料</text>
+<path d="M1197 268.9 L1201.3 273 L1197 277.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 292 L1208 292" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="13-authorization.svg" aria-label="13 不同身份能看哪些资料"><rect x="860" y="255" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="316.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">14</text>
+<text x="912" y="318.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="123.2" lengthAdjust="spacingAndGlyphs">知识检索与撤权</text>
+<path d="M1197 307.9 L1201.3 312 L1197 316.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 331 L1208 331" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="14-retrieval.svg" aria-label="14 知识检索与撤权"><rect x="860" y="294" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="355.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">15</text>
+<text x="912" y="357.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="209.264" lengthAdjust="spacingAndGlyphs">本地检索与 RAGFlow 切换</text>
+<path d="M1197 346.9 L1201.3 351 L1197 355.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 370 L1208 370" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="15-ragflow.svg" aria-label="15 本地检索与 RAGFlow 切换"><rect x="860" y="333" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="394.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">16</text>
+<text x="912" y="396.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">对话、附件与任务提交</text>
+<path d="M1197 385.9 L1201.3 390 L1197 394.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 409 L1208 409" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="16-conversation.svg" aria-label="16 对话、附件与任务提交"><rect x="860" y="372" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="433.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">17</text>
+<text x="912" y="435.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">问答、自主与流程模式</text>
+<path d="M1197 424.9 L1201.3 429 L1197 433.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<a href="17-execution-modes.svg" aria-label="17 问答、自主与流程模式"><rect x="860" y="411" width="360" height="36" fill="transparent"/></a>
+<rect x="52" y="472" width="376" height="258" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.2"/>
+<rect x="53" y="473" width="374" height="55" rx="11" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<rect x="53" y="512" width="374" height="16" rx="0" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<text x="73" y="507.56" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="105" lengthAdjust="spacingAndGlyphs">执行与协作</text>
+<text x="342.695" y="503.778" fill="#516782" font-family="Arial, sans-serif" font-size="14.6" font-weight="600" textLength="63.305" lengthAdjust="spacingAndGlyphs">P. 18 - 22</text>
+<text x="73" y="554.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">18</text>
+<text x="112" y="556.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">运行审批、复核与补件</text>
+<path d="M397 545.9 L401.3 550 L397 554.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 569 L408 569" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="18-approvals.svg" aria-label="18 运行审批、复核与补件"><rect x="60" y="532" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="593.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">19</text>
+<text x="112" y="595.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">模型调用与操作回执</text>
+<path d="M397 584.9 L401.3 589 L397 593.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 608 L408 608" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="19-receipts.svg" aria-label="19 模型调用与操作回执"><rect x="60" y="571" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="632.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">20</text>
+<text x="112" y="634.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="127.811" lengthAdjust="spacingAndGlyphs">Agent 内部交办</text>
+<path d="M397 623.9 L401.3 628 L397 632.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 647 L408 647" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="20-local-a2a.svg" aria-label="20 Agent 内部交办"><rect x="60" y="610" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="671.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">21</text>
+<text x="112" y="673.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="132.598" lengthAdjust="spacingAndGlyphs">跨服务 A2A 交办</text>
+<path d="M397 662.9 L401.3 667 L397 671.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M72 686 L408 686" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="21-remote-a2a.svg" aria-label="21 跨服务 A2A 交办"><rect x="60" y="649" width="360" height="36" fill="transparent"/></a>
+<text x="73" y="710.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">22</text>
+<text x="112" y="712.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">任务状态、暂停与取消</text>
+<path d="M397 701.9 L401.3 706 L397 710.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<a href="22-task-states.svg" aria-label="22 任务状态、暂停与取消"><rect x="60" y="688" width="360" height="36" fill="transparent"/></a>
+<rect x="452" y="472" width="376" height="258" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.2"/>
+<rect x="453" y="473" width="374" height="55" rx="11" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<rect x="453" y="512" width="374" height="16" rx="0" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<text x="473" y="507.56" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="84" lengthAdjust="spacingAndGlyphs">数字员工</text>
+<text x="742.695" y="503.778" fill="#516782" font-family="Arial, sans-serif" font-size="14.6" font-weight="600" textLength="63.305" lengthAdjust="spacingAndGlyphs">P. 23 - 27</text>
+<text x="473" y="554.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">23</text>
+<text x="512" y="556.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">数字员工入职与离岗</text>
+<path d="M797 545.9 L801.3 550 L797 554.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 569 L808 569" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="23-staff-lifecycle.svg" aria-label="23 数字员工入职与离岗"><rect x="460" y="532" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="593.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">24</text>
+<text x="512" y="595.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">岗位记忆与个人记忆</text>
+<path d="M797 584.9 L801.3 589 L797 593.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 608 L808 608" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="24-staff-memory.svg" aria-label="24 岗位记忆与个人记忆"><rect x="460" y="571" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="632.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">25</text>
+<text x="512" y="634.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">事项办理与人工接管</text>
+<path d="M797 623.9 L801.3 628 L797 632.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 647 L808 647" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="25-staff-cases.svg" aria-label="25 事项办理与人工接管"><rect x="460" y="610" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="671.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">26</text>
+<text x="512" y="673.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">定时计划与业务事件</text>
+<path d="M797 662.9 L801.3 667 L797 671.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M472 686 L808 686" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="26-staff-scheduling.svg" aria-label="26 定时计划与业务事件"><rect x="460" y="649" width="360" height="36" fill="transparent"/></a>
+<text x="473" y="710.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">27</text>
+<text x="512" y="712.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="140.8" lengthAdjust="spacingAndGlyphs">跨岗位协办与回执</text>
+<path d="M797 701.9 L801.3 706 L797 710.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<a href="27-staff-handoff.svg" aria-label="27 跨岗位协办与回执"><rect x="460" y="688" width="360" height="36" fill="transparent"/></a>
+<rect x="852" y="472" width="376" height="258" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.2"/>
+<rect x="853" y="473" width="374" height="55" rx="11" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<rect x="853" y="512" width="374" height="16" rx="0" fill="#F1F4FA" stroke="none" stroke-width="1.2"/>
+<text x="873" y="507.56" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="105" lengthAdjust="spacingAndGlyphs">运维与数据</text>
+<text x="1142.695" y="503.778" fill="#516782" font-family="Arial, sans-serif" font-size="14.6" font-weight="600" textLength="63.305" lengthAdjust="spacingAndGlyphs">P. 28 - 32</text>
+<text x="873" y="554.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">28</text>
+<text x="912" y="556.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">沙箱隔离、停止与回收</text>
+<path d="M1197 545.9 L1201.3 550 L1197 554.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 569 L1208 569" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="28-isolation.svg" aria-label="28 沙箱隔离、停止与回收"><rect x="860" y="532" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="593.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">29</text>
+<text x="912" y="595.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="176" lengthAdjust="spacingAndGlyphs">用量、预算与费用估算</text>
+<path d="M1197 584.9 L1201.3 589 L1197 593.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 608 L1208 608" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="29-budgets.svg" aria-label="29 用量、预算与费用估算"><rect x="860" y="571" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="632.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">30</text>
+<text x="912" y="634.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="158.4" lengthAdjust="spacingAndGlyphs">运行追踪与变更审计</text>
+<path d="M1197 623.9 L1201.3 628 L1197 632.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 647 L1208 647" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="30-audit.svg" aria-label="30 运行追踪与变更审计"><rect x="860" y="610" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="671.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">31</text>
+<text x="912" y="673.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="123.2" lengthAdjust="spacingAndGlyphs">本机与中心部署</text>
+<path d="M1197 662.9 L1201.3 667 L1197 671.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<path d="M872 686 L1208 686" fill="none" stroke="#E3EAF3" stroke-width="0.85"/>
+<a href="31-deployment.svg" aria-label="31 本机与中心部署"><rect x="860" y="649" width="360" height="36" fill="transparent"/></a>
+<text x="873" y="710.945" fill="#5640BA" font-family="Arial, sans-serif" font-size="17.4" font-weight="600" textLength="16.703" lengthAdjust="spacingAndGlyphs">32</text>
+<text x="912" y="712.336" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.6" font-weight="400" textLength="140.8" lengthAdjust="spacingAndGlyphs">备份、故障与恢复</text>
+<path d="M1197 701.9 L1201.3 706 L1197 710.1" fill="none" stroke="#687C96" stroke-width="1.4"/>
+<a href="32-recovery.svg" aria-label="32 备份、故障与恢复"><rect x="860" y="688" width="360" height="36" fill="transparent"/></a>
+</g><g id="annotations">
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="76.036" lengthAdjust="spacingAndGlyphs">src/App.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/App.vue" aria-label="src/App.vue"><rect x="128" y="762" width="84.036" height="32" fill="transparent"/></a>
+<text x="231.036" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="89.648" lengthAdjust="spacingAndGlyphs">shared/web.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/shared/web.ts" aria-label="shared/web.ts"><rect x="227.036" y="762" width="97.648" height="32" fill="transparent"/></a>
+<text x="343.684" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="90.443" lengthAdjust="spacingAndGlyphs">shared/staff.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/shared/staff.ts" aria-label="shared/staff.ts"><rect x="339.684" y="762" width="98.443" height="32" fill="transparent"/></a>
+<text x="457.127" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="173.693" lengthAdjust="spacingAndGlyphs">tests/isolation.integration.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/tests/isolation.integration.ts" aria-label="tests/isolation.integration.ts"><rect x="453.127" y="762" width="181.693" height="32" fill="transparent"/></a>
+<text x="988.02" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="239.98" lengthAdjust="spacingAndGlyphs">页码可跳转  /  文件名可打开本版代码</text>
+</g>
+</g></svg>

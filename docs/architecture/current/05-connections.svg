@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">模型与外部连接</title><desc id="d">平台先登记可用服务，团队再分配给具体 Agent。模型负责理解任务，外部业务系统按接入身份返回结果。 共享凭据代表服务身份。若外部系统要按人授权，应接入经核验的短期凭据。服务密钥由平台保管。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">概览与配置</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="04-roles.svg" aria-label="04 登录与团队权限"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="06-environments.svg" aria-label="06 运行环境与高级配置"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">05</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="252" lengthAdjust="spacingAndGlyphs">模型与外部连接</text>
+<text x="971.746" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="256.254" lengthAdjust="spacingAndGlyphs">账号设置 → 平台管理 / 模型与连接</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="931.061" lengthAdjust="spacingAndGlyphs">平台先登记可用服务，团队再分配给具体 Agent。模型负责理解任务，外部业务系统按接入身份返回结果。</text>
+</g><g id="diagram">
+<text x="278" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="93.452" lengthAdjust="spacingAndGlyphs">01    准备服务</text>
+<text x="613" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="124.052" lengthAdjust="spacingAndGlyphs">02    面向团队开放</text>
+<text x="948" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="93.452" lengthAdjust="spacingAndGlyphs">03    实际使用</text>
+<path d="M52 228 L1228 228" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<rect x="52" y="269" width="4" height="68" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="71" y="296.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">本机模型</text>
+<text x="71" y="326.724" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.9" font-weight="400" textLength="63.6" lengthAdjust="spacingAndGlyphs">默认路径</text>
+<g aria-label="准备本机模型">
+<rect x="263" y="247.5" width="295" height="111" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="281" y="285.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">准备本机模型</text>
+<text x="281" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="135.358" lengthAdjust="spacingAndGlyphs">默认 Qwen3.5-2B</text>
+<text x="281" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="111.35" lengthAdjust="spacingAndGlyphs">可另装 4B 版本</text>
+</g>
+<path d="M564 303 L590 303" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 299.64 L590 303 L584 306.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="团队启用模型">
+<rect x="598" y="247.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="285.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">团队启用模型</text>
+<text x="616" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="134.4" lengthAdjust="spacingAndGlyphs">管理员选择可用项</text>
+<text x="616" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="193.402" lengthAdjust="spacingAndGlyphs">可设新建 Agent 的默认值</text>
+</g>
+<path d="M899 303 L925 303" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 299.64 L925 303 L919 306.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="编辑者选用并试跑">
+<rect x="933" y="247.5" width="295" height="111" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="951" y="285.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="163.2" lengthAdjust="spacingAndGlyphs">编辑者选用并试跑</text>
+<text x="951" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">已有发布版保留原选择</text>
+<text x="951" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">换模型后重新试跑、发布</text>
+</g>
+<rect x="52" y="406" width="4" height="68" rx="2" fill="#275AA1" stroke="none" stroke-width="1.2"/>
+<text x="71" y="433.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">远程模型</text>
+<text x="71" y="463.724" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.9" font-weight="400" textLength="63.6" lengthAdjust="spacingAndGlyphs">按需接入</text>
+<g aria-label="登记服务与模型名">
+<rect x="263" y="384.5" width="295" height="111" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="281" y="422.172" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="163.2" lengthAdjust="spacingAndGlyphs">登记服务与模型名</text>
+<text x="281" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">配置地址、接口和凭据</text>
+<text x="281" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="100.8" lengthAdjust="spacingAndGlyphs">限定授权团队</text>
+</g>
+<path d="M564 440 L590 440" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 436.64 L590 440 L584 443.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="核对数据去向">
+<rect x="598" y="384.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="422.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">核对数据去向</text>
+<text x="616" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">团队启用后供草稿选用</text>
+<text x="616" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">按模式检查环境外连权限</text>
+</g>
+<path d="M899 440 L925 440" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 436.64 L925 440 L919 443.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="由 Mira 连接模型">
+<rect x="933" y="384.5" width="295" height="111" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
+<text x="951" y="422.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="155.101" lengthAdjust="spacingAndGlyphs">由 Mira 连接模型</text>
+<text x="951" y="450.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="143.102" lengthAdjust="spacingAndGlyphs">可接 Responses 或</text>
+<text x="951" y="475.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="186.06" lengthAdjust="spacingAndGlyphs">Chat Completions 接口</text>
+</g>
+<rect x="52" y="543" width="4" height="68" rx="2" fill="#405977" stroke="none" stroke-width="1.2"/>
+<text x="71" y="570.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="87.2" lengthAdjust="spacingAndGlyphs">业务连接</text>
+<text x="71" y="600.724" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.9" font-weight="400" textLength="63.6" lengthAdjust="spacingAndGlyphs">按需接入</text>
+<g aria-label="登记获准服务">
+<rect x="263" y="521.5" width="295" height="111" rx="12" fill="#F2F6FA" stroke="#D3E0EA" stroke-width="1.25"/>
+<text x="281" y="559.172" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="122.4" lengthAdjust="spacingAndGlyphs">登记获准服务</text>
+<text x="281" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="144.043" lengthAdjust="spacingAndGlyphs">MCP 对接业务操作</text>
+<text x="281" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="160.373" lengthAdjust="spacingAndGlyphs">A2A 对接外部 Agent</text>
+</g>
+<path d="M564 577 L590 577" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M584 573.64 L590 577 L584 580.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="绑定服务和数据范围">
+<rect x="598" y="521.5" width="295" height="111" rx="12" fill="#FFFFFF" stroke="#CCD9E6" stroke-width="1.25"/>
+<text x="616" y="559.172" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="183.6" lengthAdjust="spacingAndGlyphs">绑定服务和数据范围</text>
+<text x="616" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="195.552" lengthAdjust="spacingAndGlyphs">RAGFlow 对接检索数据集</text>
+<text x="616" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">团队按类型配置授权</text>
+</g>
+<path d="M899 577 L925 577" fill="none" stroke="#516782" stroke-width="1.55"/>
+<path d="M919 573.64 L925 577 L919 580.36" fill="none" stroke="#516782" stroke-width="1.55"/>
+<g aria-label="按接入身份发起请求">
+<rect x="933" y="521.5" width="295" height="111" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="951" y="559.172" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="183.6" lengthAdjust="spacingAndGlyphs">按接入身份发起请求</text>
+<text x="951" y="587.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="151.2" lengthAdjust="spacingAndGlyphs">使用团队固定凭据或</text>
+<text x="951" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">受支持的短期用户凭据</text>
+</g>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="796.4" lengthAdjust="spacingAndGlyphs">共享凭据代表服务身份。若外部系统要按人授权，应接入经核验的短期凭据。服务密钥由平台保管。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="62.409" lengthAdjust="spacingAndGlyphs">registry.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/registry.ts" aria-label="server/registry.ts"><rect x="128" y="762" width="70.409" height="32" fill="transparent"/></a>
+<text x="217.409" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="61.622" lengthAdjust="spacingAndGlyphs">models.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/models.ts" aria-label="server/models.ts"><rect x="213.409" y="762" width="69.622" height="32" fill="transparent"/></a>
+<text x="302.031" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="41.618" lengthAdjust="spacingAndGlyphs">oidc.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/oidc.ts" aria-label="server/oidc.ts"><rect x="298.031" y="762" width="49.618" height="32" fill="transparent"/></a>
+<text x="366.649" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="147.263" lengthAdjust="spacingAndGlyphs">src/pages/Platform.vue</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/pages/Platform.vue" aria-label="src/pages/Platform.vue"><rect x="362.649" y="762" width="155.263" height="32" fill="transparent"/></a>
+<text x="1065.861" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="162.139" lengthAdjust="spacingAndGlyphs">10  MCP 服务与操作授权</text>
+<a href="10-mcp.svg" aria-label="10 MCP 服务与操作授权"><rect x="1059.861" y="761" width="174.139" height="34" fill="transparent"/></a>
+<text x="889.045" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="153.816" lengthAdjust="spacingAndGlyphs">06  运行环境与高级配置</text>
+<a href="06-environments.svg" aria-label="06 运行环境与高级配置"><rect x="883.045" y="761" width="165.816" height="34" fill="transparent"/></a>
+</g>
+</g></svg>

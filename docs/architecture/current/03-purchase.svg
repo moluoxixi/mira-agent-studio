@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">一笔采购核对怎样办完</title><desc id="d">采购同事要查商品 A01 的到货复核编号、名称和分区。此例使用虚构制度及内置商品服务，并开启操作审批。 等待审批时释放沙箱，批准后新建沙箱续办。只放行本次查询，执行前还要复核原身份、资料权限和参数。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<g id="header">
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">概览与配置</text>
+<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
+<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
+<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
+<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="04-roles.svg" aria-label="04 登录与团队权限"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
+<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">03</text>
+<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
+<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="360" lengthAdjust="spacingAndGlyphs">一笔采购核对怎样办完</text>
+<text x="962.4" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="265.6" lengthAdjust="spacingAndGlyphs">对话工作台 → 任务中心 → 运行记录</text>
+<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="952.456" lengthAdjust="spacingAndGlyphs">采购同事要查商品 A01 的到货复核编号、名称和分区。此例使用虚构制度及内置商品服务，并开启操作审批。</text>
+</g><g id="diagram">
+<g aria-label="采购同事">
+<rect x="71" y="198" width="260" height="68" rx="12" fill="#F2F6FA" stroke="#D3E0EA" stroke-width="1.25"/>
+<text x="162" y="239.41" fill="#405977" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="78" lengthAdjust="spacingAndGlyphs">采购同事</text>
+</g>
+<path d="M201 268 L201 643" fill="none" stroke="#CBDAE7" stroke-width="1.4" stroke-dasharray="4 5"/>
+<g aria-label="Mira 平台">
+<rect x="365" y="198" width="260" height="68" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
+<text x="452.558" y="239.41" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="84.883" lengthAdjust="spacingAndGlyphs">Mira 平台</text>
+</g>
+<path d="M495 268 L495 643" fill="none" stroke="#CBDAE7" stroke-width="1.4" stroke-dasharray="4 5"/>
+<g aria-label="采购核对员 Agent">
+<rect x="659" y="198" width="260" height="68" rx="12" fill="#EAF2FF" stroke="#BBD4F4" stroke-width="1.25"/>
+<text x="708.446" y="239.41" fill="#275AA1" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="161.109" lengthAdjust="spacingAndGlyphs">采购核对员 Agent</text>
+</g>
+<path d="M789 268 L789 643" fill="none" stroke="#CBDAE7" stroke-width="1.4" stroke-dasharray="4 5"/>
+<g aria-label="另一位审批人">
+<rect x="952" y="198" width="260" height="68" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
+<text x="1023.5" y="239.41" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="117" lengthAdjust="spacingAndGlyphs">另一位审批人</text>
+</g>
+<path d="M1082 268 L1082 643" fill="none" stroke="#CBDAE7" stroke-width="1.4" stroke-dasharray="4 5"/>
+<text x="52" y="314.177" fill="#516782" font-family="Arial, sans-serif" font-size="14.7" font-weight="600" textLength="14.111" lengthAdjust="spacingAndGlyphs">01</text>
+<path d="M207 317 L486 317" fill="none" stroke="#162744" stroke-width="1.55"/>
+<path d="M479 313.08 L486 317 L479 320.92" fill="none" stroke="#162744" stroke-width="1.55"/>
+<circle cx="201" cy="317" r="4" fill="#162744" stroke="none" stroke-width="1.3"/>
+<rect x="251.662" y="280" width="192.676" height="27" rx="4" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="261.662" y="300.156" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="600" textLength="172.676" lengthAdjust="spacingAndGlyphs">提交「核对商品 A01」</text>
+<text x="52" y="366.344" fill="#516782" font-family="Arial, sans-serif" font-size="14.7" font-weight="600" textLength="14.111" lengthAdjust="spacingAndGlyphs">02</text>
+<path d="M501 369.167 L780 369.167" fill="none" stroke="#5640BA" stroke-width="1.55"/>
+<path d="M773 365.247 L780 369.167 L773 373.087" fill="none" stroke="#5640BA" stroke-width="1.55"/>
+<circle cx="495" cy="369.167" r="4" fill="#5640BA" stroke="none" stroke-width="1.3"/>
+<rect x="537.95" y="332.167" width="208.1" height="27" rx="4" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="547.95" y="352.323" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="600" textLength="188.1" lengthAdjust="spacingAndGlyphs">核对权限，启动独立沙箱</text>
+<text x="52" y="418.511" fill="#516782" font-family="Arial, sans-serif" font-size="14.7" font-weight="600" textLength="14.111" lengthAdjust="spacingAndGlyphs">03</text>
+<path d="M783 421.333 L504 421.333" fill="none" stroke="#162744" stroke-width="1.55" stroke-dasharray="6 4"/>
+<path d="M511 425.253 L504 421.333 L511 417.413" fill="none" stroke="#162744" stroke-width="1.55"/>
+<circle cx="789" cy="421.333" r="4" fill="#162744" stroke="none" stroke-width="1.3"/>
+<rect x="525.416" y="384.333" width="233.169" height="27" rx="4" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="535.416" y="404.489" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="600" textLength="213.169" lengthAdjust="spacingAndGlyphs">查《冷藏检查》，取得 3194</text>
+<text x="52" y="470.677" fill="#516782" font-family="Arial, sans-serif" font-size="14.7" font-weight="600" textLength="14.111" lengthAdjust="spacingAndGlyphs">04</text>
+<path d="M783 473.5 L504 473.5" fill="none" stroke="#9B5413" stroke-width="1.55" stroke-dasharray="6 4"/>
+<path d="M511 477.42 L504 473.5 L511 469.58" fill="none" stroke="#9B5413" stroke-width="1.55"/>
+<circle cx="789" cy="473.5" r="4" fill="#9B5413" stroke="none" stroke-width="1.3"/>
+<rect x="545.662" y="436.5" width="192.676" height="27" rx="4" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="555.662" y="456.656" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="600" textLength="172.676" lengthAdjust="spacingAndGlyphs">申请查商品，编码 A01</text>
+<text x="52" y="522.844" fill="#516782" font-family="Arial, sans-serif" font-size="14.7" font-weight="600" textLength="14.111" lengthAdjust="spacingAndGlyphs">05</text>
+<path d="M501 525.667 L1073 525.667" fill="none" stroke="#9B5413" stroke-width="1.55"/>
+<path d="M1066 521.747 L1073 525.667 L1066 529.587" fill="none" stroke="#9B5413" stroke-width="1.55"/>
+<circle cx="495" cy="525.667" r="4" fill="#9B5413" stroke="none" stroke-width="1.3"/>
+<rect x="641.7" y="488.667" width="293.6" height="27" rx="4" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="651.7" y="508.823" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="600" textLength="273.6" lengthAdjust="spacingAndGlyphs">保存进度，出示操作参数和制度依据</text>
+<text x="52" y="575.011" fill="#516782" font-family="Arial, sans-serif" font-size="14.7" font-weight="600" textLength="14.111" lengthAdjust="spacingAndGlyphs">06</text>
+<path d="M1076 577.833 L504 577.833" fill="none" stroke="#087568" stroke-width="1.55" stroke-dasharray="6 4"/>
+<path d="M511 581.753 L504 577.833 L511 573.913" fill="none" stroke="#087568" stroke-width="1.55"/>
+<circle cx="1082" cy="577.833" r="4" fill="#087568" stroke="none" stroke-width="1.3"/>
+<rect x="718.65" y="540.833" width="139.7" height="27" rx="4" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="728.65" y="560.989" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="600" textLength="119.7" lengthAdjust="spacingAndGlyphs">同意这一次查询</text>
+<text x="52" y="627.177" fill="#516782" font-family="Arial, sans-serif" font-size="14.7" font-weight="600" textLength="14.111" lengthAdjust="spacingAndGlyphs">07</text>
+<path d="M489 630 L210 630" fill="none" stroke="#087568" stroke-width="1.55" stroke-dasharray="6 4"/>
+<path d="M217 633.92 L210 630 L217 626.08" fill="none" stroke="#087568" stroke-width="1.55"/>
+<circle cx="495" cy="630" r="4" fill="#087568" stroke="none" stroke-width="1.3"/>
+<rect x="214.316" y="593" width="267.369" height="27" rx="4" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
+<text x="224.316" y="613.156" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.1" font-weight="600" textLength="247.369" lengthAdjust="spacingAndGlyphs">续办得到 3194、纯牛奶、乳品区</text>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
+<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="850.7" lengthAdjust="spacingAndGlyphs">等待审批时释放沙箱，批准后新建沙箱续办。只放行本次查询，执行前还要复核原身份、资料权限和参数。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="218.524" lengthAdjust="spacingAndGlyphs">tests/isolation.integration.ts · L560</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/tests/isolation.integration.ts#L560" aria-label="tests/isolation.integration.ts#L560"><rect x="128" y="762" width="226.524" height="32" fill="transparent"/></a>
+<text x="373.524" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="79.228" lengthAdjust="spacingAndGlyphs">mcp.ts · L37</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/mcp.ts#L37" aria-label="server/mcp.ts#L37"><rect x="369.524" y="762" width="87.228" height="32" fill="transparent"/></a>
+<text x="475.752" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="68.822" lengthAdjust="spacingAndGlyphs">program.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/program.ts" aria-label="server/program.ts"><rect x="471.752" y="762" width="76.822" height="32" fill="transparent"/></a>
+<text x="567.574" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="41.618" lengthAdjust="spacingAndGlyphs">jobs.ts</text>
+<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/jobs.ts" aria-label="server/jobs.ts"><rect x="563.574" y="762" width="49.618" height="32" fill="transparent"/></a>
+<text x="1074.184" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="153.816" lengthAdjust="spacingAndGlyphs">19  模型调用与操作回执</text>
+<a href="19-receipts.svg" aria-label="19 模型调用与操作回执"><rect x="1068.184" y="761" width="165.816" height="34" fill="transparent"/></a>
+<text x="882.868" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">18  运行审批、复核与补件</text>
+<a href="18-approvals.svg" aria-label="18 运行审批、复核与补件"><rect x="876.868" y="761" width="180.316" height="34" fill="transparent"/></a>
+</g>
+</g></svg>
