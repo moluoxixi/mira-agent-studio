@@ -53,7 +53,7 @@ const group = (id: string, name: string): Aggregate => ({
   bad: 0,
 })
 function add(sum: Aggregate, r: Run, reserve = false) {
-  sum.calls++
+  sum.calls += r.calls || 1
   sum.errors += Number(r.status === 'error')
   sum.completed += Number(r.status === 'done')
   sum.stopped += Number(r.status === 'cancelled')
@@ -79,7 +79,7 @@ function summarize(q: Quota, all: Run[]) {
   const active = new Set<string>()
   for (const r of current) {
     if (r.at >= midnight || r.status === 'running') add(usage, r, true)
-    if (r.at >= cutoff) minute++
+    if (r.at >= cutoff) minute += r.calls || 1
     if (r.status === 'running') active.add(r.trace || r.id)
   }
   return { ...q, usage, minute, running: active.size }
@@ -176,4 +176,29 @@ export function metrics(store: Store, team: Space, me: Member, x: Action): Metri
     quotas,
     p95: durations[Math.ceil(durations.length * 0.95) - 1] || 0,
   }
+}
+
+// Each extra turn reserves one more context against the live limits. The
+// existing execution still occupies just one concurrency slot.
+export function reserveNext(store: Store, team: Space, r: Run, m: Model) {
+  store.atomic(() => {
+    check(store.today(team.id) < effectiveBudget(team), '团队运行额度已用完', 429)
+    const all = since(store, team.id, Math.min(todayStart(), Date.now() - 60000), true).filter(
+      (x) => x.id !== r.id,
+    )
+    const tokens = r.tokens + m.context,
+      budget = money((r.cost || 0) + (m.context * Math.max(m.inputPrice || 0, m.outputPrice || 0)) / 1e6)
+    for (const q of team.quotas || []) {
+      if (!applies(q, r)) continue
+      const { usage, minute } = summarize(q, all)
+      check(!q.calls || usage.calls + (r.calls || 1) < q.calls, '今日次数已达上限', 429)
+      check(!q.rpm || minute + (r.calls || 1) < q.rpm, '请求过快，请稍后再试', 429)
+      check(!q.tokens || usage.tokens + tokens <= q.tokens, '剩余 Token 不足以执行下一步', 429)
+      check(!q.cost || money(usage.cost + budget) <= q.cost, '费用额度不足以执行下一步', 429)
+    }
+    r.calls = (r.calls || 1) + 1
+    r.reservedTokens = tokens
+    r.reservedCost = budget
+    store.saveRun(team.id, r)
+  })
 }

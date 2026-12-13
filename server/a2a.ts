@@ -11,6 +11,8 @@ import {
   TaskState,
   type Part,
 } from '@a2a-js/sdk'
+import { Suspension } from './program.ts'
+import type { TaskStep } from '../shared/execution.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 import { liveOf, type Member, type Space } from '../shared/types.ts'
 import type { Endpoint, WorkItem, TurnStatus } from '../shared/web.ts'
@@ -61,10 +63,10 @@ export function card(team: Space, me: Member, id: string, base: string, cookie =
     }),
   )
 }
-export function messageRequest(value: string, contextId?: string, now = false) {
+export function messageRequest(value: string, contextId?: string, now = false, messageId = uid()) {
   return SendMessageRequest.toJSON(
     SendMessageRequest.fromJSON({
-      message: { messageId: uid(), contextId, role: 'ROLE_USER', parts: [{ text: value }] },
+      message: { messageId, contextId, role: 'ROLE_USER', parts: [{ text: value }] },
       configuration: { acceptedOutputModes: ['text/plain'], returnImmediately: now },
     }),
   )
@@ -100,6 +102,56 @@ const taskStates: Record<TurnStatus, string> = {
   rejected: 'REJECTED',
   error: 'FAILED',
   done: 'COMPLETED',
+}
+// Children use the same A2A task representation with either transport.
+// Only the caller with current read access can request a snapshot.
+export function childSnapshot(j: WorkItem, child: TaskStep) {
+  allow(child.kind === 'agent')
+  const descendants = new Set([child.id])
+  for (const s of j.progress?.steps || []) if (s.parent && descendants.has(s.parent)) descendants.add(s.id)
+  const blocked = j.progress?.steps.find(
+    (s) => descendants.has(s.id) && ['review', 'input'].includes(s.status),
+  )
+  const state =
+    child.status === 'done'
+      ? 'COMPLETED'
+      : child.status === 'cancelled'
+        ? 'CANCELED'
+        : child.status === 'declined'
+          ? 'REJECTED'
+          : child.status === 'error' || child.status === 'expired'
+            ? 'FAILED'
+            : blocked?.status === 'review'
+              ? 'AUTH_REQUIRED'
+              : blocked || j.status === 'paused'
+                ? 'INPUT_REQUIRED'
+                : child.status === 'ready'
+                  ? 'SUBMITTED'
+                  : 'WORKING'
+  return Task.toJSON(
+    Task.fromJSON({
+      id: child.id,
+      contextId: j.session,
+      status: { state: 'TASK_STATE_' + state, timestamp: new Date(child.updated).toISOString() },
+      metadata: {
+        parentTaskId: child.parent || j.id,
+        traceId: j.progress?.trace,
+        runId: child.runId,
+        remoteTaskId: child.remoteId,
+        cancellationPending: child.status === 'pending',
+      },
+      artifacts:
+        child.status === 'done' && child.result?.length
+          ? [
+              {
+                artifactId: child.id + '-answer',
+                name: 'answer.txt',
+                parts: child.result.map((f) => ({ text: f.text })),
+              },
+            ]
+          : [],
+    }),
+  )
 }
 function result(j: WorkItem) {
   const note =
@@ -313,7 +365,9 @@ export async function delegate(
   signal: AbortSignal,
   recheck: () => void,
   traceparent?: string,
+  watch?: { step: TaskStep; save: () => Promise<void>; resume: boolean; canPause: boolean; cancel?: boolean },
 ) {
+  if (watch?.cancel) allow(watch.resume && watch.step.remoteId, '没有可确认的远端任务')
   const dest = await remoteCard(ep, actor, signal)
   const call = async (method: string, params: unknown, s = signal) => {
     const id = uid()
@@ -334,11 +388,45 @@ export async function delegate(
     return obj.result
   }
   recheck()
-  const response = SendMessageResponse.fromJSON(await call('SendMessage', payload))
-  const out = required(response.payload, '协作 Agent 没有返回内容')
-  if (out.$case === 'message') return text(partsText(out.value.parts), 10000)
-  let task = out.value
+  let task: Task
+  if (watch?.resume && watch.step.remoteId) {
+    task = Task.fromJSON(await call('GetTask', { id: watch.step.remoteId }))
+    check(task.id === watch.step.remoteId, '协作 Agent 任务编号不匹配')
+  } else {
+    const response = SendMessageResponse.fromJSON(await call('SendMessage', payload))
+    const out = required(response.payload, '协作 Agent 没有返回内容')
+    if (out.$case === 'message') return text(partsText(out.value.parts), 10000)
+    task = out.value
+  }
+  const observe = async () => {
+    if (!watch) return
+    const state = TaskState[task.status?.state ?? 0]?.replace(/^TASK_STATE_/, '')
+    if (state !== watch.step.remoteStatus || !watch.step.remoteId) {
+      watch.step.remoteId = text(task.id, 256)
+      watch.step.remoteStatus = state
+      await watch.save()
+    }
+  }
   try {
+    await observe()
+    if (watch?.cancel) {
+      if (
+        [
+          TaskState.TASK_STATE_COMPLETED,
+          TaskState.TASK_STATE_CANCELED,
+          TaskState.TASK_STATE_FAILED,
+          TaskState.TASK_STATE_REJECTED,
+        ].includes(task.status?.state ?? 0)
+      ) {
+        const cancelled = task.status?.state === TaskState.TASK_STATE_CANCELED
+        watch.step.status = cancelled ? 'cancelled' : 'error'
+        watch.step.detail = cancelled ? '对端已确认取消' : '对端已结束，未能取消，请核对远端记录'
+        await watch.save()
+        return ''
+      }
+      throw new AppError('已请求停止远端协作')
+    }
+
     while (
       task.status?.state === TaskState.TASK_STATE_SUBMITTED ||
       task.status?.state === TaskState.TASK_STATE_WORKING
@@ -348,6 +436,18 @@ export async function delegate(
       const next = Task.fromJSON(await call('GetTask', { id: task.id }))
       check(next.id === task.id, '协作 Agent 任务编号不匹配')
       task = next
+      await observe()
+    }
+    if (
+      watch?.canPause &&
+      [TaskState.TASK_STATE_INPUT_REQUIRED, TaskState.TASK_STATE_AUTH_REQUIRED].includes(
+        task.status?.state ?? 0,
+      )
+    ) {
+      watch.step.detail = '对端等待补充或授权。请先在对端处理，再继续查询原任务。'
+      watch.step.status = 'input'
+      await watch.save()
+      throw new Suspension('input')
     }
     check(task.status?.state === TaskState.TASK_STATE_COMPLETED, '协作 Agent 未完成任务或仍需人工交互')
     return text(
@@ -355,11 +455,34 @@ export async function delegate(
       10000,
     )
   } catch (e) {
+    if (e instanceof Suspension) throw e
     if (
       task.id &&
-      [TaskState.TASK_STATE_WORKING, TaskState.TASK_STATE_SUBMITTED].includes(task.status?.state ?? 0)
-    )
-      await call('CancelTask', { id: task.id }, AbortSignal.timeout(3000)).catch(() => {})
+      [
+        TaskState.TASK_STATE_WORKING,
+        TaskState.TASK_STATE_SUBMITTED,
+        TaskState.TASK_STATE_INPUT_REQUIRED,
+        TaskState.TASK_STATE_AUTH_REQUIRED,
+      ].includes(task.status?.state ?? 0)
+    ) {
+      let confirmed = false
+      try {
+        const result = Task.fromJSON(await call('CancelTask', { id: task.id }, AbortSignal.timeout(3000)))
+        if (result.id === task.id) {
+          task = result
+          confirmed = task.status?.state === TaskState.TASK_STATE_CANCELED
+          await observe()
+        }
+      } catch {
+        /* A timeout is not proof that the remote task has stopped. */
+      }
+      if (watch) {
+        watch.step.status = confirmed ? 'cancelled' : 'pending'
+        watch.step.detail = confirmed ? '对端已确认取消' : '取消待确认，请核对远端记录'
+        await watch.save()
+        if (watch.cancel) return ''
+      }
+    }
     throw e
   }
 }

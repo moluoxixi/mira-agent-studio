@@ -77,7 +77,11 @@ function choose() {
       <template v-if="tool">
         <p class="info">
           {{ tool.cap.desc || '未提供操作说明'
-          }}<template v-if="tool.service.approval"> · 执行前需要审批</template>
+          }}<template
+            v-if="tool.service.approval || ('type' in tool.service && tool.service.type === 'http')"
+          >
+            · 执行前需要审批</template
+          >
         </p>
         <p class="hint" v-if="tool.limit">岗位授权范围 · {{ tool.limit }}</p>
         <template v-if="simple"
@@ -105,7 +109,7 @@ function choose() {
           <label class="field"
             ><span>JSON 参数</span><textarea rows="6" v-model="json" maxlength="12000" /></label
         ></template>
-        <p class="hint">发送前会再次确认操作。请勿填写密码、密钥等敏感信息。</p>
+        <p class="hint">发送前会再次确认操作。需要审批时，审批人可查看本次参数。请勿填写密码或密钥。</p>
         <p class="danger-text" v-if="error">{{ error }}</p>
       </template>
     </div>

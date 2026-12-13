@@ -12,7 +12,9 @@ test(
     const lab = new Lab(t)
     const { url, access, upstream, key, admin } = await contextForge(lab, t)
     const web = await launch(lab)
-    const { act, call: send, grant, job } = web.api(web.team)
+    const { act, call: send, grant } = web.api(web.team)
+    const member = web.api(web.team, web.db.onboard())
+    await member.act({ op: 'team.join', code: await act({ op: 'invite', role: 'member' }) })
     const src = await act({ op: 'connector.save', kind: 'mcp', name: '商品网关', url, key: access })
     const cap = await grant(src)
     assert.equal(cap.caps.length, 1)
@@ -31,9 +33,14 @@ test(
       text: '查询 C58 的库存。',
       operation: { service: cap.id, cap: cap.caps[0], args: { code: 'C58' } },
     }
-    await send('jobs', req, 400)
+    await member.call('jobs', req, 400)
+    const task = await member.call('jobs', { ...req, confirmed: true })
+    const inspection = await send('jobs', { op: 'inspect', id: task.id })
+    assert.deepEqual(inspection.arguments, { code: 'C58' })
     assert.equal(upstream.calls.length, 0)
-    const item = await job(await send('jobs', { ...req, confirmed: true }))
+    await member.call('jobs', { op: 'approve', id: task.id, proof: inspection.proof }, 403)
+    await send('jobs', { op: 'approve', id: task.id, proof: inspection.proof })
+    const item = await member.job(task)
     assert.equal(item.status, 'done', item.error)
     assert.ok(item.answer.includes('61'))
     assert.deepEqual(upstream.calls, [{ subject: 'sample', code: 'C58', allowed: true }])

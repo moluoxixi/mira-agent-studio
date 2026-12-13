@@ -233,7 +233,13 @@ test('本机模型协作时依据主助手命中的原始资料给出完整字�
   assert.equal(done.type, 'done', done.message)
   console.log('知识与协作', done.tokens, 'tokens', done.text.slice(0, 350))
   const evidence = events.find((e) => e.type === 'context').evidence
-  assert.deepEqual(evidence, [{ name: '区域交接制度 / 早班复核规范 v1 · 第 1 段', text: rule }])
+  assert.deepEqual(evidence, [
+    {
+      name: '区域交接制度 / 早班复核规范 v1 · 第 1 段',
+      text: rule,
+      origin: { library: kb, doc: s.documents![0].id, version: 1, part: '1' },
+    },
+  ])
   for (const word of ['负责人', '截止时间', '任务', '复核人', '早班复核规范'])
     assert.ok(done.text.includes(word), word)
   assert.equal(db.runs(team.id).length, 2)
@@ -423,7 +429,15 @@ test('数字员工在独立工作区运行已发布 Agent，并核对岗位记�
       state: 'released',
       policyChecked: true,
       harnessCompleted: true,
+      engine: 'dsh',
+      rounds: 1,
+      environment: '标准办公',
     })
+    for (const run of runs) {
+      assert.equal(run.isolation?.engine, 'dsh')
+      assert.equal(run.isolation?.engineVersion, '0.2.3a3')
+      assert.equal(run.isolation?.rounds, 1)
+    }
   }
   assert.equal(runs.length, 2)
   assert.ok(

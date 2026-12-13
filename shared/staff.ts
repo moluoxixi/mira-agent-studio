@@ -73,11 +73,15 @@ export type StaffCase = {
   child?: string
   accepted?: boolean
   from?: string
+  event?: { source: string; id: string; reference: string }
   plan?: string
   job?: string
   jobStatus?: TurnStatus
 }
 export type CaseOutput = {
+  actions?: import('./execution.ts').ActionSummary[]
+  suggestion?: string
+  artifacts?: ResourceFile[]
   id: string
   status: TurnStatus
   title: string
@@ -95,11 +99,15 @@ export type CaseOutput = {
   continued?: boolean
   useMemory?: boolean
   memoryReferences?: (string | null)[]
-  isolation?: Pick<IsolationRecord, 'provider' | 'state' | 'policyChecked' | 'harnessCompleted'>
+  isolation?: Pick<
+    IsolationRecord,
+    'provider' | 'state' | 'policyChecked' | 'harnessCompleted' | 'engine' | 'rounds' | 'environment'
+  >
 }
 export type CaseSummary = Omit<StaffCase, 'events' | 'instruction'>
 export type CaseDetail = StaffCase & { outputs: CaseOutput[] }
 export type StaffMemory = {
+  origins?: import('./knowledge.ts').Origin[]
   id: string
   lane: Lane
   text: string
@@ -108,8 +116,14 @@ export type StaffMemory = {
   by: string
   updated: number
 }
-export const repeatLabels = { daily: '每天', weekdays: '周一至周五', weekly: '每周' } as const
+export const repeatLabels = {
+  daily: '每天',
+  weekdays: '周一至周五',
+  weekly: '每周',
+  event: '业务事件',
+} as const
 export type StaffPlan = {
+  source?: string
   by: string
   id: string
   title: string
@@ -135,6 +149,7 @@ export type StaffBoard = {
   plans: StaffPlan[]
 }
 export type Assignment = {
+  eventEpoch?: string
   caseId: string
   lane: Lane
   by: string

@@ -16,7 +16,7 @@ const isolation = {
   'cleanup-pending': '回收待核实',
   failed: '启动失败',
 }
-const names = { done: '成功', running: '运行中', cancelled: '已停止', error: '失败' }
+const names = { waiting: '等待处理', done: '成功', running: '运行中', cancelled: '已停止', error: '失败' }
 type RecordPage = { items: (Run | Audit)[]; anchor: number; offset: number; total: number }
 const pageSize = 50,
   space = team.value.id
@@ -58,7 +58,12 @@ function writeRows(entries: (Run | Audit)[]) {
         '工作区',
         '回收状态',
         '策略检查',
-        'DSH 完成',
+        '运行环境',
+        '环境版本',
+        '执行程序',
+        '执行程序版本',
+        '本次模型轮数',
+        '执行程序完成',
         '重启后核对回收',
         'OTLP 追踪 ID',
         '评价',
@@ -85,6 +90,11 @@ function writeRows(entries: (Run | Audit)[]) {
         r.isolation?.worker,
         r.isolation && isolation[r.isolation.state],
         r.isolation?.policyChecked ? '通过' : '',
+        r.isolation?.environment,
+        r.isolation?.revision,
+        r.isolation?.engine,
+        r.isolation?.engineVersion,
+        r.isolation?.rounds,
         r.isolation?.harnessCompleted ? '是' : '',
         r.isolation?.recovered ? '是' : '',
         r.telemetryId,
@@ -268,8 +278,17 @@ onBeforeUnmount(() => {
                   {{ r.isolation.ms ? ' · ' + (r.isolation.ms / 1000).toFixed(1) + ' 秒' : '' }}
                 </div>
                 <div v-if="r.isolation?.policyChecked">
-                  <span>隔离检查</span>通过 · 禁止外网 · 根目录只读 · 1 核 / 512 MiB{{
-                    r.isolation.harnessCompleted ? ' · DSH 已完成' : ''
+                  <span>隔离检查</span>通过 · 禁止外网 · 根目录只读 · 1 核 / 512 MiB
+                </div>
+                <div v-if="r.isolation?.engineVersion || r.isolation?.harnessCompleted">
+                  <span>执行程序</span>{{ r.isolation.engine === 'codex' ? 'Codex' : 'DSH' }}
+                  {{ r.isolation.engineVersion }}
+                  <template v-if="r.isolation.environment">
+                    · {{ r.isolation.environment }} v{{ r.isolation.revision }}</template
+                  >
+                  <template v-if="r.isolation.rounds"> · 本次 {{ r.isolation.rounds }} 轮</template>
+                  {{
+                    r.isolation.harnessCompleted ? ' · 已完成' : r.status === 'waiting' ? ' · 已保存进度' : ''
                   }}
                 </div>
                 <div v-if="r.trace">

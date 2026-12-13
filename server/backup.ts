@@ -105,7 +105,7 @@ export function pauseRestored(db: DatabaseSync) {
   // Previous approvals and schedules must not trigger external side effects.
   if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='staffPlans'").get()) {
     db.exec(`
-      UPDATE staffPlans SET due=NULL,body=json_set(body,'$.active',json('false'),'$.error','备份恢复，待重新启用','$.rev',json_extract(body,'$.rev')+1) WHERE due IS NOT NULL;
+      UPDATE staffPlans SET due=NULL,body=json_set(json_remove(body,'$.eventKey','$.epoch'),'$.active',json('false'),'$.error','备份恢复，待重新启用','$.rev',json_extract(body,'$.rev')+1) WHERE due IS NOT NULL OR json_extract(body,'$.repeat')='event';
       UPDATE staffCases SET body=json_set(body,'$.status','failed','$.jobStatus','paused','$.rev',json_extract(body,'$.rev')+1) WHERE json_extract(body,'$.status')='working';
     `)
   }

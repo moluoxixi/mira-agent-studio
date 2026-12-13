@@ -8,7 +8,7 @@ const options = computed(() =>
   state.value.sources.filter((src) => !team.value.services.some((s) => s.source === src.id)),
 )
 const allowSkills = ref(!!s?.allowSkills)
-const approval = ref(!!s?.approval)
+const approval = ref(!!s?.approval || s?.type === 'http')
 const enabled = ref(s?.enabled ?? true),
   allowed = ref([...(s?.allowed || [])]),
   source = ref(options.value[0]?.id || '')
@@ -123,12 +123,18 @@ async function sync() {
         <input type="checkbox" v-model="allowSkills" />允许编辑者在 Skills 中浏览并导入此服务的文字技能
       </label>
       <p v-else-if="s.offersSkills" class="hint">Skill 导入{{ s.allowSkills ? '已授权' : '未授权' }}</p>
-      <label v-if="admin && s.capabilities.some((c) => c.kind === 'tool')" class="web-check"
+      <p v-if="s.type === 'http' && s.capabilities.some((c) => c.kind === 'tool')" class="hint">
+        外部 MCP 操作需要另一位发布人或管理员核对参数并批准。请在正式对话或员工事项中提交。
+      </p>
+      <label v-else-if="admin && s.capabilities.some((c) => c.kind === 'tool')" class="web-check"
         ><input
           type="checkbox"
           v-model="approval"
         />执行操作前需要另一位发布人审批。启用后请在对话工作台提交，草稿试跑仅可读资料。</label
       >
+      <p v-if="admin && s.type === 'ragflow'" class="info">
+        新接入的知识库默认只允许接入人使用。请在「知识库 → 人员与岗位」开放检索。
+      </p>
       <p v-if="admin" class="info">
         停用服务或撤销授权后，引用它的已发布助手也会被拦截。{{
           !s.document && !s.documents && s.type !== 'ragflow'

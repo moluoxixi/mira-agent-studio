@@ -73,6 +73,106 @@ test(
     assert.ok(answer.evidence?.some((e) => e.name.includes('南区门店补货制度') && e.text.includes(rule)))
     assert.ok(!JSON.stringify(answer).includes(rag.key))
     assert.equal(web.db.runs(web.team)[0].isolation?.state, 'released')
+    // Switch the deployed Agent, without touching the binding or copying production data.
+    const change = async (backend: string) => {
+      const s = web.db.space(web.admin.user, web.team).team.services.find((b) => b.id === service.id)!
+      await call('knowledge', {
+        op: 'switch',
+        id: s.id,
+        backend,
+        source,
+        at: s.at,
+        revision: 0,
+        indexAt: s.index?.at || 0,
+        confirmed: true,
+        importEmpty: true,
+      })
+      const current = web.db.space(web.admin.user, web.team).team
+      assert.equal(current.services.find((b) => b.id === s.id)?.index?.active, backend === 'ragflow')
+      assert.equal(current.agents.find((a) => a.id === id)?.releases[0].config.services[0].id, s.id)
+      const result = await call('knowledge', { op: 'search', id: s.id, question })
+      assert.match(JSON.stringify(result), /47/)
+      assert.doesNotMatch(JSON.stringify(result), /96 瓶/)
+      const rerun = await job(await call('jobs', { op: 'send', agent: id, v: 1, text: question }))
+      assert.equal(rerun.status, 'done', rerun.error)
+      assert.match(rerun.answer, /47/)
+      assert.equal(rerun.evidence?.[0].origin?.doc, result[0].origin.doc)
+      assert.equal(rerun.evidence?.[0].origin?.version, result[0].origin.version)
+      return result[0].origin
+    }
+    const local = await change('local')
+    const remote = await change('ragflow')
+    assert.equal(local.doc, remote.doc)
+    assert.equal(local.version, remote.version)
+    const current = () =>
+      web.db.space(web.admin.user, web.team).team.services.find((b) => b.id === service.id)!
+    const member = web.db.onboard()
+    const reader = web.api(web.team, member)
+    await reader.act({ op: 'team.join', code: await act({ op: 'invite', role: 'member' }) })
+    const denied = () => reader.call('knowledge', { op: 'search', id: service.id, question }, 403)
+    await denied()
+    const access = async (grant: boolean) =>
+      act({
+        op: 'kb.policy',
+        id: service.id,
+        at: current().at,
+        revision: current().policy!.revision,
+        scope: 'selected',
+        grants: [
+          { id: web.admin.user, level: 'read' },
+          ...(grant ? [{ id: member.user, level: 'search', docs: [local.doc] }] : []),
+        ],
+      })
+    await access(true)
+    const read = await reader.call('knowledge', { op: 'search', id: service.id, question })
+    assert.equal(read[0].origin.doc, local.doc)
+    await reader.call('knowledge', { op: 'read', id: service.id, doc: local.doc }, 403)
+    const historic = await reader.job(
+      await reader.call('jobs', { op: 'send', agent: id, v: 1, text: question }),
+    )
+    assert.equal(historic.status, 'done', historic.error)
+    assert.match(historic.answer, /47/)
+    await access(false)
+    await denied()
+    const old = await reader.call('jobs', { op: 'list', session: historic.session, search: '47' })
+    assert.equal(old.items[0].withheld, true)
+    assert.equal(old.items[0].evidence.length, 0)
+    assert.equal(old.items[0].answer, '')
+    await reader.call('jobs', { op: 'send', agent: id, v: 1, text: question }, 403)
+    const localId = await act({ op: 'kb.create', name: '同一制度的本地库' })
+    const localDoc = await act({ op: 'kb.save', id: localId, name: '门店复核', content: rule })
+    const target = () => web.db.space(web.admin.user, web.team).team.services.find((b) => b.id === localId)!
+    const switchLocal = (backend: string, expected = 200) =>
+      call(
+        'knowledge',
+        {
+          op: 'switch',
+          id: localId,
+          at: target().at,
+          revision: 0,
+          indexAt: target().index?.at || 0,
+          backend,
+          source,
+          confirmed: true,
+        },
+        expected,
+      )
+    await switchLocal('ragflow')
+    assert.equal((await call('knowledge', { op: 'search', id: localId, question }))[0].origin.doc, localDoc)
+    await switchLocal('local')
+    await act({
+      op: 'kb.save',
+      id: localId,
+      doc: localDoc,
+      v: 1,
+      name: '门店复核',
+      content: '新制度要求库存低于 29 瓶补货。',
+    })
+    await switchLocal('ragflow', 400)
+    assert.equal(target().index?.active, false)
+    assert.match((await call('knowledge', { op: 'search', id: localId, question }))[0].text, /29/)
+    assert.match((await call('knowledge', { op: 'read', id: localId, doc: localDoc, v: 1 })).content, /47/)
+    t.diagnostic('本地与 RAGFlow 双向切换、已发布 Agent 重跑、撤权及索引版本不一致时保持原库均通过')
     t.diagnostic('本机 Qwen3-Embedding 已生成 ' + rag.embedding.count() + ' 条向量')
   },
 )

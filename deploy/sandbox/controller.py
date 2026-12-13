@@ -28,7 +28,7 @@ class WebSandbox(DockerSandboxService):
     def _prepare_sandbox_runtime(self, container, sandbox_id, platform=None):
         # OpenSandbox normally injects execd using put_archive, which needs a writable root.
         # Our pinned image already contains the runtime and the SDK's bootstrap path.
-        if container.labels.get("io.mira.worker") != "dsh-0.2.3a3-execd-1.1.0":
+        if container.labels.get("io.mira.worker") != "mira-0.4.0-execd-1.1.0":
             raise ValueError("Missing preinstalled sandbox runtime")
 
     def _create_and_start_container(self, sandbox_id, image_uri, bootstrap_command, labels,

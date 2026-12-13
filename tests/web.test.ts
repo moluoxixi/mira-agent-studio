@@ -242,7 +242,11 @@ test('受控 MCP 需要确认并独立审批，无法通过重试重复执行', 
   assert.throws(() => send({ agent: a.id, operation }, member), /确认/)
   const b = send({ agent: a.id, operation, confirmed: true }, member)
   assert.equal(jobs.read(member, team, b.id).status, 'approval')
-  jobs.update(user, { op: 'approve', id: b.id, team })
+  const review = jobs.inspect(user, { op: 'inspect', team, id: b.id })
+  assert.deepEqual(review.arguments, { code: 'A01' })
+  assert.throws(() => jobs.inspect(member, { op: 'inspect', team, id: b.id }), denied)
+  assert.throws(() => jobs.update(user, { op: 'approve', team, id: b.id, proof: 'stale' }), /确认本次操作/)
+  jobs.update(user, { op: 'approve', id: b.id, team, proof: review.proof })
   assert.equal((await finish(b.id, member)).status, 'done')
   const c = send({ agent: a.id, operation, confirmed: true }, member)
   jobs.update(member, { op: 'cancel', id: c.id, team })
@@ -253,7 +257,7 @@ test('知识库按团队检索，更新和恢复保留版本、撤销旧会话�
   const { db, user, team, other, invite, act, state, create, publish, chat, received } = fixture(t)
   const member = invite('member'),
     editor = invite('editor')
-  const id = act({ op: 'kb.create', name: '内部制度' })
+  const id = act({ op: 'kb.create', scope: 'team', name: '内部制度' })
   const doc = act({
     op: 'kb.save',
     id,
@@ -263,7 +267,7 @@ test('知识库按团队检索，更新和恢复保留版本、撤销旧会话�
   act({ op: 'kb.save', id, name: '价格表', content: '补货牛奶编码 ABC123，陈列区位 A11。' })
   const info = () => db.space(user, team)
   const service = info().team.services.find((s) => s.id === id)!
-  const search = (q: string) => db.knowledge.search(info().team, id, q)
+  const search = (q: string) => db.knowledge.search(info().team, id, q, [user])
   assert.match(search('交接记录要求')[0].text, /复核人/)
   assert.match(search('ABC123')[0].text, /A11/)
   assert.equal(search('安全帽要求').length, 0)
@@ -697,10 +701,10 @@ test('长附件按本轮问题匹配，保留表头和实际节选，原文不�
   assert.ok(summary.evidence?.[0].text && summary.evidence[0].text.length <= 3600)
 })
 test('中文和货号相邻时知识检索仍能定位货号', (t) => {
-  const { act, db, state } = fixture(t)
+  const { act, db, state, user } = fixture(t)
   const id = act({ op: 'kb.create', name: '库位' })
   act({ op: 'kb.save', id, name: '商品位置', content: '商品G6172位于华南库。' })
-  assert.match(db.knowledge.search(state().team, id, '查G6172在哪里')[0].text, /华南库/)
+  assert.match(db.knowledge.search(state().team, id, '查G6172在哪里', [user])[0].text, /华南库/)
 })
 
 test('草稿内协作可满足上线测试，浏览器不能伪造协作试跑来执行需审批的任务', async (t) => {
@@ -863,4 +867,190 @@ test('A2A 流式请求在授权撤销后中止转发并停止执行', async (t) 
   )
   assert.match(result.error!, /授权失效/)
   assert.ok(!JSON.stringify(frames).includes('不应发送的回答'))
+})
+
+test('逐库授权与文档过滤同时约束检索、原文、代理、旧引用、历史搜索和轮询缓存', async (t) => {
+  const { user, db, invite, state, act, team, jobs, send, finish, create, publish, received } = fixture(
+    t,
+    async (g) => {
+      assert.match(g.system, /原文红杉/)
+      assert.doesNotMatch(g.system, /蓝鲸/)
+      return { text: '合同原文红杉', tokens: 4 }
+    },
+  )
+  const member = invite('member'),
+    other = invite('editor')
+  const id = act({ op: 'kb.create', name: '采购合同' })
+  const doc = act({ op: 'kb.save', id, name: '允许的合同', content: '价格核对 原文红杉' })
+  const secret = act({ op: 'kb.save', id, name: '另一份合同', content: '价格核对 蓝鲸' })
+  const info = () => db.space(user, team).team.services.find((s) => s.id === id)!
+  const restrict = (level: string, docs = [doc]) =>
+    act({
+      op: 'kb.policy',
+      id,
+      at: info().at,
+      revision: info().policy?.revision || 0,
+      scope: 'selected',
+      grants: [
+        { id: user, level: 'read' },
+        { id: member, level, docs },
+      ],
+    })
+  restrict('read')
+  assert.equal(
+    state(other).team.services.some((s) => s.id === id),
+    false,
+  )
+  assert.deepEqual(
+    state(member)
+      .team.services.find((s) => s.id === id)
+      ?.documents?.map((s) => s.id),
+    [doc],
+  )
+  const { team: raw, me } = db.space(member, team)
+  assert.throws(() => db.knowledge.read(raw, me, { op: 'read', id, doc: secret }), denied)
+  assert.throws(() => db.knowledge.search(raw, id, '价格核对'), denied)
+  assert.match(db.knowledge.read(raw, me, { op: 'read', id, doc }).content, /红杉/)
+  const a = create({ services: [{ id, caps: info().allowed }] })
+  publish(a)
+  const j = send({ text: '价格核对', agent: a }, member)
+  const first = await finish(j.id, member)
+  assert.equal(first.status, 'done', first.error)
+  assert.equal(first.evidence?.[0]?.origin?.doc, doc)
+  const before = jobs.list(member, { op: 'list', session: j.session, team })
+  assert.match(JSON.stringify(before), /红杉/)
+  assert.doesNotMatch(JSON.stringify(before), /蓝鲸/)
+  const known = { [first.id]: itemRevision(before.items[0]) }
+  restrict('search', [secret])
+  assert.throws(
+    () => db.knowledge.read(db.space(member, team).team, me, { op: 'read', id, doc: secret }),
+    denied,
+  )
+  assert.throws(() => jobs.read(member, team, j.id), denied)
+  const after = jobs.list(member, { op: 'list', session: j.session, team, known, search: '红杉' })
+  assert.equal(after.items[0].withheld, true)
+  assert.equal(after.jobs.find((item) => item.id === j.id)?.withheld, true)
+  assert.doesNotMatch(JSON.stringify(after), /红杉/)
+  assert.equal(after.conversations.find((c) => c.id === j.session)?.match, undefined)
+  assert.throws(() => send({ agent: a, session: j.session }, member), denied)
+  restrict('discover')
+  assert.throws(() => send({ agent: a }, member), denied)
+  assert.throws(() => act({ op: 'kb.policy', id }, member), denied)
+  assert.equal(received.length, 0)
+})
+
+test('新库仅创建人可访问，绑定 Agent 不扩权，移除成员后原文档授权作废', async (t) => {
+  const { act, invite, user, db, team, state, create, publish, chat, send, finish, jobs } = fixture(t)
+  const person = invite('editor')
+  const id = act({ op: 'kb.create', name: '限定资料' })
+  const doc = act({ op: 'kb.save', id, name: '制度', content: '交接核对编号是 XF870。' })
+  const raw = () => db.space(user, team).team
+  const kb = () => raw().services.find((s) => s.id === id)!
+  const agent = create({ services: [{ id, caps: kb().allowed }] })
+  publish(agent)
+  assert.equal(kb().policy?.scope, 'selected')
+  assert.ok(!state(person).team.services.some((s) => s.id === id))
+  assert.throws(() => db.knowledge.search(raw(), id, '核对编号', [person]), denied)
+  assert.throws(() => send({ agent }, person), denied)
+  await assert.rejects(chat({ id: agent }, person), denied)
+  const parent = create({ links: [{ id: agent, v: 1, brief: '核对' }] })
+  assert.throws(() => publish(parent), /上级 Agent 未授权/)
+  act({
+    op: 'kb.policy',
+    id,
+    at: kb().at,
+    revision: 0,
+    scope: 'selected',
+    grants: [
+      { id: user, level: 'read' },
+      { id: person, level: 'search', docs: [doc] },
+    ],
+  })
+  const { searchLibrary } = await import('../server/knowledge.ts')
+  const direct = await searchLibrary(
+    db,
+    raw(),
+    kb(),
+    db.identity(person, team),
+    [person],
+    '交接核对编号',
+    AbortSignal.timeout(1000),
+    true,
+  )
+  assert.match(direct[0].text, /XF870/)
+  const job = await finish(send({ agent, text: '交接核对编号' }, person).id, person)
+  assert.equal(job.status, 'done', job.error)
+  assert.equal(direct[0].text, job.evidence?.[0].text)
+  assert.throws(() => db.knowledge.read(raw(), db.space(person, team).me, { op: 'read', id, doc }), denied)
+  act({ op: 'member.remove', id: person })
+  act({ op: 'team.join', code: act({ op: 'invite', role: 'editor' }) }, person)
+  assert.ok(!kb().policy?.grants.some((g) => g.id === person))
+  assert.throws(() => jobs.read(person, team, job.id), denied)
+  assert.throws(() => send({ agent }, person), denied)
+})
+test('没有隔离执行器时禁止自主、流程和 Codex，管理员关闭环境后不能改用默认环境', async (t) => {
+  const { db, team, user, create, publish, chat, received } = fixture(t)
+  const { standardEnvironment } = await import('../shared/execution.ts')
+  const space = db.space(user, team).team
+  space.environments = [standardEnvironment, { ...standardEnvironment, id: 'restricted', engine: 'codex' }]
+  db.write(space)
+  for (const cfg of [{ execution: 'auto' }, { execution: 'flow' }, { environment: 'restricted' }] as const) {
+    const id = create(cfg)
+    publish(id)
+    await assert.rejects(chat({ id }), /独立沙箱/)
+    if ('environment' in cfg) {
+      const t = db.space(user, team).team
+      t.environments![1].enabled = false
+      db.write(t)
+      await assert.rejects(chat({ id }), /运行环境已停用/)
+    }
+  }
+  assert.equal(received.length, 0)
+  assert.equal(db.today(team), 0)
+})
+
+test('升级保留旧库的 Agent 检索和普通历史，不额外授予直查，也不重放无法定位来源的回答', async (t) => {
+  const { db, team, user, jobs, invite, act, create, publish, send, finish, received } = fixture(t)
+  const member = invite('member')
+  const id = act({ op: 'kb.create', name: '旧库' })
+  act({ op: 'kb.save', id, name: '交接要求', content: '旧库交接编号 LEGACY751' })
+  const raw = db.space(user, team).team
+  const lib = raw.services.find((s) => s.id === id)!
+  delete lib.policy
+  db.write(raw)
+  const agent = create({ services: [{ id, caps: lib.allowed }] })
+  publish(agent)
+  const { searchLibrary } = await import('../server/knowledge.ts')
+  await assert.rejects(
+    searchLibrary(
+      db,
+      raw,
+      lib,
+      db.identity(member, team),
+      [member],
+      '交接编号',
+      AbortSignal.timeout(1000),
+      true,
+    ),
+    denied,
+  )
+  const old = await finish(send({ agent, text: '交接编号' }, member).id, member)
+  assert.match(old.evidence![0].text, /LEGACY751/)
+  const plain = await finish(send({ text: '普通对话' }, member).id, member)
+  // Simulate records saved before structured provenance was available.
+  db.db
+    .prepare(
+      "UPDATE jobs SET body=json_remove(body,'$.origins','$.progress','$.environments') WHERE id IN (?,?)",
+    )
+    .run(old.id, plain.id)
+  assert.equal(jobs.read(member, team, plain.id).answer, plain.answer)
+  assert.throws(() => jobs.read(member, team, old.id), denied)
+  const view = jobs.list(member, { team, op: 'list', session: old.session })
+  assert.ok(view.items[0].withheld)
+  assert.doesNotMatch(JSON.stringify(view), /LEGACY751/)
+  const follow = await finish(send({ agent, session: old.session, text: '继续' }, member).id, member)
+  assert.equal(follow.status, 'done', follow.error)
+  assert.deepEqual(received.at(-1)!.history, [])
+  const fresh = await finish(send({ agent, text: '交接编号' }, member).id, member)
+  assert.equal(fresh.evidence?.[0].origin?.library, id)
 })

@@ -307,7 +307,7 @@ export async function fetchContext(
   operation: ChatRequest['operation'],
   signal: AbortSignal,
   recheck: () => void,
-  options?: { endpoint?: Endpoint; actor?: Identity; hits?: Excerpt[] },
+  options?: { endpoint?: Endpoint; actor?: Identity; hits?: Excerpt[]; operationId?: string },
 ) {
   if (options?.endpoint) allow(options.endpoint.id === service.source && options.endpoint.team === team)
   if (service.type === 'knowledge' || service.type === 'ragflow') {
@@ -333,7 +333,7 @@ export async function fetchContext(
         const body = response.contents.map((c) => ('text' in c ? c.text : '')).join('\n')
         check(body.includes(content), '知识检索内容不完整')
         return hits.length
-          ? hits.map((h) => ({ name: service.name + ' / ' + h.name, text: h.text }))
+          ? hits.map((h) => ({ name: service.name + ' / ' + h.name, text: h.text, origin: h.origin }))
           : [{ name: service.name + ' / 未命中', text: content }]
       },
       doc,
@@ -364,9 +364,17 @@ export async function fetchContext(
         } else {
           check(operation, '请确认操作参数')
           validateOperation(cap, operation.args)
-          const response = await client.callTool({ name: cap.name, arguments: operation.args }, undefined, {
-            signal: guard,
-          })
+          const response = await client.callTool(
+            {
+              name: cap.name,
+              arguments: operation.args,
+              ...(options?.operationId ? { _meta: { 'mira.local/operationId': options.operationId } } : {}),
+            },
+            undefined,
+            {
+              signal: guard,
+            },
+          )
           check(!response.isError, 'MCP 操作失败，请核对参数')
           data = (response.content as { type: string; text?: string }[])
             .filter((c) => c.type === 'text')

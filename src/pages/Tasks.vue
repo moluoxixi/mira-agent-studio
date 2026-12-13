@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import {
   Plus,
   Search,
@@ -13,10 +13,12 @@ import {
   ArrowLeft,
 } from '@lucide/vue'
 import { pendingJob, jobLabel, type WorkSummary } from '../../shared/web'
-import { dateTime, go, team, current, publish, state } from '../studio'
+import { retryBlock, type ActionSummary } from '../../shared/execution'
+import { api, dateTime, go, team, current, publish, state } from '../studio'
 import { dateInput, useWork, openChat } from '../web'
 import Empty from '../components/Empty.vue'
 import Avatar from '../components/Avatar.vue'
+import JobSteps from '../components/JobSteps.vue'
 import Modal from '../components/Modal.vue'
 const approval = publish.value && current.value === 'tasks/review'
 const { view, ready, error, busy, action, load } = useWork()
@@ -48,6 +50,42 @@ const key = ref(''),
   date = ref('')
 const picked = computed(() => group(tab.value).find((j) => j.id === key.value))
 const selected = computed(() => view.value.jobs.find((j) => j.id === key.value))
+const retryWhy = computed(() => {
+  const j = selected.value
+  if (j?.withheld) return '资料访问权限已变化，请在获得授权后新建对话'
+  return retryBlock(j?.actions) || (j?.operationName ? '请先核对外部操作结果，再从对话中重新发起并确认' : '')
+})
+const application = computed(() => view.value.approvals.find((a) => a.id === key.value))
+const reviewAction = computed(() => application.value?.actions?.find((a) => a.status === 'review'))
+const manual = ref<ActionSummary>()
+const inspecting = ref('')
+const manualKey = computed(() =>
+  application.value?.operationName && !reviewAction.value
+    ? [team.value.id, key.value, application.value.updated].join('/')
+    : undefined,
+)
+watch(
+  manualKey,
+  async (stamp) => {
+    manual.value = undefined
+    inspecting.value = ''
+    if (!stamp) return
+    inspecting.value = '正在读取原始参数，请稍候'
+    try {
+      const result = await api<ActionSummary>('jobs', { op: 'inspect', team: team.value.id, id: key.value })
+      if (stamp !== manualKey.value) return
+      manual.value = result
+      inspecting.value = ''
+    } catch {
+      if (stamp === manualKey.value) inspecting.value = '参数已不可用，请关闭弹窗并刷新任务列表'
+    }
+  },
+  { flush: 'sync' },
+)
+const proposed = computed(() => reviewAction.value || manual.value)
+const shown = computed(() =>
+  picked.value && manual.value ? { ...picked.value, actions: [manual.value] } : picked.value,
+)
 const pending = computed(() => view.value.approvals.some((j) => j.id === key.value))
 const canDecide = computed(() => pending.value && publish.value)
 const selfWhy = computed(() =>
@@ -55,7 +93,9 @@ const selfWhy = computed(() =>
   (picked.value?.via === 'staff' ||
     team.value.requireReview ||
     team.value.approveTasks ||
-    picked.value?.requiredApproval)
+    picked.value?.requiredApproval ||
+    !!proposed.value ||
+    !!manualKey.value)
     ? '请另一位发布人或管理员处理此申请'
     : '',
 )
@@ -73,14 +113,29 @@ function choose(t: string) {
   source.value = ''
 }
 async function update(op: string) {
-  if (op === 'approve' && !confirm('确认按原申请的权限运行该任务？')) return
+  if (
+    op === 'approve' &&
+    !confirm(
+      proposed.value?.kind === 'review'
+        ? '已核对意见，批准继续办理？'
+        : proposed.value
+          ? '确认按以上参数执行这一次操作？'
+          : '确认按原申请的权限运行该任务？',
+    )
+  )
+    return
   if (
     op === 'cancel' &&
     picked.value?.operationName &&
     !confirm('已执行的外部操作不会自动撤回。继续停止吗？')
   )
     return
-  if (await action({ op, id: key.value, reason: reason.value, due: Date.parse(date.value) }, '已处理任务'))
+  if (
+    await action(
+      { op, id: key.value, reason: reason.value, proof: proposed.value?.proof, due: Date.parse(date.value) },
+      '已处理任务',
+    )
+  )
     key.value = ''
 }
 </script>
@@ -195,13 +250,25 @@ async function update(op: string) {
         <div v-if="picked.operationName"><span>MCP 操作</span>{{ picked.operationName }}</div>
         <div v-if="picked.reason"><span>申请说明</span>{{ picked.reason }}</div>
       </div>
+      <p class="hint" v-if="inspecting">{{ inspecting }}</p>
+      <JobSteps v-else-if="shown" :job="shown" read-only />
+      <p v-if="proposed" class="hint">
+        {{ proposed.kind === 'review' ? '请核对协作意见。' : '本次仅批准以上参数。' }}申请编号
+        {{ proposed.id }} · 校验码 {{ proposed.proof?.slice(0, 12) }}
+      </p>
       <p class="info warn" v-if="picked.error">{{ picked.error }}</p>
       <p class="info" v-if="canDecide">
         {{
           picked.via === 'staff'
             ? '数字员工按提交时的岗位或个人授权执行，审批不会增加权限。'
             : '批准后以申请人的身份执行。'
-        }}这里仅展示申请说明和操作名称，请在确认业务用途后批准。
+        }}{{
+          proposed?.kind === 'review'
+            ? '驳回后将停止后续步骤。'
+            : proposed
+              ? '更改参数需重新申请。'
+              : '请核对申请说明和业务用途后批准。'
+        }}
       </p>
       <label class="field" v-if="mode === 'reject'"
         ><span>驳回原因</span><textarea v-model="reason" rows="3" maxlength="240" />
@@ -216,7 +283,11 @@ async function update(op: string) {
         </button>
         <button
           class="secondary sm"
-          v-if="['approval', 'scheduled', 'queued'].includes(selected.status)"
+          v-if="
+            !selected.withheld &&
+            !selected.actions?.length &&
+            ['approval', 'scheduled', 'queued'].includes(selected.status)
+          "
           @click="mode = 'time'"
         >
           调整时间
@@ -229,11 +300,14 @@ async function update(op: string) {
           >取消任务</Btn
         >
         <Btn
-          v-if="['error', 'cancelled', 'rejected', 'paused'].includes(selected.status)"
+          v-if="
+            ['error', 'cancelled', 'rejected', 'paused'].includes(selected.status) &&
+            !selected.actions?.some((s) => s.status === 'input')
+          "
           class="secondary sm"
-          :why="isBusy || (selected.operationName ? '请先核对外部操作结果，再从对话中重新发起并确认' : '')"
+          :why="isBusy || retryWhy"
           @click="update(selected.status === 'paused' ? 'resume' : 'retry')"
-          >{{ selected.status === 'paused' ? '从原输入恢复' : '重新运行' }}</Btn
+          >{{ selected.status === 'paused' ? '继续办理' : '重新运行' }}</Btn
         >
       </div>
     </div>
@@ -243,7 +317,7 @@ async function update(op: string) {
       <Btn
         class="primary"
         v-if="mode === 'reject'"
-        :why="isBusy || (!reason.trim() ? '请填写驳回原因' : '')"
+        :why="inspecting || isBusy || (!reason.trim() ? '请填写驳回原因' : '')"
         @click="update('reject')"
         >确认驳回</Btn
       >
@@ -255,8 +329,14 @@ async function update(op: string) {
         >保存时间</Btn
       >
       <template v-else-if="canDecide"
-        ><button class="secondary danger-text" @click="mode = 'reject'">驳回</button
-        ><Btn class="primary" :why="isBusy || selfWhy" @click="update('approve')">批准运行</Btn></template
+        ><Btn
+          class="secondary danger-text"
+          :why="inspecting || (proposed && selfWhy) || isBusy"
+          @click="mode = 'reject'"
+          >驳回</Btn
+        ><Btn class="primary" :why="inspecting || isBusy || selfWhy" @click="update('approve')">{{
+          proposed?.kind === 'review' ? '批准继续' : '批准运行'
+        }}</Btn></template
       >
     </template>
   </Modal>

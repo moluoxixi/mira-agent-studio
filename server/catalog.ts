@@ -1,3 +1,4 @@
+import { libraryScope } from './library-access.ts'
 import {
   canPublish,
   isEditor,
@@ -79,12 +80,28 @@ function sourceData(store: Store, team: Space, me: Member, x: Action) {
 function visible(c: Contribution, team: string) {
   return c.status === 'approved' && (c.audience === 'public' || c.team === team || c.targets.includes(team))
 }
+function canShareDocument(store: Store, c: Contribution, team: Space, viewer: Member) {
+  if (c.kind !== 'knowledge') return true
+  try {
+    const source = store.space(c.user, c.team).team
+    const service = required(source.services.find((s) => s.documents?.some((d) => d.id === c.source)))
+    // A restricted document must never be republished as an unrestricted snapshot.
+    if (source.id !== team.id && (service.policy?.scope === 'selected' || service.policy?.grants.length))
+      return false
+    const principals = [c.user, ...(source.id === team.id ? [viewer.id] : [])]
+    const docs = libraryScope(source, service, principals, 'read')
+    return !docs || docs.includes(c.source)
+  } catch {
+    return false
+  }
+}
 export function catalogRows(store: Store, team: Space, me: Member) {
   const list = store.db
     .prepare("SELECT body FROM catalog WHERE team=? OR status='approved' ORDER BY rowid DESC")
     .all(team.id)
     .map((r) => JSON.parse(String(r.body)) as Contribution)
   return list
+    .filter((c) => canShareDocument(store, c, team, me))
     .filter(
       (c) =>
         (visible(c, team.id) && eligible(store, c)) ||
@@ -122,7 +139,7 @@ function eligible(store: Store, c: Contribution) {
 }
 export function sourceForInstall(store: Store, team: Space, me: Member, id: string) {
   const c = entry(store, id)
-  allow(visible(c, team.id) && eligible(store, c))
+  allow(visible(c, team.id) && eligible(store, c) && canShareDocument(store, c, team, me))
   if (c.kind !== 'mcp') return
   allow(me.role === 'owner')
   const other = store.space(c.user, c.team).team
@@ -192,7 +209,10 @@ export function editCatalog(store: Store, team: Space, me: Member, x: Action, di
   }
   const c = entry(store, x.id)
   if (x.op === 'catalog.install') {
-    allow(visible(c, team.id) && eligible(store, c), '资源已下架或当前团队无权使用')
+    allow(
+      visible(c, team.id) && eligible(store, c) && canShareDocument(store, c, team, me),
+      '资源已下架或当前团队无权使用',
+    )
     let input: Action
     const scope = x.scope === 'team' ? 'team' : 'personal'
     if (c.kind === 'knowledge') {

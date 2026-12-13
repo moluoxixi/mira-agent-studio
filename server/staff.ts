@@ -1,3 +1,5 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { sourcesAvailable, mergeOrigins } from './library-access.ts'
 import { type Action, type Space, type Member } from '../shared/types.ts'
 import { type WorkItem, pendingJob, jobLabel } from '../shared/web.ts'
 import {
@@ -9,7 +11,7 @@ import {
   employeeLabels,
   repeatLabels,
 } from '../shared/staff.ts'
-import { allow, check, AppError, required, number, text, uid, fingerprint } from './core.ts'
+import { allow, check, AppError, required, number, text, uid, fingerprint, digest } from './core.ts'
 import type { Runtime } from './runtime.ts'
 import { StaffData, nextShift, day, type CaseFile, type StoredPlan } from './staff-data.ts'
 import {
@@ -81,6 +83,17 @@ export class Staff extends StaffData {
         c.scope === laneFor(actor, e, a.lane),
       '岗位、委托或事项已变化，请重新确认',
     )
+    if (c.event && a.eventEpoch) {
+      const rule = this.plans(team.id, e.id).find((p) => p.id === c.plan)
+      allow(
+        rule?.active &&
+          rule.repeat === 'event' &&
+          rule.epoch === a.eventEpoch &&
+          actor.role === 'owner' &&
+          actor.id === rule.by,
+        '业务事件来源已停用或规则已变更',
+      )
+    }
     const pin = capability(team, e, actor, j.agent, a.lane, this.store.providers(team.id))
     allow(pin.v === j.v)
     permitTool(e, j.operation)
@@ -102,9 +115,15 @@ export class Staff extends StaffData {
           '记忆有变化，请重新确认本次任务',
         ).text,
     )
+    const origins = mergeOrigins(
+      ...memories.filter((m) => a.memories.some((p) => p.id === m.id)).map((m) => m.origins),
+      a.previous ? this.job(c, a.previous).origins : undefined,
+    )
+    allow(sourcesAvailable(team, origins, delegated ? [e.id, delegated] : [e.id]), '引用的资料已撤权')
     const previous = a.previous ? this.previous(c, e, j.agent, a.previous) : undefined
     return {
       delegated,
+      origins,
       caseId: c.id,
       by: a.by,
       notes: {
@@ -151,7 +170,15 @@ export class Staff extends StaffData {
     }
     return c
   }
-  private execute(team: Space, me: Member, e: Employee, c: CaseFile, x: Action, login?: string) {
+  private execute(
+    team: Space,
+    me: Member,
+    e: Employee,
+    c: CaseFile,
+    x: Action,
+    login?: string,
+    eventEpoch?: string,
+  ) {
     const agent = text(x.agent)
     const pin = capability(team, e, me, agent, c.lane, this.store.providers(team.id))
     const content = text(x.text, 5000)
@@ -173,13 +200,23 @@ export class Staff extends StaffData {
     const remember = useMemory(x)
     const assignment: Assignment = {
       caseId: c.id,
+      eventEpoch,
       lane: c.lane,
       by: me.id,
       access: privateScope(me),
       rev: e.rev,
       previous: x.previous || undefined,
       useMemory: remember,
-      memories: remember ? recall(this.memories(team.id, e.id, c.scope), c.title + ' ' + content) : [],
+      memories: remember
+        ? recall(
+            this.memories(team.id, e.id, c.scope).filter(
+              (m) =>
+                !m.origins ||
+                sourcesAvailable(team, m.origins, c.lane === 'personal' ? [e.id, me.id] : [e.id]),
+            ),
+            c.title + ' ' + content,
+          )
+        : [],
     }
     const j = this.hooks.enqueue(
       e.id,
@@ -208,7 +245,16 @@ export class Staff extends StaffData {
     this.log(c, me.name, jobLabel[j.status] + ' · ' + j.name, c.events.length ? content : undefined, j.id)
     this.audit(team.id, me.name, '交办数字员工任务', e, c.id)
   }
-  private dispatch(team: Space, me: Member, e: Employee, x: Action, login?: string, plan?: string) {
+  private dispatch(
+    team: Space,
+    me: Member,
+    e: Employee,
+    x: Action,
+    login?: string,
+    plan?: string,
+    event?: CaseFile['event'],
+    epoch?: string,
+  ) {
     const scope = laneFor(me, e, x.lane)
     const found = this.db
       .prepare('SELECT id FROM staffCases WHERE team=? AND employee=? AND lane=? AND nonce=?')
@@ -234,14 +280,15 @@ export class Staff extends StaffData {
     }
     const c = this.newFile(team, e, me, x)
     c.plan = plan
+    c.event = event
     c.requestHash = hash
-    this.execute(team, me, e, c, x, login)
+    this.execute(team, me, e, c, x, login, epoch)
     return c.id
   }
   private stop(c: CaseFile) {
     if (c.job && c.status === 'working') {
       const j = this.job(c, c.job)
-      if (pendingJob(j.status)) {
+      if (pendingJob(j.status) || j.status === 'paused') {
         this.hooks.cancel(j)
         c.jobStatus = 'cancelled'
       }
@@ -299,6 +346,8 @@ export class Staff extends StaffData {
     const plans = this.plans(team.id, e.id)
     const prev = x.id ? required(plans.find((p) => p.id === x.id)) : undefined
     if (prev) version(prev.rev, x)
+    const event = x.repeat === 'event'
+    if (prev?.repeat === 'event' || event) allow(me.role === 'owner', '业务事件只能由管理员配置')
     if (x.op === 'removePlan') {
       const p = required(prev)
       this.db.prepare('DELETE FROM staffPlans WHERE id=?').run(p.id)
@@ -316,7 +365,7 @@ export class Staff extends StaffData {
     allow(e.status === 'active' && current(e), '上岗后才能启用周期计划')
     check(plans.length < 24 || prev, '单个员工最多保留 24 个计划')
     check(typeof x.repeat === 'string' && Object.hasOwn(repeatLabels, x.repeat))
-    const time = text(x.time, 5)
+    const time = event ? '00:00' : text(x.time, 5)
     check(/^([01]\d|2[0-3]):[0-5]\d$/.test(time), '请指定有效的北京时间')
     const agent = text(x.agent)
     capability(team, e, me, agent, 'post', this.store.providers(team.id))
@@ -325,7 +374,8 @@ export class Staff extends StaffData {
       by: me.id,
       access: privateScope(me),
       title: text(x.title, 80),
-      instruction: text(x.text, 5000),
+      instruction: text(x.text, event ? 4600 : 5000),
+      source: event ? text(x.source, 60) : undefined,
       agent,
       repeat: x.repeat as StaffPlan['repeat'],
       useMemory: useMemory(x),
@@ -337,10 +387,85 @@ export class Staff extends StaffData {
       last: prev?.last,
       rev: (prev?.rev || 0) + 1,
     }
-    p.next = nextShift(p, Date.now())
+    if (!event) p.next = nextShift(p, Date.now())
+    else {
+      const token = randomBytes(32).toString('base64url')
+      p.eventKey = digest(token)
+      p.epoch = uid()
+      this.savePlan(team.id, e.id, p)
+      this.audit(team.id, me.name, prev ? '更新业务事件并轮换凭据' : '授权业务事件', e, p.id)
+      return { id: p.id, token, path: '/api/events/' + [team.id, e.id, p.id].join('/') }
+    }
     this.savePlan(team.id, e.id, p)
     this.audit(team.id, me.name, prev ? '更新工作计划' : '创建工作计划', e, p.id)
     return p.id
+  }
+
+  // One unguessable credential per rule. The sender provides a reference, never
+  // a prompt, target, operation, role or callback URL. A receipt conveys no result data.
+  event(teamId: string, employeeId: string, ruleId: string, auth: string, input: Record<string, unknown>) {
+    const match = /^Bearer ([\w-]{43})$/.exec(auth)
+    allow(match, '事件凭据无效')
+    return this.store.atomic(() => {
+      const p = this.plans(teamId, employeeId).find((p) => p.id === ruleId)
+      allow(
+        p?.eventKey &&
+          p.epoch &&
+          p.repeat === 'event' &&
+          p.active &&
+          timingSafeEqual(Buffer.from(p.eventKey), Buffer.from(digest(match[1]))),
+        '事件凭据无效或已停用',
+      )
+      const { team, me } = this.store.space(p.by, teamId)
+      const e = staffOf(team, employeeId)
+      allow(
+        me.role === 'owner' && p.access === privateScope(me) && e.status === 'active' && current(e),
+        '请重新确认事件规则和岗位授权',
+      )
+      const identifier = (value: unknown) => {
+        const result = text(value, 96)
+        check(
+          /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(result),
+          '事件编号和业务单号仅支持字母、数字、点、横线和下划线',
+        )
+        return result
+      }
+      check(Object.keys(input).length === 2, '仅接受事件编号和业务单号')
+      const id = identifier(input.eventId),
+        reference = identifier(input.reference)
+      const nonce = 'event-' + fingerprint([p.id, id])
+      const found = this.db
+        .prepare("SELECT id FROM staffCases WHERE team=? AND employee=? AND lane='post' AND nonce=?")
+        .get(teamId, e.id, nonce)
+      if (found) {
+        const prev = this.caseFile(team.id, String(found.id))
+        check(prev.plan === p.id && prev.event?.reference === reference, '该事件编号已用于其他单号', 409)
+        return { receipt: prev.id, duplicate: true }
+      }
+      const event = { id, reference, source: required(p.source) }
+      const last = this.dispatch(
+        team,
+        me,
+        e,
+        {
+          op: 'create',
+          lane: 'post',
+          title: p.title,
+          text: p.instruction + '\n业务单号 ' + reference,
+          agent: p.agent,
+          useMemory: p.useMemory,
+          nonce,
+          deadline: Date.now() + p.hours * 3600000,
+        },
+        undefined,
+        p.id,
+        event,
+        p.epoch,
+      )
+      this.savePlan(team.id, e.id, { ...p, last })
+      this.audit(team.id, event.source, '收到业务事件', e, last)
+      return { receipt: last, duplicate: false }
+    })
   }
 
   // A handoff carries only the text deliberately shared by the originating supervisor.
@@ -505,7 +630,10 @@ export class Staff extends StaffData {
         this.audit(team.id, me.name, x.op === 'forget' ? '删除员工记忆' : '更新员工记忆', e, id)
         return { id }
       }
-      if (['plan', 'pausePlan', 'removePlan'].includes(x.op)) return { id: this.plan(team, me, e, x) }
+      if (['plan', 'pausePlan', 'removePlan'].includes(x.op)) {
+        const result = this.plan(team, me, e, x)
+        return typeof result === 'string' ? { id: result } : result
+      }
       if (x.op === 'create') return { id: this.dispatch(team, me, e, x, login) }
       return { id: this.actCase(team, me, x, login) }
     })

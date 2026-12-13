@@ -1,3 +1,5 @@
+import { runtimeVersion } from '../shared/execution.ts'
+import { buildWorker } from './worker-image.ts'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync, readFileSync, renameSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -13,11 +15,18 @@ const inputs = [
   'requirements.txt',
   'cordis.patch.yml',
   'worker.py',
+  'engines.py',
   'controller.py',
   'controller.toml',
   'controller-lock.txt',
 ]
-const revision = digest(JSON.stringify(inputs.map((f) => digest(readFileSync(resolve(source, f), 'utf8')))))
+const revision = digest(
+  JSON.stringify([
+    runtimeVersion,
+    digest(readFileSync(resolve('scripts/worker-image.ts'), 'utf8')),
+    ...inputs.map((f) => digest(readFileSync(resolve(source, f), 'utf8'))),
+  ]),
+)
 const mode = process.env.MIRA_SANDBOX || 'opensandbox'
 if (mode === 'text') {
   console.log('已显式选择本机文字模式。')
@@ -77,14 +86,20 @@ if (mode === 'opensandbox') {
     { stdio: 'inherit' },
   )
 }
-const tag = 'mira/dsh-web:0.3.0'
-console.log('构建只读 DSH 工作镜像…')
-execFileSync('docker', ['build', '-t', tag, source], { env, stdio: 'inherit' })
+const tag = 'mira/agent-web:0.4.0'
+console.log('构建只读 DSH 与 Codex 工作镜像…')
+await buildWorker(
+  source,
+  ['requirements.txt', 'Dockerfile', 'cordis.patch.yml', 'worker.py', 'engines.py'],
+  tag,
+  env,
+)
 const image = docker(['image', 'inspect', tag, '--format', '{{.Id}}'])
 const temp = mkdtempSync(resolve(tmpdir(), 'mira-verify-'))
 const sandbox = makeRunner(temp, mode, image)!
 try {
   await sandbox.probe()
+  await sandbox.probe('codex')
   mkdirSync(sandboxFolder, { recursive: true })
   writeFileSync(runnerReceipt + '.next', JSON.stringify({ image, revision }) + '\n', { mode: 0o600 })
   renameSync(runnerReceipt + '.next', runnerReceipt)

@@ -39,6 +39,21 @@ const agents = computed(() =>
   }),
 )
 const assigned = computed(() => agents.value.filter((a) => form.agents.includes(a.id)))
+const missingLibrary = computed(() =>
+  catalog.services.find(
+    (s) =>
+      s.policy?.scope === 'selected' &&
+      assigned.value.some((a) => a.services.some((b) => b.id === s.id)) &&
+      !s.policy.grants.some((g) => g.id === old?.id && g.level !== 'discover' && (!g.docs || g.docs.length)),
+  ),
+)
+const missingHint = computed(() =>
+  missingLibrary.value
+    ? old
+      ? '请先在知识库「' + missingLibrary.value.name + '」为此员工授权检索，再回来选用该 Agent'
+      : '请先取消勾选含「' + missingLibrary.value.name + '」的 Agent 并建档，再到知识库为该员工授权'
+    : '',
+)
 const candidates = computed(() =>
   agents.value.filter((a) => a.name.toLowerCase().includes(search.value.toLowerCase().trim())),
 )
@@ -92,6 +107,7 @@ if (props.sample) sample()
 const why = computed(
   () =>
     pending() ||
+    missingHint.value ||
     (!form.name.trim() || !form.department.trim() || !form.title.trim() || !form.duties.trim()
       ? '请填写姓名、部门、岗位和职责'
       : !form.manager
@@ -206,6 +222,7 @@ async function commit() {
           />
         </div>
         <p class="hint">选中后可使用该版本的技能、只读资料和已绑定的协作 Agent。工具操作另行授权。</p>
+        <p v-if="missingHint" class="info warn">{{ missingHint }}</p>
         <div v-if="candidates.length" class="agent-pick">
           <label v-for="a in candidates" :key="a.id" :class="{ picked: form.agents.includes(a.id) }">
             <Avatar :icon="a.icon" :size="31" />

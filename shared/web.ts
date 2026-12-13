@@ -1,6 +1,6 @@
 import type { AgentConfig, Audience, ChatRequest, Sample } from './types.ts'
 
-export type Link = { id: string; v: number; brief: string }
+export type Link = { id: string; v: number; brief: string; review?: boolean }
 export type EndpointKind = 'responses' | 'chat' | 'mcp' | 'ragflow' | 'a2a' | 'skill'
 export type Connector = {
   id: string
@@ -39,8 +39,8 @@ export type DocumentMeta = {
   chars: number
   chunks: number
 }
-export type Excerpt = { name: string; text: string; score: number }
-export type ResourceFile = { name: string; text: string }
+export type Excerpt = ResourceFile & { score: number }
+export type ResourceFile = { name: string; text: string; origin?: import('./knowledge.ts').Origin }
 export type TurnStatus =
   'scheduled' | 'approval' | 'queued' | 'running' | 'paused' | 'done' | 'cancelled' | 'error' | 'rejected'
 export const jobLabel: Record<TurnStatus, string> = {
@@ -57,6 +57,14 @@ export const jobLabel: Record<TurnStatus, string> = {
 export const pendingJob = (s: TurnStatus) => ['scheduled', 'approval', 'queued', 'running'].includes(s)
 export type Timeline = { at: number; text: string; runId?: string }
 export type WorkItem = {
+  environments?: import('./execution.ts').Environment[]
+  pauseReason?: 'manual' | 'input'
+  progress?: import('./execution.ts').Progress
+  actions?: import('./execution.ts').ActionSummary[]
+  suggestion?: string
+  artifacts?: ResourceFile[]
+  origins?: import('./knowledge.ts').Origin[]
+  withheld?: boolean
   id: string
   team: string
   owner: string
@@ -89,6 +97,7 @@ export type WorkItem = {
   needsApproval?: boolean
   reason?: string
   operationName?: string
+  approvalSeal?: { by: string; at: number; proof: string }
   approvedBy?: string
   via?: 'a2a' | 'web' | 'staff'
   assignment?: import('./staff.ts').Assignment
@@ -118,6 +127,8 @@ export type WorkSummary = Pick<
   | 'requiredApproval'
   | 'via'
   | 'requestedBy'
+  | 'actions'
+  | 'withheld'
 > & { title: string }
 export type Conversation = {
   id: string
@@ -144,7 +155,8 @@ export type WorkList = {
 }
 
 // The streamed task body and its separately recorded rating may change independently.
-export const itemRevision = (j: WorkItem) => [j.updated, j.status, j.attempt, j.rating || ''].join('/')
+export const itemRevision = (j: WorkItem) =>
+  [j.updated, j.status, j.attempt, j.rating || '', j.withheld ? 'hidden' : ''].join('/')
 export const reviewLabel = {
   pending: '待审核',
   approved: '已通过',

@@ -10,7 +10,9 @@ import type { Dispatcher } from './dispatch.ts'
 import { Jobs } from './jobs.ts'
 import { records } from './records.ts'
 import { metrics, admit, cost } from './usage.ts'
-import { retrieve } from './knowledge.ts'
+import { configureEnvironment } from './environments.ts'
+import { switchIndex } from './knowledge-index.ts'
+import { retrieve, searchLibrary } from './knowledge.ts'
 import { importFromSource } from './skills.ts'
 import { catalogRows, sourceForInstall } from './catalog.ts'
 import { EnterpriseLogin } from './oidc.ts'
@@ -24,7 +26,7 @@ import type { Store } from './store.ts'
 import type { Generate } from './models.ts'
 import { discover } from './mcp.ts'
 
-const releaseReport = new URL('../docs/数字员工验收结果.html', import.meta.url)
+const releaseReport = new URL('../docs/Mira架构联调.html', import.meta.url)
 const root = process.env.MIRA_DIST
   ? resolve(process.env.MIRA_DIST)
   : fileURLToPath(new URL('../dist/', import.meta.url))
@@ -206,6 +208,27 @@ export function application(
         res.end()
         return
       }
+      const eventPath = url.pathname.match(/^\/api\/events\/([\w-]+)\/([\w-]+)\/([\w-]+)$/)
+      if (eventPath) {
+        allow(
+          req.method === 'POST' &&
+            !req.headers.origin &&
+            !req.headers.cookie &&
+            !req.headers['sec-fetch-site'] &&
+            !url.search,
+          '仅接受受信任系统的事件请求',
+        )
+        const payload = await json(req)
+        return reply(
+          jobs.staff.event(
+            eventPath[1],
+            eventPath[2],
+            eventPath[3],
+            req.headers.authorization || '',
+            payload,
+          ),
+        )
+      }
       const discovery = url.pathname.match(/^\/api\/a2a\/([\w-]+)\/([\w-]+)\/\.well-known\/agent-card\.json$/)
       const peerPath = url.pathname.match(/^\/api\/a2a\/([\w-]+)\/([\w-]+)$/)
       const peerResource = req.method === 'GET' ? discovery : req.method === 'POST' ? peerPath : null
@@ -289,6 +312,14 @@ export function application(
         return reply({ ok: true })
       }
       if (url.pathname === '/api/records') return reply(records(store, user, input))
+      if (url.pathname === '/api/environments') {
+        check(opts.sandbox, '未启用隔离服务，不能配置运行环境', 409)
+        const result = await configureEnvironment(store, opts.sandbox, user, input, () =>
+          allow(store.session(ticket) === user),
+        )
+        if (store.control) await store.control.flush()
+        return reply({ result })
+      }
       if (url.pathname === '/api/platform') {
         if (input.op === 'selfcheck') {
           allow(store.registry.operator(user), '仅部署管理员可检查执行环境')
@@ -321,6 +352,9 @@ export function application(
       if (url.pathname === '/api/staff') return reply(jobs.staff.handle(user, input, login))
       if (url.pathname === '/api/jobs') {
         if (input.op === 'list') return reply(jobs.list(user, input))
+        if (input.op === 'inspect') return reply(jobs.inspect(user, input))
+        if (input.op === 'task') return reply(jobs.task(user, input))
+        if (input.op === 'artifact') return reply(jobs.artifact(user, input))
         if (input.op === 'send') return reply(jobs.start(user, input, undefined, login))
         jobs.update(user, input, login)
         return reply({ ok: true })
@@ -389,25 +423,31 @@ export function application(
               })),
           )
         if (url.pathname === '/api/catalog') return reply(catalogRows(store, team, me))
-        allow(isEditor(me.role))
         const actor = store.identity(user, team.id, undefined, login)
         const signal = AbortSignal.timeout(20000)
         if (url.pathname === '/api/knowledge') {
+          if (input.op === 'switch') {
+            const result = await switchIndex(store, user, input, () => allow(store.session(ticket) === user))
+            if (store.control) await store.control.flush()
+            return reply(result)
+          }
           if (input.op === 'read') return reply(store.knowledge.read(team, me, input))
           check(input.op === 'search')
           const service = required(team.services.find((s) => s.id === input.id))
-          allow(service.enabled && service.allowed.length, '请先启用并授权检索')
-          if (service.type === 'ragflow')
-            return reply(
-              await retrieve(
-                required(store.registry.get(team.id, service.source)),
-                actor,
-                input.question,
-                signal,
-              ),
-            )
-          return reply(store.knowledge.search(team, input.id, input.question))
+          return reply(
+            await searchLibrary(
+              store,
+              team,
+              service,
+              actor,
+              [me.id],
+              text(input.question, 5000),
+              signal,
+              true,
+            ),
+          )
         }
+        allow(isEditor(me.role))
         if (url.pathname === '/api/import')
           return reply(await importFromSource(store, team, me, input, login))
         allow(permitted(me, input.team, 'connector', 'manage', store.registry.operator(user), team.id))

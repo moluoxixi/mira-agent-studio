@@ -1,3 +1,5 @@
+import { environmentsOf } from '../shared/execution.ts'
+import { isLibrary, libraryGrant, searchable } from '../shared/knowledge.ts'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   liveOf,
@@ -72,7 +74,14 @@ export const list = <T>(v: unknown, map: (item: any) => T, max = 24): T[] => {
 export const ids = (x: unknown, max = 100) => list(x, (s) => text(s, 300), max)
 export function cleanConfig(c: any): AgentConfig {
   check(c && typeof c === 'object')
+  check(
+    c.execution === undefined || ['answer', 'auto', 'flow'].includes(c.execution),
+    '请选择问答、自主或流程模式',
+  )
   return {
+    ...(c.execution ? { execution: c.execution } : {}),
+    ...(c.environment ? { environment: text(c.environment) } : {}),
+    ...(c.approve ? { approve: true } : {}),
     name: text(c.name, 36),
     icon: number(c.icon, 11, 0),
     description: text(c.description, 180, 0),
@@ -85,7 +94,12 @@ export function cleanConfig(c: any): AgentConfig {
       ? {
           links: list(
             c.links,
-            (v) => ({ id: text(v.id), v: number(v.v, Number.MAX_SAFE_INTEGER), brief: text(v.brief, 320) }),
+            (v) => ({
+              id: text(v.id),
+              v: number(v.v, Number.MAX_SAFE_INTEGER),
+              brief: text(v.brief, 320),
+              ...(v.review === true && c.execution === 'flow' ? { review: true } : {}),
+            }),
             2,
           ),
         }
@@ -122,6 +136,17 @@ export function resolveConfig(
       '模型未启用或尚未就绪，请联系管理员检查模型配置',
     )
   }
+  const profile = required(
+    environmentsOf(space).find((e) => e.id === (config.environment || 'standard')),
+    '运行环境不存在',
+  )
+  if (strict) {
+    allow(profile.enabled, '运行环境已停用，请联系管理员')
+    if (config.execution === 'auto' || config.execution === 'flow') {
+      allow(model.provider === 'local' || profile.allowExternal, '此运行环境未获外部模型授权')
+      check(profile.steps >= 2, '自主和流程模式至少需要两轮模型调用')
+    }
+  }
   const skills = config.skills.map((link) => {
     const s = required(
       space.skills.find((s) => s.id === link.id),
@@ -136,11 +161,15 @@ export function resolveConfig(
     )
     return { ...version, name: s.name, id: s.id }
   })
+  const member = required(space.members.find((m) => m.id === who))
   const bindings = config.services.map((link) => {
+    if (strict) check(link.caps.length, '请选择至少一项 MCP 能力')
     const service = required(
       space.services.find((s) => s.id === link.id),
       '该 MCP 服务已移除',
     )
+    if (isLibrary(service))
+      allow(searchable(libraryGrant(service, member).level), '没有该知识库的检索权限，请联系管理员')
     if (strict) check(service.enabled, 'MCP 服务已停用，无法核实外部资料')
     check(link.caps.length > 0, '请至少选择一项 MCP 能力，或移除该服务')
     const caps = link.caps.map((id) => {
@@ -152,7 +181,6 @@ export function resolveConfig(
     })
     return { service, caps }
   })
-  const member = required(space.members.find((m) => m.id === who))
   for (const link of config.links || []) {
     check(!graph.path.includes(link.id), '协作关系存在循环，请移除重复的 Agent')
     check(graph.path.length < 3 && ++graph.count.n <= 4, '每次最多协作两层，共四个子任务')
@@ -168,11 +196,19 @@ export function resolveConfig(
     allow(canUse(agent, member), '无法使用协作 Agent，请核对上线状态和当前账号权限')
     const r = liveOf(agent)!
     check(r.v === link.v, '协作 Agent 已发布新版本，请更新绑定后再试')
-    if (strict)
+    if (strict) {
+      const libraries = r.config.services.filter((b) =>
+        space.services.some((s) => s.id === b.id && isLibrary(s)),
+      )
+      allow(
+        libraries.every((b) => config.services.some((parent) => parent.id === b.id && parent.caps.length)),
+        '子任务不能使用上级 Agent 未授权的知识库',
+      )
       resolveConfig(space, r.config, providers, who, 'live', {
         path: [...graph.path, link.id],
         count: graph.count,
       })
+    }
   }
   return { model, skills, bindings }
 }

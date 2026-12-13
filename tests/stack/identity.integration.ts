@@ -87,7 +87,11 @@ test(
       const task = await member.call('jobs', input)
       assert.ok((await operator.call('jobs', { op: 'list' })).approvals.some((j: any) => j.id === task.id))
       await member.call('jobs', { op: 'approve', id: task.id }, 403)
-      await operator.call('jobs', { op: 'approve', id: task.id })
+      await operator.call('jobs', {
+        op: 'approve',
+        id: task.id,
+        proof: (await operator.call('jobs', { op: 'inspect', id: task.id })).proof,
+      })
       return member.job(task)
     }
     const result = await submit()
@@ -125,7 +129,11 @@ test(
         const read = () => member.call('staff', { op: 'detail', staff, id: caseId })
         const waiting = await read()
         assert.equal(waiting.jobStatus, 'approval')
-        await operator.call('jobs', { op: 'approve', id: waiting.job })
+        await operator.call('jobs', {
+          op: 'approve',
+          id: waiting.job,
+          proof: (await operator.call('jobs', { op: 'inspect', id: waiting.job })).proof,
+        })
         return until(
           '等待岗位库存查询',
           async () => {

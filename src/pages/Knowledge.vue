@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { isLibrary, searchable, libraryLevels } from '../../shared/knowledge'
+import LibrarySettings from '../components/LibrarySettings.vue'
+import { computed, ref, watch } from 'vue'
 import {
   Plus,
   FolderOpen,
@@ -14,14 +16,27 @@ import {
   ArrowRight,
   Cloud,
 } from '@lucide/vue'
-import { team, admin, show, go, ui, act, api, attempt, dateTime, toast } from '../studio'
+import { team, admin, edit, show, go, ui, act, api, attempt, dateTime, toast } from '../studio'
 import { acceptFiles, extractFile, download } from '../web'
 import type { DocumentMeta, Excerpt, ResourceFile } from '../../shared/web'
 import Modal from '../components/Modal.vue'
 import Empty from '../components/Empty.vue'
-const libraries = computed(() => team.value.services.filter((s) => ['knowledge', 'ragflow'].includes(s.type)))
+const libraries = computed(() =>
+  team.value.services.filter((s) => isLibrary(s) && (admin.value || s.knowledgeAccess !== 'none')),
+)
 const selected = ref(libraries.value[0]?.id || '')
 const library = computed(() => libraries.value.find((s) => s.id === selected.value))
+const canRead = computed(() => library.value?.knowledgeAccess === 'read' && !!library.value.documents)
+const maintain = computed(
+  () =>
+    admin.value &&
+    canRead.value &&
+    library.value?.type === 'knowledge' &&
+    !library.value?.index?.active &&
+    !library.value?.policy?.grants.find(
+      (g) => g.id === team.value.members.find((m) => m.role === 'owner')?.id,
+    )?.docs,
+)
 const modal = ref(''),
   name = ref(''),
   description = ref(''),
@@ -41,7 +56,7 @@ const view = ref<DocumentMeta>(),
   snapshot = ref(0)
 const query = ref(''),
   hits = ref<Excerpt[]>(),
-  tab = ref(library.value?.type === 'ragflow' ? '检索测试' : '文档')
+  tab = ref(!canRead.value ? '检索测试' : '文档')
 const busy = computed(() => (ui.pending || uploading.value ? '正在处理，请稍候' : ''))
 const bound = computed(
   () => team.value.agents.filter((a) => a.draft.services.some((s) => s.id === selected.value)).length,
@@ -51,16 +66,35 @@ function pick(id: string) {
   hits.value = undefined
   query.value = ''
   keyword.value = ''
-  tab.value = library.value?.type === 'ragflow' ? '检索测试' : '文档'
+  tab.value = !canRead.value ? '检索测试' : '文档'
 }
+const accessStamp = computed(() =>
+  [
+    library.value?.knowledgeAccess,
+    library.value?.knowledgeRevision,
+    library.value?.id,
+    library.value?.remoteIndex,
+    library.value?.at,
+  ].join('/'),
+)
+watch(accessStamp, () => {
+  hits.value = undefined
+  view.value = undefined
+  body.value = ''
+  modal.value = ''
+  if (!library.value && libraries.value[0]) pick(libraries.value[0].id)
+  if (!canRead.value) tab.value = '检索测试'
+})
+const initialScope = ref<'selected' | 'team'>('selected')
 function create() {
+  initialScope.value = 'selected'
   name.value = ''
   description.value = ''
   modal.value = 'create'
 }
 async function createLibrary() {
   const id = await act(
-    { op: 'kb.create', name: name.value, description: description.value },
+    { op: 'kb.create', name: name.value, description: description.value, scope: initialScope.value },
     '已创建知识库，可在 Agent 的 MCP 服务中选择',
   )
   if (id) {
@@ -77,6 +111,7 @@ function write() {
   modal.value = 'doc'
 }
 async function read(doc: DocumentMeta, v = doc.v) {
+  const stamp = accessStamp.value
   await attempt(async () => {
     const result = await api<{ content: string; versions: DocumentMeta[] }>('knowledge', {
       team: team.value.id,
@@ -85,12 +120,30 @@ async function read(doc: DocumentMeta, v = doc.v) {
       v,
       op: 'read',
     })
+    if (stamp !== accessStamp.value) return
     view.value = doc
     versions.value = result.versions
     snapshot.value = v
     body.value = result.content
     name.value = result.versions.find((t) => t.v === v)!.name
     modal.value = 'doc'
+  })
+}
+async function downloadDocument() {
+  if (!view.value) return
+  const doc = view.value.id,
+    id = selected.value,
+    v = snapshot.value
+  await attempt(async () => {
+    const fresh = await api<{ content: string; versions: DocumentMeta[] }>('knowledge', {
+      op: 'read',
+      team: team.value.id,
+      id,
+      doc,
+      v,
+    })
+    if (view.value?.id === doc && v === snapshot.value && id === selected.value)
+      download((fresh.versions.find((d) => d.v === v)?.name || '文档') + '-v' + v + '.txt', fresh.content)
   })
 }
 function changeVersion(e: Event) {
@@ -158,20 +211,21 @@ async function saveBatch() {
   }
 }
 async function search() {
-  if (!query.value.trim() || busy.value) return
-  const at = selected.value,
+  if (!query.value.trim() || busy.value || !searchable(library.value?.knowledgeAccess)) return
+  const stamp = accessStamp.value,
+    at = selected.value,
     q = query.value
   const result = await attempt(() =>
     api<Excerpt[]>('knowledge', { op: 'search', team: team.value.id, id: at, question: q }),
   )
-  if (result && at === selected.value && q === query.value) hits.value = result
+  if (result && stamp === accessStamp.value && at === selected.value && q === query.value) hits.value = result
 }
 </script>
 <template>
   <header class="page-head web-header">
     <div>
       <h1>知识库</h1>
-      <p>集中维护业务资料，让 Agent 通过 MCP 检索和引用相关段落。</p>
+      <p>查看获准使用的资料，按问题查找对应原文片段。</p>
     </div>
     <div class="row wrap" v-if="admin">
       <button class="secondary" @click="go('mcp')"><Cable />接入 RAGFlow</button
@@ -193,13 +247,12 @@ async function search() {
     <div class="web-options">
       <button v-for="s in libraries" :key="s.id" :class="{ selected: s.id === selected }" @click="pick(s.id)">
         <span class="row"
-          ><component :is="s.type === 'ragflow' ? Cloud : FolderOpen" :size="17" /><strong
-            class="ellipsis grow"
-            >{{ s.name }}</strong
-          ></span
+          ><component :is="s.remoteIndex ? Cloud : FolderOpen" :size="17" /><strong class="ellipsis grow">{{
+            s.name
+          }}</strong></span
         >
         <span class="hint"
-          >{{ s.type === 'ragflow' ? 'RAGFlow' : (s.documents?.length || 0) + ' 份文档' }} ·
+          >{{ s.remoteIndex ? 'RAGFlow' : s.documents ? s.documents.length + ' 份文档' : '本地' }} ·
           {{ s.enabled && s.allowed.length ? '已启用' : '未授权' }}</span
         >
       </button>
@@ -211,26 +264,28 @@ async function search() {
             <h2>{{ library.name }}</h2>
             <p class="hint">{{ library.description }} · {{ bound }} 个草稿正在使用</p>
           </div>
-          <button class="text-btn" @click="show('connect', { id: selected })">
+          <button v-if="edit" class="text-btn" @click="show('connect', { id: selected })">
             {{ admin ? '管理授权' : '查看授权' }}<ArrowRight />
           </button>
         </div>
-        <p class="role-note">
-          在编辑页的「MCP 服务」中选择「{{ library.name }} · 检索相关片段」。每次提问最多召回 4
-          段，更新内容会使旧对话和试跑记录失效。
+        <LibrarySettings v-if="admin" :library="library" :key="library.id" @changed="pick(selected)" />
+        <p v-if="!admin" class="hint">当前权限 · {{ libraryLevels[library.knowledgeAccess || 'none'] }}</p>
+        <p class="role-note" v-if="edit">
+          在编辑页的「MCP 服务」中选择「{{ library.name }} · 检索相关片段」。每次检索最多返回 4
+          段。更新内容后要重新试跑，旧对话请从新会话继续。
         </p>
       </div>
       <div class="row wrap">
         <div class="tabs slim">
           <button
-            v-for="t of library.type === 'ragflow' ? ['检索测试'] : ['文档', '检索测试']"
+            v-for="t of !canRead ? ['检索测试'] : ['文档', '检索测试']"
             @click="tab = t"
             :class="{ active: tab === t }"
           >
             {{ t }}
           </button>
         </div>
-        <div class="push row wrap" v-if="admin && tab === '文档'">
+        <div class="push row wrap" v-if="maintain && tab === '文档'">
           <input
             hidden
             type="file"
@@ -247,7 +302,7 @@ async function search() {
       </div>
       <template v-if="tab === '文档'">
         <div
-          v-if="admin"
+          v-if="maintain"
           @dragover.prevent
           @drop.prevent="upload(Array.from($event.dataTransfer?.files || []))"
           class="role-note drop-note"
@@ -269,7 +324,7 @@ async function search() {
               </p>
             </div>
             <button class="text-btn" @click="read(d)">
-              {{ admin ? '查看与编辑' : '查看' }}<ArrowRight />
+              {{ maintain ? '查看与编辑' : '查看' }}<ArrowRight />
             </button>
           </div>
         </div>
@@ -294,11 +349,13 @@ async function search() {
             @click="search"
             :why="
               busy ||
-              (!query.trim()
-                ? '请先输入问题'
-                : !library.enabled || !library.allowed.length
-                  ? '请管理员先授权检索'
-                  : '')
+              (!searchable(library.knowledgeAccess)
+                ? '当前只可查看目录，请管理员授权检索'
+                : !query.trim()
+                  ? '请先输入问题'
+                  : !library.enabled || !library.allowed.length
+                    ? '请管理员先授权检索'
+                    : '')
             "
             ><Search />检索</Btn
           >
@@ -352,11 +409,25 @@ async function search() {
             placeholder="让业务团队知道何时使用这份资料"
           />
         </label>
+        <label class="field">
+          <span>谁能使用这个库</span>
+          <select v-model="initialScope">
+            <option value="selected">先只给我，建好后再指定人员与岗位</option>
+            <option value="team">全团队和数字员工都能检索</option>
+          </select>
+        </label>
+        <p class="hint">
+          {{
+            initialScope === 'selected'
+              ? '可在「人员与岗位」按文档授权。发布 Agent 不会自动开放此库。'
+              : '所有成员可检索片段，编辑者、发布人和管理员可查看原文。'
+          }}
+        </p>
       </template>
       <template v-if="modal === 'batch'">
         <p class="hint">
-          将向「{{ library?.name }}」添加 {{ pending.length }} 份文档。团队编辑者可查看原文，绑定的 Agent
-          可读取相关片段。
+          将向「{{ library?.name }}」添加
+          {{ pending.length }} 份文档。只有在授权范围内的成员和数字员工能通过绑定的 Agent 检索。
         </p>
         <div class="row" v-for="(f, i) of pending">
           <input class="grow" aria-label="文件名" v-model="f.name" maxlength="120" /><span class="hint"
@@ -368,7 +439,7 @@ async function search() {
         </p>
       </template>
       <p v-if="modal === 'remove'">
-        「{{ view?.name }}」的所有版本和检索索引都将被删除。已完成的历史回答会保留。
+        「{{ view?.name }}」的所有版本和检索索引都将被删除。含有相关引用的历史回答会隐藏。
       </p>
       <template v-if="modal === 'doc'">
         <div v-if="view" class="row wrap">
@@ -380,24 +451,22 @@ async function search() {
           >
             <option v-for="v of versions" :value="v.v">v{{ v.v }} · {{ dateTime(v.at) }} · {{ v.by }}</option>
           </select>
-          <Btn class="ico push" tip="下载文字" @click="download(name + '-v' + snapshot + '.txt', body)"
-            ><Download
-          /></Btn>
-          <Btn v-if="admin" class="ico danger-text" tip="删除所有版本" @click="modal = 'remove'"
+          <Btn class="ico push" tip="下载文字" @click="downloadDocument"><Download /></Btn>
+          <Btn v-if="maintain" class="ico danger-text" tip="删除所有版本" @click="modal = 'remove'"
             ><Trash2
           /></Btn>
         </div>
         <label class="field"
-          ><span>文档名</span><input v-model="name" maxlength="120" :readonly="!admin"
+          ><span>文档名</span><input v-model="name" maxlength="120" :readonly="!maintain"
         /></label>
         <label class="field"
           ><span
             >正文<b>{{ body.length }} / 100000</b></span
-          ><textarea v-model="body" :readonly="!admin" maxlength="100000" rows="14" />
+          ><textarea v-model="body" :readonly="!maintain" maxlength="100000" rows="14" />
         </label>
         <p class="hint">
           按段切分并索引，只将匹配的文字交给模型。{{
-            view && admin ? '保存后将生成 v' + (view.v + 1) + '，旧版本仍可查看。' : ''
+            view && maintain ? '保存后将生成 v' + (view.v + 1) + '，旧版本仍可查看。' : ''
           }}
         </p>
       </template>
@@ -421,7 +490,7 @@ async function search() {
         >导入 {{ pending.length }} 份</Btn
       >
       <Btn
-        v-if="modal === 'doc' && admin"
+        v-if="modal === 'doc' && maintain"
         class="primary"
         :why="busy || (!name.trim() || !body.trim() ? '请填写文档名与正文' : '')"
         @click="save"

@@ -85,7 +85,12 @@ const choice = computed(() =>
   tools.value.find((t) => t.service.id === selected.value?.service && t.cap.id === selected.value?.cap),
 )
 const needsReview = computed(
-  () => !!((props.mode === 'live' && team.value.approveTasks) || choice.value?.service.approval),
+  () =>
+    !!(
+      (props.mode === 'live' && (team.value.approveTasks || conf.value.approve)) ||
+      choice.value?.service.approval ||
+      choice.value?.service.type === 'http'
+    ),
 )
 function choose(op?: ChatRequest['operation']) {
   selected.value = op

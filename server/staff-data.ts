@@ -1,3 +1,5 @@
+import { publicProgress } from './program.ts'
+import { jobSourcesVisible, sourcesAvailable } from './library-access.ts'
 import type { Store } from './store.ts'
 import { liveOf, type Space, type Member, type Action, type Model } from '../shared/types.ts'
 import {
@@ -46,7 +48,7 @@ export function nextShift(plan: Pick<StaffPlan, 'time' | 'day' | 'repeat'>, now:
   throw Error('班次配置无效')
 }
 
-export type StoredPlan = StaffPlan & { access: string }
+export type StoredPlan = StaffPlan & { access: string; eventKey?: string; epoch?: string }
 export type CaseFile = StaffCase & { team: string; scope: string; nonce: string; requestHash?: string }
 export class StaffData {
   store: Store
@@ -112,6 +114,7 @@ export class StaffData {
       '此前的结果已封存或执行 Agent 不一致，请重新提交所需材料',
     )
     permitTool(e, j.operation)
+    allow(jobSourcesVisible(this.store.space(e.id, c.team).team, j), '引用的资料已撤权')
     return j.answer.slice(0, 1500)
   }
   changed(j: WorkItem) {
@@ -119,11 +122,19 @@ export class StaffData {
     const c = this.caseFile(j.team, j.assignment.caseId)
     if (c.status !== 'working' || c.job !== j.id || c.jobStatus === j.status) return
     c.jobStatus = j.status
-    if (pendingJob(j.status)) {
+    if (pendingJob(j.status) || (j.status === 'paused' && j.pauseReason)) {
       this.log(
         c,
         j.by,
-        j.status === 'running' ? '开始执行' : j.status === 'scheduled' ? '已安排执行' : '已进入队列',
+        j.status === 'running'
+          ? '开始执行'
+          : j.status === 'scheduled'
+            ? '已安排执行'
+            : j.status === 'approval'
+              ? '等待审批'
+              : j.status === 'paused'
+                ? '暂停，等待处理'
+                : '已进入队列',
       )
     } else {
       c.status = j.status === 'done' ? 'review' : 'failed'
@@ -138,9 +149,9 @@ export class StaffData {
       )
       .get(j.team, j.runId, j.owner, j.assignment!.caseId)
     if (!row?.body) return
-    const { provider, state, policyChecked, harnessCompleted } =
+    const { provider, state, policyChecked, harnessCompleted, engine, rounds, environment } =
       parse<NonNullable<CaseOutput['isolation']>>(row)
-    return { provider, state, policyChecked, harnessCompleted }
+    return { provider, state, policyChecked, harnessCompleted, engine, rounds, environment }
   }
   detail(team: Space, me: Member, x: Action): CaseDetail {
     const { c, e } = this.read(team, me, x)
@@ -157,10 +168,12 @@ export class StaffData {
         const pin = capability(team, e, me, j.agent, c.lane, providers)
         allow(pin.v === j.v && j.assignment && j.assignment.rev > (e.sealedThrough || 0))
         permitTool(e, j.operation)
+        allow(jobSourcesVisible(team, j, me.id), '引用的资料已撤权')
         if (j.assignment.memories.length)
           memories ??= new Map(this.memories(team.id, e.id, c.scope).map((m) => [m.id, m]))
         outputs.push({
           ...base,
+          ...publicProgress(j.progress, j.status === 'done'),
           runId: j.runId,
           isolation: this.isolation(j),
           operation: j.operation,
@@ -169,7 +182,9 @@ export class StaffData {
           useMemory: j.assignment.useMemory !== false,
           memoryReferences: j.assignment.memories.map(({ id, rev }) => {
             const m = memories?.get(id)
-            return m?.rev === rev ? m.text : null
+            return m?.rev === rev && (!m.origins || sourcesAvailable(team, m.origins, [me.id, e.id]))
+              ? m.text
+              : null
           }),
           answer: j.status === 'done' ? j.answer : undefined,
           error: j.error,
@@ -207,7 +222,21 @@ export class StaffData {
     }
     allow(current(e), '请先恢复数字员工的在岗状态')
     check(all.length < 100 || prev, '每个范围最多保存 100 条记忆，请先清理')
+    let origins = prev?.origins
+    if (x.fromJob) {
+      const c = this.caseFile(team.id, text(x.fromCase))
+      allow(c.scope === scope && c.staff === e.id)
+      const j = this.job(c, text(x.fromJob))
+      allow(
+        j.status === 'done' &&
+          jobSourcesVisible(team, j, me.id) &&
+          j.assignment!.rev > (e.sealedThrough || 0),
+      )
+      origins = j.origins
+    }
+    if (origins) allow(sourcesAvailable(team, origins, [me.id, e.id]))
     const m: StaffMemory = {
+      origins,
       id: prev?.id || uid(),
       lane,
       text: text(x.text, 500),
@@ -234,7 +263,7 @@ export class StaffData {
       .prepare(
         'INSERT INTO staffPlans VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET due=excluded.due,body=excluded.body',
       )
-      .run(p.id, team, staff, p.active ? p.next : null, JSON.stringify(p))
+      .run(p.id, team, staff, p.active && p.repeat !== 'event' ? p.next : null, JSON.stringify(p))
     this.store.touch(team)
   }
   private summary(team: Space, me: Member, e: Employee, providers: Model[]): EmployeeView {
@@ -267,7 +296,11 @@ export class StaffData {
             if (!service || !cap) return []
             return [
               {
-                service: { id: service.id, name: service.name, approval: service.approval },
+                service: {
+                  id: service.id,
+                  name: service.name,
+                  approval: service.approval || service.type === 'http',
+                },
                 cap,
                 limit: manage && t.field ? t.field + ' 仅限 ' + t.values?.join('、') : undefined,
               },
@@ -315,10 +348,12 @@ export class StaffData {
     const scopes = [privateScope(me)]
     if (manages(me, e)) {
       scopes.push('post')
-      result.plans = this.plans(team.id, e.id).map(({ access, ...plan }) => plan)
+      result.plans = this.plans(team.id, e.id).map(({ access, eventKey, epoch, ...plan }) => plan)
       result.colleagues = all.filter((x) => x.id !== e.id && x.status === 'active' && current(x)).map(badge)
     }
-    result.memories = scopes.flatMap((key) => this.memories(team.id, e.id, key))
+    result.memories = scopes
+      .flatMap((key) => this.memories(team.id, e.id, key))
+      .filter((m) => !m.origins || sourcesAvailable(team, m.origins, [me.id, e.id]))
     result.cases = this.db
       .prepare(
         "SELECT json_remove(body,'$.team','$.scope','$.events','$.nonce','$.requestHash','$.instruction') AS body FROM staffCases WHERE team=? AND employee=? AND lane IN (?,?) ORDER BY updated DESC",

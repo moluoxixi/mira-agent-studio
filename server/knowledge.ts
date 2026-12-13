@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { isEditor, type Service, type Space, type Action, type Member } from '../shared/types.ts'
+import { libraryScope, setLibraryPolicy } from './library-access.ts'
+import { isLibrary, libraryGrant } from '../shared/knowledge.ts'
+import type { Store } from './store.ts'
+import { type Service, type Space, type Action, type Member } from '../shared/types.ts'
 import type { DocumentMeta, Excerpt, Endpoint, ResourceFile } from '../shared/web.ts'
 import { allow, check, number, required, text, uid } from './core.ts'
 import { authorization, smallJson, type Identity } from './registry.ts'
@@ -175,8 +178,9 @@ export class Knowledge {
     )
   }
   read(team: Space, me: Member, input: Action) {
-    allow(isEditor(me.role))
-    const s = this.service(team, input.id)
+    const s = required(team.services.find((s) => s.id === input.id && isLibrary(s)))
+    const docs = libraryScope(team, s, [me.id], 'read')
+    allow(!docs || docs.includes(input.doc), '这份文档未授权')
     const doc = required(s.documents?.find((d) => d.id === input.doc))
     const v = number(input.v || doc.v, doc.v)
     const version = required(
@@ -197,10 +201,35 @@ export class Knowledge {
       check(!team.services.some((s) => s.name === name), '已有同名资料')
       check(team.services.length < 64, '每个团队最多接入 64 项服务')
       const s = library(name, text(input.description || '团队知识库', 140))
+      check(
+        input.scope === undefined || input.scope === 'team' || input.scope === 'selected',
+        '请选择知识库授权范围',
+      )
+      s.policy =
+        input.scope === 'team'
+          ? { scope: 'team', grants: [], revision: 0 }
+          : { scope: 'selected', grants: [{ id: me.id, level: 'read' }], revision: 0 }
       team.services.unshift(s)
-      return { action: '创建知识库', target: s.name, detail: 'MCP 只读检索', result: s.id }
+      return {
+        action: '创建知识库',
+        target: s.name,
+        detail: s.policy.scope === 'team' ? '全团队可检索' : '仅创建人可读',
+        result: s.id,
+      }
+    }
+    if (input.op === 'kb.policy') {
+      const s = required(team.services.find((b) => b.id === input.id))
+      setLibraryPolicy(team, s, input)
+      return {
+        action: '更新知识库访问范围',
+        target: s.name,
+        detail: s.policy!.scope === 'team' ? '团队检索' : '指定 ' + s.policy!.grants.length + ' 位成员或岗位',
+        result: s.id,
+      }
     }
     const s = this.service(team, input.id)
+    allow(libraryGrant(s, me).level === 'read' && !libraryGrant(s, me).docs, '需要全库原文权限才能维护文档')
+    check(!s.index?.active, '请先切回本地检索，修改后重新核对索引')
     const docs = s.documents!
     const old = input.doc ? required(docs.find((d) => d.id === input.doc)) : undefined
     if (old) check(old.v === input.v, '文档已更新，请刷新重试', 409)
@@ -212,6 +241,7 @@ export class Knowledge {
       const doc = required(old)
       dropIndex()
       this.db.prepare('DELETE FROM documents WHERE team=? AND service=? AND doc=?').run(team.id, s.id, id)
+      for (const g of s.policy?.grants || []) if (g.docs) g.docs = g.docs.filter((d) => d !== id)
       s.documents = docs.filter((d) => d.id !== id)
       return { action: '删除知识文档', target: s.name, detail: doc.name }
     }
@@ -247,19 +277,32 @@ export class Knowledge {
       result: id,
     }
   }
-  search(team: Space, id: string, question: string): Excerpt[] {
-    const s = this.service(team, id)
-    allow(s.enabled && s.allowed.length, '该知识库已停用或撤销授权')
+  search(team: Space, id: string, question: string, principals?: string[]): Excerpt[] {
+    const s = required(
+      team.services.find((s) => s.id === id && isLibrary(s)),
+      '知识库不存在',
+    )
+    allow(principals, '请提供知识库访问身份')
+    const permitted = libraryScope(team, s, principals)
+    check(!s.index?.active && (s.type === 'knowledge' || s.index), '当前知识库未使用本地索引')
     const all = words(text(question, 5000))
     const terms = [...new Set(all.filter((t) => t.length > 1))].slice(0, 60)
     const query = (terms.length ? terms : all.slice(0, 12)).map((t) => '"' + t + '"').join(' OR ')
     if (!query) return []
     return this.db
       .prepare(
-        'SELECT label,part,body,bm25(passages) AS score FROM passages WHERE team=? AND service=? AND passages MATCH ? ORDER BY score LIMIT 4',
+        'SELECT doc,label,part,body,bm25(passages) AS score FROM passages WHERE team=? AND service=? AND passages MATCH ? ' +
+          (permitted ? ' AND doc IN (SELECT value FROM json_each(?)) ' : '') +
+          ' ORDER BY score LIMIT 4',
       )
-      .all(team.id, id, query)
+      .all(team.id, id, query, ...(permitted ? [JSON.stringify(permitted)] : []))
       .map((row) => ({
+        origin: {
+          library: s.id,
+          doc: String(row.doc),
+          part: String(row.part),
+          version: required(s.documents?.find((d) => d.id === row.doc)).v,
+        },
         name: String(row.label) + ' · 第 ' + String(row.part) + ' 段',
         text: String(row.body),
         score: -Number(row.score),
@@ -271,6 +314,8 @@ export async function retrieve(
   actor: Identity,
   question: string,
   signal: AbortSignal,
+  library?: Service,
+  filter?: string[],
 ): Promise<Excerpt[]> {
   allow(actor.team === ep.team)
   check(ep.kind === 'ragflow' && ep.datasets?.length, '知识库未登记')
@@ -281,6 +326,7 @@ export async function retrieve(
     headers: { 'Content-Type': 'application/json', ...(await authorization(ep, actor, signal)) },
     body: JSON.stringify({
       dataset_ids: ep.datasets,
+      ...(filter ? { document_ids: filter } : {}),
       question: text(question, 5000),
       page_size: 4,
       page: 1,
@@ -297,7 +343,29 @@ export async function retrieve(
     }
   return body.data.chunks.slice(0, 4).map((c: any) => {
     allow(!c.dataset_id || ep.datasets!.includes(c.dataset_id), '知识库返回了授权范围以外的数据集')
+    const remoteDoc = String(c.document_id || c.doc_id || '')
+    const part = String(c.id || c.chunk_id || '')
+    allow(
+      (!filter || filter.includes(remoteDoc)) &&
+        (!library?.index?.active || ep.datasets!.includes(c.dataset_id)),
+      '知识库返回了未授权文档',
+    )
+    const entry = library?.index?.active
+      ? library.index.documents.find((d) => d.remote === remoteDoc && d.dataset === c.dataset_id)
+      : undefined
+    allow(!library?.index?.active || entry, '索引已变更，请重新核对文档')
+    const origin = library
+      ? entry
+        ? { library: library.id, doc: entry.id, version: entry.v, part }
+        : {
+            library: library.id,
+            doc: remoteDoc || undefined,
+            part,
+            external: library.source + '@' + library.at,
+          }
+      : undefined
     return {
+      origin,
       name: text(
         String(
           c.document_name || c.document_keyword || c.docnm_kwd || names.get(c.document_id) || '知识文档',
@@ -309,3 +377,58 @@ export async function retrieve(
     }
   })
 }
+
+// All callers enter here with a server-constructed identity. A staff delegation
+// intersects both principals before retrieval and again before returning content.
+export async function searchLibrary(
+  store: Store,
+  team: Space,
+  service: Service,
+  actor: Identity,
+  principals: string[],
+  question: string,
+  signal: AbortSignal,
+  direct = false,
+) {
+  allow(principals.includes(actor.user) && actor.team === team.id)
+  const action = direct ? 'direct' : 'search'
+  const docs = libraryScope(team, service, principals, action)
+  const index = service.index
+  if (index ? !index.active : service.type === 'knowledge')
+    return store.knowledge.search(team, service.id, question, principals)
+  const ep = required(store.registry.get(team.id, index?.source || service.source), '知识库连接已失效')
+  const filter = index?.documents.filter((d) => !docs || docs.includes(d.id)).map((d) => d.remote)
+  if (index) allow(ep.at === index.at && filter?.length, '索引连接已变化，请重新核对')
+  else allow(!docs, '当前连接不能限定文档，请先同步索引')
+  const hits = await retrieve(ep, actor, question, signal, service, filter)
+  signal.throwIfAborted()
+  const state = store.space(principals[0], team.id).team
+  const current = required(state.services.find((s) => s.id === service.id))
+  libraryScope(state, current, principals, action)
+  allow(
+    current.at === service.at &&
+      current.policy?.revision === service.policy?.revision &&
+      JSON.stringify(current.index) === JSON.stringify(index) &&
+      store.registry.get(team.id, ep.id)?.at === ep.at,
+    '检索期间授权或索引已变化，请重新查询',
+  )
+  if (index) {
+    // The remote index ranks passages only. Never release text absent from the authorised local document.
+    for (const hit of hits) {
+      const origin = required(hit.origin)
+      const doc = required(service.documents?.find((d) => d.id === origin.doc && d.v === origin.version))
+      const row = required(
+        store.db
+          .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
+          .get(team.id, service.id, doc.id, doc.v),
+      )
+      allow(
+        normalized(String(row.body)).includes(normalized(hit.text)),
+        '检索原文与已核对版本不一致，请切回本地或重新同步',
+      )
+      hit.name = doc.name + ' v' + doc.v
+    }
+  }
+  return hits
+}
+export const normalized = (s: string) => s.normalize('NFC').replace(/\s+/gu, '')

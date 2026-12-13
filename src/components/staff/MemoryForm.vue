@@ -6,7 +6,7 @@ import Modal from '../Modal.vue'
 const props = defineProps<{
   employee: EmployeeView
   item?: StaffMemory
-  draft?: { lane: Lane; text: string }
+  draft?: { lane: Lane; text: string; fromJob?: string; fromCase?: string }
 }>()
 const emit = defineEmits<{ close: []; done: [] }>()
 const lane = ref<Lane>(props.item?.lane || props.draft?.lane || (props.employee.manage ? 'post' : 'personal'))
@@ -16,6 +16,8 @@ async function submit() {
   const id = await save(
     {
       op: 'remember',
+      fromJob: props.draft?.fromJob,
+      fromCase: props.draft?.fromCase,
       staff: props.employee.id,
       staffRev: props.employee.rev,
       lane: lane.value,

@@ -425,7 +425,9 @@ export class Store {
   }
   today(teamId: string) {
     return this.db
-      .prepare('SELECT COUNT(*) as count FROM runs WHERE team=? AND at>=?')
+      .prepare(
+        "SELECT coalesce(sum(coalesce(json_extract(body,'$.calls'),1)),0) as count FROM runs WHERE team=? AND at>=?",
+      )
       .get(teamId, dayStart())!.count as number
   }
   saveRun(teamId: string, run: Run) {

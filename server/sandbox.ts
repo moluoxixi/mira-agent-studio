@@ -1,3 +1,5 @@
+import { connectHarness, type HarnessGenerate } from './harness.ts'
+import { standardEnvironment, type Harness, type Environment } from '../shared/execution.ts'
 import { Leases } from './leases.ts'
 import type { Store } from './store.ts'
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -26,7 +28,7 @@ export type SandboxOptions = {
 }
 export type Reservation = { size: number; busy: number; release: () => void }
 export type ExecutionLease = {
-  generate: Generate
+  generate: HarnessGenerate
   close: () => Promise<boolean>
 }
 
@@ -138,70 +140,6 @@ async function allocate(opts: SandboxOptions, nonce: string) {
   }
 }
 
-// A tiny, bounded protocol. Only three frames may arrive, in order. The guest can
-// request the authorized turn once and cannot choose a URL, credential or capability.
-function channel(proc: ChildProcessWithoutNullStreams, signal: AbortSignal) {
-  const killed = new AbortController()
-  const stopped = AbortSignal.any([signal, killed.signal])
-  let remain = '',
-    frames = 0
-  type Frame = Record<string, unknown>
-  let waiting: ((msg: Frame) => void) | undefined
-  const broken = () => killed.abort(new AppError('独立执行器已中断，请检查沙箱与镜像版本', 503))
-  proc.on('error', broken)
-  proc.stdin.on('error', broken)
-  proc.stderr.resume()
-  proc.stdout.setEncoding('utf8')
-  proc.stdout.on('data', (s: string) => {
-    if (stopped.aborted) return
-    remain += s
-    if (remain.length > 1048576) return broken()
-    let nl
-    while ((nl = remain.indexOf('\n')) >= 0) {
-      const line = remain.slice(0, nl)
-      remain = remain.slice(nl + 1)
-      try {
-        const msg = JSON.parse(line)
-        if (!waiting || !msg || ++frames > 3 || msg.type === 'error') return broken()
-        waiting(msg)
-      } catch {
-        broken()
-        return
-      }
-    }
-  })
-  proc.on('close', () => {
-    if (frames !== 3) broken()
-  })
-  const write = (s: string) => {
-    stopped.throwIfAborted()
-    check(
-      proc.stdin.writable && proc.stdin.writableLength < 1048576 && Buffer.byteLength(s) < 1048576,
-      '隔离运行输入过长或通道不可用',
-    )
-    proc.stdin.write(s + '\n')
-  }
-  function receive(type: string, timeout: number, send?: string) {
-    const stop = AbortSignal.any([stopped, AbortSignal.timeout(timeout)])
-    stop.throwIfAborted()
-    return new Promise<Frame>((resolve, reject) => {
-      const abort = () => {
-        waiting = undefined
-        reject(stopped.aborted ? stopped.reason : new AppError('等待隔离执行器超时', 504))
-      }
-      stop.addEventListener('abort', abort, { once: true })
-      waiting = (msg) => {
-        waiting = undefined
-        stop.removeEventListener('abort', abort)
-        if (msg.type !== type) reject(new AppError(failure, 503))
-        else resolve(msg)
-      }
-      if (send !== undefined) write(send)
-    })
-  }
-  return { receive, write, stopped }
-}
-
 export class Sandboxes {
   private options: SandboxOptions
   private leases: Leases
@@ -293,15 +231,31 @@ export class Sandboxes {
     gateway: Generate,
     reservation?: Reservation,
     persist?: () => Promise<void>,
+    profile: Environment = standardEnvironment,
   ): Promise<ExecutionLease> {
     signal.throwIfAborted()
-    const opts = this.options
+    const opts = profile.sandbox === 'default' ? this.options : { ...this.options, mode: profile.sandbox }
+    check(
+      profile.enabled &&
+        ['dsh', 'codex'].includes(profile.engine) &&
+        (!profile.image || profile.image === opts.image),
+      '运行环境已停用或镜像已变更，请重新检查',
+      409,
+    )
+    check(opts.mode === 'docker' || opts.controller, '此部署未安装 OpenSandbox 控制器', 409)
     const slots = reservation || this.reserve(1)
     check(this.grants.has(slots) && slots.busy < slots.size, failure, 503)
     slots.busy++
     this.active++
     const started = Date.now()
-    const audit: IsolationRecord = { provider: opts.mode, state: 'creating' }
+    const audit: IsolationRecord = {
+      provider: opts.mode,
+      engine: profile.engine,
+      environment: profile.name,
+      revision: profile.revision,
+      image: opts.image,
+      state: 'creating',
+    }
     run.isolation = audit
     let proc: ChildProcessWithoutNullStreams | undefined
     let lease: Awaited<ReturnType<typeof allocate>> | undefined
@@ -358,12 +312,11 @@ export class Sandboxes {
       check(c.Config.Labels?.['mira-lease'] === nonce, failure, 503)
       id = c.Id
       audit.worker = digest(id).slice(0, 16)
-      proc = spawn('docker', ['exec', '-i', '--user', '65532:65532', id, ...binary], {
+      proc = spawn('docker', ['exec', '-i', '--user', '65532:65532', id, ...binary, profile.engine], {
         env: dockerEnv(opts.host, opts.config),
         stdio: 'pipe',
       })
-      const pipe = channel(proc, signal)
-      const ready = await pipe.receive('ready', 20000)
+      const { ready, generate } = await connectHarness(proc, signal, gateway, audit, profile, () => !!closing)
       check(
         ready.uid === 65532 &&
           ready.network === 'none' &&
@@ -376,30 +329,6 @@ export class Sandboxes {
       audit.policyChecked = true
       audit.state = 'active'
       this.problem = ''
-      let used = false
-      const generate: Generate = async (g) => {
-        check(!used && !closing, failure, 503)
-        used = true
-        const payload = JSON.stringify({ system: g.system, text: g.text, history: g.history })
-        const grant = await pipe.receive('generate', 15000, payload)
-        check(grant.digest === digest(payload), failure, 503)
-        const output = await gateway({ ...g, signal: AbortSignal.any([pipe.stopped, g.signal]) })
-        // The UI already receives each authorized provider delta directly. Send
-        // the exact final text through DSH and verify its terminal event as well.
-        pipe.write(JSON.stringify({ type: 'delta', text: output.text }))
-        const done = await pipe.receive(
-          'done',
-          12000,
-          JSON.stringify({ type: 'finish', tokens: output.tokens }),
-        )
-        check(
-          typeof done.text === 'string' && done.text.trim() === output.text.trim(),
-          '执行结果校验失败，已停止本次运行',
-          502,
-        )
-        audit.harnessCompleted = true
-        return output
-      }
       return { generate, close }
     } catch (e) {
       await close()
@@ -409,7 +338,7 @@ export class Sandboxes {
     }
   }
   private probing = false
-  async probe() {
+  async probe(engine: Harness = 'dsh', sandbox: Environment['sandbox'] = 'default') {
     check(!this.probing, '自检正在进行，请稍后再试', 429)
     this.probing = true
     try {
@@ -417,7 +346,14 @@ export class Sandboxes {
       await this.health()
       const signal = AbortSignal.timeout(45000)
       const challenge = uid()
-      const lease = await this.start(run, signal, async () => ({ text: challenge, tokens: 1 }))
+      const lease = await this.start(
+        run,
+        signal,
+        async () => ({ text: challenge, tokens: 1 }),
+        undefined,
+        undefined,
+        { ...standardEnvironment, engine, sandbox },
+      )
       try {
         const answer = await lease.generate({
           model: { provider: 'local', name: 'selfcheck', id: 'probe', ready: true, context: 1024 },

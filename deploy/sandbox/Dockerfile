@@ -7,7 +7,8 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/dev/shm/mira TMPDIR=/dev/
 # Preinstall the trusted runtime at build time so the whole rootfs can be read-only.
 COPY --from=lifecycle /execd /bootstrap.sh /opt/opensandbox/
 COPY --from=lifecycle /opt/opensandbox/ /opt/opensandbox/
-LABEL io.mira.worker="dsh-0.2.3a3-execd-1.1.0"
-COPY cordis.patch.yml worker.py ./
+LABEL io.mira.worker="mira-0.4.0-execd-1.1.0"
+COPY --chmod=0555 codex /usr/local/bin/codex
+COPY cordis.patch.yml worker.py engines.py ./
 USER 65532:65532
 CMD ["python", "-IBu", "/opt/mira/worker.py"]

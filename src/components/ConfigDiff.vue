@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { environmentsOf, modeNames } from '../../shared/execution'
 import { computed } from 'vue'
 import { configDiff, type AgentConfig } from '../../shared/types'
 import { team, modelName } from '../studio'
@@ -12,6 +13,10 @@ function lines(c?: AgentConfig) {
   if (!c) return {}
   return {
     名称: c.name,
+    执行模式: modeNames[c.execution || 'answer'],
+    运行环境:
+      environmentsOf(team.value).find((e) => e.id === (c.environment || 'standard'))?.name || '不可用',
+    运行前审批: c.approve ? '需要独立审批' : '遵循团队规则',
     描述: c.description,
     角色提示词: c.prompt,
     模型: modelName(c.model),
@@ -37,7 +42,8 @@ function lines(c?: AgentConfig) {
           ' · ' +
           (l.v < 100000 ? 'v' + l.v : '外部版本') +
           ' · ' +
-          l.brief,
+          l.brief +
+          (l.review ? ' · 需人工确认' : ''),
       )
       .join('\n'),
     示例问题: c.starter,

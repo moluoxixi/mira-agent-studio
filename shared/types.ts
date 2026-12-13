@@ -67,6 +67,12 @@ export type Source = {
   description: string
 }
 export type Service = {
+  policy?: import('./knowledge.ts').LibraryPolicy
+  // Projection for the current viewer. This is never accepted from API input.
+  knowledgeAccess?: import('./knowledge.ts').LibraryLevel
+  knowledgeRevision?: number
+  remoteIndex?: boolean
+  index?: import('./knowledge.ts').IndexBinding
   id: string
   source: string
   name: string
@@ -84,6 +90,9 @@ export type Service = {
 }
 export type Binding = { id: string; caps: string[] }
 export type AgentConfig = {
+  execution?: import('./execution.ts').ExecutionMode
+  environment?: string
+  approve?: boolean
   name: string
   icon: number
   description: string
@@ -125,6 +134,12 @@ export type Agent = {
 }
 export type SandboxMode = 'opensandbox' | 'docker' | 'text'
 export type IsolationRecord = {
+  engine?: import('./execution.ts').Harness
+  engineVersion?: string
+  environment?: string
+  revision?: number
+  rounds?: number
+  image?: string
   provider: Exclude<SandboxMode, 'text'>
   state: 'creating' | 'active' | 'released' | 'cleanup-pending' | 'failed'
   worker?: string
@@ -164,7 +179,8 @@ export type Run = {
   mcp: string[]
   ms: number
   tokens: number
-  status: 'running' | 'done' | 'error' | 'cancelled'
+  status: 'running' | 'done' | 'error' | 'cancelled' | 'waiting'
+  calls?: number
   error?: string
   hash?: string
   rating?: 'good' | 'bad'
@@ -176,6 +192,7 @@ export type Run = {
 }
 export type Audit = { at: number; by: string; action: string; target: string; detail: string }
 export type Space = {
+  environments?: import('./execution.ts').Environment[]
   id: string
   name: string
   agents: Agent[]
@@ -258,12 +275,26 @@ export const emptyConfig = (model: string): AgentConfig => ({
   services: [],
   starter: '',
 })
-export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+// The editor appends optional properties as they are selected. A round trip
+// through validation can reorder object keys without changing a draft.
+const comparable = (value: unknown) =>
+  JSON.stringify(value, (_, v) => {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+    return Object.fromEntries(
+      Object.keys(v)
+        .sort()
+        .map((k) => [k, v[k]]),
+    )
+  })
+export const same = (a: unknown, b: unknown) => comparable(a) === comparable(b)
 export const last = <T>(arr: T[]) => arr[arr.length - 1]
 export const skillVersion = (s: Skill, v: number) => s.versions.find((x) => x.v === v)
 export const formatVersion = (v: number) => 'v' + v + '.0'
 export function configDiff(a?: AgentConfig, b?: AgentConfig) {
   const labels = {
+    execution: '执行模式',
+    environment: '运行环境',
+    approve: '运行前审批',
     name: '名称',
     icon: '头像',
     description: '描述',

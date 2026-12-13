@@ -17,6 +17,7 @@ import { type Badge, type EmployeeView, type CaseDetail, caseLabels, finalCase }
 import { jobLabel } from '../../../shared/web'
 import { canAssign, pending, save, stopped } from './api'
 import Modal from '../Modal.vue'
+import JobSteps from '../JobSteps.vue'
 import Answer from '../Answer.vue'
 import AssignForm from './AssignForm.vue'
 import MemoryForm from './MemoryForm.vue'
@@ -199,6 +200,7 @@ async function submit() {
         >
           事项编号 · {{ entry.id }} · 复制
         </button>
+        <p v-if="entry.event" class="hint">业务事件 · {{ entry.event.source }} · {{ entry.event.id }}</p>
         <p class="task-content">{{ entry.instruction }}</p>
       </div>
       <p v-if="entry.child" class="info">
@@ -238,6 +240,22 @@ async function submit() {
             </button>
           </div>
           <p v-if="j.error" class="danger-text">{{ j.error }}</p>
+          <JobSteps
+            :job="j"
+            :controls="entry.status === 'working' && entry.job === j.id"
+            @changed="complete"
+          />
+          <div v-if="j.suggestion" class="info">
+            <strong>经验建议 · 尚未保存</strong>
+            <p class="task-content">{{ j.suggestion }}</p>
+            <Btn
+              v-if="output?.id === j.id"
+              class="text-btn"
+              :why="busy || stopped(employee)"
+              @click="remembering = true"
+              >核对并记录</Btn
+            >
+          </div>
           <Answer v-if="j.answer" :text="j.answer" />
           <details v-for="(d, index) in j.evidence" :key="index">
             <summary>{{ d.name }}</summary>
@@ -246,7 +264,10 @@ async function submit() {
           <div v-if="j.isolation" class="hint">
             {{ j.isolation.provider === 'opensandbox' ? 'OpenSandbox' : 'Docker' }}
             <template v-if="j.isolation.policyChecked"> · 隔离检查通过</template>
-            <template v-if="j.isolation.harnessCompleted"> · DSH 已完成</template>
+            <template v-if="j.isolation.harnessCompleted">
+              · {{ j.isolation.engine === 'codex' ? 'Codex' : 'DSH' }} 已完成 ·
+              {{ j.isolation.rounds || 1 }} 轮</template
+            >
             · {{ isolationState[j.isolation.state] }}
           </div>
           <div class="row wrap" v-if="j.runId">
@@ -399,7 +420,12 @@ async function submit() {
   <MemoryForm
     v-if="remembering && entry"
     :employee="employee"
-    :draft="{ lane: entry.lane, text: output?.answer?.slice(0, 500) || '' }"
+    :draft="{
+      lane: entry.lane,
+      fromCase: entry.id,
+      fromJob: output?.answer ? output.id : undefined,
+      text: output?.suggestion || output?.answer?.slice(0, 500) || '',
+    }"
     @done="complete"
     @close="remembering = false"
   />

@@ -47,6 +47,7 @@ import {
 } from '../studio'
 import Avatar from '../components/Avatar.vue'
 import Modal from '../components/Modal.vue'
+import { environmentsOf, modeNames, harnessNames } from '../../shared/execution'
 import { online } from '../web'
 import type { AgentDirectory } from '../../shared/web'
 import Chat from '../components/Chat.vue'
@@ -61,6 +62,25 @@ const section = ref('settings'),
   choice = ref(''),
   saving = ref(false)
 const models = computed(() => state.value.providers.filter((p) => team.value.models.includes(p.id)))
+const mode = computed({
+  get: () => config.execution || 'answer',
+  set: (v) => {
+    config.execution = v
+  },
+})
+const environments = computed(() => environmentsOf(team.value))
+const envId = computed({
+  get: () => config.environment || 'standard',
+  set: (v) => {
+    config.environment = v
+  },
+})
+const profile = computed(() => environments.value.find((e) => e.id === envId.value))
+const modeHelp = {
+  answer: '先读取已绑定的资料和协作结果，再回答问题。适合日常咨询。',
+  auto: '根据问题按需选择授权的资料、技能和协作者。需要时可等待补充或发起审批。',
+  flow: '按所列顺序完成全部协作复核和资料读取，再办理其余步骤。可要求另一人确认协作意见，驳回后停止。',
+}
 const skills = computed(() =>
   config.skills.map((link) => ({ link, s: team.value.skills.find((s) => s.id === link.id) })),
 )
@@ -68,7 +88,15 @@ const services = computed(() =>
   config.services.map((link) => ({ link, s: team.value.services.find((s) => s.id === link.id) })),
 )
 const audienceIssue = computed(() =>
-  skills.value.some(({ s }) => s?.scope === 'personal') ? '发布前请将个人 Skill 共享至团队或移除' : null,
+  !profile.value?.enabled
+    ? '请先选择已启用的运行环境'
+    : mode.value !== 'answer' &&
+        !profile.value.allowExternal &&
+        models.value.find((m) => m.id === config.model)?.provider !== 'local'
+      ? '请改用本机模型，或选择允许外部连接的环境'
+      : skills.value.some(({ s }) => s?.scope === 'personal')
+        ? '发布前请将个人 Skill 共享至团队或移除'
+        : null,
 )
 const disabled = computed(() =>
   !config.name.trim() ? '请填写 Agent 名称后保存' : saving.value ? '正在保存，请稍候' : '',
@@ -76,7 +104,8 @@ const disabled = computed(() =>
 const rev = ref(active.value?.rev)
 const conflict = ref<{ latest?: Agent }>()
 function replaceConfig(draft: AgentConfig) {
-  if (!draft.links) delete config.links
+  for (const key of ['links', 'execution', 'environment', 'approve'] as const)
+    if (!(key in draft)) delete config[key]
   Object.assign(config, clone(draft))
   original.value = clone(draft)
 }
@@ -312,6 +341,40 @@ function selectIcon(i: number) {
               </select>
             </div></label
           >
+          <div class="execution">
+            <div class="row wrap"><strong>执行模式</strong><small>决定如何使用下方的能力</small></div>
+            <div class="options" role="group" aria-label="执行模式">
+              <button
+                type="button"
+                v-for="(label, id) in modeNames"
+                :key="id"
+                :aria-pressed="mode === id"
+                @click="mode = id"
+              >
+                {{ label }}
+              </button>
+            </div>
+            <p>{{ modeHelp[mode] }}</p>
+            <label class="field"
+              ><span>运行环境</span>
+              <select v-model="envId">
+                <option v-for="env in environments" :value="env.id" :key="env.id">
+                  {{ env.name }} · {{ harnessNames[env.engine] }}{{ env.id === 'standard' ? '（默认）' : ''
+                  }}{{ env.enabled ? '' : '（已停用）' }}
+                </option>
+              </select>
+            </label>
+            <p v-if="!profile?.enabled" class="danger-text">请联系管理员启用环境，或选择其他可用环境。</p>
+            <p v-else-if="mode !== 'answer'">
+              最多 {{ profile.steps }} 轮 ·
+              {{ profile.allowTools ? '可申请 MCP 操作' : '不自动调用 MCP 操作' }} ·
+              {{ profile.allowExternal ? '允许登记的外部连接' : '仅使用本地能力' }}
+            </p>
+            <label class="row" v-if="!team.approveTasks"
+              ><input type="checkbox" v-model="config.approve" />正式运行前需要另一人审批</label
+            >
+            <p v-else>团队已要求所有正式运行先审批。</p>
+          </div>
         </section>
         <section class="stack">
           <label class="field"
@@ -418,9 +481,14 @@ function selectIcon(i: number) {
             <label class="field"
               ><span>分工说明</span><textarea v-model="l.brief" maxlength="320" rows="2" />
             </label>
+            <label v-if="mode === 'flow'" class="row">
+              <input type="checkbox" v-model="l.review" />正式办理时，须另一人确认这份协作意见后继续
+            </label>
           </div>
           <p v-if="config.links?.length" class="hint">
-            只转交本轮问题及分工说明。按提问人权限逐项运行，各自计算用量。更换协作版本需重新试跑并发布。
+            {{
+              mode === 'auto' ? '按需转交必要输入与分工。' : '按顺序转交本轮问题和分工说明。'
+            }}协作者的知识库须同时绑定到当前 Agent。其自主申请的 MCP 操作也只能来自双方已绑定的交集。
           </p>
         </section>
       </div>
@@ -471,7 +539,11 @@ function selectIcon(i: number) {
     :exit="() => (choice = '')"
   >
     <div v-if="choice === 'peers'" class="stack small">
-      <p class="info">选择至多两个已发布的助手。协作会发送本轮原始问题，请确认接收方可以处理这些内容。</p>
+      <p class="info">
+        选择至多两个已发布的助手。{{
+          mode === 'auto' ? '按需发送子任务内容' : '会发送本轮原始问题'
+        }}，请确认接收方可以处理这些内容。
+      </p>
       <label class="pick-item" v-for="p of peers" :class="{ on: config.links?.some((l) => l.id === p.id) }">
         <input type="checkbox" :checked="config.links?.some((l) => l.id === p.id)" @change="togglePeer(p)" />
         <Avatar :icon="p.icon" :size="32" />
@@ -551,7 +623,11 @@ function selectIcon(i: number) {
       <button class="text-btn add-inline" @click="addSkill"><Plus />创建并添加 Skill</button>
     </div>
     <div v-if="choice === 'mcp'" class="stack">
-      <p class="muted">选中的资料将在每次提问时读取。可执行操作需要使用者逐次确认。</p>
+      <p class="muted">
+        {{ mode === 'auto' ? '助手会按需检索选中的资料。' : '每次提问都会读取选中的资料。' }}
+        {{ mode === 'answer' ? '操作由使用者逐次选择。' : '仅在运行环境许可时才能申请操作。' }}
+        外部 MCP 操作须由另一位有权限的成员核对参数并批准。
+      </p>
       <p v-if="!team.services.some((s) => s.enabled && s.allowed.length)" class="info">
         还没有可用的 MCP 能力。请管理员在「MCP 服务」中接入并授权，或暂时留空。
       </p>
@@ -589,6 +665,38 @@ function selectIcon(i: number) {
   </Modal>
 </template>
 <style scoped>
+.execution {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.execution p {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.7;
+}
+.options {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f4f5f9;
+}
+.options button {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  font-size: 13px;
+  border-radius: 7px;
+  color: var(--soft);
+}
+.options button[aria-pressed='true'] {
+  background: white;
+  color: var(--purple);
+  font-weight: 600;
+  box-shadow: 0 1px 4px #1c215219;
+}
+
 .starter-option {
   border: 1px solid var(--line);
   padding: 14px 16px;

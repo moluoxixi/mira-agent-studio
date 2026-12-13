@@ -81,6 +81,9 @@ const nav = computed(() => [
       { key: 'chat', label: '对话工作台', icon: MessagesSquare },
       { key: 'tasks', label: '任务中心', icon: ListChecks },
       { key: 'catalog', label: '资源广场', icon: Compass },
+      ...(!edit.value && team.value.services.some((s) => s.knowledgeAccess && s.knowledgeAccess !== 'none')
+        ? [{ key: 'knowledge', label: '知识库', icon: BookOpenText }]
+        : []),
     ],
   },
   ...(edit.value
@@ -239,7 +242,7 @@ function returnHome() {
           <Workroom v-else-if="page === 'chat'" />
           <Tasks v-else-if="page === 'tasks'" />
           <Directory v-else-if="page === 'directory'" />
-          <Knowledge v-else-if="edit && page === 'knowledge'" />
+          <Knowledge v-else-if="page === 'knowledge'" />
           <Prompts v-else-if="edit && page === 'prompts'" />
           <Reviews v-else-if="edit && page === 'reviews'" />
           <Catalog v-else-if="page === 'catalog'" />

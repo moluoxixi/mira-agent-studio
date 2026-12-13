@@ -99,6 +99,19 @@ test(
     await admin.act({ op: 'model.update', models: [provider], defaultModel: provider })
     const service = await admin.grant(stock, true)
     const source = await admin.grant(handbook)
+    const library = (await admin.state()).team.services.find((s) => s.id === source.id)!
+    await admin.act({
+      op: 'kb.policy',
+      id: library.id,
+      at: library.at,
+      scope: 'selected',
+      revision: 0,
+      grants: [
+        { id: lead.user, level: 'read' },
+        { id: editor.user, level: 'search' },
+        { id: clerk.user, level: 'search' },
+      ],
+    })
     const question = '门店牛奶库存低于多少瓶时需要补货？'
     await until(
       '可用的门店制度',
@@ -176,7 +189,11 @@ test(
     assert.equal((await admin.state()).badge?.tasks, 1)
     assert.equal((await admin.call('jobs', { op: 'list', session: job.session })).items.length, 0)
     await member.call('jobs', { op: 'approve', id: job.id }, 403)
-    await admin.call('jobs', { op: 'approve', id: job.id })
+    await admin.call('jobs', {
+      op: 'approve',
+      id: job.id,
+      proof: (await admin.call('jobs', { op: 'inspect', id: job.id })).proof,
+    })
     const result = await member.job(job)
     assert.equal(result.status, 'done', result.error)
     assert.match(result.answer, /47/)

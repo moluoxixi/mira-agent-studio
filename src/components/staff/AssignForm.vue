@@ -10,7 +10,7 @@ import {
   type Lane,
 } from '../../../shared/staff'
 import type { ResourceFile } from '../../../shared/web'
-import { team, attempt, toast } from '../../studio'
+import { team, attempt, toast, api, admin, intoClipboard } from '../../studio'
 import { dateInput, extractFile, acceptFiles } from '../../web'
 import { pending, save, canAssign } from './api'
 import Modal from '../Modal.vue'
@@ -39,6 +39,16 @@ const title = ref(c?.title || p?.title || ''),
 const later = ref(false),
   approval = ref(false),
   reason = ref('')
+const eventSource = ref(p?.source || '')
+const credential = ref<{ path: string; token: string; id: string }>()
+const baseUrl = location.origin
+const triggers = computed(() =>
+  Object.entries(repeatLabels).filter(([key]) => key !== 'event' || admin.value),
+)
+function finish() {
+  if (credential.value) emit('done', credential.value.id)
+  else emit('close')
+}
 const repeat = ref(p?.repeat || 'weekdays'),
   time = ref(p?.time || '09:00'),
   day = ref(p?.day ?? 1),
@@ -86,8 +96,15 @@ const why = computed(() => {
   if (!agent.value) return '当前范围没有可用的 Agent，请更换委托方式或联系管理员'
   if (!title.value.trim()) return '请填写事项标题'
   if (!text.value.trim()) return '请填写本次要办理的工作'
+  if (props.recurring && repeat.value === 'event') {
+    if (!eventSource.value.trim()) return '请填写业务系统名称'
+    if (text.value.trim().length > 4600) return '请把工作内容缩短至 4600 字以内'
+  }
   if (props.recurring)
-    return !time.value || !Number.isInteger(hours.value) || hours.value < 1 || hours.value > 744
+    return (repeat.value !== 'event' && !time.value) ||
+      !Number.isInteger(hours.value) ||
+      hours.value < 1 ||
+      hours.value > 744
       ? '请填写计划时间和 1 到 744 小时的期限'
       : ''
   if (!c && (!deadline.value || Date.parse(deadline.value) <= Date.now())) return '请将截止时间设在将来'
@@ -110,6 +127,24 @@ async function submit() {
     agent: agent.value,
     lane: lane.value,
     useMemory: useMemory.value,
+  }
+  if (props.recurring && repeat.value === 'event') {
+    if (p?.repeat === 'event' && !confirm('保存后旧凭据会失效，需将新凭据交给该业务系统。继续吗？')) return
+    const teamId = team.value.id
+    const response = await attempt(() =>
+      api<{ id: string; token: string; path: string }>('staff', {
+        op: 'plan',
+        team: teamId,
+        ...base,
+        id: p?.id,
+        rev: p?.rev,
+        repeat: 'event',
+        source: eventSource.value,
+        hours: hours.value,
+      }),
+    )
+    if (team.value.id === teamId) credential.value = response
+    return
   }
   const id = await save(
     props.recurring
@@ -144,7 +179,31 @@ async function submit() {
 }
 </script>
 <template>
+  <Modal v-if="credential" title="业务事件已启用" :width="540" :exit="finish">
+    <div class="stack">
+      <p class="info warn">只在本次显示接入凭据。请交给获准的业务系统保管，关闭后需要编辑规则重新生成。</p>
+      <label class="field"
+        ><span>接收地址 · POST</span><input readonly :value="baseUrl + credential.path"
+      /></label>
+      <div class="row wrap">
+        <button class="secondary sm" @click="intoClipboard(baseUrl + credential.path)">复制地址</button>
+        <button class="secondary sm" @click="intoClipboard('Bearer ' + credential.token)">
+          复制 Authorization 请求头值
+        </button>
+      </div>
+      <div>
+        <strong>请求正文 · application/json</strong>
+        <pre class="preview-text">{"eventId":"evt-001","reference":"PO-001"}</pre>
+        <p class="hint">
+          同一规则下每个事件编号只派单一次。只允许传入事件编号和业务单号，各最多 96 个字符。线上接入使用
+          HTTPS。
+        </p>
+      </div>
+    </div>
+    <template #footer><button class="primary" @click="finish">完成</button></template>
+  </Modal>
   <Modal
+    v-else
     :title="recurring ? (p ? '编辑工作计划' : '新建工作计划') : c ? '继续办理' : '交办任务'"
     :exit="() => emit('close')"
     :width="600"
@@ -211,9 +270,9 @@ async function submit() {
       <template v-if="recurring">
         <div class="row wrap">
           <label class="field grow"
-            ><span>执行频率</span
+            ><span>触发方式</span
             ><select v-model="repeat">
-              <option v-for="(label, k) in repeatLabels" :key="k" :value="k">{{ label }}</option>
+              <option v-for="[k, label] of triggers" :key="k" :value="k">{{ label }}</option>
             </select></label
           >
           <label v-if="repeat === 'weekly'" class="field grow"
@@ -222,16 +281,20 @@ async function submit() {
               <option v-for="(d, i) in '日一二三四五六'.split('')" :key="i" :value="i">周{{ d }}</option>
             </select></label
           >
-          <label class="field grow"><span>北京时间</span><input type="time" v-model="time" /></label>
+          <label v-if="repeat === 'event'" class="field grow"
+            ><span>业务系统名称</span
+            ><input v-model="eventSource" placeholder="例如，采购收货系统" maxlength="60"
+          /></label>
+          <label v-else class="field grow"><span>北京时间</span><input type="time" v-model="time" /></label>
         </div>
         <label class="field"
           ><span>每次生成事项后多少小时内办完</span
           ><input type="number" min="1" max="744" v-model.number="hours"
         /></label>
-        <p class="hint">
-          周期任务只读取已授权的参考资料，不会自动执行 MCP
-          工具。错过多次触发时仅补一次。团队审批规则仍然有效。
+        <p v-if="repeat === 'event'" class="hint">
+          保存后生成专用地址和凭据。收到事件时，系统按本规则加入业务单号，使用岗位权限办理。
         </p>
+        <p v-else class="hint">错过多次触发时仅补一次。岗位权限和团队审批规则仍然有效。</p>
       </template>
       <template v-else>
         <div class="row wrap">

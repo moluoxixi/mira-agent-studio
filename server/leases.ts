@@ -5,6 +5,9 @@ import { check, digest } from './core.ts'
 
 type Command = (args: string[]) => Promise<string>
 const marker = (nonce: string) => digest(nonce).slice(0, 24)
+// A restart can straddle a worker upgrade. Keep both shipped image labels, and
+// still require the exact image and random lease recorded by this instance.
+const workerLabels = new Set(['dsh-0.2.3a3-execd-1.1.0', 'mira-0.4.0-execd-1.1.0'])
 
 // Per-instance receipts are outside backups. A restored database on another
 // machine can inspect pending audit rows but cannot remove the original workers.
@@ -45,7 +48,7 @@ export class Leases {
         entry.Id === id &&
           entry.Image === image &&
           entry.Config.Labels?.['mira-lease'] === nonce &&
-          entry.Config.Labels?.['io.mira.worker']?.startsWith('dsh-'),
+          workerLabels.has(entry.Config.Labels?.['io.mira.worker']),
       )
       await this.docker(['rm', '-f', id]).catch(() => {})
       check(!(await this.docker(args)))

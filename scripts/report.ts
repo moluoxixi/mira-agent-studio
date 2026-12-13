@@ -1,3 +1,10 @@
+const purchaseChecks = {
+  'purchase-dsh-2': { engine: 'dsh', provider: 'opensandbox', label: 'DSH' },
+  'purchase-codex-3': { engine: 'codex', provider: 'opensandbox', label: 'Codex' },
+  'purchase-dsh-4': { engine: 'dsh', provider: 'opensandbox', label: '切回 DSH' },
+  'purchase-dsh-5': { engine: 'dsh', provider: 'docker', label: 'DSH' },
+  'purchase-codex-6': { engine: 'codex', provider: 'docker', label: 'Codex' },
+} as const
 type Workspace = { workspace: string; release: string; tokens: number }
 type WorkerLimit = {
   user: string
@@ -8,6 +15,16 @@ type WorkerLimit = {
   cpus: number
 }
 export type Evidence =
+  | {
+      test: keyof typeof purchaseChecks
+      engine: 'codex' | 'dsh'
+      model: string
+      turns: number
+      receipts: number
+      workers: (Workspace & { provider: string; engine: string; rounds: number })[]
+      active: number
+      answer: string
+    }
   | {
       test: 'employee'
       matched: string
@@ -129,14 +146,45 @@ export function validateReport(report: Report) {
     stages.some((s) => s.cases.some((c) => c.includes('数字员工在独立工作区')))
   )
     required.push('employee')
+  if (
+    (scope === 'all' || scope === 'isolated') &&
+    stages.some((s) => s.cases.some((c) => c.includes('采购核对使用真实本机模型')))
+  )
+    required.push(...Object.keys(purchaseChecks))
   const records = stages.flatMap((s) => s.evidence)
   const workspaces = (rows: Workspace[], count: number) =>
     rows.length === count &&
     new Set(rows.map((r) => r.workspace)).size === count &&
     rows.every((r) => r.workspace && r.release === 'released' && r.tokens > 0)
+  const purchaseWorkspaces = new Set<string>()
   for (const row of records) {
     let ok = false
     switch (row.test) {
+      case 'purchase-dsh-2':
+      case 'purchase-codex-3':
+      case 'purchase-dsh-4':
+      case 'purchase-dsh-5':
+      case 'purchase-codex-6': {
+        const expected = purchaseChecks[row.test]
+        ok =
+          row.engine === expected.engine &&
+          row.turns === 3 &&
+          row.model === 'local' &&
+          row.receipts === 1 &&
+          Array.isArray(row.workers) &&
+          workspaces(row.workers, 2) &&
+          row.workers.every(
+            (w, i) =>
+              w.provider === expected.provider &&
+              w.engine === row.engine &&
+              w.rounds === 2 - i &&
+              !purchaseWorkspaces.has(w.workspace),
+          ) &&
+          row.active === 0 &&
+          ['3194', '牛奶', '乳品'].every((value) => row.answer.includes(value))
+        if (ok) for (const w of row.workers) purchaseWorkspaces.add(w.workspace)
+        break
+      }
       case 'combined':
         ok =
           row.submitterVerified === true &&
@@ -195,6 +243,24 @@ export function validateReport(report: Report) {
 
 function proof(row: Evidence) {
   switch (row.test) {
+    case 'purchase-dsh-2':
+    case 'purchase-codex-3':
+    case 'purchase-dsh-4':
+    case 'purchase-dsh-5':
+    case 'purchase-codex-6':
+      return (
+        '<article><h3>采购核对 · ' +
+        purchaseChecks[row.test].label +
+        ' · ' +
+        (purchaseChecks[row.test].provider === 'docker' ? 'Docker 直连' : 'OpenSandbox') +
+        '</h3><p>用 Qwen3.5-2B 实际推理三轮。检索、提交操作审批、重建任务处理器和续办均通过。审批前后的两个工作区都已回收，收到一份 MCP 回执。</p><p>' +
+        esc(row.answer) +
+        '</p><p class="codes">' +
+        row.workers
+          .map((w) => '<code>' + esc(w.workspace) + '</code> ' + esc(w.rounds) + ' 轮 · 已回收')
+          .join('　') +
+        '</p></article>'
+      )
     case 'employee':
       return `<article><h3>数字员工与协作 Agent</h3><p>主 Agent 从岗位记忆中核对出测试批次 <b>${esc(row.matched)}</b>。主 Agent 和协作 Agent 使用独立工作区，均通过策略检查、完成 DSH 并已回收。事项通过人工核验流程结案。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> 已回收`).join('　')}</p></article>`
     case 'two-teams':

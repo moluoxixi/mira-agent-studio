@@ -1,3 +1,5 @@
+import { isLibrary, libraryGrant } from '../shared/knowledge.ts'
+import { projectedLibrary } from './library-access.ts'
 import { permitted } from './access.ts'
 import {
   canPublish,
@@ -356,6 +358,7 @@ export function change({ team, me, providers, discovered, runs, origin }: Change
     const old = team.services.find((s) => s.source === found.source)
     if (old) {
       check(op === 'service.sync' && old.id === id, '此服务已接入')
+      check(!isLibrary(old), '知识库授权请在知识库页面维护')
       old.allowed = old.allowed.filter((id) => found.capabilities.some((cap) => cap.id === id))
       old.capabilities = found.capabilities
       old.offersSkills = found.offersSkills
@@ -365,6 +368,8 @@ export function change({ team, me, providers, discovered, runs, origin }: Change
     }
     check(op === 'service.add')
     check(team.services.length < 64, '每个团队最多接入 64 项服务')
+    if (isLibrary(found))
+      found.policy = { scope: 'selected', grants: [{ id: me.id, level: 'read' }], revision: 0 }
     team.services.unshift(found)
     return audit('登记 MCP 服务', found.name, '等待授权', found.id)
   }
@@ -425,6 +430,11 @@ export function change({ team, me, providers, discovered, runs, origin }: Change
         '请先为该成员负责的数字员工更换主管',
       )
       for (const e of team.employees || []) e.dispatchers = e.dispatchers.filter((u) => u !== id)
+      for (const s of team.services)
+        if (s.policy?.grants.some((g) => g.id === id)) {
+          s.policy.grants = s.policy.grants.filter((g) => g.id !== id)
+          s.policy.revision++
+        }
       team.members = team.members.filter((m) => m.id !== id)
       for (const a of team.agents) {
         if (liveOf(a)?.members.includes(id)) {
@@ -460,6 +470,9 @@ export function change({ team, me, providers, discovered, runs, origin }: Change
 
 export function projectSpace(space: Space, me: Member) {
   const accessible = new Set(space.employees?.filter((e) => employeeVisible(me, e)).map((e) => e.id))
+  space.services = space.services
+    .filter((s) => !isLibrary(s) || me.role === 'owner' || libraryGrant(s, me).level !== 'none')
+    .map((s) => (isLibrary(s) ? projectedLibrary(s, me) : s))
   delete space.employees
   space.members = space.members.map(({ id, name, role, digital }) => ({
     id,
@@ -500,8 +513,13 @@ export function projectSpace(space: Space, me: Member) {
   space.members = [{ id: me.id, name: me.name, role: me.role }]
   space.skills = []
   space.services = space.services
-    .filter((s) => space.agents.some((a) => a.draft.services.some((b) => b.id === s.id)))
+    .filter(
+      (s) =>
+        (isLibrary(s) && s.knowledgeAccess !== 'none') ||
+        space.agents.some((a) => a.draft.services.some((b) => b.id === s.id)),
+    )
     .map((s) => {
+      if (isLibrary(s)) return s
       const granted = s.allowed.filter((id) =>
         space.agents.some((a) => a.draft.services.some((b) => b.id === s.id && b.caps.includes(id))),
       )

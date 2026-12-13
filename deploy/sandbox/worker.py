@@ -1,4 +1,4 @@
-"""One DSH turn, offline. Only the pinned broker outside the container calls a model."""
+"""Offline Mira worker. Each SDK turn requires a fresh authorization from the host."""
 import hashlib
 import json
 import os
@@ -10,11 +10,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from deepseek_harness import DeepSeekHarness
+sys.path.insert(0, "/opt/mira")
+from engines import ENGINES, PREFIX
 
 ROOT = Path("/dev/shm/mira")
 MAX_LINE = 1_048_576
-PREFIX = "Mira Web / one authorized turn\n"
+
 
 
 def require(ok):
@@ -60,8 +61,10 @@ def check_environment():
     return dict(uid=os.geteuid(), pids=pids, memory=mem, cpu=cpu / period, network="none")
 
 
+
 class Bridge(BaseHTTPRequestHandler):
-    """Translate the SDK's loopback-only Messages request to the one approved model call."""
+    """Validate the SDK request, then adapt the authorised model reply to its event format."""
+
     def log_message(self, *args):
         pass
 
@@ -72,72 +75,112 @@ class Bridge(BaseHTTPRequestHandler):
 
     def do_POST(self):
         size = int(self.headers.get("content-length", "0"))
-        require(0 < size < 3 * MAX_LINE and self.path == "/v1/messages")
+        require(0 < size < 12 * MAX_LINE)
         req = json.loads(self.rfile.read(size))
-        require(req.get("stream") is True and not req.get("tools") and self.server.calls == 0)
-        require(len(req["messages"]) == 1 and req["messages"][0]["role"] == "user")
-        first = req["messages"][0]["content"][0]
-        require(first["type"] == "text" and first["text"] == PREFIX + self.server.turn)
-        self.server.calls += 1
+        require(req.get("stream") is True and self.server.awaiting)
+        responses = self.server.protocol == "responses"
+        if responses:
+            require(self.path == "/v1/responses")
+            messages = [m for m in req["input"] if m.get("role") == "user"]
+            block = messages[-1]["content"][-1]
+            require(block["type"] == "input_text")
+        else:
+            require(self.path == "/v1/messages" and not req.get("tools"))
+            require(req["messages"][-1]["role"] == "user")
+            block = req["messages"][-1]["content"][0]
+            require(block["type"] == "text")
+        require(block["text"] == PREFIX + self.server.turn)
+        self.server.awaiting = False
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
-        self.event("message_start", message={
-            "id": "msg_mira", "type": "message", "role": "assistant", "content": [],
-            "model": req["model"], "stop_reason": None, "stop_sequence": None,
-            "usage": {"input_tokens": 0, "output_tokens": 0},
-        })
-        self.event("content_block_start", index=0, content_block={"type": "text", "text": ""})
-        # Only a digest leaves the sandbox. It cannot supply a URL, role, command, or model.
+        key = str(self.server.count)
+        message = {"id": "msg_" + key, "type": "message", "role": "assistant", "content": []}
+        if responses:
+            response = {"id": "resp_" + key, "object": "response", "status": "in_progress", "output": []}
+            self.event("response.created", response=response)
+            self.event("response.output_item.added", output_index=0, item=message)
+        else:
+            self.event("message_start", message={
+                **message, "model": req["model"], "stop_reason": None, "stop_sequence": None,
+                "usage": {"input_tokens": 0, "output_tokens": 0},
+            })
+            self.event("content_block_start", index=0, content_block={"type": "text", "text": ""})
         write("generate", digest=hashlib.sha256(self.server.turn.encode()).hexdigest())
-        total = 0
-        while True:
-            frame = json.loads(read())
-            if frame["type"] == "finish":
-                break
-            require(frame["type"] == "delta" and isinstance(frame["text"], str))
-            total += len(frame["text"])
-            require(total <= 150000)
-            self.event("content_block_delta", index=0, delta={"type": "text_delta", "text": frame["text"]})
-        self.event("content_block_stop", index=0)
-        self.event("message_delta", delta={"stop_reason": "end_turn", "stop_sequence": None},
-                   usage={"output_tokens": frame["tokens"]})
-        self.event("message_stop")
+        result = json.loads(read())
+        require(result["type"] == "result" and isinstance(result["text"], str))
+        text = result["text"]
+        require(0 < len(text) <= 150000)
+        if responses:
+            self.event("response.output_text.delta", item_id=message["id"], output_index=0, content_index=0, delta=text)
+            message.update(status="completed", content=[{"type": "output_text", "text": text, "annotations": []}])
+            self.event("response.output_item.done", item=message, output_index=0)
+            response.update(status="completed", output=[message])
+            self.event("response.completed", response=response)
+        else:
+            self.event("content_block_delta", index=0, delta={"type": "text_delta", "text": text})
+            self.event("content_block_stop", index=0)
+            self.event("message_delta", delta={"stop_reason": "end_turn", "stop_sequence": None},
+                       usage={"output_tokens": result["tokens"]})
+            self.event("message_stop")
         self.server.complete = True
 
 
-class Once(HTTPServer):
-    calls = 0
-    complete = False
+class Broker(HTTPServer):
+    awaiting = False
+    count = 0
 
     def handle_error(self, *_):
         write("error", stage="bridge")
         os._exit(70)
 
 
+def decision(answer):
+    value = answer.strip()
+    if value.startswith(("\x60\x60\x60json", "\x60\x60\x60")):
+        value = value.strip("\x60").removeprefix("json").strip()
+    try:
+        command = json.loads(value)
+    except ValueError:
+        return None
+    if isinstance(command, dict) and command.get("action") == "call":
+        return command
+    return None
+
+
 def execute():
     signal.alarm(145)
     limits = check_environment()
-    with Once(("127.0.0.1", 0), Bridge) as broker:
+    engine = sys.argv[1] if len(sys.argv) == 2 else "dsh"
+    require(engine in ENGINES)
+    adapter = ENGINES[engine]
+    with Broker(("127.0.0.1", 0), Bridge) as broker:
+        broker.protocol = adapter.protocol
+        require(broker.protocol in ("responses", "messages"))
         threading.Thread(target=broker.serve_forever, daemon=True).start()
-        with DeepSeekHarness(
-            profile="sdk-minimal", model="deepseek-v4-flash", max_tokens=4096,
-            dsh_home=str(ROOT / "home"), cwd=str(ROOT),
-            patches=("/opt/mira/cordis.patch.yml",),
-            # The bundled adapter requires a nonempty value. This is a literal placeholder.
-            api_key="offline-no-credential", base_url=f"http://127.0.0.1:{broker.server_port}",
-            initialize_timeout_seconds=15, request_timeout_seconds=125,
-            env={"DSH_SYSTEM_PROMPT": "Mira single authorized text turn. No tools.", "DSH_CONTEXT_WINDOW": "1000000"},
-        ) as harness:
-            write("ready", **limits)
-            broker.turn = read()
-            request = json.loads(broker.turn)
-            require(set(request) == {"system", "text", "history"})
-            # Never interpret a user's slash command as a native harness command.
-            result = harness.run(PREFIX + broker.turn)
-            require(result.finish_reason == "completed" and broker.calls == 1 and broker.complete)
-            require(sum(e.get("type") == "assistant/message" for e in result.events) == 1)
-            write("done", text=result.final_response)
+        client = adapter(f"http://127.0.0.1:{broker.server_port}")
+        try:
+            write("ready", engine=engine, version=client.version, maxRounds=9, **limits)
+            # The harness owns the loop. An action is just a proposal. Only the
+            # server can execute it and send the next bounded, approved context.
+            for n in range(1, 10):
+                frame = json.loads(read())
+                require(frame["type"] == "turn" and frame["n"] == n)
+                broker.count = n
+                broker.turn = frame["payload"]
+                require(set(json.loads(broker.turn)) == {"system", "text", "history"})
+                broker.awaiting = True
+                broker.complete = False
+                answer = client.turn(broker.turn)
+                require(broker.complete and not broker.awaiting)
+                op = decision(answer) if frame["plan"] else None
+                if not op:
+                    write("done", text=answer, n=n)
+                    return
+                write("request", action=op, text=answer, n=n)
+            raise ValueError("step limit")
+        finally:
+            client.close()
 
 
 if __name__ == "__main__":

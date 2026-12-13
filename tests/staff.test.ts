@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -282,7 +283,8 @@ test('岗位操作授权需同时满足版本、明确确认和参数白名单�
   assert.equal(f.get(staff, id).jobStatus, 'approval')
   assert.equal(f.jobs.list(pub, { op: 'list', team: f.team }).approvals[0].requestedBy, f.user)
   assert.throws(() => f.jobs.update(f.user, { op: 'approve', team: f.team, id: j }), denied)
-  f.jobs.update(pub, { op: 'approve', team: f.team, id: j })
+  const { proof } = f.jobs.inspect(pub, { op: 'inspect', team: f.team, id: j })
+  f.jobs.update(pub, { op: 'approve', team: f.team, id: j, proof })
   const c = await f.run(staff, id)
   assert.equal(c.status, 'review')
   assert.match(f.prompts[0], /纯牛奶/)
@@ -723,4 +725,164 @@ test('本地 SQLite 冷启动恢复待办和记忆，服务中断的任务停在
   assert.equal(board.cases.find((c) => c.id === pending)?.jobStatus, 'approval')
   assert.equal(db.runs(team).length, 1)
   assert.equal(calls, 0)
+})
+
+test('岗位与个人委托按文档取交集，撤权后事项输出、经验和上轮结果不可复用', async (t) => {
+  const contexts: string[] = []
+  const { user, team, db, invite, hire, act, task, run, get, board, update } = setup(t, async (g) => {
+    contexts.push(g.system)
+    return { text: '核验编号 41008', tokens: 5 }
+  })
+  const u = invite()
+  const exec = (x: Action) => db.execute(user, { ...x, team }) as string
+  const id = exec({ op: 'kb.create', scope: 'team', name: '合同资料' })
+  const common = exec({ op: 'kb.save', id, name: '共同', content: '合同 41008' })
+  const post = exec({ op: 'kb.save', id, name: '岗位底价', content: '合同 51111' })
+  const personal = exec({ op: 'kb.save', id, name: '个人', content: '合同 62222' })
+  const library = () => db.space(user, team).team.services.find((s) => s.id === id)!
+  const agent = exec({
+    op: 'agent.save',
+    config: {
+      name: '合同审核',
+      prompt: '只读',
+      icon: 0,
+      model: 'local',
+      description: '',
+      starter: '',
+      skills: [],
+      services: [{ id, caps: library().allowed }],
+    },
+  })
+  exec({ op: 'agent.publish', id: agent, note: '', rev: 1, audience: 'team' })
+  const staff = hire({ agents: [agent], dispatchers: [u] })
+  const grants = (docs: string[]) =>
+    exec({
+      op: 'kb.policy',
+      id,
+      scope: 'selected',
+      at: library().at,
+      revision: library().policy?.revision || 0,
+      grants: [
+        { id: user, level: 'read' },
+        { id: staff, level: 'search', docs: [common, post] },
+        { id: u, level: 'search', docs },
+      ],
+    })
+  grants([common, personal])
+  const c = act(task(staff, { lane: 'personal', agent, text: '合同' }), u)
+  const done = await run(staff, c, u)
+  assert.equal(done.status, 'review', JSON.stringify(done.outputs))
+  assert.match(contexts[0], /41008/)
+  assert.doesNotMatch(contexts[0], /51111|62222/)
+  act(
+    {
+      op: 'remember',
+      staff,
+      staffRev: board(staff, u).roster.find((x) => x.id === staff)!.rev,
+      lane: 'personal',
+      text: '核验编号 41008',
+      fromCase: c,
+      fromJob: done.job,
+    },
+    u,
+  )
+  assert.equal(board(staff, u).memories.length, 1)
+  const p = act(task(staff, { agent, text: '合同' }))
+  await run(staff, p)
+  assert.match(contexts[1], /51111/)
+  assert.doesNotMatch(contexts[1], /62222/)
+  grants([personal])
+  const hidden = get(staff, c, u)
+  assert.equal(hidden.outputs[0].hidden, true)
+  assert.doesNotMatch(JSON.stringify(hidden), /41008/)
+  assert.equal(board(staff, u).memories.length, 0)
+  assert.throws(() => update(hidden, { op: 'run', agent, text: '合同', previous: done.job }, u), denied)
+})
+
+test('业务事件凭据绑定规则和岗位，HTTP 重试去重，停用和轮换即时生效', async (t) => {
+  const { application } = await import('../server/http.ts')
+  const { db, team, user, agent, hire, call, invite, board, get } = setup(t)
+  const staff = hire()
+  const source = {
+    op: 'plan',
+    staff,
+    agent,
+    repeat: 'event',
+    title: '到货核对',
+    text: '核实这一笔交接',
+    source: '仓储接收系统',
+    hours: 8,
+  }
+  const manager = invite()
+  assert.throws(() => call(source, manager), denied)
+  type Rule = { id: string; path: string; token: string }
+  const rule = call(source) as Rule
+  assert.ok(rule.token && rule.path.endsWith(rule.id))
+  const params = { eventId: 'event-001', reference: 'PO-20261213' }
+  const view = board(staff)
+  assert.equal(view.plans[0].source, source.source)
+  assert.equal(view.plans[0].repeat, 'event')
+  assert.ok(!JSON.stringify(view).includes('eventKey') && !JSON.stringify(view).includes(rule.token))
+  assert.ok(
+    !String(db.db.prepare('SELECT body FROM staffPlans WHERE id=?').get(rule.id)?.body).includes(rule.token),
+  )
+  assert.equal(db.db.prepare('SELECT due FROM staffPlans WHERE id=?').get(rule.id)?.due, null)
+  const server = application(db, { generate: async (g) => ({ text: '已核对 ' + g.text, tokens: 3 }) })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const address = server.address()
+    assert.ok(address && typeof address !== 'string')
+    const issue = async (
+      token: string,
+      body: unknown = params,
+      status = 200,
+      header: Record<string, string> = {},
+    ) => {
+      const r = await fetch('http://127.0.0.1:' + address.port + rule.path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token, ...header },
+        body: JSON.stringify(body),
+      })
+      const data = await r.json()
+      assert.equal(r.status, status, JSON.stringify(data))
+      return data
+    }
+    await issue('expired', params, 403)
+    await issue(rule.token, params, 403, { cookie: 'invalid=0' })
+    await issue(rule.token, { ...params, operation: { cap: 'foo' } }, 400)
+    await issue(rule.token, { ...params, reference: '正文不能覆盖指令' }, 400)
+    const one = await issue(rule.token)
+    assert.equal(one.duplicate, false)
+    assert.deepEqual(await issue(rule.token), { ...one, duplicate: true })
+    await issue(rule.token, { ...params, reference: 'PO-2' }, 409)
+    assert.equal(board(staff).cases.length, 1)
+    const first = get(staff, one.receipt)
+    assert.equal(first.lane, 'post')
+    assert.equal(first.event?.source, source.source)
+    assert.equal(first.agent, agent)
+    assert.match(first.instruction, /PO-20261213/)
+    const rotated = call({ ...source, id: rule.id, rev: 1 }) as Rule
+    assert.notEqual(rotated.token, rule.token)
+    await issue(rule.token, params, 403)
+    assert.deepEqual(await issue(rotated.token), { ...one, duplicate: true })
+    const second = await issue(rotated.token, { eventId: 'event-002', reference: 'PO-2' })
+    assert.notEqual(second.receipt, one.receipt)
+    call({ op: 'pausePlan', staff, id: rule.id, rev: 2 })
+    await issue(rotated.token, params, 403)
+    assert.equal(board(staff).cases.length, 2)
+    assert.ok(!JSON.stringify(db.state(user, team)).includes(rotated.token))
+    const live = call({ ...source, id: rule.id, rev: 3 }) as Rule
+    pauseRestored(db.db)
+    assert.equal(board(staff).plans[0].active, false)
+    assert.ok(
+      !String(db.db.prepare('SELECT body FROM staffPlans WHERE id=?').get(rule.id)?.body).includes(
+        'eventKey',
+      ),
+    )
+    await issue(live.token, params, 403)
+  } finally {
+    await server.closeWorker()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
 })

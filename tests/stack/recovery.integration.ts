@@ -86,10 +86,15 @@ test(
       const restored = new Jobs(new Runtime(check)).read(session.user, team, origin.id)
       assert.equal(restored.status, 'paused')
       assert.ok(restored.files[0].text === marker)
+      const recovered = check.space(session.user, team).team
+      const library = recovered.services.find((s) => s.id === kb)!
+      assert.equal(library.policy?.scope, 'selected')
+      assert.throws(() => check.knowledge.search(recovered, kb, '交接编号'), /访问身份/)
+      assert.throws(() => check.knowledge.search(recovered, kb, '交接编号', ['unknown']), /已离开团队/)
       assert.ok(
         check.knowledge
-          .search(check.state(session.user).team, kb, '交接编号')
-          .some((d) => d.text.includes(marker)),
+          .search(recovered, kb, '交接编号', [session.user])
+          .some((d) => d.text.includes(marker) && d.origin?.library === kb),
       )
       await assert.rejects(archiveCentral(lab.root), /实例在运行/)
     } finally {

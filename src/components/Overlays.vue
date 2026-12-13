@@ -188,14 +188,14 @@ async function submit() {
           <strong>什么时候要用 Skills 和 MCP？</strong>
           <p>
             把常用的步骤写成 Skill，多个助手可以复用。需要读取外部资料或查询系统时再选择
-            MCP。操作类能力要在对话中主动选择、确认后才会调用。
+            MCP。问答模式下由你手动选择操作。自主和流程模式下，助手也可以申请已授权的操作，外部操作须由另一人核对并批准。
           </p>
         </div>
         <div class="prose">
           <strong>没有自己的资料，怎样练习？</strong>
           <p>
             在「Skills 中心」创建 Skill
-            时点「填入交接示例」。管理员把下方的虚构制度导入知识库。编辑助手时绑定技能和知识库。
+            时点「填入交接示例」。管理员把下方的虚构制度导入知识库，在「人员与岗位」授权参与练习的同事。编辑助手时绑定技能和知识库。
           </p>
           <p v-if="state.providers.some((p) => p.id === 'local-4b' && p.ready)">
             这份表格用 Qwen3.5-4B 验证过。<span v-if="!team.models.includes('local-4b')"

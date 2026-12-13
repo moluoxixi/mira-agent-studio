@@ -39,7 +39,7 @@ export function records(store: Store, user: string, x: Action) {
     parameters.push(user)
   }
   if (runs && x.status) {
-    check(['running', 'done', 'cancelled', 'error'].includes(x.status))
+    check(['running', 'waiting', 'done', 'cancelled', 'error'].includes(x.status))
     filters.push("json_extract(body,'$.status')=?")
     parameters.push(x.status)
   }

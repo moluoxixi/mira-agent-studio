@@ -200,6 +200,7 @@ export function useWork(session = '', search = ref('')) {
           ))
       )
         void refresh(id).catch(() => {})
+      return next
     } catch (e) {
       if (alive && index === seq) {
         if ([401, 403, 409].includes((e as { status: number }).status))

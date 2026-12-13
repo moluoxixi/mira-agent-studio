@@ -30,6 +30,7 @@ import {
   RefreshCw,
 } from '@lucide/vue'
 import { liveOf, type ChatRequest } from '../../shared/types'
+import { retryBlock } from '../../shared/execution'
 import { jobLabel, pendingJob, type WorkItem, type ResourceFile } from '../../shared/web'
 import {
   state,
@@ -57,6 +58,8 @@ import {
   csv,
   dateInput,
 } from '../web'
+import JobSteps from '../components/JobSteps.vue'
+import { modeNames } from '../../shared/execution'
 import Modal from '../components/Modal.vue'
 import Empty from '../components/Empty.vue'
 import Answer from '../components/Answer.vue'
@@ -120,7 +123,15 @@ const selected = computed(() =>
     (o) => o.service.id === operation.value?.service && o.cap.id === operation.value?.cap,
   ),
 )
-const requiredApproval = computed(() => !!(team.value.approveTasks || selected.value?.service.approval))
+const requiredApproval = computed(
+  () =>
+    !!(
+      team.value.approveTasks ||
+      config.value?.approve ||
+      selected.value?.service.approval ||
+      selected.value?.service.type === 'http'
+    ),
+)
 const review = computed(() => requiredApproval.value || approval.value)
 const why = computed(() =>
   !ready.value
@@ -167,9 +178,23 @@ function inspectFile(f: ResourceFile, saved = false) {
 }
 const selectedJob = ref<WorkItem>()
 const currentJob = computed(() => view.value.items.find((j) => j.id === selectedJob.value?.id))
-const results = computed(() => view.value.items.filter((j) => j.status === 'done'))
+const results = computed(() => view.value.items.filter((j) => j.status === 'done' && !j.withheld))
 const nonce = ref(crypto.randomUUID())
 let mounted = true
+watch(
+  () => view.value.items,
+  (items) => {
+    if (modal.value === 'preview' && savedFile.value && preview.value) {
+      const file = preview.value
+      if (
+        !items.some((j) => !j.withheld && j.files.some((f) => f.name === file.name && f.text === file.text))
+      ) {
+        modal.value = ''
+        preview.value = undefined
+      }
+    }
+  },
+)
 watch(
   [prompt, files, operation, schedule, approval, reason],
   () => {
@@ -303,9 +328,11 @@ function useStarter() {
   prompt.value = config.value?.starter || ''
   composer.value?.focus()
 }
-function exportSession() {
-  if (!conversation.value) return
-  const body = view.value.items
+async function exportSession() {
+  const latest = await load()
+  if (!latest || !conversation.value) return toast('未能确认当前权限，请刷新后再导出', true)
+  const body = latest.items
+    .filter((j) => !j.withheld)
     .map(
       (j) =>
         '## ' +
@@ -355,8 +382,13 @@ async function rate(j: WorkItem, v: 'good' | 'bad') {
 function resultName(j: WorkItem) {
   return j.name + '-' + j.id.slice(-6)
 }
-function saveFile(j: WorkItem, format = 'md') {
-  download(resultName(j) + '.' + format, j.answer)
+async function saveFile(j: WorkItem, format = 'md') {
+  const current = (await load())?.items.find((i) => i.id === j.id && !i.withheld && i.status === 'done')
+  if (!current) return toast('未能确认查看权限，请刷新后重试', true)
+  if (format === 'copy') return intoClipboard(current.answer)
+  if (format === 'csv') return csv(resultName(current), tableData(current.answer))
+  if (format === 'xlsx') return excel(resultName(current), tableData(current.answer))
+  download(resultName(current) + '.' + format, current.answer)
 }
 function downloadAll() {
   if (!results.value.length) {
@@ -441,7 +473,12 @@ function downloadAll() {
             {{
               conversation
                 ? 'v' + conversation.v + ' · ' + conversation.title
-                : 'v' + live.v + ' · ' + modelName(config.model)
+                : 'v' +
+                  live.v +
+                  ' · ' +
+                  modeNames[config.execution || 'answer'] +
+                  ' · ' +
+                  modelName(config.model)
             }}
           </p>
         </div>
@@ -494,13 +531,19 @@ function downloadAll() {
               </button>
             </div>
             <div class="respond">
+              <JobSteps
+                v-if="!j.withheld"
+                :job="j"
+                :controls="j.id === tail?.id && !!conversation?.current"
+                @changed="load"
+              />
               <Answer v-if="j.answer" :text="j.answer" />
               <div v-if="j.error" class="info warn">{{ j.error }}</div>
               <p class="muted" v-else-if="j.status === 'scheduled'">
                 计划在 {{ dateTime(j.due) }} 执行，可在任务中心调整。
               </p>
               <p class="muted" v-else-if="j.status === 'approval'">
-                等待发布人或管理员审批。审批人可以看到申请说明和操作名称。
+                等待发布人或管理员审批。操作申请会显示具体参数。
               </p>
               <p class="muted" v-else-if="!j.answer && pendingJob(j.status)">{{ j.history.at(-1)?.text }}…</p>
               <div class="row wrap citations" v-if="j.sources.length">
@@ -508,21 +551,21 @@ function downloadAll() {
               </div>
               <Evidence :items="j.evidence" />
               <Evidence :items="j.collaborators" peers />
-              <div class="row wrap result-tools" v-if="j.status === 'done'">
-                <Btn class="ico" tip="复制回答" @click="intoClipboard(j.answer)"><Copy /></Btn>
+              <div class="row wrap result-tools" v-if="j.status === 'done' && !j.withheld">
+                <Btn class="ico" tip="复制回答" @click="saveFile(j, 'copy')"><Copy /></Btn>
                 <Btn class="ico" tip="下载 Markdown" @click="saveFile(j)"><Download /></Btn>
                 <Btn
                   class="ico"
                   v-if="tableData(j.answer).length"
                   tip="导出表格 CSV"
-                  @click="csv(resultName(j), tableData(j.answer))"
+                  @click="saveFile(j, 'csv')"
                   ><Table2
                 /></Btn>
                 <Btn
                   v-if="tableData(j.answer).length"
                   class="ico"
                   tip="下载 Excel 表格"
-                  @click="excel(resultName(j), tableData(j.answer))"
+                  @click="saveFile(j, 'xlsx')"
                   ><Sheet
                 /></Btn>
                 <Btn
@@ -541,9 +584,11 @@ function downloadAll() {
                 class="text-btn"
                 v-if="
                   !j.operation &&
+                  !j.withheld &&
+                  !retryBlock(j.actions) &&
                   j.id === tail?.id &&
                   conversation?.current &&
-                  ['error', 'cancelled', 'paused', 'rejected'].includes(j.status)
+                  ['error', 'cancelled', 'rejected'].includes(j.status)
                 "
                 @click="action({ op: 'retry', id: j.id })"
               >
@@ -628,7 +673,7 @@ function downloadAll() {
             files.length
               ? '文件仅发送提取的文字，过长时按问题匹配或分段节选。'
               : config.links?.length
-                ? '协作助手只收到本轮问题和分工说明。'
+                ? '协作助手仅接收分工和本轮交办内容。'
                 : '请核对重要信息，避免输入密码和敏感数据。'
           }}
         </p>
@@ -686,7 +731,7 @@ function downloadAll() {
           v-model="workingReason"
           placeholder="向审批人说明任务用途（选填）"
         /><span class="hint"
-          >审批人只看到此说明、Agent 和操作名称。不会收到问题、参数、文件或回答。</span
+          >审批人可查看说明、Agent 和待办操作的具体参数。问题全文和附件不会自动转交。</span
         ></label
       >
     </div>
@@ -714,18 +759,10 @@ function downloadAll() {
           </div>
           <button class="secondary sm" @click="saveFile(j)">MD</button
           ><button class="secondary sm" @click="saveFile(j, 'txt')">TXT</button
-          ><button
-            v-if="tableData(j.answer).length"
-            class="secondary sm"
-            @click="csv(resultName(j), tableData(j.answer))"
-          >
+          ><button v-if="tableData(j.answer).length" class="secondary sm" @click="saveFile(j, 'csv')">
             CSV
           </button>
-          <button
-            v-if="tableData(j.answer).length"
-            class="secondary sm"
-            @click="excel(resultName(j), tableData(j.answer))"
-          >
+          <button v-if="tableData(j.answer).length" class="secondary sm" @click="saveFile(j, 'xlsx')">
             XLSX
           </button>
         </div>

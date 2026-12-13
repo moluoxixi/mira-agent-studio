@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RunEnvironments from '../components/RunEnvironments.vue'
 import { ref, computed } from 'vue'
 import { Plus, Cpu, Trash2, Settings2, Copy } from '@lucide/vue'
 import { roles, effectiveBudget, type Member } from '../../shared/types'
@@ -89,6 +90,7 @@ function expire() {
   <div class="manage-grid">
     <div class="stack">
       <template v-if="models">
+        <RunEnvironments />
         <div class="box" v-for="p in providers" :key="p.id">
           <div class="row wrap">
             <span class="tile"><Cpu /></span>
