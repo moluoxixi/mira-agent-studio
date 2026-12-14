@@ -1,3 +1,4 @@
+import { allowDestination } from '../fixtures/allow-destination.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Lab } from './engine.ts'
@@ -33,6 +34,7 @@ test(
         inputPrice: 1,
         outputPrice: 2,
       })
+      await allowDestination((x) => call('egress', x), model, 'model')
       await act({ op: 'model.update', models: [model], defaultModel: model })
       const config = {
         ...emptyConfig(model),

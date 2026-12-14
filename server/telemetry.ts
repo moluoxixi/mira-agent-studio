@@ -33,7 +33,8 @@ const nanos = (ms: number) => String(ms) + '000000'
 // Allowlist only server-created metadata. No input, answer, endpoint, subject, file,
 // raw failure, tool argument, agent title or resource name goes into a span.
 export function span(team: string, run: Run) {
-  const root = !run.parent && !run.parentSpan
+  const parentSpan = run.parentSpan && /^[0-9a-f]{16}$/.test(run.parentSpan) ? run.parentSpan : undefined
+  const root = !run.parent && !parentSpan
   const attrs = [
     tag('mira.team', spanKey(team)),
     tag('mira.agent', spanKey(run.agentId)),
@@ -70,13 +71,12 @@ export function span(team: string, run: Run) {
     )
   }
   return {
-    traceId: run.telemetryId || traceKey(run.trace || run.id),
+    traceId:
+      run.telemetryId && /^[0-9a-f]{32}$/.test(run.telemetryId)
+        ? run.telemetryId
+        : traceKey(run.trace || run.id),
     spanId: spanKey(run.id),
-    ...(run.parent
-      ? { parentSpanId: spanKey(run.parent) }
-      : run.parentSpan
-        ? { parentSpanId: run.parentSpan }
-        : {}),
+    ...(run.parent ? { parentSpanId: spanKey(run.parent) } : parentSpan ? { parentSpanId: parentSpan } : {}),
     name: root ? 'mira.agent.run' : 'mira.agent.delegate',
     kind: 1,
     startTimeUnixNano: nanos(run.at),
@@ -114,7 +114,20 @@ export function telemetry(env: NodeJS.ProcessEnv = process.env) {
 
 class Exporter {
   private destination: Destination
-  private pending: ReturnType<typeof span>[] = []
+  private pending: { team: string; data: ReturnType<typeof span> }[] = []
+  private observer?: (team: string, source: string, dropped: number) => void
+  onDelivery(observer: (team: string, source: string, dropped: number) => void) {
+    this.observer = observer
+  }
+  private observe(team: string, dropped: number) {
+    // Local routing metadata must never be serialized to the collector.
+    try {
+      this.observer?.(team, this.destination.mode, dropped)
+    } catch {
+      // A collector outage must not interrupt execution or re-send a batch.
+      this.online = false
+    }
+  }
   private work?: Promise<void>
   private delay?: ReturnType<typeof setTimeout>
   private sent = 0
@@ -130,9 +143,10 @@ class Exporter {
   record(team: string, run: Run) {
     if (this.pending.length >= 256 || this.stop.signal.aborted) {
       this.dropped++
+      this.observe(team, 1)
       return
     }
-    this.pending.push(span(team, run))
+    this.pending.push({ team, data: span(team, run) })
     if (!this.delay && !this.work) {
       this.delay = setTimeout(() => void this.flush(), 300)
       this.delay.unref()
@@ -147,7 +161,10 @@ class Exporter {
   }
   private async deliver() {
     while (this.pending.length) {
-      const spans = this.pending.splice(0, 32)
+      const batch = this.pending.splice(0, 32)
+      const spans = batch.map((item) => item.data)
+      const counts = new Map<string, number>()
+      for (const { team } of batch) counts.set(team, (counts.get(team) || 0) + 1)
       const body = JSON.stringify({
         resourceSpans: [
           {
@@ -172,6 +189,8 @@ class Exporter {
         this.dropped += spans.length
         this.online = false
       }
+      const ok = this.online
+      for (const [team, count] of counts) this.observe(team, ok ? 0 : count)
     }
   }
   async close() {

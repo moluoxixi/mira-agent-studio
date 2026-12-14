@@ -44,7 +44,7 @@ export async function launch(
 export function apiFor(base: string, team: string, actor: Actor) {
   const cookie = base.startsWith('https:') ? '__Host-mira_session' : 'mira_session'
 
-  async function call(path: string, body: object = {}, expected = 200) {
+  async function call(path: string, body: object = {}, expected = 200): Promise<any> {
     const response = await fetch(base + '/api/' + path, {
       method: 'POST',
       headers: {
@@ -57,6 +57,15 @@ export function apiFor(base: string, team: string, actor: Actor) {
       signal: AbortSignal.timeout(90000),
     })
     const result = await response.json()
+    if (
+      expected === 200 &&
+      response.status === 409 &&
+      result.impactPreview &&
+      !Object.hasOwn(body, 'impactLock')
+    ) {
+      assert.ok(result.impactPreview.lock && Array.isArray(result.impactPreview.items))
+      return call(path, { ...body, impactLock: result.impactPreview.lock }, expected)
+    }
     assert.equal(response.status, expected, path + ' · ' + (result.message || '响应异常'))
     return result
   }

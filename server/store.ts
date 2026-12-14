@@ -1,3 +1,20 @@
+import { refreshAssignments } from './releases.ts'
+import { initFiles, expireFiles, claim } from './file-assets.ts'
+import { initOperations, recoverOperations } from './operations.ts'
+import { initGateway } from './gateway.ts'
+import { initExportPolicy } from './export-policy.ts'
+import { initIncident } from './incident-data.ts'
+import { initLogs } from './logs-data.ts'
+import { initQuality } from './quality.ts'
+import { todayCalls, recoverBilling } from './usage.ts'
+import { initNotify, leaveNotices } from './notify.ts'
+import { initRetention, memberDeparted, documentRemoved } from './retention.ts'
+import { initInbox } from './inbox-data.ts'
+import { initImpact, beginImpact } from './impact.ts'
+import { initSkillDistribution, bindDistributedSkills } from './skill-distribution.ts'
+import { initRecovery, withRecoveryLedger, trackGrantChanges } from './recovery-ledger.ts'
+import { initBilling, recordModelPrice } from './billing-data.ts'
+import { initPolicyDoc, bindPolicySources } from './policy-doc.ts'
 import { telemetry, traceKey } from './telemetry.ts'
 import type { PostgresControl } from './postgres.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -15,22 +32,22 @@ import {
   type Model,
 } from '../shared/types.ts'
 import { uid, number, required, allow, check, text, digest, trialHash, fingerprint } from './core.ts'
+import { skillRight } from '../shared/skill-access.ts'
 import { newSpace } from './examples.ts'
 import { staffAttention, staffStamp } from './staff-policy.ts'
 import { change, projectSpace } from './workspace.ts'
-import { auditSource, projectRun } from './records.ts'
+import { auditSource, projectRun, runVisibility } from './records.ts'
 import { teamSources } from './mcp.ts'
 import type { PlatformInfo, PlatformTeam } from '../shared/web.ts'
 import { Registry, type Exchange, type Identity, targets } from './registry.ts'
 import { Knowledge } from './knowledge.ts'
-import { editCatalog } from './catalog.ts'
+import { editCatalog, withdrawSkill } from './catalog.ts'
 import { resources } from './skills.ts'
 import { canPublish, isEditor } from '../shared/types.ts'
 import { providers } from './models.ts'
 
 const derive = promisify(scrypt)
 const parse = <T>(r: Record<string, unknown>) => JSON.parse(r.body as string) as T
-const dayStart = () => new Date().setHours(0, 0, 0, 0)
 type Account = { id: string; name: string; login: string; secret: string }
 function sessionLifetime() {
   const gated = !!process.env.MIRA_ORIGIN || process.env.MIRA_REQUIRE_LOGIN === '1'
@@ -129,10 +146,26 @@ export class Store {
       CREATE INDEX IF NOT EXISTS runs_team ON runs(team,at);
       CREATE INDEX IF NOT EXISTS draft_runs ON runs(team,json_extract(body,'$.agentId'),at) WHERE json_extract(body,'$.v') IS NULL;
     `)
+    initRecovery(db)
+    initImpact(db)
+    initInbox(db)
+    initNotify(db)
+    initRetention(db)
+    initSkillDistribution(db)
+    initBilling(db)
+    initQuality(db)
+    initPolicyDoc(db)
+    initGateway(db)
+    initOperations(db)
+    initLogs(db, this.telemetry)
+    initIncident(db)
+    initExportPolicy(db)
+    initFiles(db)
     this.purgeExpired()
   }
   purgeExpired() {
     const db = this.db
+    expireFiles(db)
     db.prepare('DELETE FROM sessions WHERE expires<?').run(Date.now())
     const end = Date.now() + this.sessionSeconds * 1000
     db.prepare('UPDATE sessions SET expires=? WHERE expires>?').run(end, end)
@@ -145,6 +178,8 @@ export class Store {
     this.db.exec(
       "UPDATE runs SET body=json_remove(json_set(body,'$.status','error','$.error','运行服务重启'),'$.reservedTokens','$.reservedCost') WHERE json_extract(body,'$.status')='running'",
     )
+    recoverBilling(this)
+    recoverOperations(this)
   }
   pendingCleanup() {
     return this.db
@@ -166,7 +201,7 @@ export class Store {
   atomic<T>(fn: () => T) {
     this.db.exec('BEGIN IMMEDIATE')
     try {
-      const result = fn()
+      const result = withRecoveryLedger(this.db, fn)
       this.db.exec('COMMIT')
       return result
     } catch (error) {
@@ -375,9 +410,26 @@ export class Store {
         s.capabilities = []
       }
     }
+    bindPolicySources(this, team)
+    bindDistributedSkills(this, team)
     return { team, me }
   }
   write(team: Space) {
+    const members = new Set(team.members.map((m) => m.id))
+    if (team.absences)
+      team.absences = team.absences.filter(
+        (a) => members.has(a.user) && (!a.delegate || members.has(a.delegate)),
+      )
+    if (team.business)
+      for (const rule of team.business.rules) {
+        const gone = new Set([...rule.people, ...rule.approvers].filter((id) => !members.has(id)))
+        if (!gone.size) continue
+        rule.people = rule.people.filter((id) => members.has(id))
+        rule.approvers = rule.approvers.filter((id) => members.has(id))
+        for (const id of gone) if (rule.scopes) delete rule.scopes[id]
+        if (!rule.people.length || !rule.approvers.length) rule.enabled = false
+        rule.revision = ++team.business.revision
+      }
     this.revision++
     this.touch(team.id)
     for (const r of team.reviews || []) {
@@ -387,17 +439,26 @@ export class Store {
       if (
         !agent ||
         !config ||
+        !r.proof ||
+        (r.releaseRev || 0) !== (agent.releaseRev || 0) ||
         r.rev !== agent.rev ||
         r.checkRev !== (agent.checkRev || 0) ||
-        r.hash !== trialHash(team, config) ||
+        r.hash !== trialHash(team, config, agent.id) ||
         r.members.some((id) => !team.members.some((m) => m.id === id)) ||
-        !team.members.some((m) => m.id === r.user && isEditor(m.role))
+        !team.members.some(
+          (m) =>
+            m.id === r.user &&
+            isEditor(m.role) &&
+            config.skills.every(({ id }) => team.skills.some((s) => s.id === id && skillRight(s, m, 'bind'))),
+        )
       ) {
         r.status = 'expired'
         r.decided = Date.now()
         r.reason = '配置、权限或测试集已变更'
       }
     }
+    refreshAssignments(team)
+    trackGrantChanges(this.db, team)
     // Preserve the team's original rowid, which also determines the initial team order.
     this.db
       .prepare('INSERT INTO spaces VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
@@ -425,11 +486,7 @@ export class Store {
       .map((r) => parse<Run>(r))
   }
   today(teamId: string) {
-    return this.db
-      .prepare(
-        "SELECT coalesce(sum(coalesce(json_extract(body,'$.calls'),1)),0) as count FROM runs WHERE team=? AND at>=?",
-      )
-      .get(teamId, dayStart())!.count as number
+    return todayCalls(this, teamId)
   }
   saveRun(teamId: string, run: Run) {
     this.db
@@ -448,7 +505,7 @@ export class Store {
     const { team, me } = this.space(user, teamId || required(profile.teams[0], '当前账号尚未加入团队').id)
     const owner = me.role === 'owner',
       canRead = me.role !== 'member'
-    const current = new Map(team.agents.map((a) => [a.id, trialHash(team, a.draft)]))
+    const current = new Map(team.agents.map((a) => [a.id, trialHash(team, a.draft, a.id)]))
     const checks = new Map(
       team.agents.flatMap((a) => (a.checks || []).map((c) => [a.id + '/' + c.id, fingerprint(c)] as const)),
     )
@@ -458,7 +515,7 @@ export class Store {
       const needed = new Set<string>()
       for (const agent of team.agents) {
         for (const r of this.draftRuns(team.id, agent.id)) {
-          if (r.hash !== current.get(agent.id)) continue
+          if (r.rev !== agent.rev || r.hash !== current.get(agent.id)) continue
           if (!canPublish(me.role) && r.user !== user) continue
           const proof = agent.id + '/' + (r.checkStamp || 'trial') + '/' + (r.status === 'done')
           if (needed.has(proof)) continue
@@ -468,6 +525,8 @@ export class Store {
         }
       }
     }
+    // Scope checks depend on grants and access epochs removed by projectSpace.
+    const visibleRuns = recent.filter(runVisibility(this, team, me))
     return {
       me: profile,
       staffStamp: owner ? staffStamp(team) : undefined,
@@ -478,13 +537,13 @@ export class Store {
         reviews: (team.reviews || []).filter(
           (r) => r.status === 'pending' && (canPublish(me.role) || r.user === user),
         ).length,
-        tasks: canPublish(me.role)
-          ? Number(
-              this.db
-                .prepare("SELECT count(*) AS n FROM jobs WHERE team=? AND status='approval'")
-                .get(team.id)?.n,
+        tasks: Number(
+          this.db
+            .prepare(
+              "SELECT count(*) AS n FROM jobs WHERE team=? AND status='approval' AND json_extract(body,'$.assignedReviewer')=?",
             )
-          : 0,
+            .get(team.id, user)?.n,
+        ),
         contributions: canPublish(me.role)
           ? Number(
               this.db
@@ -496,13 +555,20 @@ export class Store {
       team: projectSpace(team, me, operator),
       providers: this.providers(team.id),
       sources: owner ? teamSources(team.id, this.registry.sources(team.id)) : [],
-      runs: recent
-        .filter((r) => me.role === 'publisher' || owner || r.user === user)
-        .map((r) => ({
-          ...projectRun(r, operator),
-          currentDraft: canRead && current.get(r.agentId) === r.hash,
-          currentCheck: canRead && !!r.checkStamp && checks.get(r.agentId + '/' + r.checkId) === r.checkStamp,
-        })),
+      runs: visibleRuns.map((r) => ({
+        ...projectRun(r, operator),
+        currentDraft:
+          canRead &&
+          !r.qualityVersion &&
+          current.get(r.agentId) === r.hash &&
+          team.agents.some((a) => a.id === r.agentId && a.rev === r.rev),
+        currentCheck:
+          canRead &&
+          !r.qualityVersion &&
+          team.agents.some((a) => a.id === r.agentId && (a.checkRev || 0) === (r.checkRev || 0)) &&
+          !!r.checkStamp &&
+          checks.get(r.agentId + '/' + r.checkId) === r.checkStamp,
+      })),
       today: this.today(team.id),
       audits: canRead
         ? this.db
@@ -514,9 +580,39 @@ export class Store {
         : [],
     }
   }
-  private changeConnection(team: Space, name: string, input: Action) {
+  reviewDeadlines(now = Date.now()) {
+    const rows = this.db.prepare("SELECT body FROM spaces WHERE json_array_length(body,'$.reviews')>0").all()
+    for (const row of rows) {
+      const team = parse<Space>(row)
+      if (!team.reviews?.some((r) => r.status === 'pending' && (!r.assigned || (r.deadline || 0) <= now)))
+        continue
+      team.directory = this.registry.directory(team.id)
+      const previous = JSON.stringify(team.reviews)
+      refreshAssignments(team, now)
+      if (JSON.stringify(team.reviews) === previous) continue
+      this.write(team)
+      this.audit(team.id, {
+        by: '系统',
+        at: now,
+        action: '审批提醒与转交',
+        target: '发布申请',
+        detail: '按当前资格重新核对',
+      })
+    }
+  }
+  private changeConnection(team: Space, actorId: string, name: string, input: Action) {
     const op = input.op
+    const finish = beginImpact(this, actorId, team, input)
+    const before = this.registry.list(team.id).find((c) => c.id === input.id)
     const { action, item } = this.registry.change(team.id, input)
+    recordModelPrice(
+      this,
+      team.id,
+      actorId,
+      before,
+      op === 'connector.remove' ? undefined : item,
+      input.reason,
+    )
     if (item.kind === 'responses' || item.kind === 'chat') {
       team.modelStamps ??= {}
       team.modelStamps[item.id] = item.at
@@ -524,6 +620,7 @@ export class Store {
     for (const s of team.services)
       if (s.source === item.id) {
         s.at = Math.max(s.at + 1, Date.now())
+        s.connectionRev = (s.connectionRev || 0) + 1
         if (!item.enabled || op === 'connector.remove') {
           s.allowSkills = false
           s.allowed = []
@@ -537,6 +634,7 @@ export class Store {
     }
     this.write(team)
     this.audit(team.id, { at: Date.now(), by: name, action, target: item.name, detail: item.kind })
+    finish()
     return item.id
   }
   // The operations view is deliberately separate from member state. Deployment
@@ -608,10 +706,10 @@ export class Store {
         return { ok: true }
       }
       check(op.startsWith('connector.'), '无效的平台操作')
-      return { result: this.changeConnection(team, actor.name, input) }
+      return { result: this.changeConnection(team, user, actor.name, input) }
     })
   }
-  execute(user: string, input: Action, discovered?: Service) {
+  execute(user: string, input: Action, discovered?: Service, login?: string) {
     return this.atomic(() => {
       const { op } = input
       const { name } = this.account(user)
@@ -623,6 +721,7 @@ export class Store {
       }
       if (op === 'team.join') return this.join(user, name, input.code)
       const { team, me } = this.space(user, input.team)
+      refreshAssignments(team)
       if (op === 'invite') {
         allow(me.role === 'owner')
         check(['publisher', 'editor', 'member'].includes(input.role))
@@ -653,11 +752,23 @@ export class Store {
       }
       if (op.startsWith('connector.')) {
         allow(me.role === 'owner' && this.registry.operator(user), '仅部署管理员可以登记连接')
-        return this.changeConnection(team, name, input)
+        return this.changeConnection(team, user, name, input)
       }
       if (op.startsWith('kb.')) {
+        const finish = beginImpact(this, user, team, input)
         const { action, target, detail, result } = this.knowledge.modify(team, me, input)
+        if (op === 'kb.save' && input.upload !== undefined) {
+          const doc = required(
+            team.services.find((s) => s.id === input.id)?.documents?.find((d) => d.id === result),
+          )
+          claim(this, input.upload, team.id, user, login, 'document', doc.id, input.id, doc.v, {
+            name: doc.name,
+            text: input.content,
+          })
+        }
         this.write(team)
+        finish()
+        if (op === 'kb.remove') documentRemoved(this, team.id, input.id, input.doc)
         this.audit(team.id, { at: Date.now(), by: name, action, target, detail })
         return result
       }
@@ -703,12 +814,24 @@ export class Store {
             ? input.id
             : undefined
       const runs = proofId ? this.draftRuns(team.id, text(proofId)) : []
+      const finish = beginImpact(this, user, team, input)
+      const leaving = op === 'member.remove' ? team.members.find((m) => m.id === input.id) : undefined
+      const wasShared =
+        (op === 'skill.save' || op === 'skill.toggle') &&
+        team.skills.some((s) => s.id === input.id && s.scope === 'team')
       const { event, result } = change(
         { team, me, providers: this.providers(team.id), runs, discovered, origin },
         input,
       )
+      if (wasShared && !team.skills.some((s) => s.id === input.id && s.enabled && s.scope === 'team'))
+        withdrawSkill(this, team, input.id, me.name)
       if (op === 'team.transfer') this.db.prepare('DELETE FROM invites WHERE team=?').run(team.id)
       this.write(team)
+      finish()
+      if (leaving) {
+        leaveNotices(this, team.id, leaving.id)
+        memberDeparted(this, team.id, leaving.id, leaving)
+      }
       this.audit(team.id, event)
       return result
     })

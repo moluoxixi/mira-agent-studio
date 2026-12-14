@@ -1,4 +1,22 @@
 import { libraryScope } from './library-access.ts'
+import { skillRight } from '../shared/skill-access.ts'
+import { availableForReview } from './releases.ts'
+import {
+  approveNamedCopies,
+  installNamedCopy,
+  namedCopyGrant,
+  retireSkillListing,
+} from './skill-distribution.ts'
+import {
+  localListing,
+  portableSource,
+  prepareListing,
+  publicListing,
+  rawSpace,
+  recipientBlocked,
+  skillSharingPaused,
+  type Listing,
+} from './skill-distribution-data.ts'
 import {
   canPublish,
   isEditor,
@@ -11,7 +29,7 @@ import {
   type Space,
 } from '../shared/types.ts'
 import { catalogLabels, type Contribution, type CatalogKind } from '../shared/web.ts'
-import { allow, check, required, text, ids, uid, fingerprint, canUse } from './core.ts'
+import { allow, check, required, text, ids, uid, fingerprint, canUse, validateSkillText } from './core.ts'
 import type { Store } from './store.ts'
 import { change } from './workspace.ts'
 import { teamSources } from './mcp.ts'
@@ -25,7 +43,13 @@ function sourceData(store: Store, team: Space, me: Member, x: Action) {
       team.skills.find((s) => s.id === id && s.enabled && s.scope === 'team'),
       '请先共享 Skill 到团队',
     )
+    allow(
+      !skill.distribution && skillRight(skill, me, 'export'),
+      '受控引用和分发副本不能在资源广场转授，请联系来源团队',
+    )
+    allow(!skillSharingPaused(team, id), '此 Skill 的分享已暂停')
     const v = last(skill.versions)
+    validateSkillText(v, skill.name)
     return {
       name: skill.name,
       version: v.v,
@@ -101,15 +125,21 @@ export function catalogRows(store: Store, team: Space, me: Member) {
     .all(team.id)
     .map((r) => JSON.parse(String(r.body)) as Contribution)
   return list
+    .filter((c) => c.kind !== 'skill' || (!me.digital && isEditor(me.role)))
     .filter((c) => canShareDocument(store, c, team, me))
     .filter(
       (c) =>
         (visible(c, team.id) && eligible(store, c)) ||
-        (c.team === team.id && (c.user === me.id || canPublish(me.role))),
+        (c.team === team.id &&
+          (c.user === me.id || canPublish(me.role)) &&
+          (c.kind !== 'skill' || team.skills.some((s) => s.id === c.source && s.scope === 'team'))),
     )
+    .filter((c) => c.kind !== 'skill' || c.team === team.id || !recipientBlocked(store, c, team.id))
     .map((c) => {
-      if (c.team === team.id && (c.user === me.id || canPublish(me.role))) return c
-      return { ...c, targets: [], note: '', reason: undefined, user: '', source: '' }
+      if (c.kind === 'skill' && c.team !== team.id) return publicListing(c)
+      const view = c.kind === 'skill' ? localListing(c, team) : c
+      if (c.team === team.id && (c.user === me.id || canPublish(me.role))) return view
+      return { ...view, targets: [], note: '', reason: undefined, user: '', source: '' }
     })
 }
 function entry(store: Store, id: string) {
@@ -122,12 +152,43 @@ const write = (store: Store, c: Contribution) =>
       'INSERT INTO catalog VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,body=excluded.body',
     )
     .run(c.id, c.team, c.status, JSON.stringify(c))
+// In the same transaction as narrowing access, retire every install link and
+// pending request. Sharing with the team later cannot revive external access.
+export function withdrawSkill(store: Store, team: Space, id: string, by: string) {
+  const rows = store.db
+    .prepare("SELECT body FROM catalog WHERE team=? AND status IN ('pending','approved')")
+    .all(team.id)
+  for (const row of rows) {
+    const c = JSON.parse(String(row.body)) as Contribution
+    if (c.kind !== 'skill' || c.source !== id) continue
+    retireSkillListing(store, c)
+    c.status = c.status === 'approved' ? 'removed' : 'withdrawn'
+    c.reviewer = by
+    c.reason = 'Skill 已停用或收窄使用范围'
+    c.decided = Date.now()
+    write(store, c)
+  }
+}
 function eligible(store: Store, c: Contribution) {
   if (c.status !== 'approved') return false
   try {
+    if (c.kind === 'skill' && c.audience !== 'team') {
+      portableSource(rawSpace(store, c.team), c)
+      return true
+    }
     const { team, me } = store.space(c.user, c.team)
     if (!isEditor(me.role)) return false
-    if (c.kind === 'skill') return team.skills.some((s) => s.id === c.source && s.enabled)
+    if (c.kind === 'skill')
+      return (
+        team.skills.some(
+          (s) =>
+            s.id === c.source &&
+            s.enabled &&
+            s.scope === 'team' &&
+            !s.distribution &&
+            skillRight(s, me, 'export'),
+        ) && !skillSharingPaused(team, c.source)
+      )
     if (c.kind === 'agent') return team.agents.some((a) => a.id === c.source && !!a.live && canUse(a, me))
     if (c.kind === 'knowledge')
       return team.services.some((s) => s.enabled && s.documents?.some((d) => d.id === c.source))
@@ -140,6 +201,7 @@ function eligible(store: Store, c: Contribution) {
 export function sourceForInstall(store: Store, team: Space, me: Member, id: string) {
   const c = entry(store, id)
   allow(visible(c, team.id) && eligible(store, c) && canShareDocument(store, c, team, me))
+  if (c.kind === 'skill' && c.team !== team.id) namedCopyGrant(store, team, me, c)
   if (c.kind !== 'mcp') return
   allow(me.role === 'owner')
   const other = store.space(c.user, c.team).team
@@ -155,7 +217,7 @@ export function sourceForInstall(store: Store, team: Space, me: Member, id: stri
   return required(registered, '尚未为本团队登记这个来源，请平台管理员先分配连接').id
 }
 export function editCatalog(store: Store, team: Space, me: Member, x: Action, discovered?: Service) {
-  allow(isEditor(me.role))
+  allow(!me.digital && isEditor(me.role))
   const at = Date.now()
   const log = (action: string, c: Contribution, result?: string) => {
     store.audit(team.id, {
@@ -187,7 +249,7 @@ export function editCatalog(store: Store, team: Space, me: Member, x: Action, di
           targets.every((t) => t !== team.id && store.db.prepare('SELECT 1 FROM spaces WHERE id=?').get(t)),
         '请填写有效的其他团队 ID',
       )
-    const c: Contribution = {
+    const c: Listing = {
       ...snapshot,
       id: uid(),
       team: team.id,
@@ -204,6 +266,13 @@ export function editCatalog(store: Store, team: Space, me: Member, x: Action, di
       audience: x.audience,
       targets,
     }
+    if (kind === 'skill') {
+      check(
+        team.members.some((m) => availableForReview(team, m) && (!team.requireReview || m.id !== me.id)),
+        '没有合格的审核人，请先分配其他发布人',
+      )
+      prepareListing(team, me, c, x.delivery, x.summary)
+    }
     write(store, c)
     return log('提交资源共享', c)
   }
@@ -213,6 +282,9 @@ export function editCatalog(store: Store, team: Space, me: Member, x: Action, di
       visible(c, team.id) && eligible(store, c) && canShareDocument(store, c, team, me),
       '资源已下架或当前团队无权使用',
     )
+    if (c.kind === 'skill' && team.id !== c.team)
+      return log('接收定向独立副本', c, installNamedCopy(store, team, me, c, x))
+    const snapshot = c.kind === 'skill' ? localListing(c, team) : c
     let input: Action
     const scope = x.scope === 'team' ? 'team' : 'personal'
     if (c.kind === 'knowledge') {
@@ -246,9 +318,9 @@ export function editCatalog(store: Store, team: Space, me: Member, x: Action, di
         op: 'skill.save',
         scope,
         name: x.name || c.name,
-        content: c.body,
-        description: c.description,
-        files: c.files,
+        content: snapshot.body,
+        description: snapshot.description,
+        files: snapshot.files,
         slug: x.slug || c.slug,
       }
     const { result } = change(
@@ -285,13 +357,21 @@ export function editCatalog(store: Store, team: Space, me: Member, x: Action, di
       kind: c.kind,
       description: c.description,
     })
-    check(current.version === c.version && current.body === c.body, '来源已变化，请驳回后重新提交')
+    if (c.kind === 'skill') allow(availableForReview(team, me), '请由在岗发布人审核')
+    check(current.version === c.version, '来源已变化，请驳回后重新提交')
+    if (c.kind === 'skill' && c.audience !== 'team') portableSource(team, c)
+    else check(current.body === c.body, '来源已变化，请驳回后重新提交')
     const old = store.db.prepare("SELECT body FROM catalog WHERE team=? AND status='approved'").all(team.id)
     for (const row of old) {
       const prior = JSON.parse(String(row.body)) as Contribution
-      if (prior.family === c.family) write(store, { ...prior, status: 'removed' })
+      if (prior.family === c.family) {
+        retireSkillListing(store, prior, me, c)
+        write(store, { ...prior, status: 'removed' })
+      }
     }
+    approveNamedCopies(store, c, me)
   }
+  if (decision === 'removed') retireSkillListing(store, c, me)
   c.status = decision
   c.decided = at
   c.reviewer = me.name

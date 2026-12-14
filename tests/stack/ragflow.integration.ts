@@ -1,3 +1,4 @@
+import { allowDestination } from '../fixtures/allow-destination.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Lab, until } from './engine.ts'
@@ -27,6 +28,7 @@ test(
       key: rag.key,
       datasets: [tag],
     })
+    await allowDestination((x) => call('egress', x), source, 'search')
     const service = await grant(source)
     const question = '南区门店牛奶库存低于多少瓶时需要补货？'
     const raw = await until(

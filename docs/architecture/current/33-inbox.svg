@@ -1,0 +1,83 @@
+<svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">每天先看哪些事</title><desc id="d">同一条待办会跟随业务状态变化。处理人只能打开当前有权办理的事项。 示例中，小周只接手被明确移交的工作。原负责人的私人委托、聊天和资料权限仍留在原范围内。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<g id="header">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.1"/>
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="44" fill="#162744" font-family="Arial,sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<a href="01-overview.svg" aria-label="01 一件工作怎样在 Mira 中办完"><rect x="49" y="16" width="104" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="174" y="44" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">团队和权限</text>
+<text x="326" y="44" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="400" textLength="294.27" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    本地验收版    /    2026.12.14</text>
+<text x="871" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="32-recovery.svg" aria-label="32 备份、故障与恢复"><rect x="858" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="967" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="32" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="946" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1044" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="34-identities.svg" aria-label="34 两个工号怎样共用一个助手"><rect x="1031" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="1154" y="45" fill="#162744" font-family="Arial,sans-serif" font-size="23" font-weight="600" textLength="25.583" lengthAdjust="spacingAndGlyphs">33</text>
+<text x="1197.84" y="43" fill="#516782" font-family="Arial,sans-serif" font-size="15.5" font-weight="600" textLength="30.16" lengthAdjust="spacingAndGlyphs">/  44</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="125" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="252" lengthAdjust="spacingAndGlyphs">每天先看哪些事</text>
+<text x="1112.85" y="120" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="115.154" lengthAdjust="spacingAndGlyphs">首页 / 我的待办</text>
+<text x="52" y="165" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="630.4" lengthAdjust="spacingAndGlyphs">同一条待办会跟随业务状态变化。处理人只能打开当前有权办理的事项。</text>
+</g><g id="diagram">
+<text x="52" y="217" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="64" lengthAdjust="spacingAndGlyphs">办理顺序</text>
+<path d="M145 211 L1228 211" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<rect x="52" y="243" width="261" height="163" rx="13" fill="#F2EFFF" stroke="none" stroke-width="1.1"/>
+<text x="73" y="280" fill="#5640BA" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">01</text>
+<text x="112" y="281" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="42" lengthAdjust="spacingAndGlyphs">汇总</text>
+<path d="M73 302 L292 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="73" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="175" lengthAdjust="spacingAndGlyphs">任务、审批、质量反馈</text>
+<text x="73" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">费用告警和安全处置</text>
+<path d="M322 324 L348 324" fill="none" stroke="#516782" stroke-width="2.3"/>
+<path d="M338.243 318.92 L348 324 L338.243 329.08 Z" fill="#516782" stroke="#516782" stroke-width="1.5"/>
+<rect x="357" y="243" width="261" height="163" rx="13" fill="#EAF3FF" stroke="none" stroke-width="1.1"/>
+<text x="378" y="280" fill="#245BA5" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">02</text>
+<text x="417" y="281" fill="#245BA5" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="126" lengthAdjust="spacingAndGlyphs">分给能办的人</text>
+<path d="M378 302 L597 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="378" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="175" lengthAdjust="spacingAndGlyphs">核对角色、事项和期限</text>
+<text x="378" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="175" lengthAdjust="spacingAndGlyphs">逾期项目保留原始时间</text>
+<path d="M627 324 L653 324" fill="none" stroke="#516782" stroke-width="2.3"/>
+<path d="M643.243 318.92 L653 324 L643.243 329.08 Z" fill="#516782" stroke="#516782" stroke-width="1.5"/>
+<rect x="662" y="243" width="261" height="163" rx="13" fill="#EAF3FF" stroke="none" stroke-width="1.1"/>
+<text x="683" y="280" fill="#245BA5" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">03</text>
+<text x="722" y="281" fill="#245BA5" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="84" lengthAdjust="spacingAndGlyphs">打开原单</text>
+<path d="M683 302 L902 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="683" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="140" lengthAdjust="spacingAndGlyphs">跳到对应工作页面</text>
+<text x="683" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">再查权限和最新状态</text>
+<path d="M932 324 L958 324" fill="none" stroke="#516782" stroke-width="2.3"/>
+<path d="M948.243 318.92 L958 324 L948.243 329.08 Z" fill="#516782" stroke="#516782" stroke-width="1.5"/>
+<rect x="967" y="243" width="261" height="163" rx="13" fill="#E5F6F1" stroke="none" stroke-width="1.1"/>
+<text x="988" y="280" fill="#076864" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">04</text>
+<text x="1027" y="281" fill="#076864" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="105" lengthAdjust="spacingAndGlyphs">决定或移交</text>
+<path d="M988 302 L1207 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="988" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">写回原单并更新待办</text>
+<text x="988" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">处理记录可以再查询</text>
+<text x="52" y="459" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="64" lengthAdjust="spacingAndGlyphs">实际场景</text>
+<path d="M145 453 L1228 453" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<rect x="52" y="483" width="576" height="151" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.1"/>
+<rect x="74" y="505" width="6" height="25" rx="3" fill="#076864" stroke="none" stroke-width="1.1"/>
+<text x="94" y="526" fill="#076864" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="105" lengthAdjust="spacingAndGlyphs">负责人休假</text>
+<text x="74" y="569" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="202.4" lengthAdjust="spacingAndGlyphs">按时间和范围指定代理人</text>
+<text x="74" y="605" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="386.4" lengthAdjust="spacingAndGlyphs">交接时仍要核对资格，申请人不能借代理自批。</text>
+<rect x="652" y="483" width="576" height="151" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.1"/>
+<rect x="674" y="505" width="6" height="25" rx="3" fill="#91500C" stroke="none" stroke-width="1.1"/>
+<text x="694" y="526" fill="#91500C" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="126" lengthAdjust="spacingAndGlyphs">负责人已离岗</text>
+<text x="674" y="569" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="257.6" lengthAdjust="spacingAndGlyphs">撤销旧资格，重新分配未结事项</text>
+<text x="674" y="605" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="368" lengthAdjust="spacingAndGlyphs">缺少合格人时提示补充，不让申请无声积压。</text>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.1"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.1"/>
+<text x="89" y="705" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="400" textLength="778.3" lengthAdjust="spacingAndGlyphs">示例中，小周只接手被明确移交的工作。原负责人的私人委托、聊天和资料权限仍留在原范围内。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="784" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="784" fill="#384D68" font-family="Arial,sans-serif" font-size="15" font-weight="400" textLength="317.637" lengthAdjust="spacingAndGlyphs">inbox.ts   /   inbox-work.ts   /   inbox-handover.ts</text>
+<text x="767.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="177.87" lengthAdjust="spacingAndGlyphs">18   运行审批、复核与补件</text>
+<a href="18-approvals.svg" aria-label="18 运行审批、复核与补件"><rect x="675" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="990.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="237.87" lengthAdjust="spacingAndGlyphs">40   采购中断后，怎样避免重复下单</text>
+<a href="40-purchase-recovery.svg" aria-label="40 采购中断后，怎样避免重复下单"><rect x="958" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+</g></g></svg>

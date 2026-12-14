@@ -1,3 +1,4 @@
+import { allowDestination } from '../fixtures/allow-destination.ts'
 import { test } from 'node:test'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import assert from 'node:assert/strict'
@@ -97,6 +98,8 @@ test(
     assert.equal((await admin.state()).role, 'owner')
     await admin.call('platform', { op: 'list' }, 403)
     await admin.act({ op: 'model.update', models: [provider], defaultModel: provider })
+    await allowDestination((x) => admin.call('egress', x), provider, 'model')
+    await allowDestination((x) => admin.call('egress', x), handbook, 'search')
     const service = await admin.grant(stock, true)
     const source = await admin.grant(handbook)
     const library = (await admin.state()).team.services.find((s) => s.id === source.id)!
@@ -149,7 +152,14 @@ test(
       links: [{ id: child, v: 1, brief: '提取涉及的商品' }],
     }
     const id = await author.act({ op: 'agent.save', config })
-    const release = { op: 'agent.review', id, rev: 1, audience: 'team', note: '核实补货条件' }
+    const release = {
+      op: 'agent.review',
+      id,
+      rev: 1,
+      reviewer: lead.user,
+      audience: 'team',
+      note: '核实补货条件',
+    }
     await author.call('action', release, 400)
     const preview = await fetch(base + '/api/run', {
       method: 'POST',
@@ -172,6 +182,8 @@ test(
     assert.equal(forge.upstream.calls.length, 0)
     const review = await author.act(release)
     await author.call('action', { op: 'review.decide', id: review, status: 'approved' }, 403)
+    // The former owner still holds a publisher role but was not assigned this review.
+    await operator.call('action', { op: 'review.decide', id: review, status: 'approved' }, 403)
     await admin.act({ op: 'review.decide', id: review, status: 'approved' })
     const operation = { service: service.id, cap: service.caps[0], args: { code: 'C58' } }
     const input = {

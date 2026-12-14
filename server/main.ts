@@ -60,7 +60,15 @@ async function start() {
         server: { middlewareMode: true, hmr: false },
         appType: 'spa',
       })
-    server = application(store, { dev: dev?.middlewares, origin, inviteOnly, sandbox, dispatcher, bao })
+    server = application(store, {
+      dev: dev?.middlewares,
+      origin,
+      inviteOnly,
+      sandbox,
+      dispatcher,
+      bao,
+      log: (entry) => console.info(JSON.stringify(entry)),
+    })
     const port = Number(process.env.PORT || 48231)
     server.once('error', async (error: NodeJS.ErrnoException) => {
       if (error.code === 'EADDRINUSE')

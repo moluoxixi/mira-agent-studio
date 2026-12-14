@@ -85,6 +85,10 @@ async function snapshot(ep: Endpoint, signal: AbortSignal) {
 
 function verify(team: Space, x: Action, user: string) {
   const s = required(team.services.find((s) => s.id === x.id))
+  allow(
+    !s.policy?.link && !s.policy?.formal && !s.policy?.policies?.length,
+    '原库只读，正式制度须按生效版本检索，不能切换索引',
+  )
   const me = required(team.members.find((m) => m.id === user))
   allow(me.role === 'owner' && !libraryScope(team, s, [user], 'read'), '需要全库原文和管理权限')
   check(

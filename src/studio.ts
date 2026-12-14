@@ -1,3 +1,5 @@
+import { submitFiles } from './file-transfer'
+import { confirmImpact } from '../shared/impact'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { canPublish, isEditor, type State, type Agent, type Action, type AgentConfig } from '../shared/types'
 export const data = shallowRef<State>()
@@ -9,10 +11,10 @@ export const team = computed(() => state.value.team)
 export const admin = computed(() => state.value.role === 'owner')
 export const edit = computed(() => isEditor(state.value.role))
 export const publish = computed(() => canPublish(state.value.role))
-export const current = ref(location.hash.slice(1) || 'agents')
+export const current = ref(location.hash.slice(1) || 'home')
 export const page = computed(() => current.value.split('/')[0])
 export const routeTeam = computed(() =>
-  ['edit', 'use', 'chat', 'staff', 'runs'].includes(page.value) ? current.value.split('/')[2] : '',
+  ['edit', 'use', 'chat', 'staff', 'runs', 'logs'].includes(page.value) ? current.value.split('/')[2] : '',
 )
 export const active = computed(() => team.value.agents.find((a) => a.id === current.value.split('/')[1]))
 export const ui = reactive({
@@ -73,7 +75,7 @@ export function go(path: string, force = false) {
   window.scrollTo(0, 0)
 }
 window.addEventListener('hashchange', () => {
-  const next = location.hash.slice(1) || 'agents'
+  const next = location.hash.slice(1) || 'home'
   if (next === current.value) return
   if (!leave()) {
     location.hash = current.value
@@ -97,6 +99,11 @@ export async function api<T = any>(
   params: unknown = {},
   identity = data.value?.me.id,
 ): Promise<T> {
+  if (identity && data.value?.originals && params && typeof params === 'object')
+    return submitFiles(endpoint, params, identity, (body) => sendJson<T>(endpoint, body, identity))
+  return sendJson<T>(endpoint, params, identity)
+}
+async function sendJson<T>(endpoint: string, params: unknown, identity?: string): Promise<T> {
   const bind = identity && !['oidc', 'login', 'start', 'register'].includes(endpoint)
   const r = await fetch('/api/' + endpoint, {
     method: 'POST',
@@ -104,6 +111,11 @@ export async function api<T = any>(
     body: JSON.stringify(params),
   })
   const obj = await r.json()
+  if (r.status === 409 && obj.impactPreview) {
+    const impactLock = await confirmImpact(obj.impactPreview)
+    if (identity !== data.value?.me.id) throw new Error('登录账号已切换，请重新查看影响')
+    return sendJson<T>(endpoint, { ...(params as object), impactLock }, identity)
+  }
   if (!r.ok) throw Object.assign(Error(obj.message || '操作失败，请稍后重试'), { status: r.status })
   return obj
 }
@@ -176,7 +188,7 @@ export async function switchTeam(id: string) {
   await attempt(async () => {
     await refresh(id)
     localStorage.miraTeam = id
-    go('agents', true)
+    go('home', true)
   })
 }
 export const dateTime = (time: number) =>

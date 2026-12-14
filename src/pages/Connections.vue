@@ -74,10 +74,12 @@ const blank = () => ({
   at: 0,
   description: '',
   model: '',
-  inputPrice: 0,
-  outputPrice: 0,
+  free: false,
+  inputPrice: undefined as number | undefined,
+  outputPrice: undefined as number | undefined,
   context: 16384,
   target: '',
+  sensitive: true,
   keySet: false,
   viaContextForge: false,
 })
@@ -88,6 +90,11 @@ const why = computed(() => {
   const f = form.value
   return (
     busy.value ||
+    (f.kind === 'mcp' && f.sensitive && !f.target
+      ? targets.value.length && !f.id
+        ? '请选择按用户或工号授权的身份来源'
+        : '请先登记企业身份代理并新建按身份授权的连接'
+      : '') ||
     (f.viaContextForge && !f.keySet && !key.value.trim() ? '请填写 ContextForge 网关凭据后保存' : '') ||
     (!f.name.trim() || !f.url.trim()
       ? '请填写名称和完整地址'
@@ -119,6 +126,7 @@ async function load() {
 onMounted(load)
 function open(c?: Connector) {
   form.value = { ...blank(), ...c }
+  if (c?.kind === 'mcp') form.value.sensitive = !!c.target || c.sensitive === true
   datasets.value = c?.datasets?.join(', ') || ''
   cleared.value = false
   key.value = ''
@@ -129,12 +137,14 @@ function close() {
   key.value = ''
 }
 function changeIdentity() {
+  if (form.value.target) form.value.sensitive = true
   form.value.viaContextForge = false
   key.value = ''
   cleared.value = false
 }
 function changed() {
   form.value.target = ''
+  form.value.sensitive = true
   changeIdentity()
 }
 async function change(params: { op: string; [key: string]: unknown }, msg: string) {
@@ -216,12 +226,15 @@ async function update(c: Connector, remove = false) {
         <span class="icon-sq"><component :is="icons[c.kind]" /></span>
         <div class="grow">
           <div class="row wrap">
-            <strong>{{ c.name }}</strong><span class="pill" :class="{ good: c.enabled }">{{
-              c.enabled ? '可用' : '已停用'
-            }}</span>
+            <strong>{{ c.name }}</strong><span class="pill" v-if="c.model">{{
+              c.free ? '明确免费' : c.inputPrice || c.outputPrice ? '已定价' : '未定价'
+            }}</span
+            ><span class="pill" :class="{ good: c.enabled }">{{ c.enabled ? '可用' : '已停用' }}</span>
           </div>
           <p class="hint ellipsis" :title="c.url">
-            {{ labels[c.kind] }} · {{ c.viaContextForge ? 'ContextForge · ' : ''
+            {{ labels[c.kind] }} ·
+            <template v-if="c.kind === 'mcp'">{{ c.target ? '按个人或工号授权' : '限共享资料' }} · </template>
+            {{ c.viaContextForge ? 'ContextForge · ' : ''
             }}{{ c.model || c.target || (c.keySet ? '已配置凭据' : '无固定凭据') }} ·
             {{ c.url }}
           </p>
@@ -300,13 +313,23 @@ async function update(c: Connector, remove = false) {
         /></label>
         <label class="field"
           ><span>输入单价（元 / 百万 Token）</span
-          ><input type="number" min="0" step="0.01" v-model.number="form.inputPrice"
+          ><input type="number" min="0" step="0.01" :readonly="form.free" v-model.number="form.inputPrice"
         /></label>
         <label class="field"
           ><span>输出单价（元 / 百万 Token）</span
-          ><input type="number" min="0" step="0.01" v-model.number="form.outputPrice"
+          ><input type="number" min="0" step="0.01" :readonly="form.free" v-model.number="form.outputPrice"
         /></label>
       </div>
+      <label class="web-check" v-if="isModel"
+        ><input
+          type="checkbox"
+          v-model="form.free"
+          @change="form.inputPrice = form.outputPrice = undefined"
+        />确认此模型免费</label
+      >
+      <p v-if="isModel" class="hint">
+        单价均留空或均为 0 时需明确勾选免费，否则视为未定价。设置金额硬上限后，未定价模型暂不可用。
+      </p>
       <label v-if="form.kind === 'ragflow'" class="field"
         ><span>数据集 ID</span
         ><textarea rows="2" placeholder="多个 ID 用逗号分隔" :readonly="!!form.id" v-model="datasets" />
@@ -318,6 +341,21 @@ async function update(c: Connector, remove = false) {
           <option v-for="t in targets" :value="t">按用户换取短期凭据 · {{ t }}</option>
         </select></label
       >
+      <template v-if="form.kind === 'mcp'">
+        <label v-if="!form.target" class="web-check"
+          ><input type="checkbox" v-model="form.sensitive" />包含需要区分用户或工号的业务数据</label
+        >
+        <p class="info" v-if="form.sensitive && !form.target">
+          敏感连接需要企业身份代理。{{
+            targets.length && !form.id
+              ? '请在身份来源中选择对应的业务系统。'
+              : '请由部署管理员登记授权目标，再新建按身份授权的连接。'
+          }}
+        </p>
+        <p v-else-if="!form.target" class="hint">
+          固定账号仅用于已确认可共享的资料。对外发出查询还需指定接收方和允许的字段。
+        </p>
+      </template>
       <template v-if="form.target">
         <p class="info">每次使用「{{ form.target }}」都按提交人的身份换取短期凭据。业务系统核对数据权限。</p>
         <label v-if="form.kind === 'mcp' && !form.id" class="web-check">

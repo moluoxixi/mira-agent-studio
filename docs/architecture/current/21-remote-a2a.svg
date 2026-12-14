@@ -1,29 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
-<title id="t">跨服务 A2A 交办</title><desc id="d">跨服务时走 A2A 1.0 的 JSON-RPC 文本接口。对方可以直接返回消息，也可以给出一个需要继续跟踪的任务编号。 出站自主交办要获准外连并审批具体内容。问答和流程的固定协作按已发布的分工发送问题。对端负责自己的隔离和回收。</desc>
+<svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">跨服务 A2A 交办</title><desc id="d">跨服务时走 A2A 1.0 的 JSON-RPC 文本接口。对方可以直接返回消息，也可以给出一个需要继续跟踪的任务编号。 短时查询故障不触发取消。重启后按对端编号续查。主动取消需对方确认，出站前另核对允许的接收方和字段。</desc>
 <g stroke-linejoin="round" stroke-linecap="round">
-<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
 <g id="header">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.1"/>
 <path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
 <path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
 <path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
-<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
-<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
-<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">执行与协作</text>
-<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
-<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
-<a href="20-local-a2a.svg" aria-label="20 Agent 内部交办"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
-<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
-<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
-<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
-<a href="22-task-states.svg" aria-label="22 任务状态、暂停与取消"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
-<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
-<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">21</text>
-<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
-<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
-<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="271.224" lengthAdjust="spacingAndGlyphs">跨服务 A2A 交办</text>
-<text x="967.397" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="260.603" lengthAdjust="spacingAndGlyphs">连接管理 / Agent 中心 → 协作目录</text>
-<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="996.859" lengthAdjust="spacingAndGlyphs">跨服务时走 A2A 1.0 的 JSON-RPC 文本接口。对方可以直接返回消息，也可以给出一个需要继续跟踪的任务编号。</text>
+<text x="93" y="44" fill="#162744" font-family="Arial,sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<a href="01-overview.svg" aria-label="01 一件工作怎样在 Mira 中办完"><rect x="49" y="16" width="104" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="174" y="44" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">执行与协作</text>
+<text x="326" y="44" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="400" textLength="294.27" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    本地验收版    /    2026.12.14</text>
+<text x="871" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="20-local-a2a.svg" aria-label="20 Agent 内部交办"><rect x="858" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="967" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="32" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="946" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1044" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="22-task-states.svg" aria-label="22 任务状态、暂停与取消"><rect x="1031" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="1154" y="45" fill="#162744" font-family="Arial,sans-serif" font-size="23" font-weight="600" textLength="25.583" lengthAdjust="spacingAndGlyphs">21</text>
+<text x="1197.84" y="43" fill="#516782" font-family="Arial,sans-serif" font-size="15.5" font-weight="600" textLength="30.16" lengthAdjust="spacingAndGlyphs">/  44</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="125" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="271.224" lengthAdjust="spacingAndGlyphs">跨服务 A2A 交办</text>
+<text x="967.397" y="120" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="260.603" lengthAdjust="spacingAndGlyphs">连接管理 / Agent 中心 → 协作目录</text>
+<text x="52" y="165" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="996.859" lengthAdjust="spacingAndGlyphs">跨服务时走 A2A 1.0 的 JSON-RPC 文本接口。对方可以直接返回消息，也可以给出一个需要继续跟踪的任务编号。</text>
 </g><g id="diagram">
+
 <text x="278" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="108.752" lengthAdjust="spacingAndGlyphs">01    入口与身份</text>
 <text x="613" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="108.752" lengthAdjust="spacingAndGlyphs">02    消息和状态</text>
 <text x="948" y="213.508" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.3" font-weight="600" textLength="93.452" lengthAdjust="spacingAndGlyphs">03    怎么结束</text>
@@ -50,8 +52,8 @@
 <g aria-label="按原编号 GetTask">
 <rect x="933" y="247.5" width="295" height="111" rx="12" fill="#E4F5F0" stroke="#ADE0D2" stroke-width="1.25"/>
 <text x="951" y="285.172" fill="#087568" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="165.444" lengthAdjust="spacingAndGlyphs">按原编号 GetTask</text>
-<text x="951" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">需要输入或授权时先在对端</text>
-<text x="951" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="218.4" lengthAdjust="spacingAndGlyphs">处理，然后回来续查同一任务</text>
+<text x="951" y="313.948" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">短时故障按原编号重查</text>
+<text x="951" y="338.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="168" lengthAdjust="spacingAndGlyphs">需补件时先在对端处理</text>
 </g>
 <rect x="52" y="406" width="4" height="68" rx="2" fill="#275AA1" stroke="none" stroke-width="1.2"/>
 <text x="71" y="433.848" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21.8" font-weight="600" textLength="130.8" lengthAdjust="spacingAndGlyphs">接收外部请求</text>
@@ -104,22 +106,14 @@
 <text x="951" y="612.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="201.6" lengthAdjust="spacingAndGlyphs">已发生的操作无法自动撤回</text>
 </g>
 </g><g id="annotations">
-<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
-<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
-<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="977.4" lengthAdjust="spacingAndGlyphs">出站自主交办要获准外连并审批具体内容。问答和流程的固定协作按已发布的分工发送问题。对端负责自己的隔离和回收。</text>
-<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
-<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
-<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="84.059" lengthAdjust="spacingAndGlyphs">a2a.ts · L353</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/a2a.ts#L353" aria-label="server/a2a.ts#L353"><rect x="128" y="762" width="92.059" height="32" fill="transparent"/></a>
-<text x="239.059" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="39.22" lengthAdjust="spacingAndGlyphs">http.ts</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/http.ts" aria-label="server/http.ts"><rect x="235.059" y="762" width="47.22" height="32" fill="transparent"/></a>
-<text x="301.279" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="41.618" lengthAdjust="spacingAndGlyphs">jobs.ts</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/jobs.ts" aria-label="server/jobs.ts"><rect x="297.279" y="762" width="49.618" height="32" fill="transparent"/></a>
-<text x="365.897" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="151.256" lengthAdjust="spacingAndGlyphs">src/pages/Directory.vue</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/pages/Directory.vue" aria-label="src/pages/Directory.vue"><rect x="361.897" y="762" width="159.256" height="32" fill="transparent"/></a>
-<text x="1059.684" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">22  任务状态、暂停与取消</text>
-<a href="22-task-states.svg" aria-label="22 任务状态、暂停与取消"><rect x="1053.684" y="761" width="180.316" height="34" fill="transparent"/></a>
-<text x="908.069" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="128.615" lengthAdjust="spacingAndGlyphs">20  Agent 内部交办</text>
-<a href="20-local-a2a.svg" aria-label="20 Agent 内部交办"><rect x="902.069" y="761" width="140.615" height="34" fill="transparent"/></a>
-</g>
-</g></svg>
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.1"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.1"/>
+<text x="89" y="705" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="400" textLength="886.9" lengthAdjust="spacingAndGlyphs">短时查询故障不触发取消。重启后按对端编号续查。主动取消需对方确认，出站前另核对允许的接收方和字段。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="784" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="784" fill="#384D68" font-family="Arial,sans-serif" font-size="15" font-weight="400" textLength="300.945" lengthAdjust="spacingAndGlyphs">a2a.ts   /   http.ts   /   jobs.ts   /   Directory.vue</text>
+<text x="767.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="177.87" lengthAdjust="spacingAndGlyphs">22   任务状态、暂停与取消</text>
+<a href="22-task-states.svg" aria-label="22 任务状态、暂停与取消"><rect x="675" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="990.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="237.87" lengthAdjust="spacingAndGlyphs">40   采购中断后，怎样避免重复下单</text>
+<a href="40-purchase-recovery.svg" aria-label="40 采购中断后，怎样避免重复下单"><rect x="958" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+</g></g></svg>

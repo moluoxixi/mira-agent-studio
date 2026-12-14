@@ -12,10 +12,12 @@ export type Connector = {
   enabled: boolean
   keySet: boolean
   target?: string
+  sensitive?: boolean
   viaContextForge?: boolean
   model?: string
   context?: number
   datasets?: string[]
+  free?: boolean
   inputPrice?: number
   outputPrice?: number
   at: number
@@ -40,7 +42,12 @@ export type DocumentMeta = {
   chunks: number
 }
 export type Excerpt = ResourceFile & { score: number }
-export type ResourceFile = { name: string; text: string; origin?: import('./knowledge.ts').Origin }
+export type ResourceFile = {
+  name: string
+  text: string
+  original?: boolean
+  origin?: import('./knowledge.ts').Origin
+}
 export type TurnStatus =
   'scheduled' | 'approval' | 'queued' | 'running' | 'paused' | 'done' | 'cancelled' | 'error' | 'rejected'
 export const jobLabel: Record<TurnStatus, string> = {
@@ -58,11 +65,14 @@ export const pendingJob = (s: TurnStatus) => ['scheduled', 'approval', 'queued',
 export type Timeline = { at: number; text: string; runId?: string }
 export type WorkItem = {
   environments?: import('./execution.ts').Environment[]
-  pauseReason?: 'manual' | 'input'
+  pauseReason?: 'manual' | 'input' | 'login'
   progress?: import('./execution.ts').Progress
   actions?: import('./execution.ts').ActionSummary[]
   suggestion?: string
   artifacts?: ResourceFile[]
+  answerDenied?: string
+  attachmentDenied?: string
+  artifactDenied?: string
   origins?: import('./knowledge.ts').Origin[]
   withheld?: boolean
   id: string
@@ -82,6 +92,9 @@ export type WorkItem = {
   text: string
   files: ResourceFile[]
   operation?: ChatRequest['operation']
+  verification?: import('./quality.ts').Verification
+  dataVerification?: import('./verification.ts').DataVerification
+  policyVerification?: import('./policy-doc.ts').PolicyVerification
   answer: string
   error?: string
   history: Timeline[]
@@ -98,6 +111,11 @@ export type WorkItem = {
   reason?: string
   operationName?: string
   approvalSeal?: { by: string; at: number; proof: string }
+  resourceStamp?: string
+  assignedReviewer?: string
+  deadline?: number
+  replaces?: string
+  requiresLogin?: boolean
   approvedBy?: string
   via?: 'a2a' | 'web' | 'staff'
   assignment?: import('./staff.ts').Assignment
@@ -126,6 +144,10 @@ export type WorkSummary = Pick<
   | 'needsApproval'
   | 'requiredApproval'
   | 'via'
+  | 'pauseReason'
+  | 'replaces'
+  | 'assignedReviewer'
+  | 'deadline'
   | 'requestedBy'
   | 'actions'
   | 'withheld'
@@ -156,7 +178,16 @@ export type WorkList = {
 
 // The streamed task body and its separately recorded rating may change independently.
 export const itemRevision = (j: WorkItem) =>
-  [j.updated, j.status, j.attempt, j.rating || '', j.withheld ? 'hidden' : ''].join('/')
+  [
+    j.updated,
+    j.status,
+    j.attempt,
+    j.rating || '',
+    j.withheld ? 'hidden' : '',
+    j.answerDenied || '',
+    j.attachmentDenied || '',
+    j.artifactDenied || '',
+  ].join('/')
 export const reviewLabel = {
   pending: '待审核',
   approved: '已通过',
@@ -178,6 +209,12 @@ export type Review = {
   members: string[]
   note: string
   restore?: number
+  proof?: import('./types.ts').TestProof
+  releaseRev?: number
+  pilot?: string[]
+  assigned?: string
+  transfers?: { at: number; from?: string; to?: string; reason: string }[]
+  deadline?: number
   status: keyof typeof reviewLabel
   decided?: number
   reviewer?: string

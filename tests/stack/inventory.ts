@@ -9,6 +9,7 @@ export async function inventory(
   lab: Lab,
   verify: (token: string) => Promise<string>,
   acl: Map<string, string>,
+  delegations?: Map<string, { subject: string; until: number }>,
 ) {
   const calls: { subject: string; code: string; allowed: boolean }[] = []
   const service = createServer(async (req, res) => {
@@ -43,12 +44,23 @@ export async function inventory(
         ],
       }))
       backend.setRequestHandler(CallToolRequestSchema, ({ params }) => {
+        const reference = String(req.headers['x-mira-delegation'] || '')
+        if (reference) {
+          const record = delegations?.get(reference)
+          if (!record || record.until <= Date.now() || record.subject !== subject)
+            return { isError: true, content: [{ type: 'text', text: '未确认委托' }] }
+          delegations?.delete(reference)
+        }
         const code = String(params.arguments?.code)
         const allowed = acl.has(subject) && params.name === 'lookup_stock' && code === 'C58'
         calls.push({ subject, code, allowed })
         return allowed
           ? { content: [{ type: 'text', text: '商品 C58 的库存为 ' + acl.get(subject) + ' 瓶。' }] }
-          : { isError: true, content: [{ type: 'text', text: '未获该门店的查询权限' }] }
+          : {
+              isError: true,
+              structuredContent: { code: 'BUSINESS_DENIED' },
+              content: [{ type: 'text', text: '未获该门店的查询权限' }],
+            }
       })
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,

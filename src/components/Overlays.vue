@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import EnterpriseNotice from './EnterpriseNotice.vue'
+import RecoveryHandover from './RecoveryHandover.vue'
 import { computed, ref } from 'vue'
 import { Copy, Download } from '@lucide/vue'
 import { download } from '../web'
@@ -143,7 +145,7 @@ async function submit() {
       if (d === 'login') await api('login', { login: login.value, password: password.value })
       else await api('logout')
       localStorage.removeItem('miraTeam')
-      go('agents', true)
+      go('home', true)
       await init()
       toast(d === 'login' ? '登录成功' : '已退出当前账号')
     })
@@ -330,6 +332,8 @@ async function submit() {
         <p class="hint">更新后，其他登录会话将自动退出。</p>
       </template>
       <template v-if="d === 'profile'">
+        <RecoveryHandover />
+        <EnterpriseNotice :key="team.id" />
         <label class="field"><span>显示名称</span><input v-model="name" maxlength="24" /></label>
         <div class="row hint wrap">
           成员 ID <code>{{ state.me.id }}</code><Btn

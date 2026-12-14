@@ -1,10 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { libraryScope, setLibraryPolicy } from './library-access.ts'
 import { isLibrary, libraryGrant } from '../shared/knowledge.ts'
+import { effectiveEdition, editionStatus } from '../shared/policy-doc.ts'
+import { bindPolicySources, original, policyText } from './policy-doc-source.ts'
 import type { Store } from './store.ts'
-import { type Service, type Space, type Action, type Member } from '../shared/types.ts'
+import { type Service, type Space, type Run, type Action, type Member } from '../shared/types.ts'
 import type { DocumentMeta, Excerpt, Endpoint, ResourceFile } from '../shared/web.ts'
 import { allow, check, number, required, text, uid } from './core.ts'
+import { beginExternal, endExternal } from './usage.ts'
+import { beginEgress, projectQuestion, type Delivery } from './egress.ts'
 import { authorization, smallJson, type Identity } from './registry.ts'
 
 export function library(name: string, description: string, remote?: { id: string }) {
@@ -49,7 +53,7 @@ const words = (str: string) => {
   }
   return out
 }
-function splitText(content: string) {
+export function splitText(content: string) {
   const result: string[] = []
   let at = 0
   while (at < content.length) {
@@ -178,26 +182,45 @@ export class Knowledge {
     )
   }
   read(team: Space, me: Member, input: Action) {
+    bindPolicySources(this, team)
     const s = required(team.services.find((s) => s.id === input.id && isLibrary(s)))
     const docs = libraryScope(team, s, [me.id], 'read')
     allow(!docs || docs.includes(input.doc), '这份文档未授权')
-    const doc = required(s.documents?.find((d) => d.id === input.doc))
+    const source = s.policy?.link ? original(s) : { team, service: s }
+    const doc = required(source.service.documents?.find((d) => d.id === input.doc))
+    const rule = source.service.policy?.policies?.find((p) => p.doc === doc.id)
+    const canReview =
+      !s.policy?.link &&
+      (team.members.some((m) => m.id === me.id && m.role === 'owner') ||
+        rule?.owner === me.id ||
+        rule?.approver === me.id)
+    const canOpen = (v: number) =>
+      !rule ||
+      canReview ||
+      rule.editions.some((e) => e.v === v && e.decision === 'approved' && e.from <= Date.now())
     const v = number(input.v || doc.v, doc.v)
+    allow(canOpen(v), '该版本未正式生效，仅负责人和审批人可查阅')
+    allow(!rule || input.v !== undefined, '制度文档必须指定版本，不能作为无版本副本分发')
     const version = required(
       this.db
         .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-        .get(team.id, s.id, doc.id, v),
+        .get(source.team.id, source.service.id, doc.id, v),
     )
     const versions = this.db
       .prepare('SELECT meta FROM documents WHERE team=? AND service=? AND doc=? ORDER BY v DESC')
-      .all(team.id, s.id, doc.id)
+      .all(source.team.id, source.service.id, doc.id)
       .map((r) => JSON.parse(String(r.meta)) as DocumentMeta)
+      .filter((d) => canOpen(d.v))
+      .map((d) => {
+        const e = rule?.editions.filter((e) => e.v === d.v).at(-1)
+        return rule ? { ...d, status: e ? editionStatus(rule, e) : '草稿' } : d
+      })
     return { content: String(version.body), versions }
   }
   modify(team: Space, me: Member, input: Action) {
     allow(me.role === 'owner', '请联系管理员维护团队知识库')
     if (input.op === 'kb.create') {
-      const name = text(input.name, 40)
+      const name = policyText(input.name, 40)
       check(!team.services.some((s) => s.name === name), '已有同名资料')
       check(team.services.length < 64, '每个团队最多接入 64 项服务')
       const s = library(name, text(input.description || '团队知识库', 140))
@@ -209,6 +232,16 @@ export class Knowledge {
         input.scope === 'team'
           ? { scope: 'team', grants: [], revision: 0 }
           : { scope: 'selected', grants: [{ id: me.id, level: 'read' }], revision: 0 }
+      if (input.formal === true) {
+        check(['missing', 'unavailable'].includes(input.reason), '请说明自建制度库的原因')
+        s.policy.formal = true
+        s.policy.custody = {
+          reason: input.reason,
+          record: policyText(input.record, 80),
+          by: me.id,
+          at: Date.now(),
+        }
+      }
       team.services.unshift(s)
       return {
         action: '创建知识库',
@@ -228,6 +261,7 @@ export class Knowledge {
       }
     }
     const s = this.service(team, input.id)
+    allow(!s.policy?.link, '跨团队原库仅限只读，请由原库负责人维护')
     allow(libraryGrant(s, me).level === 'read' && !libraryGrant(s, me).docs, '需要全库原文权限才能维护文档')
     check(!s.index?.active, '请先切回本地检索，修改后重新核对索引')
     const docs = s.documents!
@@ -243,13 +277,38 @@ export class Knowledge {
       this.db.prepare('DELETE FROM documents WHERE team=? AND service=? AND doc=?').run(team.id, s.id, id)
       for (const g of s.policy?.grants || []) if (g.docs) g.docs = g.docs.filter((d) => d !== id)
       s.documents = docs.filter((d) => d.id !== id)
+      if (s.policy?.policies) s.policy.policies = s.policy.policies.filter((p) => p.doc !== id)
       return { action: '删除知识文档', target: s.name, detail: doc.name }
     }
     check(input.op === 'kb.save')
-    const name = text(input.name, 120)
+    const name = policyText(input.name, 120)
     check(!docs.some((d) => d.id !== id && d.name === name), '已有同名文档，请更新原文档或改名')
     check(old || docs.length < 200, '每个知识库最多 200 份文档')
-    const content = text(input.content, 100000)
+    const content = policyText(input.content, 100000)
+    const pending = s.policy?.policies?.find((p) => p.doc === id)?.editions.find((e) => !e.decision)
+    if (pending) {
+      pending.decision = 'withdrawn'
+      pending.decided = Date.now()
+      pending.reason = '文档已换版，原申请已撤回'
+    }
+    if (s.policy?.formal || input.formal === true) {
+      check(s.policy, '请先配置知识库授权')
+      if (!s.policy.custody) {
+        check(
+          ['missing', 'unavailable'].includes(input.reason),
+          '请确认原库缺失或长期无法满足，并登记独立保管批准编号',
+        )
+        s.policy.custody = {
+          reason: input.reason,
+          record: policyText(input.record, 80),
+          by: me.id,
+          at: Date.now(),
+        }
+      }
+      s.policy.policies ??= []
+      if (!s.policy.policies.some((p) => p.doc === id))
+        s.policy.policies.push({ doc: id, owner: me.id, approver: '', editions: [] })
+    }
     const parts = splitText(content)
     const v = (old?.v || 0) + 1
     const doc: DocumentMeta = {
@@ -277,36 +336,86 @@ export class Knowledge {
       result: id,
     }
   }
-  search(team: Space, id: string, question: string, principals?: string[]): Excerpt[] {
+  search(team: Space, id: string, question: string, principals?: string[], at = Date.now()): Excerpt[] {
+    bindPolicySources(this, team)
     const s = required(
       team.services.find((s) => s.id === id && isLibrary(s)),
       '知识库不存在',
     )
     allow(principals, '请提供知识库访问身份')
-    const permitted = libraryScope(team, s, principals)
+    let permitted = libraryScope(team, s, principals)
+    const source = s.policy?.link ? original(s) : { team, service: s }
+    const local = source.service
     check(!s.index?.active && (s.type === 'knowledge' || s.index), '当前知识库未使用本地索引')
     const all = words(text(question, 5000))
     const terms = [...new Set(all.filter((t) => t.length > 1))].slice(0, 60)
     const query = (terms.length ? terms : all.slice(0, 12)).map((t) => '"' + t + '"').join(' OR ')
     if (!query) return []
-    return this.db
+    const governed = local.policy?.policies || []
+    const formal: Excerpt[] = []
+    for (const p of governed) {
+      if (permitted && !permitted.includes(p.doc)) continue
+      const e = effectiveEdition(p, at)
+      if (!e) continue
+      const body = this.db
+        .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
+        .get(source.team.id, local.id, p.doc, e.v)
+      check(body, '无法核实生效版本，请联系知识负责人')
+      const paragraph = splitText(String(body.body))[e.part - 1]
+      check(paragraph, '无法核实制度原文，请联系知识负责人')
+      const termsInDoc = new Set(words([paragraph, e.meta.name, e.topic, e.scope].join(' ')))
+      const matches = (terms.length ? terms : all).filter((w) => termsInDoc.has(w)).length
+      if (!matches && !question.includes(e.topic)) continue
+      const score = matches + (question.includes(e.topic) ? 20 : 0) + (question.includes(e.scope) ? 30 : 0)
+      formal.push({
+        origin: {
+          library: id,
+          doc: p.doc,
+          version: e.v,
+          part: String(e.part),
+          topic: e.topic,
+          scope: e.scope,
+          ...(s.policy?.link ? { link: s.policy.link } : {}),
+        },
+        name:
+          e.meta.name +
+          ' v' +
+          e.v +
+          ' · 第 ' +
+          e.part +
+          ' 段 · ' +
+          e.scope +
+          (at < Date.now() - 1000 ? ' · 历史时点' : ' · 现行制度'),
+        text: paragraph,
+        score,
+      })
+    }
+    if (governed.length)
+      permitted = (permitted || local.documents!.map((d) => d.id)).filter(
+        (id) => !governed.some((p) => p.doc === id),
+      )
+    formal.sort((a, b) => b.score - a.score)
+    if (permitted && !permitted.length) return formal.slice(0, 4)
+    const other = this.db
       .prepare(
         'SELECT doc,label,part,body,bm25(passages) AS score FROM passages WHERE team=? AND service=? AND passages MATCH ? ' +
           (permitted ? ' AND doc IN (SELECT value FROM json_each(?)) ' : '') +
           ' ORDER BY score LIMIT 4',
       )
-      .all(team.id, id, query, ...(permitted ? [JSON.stringify(permitted)] : []))
+      .all(source.team.id, local.id, query, ...(permitted ? [JSON.stringify(permitted)] : []))
       .map((row) => ({
         origin: {
           library: s.id,
           doc: String(row.doc),
           part: String(row.part),
-          version: required(s.documents?.find((d) => d.id === row.doc)).v,
+          version: required(local.documents?.find((d) => d.id === row.doc)).v,
+          ...(s.policy?.link ? { link: s.policy.link } : {}),
         },
         name: String(row.label) + ' · 第 ' + String(row.part) + ' 段',
         text: String(row.body),
         score: -Number(row.score),
       }))
+    return [...formal, ...other].slice(0, 4)
   }
 }
 export async function retrieve(
@@ -316,18 +425,25 @@ export async function retrieve(
   signal: AbortSignal,
   library?: Service,
   filter?: string[],
+  beforeSend?: () => Promise<void>,
+  delivery?: Delivery,
 ): Promise<Excerpt[]> {
   allow(actor.team === ep.team)
   check(ep.kind === 'ragflow' && ep.datasets?.length, '知识库未登记')
+  const query = text(question, 5000)
+  const auth = await authorization(ep, actor, signal)
+  await beforeSend?.()
+  signal.throwIfAborted()
+  delivery?.dispatch()
   const res = await fetch(ep.url.replace(/\/$/, '') + '/api/v1/retrieval', {
     method: 'POST',
     redirect: 'error',
     signal,
-    headers: { 'Content-Type': 'application/json', ...(await authorization(ep, actor, signal)) },
+    headers: { 'Content-Type': 'application/json', ...auth },
     body: JSON.stringify({
       dataset_ids: ep.datasets,
       ...(filter ? { document_ids: filter } : {}),
-      question: text(question, 5000),
+      question: query,
       page_size: 4,
       page: 1,
       highlight: false,
@@ -335,6 +451,7 @@ export async function retrieve(
   })
   const body = await smallJson(res)
   check(body.code === 0 && Array.isArray(body.data?.chunks), '知识库检索未成功，请检查数据集权限', 502)
+  delivery?.confirmed()
   const names = new Map<string, string>()
   if (Array.isArray(body.data?.doc_aggs))
     for (const doc of body.data.doc_aggs) {
@@ -389,8 +506,19 @@ export async function searchLibrary(
   question: string,
   signal: AbortSignal,
   direct = false,
+  request?: { run?: Run; check: () => void; original?: string; step?: string },
 ) {
   allow(principals.includes(actor.user) && actor.team === team.id)
+  signal.throwIfAborted()
+  team = bindPolicySources(store, store.space(actor.user, team.id).team)
+  const fresh = required(team.services.find((s) => s.id === service.id))
+  allow(
+    fresh.at === service.at &&
+      fresh.policy?.revision === service.policy?.revision &&
+      JSON.stringify(fresh.index) === JSON.stringify(service.index),
+    '检索前授权或资料已变化，请重新查询',
+  )
+  service = fresh
   const action = direct ? 'direct' : 'search'
   const docs = libraryScope(team, service, principals, action)
   const index = service.index
@@ -400,35 +528,116 @@ export async function searchLibrary(
   const filter = index?.documents.filter((d) => !docs || docs.includes(d.id)).map((d) => d.remote)
   if (index) allow(ep.at === index.at && filter?.length, '索引连接已变化，请重新核对')
   else allow(!docs, '当前连接不能限定文档，请先同步索引')
-  const hits = await retrieve(ep, actor, question, signal, service, filter)
-  signal.throwIfAborted()
-  const state = store.space(principals[0], team.id).team
-  const current = required(state.services.find((s) => s.id === service.id))
-  libraryScope(state, current, principals, action)
-  allow(
-    current.at === service.at &&
-      current.policy?.revision === service.policy?.revision &&
-      JSON.stringify(current.index) === JSON.stringify(index) &&
-      store.registry.get(team.id, ep.id)?.at === ep.at,
-    '检索期间授权或索引已变化，请重新查询',
-  )
-  if (index) {
-    // The remote index ranks passages only. Never release text absent from the authorised local document.
-    for (const hit of hits) {
-      const origin = required(hit.origin)
-      const doc = required(service.documents?.find((d) => d.id === origin.doc && d.v === origin.version))
-      const row = required(
-        store.db
-          .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-          .get(team.id, service.id, doc.id, doc.v),
-      )
-      allow(
-        normalized(String(row.body)).includes(normalized(hit.text)),
-        '检索原文与已核对版本不一致，请切回本地或重新同步',
-      )
-      hit.name = doc.name + ' v' + doc.v
-    }
+  const outbound = beginEgress(store, team, {
+    target: ep.id,
+    owner: principals[0],
+    actor,
+    agent: actor.invocation?.agent,
+    service: service.id,
+    run: request?.run,
+    step: request?.step,
+    kind: 'search',
+    fields: [
+      ...(direct ? ['direct' as const] : []),
+      ...(actor.authority || request?.run?.staffCase ? ['staff' as const] : []),
+      ...(actor.authority?.lane === 'personal' || (request?.run?.staffCase && actor.user !== principals[0])
+        ? ['personal' as const]
+        : []),
+    ],
+    content: question,
+  })
+  // An interactive lookup has no model run. Give it its own billing identity
+  // without manufacturing a successful assistant task or copying the question.
+  const meter: Run = request?.run ?? {
+    id: uid(),
+    at: Date.now(),
+    user: actor.user,
+    by: '',
+    agentId: '',
+    agent: '知识检索',
+    v: null,
+    rev: 0,
+    model: '',
+    skills: [],
+    mcp: [],
+    ms: 0,
+    tokens: 0,
+    status: 'running',
   }
-  return hits
+  let call: string | undefined,
+    completed = false,
+    sent = false
+  const guard = () => {
+    request?.check()
+    outbound.permit()
+    signal.throwIfAborted()
+    const state = store.space(principals[0], team.id).team
+    const current = required(state.services.find((s) => s.id === service.id))
+    libraryScope(state, current, principals, action)
+    allow(
+      current.at === service.at &&
+        current.policy?.revision === service.policy?.revision &&
+        JSON.stringify(current.index) === JSON.stringify(index) &&
+        store.registry.get(team.id, ep.id)?.at === ep.at,
+      '检索期间授权或索引已变化，请重新查询',
+    )
+  }
+  try {
+    let projected = ''
+    outbound.permit((rule) => {
+      projected = projectQuestion(
+        rule?.fields.includes('orderId') ? (request?.original ?? question) : question,
+        rule,
+      )
+    })
+    const hits = await retrieve(
+      ep,
+      actor,
+      projected,
+      signal,
+      service,
+      filter,
+      async () => {
+        guard()
+        call = beginExternal(store, team, meter, { kind: 'knowledge', service: service.id })
+        if (store.control) await store.control.flush()
+      },
+      {
+        dispatch() {
+          guard()
+          outbound.delivery.dispatch()
+          sent = true
+        },
+        confirmed: outbound.delivery.confirmed,
+      },
+    )
+    guard()
+    if (index) {
+      // The remote index ranks passages only. Never release text absent from the authorised local document.
+      for (const hit of hits) {
+        const origin = required(hit.origin)
+        const doc = required(service.documents?.find((d) => d.id === origin.doc && d.v === origin.version))
+        const row = required(
+          store.db
+            .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
+            .get(team.id, service.id, doc.id, doc.v),
+        )
+        allow(
+          normalized(String(row.body)).includes(normalized(hit.text)),
+          '检索原文与已核对版本不一致，请切回本地或重新同步',
+        )
+        hit.name = doc.name + ' v' + doc.v
+      }
+    }
+    completed = true
+    return hits
+  } finally {
+    outbound.finish(call)
+    if (call)
+      endExternal(store, team, meter, call, {
+        status: completed ? 'done' : signal.aborted ? 'cancelled' : 'error',
+        units: sent ? 1 : 0,
+      })
+  }
 }
 export const normalized = (s: string) => s.normalize('NFC').replace(/\s+/gu, '')

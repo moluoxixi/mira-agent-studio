@@ -1,3 +1,5 @@
+import { extracted, receiveFile } from './file-transfer'
+import { csvText } from '../shared/downloads'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { api, attempt, team, state, go, refresh, toast } from './studio'
 import type { Action, Agent } from '../shared/types'
@@ -15,9 +17,8 @@ export function canUseAgent(a: Agent) {
   return (
     !!r &&
     (state.value.role === 'member' ||
-      r.audience === 'team' ||
       a.owner === user ||
-      (r.members.includes(user) && !a.revoked?.includes(user)))
+      (!a.revoked?.includes(user) && (r.audience === 'team' || r.members.includes(user))))
   )
 }
 export const online = computed(() => team.value.agents.filter(canUseAgent))
@@ -80,7 +81,18 @@ export async function extractFile(file: File): Promise<ResourceFile> {
   text = text.trim()
   if (!text || text.includes('\0')) throw Error('没有提取到正文，请上传可复制文字的文档')
   if (text.length > 100000) throw Error('单份文档最多 10 万字，请拆分后导入')
-  return { name: name.length > 120 ? name.slice(0, 100) + '…' + name.slice(-19) : name, text }
+  return extracted(file, {
+    name: name.length > 120 ? name.slice(0, 100) + '…' + name.slice(-19) : name,
+    text,
+  })
+}
+export async function downloadFile(kind: 'original' | 'export', input: object, visible: () => boolean) {
+  const id = team.value.id,
+    user = state.value.me.id
+  return attempt(async () => {
+    const file = await receiveFile(kind, user, { ...input, team: id })
+    if (visible() && id === team.value.id && user === state.value.me.id) download(file.name, file.blob)
+  })
 }
 export function download(name: string, value: string | Blob, type = 'text/plain;charset=utf-8') {
   const url = URL.createObjectURL(value instanceof Blob ? value : new Blob([value], { type }))
@@ -91,18 +103,7 @@ export function download(name: string, value: string | Blob, type = 'text/plain;
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 export function csv(name: string, rows: unknown[][]) {
-  const content = rows
-    .map((row) =>
-      row
-        .map((x) => {
-          let s = String(x ?? '')
-          if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s
-          return '"' + s.replace(/"/g, '""') + '"'
-        })
-        .join(','),
-    )
-    .join('\r\n')
-  download(name + '.csv', '\ufeff' + content, 'text/csv;charset=utf-8')
+  download(name + '.csv', csvText(rows), 'text/csv;charset=utf-8')
 }
 export async function excel(name: string, rows: string[][]) {
   await attempt(async () => {
@@ -115,27 +116,7 @@ export async function excel(name: string, rows: string[][]) {
     )
   })
 }
-export function tableData(text: string) {
-  const result: string[][] = []
-  let inside = false
-  for (const line of text.split('\n')) {
-    if (!line.includes('|')) {
-      if (inside) break
-      continue
-    }
-    const row = line
-      .trim()
-      .replace(/^\||\|$/g, '')
-      .split('|')
-      .map((s) => s.trim())
-    if (row.every((v) => /^:?-+:?$/.test(v))) continue
-    if (row.length > 1) {
-      inside = true
-      result.push(row)
-    }
-  }
-  return result.length >= 2 ? result : []
-}
+export { tableData } from '../shared/downloads'
 export function dateInput(time: number) {
   const d = new Date(time)
   return new Date(time - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)

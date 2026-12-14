@@ -1,6 +1,18 @@
+import { exportPolicyTables } from './export-policy.ts'
+import { incidentTables } from './incident-data.ts'
+import { noticeTables } from './notify.ts'
+import { retentionTables } from './retention.ts'
+import { impactTables } from './impact.ts'
+import { inboxTables } from './inbox-data.ts'
+import { skillDistributionTables } from './skill-distribution.ts'
+import { assertRestoredCurrent, recoveryTables } from './recovery-ledger.ts'
+import { gatewayTables } from './gateway.ts'
+import { logTables } from './logs-data.ts'
 import { Client, type ClientConfig } from 'pg'
 import { check, AppError } from './core.ts'
 import { Envelope, Objects } from './objects.ts'
+import { attach, split, type Row } from './resource-bundle.ts'
+import type { Asset } from './file-assets.ts'
 import { Store } from './store.ts'
 import type { DatabaseSync } from 'node:sqlite'
 
@@ -25,9 +37,25 @@ export const tables = [
   'staffPlans',
   'catalog',
   'skillReceipts',
+  ...gatewayTables,
+  ...logTables,
+  ...recoveryTables,
+  ...skillDistributionTables,
+  ...inboxTables,
+  ...noticeTables,
+  ...exportPolicyTables,
+  ...incidentTables,
+  ...retentionTables,
+  ...impactTables,
+  'operations',
+  'quality',
+  'billingCalls',
+  'billingEntries',
+  'policyIssues',
+  'policyLinks',
+  'fileAssets',
 ] as const
 type Table = (typeof tables)[number]
-type Row = Record<string, string | number | null>
 type Change = { relation: Table; ordinal: number; row?: Row }
 const identity = (relation: Table, ordinal: number) => relation + '/' + ordinal
 const offline = () => new AppError('中心存储不可用，平台已暂停写入。请检查连接后重启。', 503)
@@ -61,31 +89,6 @@ export function storageId() {
   const id = process.env.MIRA_STORAGE_ID
   check(id && /^[a-z][a-z0-9-]{1,46}$/.test(id), '请指定独立的 MIRA_STORAGE_ID，使用小写字母、数字和短横线')
   return id
-}
-
-// Offload private attachment text, completed artifacts and document revisions.
-// A record contains only its own key. Unreferenced uploads have durable cleanup tickets.
-function split(table: Table, record: Row) {
-  if (table === 'documents') {
-    const data = String(record.body)
-    record.body = ''
-    return data
-  }
-  if (table === 'jobs') {
-    const item = JSON.parse(String(record.body))
-    const data = { files: item.files, answer: item.status === 'done' ? item.answer : undefined }
-    if (!data.files?.length && !data.answer) return
-    item.files = []
-    if (data.answer) item.answer = ''
-    record.body = JSON.stringify(item)
-    return JSON.stringify(data)
-  }
-}
-function attach(table: Table, record: Row, data: string) {
-  if (table === 'documents') record.body = data
-  else if (table === 'jobs')
-    record.body = JSON.stringify({ ...JSON.parse(String(record.body)), ...JSON.parse(data) })
-  else throw offline()
 }
 
 function watch(db: DatabaseSync) {
@@ -154,6 +157,9 @@ export class PostgresControl {
   private closed = false
   private problem = false
   private gcPending = false
+  private uploading = new Set<string>()
+  private pins = 0
+  private upgrade = false
   private lastPing = 0
   private constructor(db: DatabaseSync) {
     this.db = db
@@ -206,7 +212,11 @@ export class PostgresControl {
     const meta = (
       await this.pg.query('SELECT version,verifier FROM mira_installations WHERE installation=$1', [this.id])
     ).rows[0]
-    check(meta.version === 1 && meta.verifier === verifier, '中心存储的版本、主密钥或对象存储配置不匹配')
+    check(
+      (meta.version === 1 || (meta.version === 2 && this.blobs)) && meta.verifier === verifier,
+      '中心存储的版本、主密钥或对象存储配置不匹配',
+    )
+    this.upgrade = meta.version === 1 && !!this.blobs
     for (const table of tables) {
       const fields = this.db
         .prepare('PRAGMA table_info(' + table + ')')
@@ -233,11 +243,16 @@ export class PostgresControl {
           const at = identity(table, id)
           const { record, ref } = JSON.parse(this.key.open(at, r.payload)) as { record: Row; ref?: string }
           check((ref || null) === r.object_key)
-          if (ref) {
+          if (table === 'fileAssets') {
+            check(
+              this.blobs && ref && ref === this.blobs.fileReference(String(record.team), String(record.id)),
+            )
+            this.refs.set(at, ref)
+          } else if (ref) {
             check(this.blobs)
             const data = await this.blobs.read(ref)
             check(this.blobs.reference(String(record.team), at, data) === ref)
-            attach(table, record, data)
+            attach(table, record, data, this.upgrade)
             this.refs.set(at, ref)
           }
           insert.run(id, ...fields.map((k) => record[k]))
@@ -246,8 +261,15 @@ export class PostgresControl {
         if (rows.length < 128) break
       }
     }
+    // The in-memory Store was empty at construction. Validate the loaded
+    // restore point before rebuilding indexes or permitting a new write.
+    assertRestoredCurrent(this.db)
     store.knowledge.rebuild()
     watch(this.db)
+    // v1 bundled the completed answer with the attachments. Repack all
+    // affected rows, including older file steps which had no object at all.
+    // The format marker advances in the same PG transaction as the rewrites.
+    if (this.upgrade) this.db.exec("INSERT INTO mira_changes(relation,ordinal) SELECT 'jobs',rowid FROM jobs")
     store.purgeExpired()
     await this.collect()
     await this.flush()
@@ -260,7 +282,11 @@ export class PostgresControl {
       const at = identity(relation, ordinal),
         old = this.refs.get(at)
       let ref: string | undefined
-      if (row && this.blobs) {
+      if (row && relation === 'fileAssets') {
+        check(this.blobs, '原件需要对象存储')
+        ref = this.blobs.fileReference(String(row.team), String(row.id))
+        check(ref === old || this.uploading.has(ref), '文件尚未上传')
+      } else if (row && this.blobs) {
         const data = split(relation, row)
         if (data) {
           ref = this.blobs.reference(String(row.team), at, data)
@@ -305,10 +331,18 @@ export class PostgresControl {
           this.gcPending = true
         }
       }
+      if (this.upgrade)
+        await this.pg.query('UPDATE mira_installations SET version=2 WHERE installation=$1 AND version=1', [
+          this.id,
+        ])
       await this.pg.query('COMMIT')
-      for (const { at, ref } of batch)
-        if (ref) this.refs.set(at, ref)
-        else this.refs.delete(at)
+      this.upgrade = false
+      for (const { at, ref } of batch) {
+        if (ref) {
+          this.refs.set(at, ref)
+          this.uploading.delete(ref)
+        } else this.refs.delete(at)
+      }
     } catch (e) {
       await this.pg.query('ROLLBACK').catch(() => {})
       throw e
@@ -316,13 +350,17 @@ export class PostgresControl {
     if (this.gcPending) await this.collect()
   }
   private async collect() {
-    if (!this.blobs) return
+    if (!this.blobs || this.pins) return
     const { rows } = await this.pg.query(
       'SELECT g.object_key AS key FROM mira_object_gc g WHERE g.installation=$1 AND NOT EXISTS (SELECT 1 FROM mira_records r WHERE r.installation=g.installation AND r.object_key=g.object_key) LIMIT 100',
       [this.id],
     )
     this.gcPending = rows.length >= 100
     for (const { key } of rows) {
+      if (this.uploading.has(key)) {
+        this.gcPending = true
+        continue
+      }
       try {
         await this.blobs.delete(key)
       } catch {
@@ -335,25 +373,74 @@ export class PostgresControl {
       ])
     }
   }
-  flush() {
-    const result = this.work
-      .then(async () => {
-        this.assertOnline()
-        const snapshot = capture(this.db)
-        if (snapshot) {
-          await this.commit(snapshot.changes)
-          this.db.prepare('DELETE FROM mira_changes WHERE seq<=?').run(snapshot.last)
-        } else if (Date.now() - this.lastPing > 2500) {
-          await this.pg.query('SELECT 1')
-        } else return
-        this.lastPing = Date.now()
-      })
-      .catch(() => {
-        this.problem = true
-        throw offline()
-      })
+  // Serialize only PG work. An upload must never block unrelated queries
+  // while a browser is still sending bytes, nor join an unrelated transaction.
+  private serial(task: () => Promise<void>) {
+    const result = this.work.then(task).catch(() => {
+      this.problem = true
+      throw offline()
+    })
     this.work = result.catch(() => {})
     return result
+  }
+  async upload(
+    team: string,
+    id: string,
+    source: AsyncIterable<Uint8Array>,
+    size: number,
+    signal: AbortSignal,
+  ) {
+    const blobs = this.blobs
+    check(blobs, '原件需要对象存储')
+    const ref = blobs.fileReference(team, id)
+    await this.serial(async () => {
+      this.assertOnline()
+      await this.pg.query('INSERT INTO mira_object_gc VALUES ($1,$2)', [this.id, ref])
+      this.uploading.add(ref)
+    })
+    return blobs.upload(ref, source, size, signal)
+  }
+  async discard(team: string, id: string) {
+    if (!this.blobs) return
+    const ref = this.blobs.fileReference(team, id)
+    if (!this.uploading.delete(ref)) return
+    this.gcPending = true
+    if (!this.closed && !this.problem) await this.serial(() => this.collect())
+  }
+  async download(file: Asset, signal?: AbortSignal) {
+    this.assertOnline()
+    check(this.blobs)
+    try {
+      return await this.blobs.download(
+        this.blobs.fileReference(file.team, file.id),
+        file.size,
+        file.hash,
+        signal,
+      )
+    } catch {
+      throw new AppError('原件无法读取或校验失败，请联系部署管理员', 503)
+    }
+  }
+  pinSnapshot() {
+    this.pins++
+    return () => {
+      this.pins--
+    }
+  }
+  flush() {
+    return this.serial(async () => {
+      this.assertOnline()
+      const snapshot = capture(this.db)
+      if (snapshot) {
+        await this.commit(snapshot.changes)
+        this.db.prepare('DELETE FROM mira_changes WHERE seq<=?').run(snapshot.last)
+      } else if (this.upgrade) await this.commit([])
+      else if (this.gcPending && !this.pins && Date.now() - this.lastPing > 2500) await this.collect()
+      else if (Date.now() - this.lastPing > 2500) {
+        await this.pg.query('SELECT 1')
+      } else return
+      this.lastPing = Date.now()
+    })
   }
   async checkEmpty() {
     this.assertOnline()
@@ -370,7 +457,15 @@ export class PostgresControl {
   async close() {
     if (this.closed) return
     try {
-      if (!this.problem) await this.flush()
+      if (!this.problem) {
+        await this.flush()
+        // Shutdown runs after producers have drained. An aborted restore can
+        // leave staged uploads whose SQLite rows were rolled back.
+        if (this.uploading.size || this.gcPending) {
+          this.uploading.clear()
+          await this.serial(() => this.collect())
+        }
+      }
     } finally {
       await this.stop()
     }

@@ -37,14 +37,14 @@ async function submit() {
     else await api('login', { login: login.value, password: password.value })
     password.value = ''
     localStorage.removeItem('miraTeam')
-    if (current.value === 'login-failed') go('agents', true)
+    if (current.value === 'login-failed') go('home', true)
     await init()
   })
 }
 async function exit() {
   await attempt(async () => {
     await api('logout')
-    go('agents', true)
+    go('home', true)
     await init()
   })
 }
@@ -55,7 +55,7 @@ function switchForm() {
 function createLocal() {
   localStorage.removeItem('miraSignIn')
   localStorage.removeItem('miraTeam')
-  go('agents', true)
+  go('home', true)
   void init()
 }
 </script>

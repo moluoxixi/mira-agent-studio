@@ -1,3 +1,4 @@
+import { confirmEmployeeTrial } from '../employee-trial.test.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -73,10 +74,13 @@ test(
       approval: true,
       due: Date.now() + 1800,
     }
+    const reviewer = web.api(team, db.onboard())
+    await reviewer.act({ op: 'team.join', code: await act({ op: 'invite', role: 'publisher' }) })
     const [a, b] = await Promise.all([call('jobs', task), call('jobs', task)])
     assert.deepEqual(a, b)
     assert.equal((await call('jobs', { op: 'list', session: a.session })).items[0].status, 'approval')
-    await call('jobs', { op: 'approve', id: a.id })
+    await call('jobs', { op: 'approve', id: a.id }, 403)
+    await reviewer.call('jobs', { op: 'approve', id: a.id })
     assert.equal((await call('jobs', { op: 'list', session: a.session })).items[0].status, 'scheduled')
     assert.equal(web.dispatcher!.info().delivered, 0)
     const result = await job(a)
@@ -190,7 +194,10 @@ test(
     }
     await api.call('staff', { ...profile, stamp: actor.staffStamp }, 409)
     const { id: staff } = await api.call('staff', { ...profile, stamp: (await api.state()).staffStamp })
+    const trial = await confirmEmployeeTrial((x) => api.call('staff', x), staff, agent)
     await api.call('staff', { op: 'status', staff, rev: 1, status: 'active' })
+    const reviewer = first.api(team, first.db.onboard())
+    await reviewer.act({ op: 'team.join', code: await api.act({ op: 'invite', role: 'publisher' }) })
     const marker = '交接标记-' + secret().slice(0, 10)
     await api.call('staff', {
       op: 'remember',
@@ -234,7 +241,7 @@ test(
     )
     assert.equal(c.status, 'review', c.outputs[0]?.error)
     assert.match(c.outputs[0].answer, /4628/)
-    assert.equal(first.dispatcher!.info().delivered, 1)
+    assert.equal(first.dispatcher!.info().delivered, 2)
     const [run] = first.db.runs(team)
     assert.equal(run.staffCase, id)
     assert.equal(run.user, staff)
@@ -258,7 +265,7 @@ test(
         "SELECT relation,payload FROM mira_records WHERE relation IN ('staffCases','staffMemories','staffPlans')",
       )
     ).rows
-    assert.equal(rows.length, 4)
+    assert.equal(rows.length, 5)
     for (const r of rows)
       for (const term of [marker, '日检', '批次号', '待回执']) assert.ok(!r.payload.includes(term))
     await first.stop()
@@ -266,6 +273,8 @@ test(
     const again = second.api(team)
     const board = await again.call('staff', { op: 'board', staff })
     assert.equal(board.cases.length, 2)
+    assert.equal(board.trials.length, 1)
+    assert.ok(board.trials.some((item: { id: string }) => item.id === trial))
     assert.equal(board.plans[0].id, plan)
     assert.equal(board.plans[0].active, true)
     assert.ok(board.memories[0].text.includes(marker))
@@ -279,9 +288,13 @@ test(
     await again.call('jobs', { op: 'approve', id: waiting.job }, 403)
     await again.call('staff', { op: 'status', staff, status: 'paused', rev: 2 })
     const handover = await again.call('staff', { op: 'board', staff })
-    assert.ok(handover.cases.every((c: { status: string }) => c.status === 'human'))
+    assert.ok(
+      handover.cases
+        .filter((c: { id: string }) => c.id !== trial)
+        .every((c: { status: string }) => c.status === 'human'),
+    )
     assert.equal(handover.plans[0].active, false)
-    assert.equal(second.db.runs(team).length, 1)
+    assert.equal(second.db.runs(team).length, 2)
     assert.equal(second.dispatcher!.info().delivered, 0)
     assert.ok(!existsSync(join(lab.root, 'mira.sqlite')))
     await second.stop()

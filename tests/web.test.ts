@@ -328,7 +328,15 @@ test('发布审核锁定范围和草稿，双人上线、改动失效和撤回�
   const editor = invite('editor'),
     publisher = invite('publisher')
   const id = create({}, editor)
-  const apply = { op: 'agent.review', id, rev: 1, note: '新角色', audience: 'selected', members: [user] }
+  const apply = {
+    op: 'agent.review',
+    reviewer: publisher,
+    id,
+    rev: 1,
+    note: '新角色',
+    audience: 'selected',
+    members: [user],
+  }
   act({ op: 'policy.update', review: true })
   assert.throws(() => publish(id), denied)
   const request = act(apply, editor)
@@ -338,7 +346,7 @@ test('发布审核锁定范围和草稿，双人上线、改动失效和撤回�
   const a = state().team.agents.find((a) => a.id === id)!
   assert.equal(liveOf(a)?.audience, 'selected')
   assert.deepEqual(liveOf(a)?.members, [user])
-  const next = act({ ...apply, rev: a.rev }, publisher)
+  const next = act({ ...apply, reviewer: user, rev: a.rev }, publisher)
   assert.throws(() => act({ op: 'review.decide', id: next, status: 'approved' }, publisher), denied)
   act({ op: 'agent.save', id, rev: a.rev, config: { ...a.draft, name: '新稿' } }, editor)
   assert.equal(state().team.reviews![0].status, 'expired')
@@ -356,11 +364,41 @@ test('启用试跑门槛后线上调用和失效试跑均不构成证据', async
   assert.throws(() => publish(id), /成功试跑/)
   await chat({ id, mode: 'draft' })
   publish(id)
-  act({ op: 'agent.save', id, rev: 2, config: { ...emptyConfig('local'), name: '新', prompt: '新提示' } })
+  act({ op: 'agent.save', id, rev: 1, config: { ...emptyConfig('local'), name: '新', prompt: '新提示' } })
   await chat({ id })
-  assert.throws(() => publish(id, 3), /成功试跑/)
-  await chat({ id, mode: 'draft', rev: 3 })
-  publish(id, 3)
+  assert.throws(() => publish(id, 2), /成功试跑/)
+  await chat({ id, mode: 'draft', rev: 2 })
+  publish(id, 2)
+})
+test('团队 Skill 收窄为专属后，历史共享正文及附件不再可见或可安装', (t) => {
+  const { db, user, team, other, a, act, invite } = fixture(t)
+  const publisher = invite('publisher')
+  const draft = {
+    op: 'skill.save',
+    scope: 'team',
+    name: '采购检查',
+    slug: 'check-purchase',
+    description: '采购核验',
+    content: '本地样例',
+    files: [{ name: 'references/test.txt', text: '旧版附件' }],
+  }
+  const source = act(draft)
+  const submit = { op: 'catalog.submit', kind: 'skill', source, version: 1, audience: 'public' }
+  const id = act(submit)
+  act({ op: 'catalog.decide', id, status: 'approved' }, publisher)
+  const listed = (space: string, who = user) => {
+    const { team: current, me } = db.space(who, space)
+    return catalogRows(db, current, me).some((item) => item.id === id)
+  }
+  assert.ok(listed(other))
+  act({ ...draft, id: source, v: 1, scope: 'restricted', agentIds: [a.id], confirmAccess: true })
+  assert.ok(!listed(other) && !listed(team) && !listed(team, publisher))
+  assert.throws(() => act({ op: 'catalog.install', id }, user, other), denied)
+  assert.throws(() => act({ ...submit, version: 2 }), /共享/)
+  act({ ...draft, id: source, v: 2, confirmAccess: true })
+  assert.ok(!listed(other))
+  assert.throws(() => act({ op: 'catalog.install', id }, user, other), denied)
+  assert.ok(act({ ...submit, version: 3 }))
 })
 test('共享贡献仅审批后可见，按指定团队安装无凭据的独立副本', (t) => {
   const { db, user, team, other, act, invite, base, state } = fixture(t)
@@ -433,6 +471,7 @@ test('A2A 委派继承发起者权限，关联独立运行记录，限制传递�
   assert.match(received[1].system, /仅给主助手/)
   assert.match(received[1].system, /协作 · 专员/)
   const runs = state().runs
+  assert.equal(state(reader).runs.filter((r) => r.job === item.id).length, 2, '提交人可以查看自己的协作链')
   assert.equal(runs.length, 2)
   assert.ok(runs.every((r) => r.user === reader && r.trace === answer.runId && r.job === item.id))
   assert.equal(runs.find((r) => r.agentId === child)?.parent, answer.runId)
@@ -449,7 +488,7 @@ test('A2A 委派继承发起者权限，关联独立运行记录，限制传递�
     /循环/,
   )
   assert.equal(AgentCard.fromJSON(card(t1, me, parent, 'http://localhost')).version, '1.0.0')
-  publish(child, 2, 'private')
+  publish(child, 1, 'private')
   assert.throws(() => send({ agent: parent }, reader), denied)
   assert.throws(() => send({ agent: parent }, user), /版本/)
 })
@@ -542,7 +581,7 @@ test('平台账号给独立团队设置上限和连接，不能读取团队配�
   assert.throws(() => platform('ceiling', { team, ceiling: 2, previous: 0 }), /上限已变化/)
   db.execute(user, { team, op: 'team.update', budget: 8000, name: state().team.name })
   await chat()
-  await assert.rejects(chat(), /平台分配上限/)
+  await assert.rejects(chat(), /平台分配.*上限/)
   platform('ceiling', { team, ceiling: 0, previous: 1 })
   await chat()
   assert.equal(state().today, 2)
@@ -713,6 +752,7 @@ test('草稿内协作可满足上线测试，浏览器不能伪造协作试跑�
   const child = create({ name: '资料员' })
   publish(child)
   const parent = create({ links: [{ id: child, v: 1, brief: '只读检查' }] })
+  invite('publisher')
   act({ op: 'policy.update', approveTasks: true, tests: true })
   const result = await chat({ id: parent, mode: 'draft' }, editor)
   assert.equal(result.at(-1)?.type, 'done')
@@ -756,7 +796,9 @@ test('工作台轮询只回传改变的消息，评价、删除和撤权同步�
 })
 
 test('定时、审批、重试和新任务共用账号的同时待办上限，重复提交不重复占用', (t) => {
-  const { team, user, jobs, send } = fixture(t)
+  const { team, user, jobs, send, invite } = fixture(t)
+  assert.throws(() => send({ approval: true }), /审批资格|审批人/)
+  invite('publisher')
   const old = send()
   jobs.update(user, { op: 'cancel', team, id: old.id })
   const reserved = send({ nonce: 'retry-request', approval: true })

@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { CircleCheck, LoaderCircle, Pause, Play, FileDown, Clock3, CircleAlert } from '@lucide/vue'
-import { stageNames, type ActionSummary } from '../../shared/execution'
+import { progressLabel, canResumeOperation, operationStates, nextStep } from '../../shared/business'
+import { retryBlock, stageNames, type ActionSummary } from '../../shared/execution'
 import type { ResourceFile, TurnStatus } from '../../shared/web'
-import { api, attempt, team, toast, dateTime, ui } from '../studio'
+import { api, attempt, team, toast, dateTime, go, ui } from '../studio'
 import { download } from '../web'
 const props = defineProps<{
   job: {
     id: string
     actions?: ActionSummary[]
     artifacts?: ResourceFile[]
+    artifactDenied?: string
     status: TurnStatus
+    pauseReason?: string
     operation?: unknown
+    canRetry?: boolean
   }
   controls?: boolean
   readOnly?: boolean
@@ -23,7 +27,8 @@ const locked = computed(() => (ui.pending ? '正在处理，请稍候' : ''))
 const reason = computed(
   () =>
     locked.value ||
-    (props.job.operation
+    retryBlock(props.job.actions) ||
+    (props.job.operation && !canResumeOperation(props.job)
       ? '请等待已确认的操作完成，或停止后核对回执'
       : props.job.actions?.some(
             (a) =>
@@ -41,11 +46,12 @@ const reviewOnly = computed(
     props.job.actions?.every((a) => a.status === 'review'),
 )
 function label(s: ActionSummary) {
+  if (s.status === 'review' || s.status === 'ready') return stageNames[s.status]
   if (s.status === 'running' && props.job.status !== 'running') {
     if (['error', 'rejected', 'cancelled'].includes(props.job.status)) return '已中止'
     return '等待续办'
   }
-  return stageNames[s.status]
+  return s.outcome ? operationStates[s.outcome] : stageNames[s.status]
 }
 const leaf = (s: ActionSummary) => props.job.actions?.find((a) => a.id === s.parent)?.label
 async function update(op: string, task?: string) {
@@ -80,10 +86,10 @@ function exportFile(index: number) {
 <template>
   <section
     class="job-steps"
-    v-if="job.actions?.length || (controls && ['running', 'paused'].includes(job.status))"
+    v-if="job.actions?.length || (controls && (job.canRetry || ['running', 'paused'].includes(job.status)))"
   >
     <div class="row wrap head">
-      <strong>{{ reviewOnly ? '待确认内容' : '办理进度' }}</strong><small
+      <strong>{{ reviewOnly ? '待确认内容' : progressLabel(job) || '办理进度' }}</strong><small
         v-if="!reviewOnly && job.actions?.length"
         >已完成 {{ job.actions.filter((a) => a.status === 'done').length }} / {{ job.actions.length }}</small
       >
@@ -95,6 +101,7 @@ function exportFile(index: number) {
         ><Pause :size="14" />暂停</Btn
       >
     </div>
+    <p v-if="!reviewOnly && nextStep(job)" class="hint">{{ nextStep(job) }}</p>
     <ol v-if="job.actions?.length">
       <li v-for="s in job.actions" :key="s.id" :class="[s.status, { nested: s.parent }]">
         <div class="dot">
@@ -122,6 +129,13 @@ function exportFile(index: number) {
             >
           </div>
           <p v-if="s.detail">{{ s.detail }}</p>
+          <button
+            v-if="s.kind === 'operation' && (s.status === 'uncertain' || s.outcome === 'accepted')"
+            class="text-btn"
+            @click="go('business/receipts/' + s.id)"
+          >
+            按原编号核对回执
+          </button>
           <Btn
             v-if="
               s.status === 'pending' && s.remoteId && !['running', 'queued'].includes(job.status) && !readOnly
@@ -152,13 +166,16 @@ function exportFile(index: number) {
         class="secondary sm"
         v-for="(a, index) in job.artifacts"
         :key="index"
-        :why="locked"
+        :why="job.artifactDenied || locked"
         @click="exportFile(index)"
         ><FileDown />{{ a.name }}</Btn
       >
     </div>
+    <div v-if="controls && job.canRetry && job.status === 'error'">
+      <Btn class="primary sm" :why="reason" @click="update('retry')"><Play />从原任务续办</Btn>
+    </div>
     <div class="stack small" v-if="controls && job.status === 'paused'">
-      <label class="field" v-if="waiting?.kind !== 'agent'">
+      <label class="field" v-if="waiting?.kind !== 'agent' && !job.operation && job.pauseReason !== 'login'">
         <span>{{ waiting ? '补充所需信息' : '补充说明（选填）' }}</span>
         <textarea rows="2" v-model="feedback" maxlength="1600" placeholder="只补充本次办理所需的信息" />
       </label>
@@ -167,7 +184,7 @@ function exportFile(index: number) {
           class="primary sm"
           :why="reason || (waiting?.kind === 'input' && !feedback.trim() ? '请填写补充信息后继续' : '')"
           @click="update('resume')"
-          ><Play />继续办理</Btn
+          ><Play />{{ waiting?.kind === 'agent' && waiting.remoteId ? '继续查询原任务' : '继续办理' }}</Btn
         >
       </div>
     </div>

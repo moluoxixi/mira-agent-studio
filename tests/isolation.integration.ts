@@ -1,3 +1,4 @@
+import { confirmEmployeeTrial } from './employee-trial.test.ts'
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, fork } from 'node:child_process'
@@ -701,6 +702,10 @@ test(
     const { standardEnvironment } = await import('../shared/execution.ts')
     const delivered: { to: string; key: string }[] = []
     let lose = false
+    const previousEnv = process.env
+    t.after(() => {
+      process.env = previousEnv
+    })
     const receiver = createServer(async (req, res) => {
       if (req.method !== 'POST') {
         res.writeHead(405).end()
@@ -709,6 +714,13 @@ test(
       let data = ''
       for await (const chunk of req) data += chunk
       const body = JSON.parse(data)
+      if (req.url === '/exchange') {
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({ audience: 'notify', expires_in: 60, access_token: 'fixture-sandbox-notify' }),
+        )
+        return
+      }
       const rpc = (result: object) => {
         res.setHeader('Content-Type', 'application/json')
         res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result }))
@@ -740,7 +752,15 @@ test(
           res.writeHead(503).end()
           return
         }
-        return rpc({ content: [{ type: 'text', text: 'ACK-417' }] })
+        return rpc({
+          structuredContent: {
+            status: 'done',
+            receipt: 'ACK-417',
+            to: body.params.arguments.to,
+            operationId: body.params._meta?.['mira.local/operationId'],
+          },
+          content: [{ type: 'text', text: 'ACK-417' }],
+        })
       }
       res.writeHead(202).end()
     })
@@ -748,6 +768,14 @@ test(
     await once(receiver, 'listening')
     const addr = receiver.address()
     assert.ok(addr && typeof addr !== 'string')
+    const base = 'http://127.0.0.1:' + addr.port
+    process.env = {
+      ...previousEnv,
+      MIRA_BROKER_ROUTES: JSON.stringify({ notify: base + '/mcp' }),
+      MIRA_BROKER_URL: base + '/exchange',
+      MIRA_BROKER_KEY: 'test-only',
+      MIRA_BROKER_ALLOW_LOCAL: '1',
+    }
     const dir = mkdtempSync(join(tmpdir(), 'mira-approval-fixture-'))
     const file = join(dir, 'mira.sqlite')
     const pool = sandbox(t)
@@ -762,6 +790,7 @@ test(
         op: 'connector.save',
         kind: 'mcp',
         name: '测试通知系统',
+        target: 'notify',
         url: 'http://127.0.0.1:' + addr.port + '/mcp',
       }),
     )
@@ -801,6 +830,25 @@ test(
     }
     const agent = String(db.execute(owner, { op: 'agent.save', team, config }))
     db.execute(owner, { op: 'agent.publish', team, id: agent, note: '受控测试', audience: 'team', rev: 1 })
+    const { businessApi } = await import('../server/operations.ts')
+    await businessApi(db, owner, {
+      team,
+      op: 'rule',
+      service: service.id,
+      tool: cap,
+      kind: 'write',
+      enabled: true,
+      agents: [agent],
+      people: [user],
+      approvers: [owner],
+      until: Date.now() + 600000,
+      fields: ['to', 'body'],
+      scopeField: 'to',
+      scopes: { [user]: ['采购部'] },
+      results: ['receipt'],
+      rev: 0,
+      reason: '允许向采购部发送模拟通知',
+    })
     const script: Generate = async (g) => {
       const text = g.text.includes('ACK-417')
         ? '收到回执 ACK-417'
@@ -1063,11 +1111,13 @@ test('自主执行中暂停续办，技能、文稿和经验建议均保留出�
   db.write(state)
   const agent = String(db.execute(owner, { op: 'agent.save', team, config }))
   db.execute(owner, { op: 'agent.publish', team, id: agent, rev: 1, note: '核验', audience: 'team' })
-  let calls = 0
+  let calls = 0,
+    trial = true
   const jobs = new Jobs(
     new Runtime(
       db,
       async (g) => {
+        if (trial) return { text: '交接事项已核对，待人工确认。', tokens: 5 }
         calls++
         if (calls === 2) await wait(30000, undefined, { signal: g.signal })
         const request = (id: string, args = {}) => JSON.stringify({ action: 'call', id, args })
@@ -1099,6 +1149,13 @@ test('自主执行中暂停续办，技能、文稿和经验建议均保留出�
       agents: [agent],
     }) as { id: string }
   ).id
+  await confirmEmployeeTrial(
+    (x) => jobs.staff.handle(owner, { team, ...x }),
+    staff,
+    agent,
+    () => jobs.pump(),
+  )
+  trial = false
   jobs.staff.handle(owner, { team, op: 'status', staff, status: 'active', rev: 1 })
   const c = (
     jobs.staff.handle(owner, {
@@ -1140,6 +1197,18 @@ test('自主执行中暂停续办，技能、文稿和经验建议均保留出�
   )
   assert.equal(output.suggestion, '账期 JD142 每周三复核')
   const artifact = { op: 'artifact', team, id: job, index: 0 }
+  const { exportPolicyApi } = await import('../server/export-policy.ts')
+  assert.throws(() => jobs.artifact(owner, artifact), /导出权限/)
+  exportPolicyApi(jobs.store, owner, {
+    team,
+    op: 'save',
+    rev: 0,
+    person: owner,
+    agent,
+    kinds: ['artifact'],
+    until: Date.now() + 3600000,
+    reason: '试岗通过后允许主管下载本次核对文稿',
+  })
   assert.equal(jobs.artifact(owner, artifact).text, '依据 JD142 复核')
   assert.equal(board().memories.length, 0)
   jobs.staff.handle(owner, {
@@ -1198,10 +1267,14 @@ test(
         async (g) => {
           if (g.system.includes('角色：条款核对')) {
             peer++
-            return { text: '补充第 17 条的履约说明后再提交', tokens: 7 }
+            return {
+              text: '补充第 17 条的履约说明后再提交。' + '逐项核对'.repeat(612) + '暂缓采购',
+              tokens: 1500,
+            }
           }
           primary++
           assert.match(g.system, /第 17 条/)
+          assert.match(g.system, /暂缓采购/)
           return { text: '已按意见整理清单', tokens: 6 }
         },
         pool,
@@ -1225,6 +1298,7 @@ test(
         ?.actions?.[0]
       assert.equal(review?.kind, 'review')
       assert.match(String(review?.arguments?.['协作意见']), /第 17 条/)
+      assert.ok(String(review?.arguments?.['协作意见']).indexOf('暂缓采购') > 2400)
       assert.doesNotMatch(JSON.stringify(review), /私人备注|FF93/)
       const req = {
         team,

@@ -39,12 +39,21 @@ import {
   clone,
   act,
   ui,
-  publish,
   toast,
   api,
   refresh,
   attempt,
 } from '../studio'
+import {
+  canBind,
+  canSkill,
+  needsReview,
+  postOnly,
+  scopeLabel,
+  skillBindingIssue,
+  skillRelease,
+  skillTargets,
+} from '../skillAccess'
 import Avatar from '../components/Avatar.vue'
 import Modal from '../components/Modal.vue'
 import { environmentsOf, modeNames, harnessNames } from '../../shared/execution'
@@ -52,6 +61,8 @@ import { online } from '../web'
 import type { AgentDirectory } from '../../shared/web'
 import Chat from '../components/Chat.vue'
 import ConfigDiff from '../components/ConfigDiff.vue'
+import QualityButton from '../components/QualityButton.vue'
+import { isRequired } from '../../shared/quality'
 import { starters } from '../../shared/starters'
 const config = reactive<AgentConfig>(
   clone(active.value?.draft || ui.copy || emptyConfig(team.value.defaultModel)),
@@ -84,6 +95,16 @@ const modeHelp = {
 const skills = computed(() =>
   config.skills.map((link) => ({ link, s: team.value.skills.find((s) => s.id === link.id) })),
 )
+const availableSkills = computed(() =>
+  team.value.skills
+    .filter((s) => canBind(s, active.value?.id))
+    .map((s) => {
+      const bound = config.skills.find((link) => link.id === s.id)
+      return { s, bound, v: bound?.v ?? last(s.versions).v }
+    }),
+)
+const request = computed(() => needsReview(config))
+const bindIssue = computed(() => skillBindingIssue(config, active.value?.id))
 const services = computed(() =>
   config.services.map((link) => ({ link, s: team.value.services.find((s) => s.id === link.id) })),
 )
@@ -94,12 +115,16 @@ const audienceIssue = computed(() =>
         !profile.value.allowExternal &&
         models.value.find((m) => m.id === config.model)?.provider !== 'local'
       ? '请改用本机模型，或选择允许外部连接的环境'
-      : skills.value.some(({ s }) => s?.scope === 'personal')
-        ? '发布前请将个人 Skill 共享至团队或移除'
-        : null,
+      : skillRelease(config, active.value?.id, request.value).issue,
 )
 const disabled = computed(() =>
-  !config.name.trim() ? '请填写 Agent 名称后保存' : saving.value ? '正在保存，请稍候' : '',
+  !config.name.trim()
+    ? '请填写 Agent 名称后保存'
+    : saving.value
+      ? '正在保存，请稍候'
+      : ui.dirty
+        ? bindIssue.value
+        : '',
 )
 const rev = ref(active.value?.rev)
 const conflict = ref<{ latest?: Agent }>()
@@ -202,14 +227,41 @@ async function release() {
   const a = await save(false)
   if (a) show('publish', { id: a.id })
 }
+const requiredChecks = computed(() =>
+  (active.value?.checks || []).filter((c) => isRequired(c, team.value.requireTests)),
+)
+const remainingChecks = computed(
+  () =>
+    requiredChecks.value.filter(
+      (c) =>
+        ui.dirty ||
+        !state.value.runs.find(
+          (r) =>
+            r.agentId === active.value?.id &&
+            r.v === null &&
+            r.qualityVersion == null &&
+            r.rev === active.value?.rev &&
+            r.currentDraft &&
+            r.currentCheck &&
+            (r.checkRev === undefined || r.checkRev === (active.value?.checkRev || 0)) &&
+            r.checkId === c.id,
+        )?.passed,
+    ).length,
+)
+async function openQualityChecks() {
+  const a = await save(false)
+  if (a) show('checks', { id: a.id })
+}
 function pick(s: string) {
   choice.value = s
 }
 function addSkill() {
   choice.value = ''
   show('skill', {
+    agentId: active.value?.id,
     after: (id: string) => {
-      if (!config.skills.some((b) => b.id === id)) toggleSkill(id, 1)
+      const option = availableSkills.value.find(({ s }) => s.id === id)
+      if (option && !option.bound) toggleSkill(id, option.v)
     },
   })
 }
@@ -302,7 +354,7 @@ function selectIcon(i: number) {
         class="primary"
         :why="disabled || (!config.prompt.trim() ? '填写角色提示词后即可发布' : audienceIssue || '')"
         @click="release"
-        ><Send />{{ publish && !team.requireReview ? '发布' : '提交审核' }}</Btn
+        ><Send />{{ request ? '提交审核' : '发布' }}</Btn
       >
     </header>
     <div class="edit-nav">
@@ -407,6 +459,30 @@ function selectIcon(i: number) {
           /></label>
         </section>
         <section class="stack small">
+          <div class="row wrap">
+            <h3>发布前检查</h3>
+            <small>题集 v{{ active?.checkRev || 0 }} · 必过 {{ requiredChecks.length }} 题</small>
+            <QualityButton
+              class="text-btn push"
+              :why="disabled || (!config.prompt.trim() && '填写角色提示词后即可管理题库')"
+              @click="openQualityChecks"
+            >
+              {{ ui.dirty ? '保存草稿并管理题库' : '管理题库' }}
+            </QualityButton>
+          </div>
+          <p v-if="remainingChecks" class="info warn">
+            当前草稿还有 {{ remainingChecks }} 道必过题未通过。
+            模型、提示词、题集或关键依赖变化后，请重新试跑。
+          </p>
+          <p v-else class="hint">
+            {{
+              requiredChecks.length
+                ? '当前草稿的必过题均已通过。'
+                : '可添加脱敏样例，逐行核对字段、缺项追问和模拟工具回执。'
+            }}
+          </p>
+        </section>
+        <section class="stack small">
           <div class="row">
             <Boxes class="purple" :size="19" />
             <h3>Skills</h3>
@@ -416,16 +492,26 @@ function selectIcon(i: number) {
           <div v-for="{ link, s } in skills" :key="link.id" class="bound row">
             <div class="grow">
               {{ s?.name || '无权访问' }} <small v-if="!s?.enabled" class="danger-text">不可用</small>
-              <p class="hint" v-if="s">{{ skillVersion(s, link.v)?.description }}</p>
+              <p class="hint" v-if="s?.scope === 'restricted'">{{ skillTargets(s) }}</p>
+              <p class="hint" v-if="s && canSkill(s, 'read')">{{ skillVersion(s, link.v)?.description }}</p>
+              <p class="hint" v-if="s && !canSkill(s, 'bind')">无绑定权，无法切换版本或试跑</p>
             </div>
-            <select :aria-label="'选择技能版本 ' + s.name" v-if="s" v-model.number="link.v">
+            <select
+              :aria-label="'选择技能版本 ' + s.name"
+              v-if="s && canBind(s, active?.id)"
+              v-model.number="link.v"
+            >
               <option v-for="v of s.versions" :value="v.v">
                 v{{ v.v }}{{ last(s.versions) === v ? ' 最新' : '' }}
               </option>
             </select>
+            <small v-else>v{{ link.v }}</small>
             <Btn class="ico" tip="移除技能" @click="toggleSkill(link.id, link.v)"><X /></Btn>
           </div>
-          <p v-if="audienceIssue" class="info warn">{{ audienceIssue }}</p>
+          <p v-if="skills.some(({ s }) => s?.employeeIds?.length)" class="hint">{{ postOnly }}</p>
+          <p v-if="audienceIssue || (ui.dirty && bindIssue)" class="info warn">
+            {{ audienceIssue || bindIssue }}
+          </p>
         </section>
         <section class="stack small">
           <div class="row">
@@ -520,7 +606,12 @@ function selectIcon(i: number) {
         @click="useLatest"
         >载入最新版</Btn
       >
-      <Btn class="primary" :why="ui.pending ? '请等待当前操作完成' : ''" @click="saveCopy">另存为新草稿</Btn>
+      <Btn
+        class="primary"
+        :why="ui.pending ? '请等待当前操作完成' : skillBindingIssue(config)"
+        @click="saveCopy"
+        >另存为新草稿</Btn
+      >
     </template>
   </Modal>
   <Modal
@@ -605,19 +696,19 @@ function selectIcon(i: number) {
       </button>
     </div>
     <div class="stack small" v-if="choice === 'skills'">
-      <p class="muted">选择后绑定当前版本。技能更新时，你可以手动切换版本。</p>
-      <template v-for="s in team.skills" :key="s.id">
-        <label v-if="s.enabled" class="pick-item" :class="{ on: skills.some((l) => l.link.id === s.id) }">
-          <input
-            type="checkbox"
-            :checked="skills.some((l) => l.link.id === s.id)"
-            @change="toggleSkill(s.id, last(s.versions).v)"
-          />
+      <p class="muted">仅列出你可为此 Agent 绑定的技能。新绑定使用最新版，之后需手动切换版本。</p>
+      <p v-if="!active" class="hint">请先保存草稿，再添加指定此 Agent 的专属技能。</p>
+      <p v-if="!availableSkills.length" class="info">暂无可选技能，可联系负责人授权或创建技能。</p>
+      <template v-for="{ s, bound, v } in availableSkills" :key="s.id">
+        <label class="pick-item" :class="{ on: bound }">
+          <input type="checkbox" :checked="!!bound" @change="toggleSkill(s.id, v)" />
           <div class="grow">
             <strong>{{ s.name }}</strong>
-            <p class="hint">{{ last(s.versions).description }}</p>
+            <p class="hint">{{ scopeLabel(s) }} · v{{ v }}</p>
+            <p v-if="s.scope === 'restricted'" class="hint">{{ skillTargets(s) }}</p>
+            <p v-if="canSkill(s, 'read')" class="hint">{{ skillVersion(s, v)?.description }}</p>
+            <p v-else class="hint">已获绑定权，正文和附件不可见</p>
           </div>
-          <small>{{ s.scope === 'personal' ? '个人' : '团队' }} · v{{ last(s.versions).v }}</small>
         </label>
       </template>
       <button class="text-btn add-inline" @click="addSkill"><Plus />创建并添加 Skill</button>

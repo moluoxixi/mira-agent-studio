@@ -2,12 +2,14 @@
 import { computed, defineAsyncComponent, onMounted, watchEffect } from 'vue'
 import {
   Bot,
+  House,
   MessagesSquare,
   ListChecks,
   Compass,
   NotebookPen,
   BookOpenText,
   ClipboardCheck,
+  ShieldCheck,
   Gauge,
   Boxes,
   Cable,
@@ -46,6 +48,10 @@ import {
   gate,
   admin,
 } from './studio'
+import ImpactDialog from './components/ImpactDialog.vue'
+import ImpactNotices from './components/ImpactNotices.vue'
+import InboxBadge from './components/InboxBadge.vue'
+const Home = defineAsyncComponent(() => import('./pages/Home.vue'))
 import Access from './pages/Access.vue'
 import Popover from './components/Popover.vue'
 import Note from './components/Note.vue'
@@ -58,24 +64,29 @@ import Records from './pages/Records.vue'
 import Chat from './components/Chat.vue'
 import Overlays from './components/Overlays.vue'
 import Releases from './components/Releases.vue'
-import SkillForm from './components/SkillForm.vue'
 import Connect from './components/Connect.vue'
 import Checks from './components/Checks.vue'
-import Workroom from './pages/Workroom.vue'
-import Tasks from './pages/Tasks.vue'
-import Knowledge from './pages/Knowledge.vue'
-import Prompts from './pages/Prompts.vue'
-import Catalog from './pages/Catalog.vue'
-import Reviews from './pages/Reviews.vue'
-import Usage from './pages/Usage.vue'
-import Connections from './pages/Connections.vue'
-import Directory from './pages/Directory.vue'
-import Platform from './pages/Platform.vue'
+const Workroom = defineAsyncComponent(() => import('./pages/Workroom.vue'))
+const Tasks = defineAsyncComponent(() => import('./pages/Tasks.vue'))
+const Knowledge = defineAsyncComponent(() => import('./pages/Knowledge.vue'))
+const Prompts = defineAsyncComponent(() => import('./pages/Prompts.vue'))
+const Catalog = defineAsyncComponent(() => import('./pages/Catalog.vue'))
+const Reviews = defineAsyncComponent(() => import('./pages/Reviews.vue'))
+const Usage = defineAsyncComponent(() => import('./pages/Usage.vue'))
+const Connections = defineAsyncComponent(() => import('./pages/Connections.vue'))
+const Directory = defineAsyncComponent(() => import('./pages/Directory.vue'))
+const Platform = defineAsyncComponent(() => import('./pages/Platform.vue'))
+const Business = defineAsyncComponent(() => import('./pages/Business.vue'))
+const Gateway = defineAsyncComponent(() => import('./pages/Gateway.vue'))
+const Logs = defineAsyncComponent(() => import('./pages/Logs.vue'))
+const Quality = defineAsyncComponent(() => import('./pages/Quality.vue'))
 const Employees = defineAsyncComponent(() => import('./pages/Employees.vue'))
+const SkillForm = defineAsyncComponent(() => import('./components/SkillForm.vue'))
 const nav = computed(() => [
   {
     title: '工作空间',
     items: [
+      { key: 'home', label: '工作首页', icon: House },
       { key: 'agents', label: 'Agent 中心', icon: Bot },
       { key: 'staff', label: '数字员工', icon: ContactRound },
       { key: 'chat', label: '对话工作台', icon: MessagesSquare },
@@ -94,6 +105,7 @@ const nav = computed(() => [
             { key: 'prompts', label: '角色提示词', icon: NotebookPen },
             { key: 'skills', label: 'Skills 中心', icon: Boxes },
             { key: 'mcp', label: 'MCP 服务', icon: Cable },
+            { key: 'gateway', label: 'MCP 对外开放', icon: Layers3 },
             { key: 'knowledge', label: '知识库', icon: BookOpenText },
           ],
         },
@@ -103,7 +115,10 @@ const nav = computed(() => [
     title: '管理',
     items: [
       ...(edit.value ? [{ key: 'reviews', label: '审核中心', icon: ClipboardCheck }] : []),
+      { key: 'quality', label: '回答质量', icon: ClipboardCheck },
+      { key: 'business', label: admin.value ? '业务权限与回执' : '业务回执', icon: ShieldCheck },
       { key: 'runs', label: '运行记录', icon: ChartNoAxesColumn },
+      { key: 'logs', label: '日志中心', icon: ListChecks },
       { key: 'usage', label: '用量与预算', icon: Gauge },
       ...(edit.value ? [{ key: 'models', label: '模型与连接', icon: Cpu }] : []),
       { key: 'team', label: '团队与权限', icon: UsersRound },
@@ -147,7 +162,7 @@ watchEffect(() => {
 })
 onMounted(init)
 function returnHome() {
-  go('agents', true)
+  go('home', true)
   init()
 }
 </script>
@@ -165,7 +180,7 @@ function returnHome() {
       <div v-if="ui.mobile" class="shade" @click="ui.mobile = false" />
       <aside>
         <div class="brand-row">
-          <button class="brand" aria-label="Mira Studio 首页" @click="go('agents')">
+          <button class="brand" aria-label="Mira Studio 首页" @click="go('home')">
             <img src="/mira.svg" alt="" /><span>Mira <b>Studio</b></span>
           </button>
           <Btn class="ico side-toggle" @click="toggle" :tip="ui.compact ? '展开侧边栏' : '收起侧边栏'"
@@ -200,14 +215,16 @@ function returnHome() {
               @click="go(item.key)"
             >
               <component :is="item.icon" /><span>{{ item.label }}</span
-              ><span v-if="item.key === 'staff' && state.badge?.staff" class="badge">{{
-                state.badge.staff
-              }}</span
+              ><InboxBadge v-if="item.key === 'home'" /><span
+                v-if="item.key === 'staff' && state.badge?.staff"
+                class="badge"
+                >{{ state.badge.staff }}</span
               ><span v-if="item.key === 'reviews' && badge" class="badge">{{ badge }}</span>
             </button>
           </section>
         </nav>
         <div class="side-bottom">
+          <ImpactNotices :key="team.id" />
           <button class="help-link" @click="show('guide')" title="使用指南">
             <BookOpen /><span>使用指南</span>
           </button>
@@ -236,8 +253,9 @@ function returnHome() {
           ><img src="/mira.svg" width="25" alt="" /><strong>Mira Studio</strong
           ><span class="push ellipsis">{{ team.name }}</span>
         </div>
-        <main :key="team.id + current">
-          <Agents v-if="page === 'agents'" />
+        <main :key="[team.id, state.me.id, state.role, !!state.me.operator, current].join('/')">
+          <Home v-if="page === 'home'" />
+          <Agents v-else-if="page === 'agents'" />
           <Employees v-else-if="page === 'staff'" />
           <Workroom v-else-if="page === 'chat'" />
           <Tasks v-else-if="page === 'tasks'" />
@@ -246,6 +264,10 @@ function returnHome() {
           <Prompts v-else-if="edit && page === 'prompts'" />
           <Reviews v-else-if="edit && page === 'reviews'" />
           <Catalog v-else-if="page === 'catalog'" />
+          <Gateway v-else-if="edit && page === 'gateway'" />
+          <Logs v-else-if="page === 'logs'" />
+          <Business v-else-if="page === 'business'" />
+          <Quality v-else-if="page === 'quality'" />
           <Usage v-else-if="page === 'usage'" />
           <Platform v-else-if="state.me.operator && page === 'platform'" />
           <Connections
@@ -267,6 +289,7 @@ function returnHome() {
         </main>
       </div>
     </div>
+    <ImpactDialog />
     <template v-if="ui.dialog">
       <Releases v-if="['history', 'publish', 'rollback'].includes(ui.dialog)" :key="ui.dialog" />
       <SkillForm v-else-if="ui.dialog === 'skill'" />

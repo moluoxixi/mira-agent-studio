@@ -13,6 +13,7 @@ import {
   ArrowLeft,
 } from '@lucide/vue'
 import { pendingJob, jobLabel, type WorkSummary } from '../../shared/web'
+import { progressLabel, canResumeOperation, pendingReceipt } from '../../shared/business'
 import { retryBlock, type ActionSummary } from '../../shared/execution'
 import { api, dateTime, go, team, current, publish, state } from '../studio'
 import { dateInput, useWork, openChat } from '../web'
@@ -20,27 +21,53 @@ import Empty from '../components/Empty.vue'
 import Avatar from '../components/Avatar.vue'
 import JobSteps from '../components/JobSteps.vue'
 import Modal from '../components/Modal.vue'
-const approval = publish.value && current.value === 'tasks/review'
+import InboxTarget, { useInboxTarget } from '../components/InboxTarget.vue'
+const [, route, id] = current.value.split('/')
+const approval = route === 'review'
+const { target, missing, deny } = useInboxTarget(approval || route === 'item' ? id : '')
 const { view, ready, error, busy, action, load } = useWork()
 const tab = ref(approval ? '待我审批' : '全部'),
   q = ref(''),
   source = ref(''),
   status = ref('')
-const tabs = computed(() => ['全部', '进行中', '待处理', '已结束', ...(publish.value ? ['待我审批'] : [])])
+const tabs = computed(() => [
+  '全部',
+  '进行中',
+  '待处理',
+  '已结束',
+  ...(publish.value || view.value.approvals.length ? ['待我审批'] : []),
+])
 const group = (key: string) => {
   if (key === '待我审批') return view.value.approvals
   if (key === '进行中')
     return view.value.jobs.filter((j) => ['queued', 'running', 'scheduled'].includes(j.status))
   if (key === '待处理')
-    return view.value.jobs.filter((j) => ['approval', 'paused', 'error', 'rejected'].includes(j.status))
-  if (key === '已结束') return view.value.jobs.filter((j) => ['done', 'cancelled'].includes(j.status))
+    return view.value.jobs.filter(
+      (j) =>
+        ['approval', 'paused', 'error', 'rejected'].includes(j.status) ||
+        (j.status === 'cancelled' && (pendingReceipt(j.actions) || progressLabel(j) === '待人工处理')),
+    )
+  if (key === '已结束')
+    return view.value.jobs.filter(
+      (j) =>
+        ['done', 'cancelled'].includes(j.status) &&
+        !pendingReceipt(j.actions) &&
+        progressLabel(j) !== '待人工处理',
+    )
   return view.value.jobs
 }
+const taskStatus = (job: WorkSummary) => progressLabel(job) || jobLabel[job.status]
+// Keep an active filter available when a live update removes its last match.
+const statusOptions = computed(() =>
+  Array.from(new Set([...Object.values(jobLabel), ...view.value.jobs.map(taskStatus), status.value])).filter(
+    Boolean,
+  ),
+)
 const items = computed(() =>
   group(tab.value).filter(
     (j) =>
       (!source.value || source.value === j.via) &&
-      (!status.value || status.value === j.status) &&
+      (!status.value || status.value === taskStatus(j)) &&
       (j.name + ' ' + j.id + ' ' + j.title + ' ' + j.by).toLowerCase().includes(q.value.trim().toLowerCase()),
   ),
 )
@@ -48,12 +75,15 @@ const key = ref(''),
   mode = ref(''),
   reason = ref(''),
   date = ref('')
-const picked = computed(() => group(tab.value).find((j) => j.id === key.value))
+const picked = computed(() => (missing.value ? undefined : group(tab.value).find((j) => j.id === key.value)))
 const selected = computed(() => view.value.jobs.find((j) => j.id === key.value))
 const retryWhy = computed(() => {
   const j = selected.value
   if (j?.withheld) return '资料访问权限已变化，请在获得授权后新建对话'
-  return retryBlock(j?.actions) || (j?.operationName ? '请先核对外部操作结果，再从对话中重新发起并确认' : '')
+  return (
+    retryBlock(j?.actions) ||
+    (j?.operationName && !canResumeOperation(j) ? '请先核对外部操作结果，再从对话中重新发起并确认' : '')
+  )
 })
 const application = computed(() => view.value.approvals.find((a) => a.id === key.value))
 const reviewAction = computed(() => application.value?.actions?.find((a) => a.status === 'review'))
@@ -87,7 +117,7 @@ const shown = computed(() =>
   picked.value && manual.value ? { ...picked.value, actions: [manual.value] } : picked.value,
 )
 const pending = computed(() => view.value.approvals.some((j) => j.id === key.value))
-const canDecide = computed(() => pending.value && publish.value)
+const canDecide = computed(() => pending.value)
 const selfWhy = computed(() =>
   (picked.value?.owner === state.value.me.id || picked.value?.requestedBy === state.value.me.id) &&
   (picked.value?.via === 'staff' ||
@@ -106,6 +136,22 @@ function open(item: WorkSummary) {
   reason.value = ''
   date.value = dateInput(Math.max(item.due, Date.now() + 120000))
 }
+function closeDetail() {
+  target.value = key.value = ''
+}
+watch(missing, closeDetail)
+watch([ready, view, error], () => {
+  if (!target.value || !ready.value || busy.value) return
+  const item = (approval ? view.value.approvals : view.value.jobs).find((j) => j.id === target.value)
+  if (!item || item.withheld || error.value) return deny()
+  if (!key.value) open(item)
+})
+watch(
+  () => state.value.stamp,
+  () => {
+    if (target.value && !busy.value) void load()
+  },
+)
 function choose(t: string) {
   tab.value = t
   status.value = ''
@@ -113,6 +159,7 @@ function choose(t: string) {
   source.value = ''
 }
 async function update(op: string) {
+  if (!picked.value || busy.value) return
   if (
     op === 'approve' &&
     !confirm(
@@ -136,7 +183,8 @@ async function update(op: string) {
       '已处理任务',
     )
   )
-    key.value = ''
+    closeDetail()
+  else if (target.value) await load()
 }
 </script>
 <template>
@@ -150,7 +198,9 @@ async function update(op: string) {
       ><button class="primary" @click="go('chat')"><Plus />新建任务</button>
     </div>
   </header>
-  <div class="stack">
+  <InboxTarget v-if="missing" list="tasks" label="查看任务列表" />
+  <p v-else-if="target && !ready" class="hint" role="status">正在核对任务权限…</p>
+  <div v-else class="stack">
     <div class="web-metrics">
       <div class="web-card">
         <span><Hourglass />运行与排队</span
@@ -189,7 +239,7 @@ async function update(op: string) {
     <div class="filter-set" v-if="tab === '全部'">
       <select aria-label="状态" v-model="status">
         <option value="">全部状态</option>
-        <option v-for="(label, k) in jobLabel" :value="k">{{ label }}</option>
+        <option v-for="label in statusOptions" :key="label" :value="label">{{ label }}</option>
       </select>
       <select v-model="source" aria-label="来源">
         <option value="">全部来源</option>
@@ -210,7 +260,7 @@ async function update(op: string) {
             {{ j.via === 'a2a' ? 'A2A' : j.via === 'staff' ? '数字员工' : 'Web' }} · 第 {{ j.attempt }} 次
           </p>
         </div>
-        <span class="pill" :class="j.status">{{ jobLabel[j.status] }}</span>
+        <span class="pill" :class="j.status">{{ taskStatus(j) }}</span>
         <div class="task-date">
           <span class="hint">{{ j.due > j.created && pendingJob(j.status) ? '预定执行' : '最后更新' }}</span>
           <p>{{ dateTime(j.due > j.created && pendingJob(j.status) ? j.due : j.updated) }}</p>
@@ -227,7 +277,7 @@ async function update(op: string) {
       ><button class="secondary" @click="go('chat')">前往工作台<ArrowUpRight /></button
     ></Empty>
   </div>
-  <Modal v-if="picked" title="任务详情" :exit="() => (key = '')">
+  <Modal v-if="picked" title="任务详情" :exit="closeDetail">
     <div class="stack">
       <div class="row">
         <Avatar :icon="picked.icon" :size="42" />
@@ -235,7 +285,7 @@ async function update(op: string) {
           <h3>{{ picked.name }}</h3>
           <small>v{{ picked.v }} · {{ picked.by }}</small>
         </div>
-        <span class="pill" :class="picked.status">{{ jobLabel[picked.status] }}</span>
+        <span class="pill" :class="picked.status">{{ taskStatus(picked) }}</span>
       </div>
       <div class="summary-table">
         <div>
@@ -247,6 +297,14 @@ async function update(op: string) {
         </div>
         <div><span>提交时间</span>{{ dateTime(picked.created) }}</div>
         <div><span>计划执行</span>{{ picked.due > picked.created ? dateTime(picked.due) : '尽快执行' }}</div>
+        <div v-if="picked.status === 'approval'">
+          <span>当前审批人</span
+          >{{
+            team.members.find((m) => m.id === picked?.assignedReviewer)?.name ||
+            (picked.assignedReviewer ? '已指派 · ' + picked.assignedReviewer.slice(-6) : '待管理员分配')
+          }}<small v-if="picked.deadline"> · {{ dateTime(picked.deadline) }} 到期</small>
+        </div>
+        <div v-if="picked.replaces"><span>补救原单</span>{{ picked.replaces }}</div>
         <div v-if="picked.operationName"><span>MCP 操作</span>{{ picked.operationName }}</div>
         <div v-if="picked.reason"><span>申请说明</span>{{ picked.reason }}</div>
       </div>
@@ -278,6 +336,14 @@ async function update(op: string) {
         ><input type="datetime-local" v-model="date" :min="dateInput(Date.now() + 60000)"
       /></label>
       <div class="row wrap" v-else-if="selected">
+        <Btn
+          v-for="step in selected.actions?.filter((s) => s.status === 'pending' && s.remoteId)"
+          :key="step.id"
+          class="secondary sm"
+          :why="isBusy"
+          @click="action({ op: 'verifyCancel', id: selected.id, task: step.id }, '已请求核对远端状态')"
+          >核对取消状态 · {{ step.label }}</Btn
+        >
         <button class="secondary sm" @click="openChat(selected.agent, selected.session)">
           查看对话与进度<ArrowUpRight />
         </button>
@@ -302,18 +368,26 @@ async function update(op: string) {
         <Btn
           v-if="
             ['error', 'cancelled', 'rejected', 'paused'].includes(selected.status) &&
-            !selected.actions?.some((s) => s.status === 'input')
+            !selected.actions?.some((s) => s.status === 'input' && s.kind !== 'agent')
           "
           class="secondary sm"
           :why="isBusy || retryWhy"
           @click="update(selected.status === 'paused' ? 'resume' : 'retry')"
-          >{{ selected.status === 'paused' ? '继续办理' : '重新运行' }}</Btn
+          >{{
+            selected.actions?.some((s) => s.status === 'input' && s.remoteId)
+              ? '继续查询原任务'
+              : selected.actions?.some((s) => s.outcome === 'unavailable')
+                ? '重新申请未送达步骤'
+                : selected.status === 'paused'
+                  ? '继续办理'
+                  : '重新运行'
+          }}</Btn
         >
       </div>
     </div>
     <template #footer>
       <button v-if="mode !== 'detail'" class="secondary" @click="mode = 'detail'"><ArrowLeft />返回</button
-      ><button v-else class="secondary" @click="key = ''">关闭</button>
+      ><button v-else class="secondary" @click="closeDetail">关闭</button>
       <Btn
         class="primary"
         v-if="mode === 'reject'"

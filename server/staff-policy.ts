@@ -1,12 +1,15 @@
+import { pinHash } from '../shared/impact-pins.ts'
+import { stopCoversPost, stopMessage } from './business-policy.ts'
 import {
   liveOf,
+  serving,
   type Member,
   type Model,
   type Space,
   type Action,
   type ChatRequest,
 } from '../shared/types.ts'
-import type { Badge, Employee, Lane, ToolGrant } from '../shared/staff.ts'
+import type { Badge, Employee, Lane, StaffRecipient, ToolGrant } from '../shared/staff.ts'
 import {
   allow,
   canUse,
@@ -30,6 +33,47 @@ export function badge(e: Employee): Badge {
   return { id, name, code, title, department, status, rev }
 }
 export const privateScope = (m: Member) => fingerprint([m.id, m.role, m.access])
+export const postVisible = (m: Member, e: Employee, item: { postGrant?: string }) =>
+  manages(m, e) && (m.role === 'owner' || item.postGrant === e.postGrant)
+
+// A role may be renamed or handed over. A different job, set of releases or
+// permitted operation range must be demonstrated again before it can run live.
+export const trialGrant = (e: Employee) =>
+  fingerprint([
+    e.id,
+    e.code,
+    e.title,
+    e.department,
+    e.duties,
+    e.agents.map((a) => [a.id, a.v, a.hash]).sort(),
+    e.tools.map((t) => [t.service, t.cap, t.field, t.values?.slice().sort()]).sort(),
+  ])
+export function qualified(e: Employee) {
+  return (
+    !!e.trial &&
+    e.trial.staff === e.id &&
+    e.trial.code === e.code &&
+    e.trial.grant === trialGrant(e) &&
+    e.agents.some((a) => a.id === e.trial!.agent && a.v === e.trial!.v)
+  )
+}
+export function recipients(team: Space, e: Employee, input: unknown, lane: Lane) {
+  const result = list(
+    input ?? [],
+    (r): StaffRecipient => {
+      const member = person(team, text(r.id))
+      allow(!manages(member, e), '主管和管理员已有岗位处理权限，请选择其他真人成员')
+      check(r.level === 'progress' || r.level === 'conclusion', '请选择进度或结论权限')
+      return { id: member.id, level: r.level }
+    },
+    30,
+  )
+  allow(
+    !result.length || (lane === 'post' && e.status === 'active' && current(e)),
+    '只能为在岗的岗位工作指定接收人，个人委托仅本人可见',
+  )
+  return result
+}
 export function laneFor(m: Member, e: Employee, lane: Lane) {
   allow(visible(m, e), '没有该数字员工的使用权限')
   if (lane === 'personal') return privateScope(m)
@@ -37,7 +81,7 @@ export function laneFor(m: Member, e: Employee, lane: Lane) {
   return 'post'
 }
 export function current(e: Employee, now = Date.now()) {
-  return (e.status === 'active' || e.status === 'trial') && (!e.until || e.until > now)
+  return (e.status === 'trial' || (e.status === 'active' && qualified(e))) && (!e.until || e.until > now)
 }
 export function staffOf(team: Space, id: string) {
   return required(
@@ -60,7 +104,20 @@ export function staffStamp(team: Space) {
   return fingerprint(
     team.agents.flatMap((a) => {
       const r = liveOf(a)
-      return r ? [[a.id, r.v, r.audience, r.members, a.revoked, trialHash(team, r.config)]] : []
+      if (!r) return []
+      const pilot = a.pilot && a.releases.find((item) => item.v === a.pilot?.v)
+      return [
+        [
+          a.id,
+          r.v,
+          r.audience,
+          r.members,
+          a.revoked,
+          trialHash(team, r.config, a.id),
+          a.pilot,
+          pilot && [pilot.audience, pilot.members, trialHash(team, pilot.config, a.id)],
+        ],
+      ]
     }),
   )
 }
@@ -71,10 +128,10 @@ function grantFor(team: Space, member: Member, id: string, providers: Model[]) {
     team.agents.find((a) => a.id === id),
     '未找到所选 Agent',
   )
-  const live = required(liveOf(agent), '请先发布所选 Agent')
-  allow(canUse(agent, member), '请先确认发布范围包含使用者和这位数字员工')
+  const live = required(serving(agent, member.id), '请先发布所选 Agent')
+  allow(canUse(agent, member, live), '请先确认发布范围包含使用者和这位数字员工')
   resolveConfig(team, live.config, providers, member.id, 'live', { path: [id], count: { n: 0 } })
-  return { id, v: live.v, hash: trialHash(team, live.config) }
+  return { id, v: live.v, hash: trialHash(team, live.config, id) }
 }
 export function capability(
   team: Space,
@@ -85,6 +142,8 @@ export function capability(
   providers: Model[],
 ) {
   laneFor(actor, e, lane)
+  allow(!team.business?.stops.some((s) => stopCoversPost(team, e.id, agent, s)), stopMessage)
+  allow(lane !== 'personal' || e.status === 'active', '请先完成试岗并上岗，再提交个人委托')
   allow(current(e), '数字员工已停用、离岗或授权到期')
   const pinned = required(
     e.agents.find((a) => a.id === agent),
@@ -97,15 +156,21 @@ export function capability(
     providers,
   )
   allow(
-    pinned.v === latest.v && pinned.hash === latest.hash,
+    pinned.v === latest.v && pinHash(pinned) === latest.hash,
     'Agent 版本或资源已变更，请管理员重新核对岗位授权',
   )
-  if (lane === 'personal') grantFor(team, actor, agent, providers)
+  if (lane === 'personal') {
+    const personal = grantFor(team, actor, agent, providers)
+    allow(
+      personal.v === pinned.v && personal.hash === pinHash(pinned),
+      '个人与岗位可用的发布版本不一致，请重新核对范围',
+    )
+  }
   return pinned
 }
 export function permitTool(e: Employee, operation?: ChatRequest['operation']) {
   if (!operation) return
-  allow(e.status === 'active', '试岗时不能执行 MCP 操作，请在上岗后重试')
+  allow(e.status === 'active' && current(e), '试岗时不能执行 MCP 操作，请在上岗后重试')
   const g = e.tools.find((t) => t.service === operation.service && t.cap === operation.cap)
   allow(g, '此岗位未获该 MCP 操作授权')
   if (g.field) {
@@ -132,9 +197,9 @@ function toolList(input: Action, team: Space, agents: Employee['agents']) {
       const c = required(s.capabilities.find((c) => c.id === cap && c.kind === 'tool'))
       allow(
         agents.some((a) =>
-          liveOf(required(team.agents.find((x) => x.id === a.id)))?.config.services.some(
-            (l) => l.id === service && l.caps.includes(cap),
-          ),
+          required(team.agents.find((x) => x.id === a.id))
+            .releases.find((r) => r.v === a.v)
+            ?.config.services.some((l) => l.id === service && l.caps.includes(cap)),
         ),
         '操作必须来自所选 Agent',
       )
@@ -191,6 +256,7 @@ export function saveProfile(team: Space, me: Member, input: Action, providers: M
   check(!team.employees?.some((e) => e.code === code && e.id !== id), '工号已被使用')
   check(!prev || prev.code === code, '不能修改历史工号')
   const profile: Employee = {
+    ...prev,
     id,
     name,
     manager,
@@ -207,6 +273,11 @@ export function saveProfile(team: Space, me: Member, input: Action, providers: M
     until: input.until ? number(input.until, Date.now() + 5 * 366 * 86400000, Date.now() + 1000) : undefined,
   }
   if (prev) {
+    if (!qualified(profile) || (!prev.activated && prev.trial)) {
+      profile.trial = undefined
+      profile.activated = false
+      if (prev.status === 'active') profile.status = 'trial'
+    }
     Object.assign(prev, profile)
     Object.assign(required(team.members.find((m) => m.id === id && m.digital)), digital)
   } else {
@@ -220,14 +291,24 @@ export function saveProfile(team: Space, me: Member, input: Action, providers: M
 
 export function staffAttention(team: Space, me: Member, db: import('node:sqlite').DatabaseSync) {
   if (!team.employees?.length) return 0
-  const scopes = new Map(team.employees.filter((e) => visible(me, e)).map((e) => [e.id, manages(me, e)]))
+  const scopes = new Map(team.employees.filter((e) => visible(me, e)).map((e) => [e.id, e]))
   return db
     .prepare(
-      "SELECT employee,lane,count(*) AS n FROM staffCases WHERE team=? AND lane IN (?, 'post') AND json_extract(body,'$.status') NOT IN ('closed','cancelled') AND (json_extract(body,'$.status') IN ('offered','review','failed','human') OR json_extract(body,'$.escalated') IS NOT NULL) GROUP BY employee,lane",
+      `SELECT employee,lane,json_extract(body,'$.postGrant') AS grantId,count(*) AS n FROM staffCases
+       WHERE team=? AND (lane='post' OR (lane=? AND coalesce(json_extract(body,'$.delegatedUntil'),json_extract(body,'$.deadline'))>?))
+       AND json_extract(body,'$.status') NOT IN ('closed','cancelled')
+       AND (json_extract(body,'$.status') IN ('offered','review','failed','human') OR json_extract(body,'$.escalated') IS NOT NULL)
+       GROUP BY employee,lane,grantId`,
     )
-    .all(team.id, privateScope(me))
+    .all(team.id, privateScope(me), Date.now())
     .reduce((sum, r) => {
-      const manager = scopes.get(String(r.employee))
-      return manager === undefined || (!manager && r.lane === 'post') ? sum : sum + Number(r.n)
+      const e = scopes.get(String(r.employee))
+      if (
+        !e ||
+        (r.lane !== 'post' && (e.status !== 'active' || !current(e))) ||
+        (r.lane === 'post' && !postVisible(me, e, { postGrant: r.grantId ? String(r.grantId) : undefined }))
+      )
+        return sum
+      return sum + Number(r.n)
     }, 0)
 }

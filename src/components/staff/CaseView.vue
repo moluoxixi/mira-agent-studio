@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import {
   CircleCheck,
+  Download,
   Clock3,
   UserRoundCheck,
   ChevronRight,
@@ -12,11 +13,12 @@ import {
   NotebookPen,
 } from '@lucide/vue'
 import { api, team, state, dateTime, go, publish, intoClipboard } from '../../studio'
-import { dateInput } from '../../web'
-import { type Badge, type EmployeeView, type CaseDetail, caseLabels, finalCase } from '../../../shared/staff'
+import { dateInput, downloadFile } from '../../web'
+import { type Badge, type EmployeeView, type CaseDetail, finalCase } from '../../../shared/staff'
 import { jobLabel } from '../../../shared/web'
+import { pendingReceipt, progressLabel } from '../../../shared/business'
 import { sandboxNames } from '../../../shared/execution'
-import { canAssign, pending, save, stopped } from './api'
+import { canAssign, caseStatus, pending, save, stopped } from './api'
 import Modal from '../Modal.vue'
 import JobSteps from '../JobSteps.vue'
 import Answer from '../Answer.vue'
@@ -135,6 +137,17 @@ onBeforeUnmount(() => {
   disposed = true
   window.clearInterval(interval)
 })
+function downloadOriginal(id: string, index: number) {
+  return downloadFile(
+    'original',
+    { kind: 'attachment', id, index },
+    () =>
+      !disposed &&
+      !!entry.value?.outputs.some(
+        (j) => j.id === id && !j.hidden && !j.attachmentDenied && j.originalSlots?.includes(index),
+      ),
+  )
+}
 async function select(k?: Mode) {
   mode.value = k
   reason.value = receipt.value = title.value = ''
@@ -185,7 +198,7 @@ async function submit() {
           }}</strong
           ><small v-if="entry.from">来自 {{ entry.from }}</small
           ><span class="push state-dot" :class="{ live: entry.status === 'closed' }">{{
-            caseLabels[entry.status]
+            caseStatus(entry)
           }}</span>
         </div>
         <h2>{{ entry.title }}</h2>
@@ -214,7 +227,7 @@ async function submit() {
       <section v-for="(j, i) in entry.outputs" :key="j.id" class="result">
         <div class="row wrap">
           <strong>第 {{ i + 1 }} 轮 · {{ j.title }} v{{ j.v }}</strong
-          ><span class="push hint">{{ jobLabel[j.status] }}</span>
+          ><span class="push hint">{{ progressLabel(j) || jobLabel[j.status] }}</span>
         </div>
         <p v-if="j.hidden" class="hint">岗位授权或版本已变动，旧结果已封存。</p>
         <template v-else>
@@ -229,21 +242,41 @@ async function submit() {
               {{ index + 1 }}. {{ memory ?? '这条记忆已更新或删除，旧内容不再展示。' }}
             </p>
           </details>
-          <div v-if="j.files?.length" class="hint">附件 · {{ j.files.join('、') }}</div>
+          <template v-if="j.originalSlots?.length">
+            <div v-for="(file, index) in j.files" :key="index" class="row wrap hint">
+              <span class="task-content">附件 · {{ file }}</span>
+              <Btn
+                v-if="j.originalSlots.includes(index)"
+                class="secondary sm"
+                :why="j.attachmentDenied"
+                @click="downloadOriginal(j.id, index)"
+                ><Download />下载原件</Btn
+              >
+            </div>
+          </template>
+          <div v-else-if="j.files?.length" class="hint">附件 · {{ j.files.join('、') }}</div>
           <details v-if="j.operation">
             <summary>MCP 操作 · {{ j.operationName || '已确认的操作' }}</summary>
             <pre class="preview-text">{{ JSON.stringify(j.operation.args, null, 2) }}</pre>
           </details>
           <div class="hint" v-if="j.status === 'scheduled'">计划于 {{ dateTime(j.due) }} 执行</div>
           <div class="row wrap" v-if="j.status === 'approval'">
-            等待审批通过<button v-if="publish" class="text-btn" @click="go('tasks/review')">
+            {{
+              j.assignedReviewer
+                ? '等待' +
+                  (team.members.find((m) => m.id === j.assignedReviewer)?.name || '指定审批人') +
+                  '审批'
+                : '等待管理员分配审批人'
+            }}
+            <span v-if="j.deadline"> · {{ dateTime(j.deadline) }} 前处理</span>
+            <button v-if="publish" class="text-btn" @click="go('tasks/review')">
               查看任务中心<ChevronRight />
             </button>
           </div>
           <p v-if="j.error" class="danger-text">{{ j.error }}</p>
           <JobSteps
             :job="j"
-            :controls="entry.status === 'working' && entry.job === j.id"
+            :controls="(entry.status === 'working' && entry.job === j.id) || j.canRetry"
             @changed="complete"
           />
           <div v-if="j.suggestion" class="info">
@@ -392,7 +425,15 @@ async function submit() {
           <Btn class="primary" :why="canAssign(employee)" @click="select('accept')">接受并办理</Btn>
         </template>
         <template v-else-if="open && entry.status !== 'working' && !entry.child">
-          <Btn class="secondary" :why="canAssign(employee)" @click="running = true">继续办理</Btn>
+          <Btn
+            class="secondary"
+            :why="
+              canAssign(employee) ||
+              (pendingReceipt(output?.actions) ? '请先核对上一轮业务回执或远端取消状态，再开始下一轮' : '')
+            "
+            @click="running = true"
+            >{{ entry.status === 'failed' ? '另开一轮' : '继续办理' }}</Btn
+          >
           <button
             v-if="entry.status === 'review' || entry.status === 'human'"
             class="primary"

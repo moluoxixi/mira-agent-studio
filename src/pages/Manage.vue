@@ -22,7 +22,7 @@ const why = computed(() =>
         : !name.value.trim()
           ? '请填写团队名称'
           : !Number.isInteger(budget.value) || budget.value < 1 || budget.value > 10000
-            ? '请输入 1 到 10000 的每日运行次数'
+            ? '请输入 1 到 10000 的每日模型调用次数'
             : '',
 )
 async function save() {
@@ -80,7 +80,9 @@ function expire() {
   <header class="page-head web-header">
     <div>
       <h1>{{ models ? '模型与连接' : '团队与权限' }}</h1>
-      <p>{{ models ? '为新建的 Agent 设置默认模型，管理可选模型' : '管理空间成员、角色和每日运行额度' }}</p>
+      <p>
+        {{ models ? '为新建的 Agent 设置默认模型，管理可选模型' : '管理空间成员、角色和每日模型调用额度' }}
+      </p>
     </div>
     <button class="primary" v-if="models && admin && state.me.operator" @click="go('connections')">
       <Settings2 />连接管理
@@ -200,20 +202,23 @@ function expire() {
           <template v-if="admin">
             <label class="field"><span>团队名称</span><input v-model="name" maxlength="30" /></label>
             <label class="field"
-              ><span>每日运行次数上限</span><input type="number" min="1" max="10000" v-model.number="budget"
+              ><span>每日模型调用次数上限</span
+              ><input type="number" min="1" max="10000" v-model.number="budget"
             /></label>
           </template>
           <div v-else>{{ team.name }}</div>
           <div class="stack small">
             <div class="row">
-              <small>今日运行</small
+              <small>今日模型调用</small
               ><small class="push">{{ state.today }} / {{ effectiveBudget(team) }}</small>
             </div>
             <progress :max="effectiveBudget(team)" :value="state.today" />
             <small v-if="team.ceiling"
               >平台每日上限 {{ team.ceiling }} 次，按平台与团队上限的较小值执行。</small
             >
-            <small>含草稿试跑和失败请求，按服务器时间零点重置。</small>
+            <small
+              >按实际模型请求计次，含试跑和已发出的失败请求。等待审批不计次，按服务器时间零点重置。</small
+            >
             <div class="row wrap">
               <button class="text-btn" v-if="state.me.operator" @click="go('platform')">平台管理</button>
               <button class="text-btn" @click="go('usage')">用量与预算</button

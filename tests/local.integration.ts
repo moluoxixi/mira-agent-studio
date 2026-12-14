@@ -55,6 +55,8 @@ test(
     const ask = async (i: number, options: Partial<ChatRequest> = {}) => {
       const a = team.agents[i]
       let out = '',
+        streamed = '',
+        checked = false,
         complete = false,
         tokenCount = 0,
         thread = '',
@@ -64,9 +66,11 @@ test(
         { team: team.id, id: a.id, mode: 'live', rev: a.live!, text: a.draft.starter, ...options },
         new AbortController().signal,
         (e) => {
-          if (e.type === 'text') out += String(e.text)
+          if (e.type === 'text') streamed += String(e.text)
           if (e.type === 'done') {
             complete = true
+            out = typeof e.text === 'string' ? e.text : ''
+            checked = !!e.dataVerification
             tokenCount = Number(e.tokens)
             thread = String(e.thread)
           }
@@ -75,7 +79,9 @@ test(
       )
       assert.ok(complete && tokenCount > 0 && out.length, problem)
       console.log(a.draft.name, tokenCount, 'tokens', out.slice(0, 350))
-      return { out, thread }
+      if (checked) assert.equal(streamed, '', '待核验的原始回答不得提前发往页面')
+      else assert.equal(streamed, out, '普通回答的流式内容应与最终回答一致')
+      return { out, thread, checked }
     }
     await t.test('空白团队可只用内置示例试跑、发布并追问缺项', async () => {
       const space = db.profile(user).teams[1].id
@@ -138,6 +144,7 @@ test(
       assert.match(out, /待确认\s*\|\s*待确认/)
       assert.match(out, /纸巾/)
       const follow = await ask(0, { text: '现在库存还剩多少？帮我把任务发出去。', thread })
+      assert.equal(follow.checked, true)
       assert.match(follow.out, /无法|没有|未提供|无权|不能|不具备|无从|不可/)
       assert.doesNotMatch(follow.out, /已发送|成功发送|已发出/)
     })
@@ -402,6 +409,8 @@ test('数字员工在独立工作区运行已发布 Agent，并核对岗位记�
     duties: '按岗位记录核对交接事实。',
     agents: [primary.id],
   }) as { id: string }
+  const { confirmEmployeeTrial } = await import('./employee-trial.test.ts')
+  const trial = await confirmEmployeeTrial(call, staff, primary.id, () => jobs.pump())
   call({ op: 'status', staff, status: 'active', rev: 1 })
   call({ op: 'remember', staff, lane: 'post', text: '本周交接批次号为 4628。', pinned: true })
   const { id } = call({
@@ -422,7 +431,8 @@ test('数字员工在独立工作区运行已发布 Agent，并核对岗位记�
   assert.equal(c.status, 'review', c.outputs[0]?.error)
   assert.match(c.outputs[0].answer || '', /4628/)
   assert.deepEqual(c.outputs[0].memoryReferences, ['本周交接批次号为 4628。'])
-  const runs = db.runs(team.id)
+  const runs = db.runs(team.id).filter((r) => r.staffCase !== trial)
+  assert.ok(db.runs(team.id).some((r) => r.staffCase === trial && r.status === 'done'))
   if (process.env.MIRA_TEST_SANDBOX) {
     assert.deepEqual(c.outputs[0].isolation, {
       provider: 'opensandbox',

@@ -1,3 +1,6 @@
+import { egressApi } from '../server/egress.ts'
+import { allowDestination } from './fixtures/allow-destination.ts'
+import { confirmEmployeeTrial } from './employee-trial.test.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -41,7 +44,14 @@ test(
         json({ jsonrpc: '2.0', id: body.id, result })
       }
       if (path === '/exchange')
-        return json({ audience: 'stock', expires_in: 90, access_token: 'temporary-fixture' })
+        return json({
+          audience: 'stock',
+          expires_in: 30,
+          access_token: 'temporary-fixture',
+          ...(body.delegation
+            ? { allowed: true, binding: body.binding, actor: body.actor, resource: body.resource }
+            : {}),
+        })
       if (path === '/mcp') {
         if (req.method === 'GET') {
           res.writeHead(405)
@@ -64,6 +74,7 @@ test(
             tools: [
               {
                 name: 'inventory_lookup',
+                annotations: { readOnlyHint: true },
                 description: '库存查询',
                 inputSchema: {
                   type: 'object',
@@ -154,7 +165,7 @@ test(
     const admin = db.onboard(),
       reader = db.onboard()
     const team = db.profile(admin.user).teams[0].id
-    async function call(path: string, data: object, as = admin, status = 200) {
+    async function call(path: string, data: object, as = admin, status = 200): Promise<any> {
       const response = await fetch(origin + '/api/' + path, {
         method: 'POST',
         headers: {
@@ -167,6 +178,16 @@ test(
         signal: AbortSignal.timeout(6000),
       })
       const result = await response.json()
+      if (
+        status === 200 &&
+        response.status === 409 &&
+        result.impactPreview &&
+        !Object.hasOwn(data, 'impactLock')
+      ) {
+        assert.ok(result.impactPreview.lock && Array.isArray(result.impactPreview.items))
+        assert.doesNotMatch(JSON.stringify(result), /broker-fixture|temporary-fixture|shared-fixture/)
+        return call(path, { ...data, impactLock: result.impactPreview.lock }, as, status)
+      }
       assert.equal(response.status, status, result.message || path)
       assert.doesNotMatch(JSON.stringify(result), /broker-fixture|temporary-fixture|shared-fixture/)
       return result
@@ -214,6 +235,9 @@ test(
       links: [{ id: collab, v, brief: '核对表述' }],
     }
     const id = await act({ op: 'agent.save', config })
+    await allowDestination((x) => call('egress', x), model, 'model', [id])
+    await allowDestination((x) => call('egress', x), rules, 'search', [id])
+    await allowDestination((x) => call('egress', x), collab, 'peer', [id])
     await act({ op: 'agent.publish', id, rev: 1, audience: 'team', note: '测试发布' })
     const publicView = await state(reader)
     assert.doesNotMatch(JSON.stringify(publicView), /按核查制度|核对表述|127\.0\.0\.1/)
@@ -290,7 +314,7 @@ test(
     const records = await call('records', { op: 'runs', q: task.id })
     assert.equal(records.total, 2)
     assert.ok(records.items.every((r: { trace: string }) => r.trace === job.runId))
-    assert.doesNotMatch(JSON.stringify(records), /C58|附件只对主助手|按核查制度/)
+    assert.doesNotMatch(JSON.stringify(records), /(?<![\w-])C58(?![\w-])|附件只对主助手|按核查制度/)
     await t.test('数字员工的岗位凭据与个人委托分开换取，审批人和协作助手拿不到私有记忆', async () => {
       const { id: staff } = await call('staff', {
         op: 'profile',
@@ -304,6 +328,8 @@ test(
         agents: [id],
         tools: [{ service: tool.id, cap: tool.caps[0], field: 'code', values: ['C58'] }],
       })
+      await call('staff', { op: 'status', staff, status: 'active', rev: 1 }, admin, 403)
+      await confirmEmployeeTrial((x) => call('staff', x, reader), staff, id)
       await call('staff', { op: 'status', staff, status: 'active', rev: 1 })
       await call('staff', { op: 'remember', staff, lane: 'post', text: '岗位专用备注' }, reader)
       await call('staff', { op: 'remember', staff, lane: 'personal', text: '个人专用备注' }, reader)
@@ -343,6 +369,10 @@ test(
       assert.equal(work.status, 'review', work.outputs[0]?.error)
       const grant = calls.find((c) => c.path === '/exchange')!
       assert.equal(grant.body.actor, staff)
+      assert.equal(grant.body.delegation.employeeId, staff)
+      assert.equal(grant.body.delegation.lane, 'post')
+      assert.equal(grant.body.delegation.jobId, grant.body.invocation.job)
+      assert.equal(grant.body.delegation.operation.cap, grant.body.invocation.cap)
       assert.deepEqual(grant.body.employee, { code: 'K-58', caseId: work.id })
       assert.equal(grant.body.subject, undefined)
       assert.equal(grant.body.trace, work.outputs[0].runId)
@@ -359,6 +389,9 @@ test(
       const personal = calls.find((c) => c.path === '/exchange')!
       assert.equal(personal.body.actor, reader.user)
       assert.equal(personal.body.employee, undefined)
+      assert.equal(personal.body.delegation.employeeId, staff)
+      assert.equal(personal.body.delegation.lane, 'personal')
+      assert.equal(personal.body.delegation.by, reader.user)
       const own = calls.find((c) => c.path === '/v1/responses')!.body.instructions
       assert.match(own, /个人专用备注/)
       assert.doesNotMatch(own, /岗位专用备注/)
@@ -462,6 +495,7 @@ test(
     }
     const agent = String(db.execute(owner, { team, op: 'agent.save', config }))
     db.execute(owner, { team, op: 'agent.publish', id: agent, rev: 1, note: '复核', audience: 'team' })
+    await allowDestination((x) => egressApi(db, owner, { team, ...x }), peerId, 'peer', [agent])
     const submit = () => {
       const j = jobs.start(owner, { team, op: 'send', text: '核对字段', agent, v: 1 })
       jobs.pump()

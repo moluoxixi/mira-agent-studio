@@ -1,6 +1,16 @@
 import { Queue, Worker } from 'bullmq'
+import { Redis } from 'ioredis'
 import { AppError, check } from './core.ts'
 import { storageId } from './postgres.ts'
+
+const reserve = `
+local now = redis.call("TIME")
+local ms = now[1] * 1000 + math.floor(now[2] / 1000)
+redis.call("ZREMRANGEBYSCORE",KEYS[1],"-inf",ms - 60000)
+if redis.call("ZCARD",KEYS[1]) >= 12 then return 0 end
+redis.call("ZADD",KEYS[1],ms,ARGV[1])
+redis.call("PEXPIRE",KEYS[1],60000)
+return 1`
 
 type Ticket = { id: string; attempt: number }
 type Consumer = (id: string, attempt: number) => Promise<void>
@@ -35,6 +45,15 @@ export async function connectDispatcher() {
   let closing: Promise<void> | undefined
   const pending = new Map<string, number>()
   const publishing = new Set<string>()
+  const limits = new Redis({
+    ...connection,
+    commandTimeout: 2000,
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 1,
+  })
+  limits.on('error', () => {
+    /* reported by the admission check, never log connection details */
+  })
   const queue = new Queue<Ticket>(name, {
     connection: { ...connection, maxRetriesPerRequest: 1 },
     streams: { events: { maxLen: 512 } },
@@ -75,6 +94,7 @@ export async function connectDispatcher() {
     (closing ??= (async () => {
       stopped = true
       pending.clear()
+      limits.disconnect()
       if (!healthy) await Promise.allSettled([queue.disconnect(), worker.disconnect()])
       await Promise.allSettled([worker.close(true), queue.close()])
     })())
@@ -102,6 +122,13 @@ export async function connectDispatcher() {
     clearTimeout(timer)
   }
   return {
+    async reserveSignIn(source: string, token: string) {
+      const key = name + ':auth:' + source
+      if (!(await limits.eval(reserve, 1, key, token))) return undefined
+      return async () => {
+        await limits.zrem(key, token).catch(() => {})
+      }
+    },
     info: () => ({ online: healthy && !stopped, delivered }),
     ping,
     start(fn: Consumer) {
@@ -134,3 +161,4 @@ export async function connectDispatcher() {
   }
 }
 export type Dispatcher = Awaited<ReturnType<typeof connectDispatcher>>
+export type JobDispatcher = Omit<Dispatcher, 'reserveSignIn'>

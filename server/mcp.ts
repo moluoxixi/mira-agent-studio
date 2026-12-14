@@ -15,7 +15,7 @@ import type { Capability, ChatRequest, Service, Source } from '../shared/types.t
 import { authorization, type Identity } from './registry.ts'
 import type { Endpoint, Excerpt, ResourceFile } from '../shared/web.ts'
 import { library } from './knowledge.ts'
-import { AppError, allow, check, fingerprint, required, text, uid, digest } from './core.ts'
+import { AppError, allow, check, fingerprint, required, text, uid, digest, definition } from './core.ts'
 
 const handbook = {
   uri: 'mira://manual/handover',
@@ -73,6 +73,12 @@ export const teamSources = (team: string, other: Source[] = []) => [
   ...sources.filter((s) => s.type === 'sample' || remotes.get(s.id)?.teams.includes(team)),
   ...other,
 ]
+export function publicPresets(team: string) {
+  return teamSources(team).filter((s) => s.type === 'http' && requiresPublicGrant(s.id))
+}
+export function requiresPublicGrant(id: string, endpoint?: Endpoint) {
+  return !(endpoint || remotes.get(id))?.target
+}
 function resourceCap(r: { uri: string; name: string; description?: string }): Capability {
   return {
     id: 'r-' + fingerprint([r.uri, r.name]),
@@ -82,11 +88,19 @@ function resourceCap(r: { uri: string; name: string; description?: string }): Ca
   }
 }
 function toolCap(
-  t: typeof sampleTool | { name: string; description?: string; inputSchema: Record<string, unknown> },
+  t:
+    | typeof sampleTool
+    | {
+        name: string
+        description?: string
+        inputSchema: Record<string, unknown>
+        annotations?: { readOnlyHint?: boolean }
+      },
 ): Capability {
   return {
-    id: 't-' + fingerprint([t.name, t.description, t.inputSchema]),
+    id: 't-' + fingerprint(t.name),
     kind: 'tool',
+    ...(t.annotations?.readOnlyHint === true ? { readOnly: true } : {}),
     name: t.name,
     desc: t.description || '',
     schema: t.inputSchema,
@@ -129,7 +143,7 @@ export function newService(source: Source, capabilities: Capability[]): Service 
     description: source.description,
     enabled: true,
     type: source.type,
-    capabilities,
+    capabilities: capabilities.map((c) => ({ ...c, definition: definition(c) })),
     allowed: [],
     at: Date.now(),
   }
@@ -176,6 +190,7 @@ async function localTransport(source: Source, document?: Service['document']) {
       check(params.name === sampleTool.name)
       const code = text(params.arguments?.code, 20).toUpperCase()
       return {
+        structuredContent: { code, product: Object.hasOwn(catalog, code) ? catalog[code] : '无此商品' },
         content: [
           {
             type: 'text' as const,
@@ -196,7 +211,13 @@ async function withSource<T>(
   signal: AbortSignal,
   work: (client: Client, entries: Map<string, { cap: Capability; uri?: string }>) => Promise<T>,
   document?: Service['document'],
-  options?: { endpoint?: Endpoint; actor?: Identity; skills?: boolean; discovery?: boolean },
+  options?: {
+    endpoint?: Endpoint
+    actor?: Identity
+    skills?: boolean
+    discovery?: boolean
+    recheck?: () => void
+  },
 ) {
   const client = new Client(
     { name: 'mira-studio', version: '1.0.0' },
@@ -226,6 +247,7 @@ async function withSource<T>(
           signal,
         )
       : {}
+    options?.recheck?.()
     const t = remote
       ? new StreamableHTTPClientTransport(new URL(remote.url), {
           requestInit: { headers },
@@ -259,6 +281,8 @@ async function withSource<T>(
           const page = await client.listTools({ cursor }, { signal })
           for (const t of page.tools) {
             const cap = toolCap(t)
+            check(!entries.has(cap.id), '发现多个同名工具，请服务提供方确认唯一标识')
+            cap.definition = definition(cap)
             entries.set(cap.id, { cap })
           }
           cursor = page.nextCursor
@@ -307,7 +331,15 @@ export async function fetchContext(
   operation: ChatRequest['operation'],
   signal: AbortSignal,
   recheck: () => void,
-  options?: { endpoint?: Endpoint; actor?: Identity; hits?: Excerpt[]; operationId?: string },
+  options?: {
+    endpoint?: Endpoint
+    actor?: Identity
+    hits?: Excerpt[]
+    operationId?: string
+    beforeDispatch?: () => Promise<void>
+    onResponse?: (response: import('./operations.ts').ToolResponse) => string | undefined
+    delivery?: import('./egress.ts').Delivery
+  },
 ) {
   if (options?.endpoint) allow(options.endpoint.id === service.source && options.endpoint.team === team)
   if (service.type === 'knowledge' || service.type === 'ragflow') {
@@ -354,16 +386,30 @@ export async function fetchContext(
       const result: { name: string; text: string }[] = []
       for (const cap of caps) {
         if (cap.kind === 'tool' && (operation?.service !== service.id || operation.cap !== cap.id)) continue
-        const endpoint = entries.get(cap.id)
-        allow(endpoint && service.allowed.includes(cap.id), 'MCP 能力发生变化，请管理员重新授权')
+        const endpoint =
+          entries.get(cap.id) || (cap.kind === 'tool' ? entries.get('t-' + fingerprint(cap.name)) : undefined)
+        allow(
+          endpoint && definition(endpoint.cap) === definition(cap) && service.allowed.includes(cap.id),
+          'MCP 能力发生变化，请管理员重新授权',
+        )
         recheck()
         let data: string
         if (endpoint.uri) {
+          await options?.beforeDispatch?.()
+          guard.throwIfAborted()
+          recheck()
+          options?.delivery?.dispatch()
           const response = await client.readResource({ uri: endpoint.uri }, { signal: guard })
+          options?.delivery?.confirmed()
           data = response.contents.map((c) => ('text' in c ? c.text : '')).join('\n')
         } else {
           check(operation, '请确认操作参数')
           validateOperation(cap, operation.args)
+          guard.throwIfAborted()
+          await options?.beforeDispatch?.()
+          guard.throwIfAborted()
+          recheck()
+          options?.delivery?.dispatch()
           const response = await client.callTool(
             {
               name: cap.name,
@@ -375,11 +421,16 @@ export async function fetchContext(
               signal: guard,
             },
           )
+          options?.delivery?.confirmed()
+          recheck()
+          const projected = options?.onResponse?.(response)
           check(!response.isError, 'MCP 操作失败，请核对参数')
-          data = (response.content as { type: string; text?: string }[])
-            .filter((c) => c.type === 'text')
-            .map((c) => c.text)
-            .join('\n')
+          data =
+            projected ??
+            (response.content as { type: string; text?: string }[])
+              .filter((c) => c.type === 'text')
+              .map((c) => c.text)
+              .join('\n')
         }
         check(data.trim().length > 0 && data.length <= 12000, 'MCP 返回的文字为空或超长，请调整数据源')
         result.push({
@@ -392,7 +443,7 @@ export async function fetchContext(
       return result
     },
     service.document,
-    options,
+    { ...options, recheck },
   )
 }
 

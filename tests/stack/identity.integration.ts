@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { allowDestination } from '../fixtures/allow-destination.ts'
+import { confirmEmployeeTrial } from '../employee-trial.test.ts'
 import { test } from 'node:test'
 import { prepareSSO } from './sso.ts'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { Lab, until } from './engine.ts'
+import { createServer } from 'node:http'
+import { Lab, until, listen, close, secret } from './engine.ts'
 import { launch, type Actor } from './web.ts'
 import { inventory } from './inventory.ts'
 import { contextForge } from './forge.ts'
@@ -33,7 +36,8 @@ test(
       assert.ok(payload.aud === 'stock' || (Array.isArray(payload.aud) && payload.aud.length === 1))
       return payload.sub!
     }
-    const service = await inventory(lab, verify, acl)
+    const references = new Map<string, { subject: string; until: number }>()
+    const service = await inventory(lab, verify, acl, references)
     Object.assign(process.env, { ...env, MIRA_KEYCLOAK_ROUTES: JSON.stringify({ stock: service.url }) })
     const web = await launch(lab, { inviteOnly: true })
     await start(web.base)
@@ -115,6 +119,7 @@ test(
         agents: [id],
         tools: [{ service: tool.id, cap: tool.caps[0], field: 'code', values: ['C58'] }],
       })
+      await confirmEmployeeTrial((x) => member.call('staff', x), staff, id)
       await operator.call('staff', { op: 'status', staff, status: 'active', rev: 1 })
       async function checkStock(lane: 'post' | 'personal', nonce: string) {
         const { id: caseId } = await member.call('staff', {
@@ -149,8 +154,52 @@ test(
       const blocked = await checkStock('post', 'staff-no-oidc')
       assert.equal(blocked.status, 'failed')
       assert.equal(service.calls.length, count)
+      const missing = await checkStock('personal', 'employee-no-attestation')
+      assert.equal(missing.status, 'failed')
+      assert.equal(service.calls.length, count)
+      const key = secret()
+      const issuerService = createServer(async (req, res) => {
+        let body = ''
+        for await (const chunk of req) body += chunk
+        const { binding, subject, target, resource, actor, delegation, invocation } = JSON.parse(body)
+        if (
+          req.headers.authorization !== 'Bearer ' + key ||
+          subject !== readerId.subject ||
+          actor !== reader.user ||
+          resource !== service.url ||
+          target !== 'stock' ||
+          delegation.employeeId !== staff ||
+          delegation.by !== reader.user ||
+          delegation.jobId !== invocation.job ||
+          delegation.lane !== 'personal' ||
+          delegation.operation.cap !== tool.caps[0] ||
+          invocation.cap !== tool.caps[0] ||
+          !invocation.operation ||
+          delegation.until <= Date.now()
+        )
+          return void res.writeHead(403).end()
+        const reference = secret(),
+          until = Math.min(delegation.until, Date.now() + 45000)
+        references.set(reference, { subject, until })
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+          JSON.stringify({
+            binding,
+            subject,
+            resource,
+            actor,
+            audience: target,
+            reference,
+            until,
+            allowed: true,
+          }),
+        )
+      })
+      process.env.MIRA_DELEGATION_URL = await listen(issuerService)
+      process.env.MIRA_DELEGATION_KEY = key
+      lab.after(() => close(issuerService))
       const personal = await checkStock('personal', 'employee-reader')
       assert.equal(personal.status, 'review', personal.outputs[0]?.error)
+      assert.equal(references.size, 0)
       assert.match(personal.outputs[0].answer, /37/)
       assert.doesNotMatch(personal.outputs[0].answer, /92/)
       assert.deepEqual(service.calls.at(-1), { subject: readerId.subject, code: 'C58', allowed: true })
@@ -301,6 +350,7 @@ test(
       target: 'mira-peer',
     })
     const version = web.db.registry.get(team, entry)!.at
+    await allowDestination((x) => operator.call('egress', x), entry, 'peer')
     const root = await operator.act({
       op: 'agent.save',
       config: { ...peerConfig, name: '核对汇总', links: [{ id: entry, v: version, brief: '提取核验编号' }] },
@@ -331,7 +381,10 @@ test(
     )
     const rows = web.db.runs(team)
     assert.equal(rows.filter((r) => !r.staffCase).length, 7)
-    assert.equal(rows.filter((r) => r.staffCase && r.commissionedBy === reader.user).length, 3)
+    const staffRuns = rows.filter((r) => r.staffCase && r.commissionedBy === reader.user)
+    assert.equal(staffRuns.length, 5)
+    assert.equal(staffRuns.filter((r) => r.status === 'done').length, 2)
+    assert.equal(staffRuns.filter((r) => r.status === 'error').length, 3)
     assert.ok(
       rows
         .filter((r) => r.modelId !== 'a2a')

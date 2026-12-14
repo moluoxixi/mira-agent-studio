@@ -1,4 +1,5 @@
 import type { Member, Service } from './types.ts'
+import type { PolicyDocument } from './policy-doc.ts'
 
 export const libraryLevels = {
   none: '不可见',
@@ -8,12 +9,41 @@ export const libraryLevels = {
 } as const
 export type LibraryLevel = keyof typeof libraryLevels
 export type LibraryGrant = { id: string; level: Exclude<LibraryLevel, 'none'>; docs?: string[] }
-export type LibraryPolicy = { revision: number; scope: 'team' | 'selected'; grants: LibraryGrant[] }
+export type LibraryPolicy = {
+  revision: number
+  scope: 'team' | 'selected'
+  grants: LibraryGrant[]
+  policies?: PolicyDocument[]
+  formal?: boolean
+  link?: string
+  custody?: { reason: 'missing' | 'unavailable'; record: string; by: string; at: number }
+}
+export type PolicyLibrary = Service & {
+  sourceState?: 'pending' | 'active' | 'paused' | 'revoked'
+  nextPolicyChange?: number
+}
+export const libraryEpoch = (s?: PolicyLibrary) =>
+  s
+    ? [
+        s.id,
+        s.enabled,
+        s.allowed.join(','),
+        s.sourceState,
+        s.knowledgeAccess,
+        s.knowledgeRevision,
+        s.nextPolicyChange,
+        s.remoteIndex,
+        s.at,
+      ].join('/')
+    : ''
 export type Origin = {
   library: string
   doc?: string
   version?: number
   part?: string
+  scope?: string
+  topic?: string
+  link?: string
   // For externally managed documents, bind the result to the exact registered connection.
   external?: string
 }

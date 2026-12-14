@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import type { LlamaModel } from 'node-llama-cpp'
 import { smallJson } from './registry.ts'
 import type { Endpoint } from '../shared/web.ts'
+import type { Delivery } from './egress.ts'
 import type { Model, Turn } from '../shared/types.ts'
 import { check, AppError, fingerprint } from './core.ts'
 
@@ -14,11 +15,25 @@ const remoteId = 'responses-' + fingerprint([remoteModel, remoteBase]).slice(0, 
 const allowedTeams = (process.env.RESPONSES_TEAMS || '').split(',').map((s) => s.trim())
 export function providers(team: string): Model[] {
   const available: Model[] = [
-    { id: 'local', name: 'Qwen3.5-2B', provider: 'local', ready: existsSync(modelFile), context: 8192 },
+    {
+      id: 'local',
+      name: 'Qwen3.5-2B',
+      provider: 'local',
+      free: true,
+      ready: existsSync(modelFile),
+      context: 8192,
+    },
   ]
   // An installed weight is only a choice. Each team must still opt in.
   if (existsSync(largerModelFile))
-    available.push({ id: 'local-4b', name: 'Qwen3.5-4B', provider: 'local', ready: true, context: 8192 })
+    available.push({
+      id: 'local-4b',
+      name: 'Qwen3.5-4B',
+      provider: 'local',
+      free: true,
+      ready: true,
+      context: 8192,
+    })
   if (remoteModel && remoteBase && allowedTeams.includes(team)) {
     const url = new URL(remoteBase)
     check(
@@ -39,6 +54,7 @@ type Generation = {
   signal: AbortSignal
   emit: (s: string) => void
   endpoint?: Endpoint
+  delivery?: Delivery
   usage?: (input: number, output: number) => void
 }
 export type Generate = (g: Generation) => Promise<{ text: string; tokens: number }>
@@ -131,7 +147,7 @@ async function local({ model: selected, system, history, text, signal, emit, usa
   }
 }
 
-async function remote({ model, system, history, text, signal, emit, endpoint, usage }: Generation) {
+async function remote({ model, system, history, text, signal, emit, endpoint, usage, delivery }: Generation) {
   const chat = model.provider === 'chat'
   const base = endpoint?.url || remoteBase
   const name = endpoint?.model || remoteModel
@@ -161,6 +177,8 @@ async function remote({ model, system, history, text, signal, emit, endpoint, us
         input,
         max_output_tokens: 1024,
       }
+  signal.throwIfAborted()
+  delivery?.dispatch()
   const response = await fetch(base.replace(/\/$/, '') + (chat ? '/chat/completions' : '/responses'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
@@ -184,6 +202,7 @@ async function remote({ model, system, history, text, signal, emit, endpoint, us
   }
   function append(s: any) {
     check(typeof s === 'string' && answer.length + s.length <= 100000, '远程模型返回无效或过长的内容')
+    if (s && !answer) delivery?.confirmed()
     answer += s
     if (s) emit(s)
   }
@@ -208,7 +227,10 @@ async function remote({ model, system, history, text, signal, emit, endpoint, us
           .map((c: any) => c.text)
           .join('') ||
         ''
-      if (answer) emit(answer)
+      if (answer) {
+        delivery?.confirmed()
+        emit(answer)
+      }
     }
     bill(out.usage)
     done = true

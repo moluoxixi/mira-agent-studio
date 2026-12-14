@@ -14,11 +14,13 @@ export type Member = {
   access?: string
   digital?: boolean
   staffVisible?: boolean
+  staffCode?: string
 }
 export type Model = {
   id: string
   name: string
   provider: 'local' | 'responses' | 'chat'
+  free?: boolean
   inputPrice?: number
   outputPrice?: number
   ready: boolean
@@ -43,17 +45,26 @@ export type SkillVersion = {
   at: number
   by: string
 }
+export type SkillRight = 'read' | 'edit' | 'bind' | 'publish' | 'export' | 'grant'
 export type Skill = {
+  distribution?: import('./skill-distribution.ts').SkillDistribution
   id: string
   name: string
   slug: string
   versions: SkillVersion[]
   owner: string
-  scope: 'team' | 'personal'
+  scope: 'team' | 'personal' | 'restricted'
+  agentIds?: string[]
+  employeeIds?: string[]
+  grants?: Partial<Record<SkillRight, string[]>>
   enabled: boolean
   sample?: boolean
 }
 export type Capability = {
+  readOnly?: boolean
+  definition?: string
+  previousIds?: string[]
+  revision?: number
   id: string
   name: string
   desc: string
@@ -83,6 +94,9 @@ export type Service = {
   at: number
   type: Source['type']
   documents?: DocumentMeta[]
+  connectionRev?: number
+  grantsRev?: Record<string, number>
+  removedCaps?: { id: string; at: number; definition: string; name: string }[]
   offersSkills?: boolean
   allowSkills?: boolean
   approval?: boolean
@@ -104,7 +118,34 @@ export type AgentConfig = {
   starter: string
 }
 export type Audience = 'team' | 'private' | 'selected'
-export type Sample = { id: string; question: string; include: string[]; exclude: string[] }
+export type Sample = {
+  id: string
+  question: string
+  include: string[]
+  exclude: string[]
+  rule?: import('./quality.ts').CheckRule
+  required?: boolean
+}
+export type TestProof = {
+  hash: string
+  rev: number
+  checkRev: number
+  ruleVersion?: string
+  runId?: string
+  score?: Score
+  checks: {
+    id: string
+    runId?: string
+    passed?: boolean
+    required: boolean
+    stamp: string
+    // Only non-batch questions lack a retained trial report. Never copy a model answer here.
+    question?: string
+    expected?: string
+    misses?: string[]
+    hits?: string[]
+  }[]
+}
 export type Score = { passed: number; failed: number; untested: number }
 export type Release = {
   v: number
@@ -115,6 +156,7 @@ export type Release = {
   audience: Audience
   members: string[]
   restored?: number
+  proof?: TestProof
   runId?: string
   score?: Score
 }
@@ -123,6 +165,8 @@ export type Agent = {
   owner: string
   draft: AgentConfig
   rev: number
+  releaseRev?: number
+  pilot?: { v: number; members: string[] }
   releases: Release[]
   live: number | null
   updated: number
@@ -150,7 +194,7 @@ export type IsolationRecord = {
   harnessCompleted?: boolean
   ms?: number
 }
-export type Run = {
+export type Run = import('./quality.ts').QualityRunFields & {
   isolation?: IsolationRecord
   telemetryId?: string
   parentSpan?: string
@@ -207,6 +251,10 @@ export type Space = {
   budget: number
   ceiling?: number
   requireReview?: boolean
+  egress?: import('./egress.ts').EgressSettings
+  business?: import('./business.ts').BusinessSettings
+  absences?: { user: string; until: number; delegate?: string }[]
+  reviewHours?: number
   requireTests?: boolean
   approveTasks?: boolean
   reviews?: Review[]
@@ -215,6 +263,7 @@ export type Space = {
   directory?: AgentDirectory[]
 }
 export type State = {
+  originals?: boolean
   staffStamp?: string
   stamp?: string
   me: Profile
@@ -243,7 +292,9 @@ export type ChatRequest = {
   checkId?: string
   checkRev?: number
 }
+import { evaluateRule } from './quality.ts'
 export function examine(sample: Sample, answer: string) {
+  if (sample.rule) return evaluateRule(sample, answer)
   const misses = sample.include.filter((word) => !answer.includes(word))
   const hits = sample.exclude.filter((word) => answer.includes(word))
   return { passed: !misses.length && !hits.length, misses, hits }
@@ -263,6 +314,10 @@ export function scoreChecks(checks: Sample[] | undefined, eligible: Run[]): Scor
 export const effectiveBudget = (s: Pick<Space, 'ceiling' | 'budget'>) =>
   Math.min(s.budget, s.ceiling || 10000)
 export const liveOf = (agent: Agent) => agent.releases.find((r) => r.v === agent.live)
+export const serving = (agent: Agent, user: string) =>
+  agent.live && agent.pilot?.members.includes(user)
+    ? agent.releases.find((r) => r.v === agent.pilot?.v)
+    : liveOf(agent)
 export const statusOf = (agent: Agent) => (agent.live ? '已发布' : agent.releases.length ? '已下架' : '草稿')
 export const isEditor = (role: Role) => role !== 'member'
 export const canPublish = (role: Role) => role === 'publisher' || role === 'owner'

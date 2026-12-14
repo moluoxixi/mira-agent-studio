@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onBeforeUnmount, nextTick, watch } from 'vue'
 import {
   ArrowUp,
   ListChecks,
@@ -19,7 +19,20 @@ import Operation from './Operation.vue'
 import { openChat } from '../web'
 import { liveOf, formatVersion } from '../../shared/types'
 import { stream } from '../stream'
-import { state, team, act, toast, modelName, intoClipboard, refresh, show, ui } from '../studio'
+import {
+  state,
+  team,
+  act,
+  toast,
+  modelName,
+  intoClipboard,
+  refresh,
+  show,
+  ui,
+  api,
+  attempt,
+  now,
+} from '../studio'
 import Avatar from './Avatar.vue'
 import Answer from './Answer.vue'
 import Evidence from './Evidence.vue'
@@ -60,6 +73,8 @@ type Exchange = {
   ms: number
   rating: string
   stopped: boolean
+  copyThread?: string
+  copyDenied?: string
   ahead?: number
 }
 const messages = ref<Exchange[]>([]),
@@ -71,6 +86,69 @@ const changed = computed(() => {
 })
 let controller: AbortController | undefined,
   away = false
+const copying = ref(false)
+const copyWhy = (row: Exchange) => (copying.value ? '正在核实复制权限，请等待完成' : row.copyDenied || '')
+let inspection = 0
+async function checkCopies() {
+  if (away || !thread.value || document.hidden) return
+  const id = team.value.id,
+    user = state.value.me.id,
+    key = thread.value,
+    seq = ++inspection
+  let status: { denied: string; runs: string[] }
+  try {
+    status = await api('exportPolicy', { team: id, op: 'trialStatus', thread: key }, user)
+  } catch (e) {
+    status = {
+      denied:
+        e instanceof Error && 'status' in e && e.status === 403
+          ? '原会话已失效或权限发生变化，请重新试跑'
+          : '复制权限暂时无法核实，请等待自动重试或重新试跑',
+      runs: [],
+    }
+  }
+  if (
+    away ||
+    seq !== inspection ||
+    team.value.id !== id ||
+    state.value.me.id !== user ||
+    thread.value !== key
+  )
+    return
+  for (const row of messages.value) {
+    if (!row.copyThread) continue
+    row.copyDenied =
+      status.denied ||
+      (row.copyThread === key && status.runs.includes(row.id) ? '' : '此回答已不在临时会话中，请重新试跑')
+  }
+}
+watch(now, () => void checkCopies())
+document.addEventListener('visibilitychange', checkCopies)
+async function copy(row: Exchange) {
+  if (copyWhy(row) || !row.copyThread) return
+  const id = team.value.id,
+    user = state.value.me.id
+  copying.value = true
+  try {
+    const result = await attempt(() =>
+      api<{ answer: string }>(
+        'exportPolicy',
+        {
+          op: 'copyTrial',
+          team: id,
+          thread: row.copyThread,
+          run: row.id,
+        },
+        user,
+      ),
+    )
+    if (away || id !== team.value.id || user !== state.value.me.id || !messages.value.includes(row)) return
+    if (result) await intoClipboard(result.answer)
+    else void checkCopies()
+  } finally {
+    copying.value = false
+  }
+}
 const tools = computed(() =>
   conf.value.services.flatMap((b) => {
     const s = team.value.services.find((s) => s.id === b.id && s.enabled)
@@ -228,6 +306,9 @@ async function send() {
           current.tokens = event.tokens
           current.ms = event.ms
           thread.value = event.thread || ''
+          current.copyThread = event.thread
+          current.copyDenied = '正在核实复制权限，请等待完成'
+          void checkCopies()
         }
         follow()
       },
@@ -252,6 +333,7 @@ async function openChecks() {
 }
 onBeforeUnmount(() => {
   away = true
+  document.removeEventListener('visibilitychange', checkCopies)
   controller?.abort()
 })
 </script>
@@ -310,8 +392,10 @@ onBeforeUnmount(() => {
             <div v-if="m.error" class="row wrap muted" :class="{ 'danger-text': !m.stopped }">
               {{ m.error }} <button @click="fill(m.question)" class="text-btn"><RefreshCw />重新填入</button>
             </div>
-            <div v-if="m.ms" class="answer-actions">
-              <Btn @click="intoClipboard(m.answer)" class="ico" tip="复制回答"><Copy /></Btn>
+            <div v-if="m.ms || m.copyThread" class="answer-actions">
+              <span v-if="m.copyThread" :title="copyWhy(m) || undefined">
+                <Btn @click="copy(m)" class="ico" tip="复制回答" :why="copyWhy(m)"><Copy /></Btn>
+              </span>
               <Btn
                 @click="rate(m, 'good')"
                 class="ico"

@@ -1,0 +1,83 @@
+<svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">从一条告警找到当时的操作</title><desc id="d">先找到任务，再看对应的运行、调用和操作编号。日志按权限显示必要的时间、状态和原因。 归档和清理受保留期限与保全约束。追踪服务只接收受控元数据，日志缺失或无法验证时要明确提示。</desc>
+<g stroke-linejoin="round" stroke-linecap="round">
+<g id="header">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.1"/>
+<path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
+<path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
+<path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
+<text x="93" y="44" fill="#162744" font-family="Arial,sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<a href="01-overview.svg" aria-label="01 一件工作怎样在 Mira 中办完"><rect x="49" y="16" width="104" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="174" y="44" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">成本与运营</text>
+<text x="326" y="44" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="400" textLength="294.27" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    本地验收版    /    2026.12.14</text>
+<text x="871" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="41-billing.svg" aria-label="41 一次工作为什么会有三次费用"><rect x="858" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="967" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="32" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="946" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1044" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="43-incident.svg" aria-label="43 异常外发后，怎样暂停和恢复"><rect x="1031" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="1154" y="45" fill="#162744" font-family="Arial,sans-serif" font-size="23" font-weight="600" textLength="25.583" lengthAdjust="spacingAndGlyphs">42</text>
+<text x="1197.84" y="43" fill="#516782" font-family="Arial,sans-serif" font-size="15.5" font-weight="600" textLength="30.16" lengthAdjust="spacingAndGlyphs">/  44</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="125" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="432" lengthAdjust="spacingAndGlyphs">从一条告警找到当时的操作</text>
+<text x="1079.65" y="120" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="148.354" lengthAdjust="spacingAndGlyphs">日志中心 / 运营告警</text>
+<text x="52" y="165" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="807.7" lengthAdjust="spacingAndGlyphs">先找到任务，再看对应的运行、调用和操作编号。日志按权限显示必要的时间、状态和原因。</text>
+</g><g id="diagram">
+<text x="52" y="217" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="64" lengthAdjust="spacingAndGlyphs">办理顺序</text>
+<path d="M145 211 L1228 211" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<rect x="52" y="243" width="261" height="163" rx="13" fill="#F2EFFF" stroke="none" stroke-width="1.1"/>
+<text x="73" y="280" fill="#5640BA" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">01</text>
+<text x="112" y="281" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="147" lengthAdjust="spacingAndGlyphs">选择时间和范围</text>
+<path d="M73 302 L292 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="73" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">限定团队和可见对象</text>
+<text x="73" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="175" lengthAdjust="spacingAndGlyphs">可按任务或调用编号查</text>
+<path d="M322 324 L348 324" fill="none" stroke="#516782" stroke-width="2.3"/>
+<path d="M338.243 318.92 L348 324 L338.243 329.08 Z" fill="#516782" stroke="#516782" stroke-width="1.5"/>
+<rect x="357" y="243" width="261" height="163" rx="13" fill="#EAF3FF" stroke="none" stroke-width="1.1"/>
+<text x="378" y="280" fill="#245BA5" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">02</text>
+<text x="417" y="281" fill="#245BA5" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="147" lengthAdjust="spacingAndGlyphs">按发生顺序核对</text>
+<path d="M378 302 L597 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="378" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="175" lengthAdjust="spacingAndGlyphs">关联模型、工具与审批</text>
+<text x="378" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">区分原始事件和汇总</text>
+<path d="M627 324 L653 324" fill="none" stroke="#516782" stroke-width="2.3"/>
+<path d="M643.243 318.92 L653 324 L643.243 329.08 Z" fill="#516782" stroke="#516782" stroke-width="1.5"/>
+<rect x="662" y="243" width="261" height="163" rx="13" fill="#EAF3FF" stroke="none" stroke-width="1.1"/>
+<text x="683" y="280" fill="#245BA5" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">03</text>
+<text x="722" y="281" fill="#245BA5" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="84" lengthAdjust="spacingAndGlyphs">指派处理</text>
+<path d="M683 302 L902 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="683" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="192.5" lengthAdjust="spacingAndGlyphs">认领、转交、确认或解决</text>
+<text x="683" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">记录原因和恢复时间</text>
+<path d="M932 324 L958 324" fill="none" stroke="#516782" stroke-width="2.3"/>
+<path d="M948.243 318.92 L958 324 L948.243 329.08 Z" fill="#516782" stroke="#516782" stroke-width="1.5"/>
+<rect x="967" y="243" width="261" height="163" rx="13" fill="#E5F6F1" stroke="none" stroke-width="1.1"/>
+<text x="988" y="280" fill="#076864" font-family="Arial,sans-serif" font-size="17" font-weight="600" textLength="18.909" lengthAdjust="spacingAndGlyphs">04</text>
+<text x="1027" y="281" fill="#076864" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="84" lengthAdjust="spacingAndGlyphs">留存证据</text>
+<path d="M988 302 L1207 302" fill="none" stroke="#CFDCE8" stroke-width="1.1"/>
+<text x="988" y="343" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">按授权导出脱敏结果</text>
+<text x="988" y="376" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="17.5" font-weight="400" textLength="157.5" lengthAdjust="spacingAndGlyphs">归档后保留核对入口</text>
+<text x="52" y="459" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="64" lengthAdjust="spacingAndGlyphs">实际场景</text>
+<path d="M145 453 L1228 453" fill="none" stroke="#CBDAE7" stroke-width="1"/>
+<rect x="52" y="483" width="576" height="151" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.1"/>
+<rect x="74" y="505" width="6" height="25" rx="3" fill="#076864" stroke="none" stroke-width="1.1"/>
+<text x="94" y="526" fill="#076864" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="126" lengthAdjust="spacingAndGlyphs">采购响应中断</text>
+<text x="74" y="569" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="294.4" lengthAdjust="spacingAndGlyphs">按操作编号找审批、送达状态和回执</text>
+<text x="74" y="605" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="312.8" lengthAdjust="spacingAndGlyphs">查到业务端已受理时，转入原号核实。</text>
+<rect x="652" y="483" width="576" height="151" rx="12" fill="#FFFFFF" stroke="#CBDAE7" stroke-width="1.1"/>
+<rect x="674" y="505" width="6" height="25" rx="3" fill="#91500C" stroke="none" stroke-width="1.1"/>
+<text x="694" y="526" fill="#91500C" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="21" font-weight="600" textLength="126" lengthAdjust="spacingAndGlyphs">费用突然上升</text>
+<text x="674" y="569" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="276" lengthAdjust="spacingAndGlyphs">从告警跳到同一时间和范围的用量</text>
+<text x="674" y="605" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.4" font-weight="400" textLength="312.8" lengthAdjust="spacingAndGlyphs">检查价格版本、调用来源和重复重试。</text>
+</g><g id="annotations">
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.1"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.1"/>
+<text x="89" y="705" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="400" textLength="814.5" lengthAdjust="spacingAndGlyphs">归档和清理受保留期限与保全约束。追踪服务只接收受控元数据，日志缺失或无法验证时要明确提示。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="784" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="784" fill="#384D68" font-family="Arial,sans-serif" font-size="15" font-weight="400" textLength="294.287" lengthAdjust="spacingAndGlyphs">logs.ts   /   logs-query.ts   /   logs-retention.ts</text>
+<text x="782.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="162.87" lengthAdjust="spacingAndGlyphs">30   运行追踪与变更审计</text>
+<a href="30-audit.svg" aria-label="30 运行追踪与变更审计"><rect x="675" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1005.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="222.87" lengthAdjust="spacingAndGlyphs">43   异常外发后，怎样暂停和恢复</text>
+<a href="43-incident.svg" aria-label="43 异常外发后，怎样暂停和恢复"><rect x="958" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+</g></g></svg>

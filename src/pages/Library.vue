@@ -2,20 +2,31 @@
 import { computed, ref } from 'vue'
 import { Plus, Search, Boxes, Cable, ChevronRight, Power } from '@lucide/vue'
 import { last, type Skill } from '../../shared/types'
-import { page, team, state, act, close, admin, confirmAction, show } from '../studio'
+import { page, team, state, act, close, admin, confirmAction, show, member } from '../studio'
+import { canSkill, scopeLabel, skillBindings, skillTargets } from '../skillAccess'
 import Empty from '../components/Empty.vue'
 const isSkill = page.value === 'skills'
 const section = ref('全部')
-const sections = isSkill ? ['全部', '团队共享', '我的技能', '已停用'] : ['全部', '已启用', '已停用']
+const sections = isSkill
+  ? ['全部', '团队共享', '专属', '个人', '我的技能', '已停用']
+  : ['全部', '已启用', '已停用']
 const keyword = ref('')
 const matches = (...s: string[]) => s.join(' ').toLowerCase().includes(keyword.value.trim().toLowerCase())
 const skills = computed(() =>
   team.value.skills.filter(
     (s) =>
-      matches(s.name, s.slug, last(s.versions).description) &&
+      matches(
+        s.name,
+        s.slug,
+        member(s.owner),
+        skillTargets(s),
+        canSkill(s, 'read') ? last(s.versions).description : '',
+      ) &&
       (section.value === '全部' ||
         (section.value === '已停用' && !s.enabled) ||
         (section.value === '团队共享' && s.scope === 'team') ||
+        (section.value === '专属' && s.scope === 'restricted') ||
+        (section.value === '个人' && s.scope === 'personal') ||
         (section.value === '我的技能' && s.owner === state.value.me.id)),
   ),
 )
@@ -26,7 +37,6 @@ const services = computed(() =>
       (section.value === '全部' || section.value === (s.enabled ? '已启用' : '已停用')),
   ),
 )
-const editable = (s: Skill) => s.owner === state.value.me.id || (admin.value && s.scope === 'team')
 const used = (key: 'skills' | 'services', id: string) =>
   team.value.agents.filter(
     (a) =>
@@ -35,11 +45,15 @@ const used = (key: 'skills' | 'services', id: string) =>
   ).length
 function toggle(s: Skill) {
   const verb = s.enabled ? '停用' : '启用'
+  const bound = skillBindings(s.id)
   confirmAction(
     verb + ' ' + s.name + '？',
-    s.enabled
-      ? '引用该技能的助手将无法继续运行，恢复授权后可再次使用。'
-      : '此前绑定该技能的助手将重新获得使用权限。',
+    (s.enabled
+      ? '所有版本将立即停用，已发布的 Agent 也无法继续使用。重新启用后按当前授权恢复。'
+      : '所有版本将按当前授权恢复使用，已绑定的版本不变。') +
+      (bound.length
+        ? bound.length + ' 个 Agent 已绑定，涉及' + bound.join('、') + '。'
+        : '当前没有草稿或在线版本绑定此技能。'),
     async () => {
       if (await act({ op: 'skill.toggle', id: s.id, v: last(s.versions).v }, '已' + verb)) close()
     },
@@ -61,7 +75,7 @@ function toggle(s: Skill) {
     </button>
   </header>
   <div class="tool-row">
-    <div class="tabs">
+    <div class="tabs" :class="{ 'skill-tabs': isSkill }">
       <button v-for="t in sections" :class="{ active: section === t }" @click="section = t">{{ t }}</button>
     </div>
     <label class="search"
@@ -74,10 +88,10 @@ function toggle(s: Skill) {
         <span class="tile"><Boxes /></span>
         <div class="grow">
           <h3 class="ellipsis">{{ s.name }}</h3>
-          <small>v{{ last(s.versions).v }} · {{ s.scope === 'team' ? '团队共享' : '个人' }}</small>
+          <small>v{{ last(s.versions).v }} · {{ scopeLabel(s) }}</small>
         </div>
         <Btn
-          v-if="editable(s)"
+          v-if="canSkill(s, 'grant')"
           class="ico"
           :class="!s.enabled ? 'success' : ''"
           :tip="s.enabled ? '停用技能' : '启用技能'"
@@ -85,13 +99,24 @@ function toggle(s: Skill) {
           ><Power
         /></Btn>
       </div>
-      <p class="desc">{{ last(s.versions).description }}</p>
+      <div class="stack small">
+        <small>负责人 · {{ s.owner ? member(s.owner) : '已离开团队' }}</small>
+        <p class="hint" v-if="s.scope === 'restricted'">{{ skillTargets(s) }}</p>
+        <p class="desc" v-if="canSkill(s, 'read')">{{ last(s.versions).description }}</p>
+        <p class="hint" v-else>无阅读权限，仅可查看版本信息</p>
+      </div>
       <div class="row wrap">
         <span v-if="!s.enabled" class="chip danger-text">已停用</span
-        ><small>{{ used('skills', s.id) }} 个 Agent 使用</small>
+        ><small>{{ used('skills', s.id) }} 个 Agent 已绑定</small>
         <div class="push row">
           <button class="text-btn" @click="show('skill', { id: s.id, read: true })">查看版本</button
-          ><button class="text-btn" v-if="editable(s)" @click="show('skill', { id: s.id })">编辑</button>
+          ><button
+            class="text-btn"
+            v-if="canSkill(s, 'edit') || canSkill(s, 'grant')"
+            @click="show('skill', { id: s.id })"
+          >
+            {{ canSkill(s, 'edit') ? '编辑' : '管理授权' }}
+          </button>
         </div>
       </div>
     </div>
@@ -137,6 +162,13 @@ function toggle(s: Skill) {
   />
 </template>
 <style scoped>
+.skill-tabs {
+  overflow-x: auto;
+  padding-bottom: 3px;
+}
+.resource-card .stack {
+  overflow-wrap: anywhere;
+}
 .resource-card {
   display: flex;
   flex-direction: column;

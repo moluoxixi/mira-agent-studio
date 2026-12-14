@@ -1,6 +1,18 @@
 import { api, attempt, team, ui, toast, state } from '../../studio'
 import type { Action } from '../../../shared/types'
-import type { EmployeeView } from '../../../shared/staff'
+import { caseLabels, type CaseDetail, type CaseSummary, type EmployeeView } from '../../../shared/staff'
+import { progressLabel } from '../../../shared/business'
+import { jobLabel } from '../../../shared/web'
+
+export function caseStatus(item: CaseDetail | CaseSummary) {
+  if (item.status === 'working' || item.status === 'failed') {
+    const last = 'outputs' in item ? item.outputs.at(-1) : undefined
+    const label = last && !last.hidden && last.id === item.job && progressLabel(last)
+    if (label) return label
+    if (item.status === 'working' && item.jobStatus) return jobLabel[item.jobStatus]
+  }
+  return caseLabels[item.status]
+}
 
 export const pending = () => (ui.pending ? '正在保存，请稍候' : '')
 export function stopped(e: EmployeeView) {

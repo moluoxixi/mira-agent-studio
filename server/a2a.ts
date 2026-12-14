@@ -14,7 +14,7 @@ import {
 import { Suspension } from './program.ts'
 import type { TaskStep } from '../shared/execution.ts'
 import { setTimeout as delay } from 'node:timers/promises'
-import { liveOf, type Member, type Space } from '../shared/types.ts'
+import { serving, type Member, type Space } from '../shared/types.ts'
 import type { Endpoint, WorkItem, TurnStatus } from '../shared/web.ts'
 import { allow, canUse, check, required, text, uid, AppError } from './core.ts'
 import { authorization, safeUrl, smallJson, type Identity } from './registry.ts'
@@ -24,7 +24,7 @@ export const binding = 'JSONRPC'
 export function card(team: Space, me: Member, id: string, base: string, cookie = 'mira_session') {
   const a = required(team.agents.find((a) => a.id === id))
   allow(canUse(a, me), '没有使用该 Agent 的权限')
-  const live = liveOf(a)!,
+  const live = serving(a, me.id)!,
     c = live.config
   return AgentCard.toJSON(
     AgentCard.fromJSON({
@@ -103,6 +103,12 @@ const taskStates: Record<TurnStatus, string> = {
   error: 'FAILED',
   done: 'COMPLETED',
 }
+function taskState(j: WorkItem) {
+  const remote = j.progress?.steps.filter((s) => s.kind === 'agent' && (s.peerId || s.remoteId))
+  if (remote?.some((s) => s.status === 'pending')) return 'WORKING'
+  if (j.status === 'cancelled' && remote?.some((s) => s.status === 'error')) return 'FAILED'
+  return taskStates[j.status]
+}
 // Children use the same A2A task representation with either transport.
 // Only the caller with current read access can request a snapshot.
 export function childSnapshot(j: WorkItem, child: TaskStep) {
@@ -162,7 +168,7 @@ function result(j: WorkItem) {
       id: j.id,
       contextId: j.session,
       status: {
-        state: 'TASK_STATE_' + taskStates[j.status],
+        state: 'TASK_STATE_' + taskState(j),
         timestamp: new Date(j.updated).toISOString(),
         ...(note
           ? { message: { messageId: j.id + '-state', role: 'ROLE_AGENT', parts: [{ text: note }] } }
@@ -181,7 +187,7 @@ type Observer = {
   send: (frame: object) => Promise<void>
   valid: () => void
 }
-const ended = (j: WorkItem) => ['done', 'error', 'rejected', 'cancelled'].includes(j.status)
+const ended = (j: WorkItem) => ['COMPLETED', 'FAILED', 'REJECTED', 'CANCELED'].includes(taskState(j))
 async function observe(
   initial: WorkItem,
   read: (key: string) => WorkItem,
@@ -218,10 +224,10 @@ async function observe(
       })
       answer = current.answer
     }
-    if (current.status !== previous) {
+    if (taskState(current) !== previous) {
       const task = Task.fromJSON(result(current))
       await push({ statusUpdate: { ...shared, status: TaskStatus.toJSON(task.status!) } })
-      previous = current.status
+      previous = taskState(current)
     }
     if (ended(current) || ['approval', 'paused'].includes(current.status) || Date.now() >= until) return
     await delay(160, undefined, { signal })
@@ -273,7 +279,7 @@ export async function rpc(
         const q = readRequest(args)
         const key = jobs.start(
           me.id,
-          { op: 'send', team: team.id, agent: id, v: agent.live, ...q },
+          { op: 'send', team: team.id, agent: id, v: serving(agent, me.id)!.v, ...q },
           q.messageId,
           login,
           observer?.caller
@@ -299,6 +305,10 @@ export async function rpc(
       case 'CancelTask': {
         const item = read(text(args.id))
         if (ended(item)) return failure(-32002, '任务已经结束')
+        if (item.progress?.steps.some((s) => s.status === 'pending')) {
+          data = result(item)
+          break
+        }
         jobs.update(me.id, { op: 'cancel', id: item.id, team: team.id })
         data = result(read(item.id))
         break
@@ -309,7 +319,7 @@ export async function rpc(
         const visible = items.filter(
           (j) =>
             (!args.contextId || args.contextId === j.session) &&
-            (!args.status || args.status === 'TASK_STATE_' + taskStates[j.status]),
+            (!args.status || args.status === 'TASK_STATE_' + taskState(j)),
         )
         const offset = Number(args.pageToken || 0),
           size = Number(args.pageSize || 50)
@@ -358,6 +368,7 @@ export async function remoteCard(ep: Endpoint, actor: Identity, signal: AbortSig
   )
   return { rpc, auth, card: c }
 }
+export class CancelRemote extends Error {}
 export async function delegate(
   ep: Endpoint,
   actor: Identity,
@@ -365,12 +376,41 @@ export async function delegate(
   signal: AbortSignal,
   recheck: () => void,
   traceparent?: string,
-  watch?: { step: TaskStep; save: () => Promise<void>; resume: boolean; canPause: boolean; cancel?: boolean },
+  watch?: {
+    step: TaskStep
+    save: () => Promise<void>
+    resume: boolean
+    canPause: boolean
+    cancel?: boolean
+    delivery?: import('./egress.ts').Delivery
+  },
 ) {
   if (watch?.cancel) allow(watch.resume && watch.step.remoteId, '没有可确认的远端任务')
-  const dest = await remoteCard(ep, actor, signal)
+  const pauseLookup = async (id: string) => {
+    if (!watch?.canPause || watch.cancel) throw new AppError('暂时无法查询远端任务，请按原编号继续查询', 503)
+    watch.step.remoteId = id
+    watch.step.status = 'input'
+    watch.step.detail = '暂时查不到进度，已保留远端编号。恢复后点击继续查询，不会重复派单。'
+    await watch.save()
+    throw new Suspension('input')
+  }
+  const dest = await remoteCard(ep, actor, signal).catch(async (error) => {
+    if (
+      watch?.resume &&
+      watch.step.remoteId &&
+      !signal.aborted &&
+      !(error instanceof AppError && error.status < 500)
+    ) {
+      recheck()
+      await pauseLookup(watch.step.remoteId)
+    }
+    throw error
+  })
   const call = async (method: string, params: unknown, s = signal) => {
     const id = uid()
+    // Card discovery, polling and cancellation never carry the delegated task.
+    const delivery = method === 'SendMessage' ? watch?.delivery : undefined
+    delivery?.dispatch()
     const res = await fetch(dest.rpc, {
       method: 'POST',
       signal: s,
@@ -385,13 +425,30 @@ export async function delegate(
     })
     const obj = await smallJson(res)
     check(obj.id === id && !obj.error && obj.result, '协作 Agent 返回错误', 502)
+    delivery?.confirmed()
     return obj.result
+  }
+  const lookup = async (id: string) => {
+    for (let retry = 0; ; retry++) {
+      recheck()
+      try {
+        const current = Task.fromJSON(await call('GetTask', { id }))
+        check(current.id === id, '协作 Agent 任务编号不匹配')
+        return current
+      } catch (error) {
+        if (signal.aborted || (error instanceof AppError && error.status < 500)) throw error
+        if (retry < 2) {
+          await delay(180 * (retry + 1), undefined, { signal })
+          continue
+        }
+        await pauseLookup(id)
+      }
+    }
   }
   recheck()
   let task: Task
   if (watch?.resume && watch.step.remoteId) {
-    task = Task.fromJSON(await call('GetTask', { id: watch.step.remoteId }))
-    check(task.id === watch.step.remoteId, '协作 Agent 任务编号不匹配')
+    task = await lookup(watch.step.remoteId)
   } else {
     const response = SendMessageResponse.fromJSON(await call('SendMessage', payload))
     const out = required(response.payload, '协作 Agent 没有返回内容')
@@ -433,9 +490,7 @@ export async function delegate(
     ) {
       await delay(1200, undefined, { signal })
       recheck()
-      const next = Task.fromJSON(await call('GetTask', { id: task.id }))
-      check(next.id === task.id, '协作 Agent 任务编号不匹配')
-      task = next
+      task = await lookup(task.id)
       await observe()
     }
     if (
@@ -457,6 +512,7 @@ export async function delegate(
   } catch (e) {
     if (e instanceof Suspension) throw e
     if (
+      (watch?.cancel || signal.reason instanceof CancelRemote) &&
       task.id &&
       [
         TaskState.TASK_STATE_WORKING,

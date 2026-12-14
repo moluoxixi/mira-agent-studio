@@ -1,3 +1,4 @@
+import { beginImpact } from './impact.ts'
 import { environmentsOf, type Environment, type Harness, harnessNames } from '../shared/execution.ts'
 import type { Space, Action } from '../shared/types.ts'
 import type { Store } from './store.ts'
@@ -91,6 +92,7 @@ export async function configureEnvironment(
       409,
     )
     check(!all.some((e) => e.name === env.name && e.id !== env.id), '已有同名运行环境')
+    const finish = beginImpact(store, me.id, team, { ...x, op: 'save' })
     team.environments = prev ? all.map((e) => (e.id === prev.id ? env : e)) : [...all, env]
     store.write(team)
     store.audit(team.id, {
@@ -100,6 +102,7 @@ export async function configureEnvironment(
       target: env.name,
       detail: harnessNames[engine] + ' · ' + env.sandbox + ' · v' + env.revision,
     })
+    finish()
     return env.id
   })
 }

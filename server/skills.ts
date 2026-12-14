@@ -2,7 +2,18 @@ import { importSkill } from '../shared/skill.ts'
 import type { Store } from './store.ts'
 import type { Action, Space, Member } from '../shared/types.ts'
 import { isEditor } from '../shared/types.ts'
-import { digest, text, required, check, allow, uid, fingerprint, AppError, list } from './core.ts'
+import {
+  digest,
+  text,
+  required,
+  check,
+  allow,
+  uid,
+  fingerprint,
+  AppError,
+  list,
+  validateSkillText,
+} from './core.ts'
 import { authorization } from './registry.ts'
 import { remoteSkills, teamSources } from './mcp.ts'
 import type { ResourceFile } from '../shared/web.ts'
@@ -106,6 +117,7 @@ export async function importFromSource(store: Store, team: Space, me: Member, x:
   } catch (e) {
     throw new AppError(e instanceof Error ? e.message : 'Skill 文件格式错误')
   }
+  validateSkillText({ ...skill, files }, skill.name)
   const receipt = uid()
   const hash = fingerprint([skill.slug, skill.description, skill.content, files])
   store.db.prepare('DELETE FROM skillReceipts WHERE expires<?').run(Date.now())

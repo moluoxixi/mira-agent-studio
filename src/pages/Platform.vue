@@ -20,6 +20,8 @@ import { effectiveBudget, type IsolationRecord } from '../../shared/types'
 import type { PlatformInfo, PlatformTeam } from '../../shared/web'
 import Modal from '../components/Modal.vue'
 import Empty from '../components/Empty.vue'
+import RecoveryPanel from '../components/RecoveryPanel.vue'
+import RecoveryButton from '../components/RecoveryButton.vue'
 const info = ref<PlatformInfo>()
 const checking = ref(false)
 const probe = ref<IsolationRecord>()
@@ -112,7 +114,9 @@ async function save() {
     </div>
     <div class="row wrap">
       <button class="secondary" @click="go('team')">当前团队</button
-      ><Btn class="ico" tip="刷新概览" :why="waitForProbe" @click="load"><RefreshCw /></Btn>
+      ><RecoveryButton class="ico" tip="刷新概览" :why="waitForProbe" @click="load"
+        ><RefreshCw
+      /></RecoveryButton>
     </div>
   </header>
   <div class="stack" v-if="info">
@@ -126,7 +130,7 @@ async function save() {
         ><small>{{ state.inviteOnly ? '邀请注册' : '本机体验模式' }}</small>
       </div>
       <div class="web-card">
-        <span><ChartNoAxesColumn />今日运行</span><b>{{ info.teams.reduce((n, t) => n + t.today, 0) }}</b
+        <span><ChartNoAxesColumn />今日模型调用</span><b>{{ info.teams.reduce((n, t) => n + t.today, 0) }}</b
         ><small>含试跑与协作</small>
       </div>
       <div class="web-card">
@@ -151,7 +155,7 @@ async function save() {
             每次运行独立创建，结束后回收
           </p>
         </div>
-        <Btn
+        <RecoveryButton
           class="secondary sm"
           :why="
             checking
@@ -163,7 +167,7 @@ async function save() {
           <LoaderCircle v-if="checking" class="checking" /><ShieldCheck v-else />{{
             checking ? '检查中…' : '隔离自检'
           }}
-        </Btn>
+        </RecoveryButton>
       </div>
       <p v-if="info.sandbox.cleanup" class="info warn">
         还有 {{ info.sandbox.cleanup }} 个工作区待核对。请确认 Docker 已启动，刷新概览后查看回收结果。
@@ -191,6 +195,7 @@ async function save() {
         </p>
       </div>
     </section>
+    <RecoveryPanel :key="state.me.id + team.id" />
     <div class="row wrap">
       <h2 class="grow">团队资源</h2>
       <label class="search"><Search /><input placeholder="搜索团队名称或 ID" v-model="q" /></label>
@@ -215,7 +220,7 @@ async function save() {
           </p>
         </div>
         <div class="meter">
-          <small>今日已运行 {{ t.today }} / {{ effectiveBudget(t) }} 次</small>
+          <small>今日已调用模型 {{ t.today }} / {{ effectiveBudget(t) }} 次</small>
           <progress :max="effectiveBudget(t)" :value="t.today" />
           <small>{{ t.ceiling ? '平台上限 ' + t.ceiling + ' 次' : '沿用团队上限' }}</small>
         </div>
@@ -237,7 +242,7 @@ async function save() {
           rel="noopener"
           ><ClipboardCheck />查看本版验收报告</a
         >
-        <a class="text-btn" href="/api/architecture/" target="_blank" rel="noopener"
+        <a class="text-btn" href="/api/architecture/current/" target="_blank" rel="noopener"
           ><Layers3 />查看架构图册</a
         >
       </div>
@@ -276,20 +281,20 @@ async function save() {
     <div class="stack">
       <p>为「{{ selected.name }}」设置平台上限。团队已自行设置每天 {{ selected.budget }} 次。</p>
       <label class="field"
-        ><span>平台每日上限</span><input type="number" v-model.number="ceiling" min="0" max="10000" /><small
-          class="hint"
+        ><span>平台每日模型调用上限</span
+        ><input type="number" v-model.number="ceiling" min="0" max="10000" /><small class="hint"
           >设为 0 时使用团队自设上限。两者同时设置时按较低值执行。</small
         ></label
       >
       <p class="info" v-if="!why">
         调整后，今天还可发起
         {{ Math.max(0, Math.min(ceiling || 10000, selected.budget) - selected.today) }}
-        次运行。已开始的请求不受影响。
+        次模型调用。已开始的请求不受影响。
       </p>
     </div>
     <template #footer
       ><button class="secondary" @click="selected = undefined">取消</button
-      ><Btn class="primary" :why="why" @click="save">保存额度</Btn></template
+      ><RecoveryButton class="primary" :why="why" @click="save">保存额度</RecoveryButton></template
     >
   </Modal>
 </template>

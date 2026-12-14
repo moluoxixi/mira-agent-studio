@@ -8,8 +8,12 @@ import { Runtime } from '../server/runtime.ts'
 import { application } from '../server/http.ts'
 import { importFromSource } from '../server/skills.ts'
 import { discover } from '../server/mcp.ts'
+import { Suspension } from '../server/program.ts'
+import type { TaskStep } from '../shared/execution.ts'
 import { messageRequest, delegate } from '../server/a2a.ts'
 import { authorization } from '../server/registry.ts'
+import { egressApi } from '../server/egress.ts'
+import { allowDestination } from './fixtures/allow-destination.ts'
 import { EnterpriseLogin } from '../server/oidc.ts'
 import { generate } from '../server/models.ts'
 import { digest } from '../server/core.ts'
@@ -149,6 +153,7 @@ test('Chat Completions 网关解析 SSE、JSON、Token 用量及失败响应', a
 test('接入 RAGFlow 后经 MCP 读取限定数据集，仅选中片段进入模型', async (t) => {
   const { db, team, user, act, create } = fixture(t)
   const source = create('ragflow', { datasets: ['ds-test'] })
+  await allowDestination((x) => egressApi(db, user, { team, ...x }), source, 'search')
   const service = await discover(team, source, db.registry.get(team, source), db.identity(user, team))
   assert.deepEqual(service.allowed, [])
   db.execute(user, { op: 'service.add', team }, service)
@@ -298,10 +303,13 @@ test('MCP Skills 扩展协商、完整性清单、正文与参考文件导入，
   const raw = await get({ source: git })
   assert.deepEqual(raw.skill, pack.skill)
 })
-test('远端 A2A 发现与调用使用同源接口，按独立任务回收文本产物', async (t) => {
+test('远端 A2A 同源发现，查询 503 退避后仅续查原编号，取消等待回执', async (t) => {
   const { db, create, user, team } = fixture(t)
   const id = create('a2a')
   const methods: string[] = []
+  let errors = 1,
+    working = false,
+    cancelled = false
   globalThis.fetch = async (resource, init) => {
     const req = new Request(resource, init)
     assert.equal(req.headers.get('authorization'), 'Bearer test-only-secret')
@@ -325,13 +333,18 @@ test('远端 A2A 发现与调用使用同源接口，按独立任务回收文本
         id: message.id,
         result: { task: { id: 'x', contextId: 'test', status: { state: 'TASK_STATE_WORKING' } } },
       })
+    assert.equal(message.params.id, 'x')
+    if (message.method === 'GetTask' && errors-- > 0) return new Response('服务暂时不可用', { status: 503 })
+    if (message.method === 'CancelTask' && !cancelled) return new Response(null, { status: 503 })
     return Response.json({
       jsonrpc: '2.0',
       id: message.id,
       result: {
         id: 'x',
         contextId: 'test',
-        status: { state: 'TASK_STATE_COMPLETED' },
+        status: {
+          state: cancelled ? 'TASK_STATE_CANCELED' : working ? 'TASK_STATE_WORKING' : 'TASK_STATE_COMPLETED',
+        },
         artifacts: [{ artifactId: 'r', parts: [{ text: '委派结论' }] }],
       },
     })
@@ -344,7 +357,45 @@ test('远端 A2A 发现与调用使用同源接口，按独立任务回收文本
     () => {},
   )
   assert.equal(result, '委派结论')
-  assert.deepEqual(methods, ['SendMessage', 'GetTask'])
+  assert.deepEqual(methods, ['SendMessage', 'GetTask', 'GetTask'])
+  methods.splice(0)
+  errors = 3
+  let step: TaskStep = {
+    id: 'step',
+    at: 1,
+    updated: 1,
+    status: 'running',
+    kind: 'agent',
+    label: '核对',
+    route: 'root',
+    name: 'A1',
+    args: {},
+    binding: 'x',
+  }
+  const follow = (resume: boolean, cancel = false) =>
+    delegate(
+      db.registry.get(team, id)!,
+      db.identity(user, team),
+      messageRequest('核对信息', undefined, true),
+      AbortSignal.timeout(5000),
+      () => {},
+      undefined,
+      { step, async save() {}, resume, canPause: true, cancel },
+    )
+  await assert.rejects(follow(false), Suspension)
+  assert.equal(step.status, 'input')
+  assert.equal(step.remoteId, 'x')
+  step = structuredClone(step)
+  assert.equal(await follow(true), '委派结论')
+  assert.deepEqual(methods, ['SendMessage', 'GetTask', 'GetTask', 'GetTask', 'GetTask'])
+  working = true
+  await follow(true, true)
+  assert.equal(step.status, 'pending')
+  cancelled = true
+  await follow(true, true)
+  assert.equal(step.status, 'cancelled')
+  assert.equal(methods.filter((m) => m === 'CancelTask').length, 1)
+  assert.equal(methods.filter((m) => m === 'SendMessage').length, 1)
 })
 test('企业 OIDC 使用 PKCE、一次性状态与新成员邀请，后续以 issuer 与 subject 识别', async (t) => {
   const { db, act, team } = fixture(t)

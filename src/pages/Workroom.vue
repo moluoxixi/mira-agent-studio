@@ -30,6 +30,7 @@ import {
   RefreshCw,
 } from '@lucide/vue'
 import { liveOf, type ChatRequest } from '../../shared/types'
+import { canResumeOperation, progressLabel } from '../../shared/business'
 import { retryBlock } from '../../shared/execution'
 import { jobLabel, pendingJob, type WorkItem, type ResourceFile } from '../../shared/web'
 import {
@@ -40,6 +41,7 @@ import {
   dateTime,
   ago,
   intoClipboard,
+  api,
   ui,
   attempt,
   toast,
@@ -54,10 +56,13 @@ import {
   acceptFiles,
   download,
   tableData,
-  excel,
-  csv,
+  downloadFile,
   dateInput,
 } from '../web'
+import { hasOriginal } from '../file-transfer'
+import VerificationPanel from '../components/VerificationPanel.vue'
+import PolicyDocEvidence from '../components/PolicyDocEvidence.vue'
+import QualityFeedback from '../components/QualityFeedback.vue'
 import JobSteps from '../components/JobSteps.vue'
 import { modeNames } from '../../shared/execution'
 import Modal from '../components/Modal.vue'
@@ -70,6 +75,7 @@ import Operation from '../components/Operation.vue'
 
 const parts = current.value.split('/'),
   session = parts[3] || ''
+const replaces = ref(parts[4] || '')
 const filter = ref('')
 const { view, ready, busy, error, action, load } = useWork(session, filter)
 // Keep the selected recipient stable when a teammate publishes another Agent.
@@ -126,6 +132,7 @@ const selected = computed(() =>
 const requiredApproval = computed(
   () =>
     !!(
+      !!replaces.value ||
       team.value.approveTasks ||
       config.value?.approve ||
       selected.value?.service.approval ||
@@ -142,16 +149,48 @@ const why = computed(() =>
         ? '正在读取附件，请稍候'
         : !config.value
           ? '请先选择可用的 Agent'
-          : operation.value && !selected.value
-            ? '操作已不可用，请移除或重新选择'
-            : !prompt.value.trim()
-              ? '输入问题后即可发送'
-              : schedule.value && Date.parse(schedule.value) <= Date.now()
-                ? '请重新选择未来的执行时间'
-                : '',
+          : replaces.value && !operation.value
+            ? '请先指定补救操作并确认参数'
+            : operation.value && !selected.value
+              ? '操作已不可用，请移除或重新选择'
+              : !prompt.value.trim()
+                ? '输入问题后即可发送'
+                : schedule.value && Date.parse(schedule.value) <= Date.now()
+                  ? '请重新选择未来的执行时间'
+                  : '',
 )
 const preview = ref<ResourceFile>()
-const savedFile = ref(false)
+const savedFile = ref<{ id: string; index: number }>()
+const savedJob = computed(() => view.value.items.find((j) => j.id === savedFile.value?.id && !j.withheld))
+const exportWhy = computed(() =>
+  view.value.items.some((j) => j.withheld)
+    ? '对话含已撤权资料，请仅下载仍获准的单条回答'
+    : view.value.items.find((j) => j.answerDenied)?.answerDenied,
+)
+async function exportPart<T>(request: Record<string, unknown>) {
+  const id = team.value.id
+  const who = state.value.me.id
+  const result = await attempt(() => api<T>('jobs', { team: id, op: 'export', ...request }, who))
+  if (!mounted || team.value.id !== id || state.value.me.id !== who) return
+  if (!result) void load()
+  return result
+}
+async function saveOriginal() {
+  const selected = savedFile.value
+  if (!selected) return
+  await downloadFile(
+    'original',
+    { kind: 'attachment', ...selected },
+    () => mounted && selected === savedFile.value && modal.value === 'preview',
+  )
+}
+async function saveAttachment() {
+  const selected = savedFile.value
+  if (!selected) return
+  const data = await exportPart<ResourceFile>({ kind: 'attachment', ...selected })
+  if (data && savedFile.value === selected && modal.value === 'preview')
+    download(data.name + '.txt', data.text)
+}
 const reuseReason = computed(() => {
   const file = preview.value
   if (!file) return '请重新打开附件'
@@ -171,7 +210,7 @@ function reuse() {
   modal.value = ''
   nextTick(() => composer.value?.focus())
 }
-function inspectFile(f: ResourceFile, saved = false) {
+function inspectFile(f: ResourceFile, saved?: { id: string; index: number }) {
   savedFile.value = saved
   preview.value = f
   modal.value = 'preview'
@@ -187,7 +226,10 @@ watch(
     if (modal.value === 'preview' && savedFile.value && preview.value) {
       const file = preview.value
       if (
-        !items.some((j) => !j.withheld && j.files.some((f) => f.name === file.name && f.text === file.text))
+        !items.some((j) => {
+          const f = j.files[savedFile.value!.index]
+          return !j.withheld && j.id === savedFile.value!.id && f?.name === file.name && f.text === file.text
+        })
       ) {
         modal.value = ''
         preview.value = undefined
@@ -298,6 +340,8 @@ async function send() {
     text: prompt.value,
     files: files.value,
     nonce: submitted,
+    replaces: replaces.value || undefined,
+    confirmCorrection: !!replaces.value && !!operation.value,
     operation: operation.value,
     confirmed: !!operation.value,
     due: schedule.value ? Date.parse(schedule.value) : undefined,
@@ -329,29 +373,7 @@ function useStarter() {
   composer.value?.focus()
 }
 async function exportSession() {
-  const latest = await load()
-  if (!latest || !conversation.value) return toast('未能确认当前权限，请刷新后再导出', true)
-  const body = latest.items
-    .filter((j) => !j.withheld)
-    .map(
-      (j) =>
-        '## ' +
-        dateTime(j.created) +
-        '\n\n' +
-        j.text +
-        '\n\n' +
-        (j.files.length ? '附件：' + j.files.map((f) => f.name).join('、') + '\n\n' : '') +
-        '### ' +
-        j.name +
-        ' v' +
-        j.v +
-        '\n\n' +
-        (j.answer || j.error || jobLabel[j.status]) +
-        '\n\n' +
-        (j.sources.length ? '来源：' + j.sources.join('、') : ''),
-    )
-    .join('\n\n---\n\n')
-  download(conversation.value.title + '.md', '# ' + conversation.value.title + '\n\n' + body)
+  await downloadFile('export', { kind: 'session', session, format: 'md' }, () => mounted)
 }
 function rename() {
   title.value = conversation.value?.title || ''
@@ -379,16 +401,13 @@ const rating = (j: WorkItem) => {
 async function rate(j: WorkItem, v: 'good' | 'bad') {
   if (await act({ op: 'rating', id: j.runId, rating: rating(j) === v ? '' : v }, '已保存评价')) await load()
 }
-function resultName(j: WorkItem) {
-  return j.name + '-' + j.id.slice(-6)
-}
 async function saveFile(j: WorkItem, format = 'md') {
-  const current = (await load())?.items.find((i) => i.id === j.id && !i.withheld && i.status === 'done')
-  if (!current) return toast('未能确认查看权限，请刷新后重试', true)
-  if (format === 'copy') return intoClipboard(current.answer)
-  if (format === 'csv') return csv(resultName(current), tableData(current.answer))
-  if (format === 'xlsx') return excel(resultName(current), tableData(current.answer))
-  download(resultName(current) + '.' + format, current.answer)
+  if (format === 'copy') {
+    const current = await exportPart<{ answer: string }>({ kind: 'answer', id: j.id, copy: true })
+    if (current) await intoClipboard(current.answer)
+    return
+  }
+  await downloadFile('export', { kind: 'answer', id: j.id, format }, () => mounted)
 }
 function downloadAll() {
   if (!results.value.length) {
@@ -451,7 +470,7 @@ function downloadAll() {
           <span v-if="!filter">发送第一条消息后会保存在这里</span>
         </div>
       </div>
-      <div class="hint shelf-note">对话和提取的附件文字仅在你的账号下可见，可随时删除。</div>
+      <div class="hint shelf-note">只有你的账号能查看自己的对话和附件。结束任务后可以删除对话。</div>
     </div>
     <Empty v-if="!online.length" title="没有可用的 Agent" detail="请先发布 Agent 或向管理员申请权限。"
       ><button class="secondary" @click="go('agents')">查看 Agent 中心</button></Empty
@@ -491,7 +510,7 @@ function downloadAll() {
           <button @click="action({ op: 'pin', session })">
             <Pin />{{ conversation.pinned ? '取消置顶' : '置顶对话' }}
           </button>
-          <button @click="exportSession"><Download />导出对话</button>
+          <Btn :why="exportWhy" @click="exportSession"><Download />导出对话</Btn>
           <button class="danger-text" @click="modal = 'delete'"><Trash2 />删除对话</button>
         </Popover>
       </div>
@@ -513,10 +532,10 @@ function downloadAll() {
             <div class="row wrap uploaded" v-if="j.files.length || j.operationName">
               <span v-if="j.operationName" class="pill"><Cable />{{ j.operationName }}</span>
               <button
-                v-for="f in j.files"
+                v-for="(f, index) in j.files"
                 class="pill"
                 title="查看文字、下载或再次使用"
-                @click="inspectFile(f, true)"
+                @click="inspectFile(f, { id: j.id, index })"
               >
                 <FileText />{{ f.name }}
               </button>
@@ -526,7 +545,9 @@ function downloadAll() {
               ><span class="hint">v{{ j.v }}</span>
               <button class="trace-link" @click="detail(j)">
                 <span class="pill" :class="j.status"
-                  ><LoaderCircle v-if="j.status === 'running'" class="spin" />{{ jobLabel[j.status] }}</span
+                  ><LoaderCircle v-if="j.status === 'running'" class="spin" />{{
+                    progressLabel(j) || jobLabel[j.status]
+                  }}</span
                 ><ChevronRight :size="13" />
               </button>
             </div>
@@ -543,7 +564,13 @@ function downloadAll() {
                 计划在 {{ dateTime(j.due) }} 执行，可在任务中心调整。
               </p>
               <p class="muted" v-else-if="j.status === 'approval'">
-                等待发布人或管理员审批。操作申请会显示具体参数。
+                {{
+                  j.assignedReviewer
+                    ? '等待' +
+                      (team.members.find((m) => m.id === j.assignedReviewer)?.name || '指定审批人') +
+                      '审批'
+                    : '等待管理员分配审批人'
+                }}{{ j.deadline ? ' · ' + dateTime(j.deadline) + ' 前处理' : '' }}。
               </p>
               <p class="muted" v-else-if="!j.answer && pendingJob(j.status)">{{ j.history.at(-1)?.text }}…</p>
               <div class="row wrap citations" v-if="j.sources.length">
@@ -551,12 +578,23 @@ function downloadAll() {
               </div>
               <Evidence :items="j.evidence" />
               <Evidence :items="j.collaborators" peers />
+              <VerificationPanel v-if="!j.withheld" :item="j" @changed="load" />
+              <PolicyDocEvidence
+                v-if="j.status === 'done' && !j.withheld && j.policyVerification"
+                :result="j.policyVerification"
+              />
               <div class="row wrap result-tools" v-if="j.status === 'done' && !j.withheld">
-                <Btn class="ico" tip="复制回答" @click="saveFile(j, 'copy')"><Copy /></Btn>
-                <Btn class="ico" tip="下载 Markdown" @click="saveFile(j)"><Download /></Btn>
+                <QualityFeedback :run-id="j.runId" />
+                <Btn class="ico" :why="j.answerDenied" tip="复制回答" @click="saveFile(j, 'copy')"
+                  ><Copy
+                /></Btn>
+                <Btn class="ico" :why="j.answerDenied" tip="下载 Markdown" @click="saveFile(j)"
+                  ><Download
+                /></Btn>
                 <Btn
                   class="ico"
                   v-if="tableData(j.answer).length"
+                  :why="j.answerDenied"
                   tip="导出表格 CSV"
                   @click="saveFile(j, 'csv')"
                   ><Table2
@@ -564,6 +602,7 @@ function downloadAll() {
                 <Btn
                   v-if="tableData(j.answer).length"
                   class="ico"
+                  :why="j.answerDenied"
                   tip="下载 Excel 表格"
                   @click="saveFile(j, 'xlsx')"
                   ><Sheet
@@ -583,7 +622,7 @@ function downloadAll() {
               <button
                 class="text-btn"
                 v-if="
-                  !j.operation &&
+                  (!j.operation || canResumeOperation(j)) &&
                   !j.withheld &&
                   !retryBlock(j.actions) &&
                   j.id === tail?.id &&
@@ -592,7 +631,9 @@ function downloadAll() {
                 "
                 @click="action({ op: 'retry', id: j.id })"
               >
-                <RefreshCw />重新运行
+                <RefreshCw />{{
+                  j.actions?.some((s) => s.outcome === 'unavailable') ? '重新申请未送达步骤' : '重新运行'
+                }}
               </button>
             </div>
           </article>
@@ -621,6 +662,10 @@ function downloadAll() {
               <CalendarClock />{{ schedule ? dateTime(Date.parse(schedule)) : ''
               }}{{ review ? (schedule ? ' · 需审批' : '需审批') : '' }}
             </button>
+          </div>
+          <div class="info warn row wrap" v-if="replaces">
+            <span class="grow">另行申请补救，原操作 {{ replaces }}。请重新选择工具并提交审批。</span
+            ><button class="text-btn" @click="go('chat/' + agent?.id + '/' + team.id)">取消关联</button>
           </div>
           <textarea
             v-model="prompt"
@@ -671,7 +716,11 @@ function downloadAll() {
         <p class="input-tip">
           {{
             files.length
-              ? '文件仅发送提取的文字，过长时按问题匹配或分段节选。'
+              ? state.originals
+                ? files.some(hasOriginal)
+                  ? '新上传的原件会加密保存，含隐藏内容。模型仅接收提取文字。'
+                  : '本轮仅复用已提取的文字，不复制原件。'
+                : '文件仅发送提取的文字，过长时按问题匹配或分段节选。'
               : config.links?.length
                 ? '协作助手仅接收分工和本轮交办内容。'
                 : '请核对重要信息，避免输入密码和敏感数据。'
@@ -707,7 +756,7 @@ function downloadAll() {
       ><span>对话标题</span><input maxlength="64" v-model="title" @keydown.enter="saveName"
     /></label>
     <p v-if="modal === 'delete'">
-      这会删除本次对话的原文、附件文字和全部结果。团队仍保留用量和运行记录。该操作无法恢复。
+      这会删除本次对话、附件和全部结果。团队仍保留用量和运行记录。该操作无法恢复。
     </p>
     <div v-if="modal === 'plan'" class="stack">
       <label class="field"
@@ -757,22 +806,30 @@ function downloadAll() {
             <strong class="ellipsis">{{ j.text }}</strong>
             <div class="hint">{{ dateTime(j.updated) }}</div>
           </div>
-          <button class="secondary sm" @click="saveFile(j)">MD</button
-          ><button class="secondary sm" @click="saveFile(j, 'txt')">TXT</button
-          ><button v-if="tableData(j.answer).length" class="secondary sm" @click="saveFile(j, 'csv')">
-            CSV
-          </button>
-          <button v-if="tableData(j.answer).length" class="secondary sm" @click="saveFile(j, 'xlsx')">
-            XLSX
-          </button>
+          <Btn class="secondary sm" :why="j.answerDenied" @click="saveFile(j)">MD</Btn>
+          <Btn class="secondary sm" :why="j.answerDenied" @click="saveFile(j, 'txt')">TXT</Btn>
+          <Btn
+            v-if="tableData(j.answer).length"
+            class="secondary sm"
+            :why="j.answerDenied"
+            @click="saveFile(j, 'csv')"
+            >CSV</Btn
+          >
+          <Btn
+            v-if="tableData(j.answer).length"
+            class="secondary sm"
+            :why="j.answerDenied"
+            @click="saveFile(j, 'xlsx')"
+            >XLSX</Btn
+          >
         </div>
       </div>
     </template>
     <div class="stack" v-if="modal === 'trace' && currentJob">
       <div class="row">
-        <span class="pill" :class="currentJob.status">{{ jobLabel[currentJob.status] }}</span><strong
-          >{{ currentJob.name }} · v{{ currentJob.v }}</strong
-        >
+        <span class="pill" :class="currentJob.status">{{
+          progressLabel(currentJob) || jobLabel[currentJob.status]
+        }}</span><strong>{{ currentJob.name }} · v{{ currentJob.v }}</strong>
       </div>
       <p class="hint" v-if="currentJob.skills.length">Skills · {{ currentJob.skills.join('、') }}</p>
       <ul class="history-steps">
@@ -784,10 +841,17 @@ function downloadAll() {
     <template #footer>
       <button class="secondary" @click="modal = ''">关闭</button>
       <template v-if="modal === 'preview' && preview">
-        <Btn v-if="savedFile" class="secondary" @click="download(preview.name + '.txt', preview.text)"
+        <Btn
+          v-if="savedFile && preview.original"
+          class="secondary"
+          :why="savedJob?.attachmentDenied"
+          @click="saveOriginal"
+          >下载原件</Btn
+        >
+        <Btn v-if="savedFile" class="secondary" :why="savedJob?.attachmentDenied" @click="saveAttachment"
           >下载文字</Btn
         >
-        <Btn v-if="savedFile" class="primary" :why="reuseReason" @click="reuse">加入本轮</Btn>
+        <Btn v-if="savedFile" class="primary" :why="reuseReason" @click="reuse">复用文字</Btn>
       </template>
       <Btn
         v-if="modal === 'rename'"
@@ -810,9 +874,9 @@ function downloadAll() {
         @click="savePlan"
         ><CheckCircle2 />确定</Btn
       >
-      <button v-if="modal === 'results' && results.length" class="primary" @click="downloadAll">
+      <Btn v-if="modal === 'results' && results.length" class="primary" :why="exportWhy" @click="downloadAll">
         <Download />导出完整对话
-      </button>
+      </Btn>
       <button v-if="modal === 'trace'" class="primary" @click="go('tasks')">查看任务中心</button>
     </template>
   </Modal>

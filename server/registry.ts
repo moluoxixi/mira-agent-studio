@@ -1,8 +1,9 @@
+import { recoveryOperator } from './recovery-ledger.ts'
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import { allow, check, required, text, number, list, uid, AppError } from './core.ts'
+import { allow, check, fingerprint, required, text, number, list, uid, AppError } from './core.ts'
 import type { Endpoint, Connector, EndpointKind, AgentDirectory } from '../shared/web.ts'
 import type { Model, Source, Action } from '../shared/types.ts'
 
@@ -13,6 +14,15 @@ export type Identity = {
   subject?: string
   issuer?: string
   employee?: { code: string; caseId: string }
+  authority?: import('../shared/staff.ts').StaffAuthority
+  invocation?: {
+    run: string
+    agent: string
+    job?: string
+    service?: string
+    cap?: string
+    operation?: string
+  }
   trace?: string
   exchange?: Exchange
 }
@@ -129,13 +139,79 @@ export async function authorization(
   let key = ep.key
   if (ep.target) {
     allow(actor && (!ep.team || ep.team === actor.team) && (!ep.key || viaGateway), '该业务系统尚未授权')
-    const resource = route(ep.target, ep.url, viaGateway)
+    const resource = route(ep.target, ep.url, viaGateway || !!ep.url)
+    const delegation = actor.authority
+    if (actor.employee) allow(delegation, '需要有效的数字员工岗位授权')
+    if (delegation) {
+      allow(
+        delegation.team === actor.team &&
+          delegation.until > Date.now() &&
+          delegation.jobId === actor.invocation?.job &&
+          (delegation.lane === 'personal'
+            ? !actor.employee && actor.user === delegation.by
+            : actor.employee?.caseId === delegation.caseId &&
+              actor.employee.code === delegation.code &&
+              actor.user === delegation.employeeId),
+        '岗位或委托授权不生效，请重新发起',
+      )
+      allow(
+        !keycloakRoutes().has(ep.target) ||
+          (delegation.lane === 'personal' &&
+            process.env.MIRA_DELEGATION_URL &&
+            process.env.MIRA_DELEGATION_KEY),
+        '需要支持岗位和个人委托复核的企业身份代理',
+      )
+    }
+    const binding = delegation
+      ? fingerprint([uid(), actor.team, actor.user, resource, ep.target, delegation, actor.invocation])
+      : undefined
     if (keycloakRoutes().has(ep.target)) {
       allow(!actor.employee, '此服务需要真人企业登录，请改用已授权的个人委托')
       allow(actor.subject && actor.exchange, '本次企业登录已过期，请重新登录并提交任务')
       const bearer = await actor.exchange(ep.target, signal)
       signal.throwIfAborted()
-      return bearerHeaders(bearer)
+      if (!delegation) return bearerHeaders(bearer)
+      // Direct user token exchange does not certify the employee or task.
+      // The issuer independently checks the delegation. The downstream must
+      // redeem this opaque reference in addition to validating its own token.
+      const approval = await smallJson(
+        await fetch(safeUrl(process.env.MIRA_DELEGATION_URL!), {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+          headers: {
+            Authorization: 'Bearer ' + process.env.MIRA_DELEGATION_KEY,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            actor: actor.user,
+            subject: actor.subject,
+            issuer: actor.issuer,
+            team: actor.team,
+            resource,
+            target: ep.target,
+            binding,
+            delegation,
+            invocation: actor.invocation,
+          }),
+        }),
+        16384,
+      )
+      allow(
+        approval.allowed === true &&
+          approval.binding === binding &&
+          approval.actor === actor.user &&
+          approval.resource === resource &&
+          approval.audience === ep.target &&
+          approval.subject === actor.subject &&
+          typeof approval.reference === 'string' &&
+          /^[A-Za-z0-9_-]{12,256}$/.test(approval.reference) &&
+          Number.isSafeInteger(approval.until) &&
+          approval.until > Date.now() &&
+          approval.until <= Math.min(Date.now() + 300000, delegation.until),
+        '委托未获业务系统确认，已停止',
+      )
+      return { ...bearerHeaders(bearer), 'X-Mira-Delegation': approval.reference }
     }
     if (actor.employee)
       allow(
@@ -152,6 +228,9 @@ export async function authorization(
       body: JSON.stringify({
         actor: actor.user,
         employee: actor.employee,
+        delegation,
+        invocation: actor.invocation,
+        binding,
         issuer: actor.issuer,
         subject: actor.subject,
         team: actor.team,
@@ -162,6 +241,17 @@ export async function authorization(
     })
     allow(res.ok, '当前身份没有此业务系统的权限，或需要重新登录')
     const grant = await smallJson(res, 32768)
+    if (delegation)
+      allow(
+        grant.allowed === true &&
+          grant.binding === binding &&
+          grant.actor === actor.user &&
+          grant.resource === resource &&
+          delegation.until > Date.now() &&
+          typeof grant.expires_in === 'number' &&
+          Date.now() + grant.expires_in * 1000 <= delegation.until,
+        '身份服务未确认岗位或委托范围，已停止',
+      )
     allow(
       grant.audience === ep.target &&
         typeof grant.expires_in === 'number' &&
@@ -178,7 +268,8 @@ export async function authorization(
 }
 
 function price(x: any) {
-  const v = x ?? 0
+  if (x === undefined || x === null || x === '') return undefined
+  const v = x
   check(typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1_000_000, '请填写正确的模型价格')
   return v
 }
@@ -246,6 +337,8 @@ export class Registry {
       .map((s) => s.trim())
       .filter(Boolean)
     if (list.length) return list.includes(user)
+    const successor = recoveryOperator(this.db)
+    if (successor) return successor === user
     return this.db.prepare('SELECT id FROM accounts ORDER BY rowid LIMIT 1').get()?.id === user
   }
   list(team: string) {
@@ -258,7 +351,7 @@ export class Registry {
     const r = this.db.prepare('SELECT * FROM connections WHERE team=? AND id=?').get(team, id)
     if (!r) return
     const c: Connector = JSON.parse(String(r.body))
-    if (!c.enabled) return
+    if (!c.enabled || (c.sensitive && !c.target)) return
     return { ...c, key: r.secret ? this.open(id, String(r.secret)) : undefined }
   }
   models(team: string): Model[] {
@@ -270,6 +363,7 @@ export class Registry {
         provider: c.kind as 'responses' | 'chat',
         context: c.context!,
         ready: c.enabled,
+        free: c.free,
         inputPrice: c.inputPrice,
         outputPrice: c.outputPrice,
       }))
@@ -308,6 +402,8 @@ export class Registry {
     }
     if (x.op === 'connector.toggle') {
       const item = required(prior)
+      if (!item.enabled && item.sensitive)
+        allow(item.target, '敏感数据必须按个人或工号授权。请先登记身份代理并新建连接')
       item.enabled = !item.enabled
       item.at = at
       this.db.prepare('UPDATE connections SET body=? WHERE id=?').run(JSON.stringify(item), item.id)
@@ -318,11 +414,13 @@ export class Registry {
     check(kinds.includes(kind))
     const url = safeUrl(x.url)
     const target = x.target ? text(x.target, 80) : undefined
+    const sensitive = kind === 'mcp' && (x.sensitive === true || prior?.sensitive || !!target)
+    if (sensitive) allow(target, '敏感数据必须按个人或工号授权。请先登记身份代理并选择身份来源')
     const viaContextForge = x.viaContextForge === true || undefined
     if (viaContextForge) check(kind === 'mcp' && target, '请为 MCP 网关选择个人授权目标')
     if (target) {
       allow(['mcp', 'ragflow', 'a2a', 'skill'].includes(kind), '未登记此业务系统')
-      route(target, url, !!viaContextForge)
+      route(target, url, true)
     }
     const id = prior?.id || 'ext-' + uid()
     // An existing credential must never be redirected to a different upstream.
@@ -358,6 +456,7 @@ export class Registry {
       at,
       enabled: prior?.enabled ?? true,
       keySet: !!secret,
+      ...(kind === 'mcp' ? { sensitive: !!sensitive } : {}),
       description: text(x.description || '', 160, 0),
       target,
       viaContextForge,
@@ -367,6 +466,16 @@ export class Registry {
       item.context = number(x.context ?? 16384, 2_000_000, 2048)
       item.inputPrice = price(x.inputPrice)
       item.outputPrice = price(x.outputPrice)
+      check(
+        (item.inputPrice === undefined) === (item.outputPrice === undefined),
+        '请同时填写输入和输出单价，未定价请全部留空',
+      )
+      if (x.free === true) {
+        check(!item.inputPrice && !item.outputPrice, '免费模型不能同时设置收费单价')
+        item.free = true
+        item.inputPrice = 0
+        item.outputPrice = 0
+      }
       if (prior) check(prior.model === item.model, '请为其他模型新建连接')
     }
     if (kind === 'ragflow') {

@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto'
+import { Readable } from 'node:stream'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto'
 import {
   S3Client,
   PutObjectCommand,
@@ -8,6 +9,10 @@ import {
 } from '@aws-sdk/client-s3'
 import { check } from './core.ts'
 import { safeUrl } from './registry.ts'
+
+export const maxFileBytes = 10 * 1024 * 1024
+const overhead = 28
+export const fileHash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 export class Envelope {
   private macKey: Buffer
@@ -30,6 +35,37 @@ export class Envelope {
     enc.setAAD(Buffer.from(key))
     const bytes = Buffer.concat([enc.update(plain, 'utf8'), enc.final()])
     return Buffer.concat([iv, enc.getAuthTag(), bytes])
+  }
+  // Streaming files use IV || ciphertext || tag. Keep the original text
+  // envelope (IV || tag || ciphertext) unchanged for existing installations.
+  async *encryptFile(
+    ref: string,
+    source: AsyncIterable<Uint8Array>,
+    size: number,
+    done: (hash: string) => void,
+  ) {
+    const iv = randomBytes(12),
+      hash = createHash('sha256')
+    const enc = createCipheriv('aes-256-gcm', this.aesKey, iv)
+    enc.setAAD(Buffer.from('file/' + ref))
+    let seen = 0
+    yield iv
+    for await (const chunk of source) {
+      seen += chunk.byteLength
+      check(seen <= size && seen <= maxFileBytes, '原件超过声明大小', 413)
+      hash.update(chunk)
+      yield enc.update(chunk)
+    }
+    check(seen === size, '原件接收不完整')
+    const end = enc.final()
+    done(hash.digest('hex'))
+    yield Buffer.concat([end, enc.getAuthTag()])
+  }
+  decryptFile(ref: string, bytes: Buffer) {
+    const dec = createDecipheriv('aes-256-gcm', this.aesKey, bytes.subarray(0, 12))
+    dec.setAAD(Buffer.from('file/' + ref))
+    dec.setAuthTag(bytes.subarray(-16))
+    return Buffer.concat([dec.update(bytes.subarray(12, -16)), dec.final()])
   }
   open(key: string, bytes: Buffer) {
     const dec = createDecipheriv('aes-256-gcm', this.aesKey, bytes.subarray(0, 12))
@@ -89,7 +125,52 @@ export class Objects {
     )
     return { Bucket: this.bucket, Key: ref }
   }
+  fileReference(team: string, id: string) {
+    check(/^[\w-]{16}$/.test(id))
+    return this.reference(team, 'file/v1/' + id, '')
+  }
+  async upload(ref: string, source: AsyncIterable<Uint8Array>, size: number, signal: AbortSignal) {
+    check(Number.isSafeInteger(size) && size > 0 && size <= maxFileBytes, '单份文件限 10 MiB', 413)
+    let hash = ''
+    const abortSignal = AbortSignal.any([signal, AbortSignal.timeout(90000)])
+    const body = Readable.from(
+      this.key.encryptFile(ref, source, size, (value) => {
+        hash = value
+      }),
+      { objectMode: false, signal: abortSignal },
+    )
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          ...this.at(ref),
+          Body: body,
+          ContentLength: size + overhead,
+          ContentType: 'application/octet-stream',
+        }),
+        { abortSignal },
+      )
+      check(hash, '原件接收不完整')
+      return hash
+    } finally {
+      body.destroy()
+    }
+  }
+  async download(ref: string, size: number, hash: string, signal?: AbortSignal) {
+    check(size > 0 && size <= maxFileBytes)
+    const timeout = AbortSignal.timeout(30000)
+    const obj = await this.client.send(new GetObjectCommand(this.at(ref)), {
+      abortSignal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    })
+    if (!obj.Body || obj.ContentLength !== size + overhead) {
+      if (obj.Body instanceof Readable) obj.Body.destroy()
+      check(false, '对象大小与记录不匹配')
+    }
+    const bytes = this.key.decryptFile(ref, Buffer.from(await obj.Body.transformToByteArray()))
+    check(bytes.length === size && fileHash(bytes) === hash, '对象校验失败')
+    return bytes
+  }
   async save(ref: string, data: string) {
+    check(Buffer.byteLength(data) + overhead <= 8388608, '对象大小超出范围')
     const body = this.key.seal(ref, data)
     await this.client.send(
       new PutObjectCommand({ ...this.at(ref), Body: body, ContentType: 'application/octet-stream' }),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import {
   Plus,
   RefreshCw,
@@ -31,7 +31,6 @@ import {
   type StaffPlan,
   type CaseSummary,
 } from '../../shared/staff'
-import { jobLabel } from '../../shared/web'
 import {
   team,
   state,
@@ -43,20 +42,33 @@ import {
   admin,
   ui,
   confirmAction,
+  toast,
   close as dismiss,
 } from '../studio'
-import { save, stopped, canAssign, color, pending } from '../components/staff/api'
+import { save, stopped, canAssign, color, pending, caseStatus } from '../components/staff/api'
 import Avatar from '../components/Avatar.vue'
+import Btn from '../components/EmployeeButton.vue'
 import ProfileForm from '../components/staff/ProfileForm.vue'
-import AssignForm from '../components/staff/AssignForm.vue'
+import AssignForm from '../components/EmployeeAssignment.vue'
 import CaseView from '../components/staff/CaseView.vue'
 import MemoryForm from '../components/staff/MemoryForm.vue'
-import StaffReport from '../components/staff/StaffReport.vue'
+import EmployeeReview from '../components/EmployeeReview.vue'
+import EmployeeHandover from '../components/EmployeeHandover.vue'
+import EmployeePerformance from '../components/EmployeePerformance.vue'
+import InboxTarget, { useInboxTarget } from '../components/InboxTarget.vue'
 import './staff.css'
 const initializing = ref(true),
   error = ref('')
 const board = shallowRef<StaffBoard>()
-const currentId = ref(current.value.split('/')[1] || '')
+const [, requested, teamId, kind, itemId] = current.value.split('/')
+const { target, missing, deny } = useInboxTarget(itemId)
+const currentId = ref(requested || '')
+const deliveries = computed(() =>
+  (board.value?.deliveries || []).filter(
+    (d) => !target.value || (kind === 'delivery' && d.id === target.value),
+  ),
+)
+const plans = computed(() => (board.value?.plans || []).filter((p) => !target.value || p.id === target.value))
 const employee = computed(() => board.value?.roster.find((e) => e.id === board.value?.current))
 const search = ref(''),
   keyword = ref(''),
@@ -78,12 +90,18 @@ const tabs = computed(() => [
   '档案与授权',
 ])
 const groups = ['全部', '待处理', '办理中', '已结束']
+const items = computed(() =>
+  [...(board.value?.trials || []), ...(board.value?.cases || [])].sort((a, b) => b.updated - a.updated),
+)
+const activateWhy = computed(() => pending() || board.value?.activationReason || '')
+const trial = computed(() => board.value?.pendingTrial)
+const trialConfirmed = computed(() => employee.value?.profile?.trial && !board.value?.activationReason)
 const needs = (c: CaseSummary) =>
   !finalCase(c.status) && (!!c.escalated || ['offered', 'review', 'human', 'failed'].includes(c.status))
 const filtered = computed(() => {
   const key = keyword.value.trim().toLowerCase()
   return (
-    board.value?.cases.filter(
+    items.value.filter(
       (c) =>
         (c.title + ' ' + c.id).toLowerCase().includes(key) &&
         (filter.value === '全部' ||
@@ -95,7 +113,9 @@ const filtered = computed(() => {
     ) || []
   )
 })
-const modal = ref<'new' | 'example' | 'edit' | 'assign' | 'plan' | 'memory' | 'case' | ''>('')
+const modal = ref<
+  'new' | 'example' | 'edit' | 'assign' | 'plan' | 'memory' | 'case' | 'trial' | 'delivery' | 'handover' | ''
+>('')
 const detail = ref(''),
   memory = ref<StaffMemory>(),
   plan = ref<StaffPlan>()
@@ -105,17 +125,44 @@ let seq = 0,
   clock = 0,
   disposed = false
 async function load(manual = false) {
+  if (missing.value) return
+  if (target.value && (teamId !== id || (kind === 'delivery' ? !!requested : !requested))) return deny()
   const n = ++seq
   try {
     if (manual) await refresh(id)
     const next = await api<StaffBoard>('staff', { op: 'board', team: id, staff: currentId.value }, user)
-    if (n !== seq || disposed) return
+    if (n !== seq || disposed || missing.value) return
+    if (modal.value && modal.value !== 'new' && modal.value !== 'example') {
+      const previous = employee.value
+      const fresh = next.roster.find((entry) => entry.id === next.current)
+      const revoked =
+        !fresh ||
+        !previous ||
+        fresh.id !== previous.id ||
+        fresh.rev !== previous.rev ||
+        fresh.manage !== previous.manage ||
+        previous.abilities.some(
+          (a) =>
+            a.ready && !fresh.abilities.some((v) => v.id === a.id && v.ready && (!a.personal || v.personal)),
+        )
+      const lost =
+        (detail.value && ![...next.cases, ...(next.trials || [])].some((c) => c.id === detail.value)) ||
+        (plan.value && !next.plans.some((p) => p.id === plan.value?.id)) ||
+        (memory.value && !next.memories.some((m) => m.id === memory.value?.id))
+      if (revoked || lost) {
+        if (target.value) return deny()
+        close()
+        toast('岗位或可见范围已变化。已关闭原内容，请按当前授权重新打开。', true)
+      }
+    }
     board.value = next
-    currentId.value = next.current || ''
+    if (!target.value || kind !== 'delivery') currentId.value = next.current || ''
     if (!tabs.value.includes(tab.value)) tab.value = '工作事项'
     error.value = ''
+    if (target.value) locate()
   } catch (e) {
     if (disposed || n !== seq) return
+    if (target.value) return deny()
     error.value = (e as Error).message
     board.value = undefined
     modal.value = ''
@@ -124,29 +171,69 @@ async function load(manual = false) {
     if (n === seq) initializing.value = false
   }
 }
+// A recipient may have no roster access. Never use an internal case or its
+// delivery settings to resolve the limited progress/conclusion they received.
+function locate() {
+  if (kind === 'delivery') {
+    if (!deliveries.value.length) deny()
+    return
+  }
+  if (employee.value?.id !== requested) return deny()
+  if (kind === 'case' && items.value.some((c) => c.id === target.value)) {
+    if (!modal.value) openCase(target.value)
+    return
+  }
+  const item = plans.value[0]
+  if (kind !== 'plan' || !employee.value?.manage || !item) return deny()
+  tab.value = '工作计划'
+  if (!modal.value && !pausedPlan.value && (item.repeat !== 'event' || admin.value)) openPlan(item)
+}
+watch(missing, () => {
+  initializing.value = false
+  close()
+  board.value = undefined
+})
+watch(
+  () => state.value.stamp,
+  () => {
+    if (target.value) void load()
+  },
+)
+function refreshVisible() {
+  if (!document.hidden && !ui.dialog && !ui.pending && !error.value) void load()
+}
 onMounted(() => {
   void load()
-  clock = window.setInterval(() => {
-    if (!document.hidden && !modal.value && !ui.dialog && !ui.pending && !error.value) void load()
-  }, 5000)
+  clock = window.setInterval(refreshVisible, 5000)
+  document.addEventListener('visibilitychange', refreshVisible)
 })
 onBeforeUnmount(() => {
   disposed = true
   clearInterval(clock)
+  document.removeEventListener('visibilitychange', refreshVisible)
 })
 function choose(target: string) {
   if (target === employee.value?.id) return
   go('staff/' + target + '/' + id)
 }
+function chooseTab(name: string) {
+  target.value = ''
+  tab.value = name
+}
 function close() {
+  target.value = ''
   modal.value = ''
   detail.value = ''
   plan.value = undefined
   memory.value = undefined
 }
-function openCase(key: string) {
+function openCase(key: string, forceDetail = false) {
   detail.value = key
-  modal.value = 'case'
+  modal.value = !forceDetail && board.value?.trials?.some((c) => c.id === key) ? 'trial' : 'case'
+}
+function deliver(key: string) {
+  detail.value = key
+  modal.value = 'delivery'
 }
 function openMemory(m?: StaffMemory) {
   memory.value = m
@@ -179,12 +266,21 @@ async function assigned(key: string) {
 function status(next: EmployeeStatus) {
   const e = employee.value!
   const msg =
-    next === 'active'
-      ? '上岗后可以启用工作计划和已授权的 MCP 操作。未完成的试岗任务会转人工，已暂停的任务和计划不会自动重跑。'
-      : next === 'paused'
-        ? '将停止自动办理，工作计划会暂停，未完事项转人工。'
-        : '将停止执行并保留档案与交接记录，离岗后无法恢复。'
-  const label = next === 'active' ? '确认上岗' : next === 'paused' ? '停用并交接' : '办理离岗'
+    next === 'trial'
+      ? '将回到试岗状态。旧交付物和个人委托封存，工作计划保持暂停。完成本工号的新试岗后再确认上岗。'
+      : next === 'active'
+        ? '上岗后可以启用工作计划和已授权的 MCP 操作。未完成的试岗任务会转人工，已暂停的任务和计划不会自动重跑。'
+        : next === 'paused'
+          ? '将停止自动办理，工作计划会暂停，未完事项转人工。'
+          : '将停止执行并保留档案与交接记录，离岗后无法恢复。'
+  const label =
+    next === 'trial'
+      ? '重新试岗'
+      : next === 'active'
+        ? '确认上岗'
+        : next === 'paused'
+          ? '停用并交接'
+          : '办理离岗'
   confirmAction(
     e.name + ' · ' + label,
     msg,
@@ -200,7 +296,7 @@ function forget(m: StaffMemory) {
   const e = employee.value!
   confirmAction(
     '删除这条记忆？',
-    '删除后不再用于新任务。正在引用这条记忆的任务将停止，已生成的结果仍保留。',
+    '删除后不再用于新任务。引用这条记忆的任务将停止，依赖原文的旧结果会隐藏。',
     async () => {
       dismiss()
       if (await save({ op: 'forget', staff: e.id, id: m.id, rev: m.rev, lane: m.lane }, '已删除记忆'))
@@ -215,7 +311,7 @@ function changePlan(p: StaffPlan, op: 'pausePlan' | 'removePlan') {
   const label = op === 'removePlan' ? '删除' : '暂停'
   confirmAction(
     label + '工作计划？',
-    '「' + p.title + '」将停止生成新事项，已生成的事项仍会保留。',
+    '「' + p.title + '」将停止生成新事项。未完成的自动执行会停止，已生成的事项保留给人工核对。',
     async () => {
       dismiss()
       if (await save({ op, staff: e.id, id: p.id, rev: p.rev }, '计划已更新')) await done()
@@ -227,8 +323,6 @@ function changePlan(p: StaffPlan, op: 'pausePlan' | 'removePlan') {
 const pausedPlan = computed(() =>
   employee.value?.status !== 'active' ? '请先在档案中确认上岗，再启用周期任务' : canAssign(employee.value),
 )
-const statusName = (c: CaseSummary) =>
-  c.status === 'working' && c.jobStatus ? jobLabel[c.jobStatus] : caseLabels[c.status]
 </script>
 <template>
   <div class="staff-page">
@@ -237,16 +331,32 @@ const statusName = (c: CaseSummary) =>
         <h1>数字员工</h1>
         <p>分配岗位和能力，跟进每一件交办的工作。</p>
       </div>
-      <div class="row wrap">
+      <div v-if="!missing && !(target && initializing)" class="row wrap">
         <Btn class="ico" tip="刷新员工与事项" :why="pending()" @click="load(true)"><RefreshCw /></Btn>
         <button v-if="admin" class="primary" @click="modal = 'new'"><Plus />新建数字员工</button>
       </div>
     </header>
+    <InboxTarget v-if="missing" list="staff" label="查看员工名册" />
+    <section v-else-if="deliveries.length" class="employee-inbox">
+      <h3>接收的岗位进度与结论</h3>
+      <div class="row wrap" v-for="d in deliveries" :key="d.id">
+        <span class="grow"
+          >{{ d.name }} · {{ d.code }}<small>事项 {{ d.id }}</small></span
+        >
+        <span class="chip">{{ caseLabels[d.status] }}</span>
+        <strong v-if="d.conclusion">{{ d.conclusion }}</strong>
+        <small v-else>{{ d.level === 'progress' ? '仅可查看进度' : '尚未发布核对结论' }}</small>
+      </div>
+      <button v-if="target" class="text-btn" @click="close">查看全部交付</button>
+    </section>
     <p v-if="error" class="info warn">
       {{ error }} <button class="text-btn" @click="load(true)">重新加载</button>
     </p>
     <p v-else-if="initializing" class="hint">正在读取员工名册…</p>
-    <div v-else-if="!employee || !board" class="staff-welcome">
+    <div
+      v-else-if="!missing && !(target && kind === 'delivery') && (!employee || !board)"
+      class="staff-welcome"
+    >
       <div class="welcome-art" aria-hidden="true">
         <div class="staff-illustration">
           <i /><span class="id-handle" /><Avatar :icon="0" :size="80" /> <strong>小勤</strong
@@ -273,7 +383,10 @@ const statusName = (c: CaseSummary) =>
         <button v-else class="secondary" @click="go('agents')">前往 Agent 中心<ArrowRight /></button>
       </div>
     </div>
-    <div class="staff-workspace" v-else>
+    <div
+      class="staff-workspace"
+      v-else-if="!missing && !(target && kind === 'delivery') && employee && board"
+    >
       <section class="employee-rail" aria-label="员工名册">
         <div class="row">
           <h3>员工名册</h3>
@@ -319,11 +432,18 @@ const statusName = (c: CaseSummary) =>
             </div>
           </div>
           <div class="row wrap desk-actions">
+            <button
+              v-if="admin && employee.status !== 'retired'"
+              class="text-btn"
+              @click="modal = 'handover'"
+            >
+              交接岗位
+            </button>
             <Btn v-if="admin && employee.status !== 'retired'" class="secondary" @click="modal = 'edit'"
               >编辑档案</Btn
             >
             <Btn class="primary" :why="pending() || canAssign(employee)" @click="modal = 'assign'"
-              ><Send />交办任务</Btn
+              ><Send />{{ employee.status === 'trial' ? '交办试岗任务' : '交办任务' }}</Btn
             >
           </div>
         </div>
@@ -333,19 +453,49 @@ const statusName = (c: CaseSummary) =>
             :key="k"
             :class="{ on: k === tab }"
             :aria-pressed="tab === k"
-            @click="tab = k"
+            @click="chooseTab(k)"
           >
             {{ k }}<span v-if="k === '工作事项' && employee.attention">{{ employee.attention }}</span>
           </button>
         </div>
         <div class="desk-content">
           <template v-if="tab === '工作事项'">
-            <div v-if="employee.status === 'trial' && admin" class="info row wrap">
-              <span class="grow">试岗期间只向主管和管理员开放，工作计划和工具操作暂不可用。</span>
-              <Btn class="text-btn" :why="canAssign(employee)" @click="status('active')"
-                >确认上岗<ArrowRight
-              /></Btn>
-            </div>
+            <section v-if="employee.status === 'trial' && employee.manage" class="trial-strip">
+              <div class="row wrap">
+                <strong>{{
+                  trialConfirmed ? '试岗交付已确认' : trial ? '等待核验试岗交付物' : '先交办一件试岗任务'
+                }}</strong>
+                <span class="push hint">{{ employee.code }}</span>
+              </div>
+              <ol aria-label="上岗进度">
+                <li :class="{ passed: !!board.trials?.length }">交办试岗</li>
+                <li :class="{ passed: !!trialConfirmed }">确认交付</li>
+                <li>管理员上岗确认</li>
+              </ol>
+              <p v-if="trialConfirmed && employee.profile?.trial">
+                {{ employee.profile.trial.name }} 于
+                {{ dateTime(employee.profile.trial.at) }} 已确认本工号的交付物。
+              </p>
+              <p v-else-if="employee.profile?.trial" class="danger-text">{{ board.activationReason }}</p>
+              <p v-else>由主管或管理员核验试岗结果。正式上岗后，才能启用计划和已授权的工具操作。</p>
+              <div class="row wrap">
+                <button v-if="trial" class="primary sm" @click="openCase(trial)">核验试岗交付物</button>
+                <button
+                  v-else-if="trialConfirmed && employee.profile?.trial"
+                  class="text-btn"
+                  @click="openCase(employee.profile.trial.caseId)"
+                >
+                  查看试岗记录
+                </button>
+                <Btn v-else class="text-btn" :why="pending() || canAssign(employee)" @click="modal = 'assign'"
+                  >开始试岗</Btn
+                >
+                <Btn v-if="admin" class="secondary sm" :why="activateWhy" @click="status('active')"
+                  >确认上岗<ArrowRight
+                /></Btn>
+                <small v-else>上岗由团队管理员确认</small>
+              </div>
+            </section>
             <div v-if="canAssign(employee)" class="info warn">
               {{ canAssign(employee) }} <button class="text-btn" @click="tab = '档案与授权'">查看档案</button>
             </div>
@@ -360,49 +510,67 @@ const statusName = (c: CaseSummary) =>
               /></label>
             </div>
             <div v-if="filtered.length">
-              <button v-for="c in filtered" :key="c.id" class="case-row" @click="openCase(c.id)">
-                <span class="case-glyph" :class="{ hot: needs(c), done: c.status === 'closed' }"
-                  ><AlarmClock v-if="c.escalated && !finalCase(c.status)" /><BookOpenCheck
-                    v-else-if="c.status === 'closed'" /><FolderClock v-else
-                /></span>
-                <span class="grow ellipsis">
-                  <strong class="ellipsis">{{ c.title }}</strong>
-                  <small class="ellipsis"
-                    >{{
-                      c.lane === 'personal'
-                        ? '个人委托'
-                        : c.from
-                          ? '协办 · ' + c.from
-                          : c.plan
-                            ? '计划任务'
-                            : '岗位工作'
-                    }}
-                    ·
-                    {{
-                      finalCase(c.status)
-                        ? '结束 ' + dateTime(c.ended!)
-                        : c.remindAt
-                          ? '提醒 ' + dateTime(c.remindAt)
-                          : '截止 ' + dateTime(c.deadline)
-                    }}</small
-                  >
-                </span>
-                <span class="row case-state" :class="{ urgent: needs(c) }"
-                  >{{ c.escalated && !finalCase(c.status) ? '已超时 · ' : '' }}{{ statusName(c) }}</span
-                ><ChevronRight :size="15" />
-              </button>
+              <div v-for="c in filtered" :key="c.id" class="employee-row">
+                <button class="case-row" @click="openCase(c.id)">
+                  <span class="case-glyph" :class="{ hot: needs(c), done: c.status === 'closed' }"
+                    ><AlarmClock v-if="c.escalated && !finalCase(c.status)" /><BookOpenCheck
+                      v-else-if="c.status === 'closed'" /><FolderClock v-else
+                  /></span>
+                  <span class="grow ellipsis">
+                    <strong class="ellipsis">{{ c.title }}</strong>
+                    <small class="ellipsis"
+                      >{{
+                        c.trial
+                          ? '试岗'
+                          : c.lane === 'personal'
+                            ? '个人委托'
+                            : c.from
+                              ? '协办 · ' + c.from
+                              : c.plan
+                                ? '计划任务'
+                                : '岗位工作'
+                      }}
+                      ·
+                      {{
+                        finalCase(c.status)
+                          ? '结束 ' + dateTime(c.ended!)
+                          : c.remindAt
+                            ? '提醒 ' + dateTime(c.remindAt)
+                            : '截止 ' + dateTime(c.deadline)
+                      }}</small
+                    >
+                  </span>
+                  <span class="row case-state" :class="{ urgent: needs(c) }"
+                    >{{ c.escalated && !finalCase(c.status) ? '已超时 · ' : ''
+                    }}{{ c.confirmation ? '试岗已确认' : caseStatus(c) }}</span
+                  ><ChevronRight :size="15" />
+                </button>
+                <button
+                  v-if="
+                    !c.trial &&
+                    c.lane === 'post' &&
+                    employee.manage &&
+                    employee.status === 'active' &&
+                    !['working', 'cancelled', 'offered'].includes(c.status)
+                  "
+                  class="text-btn delivery-link"
+                  @click="deliver(c.id)"
+                >
+                  {{ c.recipients?.length ? '交付范围 · ' + c.recipients.length : '设置交付' }}
+                </button>
+              </div>
             </div>
             <div class="staff-blank" v-else>
               <FolderClock />
-              <h3>{{ board.cases.length ? '没有匹配的事项' : '还没有工作事项' }}</h3>
+              <h3>{{ items.length ? '没有匹配的事项' : '还没有工作事项' }}</h3>
               <p>
                 {{
-                  board.cases.length
+                  items.length
                     ? '可以切换筛选条件或清空搜索。'
                     : '交办一项具体工作，执行结果会在这里等你核验。'
                 }}
               </p>
-              <button v-if="board.cases.length" class="text-btn" @click="clearFilter">清除筛选</button>
+              <button v-if="items.length" class="text-btn" @click="clearFilter">清除筛选</button>
               <button v-else-if="!canAssign(employee)" class="text-btn" @click="modal = 'assign'">
                 交办第一项任务<ArrowRight />
               </button>
@@ -441,7 +609,16 @@ const statusName = (c: CaseSummary) =>
               <p class="hint grow">按北京时间定期派单，也可由已授权的业务系统触发。</p>
               <Btn class="secondary" :why="pausedPlan" @click="openPlan()"><Plus />新建计划</Btn>
             </div>
-            <section v-for="p in board.plans" :key="p.id" class="staff-entry">
+            <div class="info row wrap" v-if="target">
+              <span class="grow">{{
+                pausedPlan ||
+                (plans[0]?.repeat === 'event' && !admin
+                  ? '业务事件计划需由管理员启用'
+                  : '已定位到待办中的计划')
+              }}</span>
+              <button class="text-btn" @click="close">查看全部计划</button>
+            </div>
+            <section v-for="p in plans" :key="p.id" class="staff-entry">
               <div class="row wrap">
                 <CalendarClock :size="17" /><strong>{{ p.title }}</strong
                 ><span class="chip">{{ p.active ? '已启用' : '已暂停' }}</span>
@@ -473,10 +650,10 @@ const statusName = (c: CaseSummary) =>
               <p>{{ pausedPlan || '设置周期计划，或由管理员连接业务事件。' }}</p>
             </div>
           </template>
-          <StaffReport
+          <EmployeePerformance
             v-else-if="tab === '工作报告'"
             :employee="employee"
-            :items="board.cases"
+            :key="employee.id"
             @open="openCase"
           />
 
@@ -488,6 +665,35 @@ const statusName = (c: CaseSummary) =>
                 负责人 {{ employee.managerName }} ·
                 {{ employee.until ? '授权至 ' + dateTime(employee.until) : '未设置到期时间' }}
               </div>
+            </section>
+            <section v-if="employee.profile" class="staff-entry">
+              <h3>试岗与交接</h3>
+              <p v-if="employee.profile.trial">
+                {{ employee.profile.trial.name }} 于 {{ dateTime(employee.profile.trial.at) }} 核验通过 ·
+                Agent v{{ employee.profile.trial.v }}
+              </p>
+              <p v-else>{{ board.activationReason || '请先完成试岗交付核验。' }}</p>
+              <button
+                v-if="
+                  employee.profile.trial &&
+                  board.trials?.some((c) => c.id === employee?.profile?.trial?.caseId)
+                "
+                class="text-btn"
+                @click="openCase(employee.profile.trial.caseId)"
+              >
+                查看试岗交付物<ChevronRight />
+              </button>
+              <button v-else-if="employee.status === 'trial'" class="text-btn" @click="tab = '工作事项'">
+                前往试岗<ChevronRight />
+              </button>
+              <p v-if="employee.profile.handover">
+                最近一次交接于 {{ dateTime(employee.profile.handover.at) }}，共移交
+                {{ employee.profile.handover.count }} 件岗位工作。
+              </p>
+              <p v-if="admin" class="hint">
+                更换主管请使用「交接岗位」逐项授权。直接编辑主管不会移交旧事项，未选岗位记忆会封存。岗位职责、Agent
+                或工具范围变化后需重新试岗。
+              </p>
             </section>
             <section class="staff-entry">
               <h3>已分配的 Agent</h3>
@@ -531,9 +737,19 @@ const statusName = (c: CaseSummary) =>
                 <Btn
                   v-if="employee.status !== 'active'"
                   class="primary"
-                  :why="pending() || (!employee.abilities.length ? '请先分配可用 Agent' : '')"
+                  :why="activateWhy"
                   @click="status('active')"
                   >{{ employee.status === 'paused' ? '恢复上岗' : '确认上岗' }}</Btn
+                >
+                <Btn
+                  v-if="employee.status !== 'trial' && board.activationReason"
+                  class="secondary"
+                  :why="
+                    pending() ||
+                    (employee.until && employee.until <= Date.now() ? '请先编辑档案延长岗位授权' : '')
+                  "
+                  @click="status('trial')"
+                  >重新试岗</Btn
                 >
                 <button v-if="employee.status !== 'paused'" class="secondary" @click="status('paused')">
                   停用并交接
@@ -553,11 +769,28 @@ const statusName = (c: CaseSummary) =>
       @close="close"
     />
     <template v-if="employee && board">
+      <EmployeeHandover
+        v-if="modal === 'handover' && admin"
+        :employee="employee"
+        @close="close"
+        @done="done"
+      />
+      <EmployeeReview
+        v-if="modal === 'trial' || modal === 'delivery'"
+        :id="detail"
+        :employee="employee"
+        :contacts="board.contacts || []"
+        :trial="modal === 'trial'"
+        @open="openCase($event, true)"
+        @close="done"
+        @done="done"
+      />
       <AssignForm
         v-if="modal === 'assign' || modal === 'plan'"
         :employee="employee"
         :recurring="modal === 'plan'"
         :plan="plan"
+        :contacts="board.contacts || []"
         @close="close"
         @done="modal === 'plan' ? done() : assigned($event)"
       />
@@ -573,3 +806,81 @@ const statusName = (c: CaseSummary) =>
     </template>
   </div>
 </template>
+<style scoped>
+.employee-inbox,
+.trial-strip {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+.employee-inbox .row {
+  padding-top: 12px;
+}
+.employee-inbox small {
+  display: block;
+}
+.trial-strip {
+  background: var(--paper);
+  border-color: var(--lav);
+  display: grid;
+  gap: 12px;
+}
+.trial-strip ol {
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 5px;
+  counter-reset: trial;
+}
+.trial-strip li {
+  flex: 1;
+  min-width: 0;
+  border-top: 4px solid var(--line);
+  padding: 7px 0 0;
+  color: var(--text);
+  font-size: 12px;
+}
+.trial-strip li.passed {
+  border-color: var(--green);
+}
+.trial-strip p {
+  font-size: 13px;
+  color: var(--text);
+}
+.employee-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.employee-row:last-child,
+.employee-row .case-row {
+  border: 0;
+}
+.employee-row .case-row {
+  min-width: 0;
+  flex: 1;
+}
+.employee-row .delivery-link {
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  .employee-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+  }
+  .employee-row .delivery-link {
+    align-self: flex-end;
+    margin: -6px 0 12px;
+  }
+  .employee-inbox,
+  .trial-strip {
+    padding: 14px;
+  }
+  .trial-strip li {
+    font-size: 11px;
+  }
+}
+</style>

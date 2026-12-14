@@ -59,7 +59,7 @@ test('HTTP 从空白团队到发布、邀请、试用、回滚、撤权与重开
   }
   const owner = await onboard(),
     other = await onboard()
-  await t.test('本版验收报告、架构图册及 15 张原图仅向已登录的部署管理员提供', async () => {
+  await t.test('本版验收报告、现行架构图册与早期图册仅向已登录的部署管理员提供', async () => {
     const diagram = (file = '', cookie = owner.cookie) =>
       fetch(base + '/api/architecture/' + file, { headers: { Cookie: cookie } })
     assert.equal((await diagram('', '')).status, 403)
@@ -68,6 +68,45 @@ test('HTTP 从空白团队到发布、邀请、试用、回滚、撤权与重开
     assert.equal((await diagram('acceptance.html', '')).status, 403)
     assert.equal((await diagram('acceptance.html', other.cookie)).status, 403)
     assert.equal((await diagram('acceptance.json')).status, 404)
+    for (const file of ['current/', 'current/index.html', 'current/mira-architecture.pdf']) {
+      assert.equal((await diagram(file, '')).status, 403)
+      assert.equal((await diagram(file, other.cookie)).status, 403)
+    }
+    for (const file of [
+      'current/README.md',
+      'current/report.pdf',
+      'current/01-overview.svg/other',
+      'current/acceptance.html',
+    ]) {
+      assert.equal((await diagram(file)).status, 404)
+    }
+    const current = await diagram('current/')
+    assert.equal(current.status, 200)
+    assert.equal(current.headers.get('cache-control'), 'no-store')
+    const content = await current.text()
+    assert.doesNotMatch(content, /<script/i)
+    assert.match(content, /href="\.\/mira-architecture\.pdf"/)
+    const drawings = new Set([...content.matchAll(/href="\.\/(\d{2}-[a-z0-9-]+\.svg)"/g)].map((m) => m[1]))
+    assert.equal(drawings.size, 44)
+    for (const name of drawings) {
+      assert.equal((await diagram('current/' + name, other.cookie)).status, 403)
+      const drawing = await diagram('current/' + name)
+      assert.equal(drawing.status, 200)
+      assert.equal(drawing.headers.get('content-type'), 'image/svg+xml')
+      const svg = await drawing.text()
+      assert.doesNotMatch(svg, /<script|215e3db/i)
+      for (const link of svg.matchAll(/href="([^"]+)"/g))
+        assert.ok(drawings.has(link[1]), name + ' → ' + link[1])
+    }
+    const document = await diagram('current/mira-architecture.pdf')
+    assert.equal(document.status, 200)
+    assert.equal(document.headers.get('content-type'), 'application/pdf')
+    assert.equal(
+      Buffer.from(await document.arrayBuffer())
+        .subarray(0, 5)
+        .toString(),
+      '%PDF-',
+    )
     const info = await data('platform', { op: 'list' }, owner.cookie)
     assert.equal(typeof info.report, 'boolean')
     const results = await diagram('acceptance.html')
@@ -128,11 +167,11 @@ test('HTTP 从空白团队到发布、邀请、试用、回滚、撤权与重开
     return events.at(-1)
   }
   assert.equal((await answer(1)).text, '首版回答')
-  await act({ op: 'agent.save', id, rev: 2, config: { ...config, prompt: '第二版规则' } })
+  await act({ op: 'agent.save', id, rev: 1, config: { ...config, prompt: '第二版规则' } })
   assert.equal((await answer(1)).text, '首版回答')
-  await act({ op: 'agent.publish', id, rev: 3, audience: 'team', note: 'test' })
+  await act({ op: 'agent.publish', id, rev: 2, audience: 'team', note: 'test' })
   assert.equal((await answer(2)).text, '新配置')
-  await act({ op: 'agent.rollback', id, rev: 4, v: 1, audience: 'team', note: '' })
+  await act({ op: 'agent.rollback', id, rev: 2, v: 1, audience: 'team', note: '' })
   const restored = await answer(3)
   assert.equal(restored.text, '首版回答')
   await act({ op: 'member.remove', id: other.profile.me.id })

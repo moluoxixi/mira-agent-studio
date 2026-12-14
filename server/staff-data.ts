@@ -1,5 +1,16 @@
+import { exportCheck } from './export-policy.ts'
+import { assetFor } from './file-assets.ts'
 import { publicProgress } from './program.ts'
-import { jobSourcesVisible, sourcesAvailable } from './library-access.ts'
+import { jobOrigins, jobSourcesCurrent, jobSourcesVisible, sourcesAvailable } from './library-access.ts'
+import {
+  confirmWording,
+  recallableMemories,
+  reviewDate,
+  reviewReason,
+  storedMemories,
+} from './policy-doc-memory.ts'
+import { policyText } from './policy-doc-source.ts'
+import type { ReviewMemory } from '../shared/policy-doc.ts'
 import type { Store } from './store.ts'
 import { liveOf, type Space, type Member, type Action, type Model } from '../shared/types.ts'
 import {
@@ -114,7 +125,7 @@ export class StaffData {
       '此前的结果已封存或执行 Agent 不一致，请重新提交所需材料',
     )
     permitTool(e, j.operation)
-    allow(jobSourcesVisible(this.store.space(e.id, c.team).team, j), '引用的资料已撤权')
+    allow(jobSourcesCurrent(this.store.space(e.id, c.team).team, j), '引用的资料已撤权、过期或换版')
     return j.answer.slice(0, 1500)
   }
   changed(j: WorkItem) {
@@ -165,6 +176,7 @@ export class StaffData {
     const { c, e } = this.read(team, me, x)
     const { team: _, scope, nonce, requestHash, ...detail } = c
     const outputs: CaseOutput[] = []
+    const denied = exportCheck(this.store, team, me.id)
     const operator = this.store.registry.operator(me.id)
     // Reuse the caller's current memory scope. Never copy old memory text into a job or a case log.
     let memories: Map<string, StaffMemory> | undefined
@@ -179,10 +191,28 @@ export class StaffData {
         permitTool(e, j.operation)
         allow(jobSourcesVisible(team, j, me.id), '引用的资料已撤权')
         if (j.assignment.memories.length)
-          memories ??= new Map(this.memories(team.id, e.id, c.scope).map((m) => [m.id, m]))
+          memories ??= new Map(this.memories(team.id, e.id, c.scope, me.id).map((m) => [m.id, m]))
+        // Only the uploader gets controls for saved originals. Other authorized
+        // participants keep the same list of filenames as before.
+        const originalSlots =
+          j.assignment.by === me.id && this.store.control?.info().objects
+            ? j.files.flatMap((_, i) =>
+                assetFor(this.db, team.id, me.id, 'attachment', j.id, '', i) ? [i] : [],
+              )
+            : []
         outputs.push({
           ...base,
-          ...publicProgress(j.progress, j.status === 'done'),
+          ...publicProgress(j.progress, j.status === 'done', true),
+          artifactDenied: denied(j, 'artifact') || undefined,
+          pauseReason: j.pauseReason,
+          assignedReviewer: j.assignedReviewer,
+          deadline: j.deadline,
+          canRetry:
+            c.job === j.id &&
+            c.status === 'failed' &&
+            j.assignment.by === me.id &&
+            !c.child &&
+            ['error', 'paused'].includes(j.status),
           runId: j.runId,
           isolation: this.isolation(j, operator),
           operation: j.operation,
@@ -198,6 +228,9 @@ export class StaffData {
           answer: j.status === 'done' ? j.answer : undefined,
           error: j.error,
           files: j.files.map((f) => f.name),
+          ...(originalSlots.length
+            ? { originalSlots, attachmentDenied: denied(j, 'attachment') || undefined }
+            : {}),
           evidence: j.status === 'done' ? j.evidence : undefined,
         })
       } catch {
@@ -206,17 +239,13 @@ export class StaffData {
     }
     return { ...detail, outputs }
   }
-  memories(t: string, employee: string, scope: string) {
-    return this.db
-      .prepare('SELECT body FROM staffMemories WHERE team=? AND employee=? AND lane=? ORDER BY rowid DESC')
-      .all(t, employee, scope)
-      .map(parse<StaffMemory>)
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated)
+  memories(t: string, employee: string, scope: string, viewer?: string) {
+    return recallableMemories(this.store, t, employee, scope, viewer)
   }
   memory(team: Space, me: Member, e: Employee, x: Action) {
     const lane: Lane = x.lane
     const scope = laneFor(me, e, lane)
-    const all = this.memories(team.id, e.id, scope)
+    const all = storedMemories(this.store, team.id, e.id, scope)
     const prev = x.id
       ? required(
           all.find((m) => m.id === x.id),
@@ -226,34 +255,62 @@ export class StaffData {
     if (prev) version(prev.rev, x)
     if (x.op === 'forget') {
       const id = required(prev).id
-      this.db.prepare('DELETE FROM staffMemories WHERE id=?').run(id)
+      this.db
+        .prepare('DELETE FROM staffMemories WHERE team=? AND employee=? AND lane=? AND id=?')
+        .run(team.id, e.id, scope, id)
       return id
     }
     allow(current(e), '请先恢复数字员工的在岗状态')
+    allow(lane !== 'personal' || e.status === 'active', '个人记忆仅可在岗时维护')
+    if (prev)
+      allow(
+        this.memories(team.id, e.id, scope, me.id).some((m) => m.id === prev.id),
+        '记忆已失效，请先在知识库复核',
+      )
     check(all.length < 100 || prev, '每个范围最多保存 100 条记忆，请先清理')
     let origins = prev?.origins
     if (x.fromJob) {
       const c = this.caseFile(team.id, text(x.fromCase))
-      allow(c.scope === scope && c.staff === e.id)
+      allow(c.scope === scope && c.staff === e.id && c.lane === lane)
+      this.read(team, me, { op: 'detail', staff: e.id, id: c.id })
+      allow(!prev || prev.sourceJob === x.fromJob, '不能更换已有记忆的来源事项')
       const j = this.job(c, text(x.fromJob))
       allow(
         j.status === 'done' &&
-          jobSourcesVisible(team, j, me.id) &&
+          !j.withheld &&
+          jobSourcesCurrent(team, j, me.id) &&
+          (lane === 'post' || (j.assignment?.access === scope && (j.assignment.until || 0) > Date.now())) &&
           j.assignment!.rev > (e.sealedThrough || 0),
       )
-      origins = j.origins
+      const output = this.detail(team, me, { op: 'detail', id: c.id, staff: e.id }).outputs.find(
+        (o) => o.id === j.id,
+      )
+      allow(output && !output.hidden, '来源事项已封存')
+      origins = jobOrigins(j)
     }
     if (origins) allow(sourcesAvailable(team, origins, [me.id, e.id]))
-    const m: StaffMemory = {
+    const m: ReviewMemory = {
       origins,
+      staffRev: e.rev,
+      sourceJob: x.fromJob || prev?.sourceJob,
+      sourceCase: x.fromJob ? x.fromCase : prev?.sourceCase,
+      reviewBy: reviewDate(x.reviewBy),
+      confirmedBy: me.id,
+      confirmedAt: Date.now(),
+      previousOrigins: prev?.previousOrigins,
       id: prev?.id || uid(),
       lane,
-      text: text(x.text, 500),
+      text: policyText(x.text, 500),
       pinned: x.pinned === true,
       updated: Date.now(),
       by: me.name,
       rev: (prev?.rev || 0) + 1,
     }
+    check(
+      !reviewReason(this.store, team, m, [me.id, e.id]),
+      '请从引用有效且无冲突制度的已完成事项保存金额规则',
+    )
+    confirmWording(this.store, team, m.origins || [], m.text)
     check(!all.some((a) => a.id !== m.id && a.text === m.text), '该记忆已存在')
     check(!m.pinned || all.filter((a) => a.pinned && a.id !== m.id).length < 3, '最多置顶三条记忆')
     this.db
@@ -361,8 +418,18 @@ export class StaffData {
       result.colleagues = all.filter((x) => x.id !== e.id && x.status === 'active' && current(x)).map(badge)
     }
     result.memories = scopes
-      .flatMap((key) => this.memories(team.id, e.id, key))
+      .flatMap((key) => this.memories(team.id, e.id, key, me.id))
       .filter((m) => !m.origins || sourcesAvailable(team, m.origins, [me.id, e.id]))
+      .map(({ id, lane, text, pinned, rev, by, updated, origins }) => ({
+        id,
+        lane,
+        text,
+        pinned,
+        rev,
+        by,
+        updated,
+        origins,
+      }))
     result.cases = this.db
       .prepare(
         "SELECT json_remove(body,'$.team','$.scope','$.events','$.nonce','$.requestHash','$.instruction') AS body FROM staffCases WHERE team=? AND employee=? AND lane IN (?,?) ORDER BY updated DESC",

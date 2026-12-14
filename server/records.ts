@@ -1,59 +1,104 @@
 import { isEditor, canPublish, type Run, type Audit, type Action } from '../shared/types.ts'
+import { logStatuses } from '../shared/logs.ts'
 import type { Store } from './store.ts'
 import { allow, number, text, check } from './core.ts'
+import { logRef, outcome } from './logs-safe.ts'
+import { runVisibility } from './logs-access.ts'
+import { auditLog } from './logs-data.ts'
 
-export function projectRun({ hash, checkStamp, ...run }: Run, operator: boolean): Run {
-  if (run.isolation && !operator) {
-    const { provider, image, ...status } = run.isolation
-    run.isolation = status
+export { runVisibility }
+const stages = new Set([
+  '草稿协作试跑',
+  '模型排队',
+  '回收独立工作区',
+  '工作区回收待确认',
+  '试跑仅预览协作结果，正式办理需人工复核',
+  '首字等待',
+  '模型生成',
+  '隔离检查与 DSH 初始化',
+  '隔离检查与 Codex 初始化',
+])
+
+// Keep this allowlist separate from the internal Run. In particular, checkResult,
+// verification, hashes, environment secrets and arbitrary failure strings never
+// become searchable just because a business module adds another field to Run.
+export function projectRun(r: Run, operator: boolean): Run {
+  const lease = r.isolation
+  const run: Run = {
+    id: r.id,
+    at: r.at,
+    user: r.user,
+    by: r.by,
+    agentId: r.agentId,
+    agent: r.agent,
+    v: r.v,
+    rev: r.rev,
+    model: r.model,
+    modelId: r.modelId,
+    inputTokens: r.inputTokens,
+    outputTokens: r.outputTokens,
+    cost: r.cost,
+    estimated: r.estimated,
+    trace: r.trace,
+    parent: r.parent,
+    job: r.job,
+    staffCase: r.staffCase,
+    commissionedBy: r.commissionedBy,
+    telemetryId: r.telemetryId,
+    steps: r.steps?.map((s) => ({
+      ms: s.ms,
+      label: stages.has(s.label)
+        ? s.label
+        : s.label.startsWith('MCP')
+          ? 'MCP 调用'
+          : s.label.startsWith('协作')
+            ? 'Agent 协作'
+            : '执行步骤',
+    })),
+    skills: r.skills.map((_, i) => 'Skill ' + (i + 1)),
+    mcp: r.mcp.map((_, i) => '调用 ' + (i + 1)),
+    ms: r.ms,
+    tokens: r.tokens,
+    status: r.status,
+    calls: r.calls,
+    rating: r.rating,
+    checkId: r.checkId,
+    checkRev: r.checkRev,
+    passed: r.passed,
+    error: r.error ? logStatuses[outcome(r.error)] : undefined,
   }
+  if (lease)
+    run.isolation = {
+      state: lease.state,
+      worker: logRef(lease.worker),
+      engine: lease.engine,
+      engineVersion: logRef(lease.engineVersion),
+      environment: logRef(lease.environment),
+      rounds: lease.rounds,
+      policyChecked: lease.policyChecked,
+      revision: lease.revision,
+      harnessCompleted: lease.harnessCompleted,
+      recovered: lease.recovered,
+      ms: lease.ms,
+      ...(operator ? { provider: lease.provider } : {}),
+    }
   return run
 }
 
-// Apply the same view to history, search, counts and CSV export. Keep the original audit intact.
+// The same projection is used by Store.state, pagination and the old CSV view.
 export function auditSource(operator: boolean) {
-  if (operator) return 'audit'
-  const detail = ['docker', 'opensandbox', 'default'].reduce(
-    (sql, provider) => `replace(${sql}, ' · ${provider} · ', ' · ')`,
-    "json_extract(body,'$.detail')",
-  )
-  return `(SELECT rowid, team, CASE WHEN json_extract(body,'$.action') IN ('验证并启用环境','停用环境')
-          THEN json_set(body, '$.detail', ${detail}) ELSE body END AS body FROM audit)`
+  return `(SELECT rowid,team,mira_audit_view(body,${operator ? 1 : 0}) AS body FROM audit)`
 }
 
-// The dashboard is intentionally bounded. Search and export use stable row IDs
-// so new activity cannot push entries across pages while someone reads a report.
 export function records(store: Store, user: string, x: Action) {
   const { team, me } = store.space(user, x.team)
   const runs = x.op === 'runs'
   check(runs || x.op === 'changes', '记录类型不正确')
-  allow(runs || isEditor(me.role))
+  allow(!me.digital && (runs || isEditor(me.role)))
   const operator = store.registry.operator(user)
   const table = runs ? 'runs' : auditSource(operator)
   const parameters: (string | number)[] = [team.id]
   const filters = ['team=?']
-  const fields = runs
-    ? [
-        'agent',
-        'by',
-        'model',
-        'id',
-        'trace',
-        'job',
-        'staffCase',
-        'commissionedBy',
-        'parent',
-        'user',
-        'agentId',
-        'error',
-        'mcp',
-        'skills',
-        ...(operator ? ['isolation.provider'] : []),
-        'isolation.worker',
-        'isolation.state',
-        'telemetryId',
-      ]
-    : ['by', 'target', 'detail', 'action']
   if (runs && !canPublish(me.role)) {
     filters.push("json_extract(body,'$.user')=?")
     parameters.push(user)
@@ -63,12 +108,7 @@ export function records(store: Store, user: string, x: Action) {
     filters.push("json_extract(body,'$.status')=?")
     parameters.push(x.status)
   }
-  const term = text(x.q || '', 120, 0)
-  if (term) {
-    const haystack = fields.map((f) => "coalesce(json_extract(body,'$." + f + "'),'')").join("||' '||")
-    filters.push('instr(lower(' + haystack + '),lower(?))>0')
-    parameters.push(term)
-  }
+  const term = text(x.q || '', 120, 0).toLowerCase()
   if (x.days) {
     const start = new Date()
     start.setDate(start.getDate() - number(x.days, 365) + 1)
@@ -86,14 +126,23 @@ export function records(store: Store, user: string, x: Action) {
   filters.push('rowid<=?')
   parameters.push(anchor)
   const where = ' FROM ' + table + ' WHERE ' + filters.join(' AND ')
-  const total = Number(store.db.prepare('SELECT count(*) AS n' + where).get(...parameters)?.n)
-  const sql = 'SELECT body' + where + ' ORDER BY ' + (runs ? 'at DESC, ' : '') + 'rowid DESC LIMIT ? OFFSET ?'
-  const items = store.db
-    .prepare(sql)
-    .all(...parameters, size, offset)
-    .map((row) => {
-      if (!runs) return JSON.parse(String(row.body)) as Audit
-      return projectRun(JSON.parse(String(row.body)), operator)
-    })
+  const sql = 'SELECT body' + where + ' ORDER BY ' + (runs ? 'at DESC, ' : '') + 'rowid DESC'
+  const visible = runVisibility(store, team, me)
+  const items: (Run | Audit)[] = []
+  let total = 0
+  for (const row of store.db.prepare(sql).iterate(...parameters)) {
+    let item: Run | Audit
+    if (runs) {
+      const run: Run = JSON.parse(String(row.body))
+      if (!visible(run)) continue
+      item = projectRun(run, operator)
+    } else item = JSON.parse(String(row.body)) as Audit
+    if (term && !JSON.stringify(Object.values(item)).toLowerCase().includes(term)) continue
+    if (total++ >= offset && items.length < size) items.push(item)
+  }
+  // Records.vue requests 300 rows per export page. Audit once at the start
+  // and reauthorize each page, including callers using the explicit flag.
+  if (!offset && (x.export === true || size === 300))
+    auditLog(store, team.id, user, { action: '导出日志', status: 'done', target: x.op, count: total })
   return { items, anchor, total, offset }
 }

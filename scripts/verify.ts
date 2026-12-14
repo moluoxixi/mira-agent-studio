@@ -54,8 +54,8 @@ async function run(args: string[], mode?: string, extra: Record<string, string> 
     tail = '',
     diagnostics = false
   const display = (line: string) => {
-    if (line.startsWith('not ok ')) diagnostics = true
-    if (/^(ok |# Subtest: )/.test(line)) diagnostics = false
+    if (/^\s*not ok /.test(line)) diagnostics = true
+    if (/^\s*(ok |# Subtest: )/.test(line)) diagnostics = false
     if (diagnostics || /^(ok |# (启动 |准备 |真实 HTTPS |已从 Langfuse ))/.test(line)) console.log(line)
   }
   proc.stdout.setEncoding('utf8')

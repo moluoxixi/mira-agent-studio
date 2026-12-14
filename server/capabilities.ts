@@ -1,10 +1,25 @@
+import { beginEgress } from './egress.ts'
+import { beginExternal, endExternal } from './usage.ts'
+import { emitEvent } from './logs-data.ts'
+import { assertPolicyCurrent } from './policy-doc.ts'
+import { checkTool, businessRule, assertActive } from './business-policy.ts'
+import { operationHooks } from './operations.ts'
 import type { Environment } from '../shared/execution.ts'
 import { isLibrary } from '../shared/knowledge.ts'
 import type { ChatRequest, Space, Run } from '../shared/types.ts'
 import type { ResourceFile } from '../shared/web.ts'
-import { AppError, allow, check, fingerprint, text, required, type resolveConfig } from './core.ts'
+import {
+  AppError,
+  allow,
+  check,
+  fingerprint,
+  capabilityStamp,
+  text,
+  required,
+  type resolveConfig,
+} from './core.ts'
 import { searchLibrary, excerpt } from './knowledge.ts'
-import { fetchContext, validateOperation } from './mcp.ts'
+import { fetchContext, requiresPublicGrant, validateOperation } from './mcp.ts'
 import type { Offer, Program } from './program.ts'
 import type { Identity } from './registry.ts'
 import { permitTool } from './staff-policy.ts'
@@ -73,13 +88,19 @@ export function registerCapabilities({
       const offer: Offer = {
         id: prefix + ++counts[prefix],
         kind: action ? 'operation' : library ? 'library' : 'resource',
-        binding: fingerprint([service.id, service.at, cap.id, service.policy, service.index]),
+        service: service.id,
+        tool: cap.id,
+        binding: fingerprint([capabilityStamp(service, cap.id), businessRule(team, op({}))?.revision]),
         label: service.name + (library ? '' : ' · ' + cap.name),
         help: action ? cap.schema : library ? { query: '检索关键词' } : {},
-        approval: action && requested && (!!service.approval || service.type !== 'sample'),
+        approval:
+          action &&
+          requested &&
+          (!!businessRule(team, op({})) || !!service.approval || service.type !== 'sample'),
         validate(args) {
           if (action) {
             validateOperation(cap, args)
+            checkTool(program.ctx.team(), run.agentId, run.user, op(args), actor.user)
             if (employee) permitTool(employee, op(args))
           } else {
             check(
@@ -91,8 +112,61 @@ export function registerCapabilities({
         },
         async execute(s) {
           const start = Date.now()
+          const endpoint = store.registry.get(team.id, service.source)
+          const outbound =
+            service.type === 'http' && requiresPublicGrant(service.source, endpoint)
+              ? beginEgress(store, team, {
+                  target: service.source,
+                  owner: run.user,
+                  actor,
+                  agent: run.agentId,
+                  kind: 'public',
+                  run,
+                  fields: [],
+                  content: s.args,
+                  service: service.id,
+                  tool: cap.id,
+                  step: s.id,
+                  operation: action ? s.id : undefined,
+                })
+              : undefined
+          const guard = () => {
+            recheck()
+            const fresh = program.ctx.team()
+            assertActive(fresh, run.agentId, run.user, service, cap.id)
+            outbound?.permit((grant) => {
+              if (action)
+                allow(
+                  grant &&
+                    grant.params.length > 0 &&
+                    cap.readOnly &&
+                    Object.entries(s.args).every(
+                      ([k, v]) =>
+                        grant.params.includes(k) &&
+                        ((typeof v === 'number' && Number.isFinite(v)) ||
+                          (typeof v === 'string' && /^[a-z0-9_.-]{1,80}$/i.test(v))),
+                    ),
+                  '统一密钥仅可查询管理员指定的公开编号',
+                )
+            })
+            if (action) {
+              checkTool(fresh, run.agentId, run.user, op(s.args), actor.user)
+              assertPolicyCurrent(store, fresh, [run.user, actor.user], program.ctx.origins, {
+                question: message,
+                operation: true,
+                libraries: deps.bindings.filter((b) => isLibrary(b.service)).map((b) => b.service.id),
+              })
+            }
+          }
+          const hooks = action
+            ? operationHooks({ store, team, actor, service, cap, step: s, op: op(s.args), run }, guard)
+            : undefined
+          let call: string | undefined,
+            ok = false,
+            count = 0,
+            sent = false
           try {
-            const endpoint = store.registry.get(team.id, service.source)
+            guard()
             const hits = library
               ? await searchLibrary(
                   store,
@@ -102,29 +176,96 @@ export function registerCapabilities({
                   [run.user, actor.user],
                   s.args.query ? text(s.args.query, 600) : message,
                   AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+                  false,
+                  { run, check: guard, original: message, step: s.id },
                 )
               : undefined
-            recheck()
+            guard()
+            count = hits?.length || 0
             const found = await fetchContext(
               team.id,
               service,
               [cap],
               action ? op(s.args) : undefined,
               signal,
-              recheck,
+              guard,
               {
+                ...hooks,
+                async beforeDispatch() {
+                  guard()
+                  if (outside && !library) {
+                    call = beginExternal(store, team, run, { kind: 'mcp', service: service.id })
+                    if (store.control) await store.control.flush()
+                    guard()
+                  }
+                  await hooks?.beforeDispatch()
+                  guard()
+                },
+                delivery: {
+                  dispatch() {
+                    sent = true
+                    outbound?.delivery.dispatch()
+                  },
+                  confirmed() {
+                    outbound?.delivery.confirmed()
+                  },
+                },
                 endpoint,
-                actor,
+                actor: {
+                  ...actor,
+                  invocation: {
+                    run: run.id,
+                    agent: run.agentId,
+                    job: run.job,
+                    service: service.id,
+                    cap: cap.id,
+                    operation: action ? s.id : undefined,
+                  },
+                },
                 hits,
                 operationId: action ? s.id : undefined,
               },
             )
+            guard()
+            ok = true
             step('MCP · ' + service.name, start)
             run.mcp.push(...(library ? [service.name] : found.map((item) => item.name)))
             return found
           } catch (e) {
+            hooks?.failed()
             if (e instanceof AppError) throw e
             throw new AppError('MCP 服务未能返回有效资料，无法核实。请检查连接。', 502)
+          } finally {
+            outbound?.finish(call, sent && s.outcome === 'unavailable' ? 'unsent' : undefined)
+            if (call)
+              endExternal(store, team, run, call, {
+                status: ok ? 'done' : signal.aborted ? 'cancelled' : 'error',
+                units: sent ? 1 : 0,
+              })
+            if (!action || !s.outcome || s.outcome === 'unavailable')
+              emitEvent(store, team.id, {
+                kind: library ? 'knowledge' : 'mcp',
+                source: 'capability',
+                action: action ? 'operation' : library ? 'search' : 'resource',
+                owner: run.user,
+                actor: actor.user,
+                caseId: run.staffCase,
+                staff: run.staffCase ? run.user : undefined,
+                agent: run.agentId,
+                version: run.v || 0,
+                service: service.id,
+                tool: cap.id,
+                library: library ? service.id : undefined,
+                origin: outside ? 'external' : 'local',
+                hits: library ? count : undefined,
+                status: ok ? (library && !count ? 'miss' : 'done') : signal.aborted ? 'cancelled' : 'error',
+                ms: Date.now() - start,
+                job: run.job,
+                run: run.id,
+                trace: run.trace,
+                step: s.id,
+                call,
+              })
           }
         },
       }

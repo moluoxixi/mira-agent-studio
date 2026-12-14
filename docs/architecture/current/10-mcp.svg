@@ -1,29 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
-<title id="t">MCP 服务与操作授权</title><desc id="d">MCP 是 Agent 连接业务系统的方式。只读资料与会触发业务动作的操作分别管理，授权精确到具体能力。 正式任务中调用外部 MCP 操作须另一位有相应权限的真人批准。内置商品示例可单独开启审批。数字员工另查岗位授权。</desc>
+<svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">MCP 服务与操作授权</title><desc id="d">MCP 是 Agent 连接业务系统的方式。只读资料与会触发业务动作的操作分别管理，授权精确到具体能力。 原样刷新不暂停计划。工具内容变化后保留原标识，按指纹复核受影响的授权。外部操作仍需另一位合格人员批准。</desc>
 <g stroke-linejoin="round" stroke-linecap="round">
-<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
 <g id="header">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.1"/>
 <path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
 <path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
 <path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
-<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
-<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
-<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">发布与复用</text>
-<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
-<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
-<a href="09-skills.svg" aria-label="09 角色提示词与 Skills"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
-<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
-<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
-<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
-<a href="11-knowledge.svg" aria-label="11 知识入库与文档版本"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
-<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
-<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">10</text>
-<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
-<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
-<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="344.664" lengthAdjust="spacingAndGlyphs">MCP 服务与操作授权</text>
-<text x="948.522" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="279.478" lengthAdjust="spacingAndGlyphs">MCP 服务 → Agent 草稿 → 任务中心</text>
-<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="927.594" lengthAdjust="spacingAndGlyphs">MCP 是 Agent 连接业务系统的方式。只读资料与会触发业务动作的操作分别管理，授权精确到具体能力。</text>
+<text x="93" y="44" fill="#162744" font-family="Arial,sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<a href="01-overview.svg" aria-label="01 一件工作怎样在 Mira 中办完"><rect x="49" y="16" width="104" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="174" y="44" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">发布与复用</text>
+<text x="326" y="44" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="400" textLength="294.27" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    本地验收版    /    2026.12.14</text>
+<text x="871" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="09-skills.svg" aria-label="09 角色提示词与 Skills"><rect x="858" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="967" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="32" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="946" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1044" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="11-knowledge.svg" aria-label="11 知识入库与文档版本"><rect x="1031" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="1154" y="45" fill="#162744" font-family="Arial,sans-serif" font-size="23" font-weight="600" textLength="25.583" lengthAdjust="spacingAndGlyphs">10</text>
+<text x="1197.84" y="43" fill="#516782" font-family="Arial,sans-serif" font-size="15.5" font-weight="600" textLength="30.16" lengthAdjust="spacingAndGlyphs">/  44</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="125" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="344.664" lengthAdjust="spacingAndGlyphs">MCP 服务与操作授权</text>
+<text x="948.522" y="120" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="279.478" lengthAdjust="spacingAndGlyphs">MCP 服务 → Agent 草稿 → 任务中心</text>
+<text x="52" y="165" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="927.594" lengthAdjust="spacingAndGlyphs">MCP 是 Agent 连接业务系统的方式。只读资料与会触发业务动作的操作分别管理，授权精确到具体能力。</text>
 </g><g id="diagram">
+
 <text x="168.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">01</text>
 <g aria-label="登记并发现服务">
 <rect x="52" y="236" width="249" height="140" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
@@ -58,9 +60,9 @@
 <text x="438.7" y="429.616" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.6" font-weight="600" textLength="93.6" lengthAdjust="spacingAndGlyphs">服务能力变化</text>
 <g aria-label="刷新并重核授权">
 <rect x="361" y="477" width="249" height="146" rx="12" fill="#FFF3DC" stroke="#ECD2A4" stroke-width="1.25"/>
-<text x="379" y="532.197" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="136.5" lengthAdjust="spacingAndGlyphs">刷新并重核授权</text>
-<text x="379" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="148.5" lengthAdjust="spacingAndGlyphs">新增能力默认不开放</text>
-<text x="379" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="148.5" lengthAdjust="spacingAndGlyphs">定义变化后重新核对</text>
+<text x="379" y="532.197" fill="#9B5413" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.5" font-weight="600" textLength="97.5" lengthAdjust="spacingAndGlyphs">按能力复核</text>
+<text x="379" y="560.503" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="165" lengthAdjust="spacingAndGlyphs">原样刷新保持原有绑定</text>
+<text x="379" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="165" lengthAdjust="spacingAndGlyphs">标识不变，改动项重审</text>
 </g>
 <text x="786.56" y="215.405" fill="#516782" font-family="Arial, sans-serif" font-size="15.5" font-weight="600" textLength="14.879" lengthAdjust="spacingAndGlyphs">03</text>
 <g aria-label="绑定到 Agent">
@@ -99,22 +101,14 @@
 <text x="997" y="584.428" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="400" textLength="198" lengthAdjust="spacingAndGlyphs">获批后只执行被批准的请求</text>
 </g>
 </g><g id="annotations">
-<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
-<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
-<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="974.214" lengthAdjust="spacingAndGlyphs">正式任务中调用外部 MCP 操作须另一位有相应权限的真人批准。内置商品示例可单独开启审批。数字员工另查岗位授权。</text>
-<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
-<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
-<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="42.405" lengthAdjust="spacingAndGlyphs">mcp.ts</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/mcp.ts" aria-label="server/mcp.ts"><rect x="128" y="762" width="50.405" height="32" fill="transparent"/></a>
-<text x="197.405" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="128.862" lengthAdjust="spacingAndGlyphs">workspace.ts · L355</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/workspace.ts#L355" aria-label="server/workspace.ts#L355"><rect x="193.405" y="762" width="136.862" height="32" fill="transparent"/></a>
-<text x="349.267" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="86.442" lengthAdjust="spacingAndGlyphs">capabilities.ts</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/capabilities.ts" aria-label="server/capabilities.ts"><rect x="345.267" y="762" width="94.442" height="32" fill="transparent"/></a>
-<text x="458.709" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="68.822" lengthAdjust="spacingAndGlyphs">program.ts</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/program.ts" aria-label="server/program.ts"><rect x="454.709" y="762" width="76.822" height="32" fill="transparent"/></a>
-<text x="1074.184" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="153.816" lengthAdjust="spacingAndGlyphs">19  模型调用与操作回执</text>
-<a href="19-receipts.svg" aria-label="19 模型调用与操作回执"><rect x="1068.184" y="761" width="165.816" height="34" fill="transparent"/></a>
-<text x="882.868" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">18  运行审批、复核与补件</text>
-<a href="18-approvals.svg" aria-label="18 运行审批、复核与补件"><rect x="876.868" y="761" width="180.316" height="34" fill="transparent"/></a>
-</g>
-</g></svg>
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.1"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.1"/>
+<text x="89" y="705" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="400" textLength="923.1" lengthAdjust="spacingAndGlyphs">原样刷新不暂停计划。工具内容变化后保留原标识，按指纹复核受影响的授权。外部操作仍需另一位合格人员批准。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="784" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="784" fill="#384D68" font-family="Arial,sans-serif" font-size="15" font-weight="400" textLength="380.955" lengthAdjust="spacingAndGlyphs">mcp.ts   /   workspace.ts   /   capabilities.ts   /   program.ts</text>
+<text x="782.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="162.87" lengthAdjust="spacingAndGlyphs">19   模型调用与操作回执</text>
+<a href="19-receipts.svg" aria-label="19 模型调用与操作回执"><rect x="675" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1050.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="177.87" lengthAdjust="spacingAndGlyphs">35   外部应用怎样调用工具</text>
+<a href="35-external-mcp.svg" aria-label="35 外部应用怎样调用工具"><rect x="958" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+</g></g></svg>

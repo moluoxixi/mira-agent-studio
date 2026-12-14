@@ -8,10 +8,24 @@ import {
 import type { Origin } from '../shared/knowledge.ts'
 import type { ResourceFile } from '../shared/web.ts'
 import type { Space, Turn } from '../shared/types.ts'
-import { canPublish, same } from '../shared/types.ts'
+import { same } from '../shared/types.ts'
+import { eligibleForTool } from './business-policy.ts'
 import { allow, check, fingerprint, required, text, uid } from './core.ts'
 import { mergeOrigins, sourcesAvailable } from './library-access.ts'
 
+import { operationStates, type OperationState } from '../shared/business.ts'
+export function setOperationOutcome(step: TaskStep, state: OperationState) {
+  step.outcome = state
+  step.status =
+    state === 'done'
+      ? 'done'
+      : state === 'unavailable'
+        ? 'error'
+        : state === 'denied' || state === 'invalid'
+          ? 'declined'
+          : 'uncertain'
+  step.detail = operationStates[state] + ' · ' + step.id.slice(-8)
+}
 export class Suspension extends Error {
   constructor(wait: 'review' | 'input') {
     super(wait)
@@ -22,6 +36,8 @@ export type Journal = {
   save: (label: string, origins: Origin[]) => Promise<void>
 }
 export type Offer = {
+  service?: string
+  tool?: string
   id: string
   kind: StageKind
   label: string
@@ -32,11 +48,28 @@ export type Offer = {
   execute: (step: TaskStep, save: () => Promise<void>) => Promise<ResourceFile[]>
 }
 export function proof(item: string, s: TaskStep) {
-  return fingerprint([item, s.route, s.id, s.kind, s.name, s.args, s.binding, s.at, s.origins, s.basis])
+  return fingerprint([
+    item,
+    s.route,
+    s.id,
+    s.kind,
+    s.name,
+    s.args,
+    s.binding,
+    s.at,
+    s.origins,
+    s.basis,
+    s.service,
+    s.tool,
+  ])
 }
-export function canReview(team: Space, person: string, origins: Origin[]) {
+export function canReview(team: Space, person: string, origins: Origin[], s?: TaskStep) {
   const m = team.members.find((m) => m.id === person)
-  return m && !m.digital && canPublish(m.role) && sourcesAvailable(team, origins, [person])
+  return (
+    m &&
+    eligibleForTool(team, m, s?.service && s.tool ? { service: s.service, cap: s.tool } : undefined) &&
+    sourcesAvailable(team, origins, [person])
+  )
 }
 export function actions(progress?: Progress, review = false): ActionSummary[] | undefined {
   if (!progress?.steps.length) return
@@ -46,10 +79,14 @@ export function actions(progress?: Progress, review = false): ActionSummary[] | 
       id: s.id,
       label: s.label,
       kind: s.kind,
+      service: s.service,
+      tool: s.tool,
+      outcome: s.outcome,
       status: s.status,
       at: s.at,
       updated: s.updated,
       parent: s.parent,
+      automatic: s.automatic,
       runId: s.runId,
       remoteId: s.remoteId,
       remoteStatus: s.remoteStatus,
@@ -58,20 +95,20 @@ export function actions(progress?: Progress, review = false): ActionSummary[] | 
       ...(s.status === 'review' ? { arguments: s.args, proof: s.proof, basis: s.basis } : {}),
     }))
 }
-export function publicProgress(progress?: Progress, done = false) {
+export function publicProgress(progress?: Progress, done = false, namesOnly = false) {
   return {
     actions: actions(progress),
     suggestion: done ? progress?.memory : undefined,
     artifacts: done
-      ? progress?.steps.filter((s) => s.kind === 'file' && s.status === 'done').flatMap((s) => s.result || [])
+      ? progress?.steps
+          .filter((s) => s.kind === 'file' && s.status === 'done')
+          .flatMap((s) => s.result || [])
+          .map((f) => (namesOnly ? { name: f.name, text: '' } : f))
       : undefined,
   }
 }
 export function unsafeRetry(progress?: Progress) {
-  return (
-    !!retryBlock(progress?.steps) ||
-    progress?.steps.some((s) => s.kind === 'agent' && s.remoteId && !s.automatic && s.status === 'cancelled')
-  )
+  return !!retryBlock(progress?.steps)
 }
 // Close an outstanding request together with the local agents waiting on it.
 // Keep completed work and uncertain deliveries intact for receipt checks.
@@ -169,6 +206,8 @@ export class Program {
         id: uid(),
         label: offer.label,
         kind: offer.kind,
+        service: offer.service,
+        tool: offer.tool,
         route,
         name: offer.id,
         parent,
@@ -208,7 +247,7 @@ export class Program {
           s.approvedAt &&
           Date.now() < s.approvedAt + 86400000 &&
           s.proof === proof(task, s) &&
-          canReview(this.ctx.team(), s.approvedBy, this.ctx.origins),
+          canReview(this.ctx.team(), s.approvedBy, this.ctx.origins, s),
         '操作参数或审批权限已变化',
       )
     }
@@ -233,8 +272,7 @@ export class Program {
     } catch (e) {
       if (e instanceof Suspension) throw e
       if (s.kind === 'operation') {
-        s.status = 'uncertain'
-        s.detail = '操作可能已送达，请先核对业务回执'
+        setOperationOutcome(s, s.outcome || 'unknown')
       } else if (!['pending', 'cancelled'].includes(s.status)) s.status = 'error'
       await this.record(s)
       if (automatic && s.kind === 'agent' && String(s.status) === 'cancelled') {
@@ -252,7 +290,8 @@ export class Program {
       allow(prev.binding === offer.binding && same(prev.args, args), '必经步骤的配置已变更')
       if (prev.status === 'done') return prev.result || []
       check(
-        prev.kind !== 'operation' && !['uncertain', 'pending'].includes(prev.status),
+        (prev.kind !== 'operation' || prev.outcome === 'unavailable') &&
+          !['uncertain', 'pending'].includes(prev.status),
         '请先核对上一次操作回执',
       )
     }

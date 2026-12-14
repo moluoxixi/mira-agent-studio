@@ -47,6 +47,7 @@ import {
   close,
 } from '../studio'
 import { openChat, canUseAgent } from '../web'
+import { needsReview } from '../skillAccess'
 import Popover from '../components/Popover.vue'
 import Avatar from '../components/Avatar.vue'
 import Empty from '../components/Empty.vue'
@@ -210,7 +211,7 @@ function clearFilters() {
           <button @click="duplicate(a)"><Copy />创建副本</button>
           <button v-if="canUseAgent(a)" @click="openChat(a.id)"><MessagesSquare />打开对话</button>
           <button @click="show('publish', { id: a.id })">
-            <Send />{{ publish && !team.requireReview ? '发布版本' : '提交审核' }}
+            <Send />{{ needsReview(a.draft) ? '提交审核' : '发布版本' }}
           </button>
           <button @click="show('history', { id: a.id })"><History />版本记录</button>
           <button v-if="a.live" @click="intoClipboard(publishedLink(a))"><Link2 />复制使用链接</button>

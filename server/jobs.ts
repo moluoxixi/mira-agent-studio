@@ -1,9 +1,28 @@
-import { childSnapshot, delegate } from './a2a.ts'
+import { childSnapshot, delegate, CancelRemote } from './a2a.ts'
 import { environmentsOf, type ActionSummary } from '../shared/execution.ts'
 import { environment } from './environments.ts'
-import { canReview, actions, expireApprovals, proof, publicProgress, unsafeRetry } from './program.ts'
-import { jobSourcesVisible, mergeOrigins } from './library-access.ts'
-import { permitted } from './access.ts'
+import {
+  actions,
+  expireApprovals,
+  proof,
+  publicProgress,
+  setOperationOutcome,
+  unsafeRetry,
+} from './program.ts'
+import { drainRecovery, recoveryTick } from './recovery.ts'
+import { tickNotify } from './notify.ts'
+import { tickIncident } from './incident.ts'
+import { tickInbox } from './inbox-data.ts'
+import { eraseConversation, tickRetention } from './retention.ts'
+import { tickQuality } from './quality.ts'
+import { jobSourcesVisible, jobSourcesCurrent, sourcesAvailable, mergeOrigins } from './library-access.ts'
+import { canResumeOperation, nextStep, type OperationState } from '../shared/business.ts'
+import { checkNewRequest, requestKey, replacement } from './operations.ts'
+import { emitEvent } from './logs-data.ts'
+import { exportCheck } from './export-policy.ts'
+import { resourceStamp } from './job-resources.ts'
+import { assignReviewer, mayProcess } from './approvals.ts'
+import { businessRule, checkTool, eligibleForTool } from './business-policy.ts'
 import { Staff } from './staff.ts'
 import type { Assignment } from '../shared/staff.ts'
 import {
@@ -23,13 +42,35 @@ import {
   type WorkSummary,
   type ResourceFile,
 } from '../shared/web.ts'
-import { allow, check, AppError, fingerprint, number, required, text, uid, canUse, list } from './core.ts'
+import {
+  allow,
+  check,
+  AppError,
+  fingerprint,
+  capabilityStamp,
+  number,
+  required,
+  text,
+  uid,
+  canUse,
+  list,
+} from './core.ts'
 import { validateOperation } from './mcp.ts'
 import type { Runtime } from './runtime.ts'
-import type { Dispatcher } from './dispatch.ts'
+import { claim, verifyOriginalsOnReplay } from './file-assets.ts'
+import type { JobDispatcher } from './dispatch.ts'
 import type { Store } from './store.ts'
 
 const withheldReason = '相关资料的访问权限已变化，本轮内容已隐藏。'
+function cancellationNotice(item: WorkItem) {
+  const steps = item.progress?.steps || []
+  if (steps.some((s) => s.status === 'pending')) return '已请求停止，远端取消待确认。请按原编号核对。'
+  const missed = steps.find((s) => s.remoteId && s.status === 'error')
+  if (missed) return missed.detail || '对端未确认取消，请核对远端记录'
+  if (steps.some((s) => s.kind === 'operation' && ['done', 'uncertain'].includes(s.status)))
+    return '已停止后续步骤，已发出的业务操作不会撤销，请核对回执。'
+  return '已取消'
+}
 
 // Manual operations are approved before a sandbox is allocated. Keep the request
 // out of overview lists, and bind the decision to this exact immutable submission.
@@ -46,12 +87,25 @@ function manualReview(team: Space, j: WorkItem): ActionSummary {
   return {
     id: j.id,
     kind: 'operation',
+    service: service.id,
+    tool: cap.id,
     label: service.name + ' · ' + cap.name,
     at: j.created,
     updated: j.updated,
     status: 'review',
     arguments: op.args,
-    proof: fingerprint([j.id, j.agent, j.v, j.owner, j.due, j.created, service.at, op]),
+    proof: fingerprint([
+      j.id,
+      j.agent,
+      j.v,
+      j.owner,
+      j.due,
+      j.created,
+      capabilityStamp(service, cap.id),
+      businessRule(team, op)?.revision,
+      j.replaces,
+      op,
+    ]),
   }
 }
 type Grant = { caller: string; valid: () => void; context?: { traceId: string; parentSpan: string } }
@@ -79,6 +133,10 @@ const meta = (j: WorkItem, title: string): WorkSummary => ({
   requiredApproval: j.requiredApproval,
   via: j.via,
   requestedBy: j.assignment?.by,
+  assignedReviewer: j.assignedReviewer,
+  pauseReason: j.pauseReason,
+  replaces: j.replaces,
+  deadline: j.deadline,
   title,
 })
 function cleanFiles(files: unknown) {
@@ -114,6 +172,18 @@ export class Jobs {
   // Only a derived caller ID is persisted. A delegated job needs its original
   // unexpired grant throughout execution, including time waiting for review.
   private peers = new Map<string, Grant>()
+  private activeLogin(item: WorkItem, login = this.logins.get(item.id)) {
+    const identity = item.assignment?.lane === 'personal' ? item.assignment.by : item.owner
+    return (
+      !item.requiresLogin ||
+      !!(
+        login &&
+        this.store.db
+          .prepare('SELECT 1 FROM sessions WHERE digest=? AND user=? AND expires>?')
+          .get(login, identity, Date.now())
+      )
+    )
+  }
   private checkPeer(item: WorkItem) {
     if (!item.caller) return
     const valid = this.peers.get(item.id)
@@ -123,10 +193,11 @@ export class Jobs {
   private clock?: ReturnType<typeof setInterval>
   private closing = false
   private seenRevision = -1
+  private reviewTick = 0
   private inFlight = new Set<Promise<void>>()
-  private dispatcher?: Dispatcher
+  private dispatcher?: JobDispatcher
   private drained?: Promise<void>
-  constructor(runtime: Runtime, dispatcher?: Dispatcher) {
+  constructor(runtime: Runtime, dispatcher?: JobDispatcher) {
     this.dispatcher = dispatcher
     this.runtime = runtime
     this.store = runtime.store
@@ -135,9 +206,9 @@ export class Jobs {
         this.record(this.enqueue(user, x, undefined, login, undefined, assignment).id),
       cancel: (j) => {
         this.stopChildren(j)
-        this.active.get(j.id)?.abort()
+        this.active.get(j.id)?.abort(new CancelRemote())
         j.status = 'cancelled'
-        j.error = j.operation ? '已停止，请核对外部操作状态' : '已停止'
+        j.error = cancellationNotice(j)
         this.save(j, j.error)
       },
     })
@@ -150,9 +221,27 @@ export class Jobs {
       for (const row of this.store.db.prepare("SELECT body FROM jobs WHERE status='running'").all()) {
         const item = parse<WorkItem>(row)
         item.status = 'paused'
-        item.error = item.operation
-          ? '服务重启，操作可能已生效。请核对后发起新任务。'
-          : '服务重启，请确认后从原输入重新运行。'
+        for (const s of item.progress?.steps || []) {
+          if (s.kind === 'agent' && s.status === 'running' && s.remoteId) {
+            s.status = 'input'
+            s.detail = '已保留远端任务编号，继续时只查询原任务。'
+            s.updated = Date.now()
+            continue
+          }
+          if (s.kind !== 'operation' || s.status !== 'running') continue
+          const ledger = this.store.db
+            .prepare(
+              "SELECT json_extract(body,'$.state') AS state FROM operations WHERE team=? AND id=? AND job=?",
+            )
+            .get(item.team, s.id, item.id)
+          const state = ledger?.state as OperationState | undefined
+          setOperationOutcome(s, !state || state === 'sending' ? 'unknown' : state)
+          s.updated = Date.now()
+        }
+        item.error =
+          '服务重启，任务已暂停。' +
+          (nextStep({ status: item.status, actions: item.progress?.steps }) ||
+            (item.operation ? '请核对业务回执和已完成步骤。' : '请确认后从已保存的进度继续。'))
         this.save(item, item.error)
       }
     })
@@ -184,6 +273,7 @@ export class Jobs {
     this.clock = undefined
     for (const ctl of this.active.values()) ctl.abort()
     await Promise.allSettled(this.inFlight)
+    await drainRecovery(this.store)
     await this.dispatcher?.close()
   }
   private record(id: string) {
@@ -217,18 +307,22 @@ export class Jobs {
   }
   private savedScope(j: WorkItem) {
     this.checkPeer(j)
-    if (j.assignment) this.staff.context(j)
+    const staff = j.assignment && this.staff.context(j)
     const s = this.session(j.session)
-    const r = this.runtime.resolve(j.owner, request(j))
+    const r = this.runtime.resolve(j.owner, request(j), { environments: j.environments, staff })
     environment(r.team, r.config.environment, j.environments)
-    allow(jobSourcesVisible(r.team, j), '引用的资料已撤权，请重新发起')
+    allow(jobSourcesCurrent(r.team, j), '引用的资料已撤权，请重新发起')
     allow(s.value.access === stamp(r.me) && s.scope === r.scope, '权限、版本或资料已变更，请新建对话')
     return r
   }
   read(user: string, teamId: string, id: string) {
-    const j = this.record(id)
-    allow(j.team === teamId && j.owner === user)
     const { team, me } = this.store.space(user, teamId)
+    const row = this.store.db
+      .prepare('SELECT body FROM jobs WHERE team=? AND user=? AND id=?')
+      .get(team.id, user, text(id))
+    allow(row, '该任务已删除或不在你的授权范围')
+    const j = parse<WorkItem>(row)
+    allow(j.team === team.id && j.owner === user)
     allow(this.canRead(team, me, this.session(j.session).value), '对话已不可访问')
     allow(jobSourcesVisible(team, j), '引用的资料已撤权')
     return j
@@ -248,14 +342,14 @@ export class Jobs {
   inspect(user: string, x: Action) {
     const { team, me } = this.store.space(user, x.team)
     const j = this.record(x.id)
-    allow(j.team === team.id && permitted(me, team.id, 'job', 'approve', true, j.team))
+    allow(j.team === team.id)
     check(
       j.status === 'approval' && j.operation && !j.progress?.steps.some((s) => s.status === 'review'),
       '该操作已处理，请刷新',
       409,
     )
     this.savedScope(j)
-    allow(jobSourcesVisible(team, j, user) && canReview(team, user, j.origins || []), '无权审核本次操作')
+    allow(mayProcess(team, me, j), '无权审核本次操作')
     return manualReview(team, j)
   }
   task(user: string, x: Action) {
@@ -325,6 +419,7 @@ export class Jobs {
               detail: step.detail,
               updated: Date.now(),
             })
+            if (current.status === 'cancelled') current.error = cancellationNotice(current)
             this.save(current, step.detail)
             if (this.store.control) await this.store.control.flush()
           }
@@ -338,16 +433,101 @@ export class Jobs {
       this.inFlight.add(task)
     }
   }
-  artifact(user: string, x: Action) {
-    const { team, me } = this.store.space(user, x.team)
-    const j = this.record(x.id)
-    allow(j.team === team.id && j.status === 'done')
-    const files = j.assignment
-      ? this.staff
-          .detail(team, me, { op: 'detail', staff: j.owner, id: j.assignment.caseId })
-          .outputs.find((o) => o.id === j.id)?.artifacts
-      : publicProgress(this.read(user, team.id, j.id).progress, true).artifacts
-    return required(files?.[number(x.index, 45, 0)], '文稿已不可用，请刷新')
+  // A browser snapshot never authorizes a new download. Recheck the original
+  // objects and issue only the requested projection, without unrelated fields.
+  originalAttachment(user: string, x: Action) {
+    const job = this.viewJob(user, x)
+    const { team } = this.store.space(user, job.team)
+    const denied = exportCheck(this.store, team, user)(job, 'attachment')
+    allow(!denied, denied)
+    return required(job.files[number(x.index, 3, 0)])
+  }
+  exportContent(user: string, x: Action, audit = true) {
+    const { team, me } = this.store.space(user, text(x.team))
+    const kind = x.kind
+    check(
+      kind === 'session' || kind === 'answer' || kind === 'attachment' || kind === 'artifact',
+      '请选择导出类型',
+    )
+    const action =
+      kind === 'session'
+        ? '导出对话'
+        : kind === 'attachment'
+          ? '导出附件'
+          : kind === 'artifact'
+            ? '导出文稿'
+            : x.copy === true
+              ? '复制回答'
+              : '导出回答'
+    const denied = exportCheck(this.store, team, user)
+    let released = false,
+      count = 1,
+      job: WorkItem | undefined
+    try {
+      if (kind === 'session') {
+        const c = this.session(text(x.session)).value
+        allow(this.canRead(team, me, c), '对话已不可访问')
+        const rows = this.items(c.id)
+        check(rows.length, '当前对话暂无可导出的内容')
+        const items = rows.map((j) => {
+          allow(
+            j.owner === user && j.team === team.id && !j.assignment && jobSourcesVisible(team, j, user),
+            '对话含已撤权资料，请仅下载仍获准的单条回答',
+          )
+          const why = denied(j, 'answer')
+          allow(!why, why)
+          return {
+            name: j.name,
+            v: j.v,
+            text: j.text,
+            created: j.created,
+            answer: j.answer,
+            error: j.error,
+            status: j.status,
+            sources: j.sources,
+            files: j.files.map((f) => ({ name: f.name })),
+          }
+        })
+        count = items.length
+        released = true
+        return { title: c.title, items }
+      }
+      const j = kind === 'artifact' ? this.viewJob(user, x) : this.read(user, team.id, x.id)
+      job = j
+      check(kind === 'attachment' || j.status === 'done', '完成后才可导出')
+      const why = denied(j, kind)
+      allow(!why, why)
+      if (kind === 'answer') {
+        released = true
+        return { id: j.id, name: j.name, answer: j.answer }
+      }
+      const files = kind === 'attachment' ? j.files : publicProgress(j.progress, true).artifacts
+      const file = required(files?.[number(x.index, 45, 0)], '文件已不可用，请刷新')
+      released = true
+      return { name: file.name, text: file.text }
+    } finally {
+      if (audit)
+        emitEvent(this.store, team.id, {
+          kind: 'audit',
+          source: 'export',
+          code: 'EXPORT',
+          action,
+          actor: user,
+          status: released ? 'allowed' : 'denied',
+          delivery: released ? 'unknown' : 'blocked',
+          count: released ? count : 0,
+          fields: [kind === 'attachment' ? 'attachment' : kind === 'artifact' ? 'document' : 'answer'],
+          owner: job?.owner,
+          job: job?.id,
+          agent: job?.agent,
+          staff: job?.assignment && job.owner,
+          lane: job?.assignment?.lane,
+          caseId: job?.assignment?.caseId,
+        })
+    }
+  }
+  artifact(user: string, x: Action): ResourceFile {
+    return this.exportContent(user, { ...x, kind: 'artifact' }) as ResourceFile
   }
   agentTasks(user: string, teamId: string, agent: string) {
     const { team, me } = this.store.space(user, teamId)
@@ -411,9 +591,13 @@ export class Jobs {
       approvals: WorkSummary[] = []
     const tasks = this.store.db
       .prepare(
-        "SELECT json_remove(body,'$.files','$.text','$.evidence','$.collaborators','$.answer','$.operation','$.history') AS body FROM jobs WHERE team=? AND (user=? OR (status='approval' AND ?=1)) ORDER BY updated DESC,rowid DESC",
+        "SELECT json_remove(body,'$.files','$.text','$.evidence','$.collaborators','$.answer','$.history','$.dataVerification','$.policyVerification','$.verification','$.progress.artifacts') AS body FROM jobs WHERE team=? AND (user=? OR (status='approval' AND ?=1)) ORDER BY updated DESC,rowid DESC",
       )
-      .all(team.id, user, Number(canPublish(me.role)))
+      .all(
+        team.id,
+        user,
+        Number(canPublish(me.role) || team.business?.rules.some((r) => r.approvers.includes(me.id)) || false),
+      )
     for (const row of tasks) {
       const j = parse<WorkItem>(row)
       const readable = jobSourcesVisible(team, j)
@@ -429,22 +613,29 @@ export class Jobs {
         }
         jobs.push(summary)
       }
-      if (canPublish(me.role) && j.status === 'approval') {
-        if (!readable || !canReview(team, me.id, j.origins || [])) continue
+      if (readable && mayProcess(team, me, j)) {
         const steps = actions(j.progress, true)
         approvals.push({
           ...meta(j, j.name + (steps?.length ? ' · 操作审批' : ' · 运行申请')),
+          ...(j.assignment?.lane === 'personal' ? { reason: '个人委托，请仅核对本次审批所需信息' } : {}),
           actions: steps,
         })
       }
     }
     const session = x.session ? text(x.session) : ''
+    const denied = exportCheck(this.store, team, user)
     const items =
       session && visible.has(session)
         ? this.items(session).map((j) => {
             const { progress, environments: _, ...visible } = j
             if (jobSourcesVisible(team, j))
-              return { ...visible, ...publicProgress(progress, j.status === 'done') }
+              return {
+                ...visible,
+                ...publicProgress(progress, j.status === 'done', true),
+                answerDenied: denied(j, 'answer') || undefined,
+                attachmentDenied: j.files.length ? denied(j, 'attachment') || undefined : undefined,
+                artifactDenied: denied(j, 'artifact') || undefined,
+              }
             return {
               ...visible,
               withheld: true,
@@ -452,6 +643,9 @@ export class Jobs {
               files: [],
               operation: undefined,
               answer: '',
+              policyVerification: undefined,
+              dataVerification: undefined,
+              verification: undefined,
               origins: undefined,
               sources: [],
               evidence: [],
@@ -494,6 +688,7 @@ export class Jobs {
       this.peers.delete(item.id)
     }
     item.updated = Math.max(Date.now(), item.updated + 1)
+    if (item.status === 'approval') assignReviewer(this.store.space(item.owner, item.team).team, item)
     if (item.status === 'error') expireApprovals(item.progress, item.updated)
     if (item.needsApproval && event && item.status !== 'running') this.store.touch(item.team)
     if (event) item.history.push({ at: item.updated, text: event, runId })
@@ -552,6 +747,7 @@ export class Jobs {
       v = number(x.v, 1000000)
     const content = text(x.text, 5000)
     const now = Date.now()
+    const files = cleanFiles(x.files)
     if (peer) {
       allow(messageId)
       peer.valid()
@@ -565,12 +761,26 @@ export class Jobs {
         .get(user, team, messageKey, messageId ? 'a2a' : 'web', peer?.caller || '')
       if (existing) {
         const prev = parse<WorkItem>(existing)
-        allow(prev.agent === agent && prev.text === content)
+        allow(
+          prev.agent === agent &&
+            prev.text === content &&
+            prev.v === v &&
+            (x.files === undefined ||
+              fingerprint(prev.files.map(({ name, text }) => ({ name, text }))) === fingerprint(files)) &&
+            fingerprint([prev.operation, prev.replaces]) === fingerprint([x.operation, x.replaces]),
+          '请求编号已对应其他内容，请核对原申请',
+        )
         this.read(user, team, prev.id)
+        verifyOriginalsOnReplay(this.store, team, user, login, prev.id, x.files)
         return { id: prev.id, session: prev.session }
       }
     }
-    const files = cleanFiles(x.files)
+    if (messageKey)
+      checkNewRequest(
+        this.store,
+        team,
+        requestKey(user, messageKey, assignment ? 'staff' : messageId ? 'a2a' : 'web', peer?.caller),
+      )
     let operation: ChatRequest['operation']
     if (x.operation) {
       check(
@@ -587,21 +797,39 @@ export class Jobs {
         args: x.operation.args,
       }
     }
-    const r = this.runtime.resolve(user, {
-      team,
-      id: agent,
-      mode: 'live',
-      rev: v,
-      text: content,
-      operation,
-    })
+    const r = this.runtime.resolve(
+      user,
+      {
+        team,
+        id: agent,
+        mode: 'live',
+        rev: v,
+        text: content,
+        operation,
+      },
+      {
+        staff: assignment && {
+          caseId: assignment.caseId,
+          by: assignment.by,
+          delegated: assignment.lane === 'personal' ? assignment.by : undefined,
+        },
+      },
+    )
     allow(Boolean(r.me.digital) === Boolean(assignment), '数字员工只能从已授权的工作事项执行')
     const cap = r.deps.bindings
       .find((b) => b.service.id === operation?.service)
       ?.caps.find((c) => c.id === operation?.cap)
-    if (operation) validateOperation(required(cap), operation.args)
+    if (operation) {
+      validateOperation(required(cap), operation.args)
+      checkTool(r.team, agent, user, operation, assignment?.lane === 'personal' ? assignment.by : undefined)
+    }
+    const replaces = x.replaces ? text(x.replaces, 128) : undefined
+    if (replaces) {
+      check(operation && x.confirmCorrection === true, '请单独确认补救操作并重新申请审批')
+      replacement(this.store, r.team, r.me, replaces)
+    }
     const due = x.due ? number(x.due, now + 365 * 86400000, now - 60000) : now
-    const needsApproval = !!(r.needsApproval || x.approval)
+    const needsApproval = !!(replaces || r.needsApproval || x.approval)
     const reason = needsApproval ? text(x.reason || '请求运行 ' + r.config.name, 240) : undefined
     const status = needsApproval ? 'approval' : due > now ? 'scheduled' : 'queued'
     const session = x.session ? text(x.session) : uid()
@@ -655,6 +883,13 @@ export class Jobs {
       files,
       operation,
       operationName: cap?.name,
+      resourceStamp: resourceStamp(r.team, user, agent, r.config, assignment?.lane === 'post'),
+      replaces,
+      requiresLogin:
+        !!login &&
+        assignment?.lane !== 'post' &&
+        (!!this.store.identity(assignment?.by || user, team).subject ||
+          r.deps.bindings.some((b) => this.store.registry.get(team, b.service.source)?.target)),
       answer: '',
       origins: [],
       environments: environmentsOf(r.team),
@@ -669,6 +904,17 @@ export class Jobs {
       assignment,
       messageId: messageKey,
       caller: peer?.caller,
+    }
+    if (!assignment)
+      files.forEach((file, index) => {
+        if (
+          claim(this.store, x.files[index].upload, team, user, login, 'attachment', item.id, '', index, file)
+        )
+          file.original = true
+      })
+    if (needsApproval) {
+      assignReviewer(r.team, item)
+      check(item.assignedReviewer, item.error || '请先指定具备权限的另一位审批人', 409)
     }
     this.save(
       item,
@@ -696,8 +942,7 @@ export class Jobs {
         allow(s.value.team === team.id && s.value.owner === user)
         if (x.op === 'delete') {
           check(!this.items(x.session).some((j) => pendingJob(j.status)), '请先取消未完成的任务')
-          this.store.db.prepare('DELETE FROM jobs WHERE session=?').run(x.session)
-          this.store.db.prepare('DELETE FROM conversations WHERE id=?').run(x.session)
+          eraseConversation(this.store, team.id, user, x.session)
           return
         }
         allow(this.canRead(team, me, s.value))
@@ -710,8 +955,8 @@ export class Jobs {
       allow(item.team === team.id)
       const now = Date.now()
       if (['approve', 'reject'].includes(x.op)) {
-        allow(permitted(me, team.id, 'job', 'approve', true, item.team))
         check(item.status === 'approval', '该审批已处理', 409)
+        allow(mayProcess(team, me, item), '请由当前指定且具备相应权限的另一位审批人处理')
         const waiting = item.progress?.steps.find((s) => s.status === 'review')
         check(
           !['args', 'operation', 'files', 'text'].some((k) => Object.hasOwn(x, k)),
@@ -720,10 +965,7 @@ export class Jobs {
         )
         if (waiting) {
           allow(user !== item.owner && user !== item.assignment?.by, '该操作需要另一位发布人或管理员审批')
-          allow(
-            jobSourcesVisible(team, item, user) && canReview(team, user, item.origins || []),
-            '无权审核本次操作的依据',
-          )
+          allow(jobSourcesCurrent(team, item, user), '无权审核本次操作的依据')
           check(
             x.proof === waiting.proof && waiting.proof === proof(item.id, waiting),
             '审批内容已变更，请刷新后重试',
@@ -773,11 +1015,24 @@ export class Jobs {
         return
       }
       if (item.assignment) {
-        allow(['pause', 'resume', 'cancelChild', 'verifyCancel'].includes(x.op))
+        allow(['pause', 'resume', 'retry', 'cancelChild', 'verifyCancel'].includes(x.op))
         const { c } = this.staff.read(team, me, { op: 'read', staff: item.owner, id: item.assignment.caseId })
+        if (c.status === 'failed' && ['retry', 'resume'].includes(x.op)) {
+          allow(
+            c.job === item.id &&
+              !c.child &&
+              ['error', 'paused'].includes(item.status) &&
+              item.assignment.by === me.id,
+            '请由原交办人核对当前事项后续办',
+          )
+          // savedScope revalidates the original assignment below. The whole
+          // transaction rolls back if the job can no longer be resumed.
+          c.status = 'working'
+          this.staff.log(c, me.name, '从原任务续办，保留已完成步骤')
+        }
         allow(
           ((c.status === 'working' && c.job === item.id) || x.op === 'verifyCancel') &&
-            jobSourcesVisible(team, item, me.id),
+            jobSourcesCurrent(team, item, me.id),
           '此事项已不可办理',
         )
       } else {
@@ -790,6 +1045,11 @@ export class Jobs {
           item.progress?.steps.find((s) => s.kind === 'agent' && s.id === x.task && s.status === 'pending'),
         )
         check(!this.active.has(item.id) && target.remoteId, '正在回收或没有远端编号，请稍后核对')
+        if (item.requiresLogin) {
+          allow(!item.assignment || item.assignment.by === user, '请由原委托人重新授权')
+          allow(this.activeLogin(item, login), '请使用原任务身份重新登录后核对')
+          if (login) this.logins.set(item.id, login)
+        }
         this.stopChildren(item, target.id)
         this.save(item, '重新核对远端取消状态')
         return
@@ -843,10 +1103,9 @@ export class Jobs {
         check(pendingJob(item.status) || item.status === 'paused', '任务已结束')
         this.stopChildren(item)
         item.status = 'cancelled'
-        item.error =
-          item.operation && this.active.has(item.id) ? '已停止，外部操作可能已生效，请核实。' : '已取消'
-        this.active.get(item.id)?.abort()
-        this.save(item, '用户已取消')
+        item.error = cancellationNotice(item)
+        this.active.get(item.id)?.abort(new CancelRemote())
+        this.save(item, item.error)
         return
       }
       if (x.op === 'reschedule') {
@@ -868,7 +1127,15 @@ export class Jobs {
         '当前状态不可重试',
       )
       check(!this.active.has(item.id), '原请求尚未完全停止，请稍后再试')
-      check(!item.operation, '为防止重复操作，请核对原执行结果后重新发起并确认')
+      check(
+        !item.operation ||
+          canResumeOperation({ actions: actions(item.progress), pauseReason: item.pauseReason }),
+        '为防止重复操作，请核对原执行结果后重新发起并确认',
+      )
+      if (item.requiresLogin) {
+        allow(!item.assignment || item.assignment.by === user, '请由原委托人重新授权')
+        allow(this.activeLogin(item, login), '请使用原任务身份重新登录后继续')
+      }
       check(this.items(item.session).at(-1)?.id === item.id, '已有新消息，请在对话末尾再次提问')
       this.checkPendingLimit(item.owner)
       this.savedScope(item)
@@ -883,12 +1150,38 @@ export class Jobs {
         pending.status = 'ready'
         pending.updated = now
       }
-      const continuing = item.status === 'paused'
-      item.status = item.needsApproval && (!continuing || !item.approvedBy) ? 'approval' : 'queued'
+      const reviewAgain = item.progress?.steps.find(
+        (s) =>
+          s.automatic &&
+          s.proof &&
+          ((s.kind === 'operation' && s.status === 'error' && s.outcome === 'unavailable') ||
+            (item.pauseReason === 'login' && s.status === 'ready' && !s.remoteId)),
+      )
+      if (reviewAgain) {
+        reviewAgain.status = 'review'
+        reviewAgain.detail =
+          reviewAgain.outcome === 'unavailable'
+            ? '上次未送达，待重新审批后按原操作编号办理'
+            : '原登录授权已失效，请重新核对本次申请'
+        reviewAgain.approvedBy = undefined
+        reviewAgain.approvedAt = undefined
+        reviewAgain.updated = now
+      }
+      const continuing = item.status === 'paused' && !!item.pauseReason && item.pauseReason !== 'login'
+      item.status =
+        item.needsApproval && (!continuing || !item.approvedBy || reviewAgain) ? 'approval' : 'queued'
       if (login && (!item.assignment || item.assignment.lane === 'personal')) this.logins.set(item.id, login)
       item.attempt++
-      if (item.status === 'approval') item.approvedBy = undefined
+      if (item.status === 'approval') {
+        item.approvedBy = undefined
+        item.approvalSeal = undefined
+        item.assignedReviewer = undefined
+        item.deadline = undefined
+      }
       item.answer = ''
+      delete item.verification
+      delete item.policyVerification
+      delete item.dataVerification
       item.error = undefined
       item.ms = undefined
       item.tokens = undefined
@@ -927,6 +1220,7 @@ export class Jobs {
       try {
         const r = this.savedScope(j)
         if (j.status !== 'approval') this.authorized(j, r.team, r.needsApproval)
+        else if (assignReviewer(r.team, j)) this.save(j, j.error || '已重新分配审批人')
       } catch (e) {
         if (!(e instanceof AppError)) throw e
         j.status = 'error'
@@ -953,19 +1247,57 @@ export class Jobs {
             seal.by !== item.owner &&
             seal.by !== item.assignment?.by &&
             seal.proof === manualReview(team, item).proof &&
-            canReview(team, seal.by, item.origins || []) &&
+            team.members.some((m) => m.id === seal.by && eligibleForTool(team, m, item.operation)) &&
+            sourcesAvailable(team, item.origins || [], [seal.by]) &&
             Date.now() < seal.at + 86400000,
           '原操作审批已过期或失效，请重新提交',
         )
       }
       allow(
-        team.members.some((m) => m.id === item.approvedBy && canPublish(m.role)),
+        team.members.some((m) => {
+          const last = item.progress?.steps.findLast(
+            (s) => s.approvedBy === item.approvedBy && s.tool && s.service,
+          )
+          const op = last ? { service: last.service!, cap: last.tool! } : item.operation
+          return m.id === item.approvedBy && eligibleForTool(team, m, op)
+        }),
         '审批人权限已变更',
       )
     }
   }
   pump() {
     if (this.closing || (this.store.control && !this.store.control.info().online)) return
+    if (Date.now() >= this.reviewTick) {
+      this.reviewTick = Date.now() + 30000
+      this.store.reviewDeadlines()
+      try {
+        tickIncident(this.store)
+      } catch {
+        console.error('异常处置扫描暂停，请检查日志存储')
+      }
+      tickInbox(this.store)
+      const reminders = tickNotify(this.store)
+        .catch(() => {
+          console.error('企业提醒发送暂停，请核对通道')
+        })
+        .finally(() => this.inFlight.delete(reminders))
+      this.inFlight.add(reminders)
+      tickRetention(this.store)
+      const backup = recoveryTick(this.store)
+        .catch(() => {
+          console.error('自动备份未完成，请检查恢复中心')
+        })
+        .finally(() => this.inFlight.delete(backup))
+      this.inFlight.add(backup)
+      this.seenRevision = -1
+      const checks = tickQuality(this.store, this.runtime.generate)
+        .then(
+          () => {},
+          () => console.error('定期复核未完成，请检查评审配置'),
+        )
+        .finally(() => this.inFlight.delete(checks))
+      this.inFlight.add(checks)
+    }
     const changed = this.store.revision !== this.seenRevision
     const staffChanged = this.staff.tick()
     this.invalidate()
@@ -1010,6 +1342,13 @@ export class Jobs {
   private async execute(item: WorkItem, ctl: AbortController) {
     try {
       const resolved = this.savedScope(item)
+      if (!this.activeLogin(item)) {
+        item.status = 'paused'
+        item.pauseReason = 'login'
+        item.error = '原登录授权已失效，请由原发起人重新登录并确认续办'
+        this.save(item, item.error)
+        return
+      }
       this.authorized(item, resolved.team, resolved.needsApproval)
       const history: Turn[] = []
       const staff = item.assignment ? this.staff.context(item) : undefined
@@ -1017,7 +1356,7 @@ export class Jobs {
       for (const prev of this.items(item.session)
         .filter((j) => j.status === 'done')
         .slice(-6)) {
-        if (!jobSourcesVisible(resolved.team, prev)) continue
+        if (!jobSourcesCurrent(resolved.team, prev)) continue
         item.origins = mergeOrigins(item.origins, prev.origins)
         history.push({ role: 'user', text: prev.text }, { role: 'assistant', text: prev.answer })
       }
@@ -1060,6 +1399,9 @@ export class Jobs {
           if (e.type === 'error') item.error = String(e.message)
           if (e.type === 'done') {
             item.answer = String(e.text)
+            item.dataVerification = e.dataVerification as WorkItem['dataVerification']
+            item.policyVerification = e.policyVerification as WorkItem['policyVerification']
+            item.verification = e.verification as WorkItem['verification']
             item.ms = Number(e.ms)
             item.tokens = Number(e.tokens)
             completed = true
@@ -1067,8 +1409,9 @@ export class Jobs {
         },
         () => {
           this.checkPeer(item)
+          allow(this.activeLogin(item), '原登录授权已失效，本次任务已停止')
           allow(
-            jobSourcesVisible(this.store.space(item.owner, item.team).team, item),
+            jobSourcesCurrent(this.store.space(item.owner, item.team).team, item),
             '任务关联资料的访问权限已发生变化',
           )
           if (item.assignment) this.staff.context(item)
@@ -1097,6 +1440,7 @@ export class Jobs {
                     }
                   }
                   saved.origins = mergeOrigins(saved.origins, origins)
+                  if (saved.status === 'cancelled') saved.error = cancellationNotice(saved)
                   this.save(saved)
                 }
                 return
@@ -1125,6 +1469,8 @@ export class Jobs {
           item.needsApproval = true
           item.requiredApproval = true
           item.approvedBy = undefined
+          item.assignedReviewer = undefined
+          item.deadline = undefined
           item.reason =
             waiting.kind === 'review'
               ? '请根据协作意见决定是否继续办理。'

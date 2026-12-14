@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   Plus,
   Search,
@@ -13,7 +13,8 @@ import {
   Copy,
   Eye,
 } from '@lucide/vue'
-import type { CatalogKind, Contribution } from '../../shared/web'
+import type { CatalogKind } from '../../shared/web'
+import type { SkillListing as Contribution } from '../../shared/skill-distribution'
 import { catalogLabels, reviewLabel } from '../../shared/web'
 import { last, liveOf } from '../../shared/types'
 import {
@@ -36,6 +37,11 @@ import { online } from '../web'
 import Avatar from '../components/Avatar.vue'
 import Modal from '../components/Modal.vue'
 import Empty from '../components/Empty.vue'
+import SkillDistribution from '../components/SkillDistribution.vue'
+import Btn from '../components/SkillDistributionButton.vue'
+import InboxTarget, { useInboxTarget } from '../components/InboxTarget.vue'
+const [, route, itemId] = current.value.split('/')
+const { target, missing, deny } = useInboxTarget(route === 'review' ? itemId : '')
 const icons = { skill: Boxes, agent: Bot, prompt: NotebookPen, knowledge: BookOpenText, mcp: Cable }
 const q = ref(''),
   category = ref(''),
@@ -43,15 +49,18 @@ const q = ref(''),
   ready = ref(false)
 const tabs = computed(() => [
   '已上架',
+  ...(publish.value ? ['企业 Skill 中心'] : []),
   ...(edit.value ? ['我的贡献'] : []),
   ...(publish.value ? ['待我审核', '团队记录'] : []),
 ])
 const tab = ref(
-  current.value === 'catalog/review' && publish.value
-    ? '待我审核'
-    : current.value === 'catalog/mine' && edit.value
-      ? '我的贡献'
-      : '已上架',
+  current.value === 'catalog/distribution' && publish.value
+    ? '企业 Skill 中心'
+    : route === 'review' && publish.value
+      ? '待我审核'
+      : current.value === 'catalog/mine' && edit.value
+        ? '我的贡献'
+        : '已上架',
 )
 const stat = { ...reviewLabel, removed: '已下架' }
 const audienceNames = { team: '仅本团队', selected: '指定团队', public: '全平台成员' }
@@ -71,13 +80,34 @@ const results = computed(() =>
     return c.status === 'approved'
   }),
 )
+const initial = ref('')
+const refreshKey = ref(0)
+let seq = 0
 async function load() {
-  await attempt(async () => {
-    items.value = await api<Contribution[]>('catalog', { team: team.value.id })
-  })
+  if (missing.value) return
+  const id = team.value.id,
+    n = ++seq
+  const rows = await attempt(() => api<Contribution[]>('catalog', { team: id }))
+  if (id !== team.value.id || seq !== n || missing.value) return
+  items.value = rows || []
   ready.value = true
+  if (!target.value) return
+  const item = items.value.find((c) => c.team === id && c.id === target.value && c.status === 'pending')
+  if (
+    !item ||
+    !publish.value ||
+    (team.value.requireReview && item.user === state.value.me.id) ||
+    team.value.absences?.some((a) => a.user === state.value.me.id && a.until > Date.now())
+  ) {
+    return deny()
+  }
+  if (modal.value === 'inspect' && picked.value?.revision === item.revision) picked.value = item
+  else inspect(item)
 }
-onMounted(load)
+function reload() {
+  refreshKey.value++
+  void load()
+}
 type Candidate = { id: string; name: string; v: number; body: string; desc?: string }
 const modal = ref(''),
   picked = ref<Contribution>(),
@@ -92,13 +122,37 @@ const kind = ref<CatalogKind>('skill'),
   visibility = ref('team'),
   targets = ref(''),
   description = ref(''),
+  summary = ref(''),
+  delivery = ref<'request' | 'direct'>('request'),
   confirmed = ref(false)
+const crossSkill = computed(() => kind.value === 'skill' && visibility.value !== 'team')
+const external = (c: Contribution) => c.kind === 'skill' && c.team !== team.value.id
+watch(
+  [() => team.value.id, () => state.value.me.id, () => state.value.role],
+  () => {
+    items.value = []
+    ready.value = false
+    modal.value = ''
+    picked.value = undefined
+    initial.value = ''
+    if (!tabs.value.includes(tab.value)) tab.value = '已上架'
+    void load()
+  },
+  { immediate: true },
+)
+watch(
+  () => state.value.stamp,
+  () => {
+    if (modal.value === 'inspect' && !target.value) closeDetail()
+    void load()
+  },
+)
 const libraries = computed(() => team.value.services.filter((s) => s.type === 'knowledge'))
 const choices = computed<Candidate[]>(() => {
   switch (kind.value) {
     case 'skill':
       return team.value.skills
-        .filter((s) => s.enabled && s.scope === 'team')
+        .filter((s) => s.enabled && s.scope === 'team' && !s.distribution)
         .map((s) => ({
           id: s.id,
           name: s.name,
@@ -176,10 +230,16 @@ const installWhy = computed(() => {
 function reset() {
   source.value = choices.value[0]?.id || ''
   description.value = ''
+  summary.value = ''
+  delivery.value = 'request'
   confirmed.value = false
 }
+function audienceChanged() {
+  confirmed.value = false
+  delivery.value = 'request'
+}
 function submitForm() {
-  visibility.value = 'team'
+  visibility.value = tab.value === '企业 Skill 中心' ? 'selected' : 'team'
   targets.value = ''
   note.value = ''
   kind.value = 'skill'
@@ -195,6 +255,8 @@ async function submit() {
       version: pickedSource.value?.v,
       description: description.value,
       audience: visibility.value,
+      delivery: crossSkill.value && visibility.value === 'selected' ? delivery.value : 'request',
+      summary: crossSkill.value ? summary.value : '',
       targets: targets.value.split(/[,，\s]+/).filter(Boolean),
       note: note.value,
     },
@@ -209,6 +271,11 @@ async function submit() {
   }
 }
 function inspect(c: Contribution) {
+  if (external(c) && publish.value) {
+    choose('企业 Skill 中心')
+    initial.value = c.id
+    return
+  }
   picked.value = c
   reason.value = ''
   copyScope.value = 'personal'
@@ -222,19 +289,45 @@ function inspect(c: Contribution) {
   name.value = c.name
   modal.value = 'inspect'
 }
+function closeDetail() {
+  modal.value = target.value = ''
+  picked.value = undefined
+  reason.value = ''
+}
+watch(missing, () => {
+  closeDetail()
+  items.value = []
+})
 async function decide(status: string) {
+  const c = picked.value
+  if (!c || missing.value || busy.value) return
+  const share = c.kind === 'skill' && c.audience !== 'team'
   if (
     status === 'approved' &&
-    !confirm('确认将此资源的快照共享给「' + audienceNames[picked.value!.audience] + '」？')
+    !confirm(
+      share
+        ? c.delivery === 'direct'
+          ? '确认向每个指定团队批准一份独立副本？接收方可保留正文，后续须单独跟进处置。'
+          : '确认上架 Skill 摘要并逐团队审核分发？不再属于可见范围的团队将失去旧引用。'
+        : '确认将此资源的快照共享给「' + audienceNames[c.audience] + '」？',
+    )
   )
     return
-  if (status === 'removed' && !confirm('确认下架？其他团队之前已安装的副本不会被删除。')) return
+  if (
+    status === 'removed' &&
+    !confirm(
+      share
+        ? '确认撤回全部团队的引用和未接收批准？独立副本不会被删除，需跟进处置。'
+        : '确认下架？其他团队之前已安装的副本不会被删除。',
+    )
+  )
+    return
   if (
     await act({ op: 'catalog.decide', id: picked.value?.id, status, reason: reason.value }, '已更新共享状态')
   ) {
-    modal.value = ''
+    closeDetail()
     await load()
-  }
+  } else if (target.value) await load()
 }
 async function install() {
   const c = picked.value!
@@ -256,6 +349,7 @@ async function install() {
   else go({ prompt: 'prompts', skill: 'skills', knowledge: 'knowledge' }[c.kind])
 }
 function choose(value: string) {
+  initial.value = ''
   tab.value = value
   category.value = ''
   q.value = ''
@@ -267,16 +361,18 @@ function choose(value: string) {
       <h1>资源广场</h1>
       <p>发现经过审核的模板与业务资料，添加到自己的团队。</p>
     </div>
-    <div class="row">
-      <Btn class="ico" tip="刷新广场" @click="load"><RefreshCw /></Btn
+    <div v-if="!missing && !target" class="row">
+      <Btn class="ico" tip="刷新广场" @click="reload"><RefreshCw /></Btn
       ><button class="primary" v-if="edit" @click="submitForm"><Plus />贡献资源</button>
     </div>
   </header>
-  <div class="tool-row flexible">
+  <InboxTarget v-if="missing" list="catalog" label="查看资源广场" />
+  <p v-else-if="target && !ready" class="hint" role="status">正在核对共享申请…</p>
+  <div v-else class="tool-row flexible">
     <div class="tabs slim">
       <button v-for="t of tabs" :class="{ active: tab === t }" @click="choose(t)">{{ t }}</button>
     </div>
-    <div class="row wrap">
+    <div v-if="tab !== '企业 Skill 中心'" class="row wrap">
       <select class="auto" aria-label="资源类型" v-model="category">
         <option value="">所有类型</option>
         <option v-for="(label, k) in catalogLabels" :value="k">{{ label }}</option>
@@ -284,7 +380,17 @@ function choose(value: string) {
       <label class="search"><Search /><input placeholder="搜索名称或来源团队" v-model="q" /></label>
     </div>
   </div>
-  <div class="web-grid" v-if="results.length">
+  <SkillDistribution
+    v-if="!missing && tab === '企业 Skill 中心' && publish"
+    :key="team.id + state.me.id"
+    :listings="items.filter(external)"
+    :initial="initial"
+    :refresh-key="refreshKey"
+    @consumed="initial = ''"
+    @reload="load"
+    @submit="submitForm"
+  />
+  <div class="web-grid" v-else-if="!missing && results.length">
     <div class="web-card stack" v-for="c of results" :key="c.id">
       <div class="row">
         <Avatar v-if="c.kind === 'agent'" :icon="c.icon" :size="43" /><span
@@ -295,20 +401,29 @@ function choose(value: string) {
         /></span>
         <div class="grow">
           <h3 class="ellipsis" :title="c.name">{{ c.name }}</h3>
-          <small>{{ catalogLabels[c.kind] }} · 共享版 {{ c.revision }}</small>
+          <small
+            >{{ catalogLabels[c.kind] }} · 共享版 {{ c.revision
+            }}{{ c.kind === 'skill' ? ' · 源 v' + c.version : '' }}</small
+          >
         </div>
         <span v-if="tab !== '已上架'" class="pill" :class="c.status">{{ stat[c.status] }}</span>
       </div>
       <p class="clamp-three">{{ c.description }}</p>
       <div class="row bottom">
         <small class="grow ellipsis">{{ c.teamName }}</small><button class="text-btn" @click="inspect(c)">
-          {{ c.status === 'pending' && publish ? '查看申请' : '查看详情' }}<ArrowRight />
+          {{
+            external(c) && publish
+              ? '申请与接收'
+              : c.status === 'pending' && publish
+                ? '查看申请'
+                : '查看详情'
+          }}<ArrowRight />
         </button>
       </div>
     </div>
   </div>
   <Empty
-    v-else-if="ready"
+    v-else-if="!missing && ready"
     :title="tab === '待我审核' ? '暂无待审核的资源' : '还没有符合条件的资源'"
     :detail="
       tab === '已上架'
@@ -353,10 +468,12 @@ function choose(value: string) {
         <p class="hint" v-if="kind === 'agent'">
           会共享在线角色提示词与示例问题。模型、MCP 授权、Skills 和协作关系均由接收方另行配置。
         </p>
-        <p class="hint" v-if="kind === 'skill'">将分享当前版本的全部说明和文字附录。其他版本保持原状。</p>
+        <p class="hint" v-if="kind === 'skill' && !crossSkill">
+          团队内共享当前版本的说明和文字附录。其他版本保持原状。
+        </p>
         <label class="field"
           ><span>可见范围</span
-          ><select v-model="visibility" @change="confirmed = false">
+          ><select v-model="visibility" @change="audienceChanged">
             <option v-for="(n, k) in audienceNames" :value="k">{{ n }}</option>
           </select></label
         >
@@ -364,19 +481,42 @@ function choose(value: string) {
           ><span>接收团队 ID</span
           ><textarea
             v-model="targets"
+            @input="confirmed = false"
             rows="2"
-            placeholder="从对方的「团队与权限」获取，多个 ID 用逗号分隔"
+            placeholder="请对方在企业 Skill 中心复制团队 ID，多个 ID 用逗号分隔"
           />
         </label>
+        <template v-if="crossSkill">
+          <label v-if="visibility === 'selected'" class="field"
+            ><span>分发方式</span>
+            <select v-model="delivery" @change="confirmed = false">
+              <option value="request">逐团队申请和审批</option>
+              <option value="direct">定向批准独立副本，每个团队一份</option>
+            </select>
+          </label>
+          <label class="field"
+            ><span>公开摘要（选填）</span>
+            <input
+              v-model="summary"
+              maxlength="180"
+              placeholder="仅写通用用途，不含业务数据或人员信息"
+              @input="confirmed = false"
+            />
+          </label>
+          <p class="info">
+            目录只展示名称、来源、版本与公开摘要。跨团队仅分发说明和正文，全部附件、业务连接及数据权限均不随包分发。
+          </p>
+        </template>
         <label class="field"
           ><span>给审核人的说明</span
           ><input maxlength="240" v-model="note" placeholder="可说明来源、用途与更新内容"
         /></label>
         <label class="web-check"
-          ><input
-            type="checkbox"
-            v-model="confirmed"
-          />已核对内容及授权。可见范围内的成员能阅读正文并保留副本。新共享版本通过后会替换旧版。</label
+          ><input type="checkbox" v-model="confirmed" />{{
+            crossSkill
+              ? '已检查正文，不含私密规则、凭据或个人信息。已核对接收范围和分发方式，收窄范围会撤回旧引用。'
+              : '已核对内容及授权。可见范围内的成员能阅读正文并保留副本。新共享版本通过后会替换旧版。'
+          }}</label
         >
       </template>
     </div>
@@ -385,7 +525,12 @@ function choose(value: string) {
       ><Btn class="primary" :why="submitWhy" @click="submit">提交审核</Btn></template
     >
   </Modal>
-  <Modal v-if="modal === 'inspect' && picked" :title="picked.name" :width="590" :exit="() => (modal = '')">
+  <Modal
+    v-if="!missing && modal === 'inspect' && picked"
+    :title="picked.name"
+    :width="590"
+    :exit="closeDetail"
+  >
     <div class="stack">
       <div class="row wrap">
         <span class="pill" :class="picked.status">{{ stat[picked.status] }}</span><small
@@ -394,7 +539,16 @@ function choose(value: string) {
         >
       </div>
       <div class="summary-table">
-        <div><span>来源</span>{{ picked.teamName }} · {{ picked.by }} · {{ dateTime(picked.at) }}</div>
+        <div>
+          <span>来源</span>{{ picked.teamName }}{{ picked.by ? ' · ' + picked.by : '' }} ·
+          {{ dateTime(picked.at) }}
+        </div>
+        <div v-if="picked.kind === 'skill'"><span>来源版本</span>v{{ picked.version }}</div>
+        <div v-if="picked.delivery">
+          <span>分发方式</span
+          >{{ picked.delivery === 'direct' ? '定向批准每个指定团队一份独立副本' : '逐团队申请和审批' }}
+        </div>
+        <div v-if="picked.summary"><span>公开摘要</span>{{ picked.summary }}</div>
         <div v-if="picked.targets.length"><span>接收方</span>{{ picked.targets.join('、') }}</div>
         <div><span>用途</span>{{ picked.description }}</div>
         <div v-if="picked.note"><span>说明</span>{{ picked.note }}</div>
@@ -402,52 +556,58 @@ function choose(value: string) {
           <span>处理人</span>{{ picked.reviewer }} · {{ picked.reason || stat[picked.status] }}
         </div>
       </div>
-      <div class="row">
-        <strong class="grow">共享内容</strong
-        ><button
-          v-if="picked.status === 'approved' && picked.kind !== 'mcp'"
-          class="text-btn"
-          @click="intoClipboard(picked.body)"
-        >
-          <Copy />复制
-        </button>
-      </div>
-      <pre class="preview-text">{{ picked.body }}</pre>
-      <details v-for="f in picked.files">
-        <summary>{{ f.name }}</summary>
-        <pre class="preview-text">{{ f.text }}</pre>
-      </details>
-      <template v-if="picked.status === 'approved' && edit">
-        <div class="role-note">
-          <Eye :size="14" />
-          {{
-            picked.kind === 'mcp'
-              ? '需要管理员为本团队单独登记相同来源，安装后还需逐项授权。'
-              : '安装到「' + team.name + '」后为独立副本，不会随来源变动。'
-          }}
+      <p v-if="external(picked)" class="info">请联系本团队发布人或管理员，在企业 Skill 中心申请使用。</p>
+      <template v-else>
+        <p v-if="picked.kind === 'skill' && picked.audience !== 'team'" class="hint">
+          审核说明和正文。跨团队接收时不附带文件、业务连接或数据权限。
+        </p>
+        <div class="row">
+          <strong class="grow">共享内容</strong
+          ><button
+            v-if="picked.status === 'approved' && picked.kind !== 'mcp'"
+            class="text-btn"
+            @click="intoClipboard(picked.body)"
+          >
+            <Copy />复制
+          </button>
         </div>
-        <label v-if="picked.kind !== 'mcp'" class="field"
-          ><span>保存名称</span
-          ><input
-            v-model="name"
-            :maxlength="picked.kind === 'agent' ? 36 : picked.kind === 'knowledge' ? 120 : 40"
-        /></label>
-        <label class="field" v-if="picked.kind === 'skill'"
-          ><span>英文标识</span><input v-model="slug" maxlength="64"
-        /></label>
-        <label class="field" v-if="['skill', 'prompt'].includes(picked.kind)"
-          ><span>副本范围</span
-          ><select v-model="copyScope">
-            <option value="personal">仅自己</option>
-            <option value="team">团队共享</option>
-          </select></label
-        >
-        <label class="field" v-if="picked.kind === 'knowledge'"
-          ><span>目标知识库</span
-          ><select v-model="lib">
-            <option v-for="s of libraries" :value="s.id">{{ s.name }}</option>
-          </select></label
-        >
+        <pre class="preview-text">{{ picked.body }}</pre>
+        <details v-for="f in picked.files">
+          <summary>{{ f.name }}</summary>
+          <pre class="preview-text">{{ f.text }}</pre>
+        </details>
+        <template v-if="picked.status === 'approved' && edit">
+          <div class="role-note">
+            <Eye :size="14" />
+            {{
+              picked.kind === 'mcp'
+                ? '需要管理员为本团队单独登记相同来源，安装后还需逐项授权。'
+                : '安装到「' + team.name + '」后为独立副本，不会随来源变动。'
+            }}
+          </div>
+          <label v-if="picked.kind !== 'mcp'" class="field"
+            ><span>保存名称</span
+            ><input
+              v-model="name"
+              :maxlength="picked.kind === 'agent' ? 36 : picked.kind === 'knowledge' ? 120 : 40"
+          /></label>
+          <label class="field" v-if="picked.kind === 'skill'"
+            ><span>英文标识</span><input v-model="slug" maxlength="64"
+          /></label>
+          <label class="field" v-if="['skill', 'prompt'].includes(picked.kind)"
+            ><span>副本范围</span
+            ><select v-model="copyScope">
+              <option value="personal">仅自己</option>
+              <option value="team">团队共享</option>
+            </select></label
+          >
+          <label class="field" v-if="picked.kind === 'knowledge'"
+            ><span>目标知识库</span
+            ><select v-model="lib">
+              <option v-for="s of libraries" :value="s.id">{{ s.name }}</option>
+            </select></label
+          >
+        </template>
       </template>
       <label v-if="publish && picked.status === 'pending'" class="field"
         ><span>审核意见</span
@@ -460,7 +620,7 @@ function choose(value: string) {
       </label>
     </div>
     <template #footer>
-      <button class="secondary" @click="modal = ''">关闭</button>
+      <button class="secondary" @click="closeDetail">关闭</button>
       <template v-if="picked.status === 'pending'">
         <Btn v-if="picked.user === state.me.id" class="text-btn" :why="busy" @click="decide('withdrawn')"
           >撤回</Btn
@@ -482,7 +642,7 @@ function choose(value: string) {
           @click="decide('removed')"
           >下架</Btn
         >
-        <Btn v-if="edit" class="primary" :why="installWhy" @click="install">{{
+        <Btn v-if="edit && !external(picked)" class="primary" :why="installWhy" @click="install">{{
           picked.kind === 'agent' ? '创建草稿' : '添加到当前团队'
         }}</Btn>
       </template>

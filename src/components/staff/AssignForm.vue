@@ -10,7 +10,7 @@ import {
   type Lane,
 } from '../../../shared/staff'
 import type { ResourceFile } from '../../../shared/web'
-import { team, attempt, toast, api, admin, intoClipboard } from '../../studio'
+import { team, state, attempt, toast, api, admin, intoClipboard } from '../../studio'
 import { dateInput, extractFile, acceptFiles } from '../../web'
 import { pending, save, canAssign } from './api'
 import Modal from '../Modal.vue'
@@ -310,6 +310,9 @@ async function submit() {
           </button>
           <span v-if="!tools.length" class="hint">仅使用已获准的参考资料</span>
         </div>
+        <p v-if="state.originals && files.length" class="hint">
+          交办时加密保存原件，含隐藏内容。员工只接收提取文字。
+        </p>
         <div v-for="(f, i) in files" :key="i" class="row">
           <span class="ellipsis">{{ f.name }}</span><small>{{ f.text.length }} 字</small
           ><Btn class="ico" tip="移除附件" @click="files.splice(i, 1)"><X /></Btn>

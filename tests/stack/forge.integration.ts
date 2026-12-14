@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { allowDestination } from '../fixtures/allow-destination.ts'
 import { test } from 'node:test'
 import { Lab } from './engine.ts'
 import { launch } from './web.ts'
@@ -16,6 +17,7 @@ test(
     const member = web.api(web.team, web.db.onboard())
     await member.act({ op: 'team.join', code: await act({ op: 'invite', role: 'member' }) })
     const src = await act({ op: 'connector.save', kind: 'mcp', name: '商品网关', url, key: access })
+    await allowDestination((x) => send('egress', x), src, 'public')
     const cap = await grant(src)
     assert.equal(cap.caps.length, 1)
     const config = {

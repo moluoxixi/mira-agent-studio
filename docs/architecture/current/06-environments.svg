@@ -1,29 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
-<title id="t">运行环境与高级配置</title><desc id="d">编辑者在草稿中按名称选环境。团队管理员维护执行程序和轮次，能否指定沙箱还取决于部署管理权。 自主和流程默认 5 轮，可设 2 至 9 轮。MCP 操作、外部连接默认关闭。启用前实测启动、隔离、通信和回收。</desc>
+<svg style="max-width:100%;height:auto" xmlns="http://www.w3.org/2000/svg" width="1280" height="812" viewBox="0 0 1280 812" xml:lang="zh-CN" role="img" aria-labelledby="t d">
+<title id="t">运行环境与高级配置</title><desc id="d">编辑者在草稿中按名称选环境。团队管理员维护执行程序和轮次，能否指定沙箱还取决于部署管理权。 修改执行引擎、镜像、轮次或工具与外连权限后，关联试跑和待审依据需更新。只改显示名称或描述不会触发重测。</desc>
 <g stroke-linejoin="round" stroke-linecap="round">
-<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.2"/>
 <g id="header">
+<rect x="0" y="0" width="1280" height="812" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.1"/>
 <path d="M54 46 L60 33" fill="none" stroke="#5640BA" stroke-width="5"/>
 <path d="M62 46 L68 26" fill="none" stroke="#7456D4" stroke-width="5"/>
 <path d="M70 46 L76 35" fill="none" stroke="#4A9AA2" stroke-width="5"/>
-<text x="93" y="42.658" fill="#162744" font-family="Arial, sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
-<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
-<text x="174" y="43.94" fill="#314461" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">概览与配置</text>
-<text x="328" y="41.83" fill="#516782" font-family="Arial, sans-serif" font-size="14.8" font-weight="400" textLength="273.164" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    215e3db    /    2026.12.13</text>
-<text x="883.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">上一页</text>
-<a href="05-connections.svg" aria-label="05 模型与外部连接"><rect x="859" y="20" width="85" height="38" fill="transparent"/></a>
-<text x="969.5" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="31" lengthAdjust="spacingAndGlyphs">目录</text>
-<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="952" y="20" width="66" height="38" fill="transparent"/></a>
-<text x="1044" y="43.58" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15.5" font-weight="600" textLength="46.5" lengthAdjust="spacingAndGlyphs">下一页</text>
-<a href="07-agent-draft.svg" aria-label="07 创建 Agent 与试跑"><rect x="1030" y="20" width="80" height="38" fill="transparent"/></a>
-<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.3"/>
-<text x="1159.921" y="44.536" fill="#162744" font-family="Arial, sans-serif" font-size="23" font-weight="600" textLength="22.079" lengthAdjust="spacingAndGlyphs">06</text>
-<text x="1202.647" y="41.934" fill="#516782" font-family="Arial, sans-serif" font-size="15.2" font-weight="600" textLength="25.353" lengthAdjust="spacingAndGlyphs">/ 32</text>
-<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.15"/>
-<text x="52" y="124.96" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="324" lengthAdjust="spacingAndGlyphs">运行环境与高级配置</text>
-<text x="1053.7" y="119.976" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="174.3" lengthAdjust="spacingAndGlyphs">模型与连接 → 运行环境</text>
-<text x="52" y="165.092" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="886.5" lengthAdjust="spacingAndGlyphs">编辑者在草稿中按名称选环境。团队管理员维护执行程序和轮次，能否指定沙箱还取决于部署管理权。</text>
+<text x="93" y="44" fill="#162744" font-family="Arial,sans-serif" font-size="18" font-weight="600" textLength="45.993" lengthAdjust="spacingAndGlyphs">MIRA</text>
+<a href="01-overview.svg" aria-label="01 一件工作怎样在 Mira 中办完"><rect x="49" y="16" width="104" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M157 28 L157 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="174" y="44" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.5" font-weight="600" textLength="82.5" lengthAdjust="spacingAndGlyphs">概览与配置</text>
+<text x="326" y="44" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="400" textLength="294.27" lengthAdjust="spacingAndGlyphs">Web 0.4.0    /    本地验收版    /    2026.12.14</text>
+<text x="871" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">上一页</text>
+<a href="05-connections.svg" aria-label="05 模型与外部连接"><rect x="858" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="967" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="32" lengthAdjust="spacingAndGlyphs">目录</text>
+<a href="02-contents.svg" aria-label="02 功能流程目录"><rect x="946" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1044" y="44" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16" font-weight="600" textLength="48" lengthAdjust="spacingAndGlyphs">下一页</text>
+<a href="07-agent-draft.svg" aria-label="07 创建 Agent 与试跑"><rect x="1031" y="16" width="74" height="44" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<path d="M1130 28 L1130 48" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="1154" y="45" fill="#162744" font-family="Arial,sans-serif" font-size="23" font-weight="600" textLength="25.583" lengthAdjust="spacingAndGlyphs">06</text>
+<text x="1197.84" y="43" fill="#516782" font-family="Arial,sans-serif" font-size="15.5" font-weight="600" textLength="30.16" lengthAdjust="spacingAndGlyphs">/  44</text>
+<path d="M52 67 L1228 67" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="125" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="36" font-weight="600" textLength="324" lengthAdjust="spacingAndGlyphs">运行环境与高级配置</text>
+<text x="1053.7" y="120" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.6" font-weight="600" textLength="174.3" lengthAdjust="spacingAndGlyphs">模型与连接 → 运行环境</text>
+<text x="52" y="165" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="19.7" font-weight="400" textLength="886.5" lengthAdjust="spacingAndGlyphs">编辑者在草稿中按名称选环境。团队管理员维护执行程序和轮次，能否指定沙箱还取决于部署管理权。</text>
 </g><g id="diagram">
+
 <g aria-label="团队管理员">
 <rect x="52" y="334.5" width="236" height="153" rx="12" fill="#F1EEFF" stroke="#CFC6F2" stroke-width="1.25"/>
 <text x="70" y="393.172" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="20.4" font-weight="600" textLength="102" lengthAdjust="spacingAndGlyphs">团队管理员</text>
@@ -70,20 +72,14 @@
 <text x="974" y="583.308" fill="#384D68" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="16.8" font-weight="400" textLength="184.8" lengthAdjust="spacingAndGlyphs">改引擎时保留原来的选择</text>
 </g>
 </g><g id="annotations">
-<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.2"/>
-<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.2"/>
-<text x="89" y="705.516" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="600" textLength="882.122" lengthAdjust="spacingAndGlyphs">自主和流程默认 5 轮，可设 2 至 9 轮。MCP 操作、外部连接默认关闭。启用前实测启动、隔离、通信和回收。</text>
-<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1"/>
-<text x="52" y="784.256" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
-<text x="132" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="138.466" lengthAdjust="spacingAndGlyphs">environments.ts · L26</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/server/environments.ts#L26" aria-label="server/environments.ts#L26"><rect x="128" y="762" width="146.466" height="32" fill="transparent"/></a>
-<text x="293.466" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="247.317" lengthAdjust="spacingAndGlyphs">src/components/RunEnvironments.vue</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/src/components/RunEnvironments.vue" aria-label="src/components/RunEnvironments.vue"><rect x="289.466" y="762" width="255.317" height="32" fill="transparent"/></a>
-<text x="563.784" y="782.727" fill="#275AA1" font-family="Arial, sans-serif" font-size="14.4" font-weight="400" textLength="244.913" lengthAdjust="spacingAndGlyphs">tests/stack/environments.integration.ts</text>
-<a href="https://github.com/moluoxixi/mira-agent-studio/blob/215e3dbdbe88ccade6ac6a836272c1313b8dd0c6/tests/stack/environments.integration.ts" aria-label="tests/stack/environments.integration.ts"><rect x="559.784" y="762" width="252.913" height="32" fill="transparent"/></a>
-<text x="1059.684" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">17  问答、自主与流程模式</text>
-<a href="17-execution-modes.svg" aria-label="17 问答、自主与流程模式"><rect x="1053.684" y="761" width="180.316" height="34" fill="transparent"/></a>
-<text x="868.368" y="784.22" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.5" font-weight="600" textLength="168.316" lengthAdjust="spacingAndGlyphs">28  沙箱隔离、停止与回收</text>
-<a href="28-isolation.svg" aria-label="28 沙箱隔离、停止与回收"><rect x="862.368" y="761" width="180.316" height="34" fill="transparent"/></a>
-</g>
-</g></svg>
+<rect x="52" y="666" width="1176" height="66" rx="9" fill="#F2F6FA" stroke="none" stroke-width="1.1"/>
+<rect x="70" y="684" width="4" height="30" rx="2" fill="#5640BA" stroke="none" stroke-width="1.1"/>
+<text x="89" y="705" fill="#162744" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="18.1" font-weight="400" textLength="923.1" lengthAdjust="spacingAndGlyphs">修改执行引擎、镜像、轮次或工具与外连权限后，关联试跑和待审依据需更新。只改显示名称或描述不会触发重测。</text>
+<path d="M52 750 L1228 750" fill="none" stroke="#CBDAE7" stroke-width="1.5"/>
+<text x="52" y="784" fill="#516782" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="14.6" font-weight="600" textLength="58.4" lengthAdjust="spacingAndGlyphs">实现依据</text>
+<text x="132" y="784" fill="#384D68" font-family="Arial,sans-serif" font-size="15" font-weight="400" textLength="491.895" lengthAdjust="spacingAndGlyphs">environments.ts   /   RunEnvironments.vue   /   environments.integration.ts</text>
+<text x="789.45" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="155.55" lengthAdjust="spacingAndGlyphs">07   创建 Agent 与试跑</text>
+<a href="07-agent-draft.svg" aria-label="07 创建 Agent 与试跑"><rect x="675" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+<text x="1050.13" y="784" fill="#5640BA" font-family="'Heiti SC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="15" font-weight="600" textLength="177.87" lengthAdjust="spacingAndGlyphs">28   沙箱隔离、停止与回收</text>
+<a href="28-isolation.svg" aria-label="28 沙箱隔离、停止与回收"><rect x="958" y="760" width="274" height="40" rx="0" fill="transparent" stroke="none" stroke-width="1.1"/></a>
+</g></g></svg>

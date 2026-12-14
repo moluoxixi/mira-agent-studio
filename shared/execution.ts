@@ -69,6 +69,10 @@ export type ActionSummary = {
   at: number
   updated: number
   parent?: string
+  automatic?: boolean
+  service?: string
+  tool?: string
+  outcome?: import('./business.ts').OperationState
   runId?: string
   detail?: string
   remoteId?: string
@@ -81,14 +85,20 @@ export type ActionSummary = {
   basis?: string[]
 }
 export function retryBlock(steps?: ActionSummary[]) {
+  if (steps?.some((s) => s.outcome === 'invalid')) return '参数错误，请修正参数后重新申请'
+  if (steps?.some((s) => s.outcome === 'denied')) return '业务已拒绝，请核实拒绝原因后重新申请'
   if (steps?.some((s) => s.status === 'expired')) return '审批已失效，请核对权限后重提'
   if (steps?.some((s) => s.status === 'declined')) return '审批已驳回，请按意见修改后重新发起'
   if (steps?.some((s) => s.status === 'review')) return '请等待审批结果'
   if (steps?.some((s) => s.status === 'pending')) return '请先核对远端取消状态'
+  if (steps?.some((s) => s.kind === 'agent' && s.remoteId && s.status === 'cancelled' && !s.automatic))
+    return '必经协作已取消，核对远端记录后请重新发起'
   if (
     steps?.some(
       (s) =>
         s.status === 'uncertain' ||
+        s.outcome === 'unknown' ||
+        s.outcome === 'accepted' ||
         (s.status === 'running' && s.kind === 'operation') ||
         (s.kind === 'agent' && s.remoteId && s.status === 'error'),
     )
@@ -105,7 +115,6 @@ export type TaskStep = Omit<ActionSummary, 'arguments'> & {
   origins?: import('./knowledge.ts').Origin[]
   peerId?: string
   peerVersion?: number
-  automatic?: boolean
 }
 export type Progress = {
   steps: TaskStep[]

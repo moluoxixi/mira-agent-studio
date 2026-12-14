@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Store } from '../server/store.ts'
 import { Runtime } from '../server/runtime.ts'
-import { AppError } from '../server/core.ts'
+import { AppError, digest } from '../server/core.ts'
 import { localText, type Generate } from '../server/models.ts'
 import { discover } from '../server/mcp.ts'
 import { liveOf, last, emptyConfig, type ChatRequest, type Role, type Action } from '../shared/types.ts'
@@ -65,7 +65,7 @@ test('空白团队能以纯提示词发布、使用和下架，未授予外部�
   assert.equal(runs.length, 1)
   assert.ok(runs[0].system.includes('按时间排序'))
   assert.doesNotMatch(runs[0].system, /本次授权资料|技能「/)
-  act({ op: 'agent.offline', team, id, rev: 2 })
+  act({ op: 'agent.offline', team, id, rev: 1 })
   await assert.rejects(ask({ team, id, thread }), denied)
   assert.equal(runs.length, 1)
 })
@@ -78,13 +78,20 @@ test('草稿与线上配置隔离，过期写入被拒，回滚留存历史', as
   assert.ok(!runs[0].system.includes('改版提示词') && runs[1].system.includes('改版提示词'))
   act({ op: 'agent.publish', id: a.id, rev: 2, note: '二版', audience: 'team' })
   assert.ok(liveOf(state().team.agents[0])?.runId)
-  act({ op: 'agent.rollback', id: a.id, v: 1, rev: 3, note: '恢复', audience: 'private' })
+  act({ op: 'agent.rollback', id: a.id, v: 1, rev: 2, note: '恢复', audience: 'private' })
   const next = state().team.agents[0]
   assert.equal(next.live, 3)
   assert.equal(next.releases[1].config.prompt, '改版提示词')
-  assert.deepEqual(next.draft, a.draft)
+  assert.equal(next.draft.prompt, '改版提示词')
+  assert.equal(next.rev, 2)
+  assert.deepEqual(liveOf(next)?.config, a.draft)
   assert.equal(liveOf(next)?.audience, 'private')
   assert.equal(state().audits[0].action, '回滚版本')
+  act({ op: 'agent.restoreDraft', id: a.id, v: 1, rev: 2 })
+  const restored = state().team.agents[0]
+  assert.equal(restored.rev, 3)
+  assert.equal(restored.live, 3)
+  assert.deepEqual(restored.draft, a.draft)
 })
 test('团队、成员与角色边界，撤权作用于旧会话', async (t) => {
   const { act, a, ask, db, team, invite, state, runs } = fixture(t)
@@ -137,6 +144,81 @@ test('身份恢复、登录失败、会话注销与一次性邀请码', async (t
   act({ op: 'invites.cancel' })
   assert.throws(() => db.execute(db.onboard().user, { op: 'team.join', code: revoked }), denied)
 })
+test('Skill 正文、附件和旧版中的凭据不会写入新版本或进入模型', async (t) => {
+  const { act, a, db, team, user, ask, runs } = fixture(t)
+  const draft = {
+    op: 'skill.save',
+    name: '定价',
+    description: '报价',
+    slug: 'price',
+    scope: 'restricted',
+    agentIds: [a.id],
+    content: '检查价格',
+  }
+  const marker = 'eyJhbGciOiJub25lIn0.eyJ0ZXN0IjoxfQ.fake-signature'
+  assert.throws(() => act({ ...draft, content: marker }), /凭据/)
+  assert.throws(
+    () => act({ ...draft, files: [{ name: 'references/test.txt', text: 'Bearer mock-access-token' }] }),
+    /凭据/,
+  )
+  const space = db.space(user, team).team
+  const link = a.draft.skills[0]
+  space.skills.find((s) => s.id === link.id)!.versions[0].content = marker
+  db.write(space)
+  await assert.rejects(ask(), /凭据/)
+  assert.equal(runs.length, 0)
+  assert.ok(!db.state(user, team).team.skills.some((s) => s.slug === draft.slug))
+})
+test('撤回一个 Agent 的使用权后，另一个已发布 Agent 的固定版本和原会话不受影响', async (t) => {
+  const { act, a, b, ask, runs } = fixture(t)
+  const method = {
+    op: 'skill.save',
+    scope: 'restricted',
+    name: '核价',
+    slug: 'quote',
+    description: '报价',
+    content: '使用旧版报价方法',
+    agentIds: [a.id, b.id],
+  }
+  const id = act(method)
+  for (const agent of [a, b]) {
+    act({ op: 'agent.save', id: agent.id, rev: agent.rev, config: { ...a.draft, skills: [{ id, v: 1 }] } })
+    act({ op: 'agent.publish', id: agent.id, rev: agent.rev + 1, audience: 'team', note: '' })
+  }
+  const first = await ask({ rev: 2 })
+  const second = await ask({ id: b.id, rev: 2 })
+  act({ ...method, id, v: 1, content: '新版报价方法', agentIds: [b.id], confirmAccess: true })
+  await assert.rejects(ask({ rev: 2, thread: first.thread }), denied)
+  await assert.rejects(ask({ mode: 'draft', rev: 2 }), denied)
+  await ask({ id: b.id, rev: 2, thread: second.thread })
+  assert.equal(runs.length, 3)
+  assert.match(runs[2].system, /旧版报价方法/)
+  assert.doesNotMatch(runs[2].system, /新版报价方法/)
+})
+test('同账号的两个登录不能沿用对方的即时会话，原登录可以继续', async (t) => {
+  const { db, runtime, user, team, a, runs } = fixture(t)
+  const first = digest(db.issue(user).token)
+  const second = digest(db.issue(user).token)
+  async function send(login: string, thread?: string) {
+    let next: string | undefined
+    await runtime.run(
+      user,
+      { team, id: a.id, text: '会话测试', mode: 'live', rev: 1, thread },
+      new AbortController().signal,
+      (event) => {
+        if (event.type === 'done') next = String(event.thread)
+      },
+      undefined,
+      { login },
+    )
+    return next
+  }
+  const thread = await send(first)
+  assert.ok(thread)
+  await assert.rejects(send(second, thread), denied)
+  assert.equal(await send(first, thread), thread)
+  assert.equal(runs.length, 2)
+})
 test('文字 Skill 版本固定、禁用与回滚校验', async (t) => {
   const { act, a, base, ask, runs } = fixture(t)
   const s = base.skills[0]
@@ -151,7 +233,7 @@ test('文字 Skill 版本固定、禁用与回滚校验', async (t) => {
   act({ op: 'skill.toggle', id: s.id, v: 2 })
   await assert.rejects(ask({ rev: 2 }), /停用/)
   assert.throws(
-    () => act({ op: 'agent.rollback', id: a.id, v: 1, rev: 3, audience: 'team', note: '' }),
+    () => act({ op: 'agent.rollback', id: a.id, v: 1, rev: 2, audience: 'team', note: '' }),
     /停用/,
   )
 })
@@ -189,7 +271,7 @@ test('实际 SDK 发现只读资料，撤销后拒绝旧会话、试跑和回滚
   await assert.rejects(ask({ id: b.id, mode: 'draft' }), denied)
   act({ op: 'agent.offline', id: b.id, rev: 1 })
   assert.throws(
-    () => act({ op: 'agent.rollback', id: b.id, v: 1, rev: 2, note: '', audience: 'team' }),
+    () => act({ op: 'agent.rollback', id: b.id, v: 1, rev: 1, note: '', audience: 'team' }),
     denied,
   )
   assert.equal(runs.length, 1)
@@ -382,7 +464,10 @@ test('测试集在服务端按已保存的问题判定，试题与答案隔离�
   const save = { op: 'agent.checks', id: a.id, rev: 1, checkRev: 0, checks }
   assert.throws(() => act(save, viewer), denied)
   assert.throws(() => act({ ...save, checks: [{ ...checks[0], include: [], exclude: [] }] }), /检查词/)
-  assert.throws(() => act({ ...save, checks: [{ ...checks[0], include: ['不应出现'] }] }), /同一个词/)
+  assert.throws(
+    () => act({ ...save, checks: [{ ...checks[0], include: ['不应出现'] }] }),
+    /同一个词|检查词互相冲突/,
+  )
   act(save)
   assert.throws(() => act(save), /更新/)
   const req = { mode: 'draft' as const, checkRev: 1, checkId: 'one' }
@@ -398,10 +483,15 @@ test('测试集在服务端按已保存的问题判定，试题与答案隔离�
   act({ op: 'agent.publish', id: a.id, rev: 1, note: '保留验证结果', audience: 'team' })
   const score = { passed: 1, failed: 1, untested: 0 }
   assert.deepEqual(liveOf(state().team.agents[0])?.score, score)
-  act({ ...save, rev: 2, checkRev: 1, checks: [checks[0], { ...checks[1], question: '改动问题' }] })
-  await assert.rejects(ask({ ...req, rev: 2 }), /更新/)
-  assert.equal(state().runs.filter((r) => r.currentCheck).length, 1)
-  act({ op: 'agent.save', id: a.id, rev: 2, config: { ...a.draft, prompt: '改动角色' } })
+  const beforeEdit = state()
+    .runs.filter((r) => r.currentCheck && r.currentDraft)
+    .map((r) => r.id)
+  act({ ...save, rev: 1, checkRev: 1, checks: [checks[0], { ...checks[1], question: '改动问题' }] })
+  await assert.rejects(ask({ ...req, rev: 1 }), /更新/)
+  assert.equal(state().runs.filter((r) => r.currentCheck).length, 0, '新题集须重新验证，历史试跑仍保留')
+  assert.equal(beforeEdit.length, 2)
+  assert.ok(beforeEdit.every((id) => state().runs.some((r) => r.id === id)))
+  act({ op: 'agent.save', id: a.id, rev: 1, config: { ...a.draft, prompt: '改动角色' } })
   assert.equal(state().runs.filter((r) => r.currentDraft).length, 0)
   assert.deepEqual(liveOf(state().team.agents[0])?.score, score)
 })
