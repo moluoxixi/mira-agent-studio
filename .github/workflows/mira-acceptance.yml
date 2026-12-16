@@ -1,0 +1,113 @@
+name: Mira acceptance
+
+on:
+  push:
+    branches: [ci/mira-acceptance]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mira-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acceptance:
+    if: github.repository == 'moluoxixi/mira-agent-studio' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      DOCKER_HOST: unix:///var/run/docker.sock
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check actual container CPU, memory and PID limits
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e .env
+          df -h .
+          docker info --format 'Docker {{.ServerVersion}} · cgroup {{.CgroupVersion}} · {{.CgroupDriver}}'
+          base=$(awk '$1=="FROM" && $2~/^python:/ {print $2}' deploy/sandbox/Dockerfile)
+          [[ "$base" =~ @sha256:[0-9a-f]{64}$ ]]
+          docker run --rm -i --network=none --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges --user=65532:65532 \
+            --cpus=1 --memory=512m --memory-swap=512m --pids-limit=64 \
+            "$base" python -IB - <<'PY'
+          from pathlib import Path
+          def limit(name):
+              value = (Path('/sys/fs/cgroup') / name).read_text().strip()
+              print(name, value)
+              return value
+          cpu, period = limit('cpu.max').split()
+          memory = limit('memory.max')
+          pids = limit('pids.max')
+          if 'max' in [cpu, memory, pids] or not (
+              0 < int(cpu) <= int(period) and 0 < int(memory) <= 536870912 and 0 < int(pids) <= 64
+          ):
+              raise SystemExit("Docker did not enforce the Mira worker limits")
+          PY
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.18.0'
+          package-manager-cache: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.9.5'
+          enable-cache: false
+
+      - name: Install locked dependencies and probe DSH and Codex
+        run: |
+          npm ci --include=dev --include=optional --no-audit --no-fund
+          npm run sandbox:check
+
+      - name: Check concurrent workers on both backends before downloading models
+        run: |
+          node --test --test-reporter=tap --test-name-pattern='^(opensandbox|docker) 同时启动两个独立容器' \
+            tests/isolation.integration.ts | tee "$RUNNER_TEMP/workers.tap"
+          grep -qx '# pass 2' "$RUNNER_TEMP/workers.tap"
+          grep -qx '# fail 0' "$RUNNER_TEMP/workers.tap"
+
+      - name: Build, run business tests, local and isolated Qwen, and full stack
+        run: |
+          mkdir -p reports
+          npm run verify -- --save --report=reports/acceptance.json
+          npm run report:check -- reports/acceptance.json
+          node -e '
+            const r = require("./reports/acceptance.json")
+            if (r.scope !== "all" || r.platform !== "linux-x64" || r.node !== process.version) process.exit(1)
+            console.log("### Mira · " + process.env.GITHUB_SHA)
+            for (const s of r.stages) console.log("- " + s.name + " " + s.pass + "/" + s.tests)
+          ' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check for leaked containers and networks
+        if: always()
+        run: |
+          for label in mira-lease io.mira.acceptance io.mira.lab; do
+            ids=$(docker ps -aq --filter "label=$label")
+            test -z "$ids"
+          done
+          networks=$(docker network ls -q --filter label=io.mira.acceptance)
+          test -z "$networks"
+
+      - name: Upload verified report for this commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mira-acceptance-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            reports/acceptance.json
+            reports/acceptance.html
+          if-no-files-found: error
+          retention-days: 14
