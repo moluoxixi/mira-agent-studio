@@ -24,7 +24,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stage: ${{ fromJSON(inputs.suite == 'all' && '["all"]' || '["business","local","isolated","stack"]') }}
+        # The workflow can be dispatched manually once it is on the default branch.
+        # Before then, mark a candidate with [verify-all] for a combined report.
+        stage: ${{ fromJSON((inputs.suite == 'all' || contains(github.event.head_commit.message, '[verify-all]')) && '["all"]' || '["business","local","isolated","stack"]') }}
     name: Mira / ${{ matrix.stage }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
