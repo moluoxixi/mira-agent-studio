@@ -46,7 +46,26 @@ jobs:
           version: v29.3.0
           set-host: true
           daemon-config: |
-            {"features":{"containerd-snapshotter":true}}
+            {
+              "features": {"containerd-snapshotter": true},
+              "bip": "172.30.0.1/24",
+              "dns": ["172.30.0.1"]
+            }
+
+      - name: Provide host.docker.internal for the Linux service containers
+        if: matrix.stage == 'stack' || matrix.stage == 'all'
+        run: |
+          bridge=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+          test "$bridge" = 172.30.0.1
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dnsmasq-base socat python3-psutil
+          sudo dnsmasq --conf-file=/dev/null --no-hosts --bind-interfaces \
+            --listen-address="$bridge" --host-record="host.docker.internal,$bridge" \
+            --pid-file=/run/mira-ci-dns.pid
+          echo "MIRA_CI_BRIDGE=$bridge" >> "$GITHUB_ENV"
+          base=$(awk '$1=="FROM" && $2~/^python:/ {print $2}' deploy/sandbox/Dockerfile)
+          docker run --rm --read-only --cap-drop=ALL "$base" python -IB -c \
+            'import socket; assert socket.gethostbyname("host.docker.internal") == "172.30.0.1"'
 
       - name: Check actual container CPU, memory and PID limits
         if: matrix.stage != 'business' && matrix.stage != 'local'
@@ -91,6 +110,7 @@ jobs:
 
       - name: Install locked dependencies
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test ! -e .env
           npm ci --include=dev --include=optional --no-audit --no-fund
           mkdir -p reports
@@ -136,7 +156,11 @@ jobs:
       - name: Run the repository verifier and validate its report
         if: matrix.stage != 'business' && matrix.stage != 'local'
         run: |
-          node scripts/verify.ts "$STAGE" --save --report="reports/$STAGE.json" | tee reports/verification.log
+          if [[ "$STAGE" == isolated ]]; then
+            node scripts/verify.ts isolated --save --report=reports/isolated.json
+          else
+            /usr/bin/python3 .github/ci/stack.py
+          fi | tee reports/verification.log
           npm run report:check -- "reports/$STAGE.json"
           node -e '
             const r = require("./reports/" + process.env.STAGE + ".json")
