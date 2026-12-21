@@ -1,34 +1,55 @@
 # Mira 开发待办与验收总览
 
+<a id="arch"></a>
+## 运行架构专项
+
+[运行环境](../docs/设计/技术设计/11-运行环境/README.md) · [部署与恢复](../docs/设计/技术设计/20-部署与恢复/README.md) · [技术设计](../docs/设计/技术设计/README.md)
+
+| 编号 | 优先级 | 设计与验证范围 | 现场边界 |
+| --- | --- | --- | --- |
+| ARCH-01 | P0 | [任务事件](../apps/api/src/modules/jobs/job-events.ts)与业务变更同事务提交，[旧库与回滚测试](../apps/api/tests/integration/jobs/job-events.integration.ts)通过 | 历史任务保留旧记录，不补造旧事件 |
+| ARCH-02 | P0 | [正式任务 SSE](../apps/api/src/protocols/job-events.ts)、两端同步、慢读断开、撤权关闭与轮询降级通过 | 生产代理需核验缓冲及空闲断开 |
+| ARCH-03 | P0 | [前端接收器](../apps/web/src/features/tasks/job-stream.ts)支持游标补读、过期重置、去重，已验证第 10 至 30 条断点和分页并发。[持续订阅测试](../scripts/events-profile.ts)核对 35 端共 52,605 次接收、280 次重连 | 正式任务接口覆盖，草稿和外部 A2A 保留原协议 |
+| ARCH-04 | P0 | [协议](../packages/runner/src/runtime-protocol.ts)和[执行通道](../packages/runner/src/harness.ts)统一，两种引擎分别在两种沙箱完成多轮任务。[升级保留旧镜像](../scripts/worker-pins.ts)，回退时分别核对两种引擎 | 旧镜像仍受版本和固定摘要限制 |
+| ARCH-05 | P1 | [远程适配器](../apps/api/src/modules/execution/remote-runner.ts)已验证幂等启动、状态查询、回执补传与取消，HTTPS 代理丢失启动与动作响应后可恢复 | 跨主机需验证 HTTPS 和时钟 |
+| ARCH-06 | P1 | [独立执行节点](../apps/executor/src/main.ts)可并行工作、排空退出，[双进程试验](../tests/integration/executor/takeover.integration.ts)通过 | 仅隔离执行分布式部署，控制平台仍为单写 |
+| ARCH-07 | P1 | [任务租约](../apps/api/src/modules/jobs/job-ownership.ts)原子领取、续租、过期再领取、代次切换及迟到提交拒绝通过 | 控制端失去执行权后暂停，须核对续办 |
+| ARCH-08 | P1 | [节点回执库](../apps/executor/src/journal/worker-log.ts)用 WAL 暂存摘要，确认后清理，[重启、失联和乱序测试](../tests/integration/loopback/executor.integration.ts)通过 | 恢复只凭业务检查点，不依赖容器文件 |
+| ARCH-09 | P1 | 强制停止节点后备用节点完成原交互，模拟模型仅调用一次。原节点重启后核对旧容器回收，取消先于启动及待回收记录单独复核通过。另验[业务丢回执](../apps/api/tests/integration/http/product-acceptance.integration.ts) | 控制端重启保留进度后暂停，不保证进程无缝切换 |
+| ARCH-10 | P1 | [终态提醒](../apps/api/src/modules/jobs/terminal-notices.ts)通过授权、幂等、核对、退避与人工查询的[自动测试](../apps/api/tests/integration/inbox/notify.integration.ts)。另用本机 HTTPS 验签并模拟回执断线 | 默认关闭，企业接收端需联合验签、回查 |
+| ARCH-11 | P2 | [一次性预热](../packages/runner/src/warm-pool.ts)在 Docker 和 OpenSandbox 分别领取两个不同容器，排空后计数为零 | 用可控容量信号验证真实容器，实际水位需按部署测定 |
+| ARCH-12 | P2 | [接入示例](../deploy/sandbox/example_engine.py)通过版本、两轮受控交互和回收验证 | 业务端仍只开放 DSH 和 Codex |
+
 ## 技术改造专项
 
-**2026-12-14 · Hono + TypeScript + Node.js 已接入。** [HTTP 入口](../server/http.ts)保留 Node 监听接口，[路由按业务模块注册](../server/http/app.ts)。会话、普通问答和权限保留在数据库，启用 S3 后按类型保存原件、知识正文、文稿、证据和导出文件。详见[设计决策、升级回退与压测记录](../docs/后端与存储设计.md)。
+**2026-12-15 · NestJS + Fastify。** [HTTP 入口](../apps/api/src/bootstrap/http.ts)异步初始化，保留 Node 监听接口。[根模块](../apps/api/src/http/http.module.ts)注册会话、静态资源、任务、治理和外部接入。[工程与模块](../docs/设计/技术设计/01-工程与模块/README.md)说明公开入口、共享组件和回归方法。会话、普通问答和权限保留在数据库，启用 S3 后按类型保存原件、知识正文、文稿、证据和导出文件。详见[文件与数据](../docs/设计/技术设计/17-文件与数据/README.md)。
 
 ### 后端工程规范
 
 - **按业务模块组织路由。** 账单、知识库、任务等模块各自注册路由。应用入口负责组装模块和公共中间件，启动入口负责监听端口及管理数据库、队列和沙箱的启停。
-- **隔离 HTTP 与业务逻辑。** 路由负责校验输入、调用服务和转换响应。服务通过参数接收必要依赖、调用者身份和取消信号，不读取 Hono 上下文或原生请求对象。跨模块调用走公开的服务接口。
-- **统一处理公共逻辑。** 中间件按入口核验身份，统一生成请求编号、记录脱敏日志和映射异常。服务层核验团队、资源和操作权限，后台任务与 HTTP 请求复用同一套授权规则。
+- **隔离 HTTP 与业务逻辑。** 控制器负责校验输入、调用服务和转换响应。服务通过参数接收必要依赖、调用者身份和取消信号，不直接依赖 NestJS 或 Fastify 的请求对象。跨模块调用走公开的服务接口。
+- **统一处理公共逻辑。** Nest 守卫按入口核验身份，异常过滤器统一转换错误，Fastify 钩子生成请求编号、记录脱敏日志并确认写入。服务层核验团队、资源和操作权限，后台任务与 HTTP 请求复用同一套授权规则。
 - **每批迁移都要可验证。** 在业务层测试权限和状态变化，在 HTTP 层测试成功、参数错误、未登录和无权访问。合并前通过类型检查、相关回归测试和构建。
 
 ### 迁移与验收
 
 - [x] **接口和启动对照。** 相同脚本核对 18 组请求的路径、状态、关键响应字段、错误和会话行为。验证开发、生产和旧版回退，中心数据另做版本升级与回滚演练。
-- [x] **流式响应和负载。** 覆盖 NDJSON 首事件、断连取消、A2A SSE 重订阅、MCP Streamable HTTP 实际客户端与撤权重试。记录七轮交替测试结果，详见[性能边界](../docs/后端与存储设计.md#7-验证证据与性能边界)。目标部署容量继续按产品 12 联验。
+- [x] **流式响应和负载。** 覆盖 NDJSON 首事件、断连取消、A2A SSE 重订阅、MCP Streamable HTTP 实际客户端与撤权重试。目标部署容量继续按产品 12 联验。
+
+- [x] **模块边界。** 拆出任务、数字员工、运行上下文、协作和模型调用。编辑器、工作台、任务中心和员工页面按职责拆分。执行[依赖检查](../tests/architecture/module-boundaries.test.ts)和[界面交互回归](../apps/web/tests/integration/inbox/inbox-navigation.integration.ts)。
+- [x] **故障和并发。** 核对[队列释放](../apps/api/src/infrastructure/queue/queue.test.ts)、[停机顺序](../apps/api/tests/integration/platform/shutdown.integration.ts)、[请求重放与授权过滤](../apps/api/tests/integration/jobs/conversations.integration.ts)、[状态与时间线](../apps/web/src/features/tasks/presentation.test.ts)。两个服务实例可独立关闭，关闭时停止直连推理并结清预留。
 
 ### 配套能力
 
 | 能力 | 已实现的行为 | 验证 |
 | --- | --- | --- |
-| 过载保护 | 事件循环、V8 堆或配置的 RSS 达到阈值时暂停接收重任务。已有流、查询和取消仍可用 | [HTTP 回归](../tests/hono.test.ts) |
-| 入口限流 | 登录、注册按来源分别限流，可通过 Redis 共享。429 不扣业务额度 | [来源与账号](../tests/hono.test.ts) · [Redis 联验](../tests/stack/files.integration.ts) |
+| 过载保护 | 事件循环、V8 堆或配置的 RSS 达到阈值时暂停接收重任务。已有流、查询和取消仍可用 | [HTTP 回归](../apps/api/tests/integration/http/nest-fastify.integration.ts) |
+| 入口限流 | 登录、注册按来源分别限流，可通过 Redis 共享。429 不扣业务额度 | [来源与账号](../apps/api/tests/integration/http/nest-fastify.integration.ts) · [Redis 联验](../tests/stack/files.integration.ts) |
 | 流式上传 | 原件逐件加密上传，限制大小和数量，按登录与业务记录绑定，断连和过期时回收 | [PostgreSQL 和对象存储联验](../tests/stack/files.integration.ts) |
 
 ## 功能待办与验收
 
-**2026-12-14 · 61 项功能、18 项问题均有实现和本机核验记录。** 其中功能 46 项、问题 17 项满足各自验收条件。其余 16 项需企业、原库或目标部署的证据。8 个 Bug 都有通过的回归。功能与问题中有重叠。
-
-[逐项结论与联验分工](../docs/功能验收与联验边界.md) · [自动验收报告](../docs/Mira功能验收.html) · [网页操作记录](../docs/功能验收与联验边界.md#browser) · [架构与流程图](../docs/architecture/current/README.md)
+[技术设计](../docs/设计/技术设计/README.md) · [交互设计](../docs/设计/交互设计/README.md)
 
 | 清单 | P0 | P1 | P2 | 合计 | 主要内容 |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -41,15 +62,6 @@
 | [Bug 与产品问题](../issue/agent-v3.md) | 12 | 6 | 0 | 18 | 8 个 Bug、3 项架构偏差、4 项已确认决策、3 项能力缺口 |
 
 问题清单保留具体故障和回归场景，开发清单描述功能交付。两边有重叠，排期时合并关联项。问题 01–12 沿用原编号，13–18 为本轮新增。表中为立项总数，未勾选项仍需验收。
-
-| 清单 | 已满足条件 | 还需哪些外部证据 |
-| --- | ---: | --- |
-| [权限与防泄漏](permissions-and-data-protection.md) | 4 / 18 | SEC-03、08、17、18 已通过。其余 14 项见[联验分工](../docs/功能验收与联验边界.md#joint)，须核对企业身份、实际收发及撤权时限等 |
-| [回答质量](../docs/回答质量验收.md) | 6 / 6 | 正式制度库另按问题 05 验证 |
-| [业务办理与上线保障](product-readiness.md) | 11 / 12 | [产品 12](product-readiness.md#product-12) 需在目标部署上按约定负载验收 |
-| [成本与运营](cost-control-and-operations.md) | 12 / 12 | [计费与对账](../docs/用量与日志验收.md)采用虚构价格和账单 |
-| [日志](log-center.md) | 13 / 13 | [查询、告警与归档](../docs/用量与日志验收.md)在隔离环境验证 |
-| [问题清单](../issue/agent-v3.md) | 17 / 18 | [问题 05](../issue/agent-v3.md#issue-05) 需原库团队提供按人授权、版本与撤权证据 |
 
 阅读时，SEC 指权限与防泄漏，QA 指回答质量，COST 指成本与运营，LOG 指日志。MCP 让助手和应用调用工具或业务系统，A2A 让助手之间交办任务。JWT 是一种可用于证明身份或访问权限的凭证，Skill 是助手可复用的工作方法。回执指业务系统返回的受理或执行结果。
 

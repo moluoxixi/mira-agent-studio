@@ -6,6 +6,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from deepseek_harness import DeepSeekHarness
+from example_engine import Example
 
 ROOT = Path("/dev/shm/mira")
 PREFIX = "Mira Web / approved input\n"
@@ -128,4 +129,4 @@ class Codex:
             self.proc.wait()
 
 # Each adapter declares its broker protocol and reports the installed version.
-ENGINES = {"dsh": Dsh, "codex": Codex}
+ENGINES = {"dsh": Dsh, "codex": Codex, "example": Example}

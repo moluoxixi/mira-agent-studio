@@ -1,3 +1,4 @@
+import { acceptanceSuites, discover } from './test-suites.ts'
 const purchaseChecks = {
   'purchase-dsh-2': { engine: 'dsh', provider: 'opensandbox', label: 'DSH' },
   'purchase-codex-3': { engine: 'codex', provider: 'opensandbox', label: 'Codex' },
@@ -31,6 +32,15 @@ export type Evidence =
       closed: boolean
       workers: (Workspace & { dsh: boolean; policy: boolean })[]
     }
+  | { test: 'remote-takeover'; nodes: number; modelCalls: number; ack: number[]; recovered: boolean }
+  | {
+      test: 'prewarm-docker' | 'prewarm-opensandbox'
+      engine: string
+      distinct: number
+      active: number
+      idle: number
+      cleanup: number
+    }
   | { test: 'two-teams'; matchedReferences: string[]; workers: Workspace[] }
   | {
       test: 'concurrent-opensandbox' | 'concurrent-docker'
@@ -57,6 +67,8 @@ export type Evidence =
       restoredAttachments: number
     }
 export type Stage = {
+  suite: string
+  files: string[]
   name: string
   tests: number
   pass: number
@@ -78,6 +90,7 @@ export type Report = {
   lockSha256: string
   uiSha256?: string
   uiFiles?: Record<string, string>
+  serverFiles?: Record<string, string>
   imagesSha256: string
   sourceSha256: string
   isolation: { image: string; revision: string }
@@ -123,6 +136,16 @@ export function validateReport(report: Report) {
     )
   )
     throw Error('检查结果不完整，无法生成通过报告')
+  const select = discover()
+  for (const [i, stage] of stages.entries()) {
+    if (
+      stage.suite !== acceptanceSuites[scope][i] ||
+      JSON.stringify(stage.files) !== JSON.stringify(select(stage.suite)) ||
+      stage.cases.some((title) => typeof title !== 'string' || !title.trim() || stage.files.includes(title))
+    ) {
+      throw Error('验收阶段、发现文件或用例名称不完整')
+    }
+  }
   const files = report.uiFiles
   if (report.uiSha256 || files || scope === 'all') {
     if (
@@ -133,6 +156,24 @@ export function validateReport(report: Report) {
       !Object.values(files).every((h) => /^[a-f0-9]{64}$/.test(h))
     )
       throw Error('页面构建文件清单不完整')
+  }
+  const built = report.serverFiles
+  if (built || scope === 'all') {
+    if (
+      !built ||
+      !built['apps/api/dist/bootstrap/main.js'] ||
+      !built['apps/executor/dist/main.js'] ||
+      !['contracts', 'domain', 'runner'].every((pkg) =>
+        Object.keys(built).some((f) => f.startsWith('packages/' + pkg + '/dist/')),
+      ) ||
+      !Object.entries(built).every(
+        ([file, hash]) =>
+          /^(?:apps\/(?:api|executor)|packages\/(?:contracts|runner|domain))\/dist\/(?:[\w-]+\/)*(?![\w.-]*\.(?:test|integration|e2e)\.js$)[\w-]+(?:\.[\w-]+)*\.js$/.test(
+            file,
+          ) && /^[a-f0-9]{64}$/.test(hash),
+      )
+    )
+      throw Error('服务和共享包构建清单不完整')
   }
   const required = [
     ...(scope === 'all' || scope === 'isolated'
@@ -151,6 +192,8 @@ export function validateReport(report: Report) {
     stages.some((s) => s.cases.some((c) => c.includes('采购核对使用真实本机模型')))
   )
     required.push(...Object.keys(purchaseChecks))
+  if (stages.some((s) => s.cases.some((c) => c.includes('ARCH-05 至 09'))))
+    required.push('remote-takeover', 'prewarm-docker', 'prewarm-opensandbox')
   const records = stages.flatMap((s) => s.evidence)
   const workspaces = (rows: Workspace[], count: number) =>
     rows.length === count &&
@@ -160,6 +203,23 @@ export function validateReport(report: Report) {
   for (const row of records) {
     let ok = false
     switch (row.test) {
+      case 'remote-takeover':
+        ok =
+          row.nodes === 2 &&
+          row.modelCalls === 1 &&
+          row.recovered === true &&
+          Array.isArray(row.ack) &&
+          row.ack.join(',') === '1,2'
+        break
+      case 'prewarm-docker':
+      case 'prewarm-opensandbox':
+        ok =
+          row.engine === 'example' &&
+          row.distinct === 2 &&
+          row.active === 0 &&
+          row.idle === 0 &&
+          row.cleanup === 0
+        break
       case 'purchase-dsh-2':
       case 'purchase-codex-3':
       case 'purchase-dsh-4':
@@ -243,6 +303,15 @@ export function validateReport(report: Report) {
 
 function proof(row: Evidence) {
   switch (row.test) {
+    case 'remote-takeover':
+      return '<article><h3>独立节点故障接管</h3><p>两个节点进程并行，强制停止原节点后在另一节点完成，模拟模型只调用一次。原节点重启后已核对旧容器回收。</p></article>'
+    case 'prewarm-docker':
+    case 'prewarm-opensandbox':
+      return (
+        '<article><h3>一次性预热 · ' +
+        (row.test === 'prewarm-docker' ? 'Docker' : 'OpenSandbox') +
+        '</h3><p>示例引擎在两个不同容器里分别执行两轮，均收到授权反馈。排空后无活跃、空闲或待回收工作区。</p></article>'
+      )
     case 'purchase-dsh-2':
     case 'purchase-codex-3':
     case 'purchase-dsh-4':
@@ -264,7 +333,7 @@ function proof(row: Evidence) {
     case 'employee':
       return `<article><h3>数字员工与协作 Agent</h3><p>主 Agent 从岗位记忆中核对出测试批次 <b>${esc(row.matched)}</b>。主 Agent 和协作 Agent 使用独立工作区，均通过策略检查、完成 DSH 并已回收。事项通过人工核验流程结案。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> 已回收`).join('　')}</p></article>`
     case 'two-teams':
-      return `<article><h3>两个团队同时提问</h3><p>两边使用同名资料，回答分别命中自己的编号 <b>${row.matchedReferences.map(esc).join('、')}</b>。跨团队访问和读取他人会话均被拦截。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> ${w.release === 'released' ? '已回收' : '待核对'}`).join('　')}</p></article>`
+      return `<article><h3>两个团队同时提问</h3><p>同一知识库按团队授权到不同文档，回答分别命中自己的编号 <b>${row.matchedReferences.map(esc).join('、')}</b>。跨团队访问和读取他人会话均被拦截。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> ${w.release === 'released' ? '已回收' : '待核对'}`).join('　')}</p></article>`
     case 'combined': {
       const { services: s, records } = row
       const count = s.application + s.knowledge + s.observability
@@ -296,6 +365,7 @@ export function renderReport(report: Report) {
     ['源码和练习材料', report.sourceSha256],
     ['依赖锁文件', report.lockSha256],
     ...Object.entries(report.uiFiles || {}).map(([name, h]) => ['页面 · ' + name, h]),
+    ...Object.entries(report.serverFiles || {}).map(([name, h]) => ['服务 · ' + name, h]),
     ['服务镜像清单', report.imagesSha256],
     ['工作镜像', report.isolation.image],
     ['工作镜像构建配置', report.isolation.revision],
@@ -334,7 +404,7 @@ footer{margin-top:28px;color:#66657b;font-size:13px}
     .join('')}</section>
 <h2>逐项核对</h2>
 <p class="meta">展开各项可查看检查内容。阶段耗时另加构建和环境准备时间，即为本次总用时。</p>
-${stages.map((s) => `<details><summary>${esc(s.name)}<span>${esc(s.pass)} / ${esc(s.tests)} 通过 · ${duration(s.ms)}</span></summary><ol>${s.cases.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></details>`).join('')}
+${stages.map((s) => `<details><summary>${esc(s.name)}<span>${esc(s.pass)} / ${esc(s.tests)} 通过 · ${duration(s.ms)}</span></summary><details><summary>执行文件 · ${esc(s.suite)} · ${s.files.length} 份</summary><ul>${s.files.map((f) => '<li>' + esc(f) + '</li>').join('')}</ul></details><ol>${s.cases.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></details>`).join('')}
 <details><summary>环境与文件校验值</summary><dl><dt>运行环境</dt><dd>${esc(report.platform)} · Node.js ${esc(report.node)}</dd><dt>开始时间</dt><dd>${stamp(started)}（北京时间）</dd>${hashes
     .filter(([, h]) => h)
     .map(([label, h]) => `<dt>${esc(label!)}</dt><dd><code>${esc(h!)}</code></dd>`)

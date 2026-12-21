@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1119" viewBox="0 0 1440 1119" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">沙箱内外的回合协议</title><desc id="desc">一次工作区可以有多轮。每一轮都要让控制端知道正在做什么以及下一步需要什么。任务服务 / 控制端 / 沙箱内 Harness / 模型服务。0 → 1 → 申请运行与环境。1 → 2 → 分配独立工作区。2 → 1 → ready 就绪和版本。1 → 2 → turn 获准输入。2 → 1 → generate 请求生成。1 → 3 → 核对权限和用量后请求模型。3 → 1 → 返回正文和用量。1 → 2 → result 返回本轮结果。2 → 1 → request 或 done。1 → 1 → 动作获准可进入下一轮。等待审批时先保存进度并释放工作区。1 → 0 → 交付结果或等待原因。引擎提出动作。平台核对提议和已注册能力后执行，并沿任务记录回传结果。</desc>
+<rect x="0" y="0" width="1440" height="1119" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    11.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">沙箱内外的回合协议</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">一次工作区可以有多轮。每一轮都要让控制端知道正在做什么以及下一步需要什么。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="1036" x2="1390" y2="1036" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="1064" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="1083" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">引擎提出动作。平台核对提议和已注册能力后执行，并沿任务记录回传结果。</text>
+<rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
+<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">任务服务</text>
+<line x1="220.0" y1="260" x2="220.0" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="451.33333333333326" y="201" width="224" height="58" rx="11" fill="#e7f3fa"></rect>
+<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">控制端</text>
+<line x1="563.3333333333333" y1="260" x2="563.3333333333333" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="794.6666666666666" y="201" width="224" height="58" rx="11" fill="#e0f5ee"></rect>
+<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">沙箱内 Harness</text>
+<line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="1138.0" y="201" width="224" height="58" rx="11" fill="#fff2da"></rect>
+<text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">模型服务</text>
+<line x1="1250.0" y1="260" x2="1250.0" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<circle cx="220.0" cy="321" r="5" fill="#5142bd"></circle>
+<line x1="225.0" y1="321" x2="559.3333333333333" y2="321" stroke="#5142bd" stroke-width="2.3"></line>
+<polygon points="559.3,321 546.3,315.0 546.3,327.0" fill="#5142bd"></polygon>
+<rect x="302.66666666666663" y="284" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">申请运行与环境</text>
+<text x="65" y="314" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">01</text>
+<circle cx="563.3333333333333" cy="390" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="390" x2="902.6666666666666" y2="390" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,390 889.7,384.0 889.7,396.0" fill="#15627c"></polygon>
+<rect x="646.0" y="353" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="377" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">分配独立工作区</text>
+<text x="65" y="383" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">02</text>
+<circle cx="906.6666666666666" cy="459" r="5" fill="#0a715c"></circle>
+<line x1="901.6666666666666" y1="459" x2="567.3333333333333" y2="459" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,459 580.3,465.0 580.3,453.0" fill="#0a715c"></polygon>
+<rect x="630.38" y="422" width="209.24" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="446" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">ready 就绪和版本</text>
+<text x="65" y="452" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">03</text>
+<circle cx="563.3333333333333" cy="528" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="528" x2="902.6666666666666" y2="528" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,528 889.7,522.0 889.7,534.0" fill="#15627c"></polygon>
+<rect x="648.2" y="491" width="173.6" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="515" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">turn 获准输入</text>
+<text x="65" y="521" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">04</text>
+<circle cx="906.6666666666666" cy="597" r="5" fill="#0a715c"></circle>
+<line x1="901.6666666666666" y1="597" x2="567.3333333333333" y2="597" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,597 580.3,603.0 580.3,591.0" fill="#0a715c"></polygon>
+<rect x="620.92" y="560" width="228.16000000000003" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">generate 请求生成</text>
+<text x="65" y="590" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">05</text>
+<circle cx="563.3333333333333" cy="666" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="666" x2="1246.0" y2="666" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="1246.0,666 1233.0,660.0 1233.0,672.0" fill="#15627c"></polygon>
+<rect x="762.6666666666666" y="629" width="288" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="906.7" y="653" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">核对权限和用量后请求模型</text>
+<text x="65" y="659" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">06</text>
+<circle cx="1250.0" cy="735" r="5" fill="#94540d"></circle>
+<line x1="1245.0" y1="735" x2="567.3333333333333" y2="735" stroke="#94540d" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,735 580.3,741.0 580.3,729.0" fill="#94540d"></polygon>
+<rect x="817.6666666666666" y="698" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="906.7" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回正文和用量</text>
+<text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
+<circle cx="563.3333333333333" cy="804" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="804" x2="902.6666666666666" y2="804" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,804 889.7,798.0 889.7,810.0" fill="#15627c"></polygon>
+<rect x="615.86" y="767" width="238.28" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="791" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">result 返回本轮结果</text>
+<text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
+<circle cx="906.6666666666666" cy="873" r="5" fill="#0a715c"></circle>
+<line x1="901.6666666666666" y1="873" x2="567.3333333333333" y2="873" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,873 580.3,879.0 580.3,867.0" fill="#0a715c"></polygon>
+<rect x="629.94" y="836" width="210.12" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="860" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">request 或 done</text>
+<text x="65" y="866" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">09</text>
+<rect x="132" y="900" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
+<text x="735" y="935" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">动作获准可进入下一轮。等待审批时先保存进度并释放工作区</text>
+<text x="65" y="935" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">10</text>
+<circle cx="563.3333333333333" cy="1011" r="5" fill="#15627c"></circle>
+<line x1="558.3333333333333" y1="1011" x2="224.0" y2="1011" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="224.0,1011 237.0,1017.0 237.0,1005.0" fill="#15627c"></polygon>
+<rect x="280.66666666666663" y="974" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="998" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">交付结果或等待原因</text>
+<text x="65" y="1004" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">11</text>
+</svg>

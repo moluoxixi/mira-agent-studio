@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="896" viewBox="0 0 1440 896" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">用量与实际工作的关系</title><desc id="desc">每一次调用独立记账，再按任务、运行和预算范围汇总。产生 / 包含 / 可临时追加 / 按目标归集 / 按规则监控。根任务 → jobs → root · owner · employee → 一次正式办理可能包含主运行和协作运行。运行 → runs → run · trace · parent → 标识本次处理和是否同一次协作。调用明细 → billingCalls → call · kind · amount → 模型或外部服务的实际用量与计费状态。预算限制 → billingEntries / limit → scope · target · period → 平台、团队或具体使用对象的额度。临时批准 → billingEntries / grant → metric · amount · until → 在有效期内增加特定维度的可用量。告警跟进 → billingEntries / alert → rule · owner · status → 按适用规则判断是否需要通知与限制。下排展示预算侧的业务关联。临时批准只影响所指向的预算，不改写已发生的调用价格。</desc>
+<rect x="0" y="0" width="1440" height="896" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    用量与预算</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">实体    /    18.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">用量与实际工作的关系</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">每一次调用独立记账，再按任务、运行和预算范围汇总。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="813" x2="1390" y2="813" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="841" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="860" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">下排展示预算侧的业务关联。临时批准只影响所指向的预算，不改写已发生的调用价格。</text>
+<rect x="50" y="214" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="59" y="223" width="342" height="52" rx="10" fill="#eeedff"></rect>
+<text x="74" y="258" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="start">根任务</text>
+<text x="74" y="308" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">jobs</text>
+<text x="74" y="345" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">root · owner · employee</text>
+<line x1="74" y1="362" x2="386" y2="362" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="74" y="391" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">一次正式办理可能包含主运行和协作</text>
+<text x="74" y="419" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">运行</text>
+<rect x="540" y="214" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="549" y="223" width="342" height="52" rx="10" fill="#e7f3fa"></rect>
+<text x="564" y="258" fill="#15627c" font-size="23" font-weight="bold" text-anchor="start">运行</text>
+<text x="564" y="308" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">runs</text>
+<text x="564" y="345" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">run · trace · parent</text>
+<line x1="564" y1="362" x2="876" y2="362" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="564" y="391" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">标识本次处理和是否同一次协作</text>
+<rect x="1030" y="214" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1039" y="223" width="342" height="52" rx="10" fill="#e0f5ee"></rect>
+<text x="1054" y="258" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="start">调用明细</text>
+<text x="1054" y="308" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">billingCalls</text>
+<text x="1054" y="345" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">call · kind · amount</text>
+<line x1="1054" y1="362" x2="1366" y2="362" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="1054" y="391" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">模型或外部服务的实际用量与计费状</text>
+<text x="1054" y="419" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">态</text>
+<rect x="50" y="552" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="59" y="561" width="342" height="52" rx="10" fill="#fff2da"></rect>
+<text x="74" y="596" fill="#94540d" font-size="23" font-weight="bold" text-anchor="start">预算限制</text>
+<text x="74" y="646" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">billingEntries / limit</text>
+<text x="74" y="683" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">scope · target · period</text>
+<line x1="74" y1="700" x2="386" y2="700" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="74" y="729" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">平台、团队或具体使用对象的额度</text>
+<rect x="540" y="552" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="549" y="561" width="342" height="52" rx="10" fill="#f9eefe"></rect>
+<text x="564" y="596" fill="#7b4584" font-size="23" font-weight="bold" text-anchor="start">临时批准</text>
+<text x="564" y="646" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">billingEntries / grant</text>
+<text x="564" y="683" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">metric · amount · until</text>
+<line x1="564" y1="700" x2="876" y2="700" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="564" y="729" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">在有效期内增加特定维度的可用量</text>
+<rect x="1030" y="552" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1039" y="561" width="342" height="52" rx="10" fill="#e7efff"></rect>
+<text x="1054" y="596" fill="#284e9c" font-size="23" font-weight="bold" text-anchor="start">告警跟进</text>
+<text x="1054" y="646" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">billingEntries / alert</text>
+<text x="1054" y="683" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">rule · owner · status</text>
+<line x1="1054" y1="700" x2="1366" y2="700" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="1054" y="729" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">按适用规则判断是否需要通知与限制</text>
+<line x1="418" y1="332" x2="530" y2="332" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="530,332 517.0,326.0 517.0,338.0" fill="#4f6581"></polygon>
+<text x="474" y="317" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="middle">产生</text>
+<line x1="908" y1="332" x2="1020" y2="332" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1020,332 1007.0,326.0 1007.0,338.0" fill="#4f6581"></polygon>
+<text x="964" y="317" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="middle">包含</text>
+<line x1="418" y1="670" x2="530" y2="670" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="530,670 517.0,664.0 517.0,676.0" fill="#4f6581"></polygon>
+<text x="474" y="655" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="middle">可临时追加</text>
+<line x1="230" y1="444" x2="230" y2="541" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="230,541 236.0,528.0 224.0,528.0" fill="#4f6581"></polygon>
+<text x="246" y="501" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">按目标归集</text>
+<line x1="1210" y1="444" x2="1210" y2="541" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1210,541 1216.0,528.0 1204.0,528.0" fill="#4f6581"></polygon>
+<text x="1226" y="501" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">按规则监控</text>
+</svg>

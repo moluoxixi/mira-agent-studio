@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { Lab, until } from './engine.ts'
 import { knowledge } from './ragflow.ts'
 import { launch } from './web.ts'
-import { emptyConfig } from '../../shared/types.ts'
+import { emptyConfig } from '@mira/domain/types'
 
 test(
   'RAGFlow 写入两套制度，真实向量检索、按数据集授权、引用原文与隔离生成',
@@ -31,6 +31,16 @@ test(
     await allowDestination((x) => call('egress', x), source, 'search')
     const service = await grant(source)
     const question = '南区门店牛奶库存低于多少瓶时需要补货？'
+    await call('knowledge', { op: 'search', id: service.id, question }, 403)
+    await act({
+      op: 'kb.policy',
+      id: service.id,
+      scope: 'selected',
+      at: web.db.space(web.admin.user, web.team).team.services.find((k) => k.id === service.id)!.at,
+      revision: 0,
+      wholeConfirmed: true,
+      grants: [{ id: web.admin.user, level: 'read' }],
+    })
     const raw = await until(
       '索引可查询',
       async () => {
@@ -46,6 +56,16 @@ test(
     )
     assert.ok(raw.chunks.every((c: any) => c.dataset_id === tag))
     assert.ok(raw.chunks[0].document_keyword.includes('南区门店补货制度'))
+    const params = {
+      id: service.id,
+      at: web.db.space(web.admin.user, web.team).team.services.find((k) => k.id === service.id)!.at,
+      revision: 1,
+    }
+    const list = await call('knowledge', { op: 'remoteList', ...params })
+    assert.equal(list.length, 1)
+    assert.equal(list[0].state, 'ready')
+    const preview = await call('knowledge', { op: 'remoteDocument', ...params, doc: list[0].id })
+    assert.equal(preview.parts[0].content, rule)
     const evidence = await until(
       '检索补货制度',
       async () => {
@@ -78,17 +98,22 @@ test(
     // Switch the deployed Agent, without touching the binding or copying production data.
     const change = async (backend: string) => {
       const s = web.db.space(web.admin.user, web.team).team.services.find((b) => b.id === service.id)!
-      await call('knowledge', {
-        op: 'switch',
-        id: s.id,
-        backend,
-        source,
-        at: s.at,
-        revision: 0,
-        indexAt: s.index?.at || 0,
-        confirmed: true,
-        importEmpty: true,
-      })
+      await call(
+        'knowledge',
+        {
+          op: 'switch',
+          id: s.id,
+          backend,
+          source,
+          at: s.at,
+          revision: s.policy!.revision,
+          indexAt: s.index?.at || 0,
+          confirmed: true,
+          importEmpty: true,
+        },
+        200,
+        'retry-admission',
+      )
       const current = web.db.space(web.admin.user, web.team).team
       assert.equal(current.services.find((b) => b.id === s.id)?.index?.active, backend === 'ragflow')
       assert.equal(current.agents.find((a) => a.id === id)?.releases[0].config.services[0].id, s.id)
@@ -141,9 +166,10 @@ test(
     assert.equal(old.items[0].evidence.length, 0)
     assert.equal(old.items[0].answer, '')
     await reader.call('jobs', { op: 'send', agent: id, v: 1, text: question }, 403)
-    const localId = await act({ op: 'kb.create', name: '同一制度的本地库' })
-    const localDoc = await act({ op: 'kb.save', id: localId, name: '门店复核', content: rule })
-    const target = () => web.db.space(web.admin.user, web.team).team.services.find((b) => b.id === localId)!
+    await call('action', { op: 'kb.create', name: '禁止建立第二个知识库' }, 409)
+    const localId = service.id
+    const localDoc = local.doc
+    const target = current
     const switchLocal = (backend: string, expected = 200) =>
       call(
         'knowledge',
@@ -151,7 +177,7 @@ test(
           op: 'switch',
           id: localId,
           at: target().at,
-          revision: 0,
+          revision: target().policy!.revision,
           indexAt: target().index?.at || 0,
           backend,
           source,
@@ -159,6 +185,7 @@ test(
         },
         expected,
       )
+    await switchLocal('local')
     await switchLocal('ragflow')
     assert.equal((await call('knowledge', { op: 'search', id: localId, question }))[0].origin.doc, localDoc)
     await switchLocal('local')
@@ -174,6 +201,79 @@ test(
     assert.equal(target().index?.active, false)
     assert.match((await call('knowledge', { op: 'search', id: localId, question }))[0].text, /29/)
     assert.match((await call('knowledge', { op: 'read', id: localId, doc: localDoc, v: 1 })).content, /47/)
+    const copySource = await act({
+      op: 'connector.save',
+      kind: 'ragflow',
+      name: '专用索引',
+      url: rag.url,
+      key: rag.key,
+      datasets: [await rag.empty('Mira 专用')],
+      allowIndexing: true,
+    })
+    await allowDestination((x) => call('egress', x), copySource, 'search')
+    const copy = () => current().copies?.find((c) => c.doc === localDoc && c.v === 2)
+    const stageArgs = (op: string) => ({
+      op,
+      id: localId,
+      doc: localDoc,
+      v: 2,
+      source: copySource,
+      sourceAt: web.db.registry.get(web.team, copySource)!.at,
+      at: current().at,
+      revision: current().policy!.revision,
+      confirmed: true,
+      copy: copy()?.id,
+      copyAt: copy()?.at,
+    })
+    await call('knowledge', { ...stageArgs('stage'), confirmed: false }, 400)
+    const next = await call('knowledge', stageArgs('stage'))
+    assert.equal(next.state, 'parsing', next.reason)
+    await call('knowledge', stageArgs('stage'), 400)
+    const inspect = () => call('knowledge', stageArgs('inspectIndex'))
+    const ready = await until(
+      '原生解析索引完成',
+      async () => {
+        const row = await inspect()
+        if (row.state === 'failed' || row.state === 'uncertain') throw Error(row.reason)
+        return row.state === 'ready' ? row : undefined
+      },
+      150000,
+      1800,
+    )
+    assert.ok(ready.chunks >= 1)
+    assert.equal(current().index?.active, false)
+    await call('knowledge', {
+      op: 'switch',
+      source: copySource,
+      id: localId,
+      at: current().at,
+      revision: current().policy!.revision,
+      indexAt: current().index?.at,
+      backend: 'ragflow',
+      confirmed: true,
+    })
+    await call('knowledge', stageArgs('unstage'), 400)
+    await until(
+      '验证原生解析后只返回当前版本',
+      async () => {
+        const rows = await call('knowledge', {
+          op: 'search',
+          id: localId,
+          question: '新制度要求库存低于多少瓶补货？',
+        })
+        if (!rows.length) return false
+        assert.equal(rows[0].origin.version, 2)
+        assert.match(rows[0].text, /29/)
+        assert.doesNotMatch(JSON.stringify(rows), /47 瓶|96 瓶/)
+        return true
+      },
+      45000,
+      1500,
+    )
+    await switchLocal('local')
+    await call('knowledge', stageArgs('unstage'))
+    assert.equal(copy(), undefined)
+    t.diagnostic('通过 Mira 上传、原生解析、回读比对、切换到 v2、阻止重复发送及在用删除、确认回退后清理副本')
     t.diagnostic('本地与 RAGFlow 双向切换、已发布 Agent 重跑、撤权及索引版本不一致时保持原库均通过')
     t.diagnostic('本机 Qwen3-Embedding 已生成 ' + rag.embedding.count() + ' 条向量')
   },

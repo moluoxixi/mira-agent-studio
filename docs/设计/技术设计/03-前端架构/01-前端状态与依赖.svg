@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">前端状态与依赖</title><desc id="desc">模块之间通过投影、类型和公开入口传递信息。Vue 应用壳 / App.vue · studio.ts · Overlays.vue。工作区 → 账号与团队投影 → 路由和权限计算 → 刷新序号与同步。业务功能 → 页面草稿与表单 → 提交命令与修订 → 任务消费和取消。通用组件与协议 → 界面、文件、请求 → 共享领域规则 → 类型与消息解码。发布版本、企业授权和任务执行权均由服务端维护。</desc>
+<rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    前端架构</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    03.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">前端状态与依赖</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">模块之间通过投影、类型和公开入口传递信息。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">发布版本、企业授权和任务执行权均由服务端维护。</text>
+<rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">Vue 应用壳</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">App.vue · studio.ts · Overlays.vue</text>
+<line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="266.66666666666663" y1="330" x2="1173.3333333333333" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="266.66666666666663" y1="330" x2="266.66666666666663" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="266.7,363 272.7,350.0 260.7,350.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
+<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">工作区</text>
+<circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">账号与团队投影</text>
+<line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">路由和权限计算</text>
+<line x1="71.0" y1="624" x2="462.3333333333333" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">刷新序号与同步</text>
+<line x1="720.0" y1="330" x2="720.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="720.0,363 726.0,350.0 714.0,350.0" fill="#4f6581"></polygon>
+<rect x="503.3333333333333" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="513.3333333333333" y="380" width="413.3333333333333" height="60" rx="10" fill="#e7f3fa"></rect>
+<text x="720.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">业务功能</text>
+<circle cx="531.3333333333333" cy="480" r="4" fill="#15627c"></circle>
+<text x="546.3" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">页面草稿与表单</text>
+<line x1="524.3333333333333" y1="538" x2="915.6666666666666" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="531.3333333333333" cy="566" r="4" fill="#15627c"></circle>
+<text x="546.3" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">提交命令与修订</text>
+<line x1="524.3333333333333" y1="624" x2="915.6666666666666" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="531.3333333333333" cy="652" r="4" fill="#15627c"></circle>
+<text x="546.3" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">任务消费和取消</text>
+<line x1="1173.3333333333333" y1="330" x2="1173.3333333333333" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1173.3,363 1179.3,350.0 1167.3,350.0" fill="#4f6581"></polygon>
+<rect x="956.6666666666666" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="966.6666666666666" y="380" width="413.3333333333333" height="60" rx="10" fill="#e0f5ee"></rect>
+<text x="1173.3" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">通用组件与协议</text>
+<circle cx="984.6666666666666" cy="480" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">界面、文件、请求</text>
+<line x1="977.6666666666666" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="984.6666666666666" cy="566" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">共享领域规则</text>
+<line x1="977.6666666666666" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="984.6666666666666" cy="652" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">类型与消息解码</text>
+</svg>

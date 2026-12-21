@@ -1,5 +1,6 @@
-import { execFile, execFileSync } from 'node:child_process'
-import { promisify } from 'node:util'
+import { execFileSync } from 'node:child_process'
+import { docker } from '../../scripts/testing/docker.ts'
+export { docker } from '../../scripts/testing/docker.ts'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,15 +11,12 @@ import type { AddressInfo } from 'node:net'
 import { setTimeout as wait } from 'node:timers/promises'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import type { TestContext } from 'node:test'
-import { makeRunner, localDocker } from '../../server/controller.ts'
-import { dockerEnv } from '../../server/sandbox.ts'
+import { makeRunner } from '@mira/runner/controller'
 
-const file = promisify(execFile)
 const images = JSON.parse(
   readFileSync(new URL('../../deploy/stack/images.json', import.meta.url), 'utf8'),
 ) as Record<string, string>
-const { host, config } = localDocker()
-const env = dockerEnv(host, config)
+
 const acceptance = process.env.MIRA_ACCEPTANCE_ID
 const runLabel =
   acceptance && /^[0-9a-f]{32}$/.test(acceptance) ? ['--label', 'io.mira.acceptance=' + acceptance] : []
@@ -63,11 +61,6 @@ export async function close(server: Server) {
     server.close(() => resolve())
     server.closeIdleConnections()
   })
-}
-export async function docker(...args: string[]) {
-  return (
-    await file('docker', args, { env, timeout: args[0] === 'pull' ? 2100000 : 60000, maxBuffer: 4194304 })
-  ).stdout.trim()
 }
 // Resolve missing dependencies outside timed scenarios. Every service is still pinned at launch.
 async function ensureImage(image: string, report: (msg: string) => void) {

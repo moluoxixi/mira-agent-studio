@@ -1,4 +1,4 @@
-import { confirmEmployeeTrial } from '../employee-trial.test.ts'
+import { confirmEmployeeTrial } from '../helpers/employee-trial.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -10,8 +10,9 @@ import { Client } from 'pg'
 import { Lab, secret, until } from './engine.ts'
 import { central } from './storage.ts'
 import { launch } from './web.ts'
-import { emptyConfig } from '../../shared/types.ts'
-import { openStorage } from '../../server/storage.ts'
+import { emptyConfig } from '@mira/domain/types'
+import { eventPage } from '../../apps/api/src/modules/jobs/job-events.ts'
+import { openStorage } from '../../apps/api/src/infrastructure/storage/storage.ts'
 
 test(
   '中心存储 → BullMQ 定时任务 → 审批 → 独立 Qwen，重启重建知识索引、恢复对话、密文和删除回收',
@@ -90,6 +91,15 @@ test(
     assert.ok(db.runs(team)[0].isolation?.harnessCompleted)
     assert.equal(db.runs(team).length, 1)
     assert.equal(web.dispatcher!.info().delivered, 1)
+    const history = eventPage(db.db, result, 0, 100)
+    assert.equal(history.events.at(-1)?.type, 'done')
+    assert.ok(
+      ['created', 'approval', 'approved', 'scheduled', 'started', 'run', 'modelResult', 'released'].every(
+        (type) => history.events.some((e) => e.type === type),
+      ),
+    )
+    assert.doesNotMatch(JSON.stringify(history.events), /6913|交接助手/)
+    assert.equal(db.db.prepare('SELECT until FROM jobLeases WHERE job=?').get(a.id)?.until, 0)
     const objects = await keys()
     assert.equal(objects.length, 2)
     for (const Key of objects) {
@@ -119,6 +129,8 @@ test(
     assert.equal(next.db.runs(team).length, 1)
     const original = await api.job(a)
     assert.deepEqual(original.files, files)
+    assert.deepEqual(eventPage(next.db.db, original, 0, 100), history)
+    assert.equal(next.db.db.prepare('SELECT epoch FROM jobLeases WHERE job=?').get(a.id)?.epoch, 1)
     assert.equal(original.answer, result.answer)
     const recall = await api.call('knowledge', { op: 'search', id: kb, question: '本次交接号码' })
     assert.ok(recall.some((r: any) => r.text.includes(marker)))

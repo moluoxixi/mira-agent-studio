@@ -9,8 +9,8 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { ListResourcesRequestSchema, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { Lab, listen, close, secret } from './engine.ts'
 import { launch } from './web.ts'
-import { digest } from '../../server/core.ts'
-import { emptyConfig } from '../../shared/types.ts'
+import { digest } from '../../apps/api/src/domain/core.ts'
+import { emptyConfig } from '@mira/domain/types'
 
 test(
   '从临时本机 Git 对象与真实 MCP Skills 服务导入静态技能，验证中文附录、来源、摘要和授权后发布试用',

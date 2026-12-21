@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">把一条错误回答变成可复查的问题</title><desc id="desc">例如只查询到陈列分区，却回答了一个没有来源的库存数量。核对试题 / 写清哪些字段必须出现，哪些情况下应该说明资料不足。用不同编号检查是否只是记住样例。。找到原回答 → 核对版本。标记反馈 → 写明错在哪里。对照来源 → 确认可用字段。整理问题 → 准备可核实的期望。复测 → 对照新版输出。发布判断 → 处理未过的必过题。技术上生成完毕的回答也可能事实错误。需要把两类结果分开记录。</desc>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    回答质量与核验</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    09.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">把一条错误回答变成可复查的问题</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">例如只查询到陈列分区，却回答了一个没有来源的库存数量。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">技术上生成完毕的回答也可能事实错误。需要把两类结果分开记录。</text>
+<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">找到原回答</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对版本</text>
+<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
+<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">标记反馈</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">写明错在哪里</text>
+<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
+<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">对照来源</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">确认可用字段</text>
+<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
+<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">整理问题</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">准备可核实的期望</text>
+<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
+<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">复测</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">对照新版输出</text>
+<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
+<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">发布判断</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">处理未过的必过题</text>
+<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">核对试题</text>
+<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">写清哪些字段必须出现，哪些情况下应该说明资料不足。用不同编号检查是否只是记住样例。</text>
+</svg>

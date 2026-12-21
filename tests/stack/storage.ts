@@ -89,7 +89,7 @@ export async function central(lab: Lab) {
   lab.after(() => {
     for (const k of Object.keys(env)) delete process.env[k]
   })
-  const { objectClient } = await import('../../server/objects.ts')
+  const { objectClient } = await import('../../apps/api/src/infrastructure/objects/objects.ts')
   const { CreateBucketCommand } = await import('@aws-sdk/client-s3')
   const client = objectClient()
   lab.after(() => client.destroy())

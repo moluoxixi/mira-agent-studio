@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Lab } from './engine.ts'
 import { launch } from './web.ts'
 import { contextForge } from './forge.ts'
-import { emptyConfig } from '../../shared/types.ts'
+import { emptyConfig } from '@mira/domain/types'
 
 test(
   'ContextForge 发现真实 MCP 服务并发布虚拟服务，Web 团队按能力授权并核对库存',

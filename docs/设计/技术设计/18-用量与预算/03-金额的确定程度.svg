@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">金额的确定程度</title><desc id="desc">判断成本时先看计价来源和用量是否完整，再决定能否计算总额。记录 / 如何确认 / 汇总时怎样看。明确免费 → 服务配置明确声明免费 → 本次金额为零，仍可消耗调用数和词元。已有单价 → 具备所需的输入输出单价或外部服务价格 → 按有效用量计算，保留当时价格。估算 → 计量来自估算或外部估价 → 保留估算标记，必要时再用供应方账单核对。待核对 → 调用已发出但用量或供应方结果不完整 → 保留未结状态，不能擅自按零结算。未定价 → 没有足够的价格依据 → 显示未知，不给出确定的完整单位成本。有账单更正 → 保留对应回执、原金额和差额 → 以核实后的有效金额更新关联汇总。评审、试跑和重试都会占用实际计算资源。查看正式业务成本时应明确是否包含这些用途。</desc>
+<rect x="0" y="0" width="1440" height="920" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    用量与预算</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    18.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">金额的确定程度</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">判断成本时先看计价来源和用量是否完整，再决定能否计算总额。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="837" x2="1390" y2="837" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="865" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="884" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">评审、试跑和重试都会占用实际计算资源。查看正式业务成本时应明确是否包含这些用途。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">记录</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">如何确认</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">汇总时怎样看</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">明确免费</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">服务配置明确声明免费</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">本次金额为零，仍可消耗调用数和词元</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">已有单价</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">具备所需的输入输出单价或外部服务价格</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按有效用量计算，保留当时价格</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">估算</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">计量来自估算或外部估价</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">保留估算标记，必要时再用供应方账单核对</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">待核对</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">调用已发出但用量或供应方结果不完整</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">保留未结状态，不能擅自按零结算</text>
+<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">未定价</text>
+<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">没有足够的价格依据</text>
+<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">显示未知，不给出确定的完整单位成本</text>
+<rect x="50" y="742" width="278" height="80" rx="10" fill="#e7efff"></rect>
+<text x="73" y="790" fill="#284e9c" font-size="21" font-weight="bold" text-anchor="start">有账单更正</text>
+<rect x="344" y="742" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="790" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">保留对应回执、原金额和差额</text>
+<rect x="856" y="742" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="790" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">以核实后的有效金额更新关联汇总</text>
+</svg>

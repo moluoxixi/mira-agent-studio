@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1060" viewBox="0 0 1520 1060" role="img" aria-labelledby="title desc">
+<title id="title">Mira 系统全景 · 从使用者到业务系统</title>
+<desc id="desc">团队网页、协作客户端与获准的外部应用通过不同入口进入 NestJS。平台约束可选资源与权限，持久化任务，调度隔离执行器。模型、知识及业务服务由平台代理访问。事件和回执分别记录。</desc>
+<defs>
+<marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="6.5" refY="4"><path d="M1 1l6 3-6 3" stroke="#476180" stroke-width="1.5" fill="none"/></marker>
+<style>
+text{font-family:"PingFang SC","Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#162945}
+.box{fill:#fff;stroke:#cad6e7;stroke-width:1.7}
+.k{font-size:16px;font-weight:700;letter-spacing:1.5px;fill:#5244bb}
+.title{font-size:38px;font-weight:700}
+.h{font-size:24px;font-weight:700}
+.t{font-size:20px;fill:#314969}
+.small{font-size:17px;fill:#506380}
+.inv{fill:#fff}.ice{fill:#d2dff7}
+.tag{font-weight:600;fill:#117464;font-size:17px}
+.path{marker-end:url(#arrow);stroke:#476180;stroke-width:2.2;fill:none}
+.two{marker-start:url(#arrow)}
+.line{stroke:#dce4ee;stroke-width:1.5}
+</style></defs>
+<rect width="1520" height="1060" fill="#f6f8fc"/>
+<path d="M0 0H1520V7H0Z" fill="#584ace"/>
+<text x="48" y="46" class="k">MIRA   /   ARCHITECTURE      00.01</text>
+<text x="48" y="96" class="title">系统全景</text>
+<text x="244" y="94" class="t">谁能调用什么，在哪里运行，结果如何回来</text>
+<path d="M1056 85h45" class="path two"/><text x="1118" y="91" class="small">请求与回传</text>
+<path d="M1265 85h46" class="path"/><text x="1326" y="91" class="small">依赖或授权</text>
+<g transform="translate(48 137)">
+<rect width="440" height="101" rx="14" class="box"/>
+<text x="24" y="41" class="h">团队工作台 · Vue 3</text>
+<text x="24" y="74" class="t">成员对话，编辑者配置，发布人复核</text>
+</g>
+<g transform="translate(540 137)">
+<rect width="440" height="101" rx="14" class="box"/>
+<text x="24" y="41" class="h">协作请求方 · A2A</text>
+<text x="24" y="74" class="t">按当前身份访问已开放的 Agent</text>
+</g>
+<g transform="translate(1032 137)">
+<rect width="440" height="101" rx="14" class="box"/>
+<text x="24" y="41" class="h">获批外部应用 · MCP</text>
+<text x="24" y="74" class="t">指定客户端、业务身份、用途与工具</text>
+</g>
+<path class="path two" d="M268 246V302"/><path class="path two" d="M760 246V302"/><path class="path two" d="M1252 246V302"/>
+<text x="285" y="279" class="small">会话 · HTTP / SSE</text>
+<text x="777" y="279" class="small">任务与事件</text>
+<text x="1269" y="279" class="small">独立应用凭证</text>
+<rect x="48" y="310" width="1424" height="124" rx="16" fill="#192f50"/>
+<text x="72" y="353" class="h inv">NestJS + Fastify</text>
+<text x="72" y="395" class="t ice">登录会话、团队范围、请求与访问审计</text>
+<path stroke="#48617f" stroke-width="1.5" d="M514 335v74M1006 335v74"/>
+<text x="564" y="353" class="h inv">任务与授权检查</text>
+<text x="564" y="395" class="t ice">成员或工号、版本、额度、审批与撤权</text>
+<text x="1056" y="353" class="h inv">MCP 网关</text>
+<text x="1056" y="395" class="t ice">独立授权 · 仅开放获准的托管查询</text>
+<path class="path two" d="M268 443V502"/><path class="path two" d="M760 443V502"/><path class="path two" d="M1252 443V502"/>
+<text x="285" y="478" class="small">配置与发布</text>
+<text x="777" y="478" class="small">提交与进度</text>
+<text x="1269" y="478" class="small">核验与换票</text>
+<g transform="translate(48 510)">
+<rect width="440" height="260" rx="14" class="box"/>
+<text x="23" y="38" class="k">01　团队资源</text>
+<text x="23" y="83" class="h">Agent 发布版本</text>
+<path d="M23 105H417" class="line"/>
+<text x="23" y="143" class="t">一份 Soul · 固定 Skill 版本</text>
+<text x="23" y="183" class="t">MCP 工具子集 · 协作者 · 运行环境</text>
+<text x="23" y="223" class="t">数字员工另有岗位、记忆与委托范围</text>
+</g>
+<g transform="translate(540 510)">
+<rect width="440" height="260" rx="14" fill="#eeedff" stroke="#c9c4f5" stroke-width="1.7"/>
+<text x="23" y="38" class="k">02　任务编排</text>
+<text x="23" y="83" class="h">平台保留执行决策权</text>
+<path d="M23 105H417" stroke="#cdcaf3"/>
+<text x="23" y="143" class="t">锁定输入与版本，逐次核验实际权限</text>
+<text x="23" y="183" class="t">等待审批或补充时释放工作区</text>
+<text x="23" y="223" class="t">取证与复核后，流式或整段交付</text>
+</g>
+<g transform="translate(1032 510)">
+<rect width="440" height="260" rx="14" class="box"/>
+<text x="23" y="38" class="k">03　模型与外部访问</text>
+<text x="23" y="83" class="h">按调用目的分别授权</text>
+<path d="M23 105H417" class="line"/>
+<text x="23" y="143" class="t">模型推理 · 全平台一个有效知识源</text>
+<text x="23" y="183" class="t">接入远程 MCP 或调用单个业务接口</text>
+<text x="23" y="223" class="t">核对接收方、参数、短期身份与回执</text>
+</g>
+<path d="M495 640H532" class="path"/><path d="M988 640H1024" class="path two"/>
+<path d="M268 778V846" class="path two"/><path d="M760 778V846" class="path two"/><path d="M1252 778V846" class="path two"/>
+<text x="285" y="812" class="small">版本与记录</text>
+<text x="777" y="812" class="small">指令、事件与回收</text>
+<text x="1269" y="812" class="small">受控出站</text>
+<path d="M568 779V815Q568 831 552 831H428Q412 831 412 847" class="path two"/>
+<g transform="translate(48 854)">
+<rect width="440" height="147" rx="14" class="box"/>
+<text x="22" y="40" class="h">业务数据与审计</text>
+<text x="22" y="81" class="t">单机 SQLite 或中心 PostgreSQL</text>
+<text x="22" y="118" class="small">中心模式单写入者 · Redis 可选唤醒</text>
+</g>
+<g transform="translate(540 854)">
+<rect width="440" height="147" rx="14" fill="#e6f5f2" stroke="#a6d8d1" stroke-width="1.7"/>
+<text x="22" y="40" class="h">执行器 → 隔离工作区</text>
+<text x="22" y="81" class="t">OpenSandbox / Docker 内运行 Harness</text>
+<text x="22" y="118" class="tag">断网执行 · 不向沙箱分发业务凭据</text>
+</g>
+<g transform="translate(1032 854)">
+<rect width="440" height="147" rx="14" class="box"/>
+<text x="22" y="40" class="h">受接入方控制的服务</text>
+<text x="22" y="81" class="t">模型服务、RAGFlow、身份与业务系统</text>
+<text x="22" y="118" class="small">企业联验须核对实际身份、数据与回执</text>
+</g>
+<text x="49" y="1038" class="small">阅读提示　图中展示可配置的执行路径。对外 MCP 查询独立核验，可以直接走右侧路径，无需启动对话或沙箱。</text>
+</svg>

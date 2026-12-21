@@ -1,6 +1,5 @@
-import type { Action } from '../../shared/types.ts'
-import type { EgressView, Purpose } from '../../shared/egress.ts'
-import { options } from '../../shared/egress.ts'
+import type { Action } from '@mira/domain/types'
+import { type EgressView, type Purpose, options } from '@mira/domain/egress'
 
 // Test-only owners explicitly authorize each synthetic receiver. No default is
 // installed in production, even when a connector has passed its network probe.

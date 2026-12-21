@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">补货后看不到结果</title><desc id="desc">先找原任务、原操作编号和已有记录。页面断开与业务执行失败有多种组合。原业务单现在是什么状态。业务已完成 → 平台收到与操作号相符的最终回执，只是前端没有及时看到。 → 恢复原任务显示 → 重新订阅或查详情，核对最终内容。无需再次补货。。已受理或未知 → 对方正在处理，或收到请求以后回包失联。 → 保留原单核对 → 用原编号查业务系统，或由有权人员登记查证结果。。明确未送达 → 可以确定原操作尚未到业务方。 → 具备条件后续办 → 重新检查有效范围与审批，不能重做其他已完成步骤。。如果已办成但内容不对，另办补救并关联原单。工作台取消并不会自动反向操作外部系统。</desc>
+<rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    业务全流程</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    13.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">补货后看不到结果</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">先找原任务、原操作编号和已有记录。页面断开与业务执行失败有多种组合。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">如果已办成但内容不对，另办补救并关联原单。工作台取消并不会自动反向操作外部系统。</text>
+<polygon points="720,192 985,254 720,316 455,254" fill="#192f50"></polygon>
+<text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">原业务单现在是什么状态</text>
+<line x1="720" y1="316" x2="720" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="262.66666666666663" y1="345" x2="1177.3333333333333" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="262.66666666666663" y1="345" x2="262.66666666666663" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="262.7,379 268.7,366.0 256.7,366.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="65.0" y="401" width="395.3333333333333" height="50" rx="9" fill="#e0f5ee"></rect>
+<text x="262.7" y="434" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">业务已完成</text>
+<text x="75.0" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">平台收到与操作号相符的最终回执，只</text>
+<text x="75.0" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">是前端没有及时看到。</text>
+<line x1="262.66666666666663" y1="575" x2="262.66666666666663" y2="616" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="262.7,616 268.7,603.0 256.7,603.0" fill="#0a715c"></polygon>
+<rect x="50.0" y="623" width="425.3333333333333" height="143" rx="14" fill="#e0f5ee"></rect>
+<text x="74.0" y="662" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="start">恢复原任务显示</text>
+<text x="74.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">重新订阅或查详情，核对最终内容。无需</text>
+<text x="74.0" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">再次补货。</text>
+<line x1="720.0" y1="345" x2="720.0" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="720.0,379 726.0,366.0 714.0,366.0" fill="#4f6581"></polygon>
+<rect x="507.3333333333333" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="522.3333333333333" y="401" width="395.3333333333333" height="50" rx="9" fill="#fff2da"></rect>
+<text x="720.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">已受理或未知</text>
+<text x="532.3" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">对方正在处理，或收到请求以后回包失</text>
+<text x="532.3" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">联。</text>
+<line x1="720.0" y1="575" x2="720.0" y2="616" stroke="#94540d" stroke-width="2.3"></line>
+<polygon points="720.0,616 726.0,603.0 714.0,603.0" fill="#94540d"></polygon>
+<rect x="507.3333333333333" y="623" width="425.3333333333333" height="143" rx="14" fill="#fff2da"></rect>
+<text x="531.3" y="662" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">保留原单核对</text>
+<text x="531.3" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">用原编号查业务系统，或由有权人员登记</text>
+<text x="531.3" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查证结果。</text>
+<line x1="1177.3333333333333" y1="345" x2="1177.3333333333333" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1177.3,379 1183.3,366.0 1171.3,366.0" fill="#4f6581"></polygon>
+<rect x="964.6666666666666" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="979.6666666666666" y="401" width="395.3333333333333" height="50" rx="9" fill="#eeedff"></rect>
+<text x="1177.3" y="434" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">明确未送达</text>
+<text x="989.7" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">可以确定原操作尚未到业务方。</text>
+<line x1="1177.3333333333333" y1="575" x2="1177.3333333333333" y2="616" stroke="#5142bd" stroke-width="2.3"></line>
+<polygon points="1177.3,616 1183.3,603.0 1171.3,603.0" fill="#5142bd"></polygon>
+<rect x="964.6666666666666" y="623" width="425.3333333333333" height="143" rx="14" fill="#eeedff"></rect>
+<text x="988.7" y="662" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="start">具备条件后续办</text>
+<text x="988.7" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">重新检查有效范围与审批，不能重做其他</text>
+<text x="988.7" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">已完成步骤。</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">一套运行环境包含什么</title><desc id="desc">团队选择的是可审核的一整套配置。每次运行才分配独立实例。运行环境 / 名称、修订、启停、已核对的隔离提供方和镜像。沙箱 → OpenSandbox 或 Docker → 资源上限与一次性工作区 → 完成后确认回收。Harness → DSH 或 Codex → 校验版本、协议和回合 → 返回动作申请或终态。执行规则 → 允许工具及允许外连 → 模型回合上限 → 继承上游的访问限制。平台控制 → 身份、授权与预算 → 模型、检索和业务调用 → 事件、交付与持久状态。Harness 运行在沙箱内。模型和业务调用的授权由沙箱外的控制端完成。</desc>
+<rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    11.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">一套运行环境包含什么</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">团队选择的是可审核的一整套配置。每次运行才分配独立实例。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">Harness 运行在沙箱内。模型和业务调用的授权由沙箱外的控制端完成。</text>
+<rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">运行环境</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">名称、修订、启停、已核对的隔离提供方和镜像</text>
+<line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="210.0" y1="330" x2="1230.0" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="210.0" y1="330" x2="210.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="210.0,363 216.0,350.0 204.0,350.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="60.0" y="380" width="300.0" height="60" rx="10" fill="#eeedff"></rect>
+<text x="210.0" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">沙箱</text>
+<circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">OpenSandbox 或 Docker</text>
+<line x1="71.0" y1="538" x2="349.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">资源上限与一次性工作区</text>
+<line x1="71.0" y1="624" x2="349.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">完成后确认回收</text>
+<line x1="550.0" y1="330" x2="550.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="550.0,363 556.0,350.0 544.0,350.0" fill="#4f6581"></polygon>
+<rect x="390.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="400.0" y="380" width="300.0" height="60" rx="10" fill="#e7f3fa"></rect>
+<text x="550.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">Harness</text>
+<circle cx="418.0" cy="480" r="4" fill="#15627c"></circle>
+<text x="433.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">DSH 或 Codex</text>
+<line x1="411.0" y1="538" x2="689.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="418.0" cy="566" r="4" fill="#15627c"></circle>
+<text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">校验版本、协议和回合</text>
+<line x1="411.0" y1="624" x2="689.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="418.0" cy="652" r="4" fill="#15627c"></circle>
+<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">返回动作申请或终态</text>
+<line x1="890.0" y1="330" x2="890.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="890.0,363 896.0,350.0 884.0,350.0" fill="#4f6581"></polygon>
+<rect x="730.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="740.0" y="380" width="300.0" height="60" rx="10" fill="#e0f5ee"></rect>
+<text x="890.0" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">执行规则</text>
+<circle cx="758.0" cy="480" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">允许工具及允许外连</text>
+<line x1="751.0" y1="538" x2="1029.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="758.0" cy="566" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型回合上限</text>
+<line x1="751.0" y1="624" x2="1029.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="758.0" cy="652" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">继承上游的访问限制</text>
+<line x1="1230.0" y1="330" x2="1230.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1230.0,363 1236.0,350.0 1224.0,350.0" fill="#4f6581"></polygon>
+<rect x="1070.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1080.0" y="380" width="300.0" height="60" rx="10" fill="#fff2da"></rect>
+<text x="1230.0" y="419" fill="#94540d" font-size="23" font-weight="bold" text-anchor="middle">平台控制</text>
+<circle cx="1098.0" cy="480" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">身份、授权与预算</text>
+<line x1="1091.0" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="1098.0" cy="566" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型、检索和业务调用</text>
+<line x1="1091.0" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="1098.0" cy="652" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">事件、交付与持久状态</text>
+</svg>

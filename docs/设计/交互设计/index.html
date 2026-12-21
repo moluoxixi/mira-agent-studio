@@ -1,0 +1,503 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mira 交互设计</title>
+<style>
+:root{--ink:#172f50;--body:#233b59;--muted:#556b86;--stroke:#d8e1ed;--wash:#f6f8fc;--accent:#5142bd;--soft:#edebff;--green:#086f5f;--toc:264px;color-scheme:light}
+*{box-sizing:border-box}html{scroll-padding:24px 0}body{margin:0;color:var(--body);background:white;font:16px/1.9 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-decoration:underline;text-underline-offset:.23em;text-decoration-color:#b9b2eb}a:hover{text-decoration-color:currentColor}a:focus-visible,summary:focus-visible{outline:3px solid #7869e0;outline-offset:2px;border-radius:3px}
+.wrap{max-width:1560px;margin:auto;display:grid;grid-template-columns:var(--toc) minmax(0,1fr)}
+aside{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--wash);border-right:1px solid var(--stroke);scrollbar-width:thin;padding:22px 17px 32px}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--ink);font-weight:680;text-decoration:none;line-height:1.35}
+.mark{display:grid;place-items:center;border-radius:10px;color:white;background:var(--accent);font:700 21px/1 system-ui;width:35px;height:35px}
+aside .brand{margin:0 8px 21px}aside h2,.compact h2{font-size:12px;letter-spacing:.06em;font-weight:650;color:var(--muted);margin:17px 10px 5px}
+.toc a{display:flex;align-items:center;gap:10px;color:var(--ink);padding:6px 10px;font-size:14px;line-height:1.6;text-decoration:none;border-radius:6px}
+.toc a:hover,.toc a:focus-visible{background:#e6e8f7;color:var(--accent)}.toc b{color:var(--muted);font:550 12px/1.3 ui-monospace,monospace;letter-spacing:-.03em;min-width:22px}
+main{width:min(100%,1110px);padding:38px clamp(32px,5vw,80px) 70px;margin:0 auto;min-width:0}
+header{flex-wrap:wrap;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 0 24px;border-bottom:1px solid var(--stroke)}
+header .brand{display:none}.label,header small{font-weight:600;letter-spacing:.08em;color:var(--accent);font-size:13px}
+header small{color:var(--muted);letter-spacing:.02em}.pdf{font-size:14px;padding:7px 15px;background:var(--accent);color:white;border-radius:7px;text-decoration:none;white-space:nowrap}.pdf:hover{background:#4032a2}
+.switch{display:inline-flex;align-items:center;gap:3px;border-radius:8px;padding:4px;background:var(--wash);border:1px solid var(--stroke)}
+.switch a,.switch span{font-size:14px;font-weight:630;border-radius:5px;line-height:1.75;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);padding:4px 13px;white-space:nowrap;text-decoration:none}.switch a:hover{background:#eaedf6;color:var(--ink)}.switch span{color:#fff;background:var(--accent)}
+body.ui{--accent:#066454;--soft:#e3f5ee}body.ui .toc a:hover,body.ui .toc a:focus-visible{color:var(--green);background:var(--soft)}
+body.ui .pdf:hover{background:#0a5046}
+.home-link{color:var(--muted);font-size:14px;white-space:nowrap;text-decoration:none}.home-link:hover{color:var(--accent)}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;align-items:center}.quick a.guide{background:var(--soft);color:var(--accent);font-weight:650}.quick a.guide:hover{background:#dfdcfc}
+.toc a[href="#tech"]{background:#e9e7fd;color:#4234ad;font-weight:650}.toc a[href="#tech"] b{color:inherit}
+.fast{margin:0 0 22px;display:flex;flex-wrap:wrap;font-size:14px;column-gap:22px;row-gap:6px}.fast a{white-space:nowrap}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;background:#192f50;color:#eff4ff;font:14px/1.78 ui-monospace,"SFMono-Regular",Consolas,monospace;margin:18px 0 24px;border-radius:9px;padding:18px 21px}
+pre code{font:inherit;line-break:auto;padding:0;background:transparent;color:inherit}
+.compact{display:none}article{border-bottom:1px solid var(--stroke);padding:41px 0 8px;margin:0 0 24px}
+h1,h2,h3,h4{margin:0;color:var(--ink);font-weight:660;line-height:1.48;letter-spacing:-.018em}h1{font-size:clamp(28px,4vw,42px);margin:5px 0 20px}
+article h2{margin:45px 0 17px;font-size:25px}article h3{margin:33px 0 14px;font-size:19px}
+strong{color:var(--ink)}p{margin:14px 0}h1+p{font-size:17px;line-height:1.92}
+ul,ol{padding-left:1.45em;margin:12px 0 22px}li{padding-left:5px;margin:7px 0}li::marker{color:var(--accent);font-weight:640}
+figure{margin:0 0 24px}figure a{display:block;background:var(--wash);color:var(--muted);text-decoration:none}img{display:block;max-width:100%;width:100%;height:auto}
+figcaption{font-size:13px;color:var(--muted);margin:6px 0;text-align:right}a:hover figcaption{color:var(--accent)}
+.table{overflow:auto;margin:15px 0 23px;border:1px solid var(--stroke);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.78;text-align:left;min-width:540px}
+th,td{border-bottom:1px solid var(--stroke);padding:12px 15px;vertical-align:top}tbody tr:last-child td{border:none}
+th{color:var(--ink);font-weight:650;white-space:nowrap;background:#eef2fa}td:first-child{width:21%;min-width:120px;color:var(--ink);font-weight:570}
+tr:nth-child(even){background:#fafbfd}tr:hover{background:#f2f3fc}code{font: .9em/1.55 ui-monospace,"SFMono-Regular",Consolas,monospace;color:#364878;background:#eff2f9;border-radius:4px;padding:2px 4px;line-break:anywhere}
+.src{color:#285b73}article[id^=a] table{font-size:14px;min-width:625px;table-layout:fixed}article[id^=a] .src{font-family:ui-monospace,monospace;font-size:.95em}
+.pager{margin:42px 0 16px;display:flex;justify-content:space-between;gap:16px;font-size:14px}.pager a:last-child{text-align:right}
+.jump{position:fixed;bottom:12px;right:8px;border:1px solid var(--stroke);background:white;font-size:12px;border-radius:7px;color:var(--body);padding:5px 7px;text-decoration:none;box-shadow:0 2px 7px #18275912}
+.jump:hover{color:var(--accent)}@media(max-width:1480px){.jump{display:none}}article:target .label{color:var(--green)}
+@media(max-width:1020px){
+.wrap{display:block}aside,.jump,header small{display:none}header .brand{display:flex}main{padding:22px 5vw 54px}header{padding-bottom:18px;flex-wrap:wrap;gap:12px}.compact{display:block;border-bottom:1px solid var(--stroke);padding:11px 0}.compact summary{font-size:14px;font-weight:600;cursor:pointer;color:var(--accent)}
+.compact .toc{columns:2;column-gap:16px;padding-bottom:9px}.compact h2{break-after:avoid}.compact .toc a{break-inside:avoid}article{padding-top:24px}article h2{margin:31px 0 13px;font-size:22px}
+}
+@media(max-width:560px){header{align-items:flex-start}.quick{width:100%;margin:0}.switch{width:100%}.switch a,.switch span{flex:1}.home-link{display:none}.quick a{text-align:center;flex:1}.fast{column-gap:16px}pre{padding:14px 16px;font-size:13px}body{font-size:15px}h1+p{font-size:16px}.compact .toc{columns:1}.pdf{padding:6px 10px}.brand{font-size:17px}.mark{width:30px;height:30px;font-size:18px}.pager{font-size:13px}.table{border-radius:6px}td,th{padding:9px}.table table{font-size:14px}.label{font-size:12px}}
+@media print{aside,header,nav,.compact,.jump,.pager,figcaption{display:none}.wrap{display:block}main{width:100%;padding:0}body{font-size:10pt}article{break-before:page;margin:0;padding:0;border:0}article:first-of-type{break-before:auto}h1,h2,h3{break-after:avoid}h1{font-size:21pt}article h2{font-size:15pt}article h3{font-size:12pt}figure,tr{break-inside:avoid}.table{overflow:visible}table,article[id^=a] table{min-width:0;font-size:8pt}td,th{padding:5pt}a{color:inherit;text-decoration:none}}
+</style></head><body class="ui" id="top"><div class="wrap">
+<aside><a class="brand" href="#top"><span class="mark">M</span>Mira 交互设计</a><nav class="toc" aria-label="章节目录"><h2>工作台与通用操作</h2>
+<a href="#c00"><b>00</b>交互全景</a>
+<a href="#c01"><b>01</b>工作台与导航</a>
+<h2>配置和维护资源</h2>
+<a href="#c02"><b>02</b>Agent与Soul</a>
+<a href="#c03"><b>03</b>Skills文件编辑</a>
+<a href="#c04"><b>04</b>MCP与工具</a>
+<a href="#c05"><b>05</b>知识库与文档</a>
+<h2>使用与核验</h2>
+<a href="#c06"><b>06</b>对话与任务</a>
+<a href="#c07"><b>07</b>数字员工</a>
+<a href="#c08"><b>08</b>审批与业务回执</a>
+<a href="#c09"><b>09</b>回答质量与核验</a>
+<h2>协作与管理</h2>
+<a href="#c10"><b>10</b>资源广场与授权</a>
+<a href="#c11"><b>11</b>团队与平台设置</a>
+<a href="#c12"><b>12</b>用量日志与恢复</a>
+<h2>业务实例</h2>
+<a href="#c13"><b>13</b>业务全流程</a></nav></aside><main>
+<header><a class="brand" href="#top"><span class="mark">M</span>Mira 交互设计</a><nav class="switch" aria-label="切换设计分卷"><a href="../技术设计/index.html">技术设计</a><span aria-current="page">交互设计</span></nav><a class="home-link" href="../index.html">设计总览</a><div class="quick"><a class="pdf" href="./Mira-交互设计.pdf">交互设计 PDF ↗</a></div></header>
+<details class="compact"><summary>章节目录</summary><nav class="toc" aria-label="章节目录"><h2>工作台与通用操作</h2>
+<a href="#c00"><b>00</b>交互全景</a>
+<a href="#c01"><b>01</b>工作台与导航</a>
+<h2>配置和维护资源</h2>
+<a href="#c02"><b>02</b>Agent与Soul</a>
+<a href="#c03"><b>03</b>Skills文件编辑</a>
+<a href="#c04"><b>04</b>MCP与工具</a>
+<a href="#c05"><b>05</b>知识库与文档</a>
+<h2>使用与核验</h2>
+<a href="#c06"><b>06</b>对话与任务</a>
+<a href="#c07"><b>07</b>数字员工</a>
+<a href="#c08"><b>08</b>审批与业务回执</a>
+<a href="#c09"><b>09</b>回答质量与核验</a>
+<h2>协作与管理</h2>
+<a href="#c10"><b>10</b>资源广场与授权</a>
+<a href="#c11"><b>11</b>团队与平台设置</a>
+<a href="#c12"><b>12</b>用量日志与恢复</a>
+<h2>业务实例</h2>
+<a href="#c13"><b>13</b>业务全流程</a></nav></details>
+<article id="c00"><div class="label">MIRA　/　第 00 章</div><h1>交互全景</h1>
+<p><strong>先确认自己要做什么，再看当前团队和身份能操作哪些内容。</strong> 首次使用从首页的待办或可用 Agent 开始。维护者从资源和草稿开始。需要批准或核对的人从待办进入原事项，完成后回到原任务确认结果。</p>
+<p>本卷只讲使用者看到的页面、操作顺序和反馈。标为「界面」的图是功能分区示意，说明用户在哪里作选择、在哪里看结果。实际控件的位置会随可用宽度、权限和内容变化。</p>
+<h2 id="c00-1">01　工作入口与角色</h2>
+<figure><a href="./00-交互全景/01-工作入口与角色.svg" target="_blank" rel="noopener"><img alt="工作入口与角色" loading="eager" src="./00-交互全景/01-工作入口与角色.svg" width="1440" height="842"><figcaption>图 00.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c00-2">三件先确认的事</h3>
+<div class="table" tabindex="0" role="region" aria-label="使用者关心的问题"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">使用者关心的问题</th><th scope="col">先看哪里</th><th scope="col">决定下一步</th></tr></thead><tbody>
+<tr><td>现在替谁工作</td><td>左上团队、登录账号、数字员工的委托或岗位范围</td><td>个人委托与岗位派工分别选择，避免把私人材料交给整个岗位</td></tr>
+<tr><td>用哪一版内容</td><td>Agent 的在线版本、试点标记、Skill 版本、知识来源</td><td>看草稿、看旧版和正式使用各有入口。试跑之前确认本轮设置</td></tr>
+<tr><td>刚才的操作是否生效</td><td>保留草稿、发布结果、任务状态、业务回执</td><td>配置保存只改变草稿，任务受理后仍需查看结果，业务写入需要外部回执</td></tr>
+</tbody></table></div>
+<h3 id="c00-3">经常走的路线</h3>
+<ul><li><strong>想先使用一个 Agent。</strong> 找到已发布的 Agent，开始一轮对话。需要查商品时先选获准工具、填写编号，确认后发送。到任务中心找回未结束的工作。</li><li><strong>想搭建一个 Agent。</strong> 先准备角色、技能文件和可选工具。进入 Agent 草稿，选好角色、能力和运行环境，再试跑、核对回答、确定发布范围。</li><li><strong>想让岗位持续办理。</strong> 管理员先配置工号，确认可用 Agent 与资料。使用者发起个人委托，或由主管给岗位派工。事项办完后核对收件人与交付状态。</li><li><strong>想让外部应用查询。</strong> 到 MCP 服务选择具体服务和版本，在对外授权中选择接入应用与工具，指定使用期限和额度，等另一人复核。</li></ul>
+<h2 id="c00-4">02　从发起到交付</h2>
+<figure><a href="./00-交互全景/02-从发起到交付.svg" target="_blank" rel="noopener"><img alt="从发起到交付" loading="lazy" src="./00-交互全景/02-从发起到交付.svg" width="1440" height="900"><figcaption>图 00.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c00-5">页面需要表达的结果</h3>
+<div class="table" tabindex="0" role="region" aria-label="情况"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">情况</th><th scope="col">用户能做什么</th><th scope="col">容易误解的地方</th></tr></thead><tbody>
+<tr><td>暂时没有内容</td><td>清除筛选、切换团队，具备权限时创建或申请</td><td>没有结果与没有读取权限需要分开解释</td></tr>
+<tr><td>配置暂时不能用</td><td>查看禁用原因，补齐缺失条件或换获准资源</td><td>旧的选择可能仍在配置中，需主动核对</td></tr>
+<tr><td>正在处理</td><td>查看阶段、已完成步骤和新的正文，必要时返回任务中心</td><td>选择整段回复时，过程中可能只有进度</td></tr>
+<tr><td>需要人工处理</td><td>读原申请和影响范围，按本人职责补充、批准或退回</td><td>审核 Agent 和批准一次业务操作是两个入口</td></tr>
+<tr><td>结果不明</td><td>回到原任务核对回执和办理编号</td><td>再点一次可能重复提交业务</td></tr>
+<tr><td>结果已返回</td><td>查看来源、核验数据、提供反馈或提交修正</td><td>任务完成、回答可信和业务办成要分别确认</td></tr>
+</tbody></table></div>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c01">下一节　01 工作台与导航 →</a></div></article>
+<article id="c01"><div class="label">MIRA　/　第 01 章</div><h1>工作台与导航</h1>
+<p>用户进入 Mira 后先看到所在团队的工作首页。左侧导航按工作、资源、管理划分。团队切换、账号与站内提醒是跨页面入口。主区承载列表和详情，Agent 编辑器有独立的工作区。文件编辑、版本核对和授权确认使用弹层，可以回到原任务继续操作。</p>
+<h2 id="c01-1">01　工作台导航与任务入口</h2>
+<figure><a href="./01-工作台与导航/01-工作台导航与任务入口.svg" target="_blank" rel="noopener"><img alt="工作台导航与任务入口" loading="lazy" src="./01-工作台与导航/01-工作台导航与任务入口.svg" width="1440" height="842"><figcaption>图 01.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c01-2">按目的找到入口</h3>
+<div class="table" tabindex="0" role="region" aria-label="现在要做什么"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">现在要做什么</th><th scope="col">去哪里</th><th scope="col">打开后先看什么</th></tr></thead><tbody>
+<tr><td>处理等我决定的事</td><td>工作首页、审核中心或任务中心</td><td>待办对象、责任人、期限，自己需要给出的决定</td></tr>
+<tr><td>用或改一份 Agent</td><td>Agent 中心</td><td>当前可用版本，是否在修改草稿</td></tr>
+<tr><td>查以前的工作</td><td>对话工作台、数字员工或任务中心</td><td>对话标题、工号、事项或任务编号</td></tr>
+<tr><td>维护资源</td><td>Soul、Skills、MCP 服务、知识库</td><td>所属团队、版本、用途和使用范围</td></tr>
+<tr><td>确认效果或费用</td><td>回答质量、业务回执、运行记录、用量与预算</td><td>当前筛选的对象与时间范围</td></tr>
+<tr><td>管理团队及条件</td><td>团队与权限、连接、模型、运行环境、平台管理</td><td>自己的管理职责和更改将影响的团队</td></tr>
+</tbody></table></div>
+<p>成员看到的导航取决于角色和可供访问的内容。例如，有资料授权的使用者可以从工作空间进入知识库。管理员在业务页面同时看到权限设置和回执，其他成员只在自己范围内看回执。站内信未读数与审核、任务、贡献的待办计数分别计算，不能相加当作不同任务数。</p>
+<h2 id="c01-3">02　更换当前团队</h2>
+<figure><a href="./01-工作台与导航/02-更换当前团队.svg" target="_blank" rel="noopener"><img alt="更换当前团队" loading="lazy" src="./01-工作台与导航/02-更换当前团队.svg" width="1440" height="900"><figcaption>图 01.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c01-4">切换团队时会发生什么</h3>
+<p>打开指定团队的链接时先确认已加入该团队。正常进入时优先恢复上次仍能打开的团队。切换后回到新团队首页。原团队尚未保存的内容需要先处理，原来的选择也要在新团队下重新确认。</p>
+<p>初次打开页面或弹窗可能需要短暂等待。加载失败时可以尝试重新打开。工作区本身打不开时可以返回首页重新获取。展开移动菜单、收起桌面侧栏、列表或卡片布局属于界面偏好。选择的 Agent、用户身份、权限和版本由当前团队数据决定。</p>
+<h3 id="c01-5">共享控件的使用约定</h3>
+<ul><li>列表页使用统一页头、主操作、检索区和内容区。标题区与第一行内容至少相隔 16 像素。固定页头下滚动时要保留可读范围。</li><li><strong>单选下拉框</strong>用于模型、运行环境、版本等只能选一个值的字段。显示可理解的名称及必要的版本信息。较长名称要为展开箭头留出空间。更换上级选项后，下级选择须重新核对。</li><li><strong>复选框</strong>用于多个 Skill、MCP 服务中的工具或协作对象。全选只作用于明确标出的范围。一个工具若有多条来源，需要知道实际选择了哪条路由。不可用的旧绑定要能被识别和移除。</li><li><strong>分段选项</strong>适用于回复方式、视图切换等少量互斥选项。选择仅限试跑时，文案应明确本轮和保存后默认值的区别。</li><li>禁用按钮可在外层查看原因。悬停、键盘聚焦或点击外层都能看到说明，滚动、缩放或按 Esc 收起。说明应包含原因和恢复条件。</li><li>弹窗中，按取消、点遮罩和关闭都通过退出逻辑。内部可嵌套确认框，最后一层卸载才恢复背景滚动。加载中、无结果、无权限、操作失败分别给出对应的下一步。</li></ul>
+<h2 id="c01-6">03　按下保存后的反馈</h2>
+<figure><a href="./01-工作台与导航/03-按下保存后的反馈.svg" target="_blank" rel="noopener"><img alt="按下保存后的反馈" loading="lazy" src="./01-工作台与导航/03-按下保存后的反馈.svg" width="1440" height="883"><figcaption>图 01.03　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c01-7">保存、重试和离开</h3>
+<p>Agent、Skill、MCP 编辑分别维护未保存标记。站内跳转、浏览器前后导航及离开页面时检查。用户拒绝放弃就留在原编辑对象。保存成功后以重新取得的工作区为准，短提示用于确认操作，错误默认展示得更久。</p>
+<p>涉及他人或线上使用范围的改动，会先列出影响对象。核对后再确认。若期间有其他人更改，需要重新查看最新影响。遇到编辑冲突时先保留原输入，核对新版后重新提交。仅重新打开页面不能证明上一笔提交已成功。</p>
+<p>例如，维护者在另一窗口撤下了正在选择的工具。当前窗口可能仍有名称。保存端须拒绝过期定义，页面重新获取工具后让用户核对替代项。正式对话中的工具选择还要重新检查调用人与运行环境。</p>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c02">下一节　02 Agent与Soul →</a></div></article>
+<article id="c02"><div class="label">MIRA　/　第 02 章</div><h1>Agent与Soul</h1>
+<p>从「Agent 中心」新建或打开自己能编辑的 Agent。先写清它要完成的工作，再给它需要的能力。进入时可看到当前草稿和发布状态。编辑草稿不会直接改变团队正在用的版本。</p>
+<h2 id="c02-1">01　Agent配置页</h2>
+<figure><a href="./02-Agent与Soul/01-Agent配置页.svg" target="_blank" rel="noopener"><img alt="Agent配置页" loading="lazy" src="./02-Agent与Soul/01-Agent配置页.svg" width="1440" height="876"><figcaption>图 02.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c02-2">哪些可以多选，哪些只能选一个</h3>
+<ul><li><strong>角色。</strong> 点「选择 Soul」，按名称或正文搜索。可比较历史版本。采用前先看当前正文会被什么替换。个人 Soul 采用后作为自定义正文处理，也可以从头编写。</li><li><strong>Skills。</strong> 勾选需要的技能，再确认每份所用的版本。需要换版时先看文件差异。仅仅更新技能库，不会自动修改当前 Agent。</li><li><strong>MCP。</strong> 从服务分组展开工具。识别工具用途、来源和审批要求。只允许查商品时不要顺带选择写入操作。相同工具出现在多个服务中时，核对正在使用的来源。</li><li><strong>知识库和协作。</strong> 可选择是否使用全平台知识库。选协作者时写清它要做的事、能看哪些材料和是否要独立查询。</li><li><strong>运行。</strong> 模型和运行环境各选一个。需要让 Agent 决定下一步时开启分步处理。只安排固定核对工作时可继续手动指定工具。需按先后处理时再设顺序。无需先猜自己要创建哪种 Agent。</li></ul>
+<h2 id="c02-3">02　从草稿到可用版本</h2>
+<figure><a href="./02-Agent与Soul/02-从草稿到可用版本.svg" target="_blank" rel="noopener"><img alt="从草稿到可用版本" loading="lazy" src="./02-Agent与Soul/02-从草稿到可用版本.svg" width="1440" height="900"><figcaption>图 02.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c02-4">试跑、发布与历史版本</h3>
+<div class="table" tabindex="0" role="region" aria-label="场景"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">场景</th><th scope="col">先看什么</th><th scope="col">如何完成</th></tr></thead><tbody>
+<tr><td>查商品或核对库存</td><td>开启「必须有查询结果才能回答」，检查只读工具或知识来源</td><td>发一个能命中和一个无依据的问题，核对回答没有补写缺少的数量</td></tr>
+<tr><td>替换角色正文</td><td>当前正文、候选版本、覆盖提醒</td><td>取消保留原文，接受后核对示例问题与查询要求</td></tr>
+<tr><td>下拉选项已失效</td><td>当前值和不可用原因</td><td>重新取得权限或明确选择替代项，不用列表第一项代替旧值</td></tr>
+<tr><td>有必过题未验证</td><td>题集版本和未通过的具体问题</td><td>运行对应题目，核对结论后重新提交</td></tr>
+<tr><td>试跑完成但答错</td><td>查看符合预期、不符合预期和未评价的次数</td><td>标记「不符合预期」，修改后重试。发布页会提示复核，仍按团队规则审批</td></tr>
+<tr><td>只想小范围使用</td><td>当前在线版、试点人选和原可用范围</td><td>试点成员核对新版本，其他使用者继续用原版</td></tr>
+</tbody></table></div>
+<h3 id="c02-5">两种返回方式怎么选</h3>
+<p>流式返回可边生成边读。整段返回会先显示进度，最后展示正文。需要核验时先等核验完成。试跑里的切换只在本次生效。</p>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c03">下一节　03 Skills文件编辑 →</a></div></article>
+<article id="c03"><div class="label">MIRA　/　第 03 章</div><h1>Skills文件编辑</h1>
+<p>「Skills 中心」先展示名称、用途、负责人、范围和版本。外层卡片用于找技能。打开详情、编辑文件或检查版本时，再进入左侧文件树、右侧内容的工作区。</p>
+<h2 id="c03-1">01　技能文件工作区</h2>
+<figure><a href="./03-Skills文件编辑/01-技能文件工作区.svg" target="_blank" rel="noopener"><img alt="技能文件工作区" loading="lazy" src="./03-Skills文件编辑/01-技能文件工作区.svg" width="1440" height="876"><figcaption>图 03.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c03-2">三种起点</h3>
+<ol><li><strong>手动创建。</strong> 填写用途和主说明。在文件树新增文本文件或上传原件，明确目标目录。脚本、表格、示例和图片无需改成 Markdown。</li><li><strong>AI 创建。</strong> 描述目标、输入、格式和限制。查看生成的每个文件，按需编辑或采用。对已有技能改写时，确认哪些内容来自原件，哪些是本轮建议。</li><li><strong>导入。</strong> 可从主说明、文件夹、压缩包或已获准的远程来源开始。确认根目录和文件变化。替换配套文件前查看被覆盖、移除和保留的项目。</li></ol>
+<h2 id="c03-3">02　从建议文件到发布版本</h2>
+<figure><a href="./03-Skills文件编辑/02-从建议文件到发布版本.svg" target="_blank" rel="noopener"><img alt="从建议文件到发布版本" loading="lazy" src="./03-Skills文件编辑/02-从建议文件到发布版本.svg" width="1440" height="900"><figcaption>图 03.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c03-4">容易丢失工作的地方</h3>
+<div class="table" tabindex="0" role="region" aria-label="操作"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">操作</th><th scope="col">用户应核对</th><th scope="col">恢复方式</th></tr></thead><tbody>
+<tr><td>切换文件</td><td>左侧选中项与右侧完整路径一致，正文随选择改变</td><td>回到刚才的路径，保留未提交编辑</td></tr>
+<tr><td>改名或移除</td><td>检查主说明中的相对引用</td><td>修复引用或恢复原路径后再发布</td></tr>
+<tr><td>上传二进制文件</td><td>确认类型、大小和预览能力</td><td>无法预览时保留原件，不把二进制文件当文本改写</td></tr>
+<tr><td>保存后重新进入</td><td>在「草稿」中找到自己的工作副本</td><td>若来源已更新，先逐项核对差异再决定是否并入</td></tr>
+<tr><td>更新版本</td><td>核对使用者、变化和发布范围</td><td>在 Agent 草稿中显式换版，再试跑并发布</td></tr>
+<tr><td>无权下载或更改</td><td>查看缺少的权限</td><td>联系负责人取得相应的阅读、编辑或复制导出范围</td></tr>
+</tbody></table></div>
+<h3 id="c03-5">文件可见与技能可用</h3>
+<p>可以给一个 Agent 使用某个 Skill，同时不允许使用者浏览或导出其完整文件。含内部资料时，维护者要分别核对可阅读、可编辑、可绑定、可发布、可复制导出和可转授的人。</p>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c04">下一节　04 MCP与工具 →</a></div></article>
+<article id="c04"><div class="label">MIRA　/　第 04 章</div><h1>MCP与工具</h1>
+<p>MCP 服务页从服务列表开始。要查「门店 MCP 能做什么」，先看该服务下的工具。要把「查库存」提供给门店和采购两个服务，先在工具库确认定义，再分别创建或编辑服务。</p>
+<h2 id="c04-1">01　服务列表与工具选择</h2>
+<figure><a href="./04-MCP与工具/01-服务列表与工具选择.svg" target="_blank" rel="noopener"><img alt="服务列表与工具选择" loading="lazy" src="./04-MCP与工具/01-服务列表与工具选择.svg" width="1440" height="876"><figcaption>图 04.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c04-2">四个入口分别解决什么</h3>
+<div class="table" tabindex="0" role="region" aria-label="入口"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">入口</th><th scope="col">适合做什么</th><th scope="col">下一步</th></tr></thead><tbody>
+<tr><td>服务列表</td><td>查看已有的组合服务、已接入服务和它们能提供的工具</td><td>进入详情查看工具，核对关联 Agent 与可用范围</td></tr>
+<tr><td>工具库</td><td>按名称、用途或来源寻找可用工具</td><td>查看参数、用途和引用，再决定是否更新或创建</td></tr>
+<tr><td>来源与授权</td><td>维护已接入的上游、开放的能力与启用状态</td><td>重新发现后逐项核对。新增能力需要明确选择</td></tr>
+<tr><td>工具草稿</td><td>继续未完成的接口定义，查看待核对项</td><td>从上次编辑的字段继续，完成确认后再启用</td></tr>
+</tbody></table></div>
+<p><strong>选择本轮工具。</strong> 只有一项可用的只读操作时直接展示参数。存在多项操作或工具可能写入时，需要先明确选择。切换会清空上一项的参数。「否」和「不填写」分别表示明确回答和略过可选参数。工具定义发生更新时，需要重新选择并核对参数。</p>
+<p><strong>接入已有 MCP。</strong> 选择已登记的连接，发现上游提供的工具或可读资料。AI 可帮助整理名称和使用说明。核对用途、授权范围和审批要求后保存。发现为空时先检查连接和上游清单，不能凭空添加同名工具。</p>
+<p><strong>从业务接口文档创建。</strong> 可粘贴、导入说明或解析 OpenAPI。文档含多个接口时先选其中一个。检查哪些值由使用者填写，哪些字段由服务返回。AI 建议需要人工确认。</p>
+<h2 id="c04-3">02　按业务接口创建一个工具</h2>
+<figure><a href="./04-MCP与工具/02-按业务接口创建一个工具.svg" target="_blank" rel="noopener"><img alt="按业务接口创建一个工具" loading="lazy" src="./04-MCP与工具/02-按业务接口创建一个工具.svg" width="1440" height="900"><figcaption>图 04.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c04-4">服务变更与授权反馈</h3>
+<div class="table" tabindex="0" role="region" aria-label="遇到的情况"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">遇到的情况</th><th scope="col">用户能确认的事实</th><th scope="col">接下来怎么做</th></tr></thead><tbody>
+<tr><td>工具库为空</td><td>还没有可加入的托管工具或当前搜索无结果</td><td>清除筛选，创建工具，或直接接入已有 MCP</td></tr>
+<tr><td>工具已有新版</td><td>当前服务引用的版本与可用定义可能不同</td><td>核对变化、明确更新，再检查关联的 Agent 和外部授权</td></tr>
+<tr><td>原先的工具不能再选</td><td>可能已撤权、停用或被同一 Agent 从别处选中</td><td>确认来源，移除失效绑定或选择允许的版本</td></tr>
+<tr><td>外部应用没有可选工具</td><td>服务中还没有满足条件的真实只读查询</td><td>核对业务连接、应用登记和工具类型。内置示例不能直接对外</td></tr>
+<tr><td>授权结果不明</td><td>页面未得到明确返回</td><td>刷新本服务的授权列表，不重复申请</td></tr>
+</tbody></table></div>
+<h2 id="c04-5">03　从门店和采购看工具复用</h2>
+<figure><a href="./04-MCP与工具/03-从门店和采购看工具复用.svg" target="_blank" rel="noopener"><img alt="从门店和采购看工具复用" loading="lazy" src="./04-MCP与工具/03-从门店和采购看工具复用.svg" width="1440" height="828"><figcaption>图 04.03　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c04-6">内部使用和对外开放</h3>
+<p>内部使用由编辑者在 Agent 中展开服务并选择所需工具。对外使用打开该服务的「外部应用」，核对服务版本、接入应用、业务身份、限定用途、允许工具、截止时间和每日额度。申请与复核由不同且具备资格的人完成。复制连接地址只标识所选服务和版本。授权被收回或服务换版后，需要回到原授权核对。</p>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c05">下一节　05 知识库与文档 →</a></div></article>
+<article id="c05"><div class="label">MIRA　/　第 05 章</div><h1>知识库与文档</h1>
+<p>全平台只有一个生效的知识库。能读原文的人打开知识库后先看内容。仅有检索权限的人进入检索测试。能管理配置却无正文权限的人查看权限与设置。用户不必先挑选要搜索哪一套库。</p>
+<h2 id="c05-1">01　知识库内容工作区</h2>
+<figure><a href="./05-知识库与文档/01-知识库内容工作区.svg" target="_blank" rel="noopener"><img alt="知识库内容工作区" loading="lazy" src="./05-知识库与文档/01-知识库内容工作区.svg" width="1440" height="876"><figcaption>图 05.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c05-2">权限设置里的三个决定</h3>
+<ol><li><strong>谁能用。</strong> 在「人员与岗位」确认具体团队和使用者。岗位与个人分别配置。没有加入的人员不应因看到分享链接而获得原文。</li><li><strong>能看到什么。</strong> 检索片段和查看原文是两种范围。支持按文档分配时选定具体材料。运营与财务可以读同一份公共日历，同时只看各自授权的私有文档。</li><li><strong>来源能否区分文件。</strong> 外部库只提供整库查询时，Mira 只能控制谁能发起查询。获准者可能检索到其中任何内容。若库里含只有财务可读的资料，就不能给普通运营人员开放这一整库。</li></ol>
+<h2 id="c05-3">02　导入到可检索</h2>
+<figure><a href="./05-知识库与文档/02-导入到可检索.svg" target="_blank" rel="noopener"><img alt="导入到可检索" loading="lazy" src="./05-知识库与文档/02-导入到可检索.svg" width="1440" height="900"><figcaption>图 05.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c05-4">内容异常与来源变化</h3>
+<div class="table" tabindex="0" role="region" aria-label="场景"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">场景</th><th scope="col">用户看到什么</th><th scope="col">下一步</th></tr></thead><tbody>
+<tr><td>首次使用</td><td>没有有效来源或本人尚未获权</td><td>管理员确认是否已接入，普通使用者向负责团队申请</td></tr>
+<tr><td>引用有标题但打不开</td><td>只有片段权限、材料已停用、换源或授权变化</td><td>按原文权限和历史版本核对，不从缓存猜测内容</td></tr>
+<tr><td>只能检索没有文件夹</td><td>来源仅开放查询或本人没有原文权</td><td>检索后查看允许展示的片段，文档维护联系原库责任人</td></tr>
+<tr><td>远端索引还没就绪</td><td>复制、解析或核对尚未完成</td><td>查看状态和失败原因，保留原有可用方式</td></tr>
+<tr><td>需要更换整库</td><td>会影响其他团队、岗位、Agent 和旧资料</td><td>由有资格的平台管理员查看影响，明确确认后按新来源重新授权</td></tr>
+</tbody></table></div>
+<h3 id="c05-5">更换检索方式和更换来源</h3>
+<p>托管文档仍由 Mira 维护时，可以将检索方式换成 RAGFlow 专用索引，先检查材料版本和索引状态。改接其他团队维护的知识库则是平台级变更。管理员先确认权限能力、受影响对象和保留方式，再决定是否切换。不能让旧授权名单自动获得新库的全部内容。</p>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c06">下一节　06 对话与任务 →</a></div></article>
+<article id="c06"><div class="label">MIRA　/　第 06 章</div><h1>对话与任务</h1>
+<p>在「对话工作台」选择已发布 Agent，核对它的用途和当前团队。从 Agent 草稿点「试跑」则进入配置核对流程。两者的回复方式可以相同，正式工作使用工作台，后续才能从任务中心找到原任务继续处理。</p>
+<h2 id="c06-1">01　工作台的一轮对话</h2>
+<figure><a href="./06-对话与任务/01-工作台的一轮对话.svg" target="_blank" rel="noopener"><img alt="工作台的一轮对话" loading="lazy" src="./06-对话与任务/01-工作台的一轮对话.svg" width="1440" height="876"><figcaption>图 06.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c06-2">发出前可以改变什么</h3>
+<p>输入本轮问题，上传文件后点开预览核对提取内容。选择只读操作时先看属于哪个服务、实际查什么，再填必填参数并加入本轮。更换 Agent 或来源后，失效操作需移除或重新选择。发送前如出现确认窗口，按显示的真实参数决定是否继续。</p>
+<p>试跑可选「跟随草稿」「流式返回」或「整段返回」。选择整段时，过程中仍能知道正在准备、查询或生成。若持续没有新进度，先核对停在哪一步和等待时间，不因为仍有加载提示就推断查询已经成功。</p>
+<h2 id="c06-3">02　从请求到交付</h2>
+<figure><a href="./06-对话与任务/02-从请求到交付.svg" target="_blank" rel="noopener"><img alt="从请求到交付" loading="lazy" src="./06-对话与任务/02-从请求到交付.svg" width="1440" height="900"><figcaption>图 06.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c06-4">任务中心如何接回原工作</h3>
+<div class="table" tabindex="0" role="region" aria-label="当前状态"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">当前状态</th><th scope="col">先看什么</th><th scope="col">可以做什么</th></tr></thead><tbody>
+<tr><td>排队或执行中</td><td>处理阶段、等待时长和最近进度</td><td>继续等待或打开任务详情，确实要停止时使用任务操作</td></tr>
+<tr><td>已定时</td><td>计划时间与审批状态</td><td>按资格调整时间或取消，审批通过也可能尚未到期</td></tr>
+<tr><td>需补充信息</td><td>具体问题和已有材料</td><td>补齐缺项后继续，确认是否沿用上次结果</td></tr>
+<tr><td>待审批</td><td>申请内容、已指派人员和截止条件</td><td>从原申请查看，不要反复发起</td></tr>
+<tr><td>网络断开</td><td>重连后取回的任务和最后正文</td><td>原任务在执行时继续查看，若显示暂停则按原因处理</td></tr>
+<tr><td>已完成</td><td>正文、引用、附件和业务结果</td><td>逐项核对，按实际回答评价，必要时发起纠正</td></tr>
+<tr><td>权限改变</td><td>提示已失去访问或页面无法打开</td><td>回到有权进入的团队，联系资源维护者核实授权</td></tr>
+</tbody></table></div>
+<h3 id="c06-5">从历史里找到原问题</h3>
+<p>按 Agent、对话、关键词或任务编号查找。点进某轮查看当时的进度和来源。复用以前的附件时核对是复用文字还是仍有原件权限。材料更新后重新确认让 Agent 参考哪一份。</p>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c07">下一节　07 数字员工 →</a></div></article>
+<article id="c07"><div class="label">MIRA　/　第 07 章</div><h1>数字员工</h1>
+<p>数字员工有独立工号、主管、岗位范围和记忆。先分清「这是我个人交代的事，还是岗位要长期负责的事」。这会影响谁可以看结果、哪些记忆可用，以及主管交接时会带走什么。</p>
+<h2 id="c07-1">01　数字员工与事项详情</h2>
+<figure><a href="./07-数字员工/01-数字员工与事项详情.svg" target="_blank" rel="noopener"><img alt="数字员工与事项详情" loading="lazy" src="./07-数字员工/01-数字员工与事项详情.svg" width="1440" height="876"><figcaption>图 07.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c07-2">个人委托和岗位工作</h3>
+<div class="table" tabindex="0" role="region" aria-label="要素"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">要素</th><th scope="col">个人委托</th><th scope="col">岗位工作</th></tr></thead><tbody>
+<tr><td>发起</td><td>以本人需要为目标</td><td>以岗位职责和指定范围为目标</td></tr>
+<tr><td>资料</td><td>既要本人有权，也要岗位获准</td><td>按岗位授予的专用范围处理</td></tr>
+<tr><td>记忆</td><td>本人相关的委托记忆</td><td>经核对适合岗位使用的共同规则</td></tr>
+<tr><td>人员变动</td><td>不随主管移交给新主管</td><td>先核对事项、计划、授权和记忆再移交</td></tr>
+</tbody></table></div>
+<p>记忆可用于约定表达和长期偏好。重要的编号、金额、日期或本次例外适合明确写进本轮材料。看到旧规则与新制度冲突时，先复核再继续引用。</p>
+<h2 id="c07-3">02　从试岗到交付</h2>
+<figure><a href="./07-数字员工/02-从试岗到交付.svg" target="_blank" rel="noopener"><img alt="从试岗到交付" loading="lazy" src="./07-数字员工/02-从试岗到交付.svg" width="1440" height="900"><figcaption>图 07.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c07-4">员工生命周期中的检查点</h3>
+<div class="table" tabindex="0" role="region" aria-label="动作"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">动作</th><th scope="col">要先检查</th><th scope="col">完成后确认</th></tr></thead><tbody>
+<tr><td>试岗</td><td>已分配的 Agent 和允许访问的资料</td><td>是否能处理真实格式的材料，是否准确标记不知道的部分</td></tr>
+<tr><td>发起计划</td><td>触发时间或业务事件、执行对象和期限</td><td>下一次执行时间、是否启用、关联事项</td></tr>
+<tr><td>补充材料</td><td>当前缺少的字段和已有结论</td><td>新输入是否取代旧答案，是否需要重新批准</td></tr>
+<tr><td>授权到期或离岗</td><td>仍在处理的工作和待回执事项</td><td>停止新派工，交接已有事项并核对权限</td></tr>
+<tr><td>查看绩效</td><td>统计时间、事项范围和未结事项</td><td>结合超时、补充与实际交付解读结果</td></tr>
+</tbody></table></div>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c08">下一节　08 审批与业务回执 →</a></div></article>
+<article id="c08"><div class="label">MIRA　/　第 08 章</div><h1>审批与业务回执</h1>
+<p>先读待办标题里要求你作出的决定。批准一个 Agent 上线、批准一次补货和核对补货单是否被受理，分别在不同位置完成。</p>
+<h2 id="c08-1">01　三个需要人工判断的入口</h2>
+<figure><a href="./08-审批与业务回执/01-三个需要人工判断的入口.svg" target="_blank" rel="noopener"><img alt="三个需要人工判断的入口" loading="lazy" src="./08-审批与业务回执/01-三个需要人工判断的入口.svg" width="1440" height="876"><figcaption>图 08.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c08-2">两种审核分别看什么</h3>
+<p><strong>发布审核</strong>核对变更说明、角色、资料、工具、运行条件、试跑结果及实际受众。打开试点时尤其要核对哪些成员将先使用新版。退回后保留说明，修改者据此重新提交。</p>
+<p><strong>运行审批</strong>关注本次操作。查看实际目标、参数和依据。本人无权查看所需材料时，需先由有资格的人复核。不应因页面只剩一个可用按钮而默认同意。</p>
+<h2 id="c08-3">02　决定一笔补货申请</h2>
+<figure><a href="./08-审批与业务回执/02-决定一笔补货申请.svg" target="_blank" rel="noopener"><img alt="决定一笔补货申请" loading="lazy" src="./08-审批与业务回执/02-决定一笔补货申请.svg" width="1440" height="900"><figcaption>图 08.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c08-4">回执不明时避免重复办理</h3>
+<div class="table" tabindex="0" role="region" aria-label="回执状态"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">回执状态</th><th scope="col">目前可以确认</th><th scope="col">下一步</th></tr></thead><tbody>
+<tr><td>还没送出</td><td>没有下游受理的依据</td><td>检查审批、排队和运行条件</td></tr>
+<tr><td>已经受理</td><td>对方已接收，不一定已办完</td><td>等待最终回执或按原编号查单</td></tr>
+<tr><td>确认完成</td><td>对方已有确定结果</td><td>核对编号、数量和目标，发现错误要另外申请补救</td></tr>
+<tr><td>未确认</td><td>请求可能已经送达</td><td>保留原编号，刷新原单、查单或人工核实，不重复发起</td></tr>
+<tr><td>明确拒绝或未送达</td><td>核对可信的错误原因</td><td>改正参数、授权或来源后按允许的路径重新申请</td></tr>
+</tbody></table></div>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c09">下一节　09 回答质量与核验 →</a></div></article>
+<article id="c09"><div class="label">MIRA　/　第 09 章</div><h1>回答质量与核验</h1>
+<p>「回答质量」让团队知道哪些回答值得复查。最有效的入口是一条具体回答及它使用的材料。看任务是否完成、用户是否满意、关键字段是否有依据时，分别核对各自的记录。</p>
+<h2 id="c09-1">01　质量反馈与复测</h2>
+<figure><a href="./09-回答质量与核验/01-质量反馈与复测.svg" target="_blank" rel="noopener"><img alt="质量反馈与复测" loading="lazy" src="./09-回答质量与核验/01-质量反馈与复测.svg" width="1440" height="876"><figcaption>图 09.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c09-2">使用者与维护者分别能做什么</h3>
+<p>使用者在回答下方记录符合或不符合预期，必要时清除原评价。维护者从允许查看的回答进入复核。比较版本效果时使用相同的任务类型和时间范围，先确认评价和核验各自覆盖多少条。</p>
+<h2 id="c09-3">02　把一条错误回答变成可复查的问题</h2>
+<figure><a href="./09-回答质量与核验/02-把一条错误回答变成可复查的问题.svg" target="_blank" rel="noopener"><img alt="把一条错误回答变成可复查的问题" loading="lazy" src="./09-回答质量与核验/02-把一条错误回答变成可复查的问题.svg" width="1440" height="900"><figcaption>图 09.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c09-4">核验列表中的几种结果</h3>
+<div class="table" tabindex="0" role="region" aria-label="核对结果"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">核对结果</th><th scope="col">具体含义</th><th scope="col">下一步</th></tr></thead><tbody>
+<tr><td>已经完成</td><td>有最终返回</td><td>阅读正文和来源，再评价内容</td></tr>
+<tr><td>与来源一致</td><td>核验涉及的字段能得到支持</td><td>确认核验范围，逐行查看必要数据</td></tr>
+<tr><td>与来源冲突</td><td>来源与交付的值不一致</td><td>看原始行和列，核实是否选错版本</td></tr>
+<tr><td>仍需确认</td><td>缺少证据、格式无法确认或尚未处理完</td><td>补齐资料，允许时继续未处理的行</td></tr>
+<tr><td>未评价</td><td>尚无人提供明确反馈</td><td>保留未评价状态，避免误导统计</td></tr>
+</tbody></table></div>
+<h3 id="c09-5">批量核验的交互</h3>
+<p>上传表格后先预览列名、样例和行数。缺少关键值或表头重复时先修改原文件。遇到中断且还有可处理内容时，按提示继续剩余行。不同记录即使商品编号相同也要逐行核对。复核结论只覆盖已检查的字段和行。</p>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c10">下一节　10 资源广场与授权 →</a></div></article>
+<article id="c10"><div class="label">MIRA　/　第 10 章</div><h1>资源广场与授权</h1>
+<p>「资源广场」用于跨团队发现和申请可复用内容。先看来源团队、贡献的版本和实际包含的材料，再决定是申请使用、安装副本，还是只查看说明。</p>
+<h2 id="c10-1">01　发现与申请资源</h2>
+<figure><a href="./10-资源广场与授权/01-发现与申请资源.svg" target="_blank" rel="noopener"><img alt="发现与申请资源" loading="lazy" src="./10-资源广场与授权/01-发现与申请资源.svg" width="1440" height="876"><figcaption>图 10.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c10-2">贡献前与接收前</h3>
+<p>贡献人先核对允许共享的材料、版本、共享对象和期限。查看说明时留意附件、脚本、引用资料、提供方的内部操作和依赖。审批人按实际交付内容决定是否上架。</p>
+<p>接收人先核对当前团队。需要原团队维护的能力时，确认可用范围和更新方式。获得本地副本时，重新确认维护者、可见范围和依赖。不要默认沿用来源团队的知识权限、模型额度或业务身份。</p>
+<h2 id="c10-3">02　从贡献到团队使用</h2>
+<figure><a href="./10-资源广场与授权/02-从贡献到团队使用.svg" target="_blank" rel="noopener"><img alt="从贡献到团队使用" loading="lazy" src="./10-资源广场与授权/02-从贡献到团队使用.svg" width="1440" height="900"><figcaption>图 10.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c10-4">申请、安装和撤回的反馈</h3>
+<div class="table" tabindex="0" role="region" aria-label="情况"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">情况</th><th scope="col">当前可以判断</th><th scope="col">如何处理</th></tr></thead><tbody>
+<tr><td>看得到但不能申请</td><td>可能没有申请资格或该资源不再开放</td><td>核对上下架状态、团队资格和已有申请</td></tr>
+<tr><td>正在复核</td><td>尚未形成可接收的决定</td><td>查看原申请，补充用途或等复核人处理</td></tr>
+<tr><td>接收后无法运行</td><td>本地缺少资源或相应的访问范围</td><td>按缺失项重新配置，并用本团队身份验证</td></tr>
+<tr><td>已有相同内容</td><td>名称相同不一定属于同一个来源</td><td>比对版本、维护者和变化后决定怎样处理</td></tr>
+<tr><td>共享范围收窄</td><td>后续获取和原有副本的处理可能不同</td><td>分别核对已分发的版本、现有使用者和移交要求</td></tr>
+</tbody></table></div>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c11">下一节　11 团队与平台设置 →</a></div></article>
+<article id="c11"><div class="label">MIRA　/　第 11 章</div><h1>团队与平台设置</h1>
+<p>先看自己管理的是哪一层。团队管理员负责当前空间的成员和可用能力。部署管理员负责整套平台的接入和运行条件。使用同一账号同时承担两个职责时，保存前仍需确认目标团队。</p>
+<h2 id="c11-1">01　团队设置与平台管理</h2>
+<figure><a href="./11-团队与平台设置/01-团队设置与平台管理.svg" target="_blank" rel="noopener"><img alt="团队设置与平台管理" loading="lazy" src="./11-团队与平台设置/01-团队设置与平台管理.svg" width="1440" height="876"><figcaption>图 11.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c11-2">用户、连接与环境的设置次序</h3>
+<ol><li>通过登录或邀请加入目标团队。只有使用权限时先从已有 Agent 开始。需要修改配置时由管理员分配相应角色。</li><li>维护连接时确认目标团队、用途和适用身份。更新已保存的认证信息时，明确是保留、替换还是清除。连接测试通过后继续核对业务数据范围。</li><li>确认可用模型，设置运行环境的隔离方式、执行引擎、允许的步数和操作边界。配置完成后返回原 Agent 重新检查选择。</li><li>人员调整时先处理未完成工作、资源归属和审批职责，再移交或移除。遇到影响确认时核对仍在使用的所有对象。</li></ol>
+<h2 id="c11-3">02　配置可用的运行环境</h2>
+<figure><a href="./11-团队与平台设置/02-配置可用的运行环境.svg" target="_blank" rel="noopener"><img alt="配置可用的运行环境" loading="lazy" src="./11-团队与平台设置/02-配置可用的运行环境.svg" width="1440" height="900"><figcaption>图 11.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c11-4">设置页面的反馈</h3>
+<div class="table" tabindex="0" role="region" aria-label="遇到的问题"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">遇到的问题</th><th scope="col">优先查看</th><th scope="col">恢复条件</th></tr></thead><tbody>
+<tr><td>看不到入口</td><td>登录方式、团队和当前职责</td><td>切换到有权进入的团队或取得相应资格</td></tr>
+<tr><td>下拉框为空</td><td>上一级团队、连接或模型是否可用</td><td>完成登记并启用，重新打开下拉框选择</td></tr>
+<tr><td>原值已经停用</td><td>原值名称和失效说明</td><td>确认恢复使用或选择另一项后保存</td></tr>
+<tr><td>允许对话却不能调用工具</td><td>核对 Agent 所选工具、环境和业务范围</td><td>分别满足操作授权和运行条件</td></tr>
+<tr><td>平台显示隔离异常</td><td>检查当前环境、节点和最近的检查结果</td><td>管理员恢复依赖，确认能分配并回收工作区后重新验证</td></tr>
+</tbody></table></div>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c12">下一节　12 用量日志与恢复 →</a></div></article>
+<article id="c12"><div class="label">MIRA　/　第 12 章</div><h1>用量日志与恢复</h1>
+<p>费用异常先看「用量与预算」，办事结果先看任务详情和业务回执，配置是谁改的先看变更记录。平台管理员需要确认备份能否使用时，再进入备份与恢复演练。</p>
+<h2 id="c12-1">01　运营问题的定位入口</h2>
+<figure><a href="./12-用量日志与恢复/01-运营问题的定位入口.svg" target="_blank" rel="noopener"><img alt="运营问题的定位入口" loading="lazy" src="./12-用量日志与恢复/01-运营问题的定位入口.svg" width="1440" height="876"><figcaption>图 12.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c12-2">不同记录分别回答什么问题</h3>
+<div class="table" tabindex="0" role="region" aria-label="入口"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">入口</th><th scope="col">主要问题</th><th scope="col">继续查看</th></tr></thead><tbody>
+<tr><td>用量与预算</td><td>花在哪里，额度还有多少</td><td>时间、统计对象、调用种类、费用来源</td></tr>
+<tr><td>运行记录</td><td>谁用哪个 Agent 做了什么</td><td>具体尝试、步骤、协作与失败原因</td></tr>
+<tr><td>变更记录</td><td>谁改动了哪项资源</td><td>更改时间、影响对象和后续复核</td></tr>
+<tr><td>日志与异常</td><td>异常集中在哪一段过程</td><td>时间区间、类别、关联对象和处理责任</td></tr>
+<tr><td>备份与恢复演练</td><td>有没有可用副本和可执行的恢复步骤</td><td>最近备份、演练状态、缺少的依赖与交接人</td></tr>
+</tbody></table></div>
+<h2 id="c12-3">02　从预警定位问题</h2>
+<figure><a href="./12-用量日志与恢复/02-从预警定位问题.svg" target="_blank" rel="noopener"><img alt="从预警定位问题" loading="lazy" src="./12-用量日志与恢复/02-从预警定位问题.svg" width="1440" height="900"><figcaption>图 12.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c12-4">运营处理的完成条件</h3>
+<div class="table" tabindex="0" role="region" aria-label="需要处理"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">需要处理</th><th scope="col">先核对</th><th scope="col">完成后再看</th></tr></thead><tbody>
+<tr><td>临时追加额度</td><td>限额对象、用途、数量和截止时间</td><td>审批决定、有效范围及剩余额度</td></tr>
+<tr><td>外部账单不同</td><td>原调用、原金额和供应方凭据</td><td>调整值、差额和关联汇总</td></tr>
+<tr><td>人员或资源变化</td><td>已通知对象、授权和待处理的影响</td><td>保留、调整还是收回，后续是否还要复核</td></tr>
+<tr><td>演练失败</td><td>失败环节、准备条件、最近可用副本</td><td>按原因补齐条件，重新演练并核对恢复结果</td></tr>
+<tr><td>实际恢复</td><td>备份范围、时间和未结业务</td><td>恢复后重新登录，核对权限、文件、待办和业务回执</td></tr>
+</tbody></table></div>
+<div class="pager"><a href="#top">↑ 返回目录</a><a href="#c13">下一节　13 业务全流程 →</a></div></article>
+<article id="c13"><div class="label">MIRA　/　第 13 章</div><h1>业务全流程</h1>
+<p>以下场景用于从头推演系统设计。商品 A01 和 A02 来自项目内置示例。库存、补货和外部知识平台的接口以假设的企业接入说明处理条件。正式数据、审批人、可用文档以及第三方系统怎样受理，取决于具体部署。</p>
+<h2 id="c13-1">01　从选工具到回答商品问题</h2>
+<figure><a href="./13-业务全流程/01-从选工具到回答商品问题.svg" target="_blank" rel="noopener"><img alt="从选工具到回答商品问题" loading="lazy" src="./13-业务全流程/01-从选工具到回答商品问题.svg" width="1440" height="981"><figcaption>图 13.01　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c13-2">场景一　当班同事查 A02</h3>
+<p>用户只想知道“商品 A02 是什么，放在哪个区”。先把这个问题需要的最小信息列清楚。需要商品编号、商品名和陈列分区。不需要读取采购底价、个人记忆或其他门店库存。</p>
+<div class="table" tabindex="0" role="region" aria-label="角色和入口"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">角色和入口</th><th scope="col">操作</th><th scope="col">产生的状态</th></tr></thead><tbody>
+<tr><td>管理员进入 MCP 服务</td><td>在来源与授权启用示例商品查询，创建「门店 MCP」，选择 商品查询工具</td><td>获得一个内部服务。没有外部应用授权，没有真实库存接口</td></tr>
+<tr><td>编辑者进入 Agent</td><td>命名「商品复核员」，选择团队 Soul，要求只复述返回字段。按需勾选交接 Skill 和门店 MCP 中的查询工具</td><td>草稿固定正文、文件版本和工具路由，开启必须有查询结果</td></tr>
+<tr><td>编辑者选择执行方式</td><td>不开启分步，选择允许工具的环境、本地模型和回复方式</td><td>本轮将由人选择操作和填写参数。试跑可以临时选择整段返回</td></tr>
+<tr><td>试跑</td><td>输入问题，选择只读商品工具，填写 商品编号 A02，确认本轮参数</td><td>本次示例查询可提供“抽纸”和“个人护理区”。没有可据以回答库存的字段</td></tr>
+<tr><td>发布人</td><td>核对配置、试跑正文和评价，选择成员范围，按团队规则审核</td><td>符合条件的新版本可用。后续保存草稿不改变该版本</td></tr>
+<tr><td>使用者</td><td>重新打开正式对话，在当前权限下查询</td><td>保存任务、运行、阶段、来源和反馈入口</td></tr>
+</tbody></table></div>
+<p><strong>对照三个分支。</strong> 换成 A01 时来源对应纯牛奶、乳品区。查不到的编号只能说明该示例来源没有对应商品。用户不选择任何工具、也没有可检索知识时，强制查询模式提示本轮没有依据。若已经查到名称和分区但用户追问库存，应明确现有结果不含库存字段，不能拿名称和分区推算数量。</p>
+<h2 id="c13-3">02　从交班原话到人工结案</h2>
+<figure><a href="./13-业务全流程/02-从交班原话到人工结案.svg" target="_blank" rel="noopener"><img alt="从交班原话到人工结案" loading="lazy" src="./13-业务全流程/02-从交班原话到人工结案.svg" width="1440" height="900"><figcaption>图 13.02　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c13-4">场景二　数字员工整理交接表</h3>
+<p>主管给岗位一段原话，“小李明早补牛奶，纸巾盘点另行安排”。以项目中的交接复核示例作为 Skill 来源，点开主文件看步骤，再看示例、表单配置和脚本。发布后在交接 Agent 中勾选该版本。脚本文件仍是可维护的源码，这次执行不会运行它。</p>
+<div class="table" tabindex="0" role="region" aria-label="事项"><table><colgroup>
+<col style="width:18%">
+<col style="width:27%">
+<col style="width:27%">
+<col style="width:28%">
+</colgroup><thead><tr><th scope="col">事项</th><th scope="col">负责人</th><th scope="col">时间</th><th scope="col">复核人</th></tr></thead><tbody>
+<tr><td>补牛奶</td><td>小李</td><td>明早</td><td>待确认</td></tr>
+<tr><td>盘点纸巾</td><td>待确认</td><td>待确认</td><td>待确认</td></tr>
+</tbody></table></div>
+<p>上表是逐行读取原话应得到的字段关系。两条记录没有共享负责人和时间的依据。岗位可以参考“交班必须指定复核人”的记忆，但这条规则不能凭空补出具体人名。主管在待确认环节补充“盘点由小王负责，下午进行，两项都由小陈复核”。继续办理时，明确是否引用最近一轮结果。材料变化和审批条件重新核对。</p>
+<p>如果还需另一个部门的岗位独立核验，主管单独填写协办内容与截止日期。对方用自己获准的能力完成，返回约定回执。原岗位决定是否结案。后续换主管只移交岗位范围内的工作、计划和记忆。</p>
+<h2 id="c13-5">03　补货后看不到结果</h2>
+<figure><a href="./13-业务全流程/03-补货后看不到结果.svg" target="_blank" rel="noopener"><img alt="补货后看不到结果" loading="lazy" src="./13-业务全流程/03-补货后看不到结果.svg" width="1440" height="883"><figcaption>图 13.03　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c13-6">场景三　补货请求已经发出，页面没有收到结果</h3>
+<p>假设企业支持按原操作编号查回补货单。先创建补货工具，确认需填写的参数以及返回的业务编号、状态和回执。选择允许使用它的采购 MCP、Agent 和工号，登记业务规则、门店字段范围、数量上限、审批名单和期限。外部应用的只读服务不接受这项写入。</p>
+<p>办理人提交补货数量与门店，系统按实际参数生成待批对象。批准后核对规则未变，先持久化原操作编号，再发送业务请求。此时断网可能只影响浏览器，也可能影响业务响应。判断依据是原任务与原业务回执。</p>
+<ul><li>页面断开，平台仍得到成功回执。恢复后读原任务和最终状态，无需重发。</li><li>业务方只确认已受理。平台仍未取得最终结论。按原编号查单或交由有权人员核对，核对结束后再决定后续步骤。</li><li>请求可能送达但没有回执。保留未知状态，不能另起同一笔操作碰运气。明确未送达时才按规则重新申请。</li><li>发现数量错误且原单已经办成。以独立的新请求关联原单，重新核对业务条件并批准。取消本地任务不会自动撤销原单。</li></ul>
+<h2 id="c13-7">04　两支团队和三个文档</h2>
+<figure><a href="./13-业务全流程/04-两支团队和三个文档.svg" target="_blank" rel="noopener"><img alt="两支团队和三个文档" loading="lazy" src="./13-业务全流程/04-两支团队和三个文档.svg" width="1440" height="828"><figcaption>图 13.04　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c13-8">场景四　多个团队共用同一份知识</h3>
+<p>管理员建立自建库，运营可看《交接规范》和《公共日历》，财务可看《报销规则》和《公共日历》。文档在 Mira 维护，启用 RAGFlow 专用索引前核对版本和内容。两位成员提出同一句“节假日怎么处理”时，候选文档按各自身份过滤，模型不应拿到另一团队未获准的原文。</p>
+<p>有一天公司要求改接只提供检索 API 的内部平台。先确认该接口的全部可返回资料是否适合所有预定读者。如果接口同时能查到私人报销明细又不能做文档限制，就不能继续使用原来两份文档名单。可选路径是让上游提供只含公共材料的独立查询范围，或继续保留托管文档方式。</p>
+<p>管理员决定更换时，先查看全平台影响，解除未结的原库联验、切回本地并核对远端副本。确认后封存旧来源，按新能力重建授权并核对相关 Agent 与岗位。旧任务上的历史引用保留溯源意义，查看权按当前条件处理。</p>
+<h2 id="c13-9">05　从内部查询到外部应用</h2>
+<figure><a href="./13-业务全流程/05-从内部查询到外部应用.svg" target="_blank" rel="noopener"><img alt="从内部查询到外部应用" loading="lazy" src="./13-业务全流程/05-从内部查询到外部应用.svg" width="1440" height="900"><figcaption>图 13.05　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c13-10">场景五　把内部查询提供给外部盘点应用</h3>
+<p>工具维护者先接入企业真实的只读库存查询。部署侧登记盘点应用、业务主体、工具、目标和签发协议。将该工具选入门店 MCP，服务内部可以单独分配给相关 Agent。对外申请只选择库存查询，填写期限、日额度和理由。两位有资格的不同成员完成申请与复核。</p>
+<p>盘点应用使用本服务当前版本地址。它先读取获准工具，再提交业务编号。网关核对应用、授权、参数、限额和业务目标，向签发方取得仅供这次库存查询的短期业务身份。业务系统确认主体后返回字段，网关按映射交付。用户可从授权列表看当日使用量，从审计查调用编号。外部调用不产生工作台聊天记录，也不需要临时创建一个数字员工。</p>
+<h3 id="c13-11">发生变化时从哪里开始查</h3>
+<div class="table" tabindex="0" role="region" aria-label="用户现象"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">用户现象</th><th scope="col">第一处核对</th><th scope="col">进一步追踪</th></tr></thead><tbody>
+<tr><td>找不到原 Agent</td><td>当前团队、版本范围、试点和撤权</td><td>成员角色、发布与移交</td></tr>
+<tr><td>工具还在卡片上却不能调用</td><td>所属服务与工具版本</td><td>来源授权、环境、业务主体和参数范围</td></tr>
+<tr><td>技能包里有脚本但没有执行</td><td>文件类型与运行参考清单</td><td>如果需要真实业务操作，核对 MCP 是否已有获准接口</td></tr>
+<tr><td>对话一直没有正文</td><td>回复方式、任务阶段与最后活动时间</td><td>工具等待、模型、远程节点、审批和订阅状态</td></tr>
+<tr><td>能看结果却不能下载</td><td>上传者、交付类型和当前导出授权</td><td>受限资料、团队只读、原件是否真正保存</td></tr>
+<tr><td>预算比任务数消耗得快</td><td>从原任务查看用量明细</td><td>多轮模型、协作、试跑、评审、返工和外部费用</td></tr>
+</tbody></table></div>
+<div class="pager"><a href="#top">↑ 返回目录</a></div></article>
+</main></div><a class="jump" href="#top">↑ 目录</a></body></html>

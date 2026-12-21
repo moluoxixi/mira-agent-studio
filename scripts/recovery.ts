@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { defaultPlan, invalidPlan } from '../shared/recovery.ts'
+import { defaultPlan, invalidPlan } from '@mira/domain/recovery'
 
 process.umask(0o077)
 const args = process.argv.slice(2)
@@ -30,12 +30,12 @@ if (error || args.length > 2) {
     MIRA_MASTER_KEY: randomBytes(32).toString('base64'),
   }
   try {
-    const { Store } = await import('../server/store.ts')
-    const { backupCli, recoveryApi } = await import('../server/recovery.ts')
-    const { archiveProjection, restoreProjection } = await import('../server/central-backup.ts')
-    const { appendErasure } = await import('../server/recovery-ledger.ts')
-    const { capacity, faults } = await import('../server/recovery-exercise.ts')
-    const { AppError, digest } = await import('../server/core.ts')
+    const { Store } = await import('../apps/api/src/infrastructure/storage/store.ts')
+    const { backupCli, recoveryApi, appendErasure, capacity, faults } =
+      await import('../apps/api/src/modules/recovery/public.ts')
+    const { archiveProjection, restoreProjection } =
+      await import('../apps/api/src/infrastructure/storage/central-backup.ts')
+    const { AppError, digest } = await import('../apps/api/src/domain/core.ts')
     const store = new Store(resolve(dir, 'fixture.sqlite'), () => [])
     const copy = new Store(':memory:', () => [])
     try {
@@ -98,7 +98,7 @@ if (error || args.length > 2) {
       store.db.close()
     }
   } catch {
-    console.error('隔离演练未完成，请用 node --test tests/recovery*.test.ts 逐项定位。')
+    console.error('隔离演练未完成，请用 npm run test:api 逐项定位。')
     process.exitCode = 1
   } finally {
     rmSync(dir, { recursive: true })

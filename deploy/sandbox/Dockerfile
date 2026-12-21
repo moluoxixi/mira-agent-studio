@@ -9,6 +9,6 @@ COPY --from=lifecycle /execd /bootstrap.sh /opt/opensandbox/
 COPY --from=lifecycle /opt/opensandbox/ /opt/opensandbox/
 LABEL io.mira.worker="mira-0.4.0-execd-1.1.0"
 COPY --chmod=0555 codex /usr/local/bin/codex
-COPY cordis.patch.yml worker.py engines.py ./
+COPY cordis.patch.yml worker.py engines.py example_engine.py ./
 USER 65532:65532
 CMD ["python", "-IBu", "/opt/mira/worker.py"]

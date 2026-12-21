@@ -89,10 +89,11 @@ async def main():
                 if packet["op"] == "ping":
                     service.docker_client.images.get(IMAGE)
                     reply(rid, ok=True)
-                elif packet["op"] == "start" and nonce not in active:
+                elif packet["op"] in ("start", "warm") and nonce not in active:
+                    extra = 15 if packet["op"] == "warm" else 0
                     service.docker_client.images.get(IMAGE)
                     request = CreateSandboxRequest.model_validate({
-                        "image": {"uri": IMAGE}, "timeout": 165, "entrypoint": ["/bin/sleep", "155"],
+                        "image": {"uri": IMAGE}, "timeout": 165 + extra, "entrypoint": ["/bin/sleep", str(155 + extra)],
                         "resourceLimits": {"cpu": "1", "memory": "512Mi"},
                         "metadata": {"mira-lease": nonce},
                     })

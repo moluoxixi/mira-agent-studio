@@ -1,26 +1,7 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client"],
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true,
-    "skipLibCheck": true,
-    "noUncheckedSideEffectImports": true
+    "types": ["node", "vite/client"]
   },
-  "include": [
-    "server/**/*.ts",
-    "src/**/*.ts",
-    "src/**/*.vue",
-    "shared/**/*.ts",
-    "tests/**/*.ts",
-    "scripts/**/*.ts",
-    "vite.config.ts"
-  ]
+  "include": ["apps/**/*.ts", "apps/**/*.vue", "packages/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"]
 }

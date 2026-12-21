@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { Lab, secret } from './engine.ts'
 import { launch } from './web.ts'
 import { observability } from './observation.ts'
-import { traceKey, spanKey } from '../../server/telemetry.ts'
-import { AppError } from '../../server/core.ts'
-import { emptyConfig } from '../../shared/types.ts'
+import { traceKey, spanKey } from '../../apps/api/src/infrastructure/telemetry/telemetry.ts'
+import { AppError } from '../../apps/api/src/domain/core.ts'
+import { emptyConfig } from '@mira/domain/types'
 
 test(
   '两级独立 DSH 协作 → OTLP 收集器 → Langfuse 3 和直连，核对父子关系、用量与隐私',
