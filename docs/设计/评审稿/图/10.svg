@@ -1,0 +1,213 @@
+<svg width="608pt" height="527pt"
+ viewBox="0.00 0.00 608.00 527.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 514.24)">
+<title>10 持久工作区、挂载、版本与恢复 · 数据关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-514.24 595.32,-514.24 595.32,12.96 -12.96,12.96"/>
+
+<g id="edge2" class="edge">
+<title>workspace&#45;&gt;storage_copy</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M394.68,-376.72C394.68,-370.12 394.68,-362.95 394.68,-356.19"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="397.93,-379.26 391.43,-379.26 391.43,-377.96 397.93,-377.96 397.93,-379.26"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="394.68,-379.91 394.68,-376.66"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="394.68,-356.48 397.61,-349.98 394.68,-352.84 394.68,-350.36 394.68,-350.36 394.68,-350.36 394.68,-352.84 391.76,-349.98 394.68,-356.48"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>storage_copy&#45;&gt;mount_request</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M432.92,-302.09C445.83,-294.12 460.29,-285.2 473.42,-277.1"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="432.62,-306.09 429.21,-300.56 430.31,-299.88 433.73,-305.41 432.62,-306.09"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="430.36,-303.67 433.12,-301.96"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="473.49,-277.06 480.55,-276.13 476.58,-275.15 478.69,-273.85 478.69,-273.85 478.69,-273.85 476.58,-275.15 477.48,-271.15 473.49,-277.06"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>storage_copy&#45;&gt;checkpoint</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M348.5,-302.36C320.71,-288.33 290.68,-273.16 290.68,-273.16 290.68,-273.16 290.68,-152.08 290.68,-152.08 290.68,-152.08 298.79,-137.88 306.58,-124.24"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="352.06,-300.52 349.13,-306.32 347.97,-305.73 350.9,-299.93 352.06,-300.52"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="351.18,-303.71 348.28,-302.25"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="304.99,-120.48 310.63,-123.71 309.99,-124.83 304.34,-121.61 304.99,-120.48"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="308.13,-121.53 306.52,-124.35"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>mount_request&#45;&gt;writer_grant</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M467.67,-226.28C451.19,-218.09 432.62,-208.86 415.89,-200.55"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="471.24,-224.43 468.35,-230.25 467.19,-229.67 470.08,-223.85 471.24,-224.43"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="470.38,-227.63 467.47,-226.18"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="415.98,-200.59 411.46,-195.08 412.72,-198.98 410.5,-197.87 410.5,-197.87 410.5,-197.87 412.72,-198.98 408.85,-200.32 415.98,-200.59"/>
+</g>
+
+<g id="edge12" class="edge">
+<title>mount_request&#45;&gt;restore_check</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M514.68,-224.84C514.68,-182.63 514.68,-97.06 514.68,-52.29"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="517.93,-227.31 511.43,-227.31 511.43,-226.01 517.93,-226.01 517.93,-227.31"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="514.68,-227.96 514.68,-224.71"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="514.68,-52.35 517.61,-45.85 514.68,-48.72 514.68,-46.24 514.68,-46.24 514.68,-46.24 514.68,-48.72 511.76,-45.85 514.68,-52.35"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>writer_grant&#45;&gt;checkpoint</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M350.76,-149.06C346.53,-142.1 341.9,-134.47 337.56,-127.33"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="354.86,-149.54 349.31,-152.92 348.63,-151.81 354.19,-148.43 354.86,-149.54"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="352.42,-151.79 350.73,-149.01"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="337.57,-127.36 336.7,-120.28 335.69,-124.25 334.4,-122.13 334.4,-122.13 334.4,-122.13 335.69,-124.25 331.7,-123.32 337.57,-127.36"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>checkpoint&#45;&gt;checkpoint</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" stroke-dasharray="5,2" d="M391.57,-109.98C398.19,-107.63 402.36,-103.82 402.36,-98.56 402.36,-94.24 399.54,-90.9 394.87,-88.54"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="390.17,-113.81 388.26,-107.6 389.5,-107.22 391.41,-113.43 390.17,-113.81"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="388.59,-110.9 391.7,-109.94"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="395.05,-88.61 389.97,-83.61 391.64,-87.35 389.31,-86.49 389.31,-86.49 389.31,-86.49 391.64,-87.35 387.94,-89.1 395.05,-88.61"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>checkpoint&#45;&gt;workspace_head</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M335.6,-73.02C340.5,-64.94 345.96,-55.97 350.86,-47.91"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="337.05,-76.88 331.5,-73.5 332.17,-72.39 337.73,-75.77 337.05,-76.88"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="333.94,-75.75 335.63,-72.97"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="349.25,-44.3 354.8,-47.68 354.13,-48.79 348.57,-45.41 349.25,-44.3"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="352.36,-45.43 350.67,-48.21"/>
+</g>
+
+<g id="edge11" class="edge">
+<title>checkpoint&#45;&gt;wait_evidence</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" stroke-dasharray="5,2" d="M249.55,-76.74C216.06,-66.94 176.11,-55.25 142.19,-45.33"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="252.84,-74.32 251.01,-80.56 249.76,-80.19 251.59,-73.95 252.84,-74.32"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="252.55,-77.62 249.43,-76.71"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="142.1,-45.3 136.69,-40.67 138.61,-44.28 136.23,-43.58 136.23,-43.58 136.23,-43.58 138.61,-44.28 135.04,-46.28 142.1,-45.3"/>
+</g>
+
+<g id="edge13" class="edge">
+<title>checkpoint&#45;&gt;restore_check</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" stroke-dasharray="5,2" d="M381.3,-74.42C403.36,-66.01 428.35,-56.47 450.69,-47.94"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="380.13,-78.35 377.81,-72.28 379.02,-71.81 381.34,-77.89 380.13,-78.35"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="378.36,-75.55 381.4,-74.39"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="450.79,-47.9 457.9,-48.32 454.18,-46.61 456.5,-45.72 456.5,-45.72 456.5,-45.72 454.18,-46.61 455.82,-42.85 450.79,-47.9"/>
+</g>
+
+<g id="edge14" class="edge">
+<title>checkpoint&#45;&gt;workspace_hold</title>
+<path fill="none" stroke="#7a5c28" stroke-width="1.15" d="M287.22,-73.74C276.3,-65.96 264.13,-57.3 253.01,-49.38"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="291.11,-72.52 287.34,-77.82 286.28,-77.06 290.05,-71.77 291.11,-72.52"/>
+<polyline fill="none" stroke="#7a5c28" stroke-width="1.15" points="289.76,-75.55 287.11,-73.66"/>
+<polygon fill="#7a5c28" stroke="#7a5c28" stroke-width="1.15" points="252.91,-49.31 249.31,-43.16 249.95,-47.21 247.93,-45.77 247.93,-45.77 247.93,-45.77 249.95,-47.21 245.92,-47.93 252.91,-49.31"/>
+</g>
+
+<g id="edge1" class="edge">
+<title>session_binding&#45;&gt;workspace</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M394.68,-452.76C394.68,-446.16 394.68,-438.99 394.68,-432.23"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="397.93,-455.3 391.43,-455.3 391.43,-454 397.93,-454 397.93,-455.3"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="394.68,-455.95 394.68,-452.7"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="394.68,-432.52 397.61,-426.02 394.68,-428.88 394.68,-426.4 394.68,-426.4 394.68,-426.4 394.68,-428.88 391.76,-426.02 394.68,-432.52"/>
+</g>
+
+<g id="edge10" class="edge">
+<title>job_wait&#45;&gt;wait_evidence</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M118.29,-73.48C110.71,-66 102.33,-57.72 94.6,-50.09"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="122.4,-72.98 117.84,-77.6 116.91,-76.69 121.48,-72.06 122.4,-72.98"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="120.58,-75.75 118.27,-73.46"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="94.78,-50.27 92.21,-43.62 92.19,-47.72 90.43,-45.97 90.43,-45.97 90.43,-45.97 92.19,-47.72 88.1,-47.79 94.78,-50.27"/>
+</g>
+
+<g id="edge15" class="edge">
+<title>job_wait&#45;&gt;workspace_hold</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" stroke-dasharray="5,2" d="M166.75,-73.48C174.22,-66 182.49,-57.72 190.12,-50.09"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="167.24,-77.58 162.64,-72.99 163.56,-72.07 168.16,-76.66 167.24,-77.58"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="164.48,-75.75 166.78,-73.45"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="189.91,-50.3 196.57,-47.77 192.48,-47.73 194.23,-45.98 194.23,-45.98 194.23,-45.98 192.48,-47.73 192.44,-43.64 189.91,-50.3"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>instance_lease&#45;&gt;writer_grant</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M365.68,-224.64C365.68,-218.04 365.68,-210.87 365.68,-204.11"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="368.93,-227.18 362.43,-227.18 362.43,-225.88 368.93,-225.88 368.93,-227.18"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="365.68,-227.83 365.68,-224.58"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="365.68,-204.4 368.61,-197.9 365.68,-200.76 365.68,-198.28 365.68,-198.28 365.68,-198.28 365.68,-200.76 362.76,-197.9 365.68,-204.4"/>
+</g>
+
+<g id="node1" class="node">
+<title>workspace</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M450.36,-425.24C450.36,-425.24 339,-425.24 339,-425.24 333,-425.24 327,-419.24 327,-413.24 327,-413.24 327,-392.2 327,-392.2 327,-386.2 333,-380.2 339,-380.2 339,-380.2 450.36,-380.2 450.36,-380.2 456.36,-380.2 462.36,-386.2 462.36,-392.2 462.36,-392.2 462.36,-413.24 462.36,-413.24 462.36,-419.24 456.36,-425.24 450.36,-425.24"/>
+<text xml:space="preserve" text-anchor="start" x="379.68" y="-408.12" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">工作区</text>
+<text xml:space="preserve" text-anchor="start" x="361.67" y="-389.52" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_workspace</text>
+</g>
+
+<g id="node2" class="node">
+<title>storage_copy</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M450.36,-349.2C450.36,-349.2 339,-349.2 339,-349.2 333,-349.2 327,-343.2 327,-337.2 327,-337.2 327,-316.16 327,-316.16 327,-310.16 333,-304.16 339,-304.16 339,-304.16 450.36,-304.16 450.36,-304.16 456.36,-304.16 462.36,-310.16 462.36,-316.16 462.36,-316.16 462.36,-337.2 462.36,-337.2 462.36,-343.2 456.36,-349.2 450.36,-349.2"/>
+<text xml:space="preserve" text-anchor="start" x="374.68" y="-332.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">存储副本</text>
+<text xml:space="preserve" text-anchor="start" x="352.67" y="-313.48" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_storage_copy</text>
+</g>
+
+<g id="node3" class="node">
+<title>mount_request</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M570.36,-273.16C570.36,-273.16 459,-273.16 459,-273.16 453,-273.16 447,-267.16 447,-261.16 447,-261.16 447,-240.12 447,-240.12 447,-234.12 453,-228.12 459,-228.12 459,-228.12 570.36,-228.12 570.36,-228.12 576.36,-228.12 582.36,-234.12 582.36,-240.12 582.36,-240.12 582.36,-261.16 582.36,-261.16 582.36,-267.16 576.36,-273.16 570.36,-273.16"/>
+<text xml:space="preserve" text-anchor="start" x="494.68" y="-256.04" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">挂载申请</text>
+<text xml:space="preserve" text-anchor="start" x="469.67" y="-237.44" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_mount_request</text>
+</g>
+
+<g id="node4" class="node">
+<title>writer_grant</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M421.36,-197.12C421.36,-197.12 310,-197.12 310,-197.12 304,-197.12 298,-191.12 298,-185.12 298,-185.12 298,-164.08 298,-164.08 298,-158.08 304,-152.08 310,-152.08 310,-152.08 421.36,-152.08 421.36,-152.08 427.36,-152.08 433.36,-158.08 433.36,-164.08 433.36,-164.08 433.36,-185.12 433.36,-185.12 433.36,-191.12 427.36,-197.12 421.36,-197.12"/>
+<text xml:space="preserve" text-anchor="start" x="345.68" y="-180" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">写入代次</text>
+<text xml:space="preserve" text-anchor="start" x="323.67" y="-161.4" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_writer_grant</text>
+</g>
+
+<g id="node5" class="node">
+<title>checkpoint</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M376.36,-121.08C376.36,-121.08 265,-121.08 265,-121.08 259,-121.08 253,-115.08 253,-109.08 253,-109.08 253,-88.04 253,-88.04 253,-82.04 259,-76.04 265,-76.04 265,-76.04 376.36,-76.04 376.36,-76.04 382.36,-76.04 388.36,-82.04 388.36,-88.04 388.36,-88.04 388.36,-109.08 388.36,-109.08 388.36,-115.08 382.36,-121.08 376.36,-121.08"/>
+<text xml:space="preserve" text-anchor="start" x="300.68" y="-103.96" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">提交版本</text>
+<text xml:space="preserve" text-anchor="start" x="284.67" y="-85.36" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_checkpoint</text>
+</g>
+
+<g id="node6" class="node">
+<title>workspace_head</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M421.36,-45.04C421.36,-45.04 310,-45.04 310,-45.04 304,-45.04 298,-39.04 298,-33.04 298,-33.04 298,-12 298,-12 298,-6 304,0 310,0 310,0 421.36,0 421.36,0 427.36,0 433.36,-6 433.36,-12 433.36,-12 433.36,-33.04 433.36,-33.04 433.36,-39.04 427.36,-45.04 421.36,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="345.68" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">版本指针</text>
+<text xml:space="preserve" text-anchor="start" x="317.67" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_workspace_head</text>
+</g>
+
+<g id="node7" class="node">
+<title>wait_evidence</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M123.36,-45.04C123.36,-45.04 12,-45.04 12,-45.04 6,-45.04 0,-39.04 0,-33.04 0,-33.04 0,-12 0,-12 0,-6 6,0 12,0 12,0 123.36,0 123.36,0 129.36,0 135.36,-6 135.36,-12 135.36,-12 135.36,-33.04 135.36,-33.04 135.36,-39.04 129.36,-45.04 123.36,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">等待依据</text>
+<text xml:space="preserve" text-anchor="start" x="22.67" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_wait_evidence</text>
+</g>
+
+<g id="node8" class="node">
+<title>restore_check</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M570.36,-45.04C570.36,-45.04 459,-45.04 459,-45.04 453,-45.04 447,-39.04 447,-33.04 447,-33.04 447,-12 447,-12 447,-6 453,0 459,0 459,0 570.36,0 570.36,0 576.36,0 582.36,-6 582.36,-12 582.36,-12 582.36,-33.04 582.36,-33.04 582.36,-39.04 576.36,-45.04 570.36,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="494.68" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">恢复核验</text>
+<text xml:space="preserve" text-anchor="start" x="469.67" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_restore_check</text>
+</g>
+
+<g id="node9" class="node">
+<title>workspace_hold</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M272.36,-45.04C272.36,-45.04 161,-45.04 161,-45.04 155,-45.04 149,-39.04 149,-33.04 149,-33.04 149,-12 149,-12 149,-6 155,0 161,0 161,0 272.36,0 272.36,0 278.36,0 284.36,-6 284.36,-12 284.36,-12 284.36,-33.04 284.36,-33.04 284.36,-39.04 278.36,-45.04 272.36,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="196.68" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">限期保留</text>
+<text xml:space="preserve" text-anchor="start" x="168.67" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#7a5c28">m_workspace_hold</text>
+</g>
+
+<g id="node10" class="node">
+<title>session_binding</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M450.36,-501.28C450.36,-501.28 339,-501.28 339,-501.28 333,-501.28 327,-495.28 327,-489.28 327,-489.28 327,-468.24 327,-468.24 327,-462.24 333,-456.24 339,-456.24 339,-456.24 450.36,-456.24 450.36,-456.24 456.36,-456.24 462.36,-462.24 462.36,-468.24 462.36,-468.24 462.36,-489.28 462.36,-489.28 462.36,-495.28 456.36,-501.28 450.36,-501.28"/>
+<text xml:space="preserve" text-anchor="start" x="363" y="-484.16" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">07 / 路径绑定</text>
+<text xml:space="preserve" text-anchor="start" x="343.67" y="-465.56" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_session_binding</text>
+</g>
+
+<g id="node11" class="node">
+<title>job_wait</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M198.36,-121.08C198.36,-121.08 87,-121.08 87,-121.08 81,-121.08 75,-115.08 75,-109.08 75,-109.08 75,-88.04 75,-88.04 75,-82.04 81,-76.04 87,-76.04 87,-76.04 198.36,-76.04 198.36,-76.04 204.36,-76.04 210.36,-82.04 210.36,-88.04 210.36,-88.04 210.36,-109.08 210.36,-109.08 210.36,-115.08 204.36,-121.08 198.36,-121.08"/>
+<text xml:space="preserve" text-anchor="start" x="111" y="-103.96" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">07 / 等待清单</text>
+<text xml:space="preserve" text-anchor="start" x="112.68" y="-85.36" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_job_wait</text>
+</g>
+
+<g id="node12" class="node">
+<title>instance_lease</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M421.36,-273.16C421.36,-273.16 310,-273.16 310,-273.16 304,-273.16 298,-267.16 298,-261.16 298,-261.16 298,-240.12 298,-240.12 298,-234.12 304,-228.12 310,-228.12 310,-228.12 421.36,-228.12 421.36,-228.12 427.36,-228.12 433.36,-234.12 433.36,-240.12 433.36,-240.12 433.36,-261.16 433.36,-261.16 433.36,-267.16 427.36,-273.16 421.36,-273.16"/>
+<text xml:space="preserve" text-anchor="start" x="334" y="-256.04" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">09 / 实例租约</text>
+<text xml:space="preserve" text-anchor="start" x="317.67" y="-237.44" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_instance_lease</text>
+</g>
+</g>
+</svg>

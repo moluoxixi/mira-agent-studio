@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">团队设置与平台管理</title><desc id="desc">门店已有对应团队、企业名单可同步且身份匹配时，新增店员同步后自动入队，无需逐人邀请或二次入队审批（设计目标）。团队与权限 / 邀请成员 / 团队成员 · 真人与数字员工 · 权限和移交 / 涉及授权收窄时先阅读影响范围，避免打断仍在运行的工作。。需要设置什么 → 成员角色与团队 → 连接及可用范围 → 模型与运行环境 → 隔离检查与节点状态。保存前确认什么 → 被修改的成员、当前角色、待交接对象 → 哪个团队能用这条连接，允许哪些数据离开 → 模型和运行环境各自的选择，许可的工具与步数 → 实际隔离状态、上一次检查时间、异常原因。只启用模型不会自动允许工具访问，给用户编辑权也不会自动授予全部业务资料。</desc>
+<title id="title">团队设置与平台管理</title><desc id="desc">入队映射已经核准、团队存在且身份匹配时，门店新增店员可通过同步自动入队（待实现）。团队与权限 / 邀请成员 / 团队成员 · 真人与数字员工 · 权限和移交 / 涉及授权收窄时先阅读影响范围，避免打断仍在运行的工作。。需要设置什么 → 成员角色与团队 → 连接及可用范围 → 模型与运行环境 → 隔离检查与节点状态。保存前确认什么 → 被修改的成员、当前角色、待交接对象 → 哪个团队能用这条连接，允许哪些数据离开 → 模型和运行环境各自的选择，许可的工具与步数 → 实际隔离状态、上一次检查时间、异常原因。只启用模型不会自动允许工具访问，给用户编辑权也不会自动授予全部业务资料。</desc>
 <rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    团队与平台设置</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    11.01</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">团队设置与平台管理</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">门店已有对应团队、企业名单可同步且身份匹配时，新增店员同步后自动入队，无需逐人邀请或二次入队审批（设计目标）。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">入队映射已经核准、团队存在且身份匹配时，门店新增店员可通过同步自动入队（待实现）。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>

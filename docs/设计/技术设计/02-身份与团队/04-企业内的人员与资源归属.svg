@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">企业内的人员与资源归属</title><desc id="desc">待实现。用租户确认客户归属，用组织记录任职，用团队授予协作范围。租户甲 / 企业级管理核对企业授权，团队业务另验团队资格。组织与人员 → 部门、门店及上下级 → 人员与多份任职 → 按上游稳定标识核对。账号与资格 → 登录账号可以跨企业 → 各企业独立核对成员 → 团队另行分配角色。团队与资源 → 每个团队归一家企业 → 管理 Agent、任务和文件 → 同企业共享须明确授权。企业配置 → 目录连接和同步规则 → 最多一个固定知识源 → 环境开放范围与配额。同名部门、同名团队或相同工号都不能建立跨企业授权。调岗时重新计算当前成员的有效权限。</desc>
+<rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    身份与团队</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    02.04</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">企业内的人员与资源归属</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">待实现。用租户确认客户归属，用组织记录任职，用团队授予协作范围。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">同名部门、同名团队或相同工号都不能建立跨企业授权。调岗时重新计算当前成员的有效权限。</text>
+<rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">租户甲</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">企业级管理核对企业授权，团队业务另验团队资格</text>
+<line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="210.0" y1="330" x2="1230.0" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="210.0" y1="330" x2="210.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="210.0,363 216.0,350.0 204.0,350.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="60.0" y="380" width="300.0" height="60" rx="10" fill="#eeedff"></rect>
+<text x="210.0" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">组织与人员</text>
+<circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">部门、门店及上下级</text>
+<line x1="71.0" y1="538" x2="349.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">人员与多份任职</text>
+<line x1="71.0" y1="624" x2="349.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按上游稳定标识核对</text>
+<line x1="550.0" y1="330" x2="550.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="550.0,363 556.0,350.0 544.0,350.0" fill="#4f6581"></polygon>
+<rect x="390.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="400.0" y="380" width="300.0" height="60" rx="10" fill="#e7f3fa"></rect>
+<text x="550.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">账号与资格</text>
+<circle cx="418.0" cy="480" r="4" fill="#15627c"></circle>
+<text x="433.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">登录账号可以跨企业</text>
+<line x1="411.0" y1="538" x2="689.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="418.0" cy="566" r="4" fill="#15627c"></circle>
+<text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">各企业独立核对成员</text>
+<line x1="411.0" y1="624" x2="689.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="418.0" cy="652" r="4" fill="#15627c"></circle>
+<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">团队另行分配角色</text>
+<line x1="890.0" y1="330" x2="890.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="890.0,363 896.0,350.0 884.0,350.0" fill="#4f6581"></polygon>
+<rect x="730.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="740.0" y="380" width="300.0" height="60" rx="10" fill="#e0f5ee"></rect>
+<text x="890.0" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">团队与资源</text>
+<circle cx="758.0" cy="480" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">每个团队归一家企业</text>
+<line x1="751.0" y1="538" x2="1029.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="758.0" cy="566" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">管理 Agent、任务和文件</text>
+<line x1="751.0" y1="624" x2="1029.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="758.0" cy="652" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">同企业共享须明确授权</text>
+<line x1="1230.0" y1="330" x2="1230.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1230.0,363 1236.0,350.0 1224.0,350.0" fill="#4f6581"></polygon>
+<rect x="1070.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1080.0" y="380" width="300.0" height="60" rx="10" fill="#fff2da"></rect>
+<text x="1230.0" y="419" fill="#94540d" font-size="23" font-weight="bold" text-anchor="middle">企业配置</text>
+<circle cx="1098.0" cy="480" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">目录连接和同步规则</text>
+<line x1="1091.0" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="1098.0" cy="566" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">最多一个固定知识源</text>
+<line x1="1091.0" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="1098.0" cy="652" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">环境开放范围与配额</text>
+</svg>

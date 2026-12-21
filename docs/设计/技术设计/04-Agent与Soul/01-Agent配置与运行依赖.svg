@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">Agent配置与运行依赖</title><desc id="desc">角色、文件包和工具各自维护，发布时组合，运行时校验。Agent 发布版本 / 由团队内的草稿产生，发布范围与版本号共同决定谁在使用。身份与表达 → 名称、头像、简介和开场白 → Soul 正文与可选来源版本 → 模型和回复方式。可读材料 → Skill ID 和指定版本 → 平台唯一知识库的检索能力 → 本轮附件与授权引用。可执行能力 → 勾选 MCP 中的具体工具 → 记录所属服务与底层来源 → 指定协作者与分工。执行与交付 → 沙箱、Harness 及执行规则 → 查询要求、审批与复核 → 结果、证据与反馈。角色正文会影响模型行为，但决定业务访问范围的是服务端的成员关系、授权、环境和审批。</desc>
+<title id="title">Agent配置与运行依赖</title><desc id="desc">角色、文件包和工具各自维护，发布时组合，运行时校验。Agent 发布版本 / 由团队内的草稿产生，发布范围与版本号共同决定谁在使用。身份与表达 → 名称、头像、简介和开场白 → Soul 正文与可选来源版本 → 模型和回复方式。可读材料 → Skill ID 和指定版本 → 当前部署的单源检索能力 → 本轮附件与授权引用。可执行能力 → 勾选 MCP 中的具体工具 → 记录所属服务与底层来源 → 指定协作者与分工。执行与交付 → 沙箱、Harness 及执行规则 → 查询要求、审批与复核 → 结果、证据与反馈。角色正文会影响模型行为，但决定业务访问范围的是服务端的成员关系、授权、环境和审批。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Agent与Soul</text>
@@ -37,7 +37,7 @@
 <text x="433.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">Skill ID 和指定版本</text>
 <line x1="411.0" y1="538" x2="689.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="418.0" cy="566" r="4" fill="#15627c"></circle>
-<text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">平台唯一知识库的检索能力</text>
+<text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前部署的单源检索能力</text>
 <line x1="411.0" y1="624" x2="689.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="418.0" cy="652" r="4" fill="#15627c"></circle>
 <text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">本轮附件与授权引用</text>

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">配置可用的运行环境</title><desc id="desc">以允许业务查询的团队环境为例。启用工具前先确认调用范围与审批要求。原环境停用时 / 查看关联 Agent、未完成工作和替代环境。使用者需要知道应重新选择还是申请恢复。。确定团队 → 核对成员与职责。登记连接 → 明确使用范围。选择模型 → 确认就绪与容量。新建环境 → 引擎、隔离与步数。设置权限 → 工具和外部访问。验证效果 → 用目标身份试跑。环境检查成功只能说明相应环境可工作，企业系统的实际访问还需用获准身份确认。</desc>
+<title id="title">配置可用的运行环境</title><desc id="desc">现行流程。以允许业务查询的团队环境为例。启用工具前先确认调用范围与审批要求。原环境停用时 / 查看关联 Agent、未完成工作和替代环境。使用者需要知道应重新选择还是申请恢复。。确定团队 → 核对成员与职责。登记连接 → 明确使用范围。选择模型 → 确认就绪与容量。新建环境 → 引擎、隔离与步数。设置权限 → 工具和外部访问。验证效果 → 用目标身份试跑。环境检查成功只能说明相应环境可工作，企业系统的实际访问还需用获准身份确认。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    团队与平台设置</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    11.02</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">配置可用的运行环境</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以允许业务查询的团队环境为例。启用工具前先确认调用范围与审批要求。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">现行流程。以允许业务查询的团队环境为例。启用工具前先确认调用范围与审批要求。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>

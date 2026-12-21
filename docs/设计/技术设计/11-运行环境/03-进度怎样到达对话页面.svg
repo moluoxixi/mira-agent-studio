@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1119" viewBox="0 0 1440 1119" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">进度怎样到达对话页面</title><desc id="desc">用户即使选择整段返回，也可以区分等待模型、读取资料和回收工作区。工作区或模型 / 运行服务 / 任务与事件 / 对话页面。0 → 1 → 确认就绪。1 → 2 → 写入工作区就绪。2 → 3 → 同步阶段和时间。1 → 2 → 记录已请求模型。2 → 3 → 显示等待模型。0 → 1 → 生成开始或提出动作。1 → 2 → 更新轮次和步骤。2 → 3 → 更新当前活动。1 → 1 → 完成核验与工作区回收，或标明需要进一步处理的原因。1 → 2 → 保存终态。2 → 3 → 交付获准正文和依据。事件流的网络心跳、任务租约和真实业务进度是三种不同信号。</desc>
+<title id="title">进度怎样到达对话页面</title><desc id="desc">用户即使选择整段返回，也可以区分等待模型、读取资料和回收实例。工作区或模型 / 运行服务 / 任务与事件 / 对话页面。0 → 1 → 确认就绪。1 → 2 → 写入工作区就绪。2 → 3 → 同步阶段和时间。1 → 2 → 记录已请求模型。2 → 3 → 显示等待模型。0 → 1 → 生成开始或提出动作。1 → 2 → 更新轮次和步骤。2 → 3 → 更新当前活动。1 → 1 → 完成核验与工作区回收，或标明需要进一步处理的原因。1 → 2 → 保存终态。2 → 3 → 交付获准正文和依据。事件流的网络心跳、任务租约和真实业务进度是三种不同信号。</desc>
 <rect x="0" y="0" width="1440" height="1119" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    11.03</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">进度怎样到达对话页面</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">用户即使选择整段返回，也可以区分等待模型、读取资料和回收工作区。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">用户即使选择整段返回，也可以区分等待模型、读取资料和回收实例。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="1036" x2="1390" y2="1036" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="1064" width="7" height="24" rx="3" fill="#5142bd"></rect>

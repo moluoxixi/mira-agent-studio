@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">两支团队和三个文档</title><desc id="desc">同一库共用索引时按权限取候选集。换成没有文档控制的来源后，这一假设不再成立。材料或操作 / 运营团队成员 / 财务团队成员。交接规范 → 可在获准文档中查找 → 不作为本团队的候选资料。报销规则 → 不作为本团队的候选资料 → 可在获准文档中查找。公共日历 → 可以使用公共日历 → 可以使用公共日历。切换远程索引 → 按运营可见的文件范围 检索并核对正文 → 按财务可见的文件范围 检索并核对正文。更换整库查询来源 → 不能沿用上述逐文件过滤的假设 → 先确认全部可返回的内容均可共享。一个知识库并不保证权限天然一致。来源、管理方式、可读文档与实际调用人共同决定结果范围。</desc>
+<title id="title">两支团队和三个文档</title><desc id="desc">租户甲的两支团队共用一份知识库。接入不同来源的租户乙有独立授权范围（待实现）。材料或操作 / 租户甲 · 运营团队 / 租户甲 · 财务团队。交接规范 → 可在获准文档中查找 → 不作为本团队的候选资料。报销规则 → 不作为本团队的候选资料 → 可在获准文档中查找。公共日历 → 可以使用公共日历 → 可以使用公共日历。同源索引维护 → 按运营可见的文件范围检索并核对正文 → 按财务可见的文件范围检索并核对正文。租户乙的资料 → 不作为租户甲的候选资料 → 同名团队也不能访问其他租户的资料。一个知识库并不保证权限天然一致。来源、管理方式、可读文档与实际调用人共同决定结果范围。</desc>
 <rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    业务全流程</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    13.04</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">两支团队和三个文档</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">同一库共用索引时按权限取候选集。换成没有文档控制的来源后，这一假设不再成立。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">租户甲的两支团队共用一份知识库。接入不同来源的租户乙有独立授权范围（待实现）。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
@@ -13,9 +13,9 @@
 <rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
 <text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">材料或操作</text>
 <rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
-<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">运营团队成员</text>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">租户甲 · 运营团队</text>
 <rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
-<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">财务团队成员</text>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">租户甲 · 财务团队</text>
 <rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
 <text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">交接规范</text>
 <rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
@@ -35,15 +35,15 @@
 <rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">可以使用公共日历</text>
 <rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
-<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">切换远程索引</text>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">同源索引维护</text>
 <rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按运营可见的文件范围 检索并核对正文</text>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按运营可见的文件范围检索并核对正文</text>
 <rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按财务可见的文件范围 检索并核对正文</text>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按财务可见的文件范围检索并核对正文</text>
 <rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
-<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">更换整库查询来源</text>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">租户乙的资料</text>
 <rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">不能沿用上述逐文件过滤的假设</text>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">不作为租户甲的候选资料</text>
 <rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">先确认全部可返回的内容均可共享</text>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">同名团队也不能访问其他租户的资料</text>
 </svg>

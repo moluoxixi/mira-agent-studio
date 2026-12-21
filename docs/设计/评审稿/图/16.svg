@@ -1,0 +1,161 @@
+<svg width="711pt" height="484pt"
+ viewBox="0.00 0.00 711.00 484.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 471)">
+<title>16 影响分析、消息、交接与审计 · 数据关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-471 698.52,-471 698.52,12.96 -12.96,12.96"/>
+
+<g id="edge1" class="edge">
+<title>change_impact&#45;&gt;impact_review</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M138.9,-22.52C148.69,-22.52 158.78,-22.52 168.63,-22.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="136.49,-25.77 136.49,-19.27 137.79,-19.27 137.79,-25.77 136.49,-25.77"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="135.84,-22.52 139.09,-22.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="168.53,-22.52 175.03,-25.45 172.16,-22.52 174.64,-22.52 174.64,-22.52 174.64,-22.52 172.16,-22.52 175.03,-19.6 168.53,-22.52"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>notification_route&#45;&gt;team_route</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M323.7,-258.52C330.58,-258.52 337.54,-258.52 344.38,-258.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="321.5,-261.77 321.5,-255.27 322.8,-255.27 322.8,-261.77 321.5,-261.77"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="320.85,-258.52 324.1,-258.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="344.29,-258.52 350.79,-261.45 347.93,-258.52 350.41,-258.52 350.41,-258.52 350.41,-258.52 347.93,-258.52 350.79,-255.6 344.29,-258.52"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>notification_route&#45;&gt;notice_delivery</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M315.06,-234.52C324.78,-231.22 334.78,-227.82 344.55,-224.51"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="313.72,-238.41 311.63,-232.25 312.86,-231.84 314.95,-237.99 313.72,-238.41"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="312.06,-235.54 315.14,-234.49"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="344.41,-224.55 351.5,-225.23 347.85,-223.39 350.2,-222.59 350.2,-222.59 350.2,-222.59 347.85,-223.39 349.62,-219.69 344.41,-224.55"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>team_route&#45;&gt;notification_consent</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M490.34,-258.52C496.96,-258.52 503.74,-258.52 510.51,-258.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="487.75,-261.77 487.75,-255.27 489.05,-255.27 489.05,-261.77 487.75,-261.77"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="487.1,-258.52 490.35,-258.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="510.4,-258.52 516.9,-261.45 514.03,-258.52 516.51,-258.52 516.51,-258.52 516.51,-258.52 514.03,-258.52 516.9,-255.6 510.4,-258.52"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>notice_intent&#45;&gt;notice_delivery</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M314.62,-199.52C324.41,-199.52 334.5,-199.52 344.35,-199.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="312.21,-202.77 312.21,-196.27 313.51,-196.27 313.51,-202.77 312.21,-202.77"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="311.56,-199.52 314.81,-199.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="344.25,-199.52 350.75,-202.45 347.88,-199.52 350.36,-199.52 350.36,-199.52 350.36,-199.52 347.88,-199.52 350.75,-196.6 344.25,-199.52"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>job_attempt&#45;&gt;notice_intent</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" stroke-dasharray="5,2" d="M138.9,-199.52C148.69,-199.52 158.78,-199.52 168.63,-199.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="136.49,-202.77 136.49,-196.27 137.79,-196.27 137.79,-202.77 136.49,-202.77"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="135.84,-199.52 139.09,-199.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="168.53,-199.52 175.03,-202.45 172.16,-199.52 174.64,-199.52 174.64,-199.52 174.64,-199.52 172.16,-199.52 175.03,-196.6 168.53,-199.52"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>access_policy&#45;&gt;export_job</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M138.9,-317.52C148.69,-317.52 158.78,-317.52 168.63,-317.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="136.49,-320.77 136.49,-314.27 137.79,-314.27 137.79,-320.77 136.49,-320.77"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="135.84,-317.52 139.09,-317.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="168.53,-317.52 175.03,-320.45 172.16,-317.52 174.64,-317.52 174.64,-317.52 174.64,-317.52 172.16,-317.52 175.03,-314.6 168.53,-317.52"/>
+</g>
+
+<g id="node1" class="node">
+<title>change_impact</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M123.36,-45.04C123.36,-45.04 12,-45.04 12,-45.04 6,-45.04 0,-39.04 0,-33.04 0,-33.04 0,-12 0,-12 0,-6 6,0 12,0 12,0 123.36,0 123.36,0 129.36,0 135.36,-6 135.36,-12 135.36,-12 135.36,-33.04 135.36,-33.04 135.36,-39.04 129.36,-45.04 123.36,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">变更影响</text>
+<text xml:space="preserve" text-anchor="start" x="22.67" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_change_impact</text>
+</g>
+
+<g id="node2" class="node">
+<title>impact_review</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M299.08,-45.04C299.08,-45.04 187.72,-45.04 187.72,-45.04 181.72,-45.04 175.72,-39.04 175.72,-33.04 175.72,-33.04 175.72,-12 175.72,-12 175.72,-6 181.72,0 187.72,0 187.72,0 299.08,0 299.08,0 305.08,0 311.08,-6 311.08,-12 311.08,-12 311.08,-33.04 311.08,-33.04 311.08,-39.04 305.08,-45.04 299.08,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="223.4" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">影响复核</text>
+<text xml:space="preserve" text-anchor="start" x="198.39" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_impact_review</text>
+</g>
+
+<g id="node3" class="node">
+<title>inbox_seen</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M123.36,-104.04C123.36,-104.04 12,-104.04 12,-104.04 6,-104.04 0,-98.04 0,-92.04 0,-92.04 0,-71 0,-71 0,-65 6,-59 12,-59 12,-59 123.36,-59 123.36,-59 129.36,-59 135.36,-65 135.36,-71 135.36,-71 135.36,-92.04 135.36,-92.04 135.36,-98.04 129.36,-104.04 123.36,-104.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-86.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">已读位置</text>
+<text xml:space="preserve" text-anchor="start" x="31.67" y="-68.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_inbox_seen</text>
+</g>
+
+<g id="node4" class="node">
+<title>handover</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M123.36,-163.04C123.36,-163.04 12,-163.04 12,-163.04 6,-163.04 0,-157.04 0,-151.04 0,-151.04 0,-130 0,-130 0,-124 6,-118 12,-118 12,-118 123.36,-118 123.36,-118 129.36,-118 135.36,-124 135.36,-130 135.36,-130 135.36,-151.04 135.36,-151.04 135.36,-157.04 129.36,-163.04 123.36,-163.04"/>
+<text xml:space="preserve" text-anchor="start" x="52.68" y="-145.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">交接单</text>
+<text xml:space="preserve" text-anchor="start" x="37.68" y="-127.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_handover</text>
+</g>
+
+<g id="node5" class="node">
+<title>notification_route</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M308.44,-281.04C308.44,-281.04 178.36,-281.04 178.36,-281.04 172.36,-281.04 166.36,-275.04 166.36,-269.04 166.36,-269.04 166.36,-248 166.36,-248 166.36,-242 172.36,-236 178.36,-236 178.36,-236 308.44,-236 308.44,-236 314.44,-236 320.44,-242 320.44,-248 320.44,-248 320.44,-269.04 320.44,-269.04 320.44,-275.04 314.44,-281.04 308.44,-281.04"/>
+<text xml:space="preserve" text-anchor="start" x="223.4" y="-263.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">部署通路</text>
+<text xml:space="preserve" text-anchor="start" x="183.39" y="-245.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_notification_route</text>
+</g>
+
+<g id="node6" class="node">
+<title>team_route</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M474.8,-281.04C474.8,-281.04 363.44,-281.04 363.44,-281.04 357.44,-281.04 351.44,-275.04 351.44,-269.04 351.44,-269.04 351.44,-248 351.44,-248 351.44,-242 357.44,-236 363.44,-236 363.44,-236 474.8,-236 474.8,-236 480.8,-236 486.8,-242 486.8,-248 486.8,-248 486.8,-269.04 486.8,-269.04 486.8,-275.04 480.8,-281.04 474.8,-281.04"/>
+<text xml:space="preserve" text-anchor="start" x="399.12" y="-263.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">团队开关</text>
+<text xml:space="preserve" text-anchor="start" x="383.11" y="-245.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_team_route</text>
+</g>
+
+<g id="node7" class="node">
+<title>notification_consent</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M673.56,-281.04C673.56,-281.04 529.8,-281.04 529.8,-281.04 523.8,-281.04 517.8,-275.04 517.8,-269.04 517.8,-269.04 517.8,-248 517.8,-248 517.8,-242 523.8,-236 529.8,-236 529.8,-236 673.56,-236 673.56,-236 679.56,-236 685.56,-242 685.56,-248 685.56,-248 685.56,-269.04 685.56,-269.04 685.56,-275.04 679.56,-281.04 673.56,-281.04"/>
+<text xml:space="preserve" text-anchor="start" x="581.68" y="-263.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">个人同意</text>
+<text xml:space="preserve" text-anchor="start" x="535.67" y="-245.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_notification_consent</text>
+</g>
+
+<g id="node8" class="node">
+<title>notice_intent</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M299.08,-222.04C299.08,-222.04 187.72,-222.04 187.72,-222.04 181.72,-222.04 175.72,-216.04 175.72,-210.04 175.72,-210.04 175.72,-189 175.72,-189 175.72,-183 181.72,-177 187.72,-177 187.72,-177 299.08,-177 299.08,-177 305.08,-177 311.08,-183 311.08,-189 311.08,-189 311.08,-210.04 311.08,-210.04 311.08,-216.04 305.08,-222.04 299.08,-222.04"/>
+<text xml:space="preserve" text-anchor="start" x="223.4" y="-204.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">通知意图</text>
+<text xml:space="preserve" text-anchor="start" x="198.39" y="-186.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_notice_intent</text>
+</g>
+
+<g id="node9" class="node">
+<title>notice_delivery</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M474.8,-222.04C474.8,-222.04 363.44,-222.04 363.44,-222.04 357.44,-222.04 351.44,-216.04 351.44,-210.04 351.44,-210.04 351.44,-189 351.44,-189 351.44,-183 357.44,-177 363.44,-177 363.44,-177 474.8,-177 474.8,-177 480.8,-177 486.8,-183 486.8,-189 486.8,-189 486.8,-210.04 486.8,-210.04 486.8,-216.04 480.8,-222.04 474.8,-222.04"/>
+<text xml:space="preserve" text-anchor="start" x="399.12" y="-204.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">投递回执</text>
+<text xml:space="preserve" text-anchor="start" x="368.11" y="-186.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_notice_delivery</text>
+</g>
+
+<g id="node10" class="node">
+<title>export_job</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M299.08,-340.04C299.08,-340.04 187.72,-340.04 187.72,-340.04 181.72,-340.04 175.72,-334.04 175.72,-328.04 175.72,-328.04 175.72,-307 175.72,-307 175.72,-301 181.72,-295 187.72,-295 187.72,-295 299.08,-295 299.08,-295 305.08,-295 311.08,-301 311.08,-307 311.08,-307 311.08,-328.04 311.08,-328.04 311.08,-334.04 305.08,-340.04 299.08,-340.04"/>
+<text xml:space="preserve" text-anchor="start" x="223.4" y="-322.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">导出责任</text>
+<text xml:space="preserve" text-anchor="start" x="207.39" y="-304.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_export_job</text>
+</g>
+
+<g id="node11" class="node">
+<title>platform_audit</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M123.36,-399.04C123.36,-399.04 12,-399.04 12,-399.04 6,-399.04 0,-393.04 0,-387.04 0,-387.04 0,-366 0,-366 0,-360 6,-354 12,-354 12,-354 123.36,-354 123.36,-354 129.36,-354 135.36,-360 135.36,-366 135.36,-366 135.36,-387.04 135.36,-387.04 135.36,-393.04 129.36,-399.04 123.36,-399.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-381.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">部署审计</text>
+<text xml:space="preserve" text-anchor="start" x="19.67" y="-363.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_platform_audit</text>
+</g>
+
+<g id="node12" class="node">
+<title>audit_event</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M123.36,-458.04C123.36,-458.04 12,-458.04 12,-458.04 6,-458.04 0,-452.04 0,-446.04 0,-446.04 0,-425 0,-425 0,-419 6,-413 12,-413 12,-413 123.36,-413 123.36,-413 129.36,-413 135.36,-419 135.36,-425 135.36,-425 135.36,-446.04 135.36,-446.04 135.36,-452.04 129.36,-458.04 123.36,-458.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-440.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">企业审计</text>
+<text xml:space="preserve" text-anchor="start" x="28.67" y="-422.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_audit_event</text>
+</g>
+
+<g id="node13" class="node">
+<title>job_attempt</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M123.36,-222.04C123.36,-222.04 12,-222.04 12,-222.04 6,-222.04 0,-216.04 0,-210.04 0,-210.04 0,-189 0,-189 0,-183 6,-177 12,-177 12,-177 123.36,-177 123.36,-177 129.36,-177 135.36,-183 135.36,-189 135.36,-189 135.36,-210.04 135.36,-210.04 135.36,-216.04 129.36,-222.04 123.36,-222.04"/>
+<text xml:space="preserve" text-anchor="start" x="36" y="-204.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">07 / 任务尝试</text>
+<text xml:space="preserve" text-anchor="start" x="28.67" y="-186.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_job_attempt</text>
+</g>
+
+<g id="node14" class="node">
+<title>access_policy</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M123.36,-340.04C123.36,-340.04 12,-340.04 12,-340.04 6,-340.04 0,-334.04 0,-328.04 0,-328.04 0,-307 0,-307 0,-301 6,-295 12,-295 12,-295 123.36,-295 123.36,-295 129.36,-295 135.36,-301 135.36,-307 135.36,-307 135.36,-328.04 135.36,-328.04 135.36,-334.04 129.36,-340.04 123.36,-340.04"/>
+<text xml:space="preserve" text-anchor="start" x="36" y="-322.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">03 / 访问策略</text>
+<text xml:space="preserve" text-anchor="start" x="22.67" y="-304.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_access_policy</text>
+</g>
+</g>
+</svg>
