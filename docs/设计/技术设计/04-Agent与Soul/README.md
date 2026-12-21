@@ -1,6 +1,6 @@
 # 04　Agent与Soul
 
-[设计目录](../README.md)　/　上一章 [03 前端架构](../03-前端架构/README.md)
+[系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [03 前端架构](../03-前端架构/README.md)　/　下一章 [05 Skills](../05-Skills/README.md)　/　交互对应 [02 Agent与Soul](../../交互设计/02-Agent与Soul/README.md)
 
 **一个 Agent 对应一份可发布的工作配置。** 例如门店复核员的职责写进 Soul，交接步骤来自 Skill，查商品的能力来自门店 MCP，回答用哪个模型和允许到哪里执行分别选择。团队、版本和使用范围决定谁能调用。一个团队最多保存 250 个 Agent。
 
@@ -84,4 +84,4 @@
 
 ---
 
-下一章　[05 Skills](../05-Skills/README.md)
+上一章　[03 前端架构](../03-前端架构/README.md)　·　[本卷目录](../README.md)　·　下一章　[05 Skills](../05-Skills/README.md)

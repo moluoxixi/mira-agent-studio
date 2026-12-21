@@ -1,6 +1,6 @@
 # 02　Agent与Soul
 
-[设计目录](../README.md)　/　上一章 [01 工作台与导航](../01-工作台与导航/README.md)
+[系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [01 工作台与导航](../01-工作台与导航/README.md)　/　下一章 [03 Skills文件编辑](../03-Skills文件编辑/README.md)　/　技术对应 [04 Agent与Soul](../../技术设计/04-Agent与Soul/README.md)
 
 从「Agent 中心」新建或打开自己能编辑的 Agent。先写清它要完成的工作，再给它需要的能力。进入时可看到当前草稿和发布状态。编辑草稿不会直接改变团队正在用的版本。
 
@@ -39,4 +39,4 @@
 
 ---
 
-下一章　[03 Skills文件编辑](../03-Skills文件编辑/README.md)
+上一章　[01 工作台与导航](../01-工作台与导航/README.md)　·　[本卷目录](../README.md)　·　下一章　[03 Skills文件编辑](../03-Skills文件编辑/README.md)

@@ -50,8 +50,16 @@ def table(header, rows):
         src.append('| '+' | '.join(row)+' |')
     return '\n'.join(src)
 
+APPENDICES = ['01-页面与组件', '02-接口与操作', '03-数据与契约', '04-部署参数', '05-测试入口']
+
 def save(name, parts):
-    content='\n\n'.join(['# 附表 '+name.replace('-','　',1),'[返回工程索引](README.md)',*parts])+'\n'
+    idx = APPENDICES.index(name)
+    label = lambda s: '附表 ' + s.replace('-', ' ', 1)
+    prev_link = f'上一节 [{label(APPENDICES[idx-1])}]({APPENDICES[idx-1]}.md)' if idx else '上一节 [22 工程索引](README.md)'
+    next_link = f'下一节 [{label(APPENDICES[idx+1])}]({APPENDICES[idx+1]}.md)' if idx < len(APPENDICES) - 1 else '返回首章 [00 项目全景](../00-项目全景/README.md)'
+    nav = f'[系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　[返回工程索引](README.md)　/　{prev_link}　/　{next_link}'
+    tail = f'---\n\n{prev_link}　·　[返回工程索引](README.md)　·　{next_link}'
+    content='\n\n'.join(['# 附表 '+name.replace('-','　',1),nav,*parts,tail])+'\n'
     p=DEST/(name+'.md')
     if '--check' in sys.argv:
         if not p.exists() or read(p)!=content:

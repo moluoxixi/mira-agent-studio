@@ -1,6 +1,6 @@
 # 03　Skills文件编辑
 
-[设计目录](../README.md)　/　上一章 [02 Agent与Soul](../02-Agent与Soul/README.md)
+[系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [02 Agent与Soul](../02-Agent与Soul/README.md)　/　下一章 [04 MCP与工具](../04-MCP与工具/README.md)　/　技术对应 [05 Skills](../../技术设计/05-Skills/README.md)
 
 「Skills 中心」先展示名称、用途、负责人、范围和版本。外层卡片用于找技能。打开详情、编辑文件或检查版本时，再进入左侧文件树、右侧内容的工作区。
 
@@ -42,4 +42,4 @@
 
 ---
 
-下一章　[04 MCP与工具](../04-MCP与工具/README.md)
+上一章　[02 Agent与Soul](../02-Agent与Soul/README.md)　·　[本卷目录](../README.md)　·　下一章　[04 MCP与工具](../04-MCP与工具/README.md)

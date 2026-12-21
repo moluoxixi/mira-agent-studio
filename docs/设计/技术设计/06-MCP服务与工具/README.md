@@ -1,6 +1,6 @@
 # 06　MCP服务与工具
 
-[设计目录](../README.md)　/　上一章 [05 Skills](../05-Skills/README.md)
+[系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [05 Skills](../05-Skills/README.md)　/　下一章 [07 MCP网关](../07-MCP网关/README.md)　/　交互对应 [04 MCP与工具](../../交互设计/04-MCP与工具/README.md)
 
 **MCP 组合服务由版本化工具引用构成。** 每个团队托管工具对应一个已登记的固定业务接口。多个服务可以复用同一份工具定义。若业务方已经提供 MCP，直接接入并读取它提供的能力，无需把每个接口再录一遍。
 
@@ -87,4 +87,4 @@
 
 ---
 
-下一章　[07 MCP网关](../07-MCP网关/README.md)
+上一章　[05 Skills](../05-Skills/README.md)　·　[本卷目录](../README.md)　·　下一章　[07 MCP网关](../07-MCP网关/README.md)

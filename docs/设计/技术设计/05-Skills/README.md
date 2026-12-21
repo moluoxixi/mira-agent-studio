@@ -1,6 +1,6 @@
 # 05　Skills
 
-[设计目录](../README.md)　/　上一章 [04 Agent与Soul](../04-Agent与Soul/README.md)
+[系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [04 Agent与Soul](../04-Agent与Soul/README.md)　/　下一章 [06 MCP服务与工具](../06-MCP服务与工具/README.md)　/　交互对应 [03 Skills文件编辑](../../交互设计/03-Skills文件编辑/README.md)
 
 **Skill 是有目录结构、有版本、有使用范围的一组文件。** 主文件说明什么时候使用、怎样处理问题。其他文件可以是示范文本、表格、图片、脚本、配置或二进制材料。元数据投影、可恢复的原始文件和送入推理的内容按三种粒度处理。
 
@@ -80,4 +80,4 @@
 
 ---
 
-下一章　[06 MCP服务与工具](../06-MCP服务与工具/README.md)
+上一章　[04 Agent与Soul](../04-Agent与Soul/README.md)　·　[本卷目录](../README.md)　·　下一章　[06 MCP服务与工具](../06-MCP服务与工具/README.md)
