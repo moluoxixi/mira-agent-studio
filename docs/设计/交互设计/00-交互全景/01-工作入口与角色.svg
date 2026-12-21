@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">工作入口与角色</title><desc id="desc">以本次要完成的工作决定第一步。一个人可以同时承担多种职责。Mira 工作台 / 先核对账号、所在团队和工作对象。使用者 → 找到可用 Agent → 对话或发起委托 → 追进度并核对结果。编辑者 → 准备角色、技能和工具 → 编辑 Agent、试跑 → 提交发布或修正。发布与审批人员 → 进入对应的待办 → 核对版本、参数与范围 → 批准、退回或要求补充。管理员 → 维护成员和连接 → 管理资料及运行环境 → 核对授权和使用记录。页面按角色和资源范围提供入口。仅有管理权限不会自动看到全部业务内容。</desc>
+<title id="title">工作入口与角色</title><desc id="desc">以本次要完成的工作决定第一步。一个人可以同时承担多种职责。Mira 工作台 / 先核对账号、所在团队和工作对象。使用者 → 找到可用 Agent → 对话或发起委托 → 追进度并核对结果。编辑者 → 写角色，按需选技能和工具 → 编辑 Agent、试跑 → 提交发布或修正。发布与审批人员 → 进入对应的待办 → 核对版本、参数与范围 → 批准、退回或要求补充。管理员 → 维护成员和连接 → 管理资料及运行环境 → 核对授权和使用记录。页面按角色和资源范围提供入口。仅有管理权限不会自动看到全部业务内容。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    交互全景</text>
@@ -34,7 +34,7 @@
 <rect x="400.0" y="380" width="300.0" height="60" rx="10" fill="#e7f3fa"></rect>
 <text x="550.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">编辑者</text>
 <circle cx="418.0" cy="480" r="4" fill="#15627c"></circle>
-<text x="433.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">准备角色、技能和工具</text>
+<text x="433.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">写角色，按需选技能和工具</text>
 <line x1="411.0" y1="538" x2="689.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="418.0" cy="566" r="4" fill="#15627c"></circle>
 <text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">编辑 Agent、试跑</text>

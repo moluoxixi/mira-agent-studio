@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">决定一笔补货申请</title><desc id="desc">审核人按本次真实单据检查，不能只看生成的自然语言摘要。申请有变化 / 参数、证据或人员已变时查看最新内容，不能继续按旧申请批准。。打开申请 → 核对申请人与岗位。查看原文 → 确认可见来源。逐项检查 → 门店、商品和数量。给出决定 → 批准或退回。回到原任务 → 检查是否已发送。查业务回执 → 核对最终受理。需要不同角色复核时，申请人不能替自己完成确认。</desc>
+<title id="title">决定一笔补货申请</title><desc id="desc">审核人按本次真实单据检查，不能只看生成的自然语言摘要。申请有变化 / 参数、依据或人员变化后重新核对。改了补货数量，要按新数量重新申请。。打开申请 → 核对申请人与岗位。查看原文 → 确认可见来源。逐项检查 → 门店、商品和数量。给出决定 → 批准或退回。回到原任务 → 检查是否已发送。查业务回执 → 区分已受理和已办成。需要不同角色复核时，申请人不能替自己完成确认。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    审批与业务回执</text>
@@ -49,9 +49,9 @@
 <rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
 <text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">查业务回执</text>
-<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对最终受理</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">区分已受理和已办成</text>
 <rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
 <text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">申请有变化</text>
 <line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
-<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">参数、证据或人员已变时查看最新内容，不能继续按旧申请批准。</text>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">参数、依据或人员变化后重新核对。改了补货数量，要按新数量重新申请。</text>
 </svg>

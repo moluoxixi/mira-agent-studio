@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">更换当前团队</title><desc id="desc">切换前确认手头的编辑内容。切换后从新团队首页重新寻找要处理的对象。目标不在列表时 / 核对自己是否已加入该团队，联系团队管理员确认当前成员资格。。确认团队 → 查看当前工作区。检查草稿 → 先保存未完成的工作。选择团队 → 只在已加入的团队中选。离开确认 → 取消时留在当前工作。进入首页 → 核对可见资源与待办。重新选择 → 检查 Agent 与资料范围。切换团队会改变整个工作区，列表内的筛选只影响当前列表。</desc>
+<title id="title">更换当前团队</title><desc id="desc">切换前确认手头的编辑内容。切换后从新团队首页重新寻找要处理的对象。目标不在列表时 / 核对自己是否已加入该团队，联系团队管理员确认当前成员资格。。确认团队 → 查看当前工作区。检查草稿 → 先处理未保存的内容。选择团队 → 只在已加入的团队中选。离开确认 → 取消时留在当前工作。进入首页 → 清除旧内容，再取新团队待办。重新选择 → 检查 Agent 与资料范围。切回原团队时重新核对权限并读取原任务。切换前的迟到消息不能覆盖当前页面。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工作台与导航</text>
@@ -9,7 +9,7 @@
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">切换团队会改变整个工作区，列表内的筛选只影响当前列表。</text>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">切回原团队时重新核对权限并读取原任务。切换前的迟到消息不能覆盖当前页面。</text>
 <rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
@@ -21,7 +21,7 @@
 <rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
 <text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">检查草稿</text>
-<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">先保存未完成的工作</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">先处理未保存的内容</text>
 <line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
 <rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
@@ -42,7 +42,7 @@
 <rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
 <text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">进入首页</text>
-<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对可见资源与待办</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">清除旧内容，再取新团队待办</text>
 <line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
 <rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>

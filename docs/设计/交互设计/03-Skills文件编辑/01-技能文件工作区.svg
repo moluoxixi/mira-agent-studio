@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">技能文件工作区</title><desc id="desc">示例展示一组交接复核材料，文件类型由实际上传的内容决定。交接复核 / 保存草稿 / 主说明和相关文件共同构成一个版本。切换文件后先确认当前路径。 / 修改前确认正在编辑草稿。历史版本保留原始内容。。左侧文件树 → SKILL.md → references / 交接示例.md → scripts / check_handoff.py → assets / forms / shift.json。右侧所选文件 → 显示当前文件路径与类型 → 主说明可查看格式和跳转引用，文本可直接编辑 → 脚本按源码读取，表格或受支持图片按类型预览 → 无法直接展示的二进制文件提供基本信息和原件操作。文件列表支持按目录展开和逐个查看。保存脚本不会在当前产品里直接运行它。</desc>
+<title id="title">技能文件工作区</title><desc id="desc">示例展示一组交接复核材料，文件类型由实际上传的内容决定。交接复核 / 保存草稿 / 文件树 → 上传文件 → 目标目录 → 加入草稿。主说明和相关文件共同构成一个版本。切换后先确认路径。 / 只用 13 份原件做一次报表？去对话工作台分批上传（交互设计）。不会改动技能草稿和历史版本。。左侧文件树 → SKILL.md → references / 交接示例.md → scripts / check_handoff.py → assets / forms / shift.json。右侧所选文件 → 核对路径、类型和「模型参考资料」或「仅保存在技能包」标记 → 主说明可查看格式和跳转引用，文本可直接编辑 → 脚本按源码读取，表格或受支持图片按类型预览 → 无法直接展示的二进制文件提供基本信息和原件操作。文件列表支持按目录展开和逐个查看。保存脚本不会在当前产品里直接运行它。</desc>
 <rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Skills文件编辑</text>
@@ -15,7 +15,7 @@
 <text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">交接复核</text>
 <rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
 <text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">保存草稿</text>
-<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">主说明和相关文件共同构成一个版本。切换文件后先确认当前路径。</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">文件树 → 上传文件 → 目标目录 → 加入草稿。主说明和相关文件共同构成一个版本。切换后先确认路径。</text>
 <line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
 <text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">左侧文件树</text>
 <rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
@@ -28,7 +28,7 @@
 <text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">assets / forms / shift.json</text>
 <text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">右侧所选文件</text>
 <rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
-<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">显示当前文件路径与类型</text>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">核对路径、类型和「模型参考资料」或「仅保存在技能包」标记</text>
 <rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
 <text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">主说明可查看格式和跳转引用，文本可直接编辑</text>
 <rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
@@ -36,5 +36,5 @@
 <rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
 <text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">无法直接展示的二进制文件提供基本信息和原件操作</text>
 <rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
-<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">修改前确认正在编辑草稿。历史版本保留原始内容。</text>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">只用 13 份原件做一次报表？去对话工作台分批上传（交互设计）。不会改动技能草稿和历史版本。</text>
 </svg>

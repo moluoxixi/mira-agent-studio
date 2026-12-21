@@ -1128,8 +1128,81 @@ data: {&quot;attempt&quot;:1,<wbr>&quot;offset&quot;:0,<wbr>&quot;text&quot;:&qu
 </tbody></table></div>
 <p>以上七类默认均不自动删除，天数是建议值。可设置 1 至 3650 天，手动确认或每日检查。置顶、争议、必要证据、未完成工作和关联关系可能让某项暂缓处理。预览只展示范围、数量、关联副本与跳过原因，10 分钟内有效。执行前按身份、策略和当前记录重算，变动时需要重新预览。仅保存策略不立即删除。自动计划最早在保存满 24 小时和暂停期结束后检查。</p>
 <p>清理业务引用、删除对象、清理索引、处理备份与外部持有人副本各有独立路径。恢复时还要应用恢复清理记录，防止只恢复数据却遗漏已经作出的删除决定。</p>
-<h3 id="c17-10">实现入口</h3>
-<ul><li><span class="src" title="apps/api/src/infrastructure/storage/tables.ts">中心持久化清单</span>　<code>apps/api/src/infrastructure/storage/tables.ts</code></li><li><span class="src" title="apps/api/src/infrastructure/storage/store.ts">业务数据库</span>　<code>apps/api/src/infrastructure/storage/store.ts</code></li><li><span class="src" title="apps/api/src/infrastructure/storage/postgres.ts">中心存储</span>　<code>apps/api/src/infrastructure/storage/postgres.ts</code></li><li><span class="src" title="apps/api/src/infrastructure/objects/objects.ts">对象读取</span>　<code>apps/api/src/infrastructure/objects/objects.ts</code></li><li><span class="src" title="apps/web/src/shared/files/extract.ts">浏览器提取</span>　<code>apps/web/src/shared/files/extract.ts</code></li><li><span class="src" title="apps/api/src/modules/files/file-assets.ts">上传与绑定</span>　<code>apps/api/src/modules/files/file-assets.ts</code></li><li><span class="src" title="apps/api/src/modules/files/resource-bundle.ts">任务资源包</span>　<code>apps/api/src/modules/files/resource-bundle.ts</code></li><li><span class="src" title="apps/api/src/modules/files/file-delivery.ts">文件交付</span>　<code>apps/api/src/modules/files/file-delivery.ts</code></li><li><span class="src" title="apps/api/src/modules/governance/export-policy.ts">导出策略</span>　<code>apps/api/src/modules/governance/export-policy.ts</code></li><li><span class="src" title="apps/api/src/modules/retention/retention-plan.ts">保留计划</span>　<code>apps/api/src/modules/retention/retention-plan.ts</code></li></ul>
+<h2 id="c17-10">05　个人网页如何只给本人看（拟议）</h2>
+<p><strong>已确认允许 AI 自由编写整页代码，隔离方案另行评估。</strong> 我让 Agent 做一张库存看板，保存后只有我能打开。同事拿到预览地址也看不到标题、图片或库存。隔离验证前只允许用无敏感数据的样例做私有预览，不接企业 MCP，不开放分享或发布。</p>
+<p><strong>现有基础与缺口。</strong> 上文的私有存储和文件交付已有归属与摘要校验。<a href="#c06">工具定义</a>可固定查询范围，<a href="#c07">网关</a>已有列工具、调用和交付复核，但对外入口核验的是登记应用。还要新增网页版本、隔离预览、访问授权和按访问者本人查询的网关入口。<a href="#c16">资源广场</a>的安装权不能用来打开网页。以下均为设计建议。</p>
+<figure><a href="./17-文件与数据/05-个人网页的可见范围.svg" target="_blank" rel="noopener"><img alt="库存看板的本人预览、空间发布与匿名分享" loading="lazy" src="./17-文件与数据/05-个人网页的可见范围.svg" width="1440" height="883"><figcaption>图 17.05　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c17-11">保存后，任务关了还能打开吗</h3>
+<p>能。交付前先校验文件包，写入私有 S3 资源桶，按清单核对路径、类型、长度和摘要。中心业务库对网页只记企业、所属团队、作者、版本、对象引用、摘要、工具绑定与授权状态等元数据。确认写入后才显示保存成功，此后可释放任务沙箱。网页没有独立数据库，库存留在业务系统。未配私有桶、上传中断或校验失败时保留上一版，提示未保存，清理未绑定对象。</p>
+<h3 id="c17-12">怎样防止页面把库存带出去</h3>
+<p>AI 可以写 HTML、CSS 和 JavaScript。自由代码一旦读到库存，就可能借图片或跳转传出去。建议将云端写代码、浏览器运行页面、服务端访问业务系统分开。生成环境与页面均默认拿不到企业明细、凭据和任意外网访问权。代码检查通过也不能证明隔离有效。</p>
+<p>私有预览先验文件清单、路径、摘要和资源来源，拒绝外链脚本、越界路径和未声明文件。用独立域名的沙箱框架运行，限制内容来源，禁直接联网、表单外发、弹窗与顶层跳转。主站会话、桶密钥和业务令牌留在隔离区外。连这些基本限制都无法落实时，停止预览。</p>
+<p>没有脚本也可能泄密。标题、默认值、隐藏字段、截图和图片附加信息都可能夹带库存。只用核准素材和示例值，业务字段保留空位。扩大范围前重建并复查整包和预览，无法确认安全就禁止分享或发布。匿名样张只从核准模板和虚构数据生成，移除查询通道及所有活动内容。</p>
+<h3 id="c17-13">隔离验证通过后，谁能看页面、能查哪些店</h3>
+<p><strong>真实库存只在平台独立受控区展示。</strong> 自由脚本只能提出获准的展示请求，不能直接调用企业 MCP。平台核对来源、窗口、版本、随机标识和消息结构，由受控代理经 MCP 网关按访问者本人权限查询。平台在独立区域内绘表、显示卡片和标红，不把结果、汇总或凭据传回自由脚本。</p>
+<ol><li><strong>打开。</strong> 服务端从登录身份确认企业、当前团队和成员资格。个人入口须匹配作者，管理员也不自动获权。空间入口另查当前受众。列表、搜索、缩略图、深链接、预览、每个素材和下载都要核对入口、有效版本和清单，下载另查导出权。跨企业、旧地址或无法核实一律拒绝，不泄露对象是否存在。桶拒绝公开读取，不向浏览器交付可绕过检查的地址。</li><li><strong>列工具。</strong> 动态数据只走受控 MCP 网关。每次 <code>tools/list</code> 取该网页版本声明、当前获准服务版本、访问者可用工具的交集。库存看板只需 <code>lookup_stock</code>。即使作者能提交补货，访问者也拿不到该工具。</li><li><strong>发起查询。</strong> <code>tools/call</code> 即使跳过列表也重查上述条件，验证参数、门店及字段权限，出站前再查。网关只以当前访问者的短期业务身份访问固定目标。不能证明本人数据范围时拒绝，绝不借作者或共享账号的凭据。</li><li><strong>交付。</strong> 返回前复核会话、入口、版本、工具和数据范围，只交付获准字段。页面失权就关闭并清空内容。仅工具失权时保留布局，清空数字并显示“无权查询”。登录失效提示重新登录，核验服务不可用提示稍后重试。均不得显示上次结果或把未知库存写成零。</li></ol>
+<h3 id="c17-14">分享、发布与撤回怎样分开</h3>
+<div class="table" tabindex="0" role="region" aria-label="入口"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">入口</th><th scope="col">谁可以看</th><th scope="col">变更如何生效</th></tr></thead><tbody>
+<tr><td>个人预览</td><td>登录的作者本人</td><td>新保存生成新版本，不改变已分享或已发布的内容</td></tr>
+<tr><td>匿名分享（待定）</td><td>任何持链接者，包括被转发的陌生人。只看独立静态样张，不能调用企业 MCP</td><td>使用难猜的随机令牌，只存摘要，逐次查有效期与撤销状态。更新须换链接，旧链接失效</td></tr>
+<tr><td>空间发布（待定）</td><td>团队空间限获准成员。公共空间建议限经确认的本企业登录成员，企业边界不明时关闭</td><td>按空间单独授权。更新只替换选定空间的版本，撤回移除入口并阻断旧地址，不影响其他空间或分享</td></tr>
+</tbody></table></div>
+<p>分享和每个空间各自冻结版本、内容摘要与范围。提交时核对本人操作权限，生效前再核对来源和目标。若需审批，审批只覆盖这份内容和受众，变更须重新确认。切换时比对原版本和授权修订，成功才整体生效。失败或驳回不扩大权限，旧版仅在仍获准时可用。同一操作编号和内容重复提交返回原结果，内容不同则拒绝。超时先查状态，迟到的更新不能恢复已撤销的入口。</p>
+<p>收回权限时先使授权失效并更新修订号，再清理目录和缓存。页面、素材与查询响应禁止浏览器和共享缓存留存，服务端缓存命中也要复核。已打开页面收到变更通知或重新聚焦时重验，断线无法确认时遮住内容。下一次请求和在途交付均须读取最新状态。截图、下载和已被看到的内容无法保证追回。</p>
+<h3 id="c17-15">用库存看板验收（待实现）</h3>
+<div class="table" tabindex="0" role="region" aria-label="试一试"><table><colgroup>
+<col style="width:29%">
+<col style="width:71%">
+</colgroup><thead><tr><th scope="col">试一试</th><th scope="col">应看到的结果</th></tr></thead><tbody>
+<tr><td>关闭任务沙箱再打开。把原图地址给同事，或换另一家企业的账号访问</td><td>作者能重开源稿。同事和外企业账号连原图也取不到，缓存命中时相同</td></tr>
+<tr><td>用带唯一标记的虚构库存演练隔离，检查脚本可读内容、跨窗口消息、存储和网络</td><td>仅受控区能读到标记。自由脚本拿不到标记、汇总或凭据，也不能外联。任何一项不通过都只允许本人预览无敏感数据的样例</td></tr>
+<tr><td>看板夹带外链脚本，或把真实库存截图塞进匿名样张</td><td>前者不能预览，后者不能生成分享链接。对合规样张检查网络记录，应无外联和工具请求</td></tr>
+<tr><td>伪造页面消息、绕过工具列表直接补货，或让身份核验超时</td><td>网关不发业务请求。页面和消息里找不到凭据，核验超时不回显旧数字</td></tr>
+<tr><td>转发匿名链接后撤销，再从浏览器历史打开旧素材</td><td>所有持有者均无法再读取样张和素材，原空间发布和本人预览不受影响</td></tr>
+<tr><td>同事仅能查甲店，改参数查乙店，或查询途中被收回权限</td><td>越权请求不出站，在途结果不交付。页面显示受限，不露出作者的库存</td></tr>
+<tr><td>连点两次发布，更新失败后撤回，再重放旧请求</td><td>只有一笔发布。失败不替换原版，撤回后旧地址不可读，独立链接仍按自身期限或撤销状态判断</td></tr>
+</tbody></table></div>
+<p><strong>待本人决定。</strong> 是否允许匿名分享、链接最长多久、开放哪些空间、公共范围是否限企业内、哪些操作由谁审批，以及是否允许 MCP 写入。建议先只读。若以后允许补货，应单独确认写入权限、审批、去重和业务回执，查询授权不能用于下单。</p>
+<h2 id="c17-16">06　用 AI 在线编辑库存看板（拟议）</h2>
+<p><strong>甲在云端改副本，乙继续用团队版。</strong> 首次对话生成的库存表经预览后可「保存为私有资源」。以下假设隔离已验证，「门店运营」已发布 v1 且保留可编辑源稿。甲从团队原址点「用 Mira AI 编辑」，选择从 v1 另起一稿或继续已有草稿。另起一稿时，平台按 v1 的源码、静态资源和配置锁创建私有工作副本，不覆盖旧稿。</p>
+<p>配置锁固定依赖、工具版本和字段绑定，不含凭据或旧授权。源稿缺失或摘要不符就停止，找回源稿或另建网页。甲说「把整页改成按门店分组的卡片，点开看商品，保留门店筛选」，再要求可用库存低于 5 件标红。用虚构商品检查边界。</p>
+<div class="table" tabindex="0" role="region" aria-label="可用库存（样例）"><table><colgroup>
+<col style="width:21%">
+<col style="width:39%">
+<col style="width:40%">
+</colgroup><thead><tr><th scope="col">可用库存（样例）</th><th scope="col">商品名</th><th scope="col">应用规则后</th></tr></thead><tbody>
+<tr><td>4 件</td><td>茶杯</td><td>标红并提示「库存低」</td></tr>
+<tr><td>5 件</td><td>水壶</td><td>保持原样</td></tr>
+<tr><td>未提供</td><td>餐盘</td><td>不标红，也不计入低库存</td></tr>
+</tbody></table></div>
+<figure><a href="./17-文件与数据/06-用AI在线编辑库存看板.svg" target="_blank" rel="noopener"><img alt="云端改副本，甲先预览、应用并保存、复核同一版再确认发布，乙刷新原址才看到新版" loading="lazy" src="./17-文件与数据/06-用AI在线编辑库存看板.svg" width="1440" height="920"><figcaption>图 17.06　打开矢量原图 ↗</figcaption></a></figure>
+<h3 id="c17-17">代码在哪里写，怎样保住我的手改</h3>
+<p>拟在云端<a href="#c11">运行环境</a>新增编辑任务。沙箱内的 Harness 协调 AI 在副本里编写整页 HTML、CSS、JS，构建并检查文件包。生成中浏览器只收进度，检查通过才渲染。甲也可查看和手改源码，手改与 AI 改写共用校验和渲染。</p>
+<p>选中库存表时，用稳定编号定位源码。模型依据最新源稿、选区、指令和获准字段说明提出改动。控制端过滤指令和源码，无法排除业务明细、截图或凭据时不发给模型。只要求标红时，服务端拒绝换工具、扩大权限和选区外修改。若共用样式或脚本可能影响其他区域，先说明范围，待我确认再生成。</p>
+<h3 id="c17-18">先试用，再决定是否给团队看</h3>
+<ol><li><strong>本人预览。</strong> 甲点「预览变更」，在「仅本人预览 · 未保存」中用「示例数据」试选门店、展开卡片。记录预览包摘要和配置锁。放弃变更可回到本轮修改前。</li><li><strong>应用并保存。</strong> 点「应用到草稿」仍可撤销。点「保存草稿」才把同一份源码、配置锁和素材写入私有 S3。核对摘要后，业务库在同一事务中比对原修订、登记 v2 并切换草稿引用。</li><li><strong>复核同版。</strong> 甲点「发布到空间」。核对已保存 v2 和预览的整包摘要、配置锁一致，确认「门店运营 · 获准成员 · v1 更新为 v2」。有改动就重新预览、应用和保存。</li><li><strong>确认发布。</strong> 复核发布权、必要审批及当前版本，只原子切换选定空间的入口。成功后乙新打开或刷新原址看到 v2 卡片。已打开的 v1 不强制切换，查询仍需核权。其他空间与独立分享不变。</li></ol>
+<p>编辑、预览、保存、发布和取数均在开始前与交付前复核租户、用户、页面、版本及对应权限。切换时再核发布权和授权修订。失权即停，失去查看权清空预览。</p>
+<h3 id="c17-19">手改和 AI 建议撞在一起怎么办</h3>
+<div class="table" tabindex="0" role="region" aria-label="情形"><table><colgroup>
+<col style="width:29%">
+<col style="width:71%">
+</colgroup><thead><tr><th scope="col">情形</th><th scope="col">如何保护已有内容</th></tr></thead><tbody>
+<tr><td>我先改了标题，旧建议才返回</td><td>每次手改都更新编辑修订号。返回和应用时核对草稿版本、编辑修订和选区，过期建议作废。保留手改，按最新内容重新生成并确认</td></tr>
+<tr><td>另一窗口已从 v2 保存到 v3</td><td>应用和保存都检查版本。冲突时停止覆盖，仍有编辑权就保留本次输入。核对 v3 后重新选择、预览和应用需要的修改</td></tr>
+<tr><td>生成、检查、预览或保存失败</td><td>有查看权时保留上次可用预览并标明版本，首次失败显示「暂无预览」。保留输入，不应用残缺代码。保存失败留在编辑页，原稿不变</td></tr>
+<tr><td>发布失败或回执未知</td><td>失败保留草稿 v2 和团队版 v1。结果未知按操作号核对发布记录和空间当前版本，确认失败后才可重试</td></tr>
+</tbody></table></div>
+<p><strong>断线按任务号续编。</strong> 同租户、作者、页面和会话可短期复用沙箱。休眠前自动记录私有检查点，只存源码、素材引用、配置锁和基础修订。关闭即释放。重连按任务号核权，比对保存版和摘要后唤醒或重建。检查点失效回到最近保存版，未保存内容可能丢失。恢复不自动保存或发布。</p>
+<p><strong>恢复旧布局。</strong> 从 v1 源稿「恢复为新草稿」，重新预览、保存和确认发布。成功前原址仍是 v2。只恢复布局和配置，不恢复历史库存或旧授权。</p>
+<h3 id="c17-20">能画什么，怎样证明真的能改</h3>
+<p>建议首期只读。缺历史不画趋势，缺可用库存不拿账面库存代替。无权、待核与故障分别提示申请、等待或重查。收权即清空表格、卡片、图表和派生摘要，丢弃迟到结果，不回填样例或旧值。</p>
+<p><strong>仅为设计，未开发或联调真实模型与 MCP。</strong> 仍需逐轮核对生成、改卡片、标红、手改和撤销，验证冲突、断网和丢失回执时访客只见完整版本。隔离方案、休眠时限和版本保留期待定。</p>
+<h3 id="c17-21">实现入口</h3>
+<ul><li><span class="src" title="apps/api/src/infrastructure/storage/tables.ts">中心持久化清单</span>　<code>apps/api/src/infrastructure/storage/tables.ts</code></li><li><span class="src" title="apps/api/src/infrastructure/storage/store.ts">业务数据库</span>　<code>apps/api/src/infrastructure/storage/store.ts</code></li><li><span class="src" title="apps/api/src/infrastructure/storage/postgres.ts">中心存储</span>　<code>apps/api/src/infrastructure/storage/postgres.ts</code></li><li><span class="src" title="apps/api/src/infrastructure/objects/objects.ts">对象读取</span>　<code>apps/api/src/infrastructure/objects/objects.ts</code></li><li><span class="src" title="apps/web/src/shared/files/extract.ts">浏览器提取</span>　<code>apps/web/src/shared/files/extract.ts</code></li><li><span class="src" title="apps/api/src/modules/files/file-assets.ts">上传与绑定</span>　<code>apps/api/src/modules/files/file-assets.ts</code></li><li><span class="src" title="apps/api/src/modules/files/resource-bundle.ts">任务资源包</span>　<code>apps/api/src/modules/files/resource-bundle.ts</code></li><li><span class="src" title="apps/api/src/modules/files/file-delivery.ts">文件交付</span>　<code>apps/api/src/modules/files/file-delivery.ts</code></li><li><span class="src" title="apps/api/src/modules/gateway/server-protocol.ts">现有应用网关复核</span>　<code>apps/api/src/modules/gateway/server-protocol.ts</code></li><li><span class="src" title="apps/api/src/modules/governance/export-policy.ts">导出策略</span>　<code>apps/api/src/modules/governance/export-policy.ts</code></li><li><span class="src" title="apps/api/src/modules/retention/retention-plan.ts">保留计划</span>　<code>apps/api/src/modules/retention/retention-plan.ts</code></li></ul>
 <div class="pager"><a href="#top">↑ 返回目录</a><a href="#c18">下一节　18 用量与预算 →</a></div></article>
 <article id="c18"><div class="label">MIRA　/　第 18 章</div><h1>用量与预算</h1>
 <p><strong>一轮对话可能发起多次模型调用、一次知识检索、一次或多次工具操作，以及多个隔离工作区。</strong> 预算按实际受管的调用检查。任务数、调用次数、词元数和费用需要分别看。失败、取消、重试和试跑也可能产生已经发生的用量。</p>
