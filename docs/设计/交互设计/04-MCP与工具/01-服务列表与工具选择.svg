@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">服务列表与工具选择</title><desc id="desc">服务可只提供资料。绑定制度后可按权读取，工具列表仍为空。下图以选择可执行工具为例。MCP 服务 / 创建 MCP / 服务列表 · 工具库 · 来源与授权 · 工具草稿 / 先创建内部服务，再分别决定哪些 Agent 和哪些外部应用能使用。。创建服务 → 服务名称与用途 → 搜索工具库 → 选择查商品、查库存 → 核对已选工具。选择时先看清楚 → 每个工具的名称、用途和来源 → 查询或写入、是否需要复核和当前可用性 → 已失效的版本要移除或明确换成可用定义 → 已有上游服务保留原工具边界，不拆出来转供。同一托管工具可被多份服务引用。修改某份服务的展示名称不会改变其他服务。</desc>
+<rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    MCP与工具</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    04.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">服务列表与工具选择</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">服务可只提供资料。绑定制度后可按权读取，工具列表仍为空。下图以选择可执行工具为例。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">同一托管工具可被多份服务引用。修改某份服务的展示名称不会改变其他服务。</text>
+<rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
+<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">MCP 服务</text>
+<rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
+<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">创建 MCP</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">服务列表 · 工具库 · 来源与授权 · 工具草稿</text>
+<line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
+<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">创建服务</text>
+<rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
+<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">服务名称与用途</text>
+<rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">搜索工具库</text>
+<rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">选择查商品、查库存</text>
+<rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对已选工具</text>
+<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">选择时先看清楚</text>
+<rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">每个工具的名称、用途和来源</text>
+<rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查询或写入、是否需要复核和当前可用性</text>
+<rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">已失效的版本要移除或明确换成可用定义</text>
+<rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">已有上游服务保留原工具边界，不拆出来转供</text>
+<rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">先创建内部服务，再分别决定哪些 Agent 和哪些外部应用能使用。</text>
+</svg>

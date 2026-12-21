@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">一次模型调用</title><desc id="desc">从编辑器选择的模型 ID 到最终交付，容量、授权、用量和正文分别处理。连接测试 / 最小测试能证明这次连接可生成内容。真实业务的上下文、输出正确性和数据范围仍须单独核对。。选择可用模型 → 读取团队启用清单与默认项，保留已有 Agent 的选择。。估算容量 → 统计角色、技能与工具定义，预留问题和回复空间。。解析运行依赖 → 核对模型状态、环境与实际可用的材料范围。。检查出站内容 → 远程模型按接收方和字段授权。本地模型检查实际分词数。。进行生成 → 适配本地推理或两种远程接口，提取正文、停止原因和用量。。结算和交付 → 保存调用用量，根据核验和回复方式决定交付时机。。配置中的流式回复与模型供应方的传输格式相互独立。整段返回也可以在内部逐块读取。</desc>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    模型与连接</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    09.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">一次模型调用</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">从编辑器选择的模型 ID 到最终交付，容量、授权、用量和正文分别处理。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">配置中的流式回复与模型供应方的传输格式相互独立。整段返回也可以在内部逐块读取。</text>
+<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择可用模型</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">读取团队启用清单与默认项，保留</text>
+<text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">已有 Agent 的选择。</text>
+<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
+<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">估算容量</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">统计角色、技能与工具定义，预留</text>
+<text x="549" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">问题和回复空间。</text>
+<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
+<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">解析运行依赖</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对模型状态、环境与实际可用的</text>
+<text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">材料范围。</text>
+<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
+<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">检查出站内容</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">远程模型按接收方和字段授权。本</text>
+<text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">地模型检查实际分词数。</text>
+<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
+<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">进行生成</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">适配本地推理或两种远程接口，提</text>
+<text x="549" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">取正文、停止原因和用量。</text>
+<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
+<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">结算和交付</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">保存调用用量，根据核验和回复方</text>
+<text x="75" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">式决定交付时机。</text>
+<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">连接测试</text>
+<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">最小测试能证明这次连接可生成内容。真实业务的上下文、输出正确性和数据范围仍须单独核对。</text>
+</svg>

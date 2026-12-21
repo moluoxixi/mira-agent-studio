@@ -4,19 +4,22 @@ import { randomBytes } from 'node:crypto'
 import { request } from 'node:http'
 import { Client } from 'pg'
 import { GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
-import { Lab, listen, close, until, secret } from './engine.ts'
+import { Lab, listen, until, secret } from './engine.ts'
 import { central } from './storage.ts'
-import { application } from '../../server/http.ts'
-import { openStorage, closeStorage, openQueue } from '../../server/storage.ts'
-import { digest } from '../../server/core.ts'
-import { Envelope, Objects } from '../../server/objects.ts'
-import { archiveProjection, restoreCentral } from '../../server/central-backup.ts'
-import { expireFiles } from '../../server/file-assets.ts'
-import { emptyConfig } from '../../shared/types.ts'
-import type { WorkItem } from '../../shared/web.ts'
+import { application } from '../../apps/api/src/bootstrap/http.ts'
+import { openStorage, closeStorage, openQueue } from '../../apps/api/src/infrastructure/storage/storage.ts'
+import { digest } from '../../apps/api/src/domain/core.ts'
+import { Envelope, Objects } from '../../apps/api/src/infrastructure/objects/objects.ts'
+import {
+  archiveProjection,
+  restoreCentral,
+} from '../../apps/api/src/infrastructure/storage/central-backup.ts'
+import { expireFiles } from '../../apps/api/src/modules/files/file-assets.ts'
+import { emptyConfig } from '@mira/domain/types'
+import type { WorkItem } from '@mira/domain/web'
 
 test(
-  'Hono → PostgreSQL 与 MinIO 分层、原件断连与重试、导出鉴权、恢复和按来源共享限流',
+  'NestJS + Fastify → PostgreSQL 与 MinIO 分层、原件断连与重试、导出鉴权、恢复和按来源共享限流',
   { timeout: 160000 },
   async (t) => {
     const lab = new Lab(t)
@@ -46,7 +49,7 @@ test(
     const cipher = new Envelope(Buffer.from(env.MIRA_MASTER_KEY, 'base64'), lab.label)
     const open = async () => {
       const store = await openStorage(lab.root)
-      const server = application(store, {
+      const server = await application(store, {
         generate: async (g) => {
           g.emit('普通回答')
           return { text: '普通回答', tokens: 1 }
@@ -57,8 +60,7 @@ test(
       async function stop() {
         if (closed) return
         closed = true
-        await close(server)
-        await server.closeWorker()
+        await server.dispose()
         await closeStorage(store)
       }
       lab.after(stop)

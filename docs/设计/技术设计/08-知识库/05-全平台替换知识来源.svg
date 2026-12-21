@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">全平台替换知识来源（现行旧流程）</title><desc id="desc">仅记录现有部署的历史行为。租户单源设计将关闭换源入口和对应命令。恢复封存库 / 只恢复托管材料。新检索能力 ID 使旧发布版本不能未经确认重新读取。。确定现有来源 → 在管理团队确认当前唯一来源及其管理身份。。查看影响 → 列出受影响团队、成员授权、Agent 和岗位。。处理依赖 → 解除未结束的原库联验，切回本地并清理远程副本。。核对确认 → 由平台管理员核对影响摘要，发现变更就重新查看。。封存旧来源 → 撤销旧授权和跨团队共享，保留需要追溯的材料。。启用新来源 → 重新确认来源能力、授权人员和 Agent 的检索绑定。。切换同一自建库的检索索引不改变原文与来源。目标方案只保留同源维护。</desc>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    知识库</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    08.05</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">全平台替换知识来源（现行旧流程）</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">仅记录现有部署的历史行为。租户单源设计将关闭换源入口和对应命令。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">切换同一自建库的检索索引不改变原文与来源。目标方案只保留同源维护。</text>
+<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">确定现有来源</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">在管理团队确认当前唯一来源及其</text>
+<text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">管理身份。</text>
+<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
+<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">查看影响</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">列出受影响团队、成员授权、</text>
+<text x="549" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">Agent 和岗位。</text>
+<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
+<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">处理依赖</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">解除未结束的原库联验，切回本地</text>
+<text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">并清理远程副本。</text>
+<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
+<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核对确认</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">由平台管理员核对影响摘要，发现</text>
+<text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">变更就重新查看。</text>
+<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
+<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">封存旧来源</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">撤销旧授权和跨团队共享，保留需</text>
+<text x="549" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">要追溯的材料。</text>
+<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
+<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">启用新来源</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">重新确认来源能力、授权人员和</text>
+<text x="75" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">Agent 的检索绑定。</text>
+<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">恢复封存库</text>
+<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">只恢复托管材料。新检索能力 ID 使旧发布版本不能未经确认重新读取。</text>
+</svg>

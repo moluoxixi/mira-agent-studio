@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="736" viewBox="0 0 1440 736" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">知识内容与检索方式</title><desc id="desc">从谁能维护文件、谁能约束数据范围两个角度选择接入方式。一种有效来源 / 正文与检索 / 实际可以授予的范围。自建库与本地索引 → 平台维护文件、版本和分段，使用本地全文检索 → 可按团队、人员、岗位和文档授权。自建库与 RAGFlow → 正文在 Mira，远程只处理核对过的索引副本 → 文件权限仍由 Mira 控制，按映射过滤。直接接 RAGFlow → 外部维护内容，管理员可核对远端文档和解析进度 → 仅逐人授予整库检索，不能分隔其中的文件。外部检索 API → 按约定请求片段，平台没有原件和目录管理能力 → 仅逐人授予整库检索，要求整库可共享。前两行均由 Mira 维护同一份正文。后两行由上游管理资料，必须核实整库可见范围。</desc>
+<rect x="0" y="0" width="1440" height="736" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    知识库</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    08.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">知识内容与检索方式</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">从谁能维护文件、谁能约束数据范围两个角度选择接入方式。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="653" x2="1390" y2="653" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="681" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="700" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">前两行均由 Mira 维护同一份正文。后两行由上游管理资料，必须核实整库可见范围。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">一种有效来源</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">正文与检索</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">实际可以授予的范围</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">自建库与本地索引</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">平台维护文件、版本和分段，使用本地全文检索</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">可按团队、人员、岗位和文档授权</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">自建库与 RAGFlow</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">正文在 Mira，远程只处理核对过的索引副本</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">文件权限仍由 Mira 控制，按映射过滤</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">直接接 RAGFlow</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">外部维护内容，管理员可核对远端文档和解析进度</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仅逐人授予整库检索，不能分隔其中的文件</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">外部检索 API</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按约定请求片段，平台没有原件和目录管理能力</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仅逐人授予整库检索，要求整库可共享</text>
+</svg>

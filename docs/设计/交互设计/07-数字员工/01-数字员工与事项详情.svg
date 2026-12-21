@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">数字员工与事项详情</title><desc id="desc">从员工名册进入具体工号，建立岗位档案，再分配可用的 Agent 与工作。数字员工 / 新建数字员工 / 核对部门、岗位、主管和授权期限。新员工先试岗。 / 对外或跨团队协办前核对收件人与允许交付的范围。。岗位管理 → 档案与授权 → 可用 Agent 和岗位资料 → 个人记忆与岗位记忆 → 计划、协办和交接。事项详情 → 个人委托或岗位工作、交办人和截止时间 → 办理步骤、当前等待条件及需要补充的内容 → 协办方接单状态、约定回执与当前结论 → 继续办理、确认交付或结束事项。所有人都要以当前身份查看获准的部分。接收进度的人未必能读取完整事项。</desc>
+<rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    数字员工</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    07.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">数字员工与事项详情</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">从员工名册进入具体工号，建立岗位档案，再分配可用的 Agent 与工作。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">所有人都要以当前身份查看获准的部分。接收进度的人未必能读取完整事项。</text>
+<rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
+<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">数字员工</text>
+<rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
+<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">新建数字员工</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">核对部门、岗位、主管和授权期限。新员工先试岗。</text>
+<line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
+<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">岗位管理</text>
+<rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
+<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">档案与授权</text>
+<rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">可用 Agent 和岗位资料</text>
+<rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">个人记忆与岗位记忆</text>
+<rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">计划、协办和交接</text>
+<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">事项详情</text>
+<rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">个人委托或岗位工作、交办人和截止时间</text>
+<rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">办理步骤、当前等待条件及需要补充的内容</text>
+<rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">协办方接单状态、约定回执与当前结论</text>
+<rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">继续办理、确认交付或结束事项</text>
+<rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">对外或跨团队协办前核对收件人与允许交付的范围。</text>
+</svg>

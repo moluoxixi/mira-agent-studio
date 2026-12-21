@@ -168,7 +168,7 @@ export async function knowledge(lab: Lab) {
     model_name: name,
   })
   token = 'Bearer ' + key
-  async function create(title: string, rule: string) {
+  async function empty(title: string) {
     const dataset = await call('POST', '/datasets', {
       name: title,
       parse_type: 1,
@@ -177,6 +177,10 @@ export async function knowledge(lab: Lab) {
       embedding_model: name + '@Mira@' + provider,
     })
     assert.ok(dataset.id)
+    return dataset.id as string
+  }
+  async function create(title: string, rule: string) {
+    const dataset = { id: await empty(title) }
     const path = '/datasets/' + dataset.id + '/documents'
     const data = new FormData()
     data.append('file', new Blob([rule], { type: 'text/plain' }), title + '.txt')
@@ -191,5 +195,5 @@ export async function knowledge(lab: Lab) {
     assert.ok(chunk.chunk || chunk.id)
     return dataset.id as string
   }
-  return { url: rag.url, key, create, embedding }
+  return { url: rag.url, key, create, empty, embedding }
 }

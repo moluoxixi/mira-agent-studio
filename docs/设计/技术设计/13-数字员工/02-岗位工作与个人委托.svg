@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">岗位工作与个人委托</title><desc id="desc">同一个工号承接两类工作，长期记忆、资料、收尾和移交范围分别计算。判断项 / 岗位交班 / 个人采购核对。工作归属 → 团队里的固定工号和岗位职责 → 当前委托人与此工号的个人范围。使用身份 → 在岗身份及明确授予岗位的资源 → 委托人和工号同时获准的交集。长期记忆 → 交接安排、岗位规范与长期分工 → 本人格式、术语等个人偏好。交付与核验 → 按主管、管理员和接收人层级显示 → 由本人继续处理，另按需要申请审核。更换主管 → 移交确认范围中的岗位事项、记忆和计划 → 个人范围不移交给新主管。停用后 → 相关事项转入人工处理，暂停计划 → 由原委托人按允许的范围收尾。换主管、成员身份变化和个人授权到期均需重新核对。接收结论不自动获得内部工作原文。</desc>
+<rect x="0" y="0" width="1440" height="920" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    数字员工</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    13.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">岗位工作与个人委托</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">同一个工号承接两类工作，长期记忆、资料、收尾和移交范围分别计算。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="837" x2="1390" y2="837" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="865" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="884" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">换主管、成员身份变化和个人授权到期均需重新核对。接收结论不自动获得内部工作原文。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">判断项</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">岗位交班</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">个人采购核对</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">工作归属</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">团队里的固定工号和岗位职责</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前委托人与此工号的个人范围</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">使用身份</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">在岗身份及明确授予岗位的资源</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">委托人和工号同时获准的交集</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">长期记忆</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">交接安排、岗位规范与长期分工</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">本人格式、术语等个人偏好</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">交付与核验</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按主管、管理员和接收人层级显示</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">由本人继续处理，另按需要申请审核</text>
+<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">更换主管</text>
+<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">移交确认范围中的岗位事项、记忆和计划</text>
+<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">个人范围不移交给新主管</text>
+<rect x="50" y="742" width="278" height="80" rx="10" fill="#e7efff"></rect>
+<text x="73" y="790" fill="#284e9c" font-size="21" font-weight="bold" text-anchor="start">停用后</text>
+<rect x="344" y="742" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="790" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">相关事项转入人工处理，暂停计划</text>
+<rect x="856" y="742" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="790" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">由原委托人按允许的范围收尾</text>
+</svg>

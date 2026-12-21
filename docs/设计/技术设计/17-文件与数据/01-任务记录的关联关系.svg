@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="896" viewBox="0 0 1440 896" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">任务记录的关联关系</title><desc id="desc">以正式对话为主线，从团队配置定位到任务、来源文件和执行记录。包含 / 分为多轮 / 可有原件 / 任务内使用 / 维护文档 / 可追溯到附件 / 按尝试关联。团队空间 → spaces → team · agents · services → 成员、资源、发布版本和业务规则。正式对话 → conversations → session · agent · v → 一次对话固定使用目标 Agent 和版本。正式任务 → jobs → job · session · attempt → 每轮一项，保存处理状态及已完成步骤。文档版本 → documents → service · doc · v → 检索引用指向明确版本，正文权另查。文件归属 → fileAssets → actor · kind · target · slot → 文档原件和附件按具体位置与上传人核对。执行记录 → runs → run · trace · parent → 主运行和子运行记录用量、来源和步骤。图示为逻辑关联，业务范围以团队为起点。引用存在与当前有权读取是两件事。</desc>
+<rect x="0" y="0" width="1440" height="896" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    文件与数据</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">实体    /    17.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">任务记录的关联关系</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以正式对话为主线，从团队配置定位到任务、来源文件和执行记录。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="813" x2="1390" y2="813" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="841" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="860" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">图示为逻辑关联，业务范围以团队为起点。引用存在与当前有权读取是两件事。</text>
+<rect x="50" y="214" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="59" y="223" width="342" height="52" rx="10" fill="#eeedff"></rect>
+<text x="74" y="258" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="start">团队空间</text>
+<text x="74" y="308" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">spaces</text>
+<text x="74" y="345" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">team · agents · services</text>
+<line x1="74" y1="362" x2="386" y2="362" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="74" y="391" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">成员、资源、发布版本和业务规则</text>
+<rect x="540" y="214" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="549" y="223" width="342" height="52" rx="10" fill="#e7f3fa"></rect>
+<text x="564" y="258" fill="#15627c" font-size="23" font-weight="bold" text-anchor="start">正式对话</text>
+<text x="564" y="308" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">conversations</text>
+<text x="564" y="345" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">session · agent · v</text>
+<line x1="564" y1="362" x2="876" y2="362" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="564" y="391" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">一次对话固定使用目标 Agent 和版本</text>
+<rect x="1030" y="214" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1039" y="223" width="342" height="52" rx="10" fill="#e0f5ee"></rect>
+<text x="1054" y="258" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="start">正式任务</text>
+<text x="1054" y="308" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">jobs</text>
+<text x="1054" y="345" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">job · session · attempt</text>
+<line x1="1054" y1="362" x2="1366" y2="362" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="1054" y="391" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">每轮一项，保存处理状态及已完成步</text>
+<text x="1054" y="419" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">骤</text>
+<rect x="50" y="552" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="59" y="561" width="342" height="52" rx="10" fill="#fff2da"></rect>
+<text x="74" y="596" fill="#94540d" font-size="23" font-weight="bold" text-anchor="start">文档版本</text>
+<text x="74" y="646" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">documents</text>
+<text x="74" y="683" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">service · doc · v</text>
+<line x1="74" y1="700" x2="386" y2="700" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="74" y="729" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">检索引用指向明确版本，正文权另查</text>
+<rect x="540" y="552" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="549" y="561" width="342" height="52" rx="10" fill="#f9eefe"></rect>
+<text x="564" y="596" fill="#7b4584" font-size="23" font-weight="bold" text-anchor="start">文件归属</text>
+<text x="564" y="646" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">fileAssets</text>
+<text x="564" y="683" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">actor · kind · target · slot</text>
+<line x1="564" y1="700" x2="876" y2="700" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="564" y="729" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">文档原件和附件按具体位置与上传人</text>
+<text x="564" y="757" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">核对</text>
+<rect x="1030" y="552" width="360" height="220" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1039" y="561" width="342" height="52" rx="10" fill="#e7efff"></rect>
+<text x="1054" y="596" fill="#284e9c" font-size="23" font-weight="bold" text-anchor="start">执行记录</text>
+<text x="1054" y="646" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">runs</text>
+<text x="1054" y="683" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">run · trace · parent</text>
+<line x1="1054" y1="700" x2="1366" y2="700" stroke="#cdd9e7" stroke-width="1.2"></line>
+<text x="1054" y="729" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">主运行和子运行记录用量、来源和步</text>
+<text x="1054" y="757" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">骤</text>
+<line x1="418" y1="332" x2="530" y2="332" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="530,332 517.0,326.0 517.0,338.0" fill="#4f6581"></polygon>
+<text x="474" y="317" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="middle">包含</text>
+<line x1="908" y1="332" x2="1020" y2="332" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1020,332 1007.0,326.0 1007.0,338.0" fill="#4f6581"></polygon>
+<text x="964" y="317" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="middle">分为多轮</text>
+<line x1="418" y1="670" x2="530" y2="670" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="530,670 517.0,664.0 517.0,676.0" fill="#4f6581"></polygon>
+<text x="474" y="655" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="middle">可有原件</text>
+<line x1="908" y1="670" x2="1020" y2="670" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1020,670 1007.0,664.0 1007.0,676.0" fill="#4f6581"></polygon>
+<text x="964" y="655" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="middle">任务内使用</text>
+<line x1="230" y1="444" x2="230" y2="541" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="230,541 236.0,528.0 224.0,528.0" fill="#4f6581"></polygon>
+<text x="246" y="501" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">维护文档</text>
+<line x1="720" y1="444" x2="720" y2="541" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="720,541 726.0,528.0 714.0,528.0" fill="#4f6581"></polygon>
+<text x="736" y="501" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">可追溯到附件</text>
+<line x1="1210" y1="444" x2="1210" y2="541" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1210,541 1216.0,528.0 1204.0,528.0" fill="#4f6581"></polygon>
+<text x="1226" y="501" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">按尝试关联</text>
+</svg>

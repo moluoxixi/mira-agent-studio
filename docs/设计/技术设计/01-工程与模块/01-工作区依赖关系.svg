@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">工作区依赖关系</title><desc id="desc">三个应用的部署和变更节奏可以不同。共享包只提供稳定的协议、规则和执行能力。Mira 工作区 / 根锁文件 · 统一构建 · 分工程声明依赖。Web 工作台 → Vue 页面与组合函数 → 用户交互与响应式状态 → 使用 contracts 与 domain。API 控制端 → NestJS + Fastify → 模块、协议、存储与调度 → 组合三个共享包的能力。执行节点 → 工作区与本地事件日志 → 受控指令通道 → 使用 runner 和执行协议。依赖方向从应用流向共享包。执行节点不加载团队工作台，页面不直接访问控制端数据库。</desc>
+<rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工程与模块</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    01.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">工作区依赖关系</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">三个应用的部署和变更节奏可以不同。共享包只提供稳定的协议、规则和执行能力。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">依赖方向从应用流向共享包。执行节点不加载团队工作台，页面不直接访问控制端数据库。</text>
+<rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">Mira 工作区</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">根锁文件 · 统一构建 · 分工程声明依赖</text>
+<line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="266.66666666666663" y1="330" x2="1173.3333333333333" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="266.66666666666663" y1="330" x2="266.66666666666663" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="266.7,363 272.7,350.0 260.7,350.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
+<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">Web 工作台</text>
+<circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">Vue 页面与组合函数</text>
+<line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">用户交互与响应式状态</text>
+<line x1="71.0" y1="624" x2="462.3333333333333" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">使用 contracts 与 domain</text>
+<line x1="720.0" y1="330" x2="720.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="720.0,363 726.0,350.0 714.0,350.0" fill="#4f6581"></polygon>
+<rect x="503.3333333333333" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="513.3333333333333" y="380" width="413.3333333333333" height="60" rx="10" fill="#e7f3fa"></rect>
+<text x="720.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">API 控制端</text>
+<circle cx="531.3333333333333" cy="480" r="4" fill="#15627c"></circle>
+<text x="546.3" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">NestJS + Fastify</text>
+<line x1="524.3333333333333" y1="538" x2="915.6666666666666" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="531.3333333333333" cy="566" r="4" fill="#15627c"></circle>
+<text x="546.3" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模块、协议、存储与调度</text>
+<line x1="524.3333333333333" y1="624" x2="915.6666666666666" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="531.3333333333333" cy="652" r="4" fill="#15627c"></circle>
+<text x="546.3" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">组合三个共享包的能力</text>
+<line x1="1173.3333333333333" y1="330" x2="1173.3333333333333" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1173.3,363 1179.3,350.0 1167.3,350.0" fill="#4f6581"></polygon>
+<rect x="956.6666666666666" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="966.6666666666666" y="380" width="413.3333333333333" height="60" rx="10" fill="#e0f5ee"></rect>
+<text x="1173.3" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">执行节点</text>
+<circle cx="984.6666666666666" cy="480" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">工作区与本地事件日志</text>
+<line x1="977.6666666666666" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="984.6666666666666" cy="566" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">受控指令通道</text>
+<line x1="977.6666666666666" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="984.6666666666666" cy="652" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">使用 runner 和执行协议</text>
+</svg>

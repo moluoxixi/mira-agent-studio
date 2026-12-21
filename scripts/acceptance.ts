@@ -4,9 +4,9 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { check } from '../server/core.ts'
-import { Leases } from '../server/leases.ts'
-import { docker } from '../tests/stack/engine.ts'
+import { check } from '@mira/runner/guards'
+import { Leases } from '@mira/runner/leases'
+import { docker } from './testing/docker.ts'
 
 // Test hooks normally release every service. A cancelled test runner can exit
 // before its hooks. Only this stage's label and private lease receipts qualify.

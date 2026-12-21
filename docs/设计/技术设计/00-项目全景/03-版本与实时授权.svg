@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">版本与实时授权</title><desc id="desc">版本留住当时的配置。当前权限决定这份配置还能否继续使用。对象 / 保存或锁定 / 调用或读取时再检查。角色与技能 → 角色正文、团队来源版本、Skill 版本 → 技能范围、授权、分发和停用状态。服务与工具 → MCP 标识、具体能力和定义摘要 → 当前服务、连接、工具授权和业务身份。知识资料 → 所选来源、文档引用、引用版本 → 当前库、人员范围、文档范围和撤权。执行与交付 → 任务编号、Agent 版本、调用方式 → 审批、预算、运行环境和交付权限。数字员工 → 工号、岗位范围和委托关系 → 当前岗位、计划、办理人与委托人的有效授权。给一个 Agent 勾选资源，仅定义可用上限。实际使用还要核对调用方和每项资源的授权。</desc>
+<rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    项目全景</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    00.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">版本与实时授权</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">版本留住当时的配置。当前权限决定这份配置还能否继续使用。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="792" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">给一个 Agent 勾选资源，仅定义可用上限。实际使用还要核对调用方和每项资源的授权。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">对象</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">保存或锁定</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">调用或读取时再检查</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">角色与技能</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">角色正文、团队来源版本、Skill 版本</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">技能范围、授权、分发和停用状态</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">服务与工具</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">MCP 标识、具体能力和定义摘要</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前服务、连接、工具授权和业务身份</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">知识资料</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">所选来源、文档引用、引用版本</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前库、人员范围、文档范围和撤权</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">执行与交付</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">任务编号、Agent 版本、调用方式</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">审批、预算、运行环境和交付权限</text>
+<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">数字员工</text>
+<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">工号、岗位范围和委托关系</text>
+<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前岗位、计划、办理人与委托人的有效授权</text>
+</svg>

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1119" viewBox="0 0 1440 1119" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">进度怎样到达对话页面</title><desc id="desc">用户即使选择整段返回，也可以区分等待模型、读取资料和回收实例。工作区或模型 / 运行服务 / 任务与事件 / 对话页面。0 → 1 → 确认就绪。1 → 2 → 写入工作区就绪。2 → 3 → 同步阶段和时间。1 → 2 → 记录已请求模型。2 → 3 → 显示等待模型。0 → 1 → 生成开始或提出动作。1 → 2 → 更新轮次和步骤。2 → 3 → 更新当前活动。1 → 1 → 完成核验与工作区回收，或标明需要进一步处理的原因。1 → 2 → 保存终态。2 → 3 → 交付获准正文和依据。事件流的网络心跳、任务租约和真实业务进度是三种不同信号。</desc>
+<rect x="0" y="0" width="1440" height="1119" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    11.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">进度怎样到达对话页面</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">用户即使选择整段返回，也可以区分等待模型、读取资料和回收实例。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="1036" x2="1390" y2="1036" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="1064" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="1083" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">事件流的网络心跳、任务租约和真实业务进度是三种不同信号。</text>
+<rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
+<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">工作区或模型</text>
+<line x1="220.0" y1="260" x2="220.0" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="451.33333333333326" y="201" width="224" height="58" rx="11" fill="#e7f3fa"></rect>
+<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">运行服务</text>
+<line x1="563.3333333333333" y1="260" x2="563.3333333333333" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="794.6666666666666" y="201" width="224" height="58" rx="11" fill="#e0f5ee"></rect>
+<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">任务与事件</text>
+<line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="1138.0" y="201" width="224" height="58" rx="11" fill="#fff2da"></rect>
+<text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">对话页面</text>
+<line x1="1250.0" y1="260" x2="1250.0" y2="1013" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<circle cx="220.0" cy="321" r="5" fill="#5142bd"></circle>
+<line x1="225.0" y1="321" x2="559.3333333333333" y2="321" stroke="#5142bd" stroke-width="2.3"></line>
+<polygon points="559.3,321 546.3,315.0 546.3,327.0" fill="#5142bd"></polygon>
+<rect x="335.66666666666663" y="284" width="112" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">确认就绪</text>
+<text x="65" y="314" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">01</text>
+<circle cx="563.3333333333333" cy="390" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="390" x2="902.6666666666666" y2="390" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,390 889.7,384.0 889.7,396.0" fill="#15627c"></polygon>
+<rect x="646.0" y="353" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="377" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">写入工作区就绪</text>
+<text x="65" y="383" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">02</text>
+<circle cx="906.6666666666666" cy="459" r="5" fill="#0a715c"></circle>
+<line x1="911.6666666666666" y1="459" x2="1246.0" y2="459" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="1246.0,459 1233.0,453.0 1233.0,465.0" fill="#0a715c"></polygon>
+<rect x="989.3333333333333" y="422" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="1078.3" y="446" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">同步阶段和时间</text>
+<text x="65" y="452" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">03</text>
+<circle cx="563.3333333333333" cy="528" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="528" x2="902.6666666666666" y2="528" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,528 889.7,522.0 889.7,534.0" fill="#15627c"></polygon>
+<rect x="646.0" y="491" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="515" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">记录已请求模型</text>
+<text x="65" y="521" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">04</text>
+<circle cx="906.6666666666666" cy="597" r="5" fill="#0a715c"></circle>
+<line x1="911.6666666666666" y1="597" x2="1246.0" y2="597" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="1246.0,597 1233.0,591.0 1233.0,603.0" fill="#0a715c"></polygon>
+<rect x="1000.3333333333333" y="560" width="156" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="1078.3" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">显示等待模型</text>
+<text x="65" y="590" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">05</text>
+<circle cx="220.0" cy="666" r="5" fill="#5142bd"></circle>
+<line x1="225.0" y1="666" x2="559.3333333333333" y2="666" stroke="#5142bd" stroke-width="2.3"></line>
+<polygon points="559.3,666 546.3,660.0 546.3,672.0" fill="#5142bd"></polygon>
+<rect x="280.66666666666663" y="629" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="653" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">生成开始或提出动作</text>
+<text x="65" y="659" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">06</text>
+<circle cx="563.3333333333333" cy="735" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="735" x2="902.6666666666666" y2="735" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,735 889.7,729.0 889.7,741.0" fill="#15627c"></polygon>
+<rect x="646.0" y="698" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">更新轮次和步骤</text>
+<text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
+<circle cx="906.6666666666666" cy="804" r="5" fill="#0a715c"></circle>
+<line x1="911.6666666666666" y1="804" x2="1246.0" y2="804" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="1246.0,804 1233.0,798.0 1233.0,810.0" fill="#0a715c"></polygon>
+<rect x="1000.3333333333333" y="767" width="156" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="1078.3" y="791" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">更新当前活动</text>
+<text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
+<rect x="132" y="831" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
+<text x="735" y="866" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">完成核验与工作区回收，或标明需要进一步处理的原因</text>
+<text x="65" y="866" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">09</text>
+<circle cx="563.3333333333333" cy="942" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="942" x2="902.6666666666666" y2="942" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,942 889.7,936.0 889.7,948.0" fill="#15627c"></polygon>
+<rect x="679.0" y="905" width="112" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="929" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">保存终态</text>
+<text x="65" y="935" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">10</text>
+<circle cx="906.6666666666666" cy="1011" r="5" fill="#0a715c"></circle>
+<line x1="911.6666666666666" y1="1011" x2="1246.0" y2="1011" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="1246.0,1011 1233.0,1005.0 1233.0,1017.0" fill="#0a715c"></polygon>
+<rect x="967.3333333333333" y="974" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="1078.3" y="998" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">交付获准正文和依据</text>
+<text x="65" y="1004" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">11</text>
+</svg>

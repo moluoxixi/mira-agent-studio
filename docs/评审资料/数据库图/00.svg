@@ -1,0 +1,271 @@
+<svg width="1162pt" height="488pt"
+ viewBox="0.00 0.00 1162.00 488.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 475.29)">
+<title>Mira · 18 个持久化业务域与关键依赖</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-475.29 1149.16,-475.29 1149.16,12.96 -12.96,12.96"/>
+
+<g id="edge1" class="edge">
+<title>01&#45;&gt;02</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M169.41,-403C174.62,-403 179.83,-403 185.03,-403"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="184.92,-405.1 190.92,-403 184.92,-400.9 184.92,-405.1"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>01&#45;&gt;03</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M135.91,-430.44C153.39,-438.39 173.38,-446 192.6,-450 266.57,-465.4 288.63,-465.4 362.6,-450 379.42,-446.5 396.82,-440.24 412.63,-433.4"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="413.07,-435.5 417.7,-431.15 411.37,-431.66 413.07,-435.5"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>01&#45;&gt;04</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M135.91,-430.44C153.39,-438.39 173.38,-446 192.6,-450 271.57,-466.44 476.63,-466.44 555.6,-450 572.42,-446.5 589.82,-440.24 605.63,-433.4"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="606.07,-435.5 610.7,-431.15 604.37,-431.66 606.07,-435.5"/>
+</g>
+
+<g id="edge23" class="edge">
+<title>01&#45;&gt;16</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M112.4,-375.64C123.56,-365.05 136.52,-352.76 148.19,-341.69"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="149.63,-343.22 152.54,-337.57 146.74,-340.17 149.63,-343.22"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>03&#45;&gt;05</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M470.6,-375.88C470.6,-365.97 470.6,-354.52 470.6,-343.98"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="472.7,-344.24 470.6,-338.24 468.5,-344.24 472.7,-344.24"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>04&#45;&gt;06</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M663.6,-375.88C663.6,-365.97 663.6,-354.52 663.6,-343.98"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="665.7,-344.24 663.6,-338.24 661.5,-344.24 665.7,-344.24"/>
+</g>
+
+<g id="edge22" class="edge">
+<title>16&#45;&gt;17</title>
+<path fill="none" stroke="#899dad" stroke-width="1.15" stroke-dasharray="5,2" d="M181.6,-281.88C181.6,-271.97 181.6,-260.52 181.6,-249.98"/>
+<polygon fill="#899dad" stroke="#899dad" stroke-width="1.15" points="183.7,-250.24 181.6,-244.24 179.5,-250.24 183.7,-250.24"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>05&#45;&gt;06</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M555.41,-309C560.62,-309 565.83,-309 571.03,-309"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="570.92,-311.1 576.92,-309 570.92,-306.9 570.92,-311.1"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>06&#45;&gt;15</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M748.41,-309C753.62,-309 758.83,-309 764.03,-309"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="763.92,-311.1 769.92,-309 763.92,-306.9 763.92,-311.1"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>06&#45;&gt;07</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M622.05,-281.64C604.76,-270.67 584.57,-257.86 566.65,-246.49"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="567.82,-244.74 561.63,-243.3 565.57,-248.29 567.82,-244.74"/>
+</g>
+
+<g id="edge21" class="edge">
+<title>17&#45;&gt;18</title>
+<path fill="none" stroke="#899dad" stroke-width="1.15" stroke-dasharray="5,2" d="M181.6,-187.88C181.6,-177.97 181.6,-166.52 181.6,-155.98"/>
+<polygon fill="#899dad" stroke="#899dad" stroke-width="1.15" points="183.7,-156.24 181.6,-150.24 179.5,-156.24 183.7,-156.24"/>
+</g>
+
+<g id="edge16" class="edge">
+<title>07&#45;&gt;16</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M433.59,-239.21C384.9,-252.5 323.77,-269.19 273.91,-282.8"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="273.55,-280.72 268.32,-284.33 274.66,-284.77 273.55,-280.72"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>07&#45;&gt;08</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M569.91,-242.44C587.39,-250.39 607.38,-258 626.6,-262 700.57,-277.4 722.63,-277.4 796.6,-262 813.42,-258.5 830.82,-252.24 846.63,-245.4"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="847.07,-247.5 851.7,-243.15 845.37,-243.66 847.07,-247.5"/>
+</g>
+
+<g id="edge15" class="edge">
+<title>07&#45;&gt;12</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M603.41,-215C608.62,-215 613.83,-215 619.03,-215"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="618.92,-217.1 624.92,-215 618.92,-212.9 618.92,-217.1"/>
+</g>
+
+<g id="edge13" class="edge">
+<title>07&#45;&gt;11</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M601.8,-187.51C637.91,-176.02 680.3,-162.53 717.18,-150.78"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="717.75,-152.81 722.83,-148.99 716.47,-148.81 717.75,-152.81"/>
+</g>
+
+<g id="edge20" class="edge">
+<title>07&#45;&gt;14</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M514.93,-187.75C510.32,-154.74 502.39,-98.04 497.33,-61.82"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="499.44,-61.8 496.53,-56.15 495.29,-62.38 499.44,-61.8"/>
+</g>
+
+<g id="edge14" class="edge">
+<title>08&#45;&gt;11</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M876.8,-187.64C865.64,-177.05 852.68,-164.76 841.01,-153.69"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="842.46,-152.17 836.66,-149.57 839.57,-155.22 842.46,-152.17"/>
+</g>
+
+<g id="edge11" class="edge">
+<title>08&#45;&gt;09</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M821.11,-187.51C784.87,-176.02 742.34,-162.53 705.33,-150.78"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="706.02,-148.8 699.66,-148.99 704.75,-152.8 706.02,-148.8"/>
+</g>
+
+<g id="edge10" class="edge">
+<title>08&#45;&gt;10</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M946.72,-187.64C964.41,-176.57 985.08,-163.63 1003.37,-152.19"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="1004.02,-154.25 1007.99,-149.29 1001.79,-150.69 1004.02,-154.25"/>
+</g>
+
+<g id="edge19" class="edge">
+<title>08&#45;&gt;13</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M908.28,-187.79C910.87,-163.16 912.63,-125.49 904.6,-94 901.69,-82.59 896.36,-71.02 890.67,-60.83"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="892.61,-59.98 887.78,-55.85 888.98,-62.09 892.61,-59.98"/>
+</g>
+
+<g id="edge18" class="edge">
+<title>11&#45;&gt;13</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M824.92,-93.88C831.75,-83.58 839.67,-71.63 846.88,-60.76"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="848.5,-62.11 850.07,-55.95 845,-59.79 848.5,-62.11"/>
+</g>
+
+<g id="edge17" class="edge">
+<title>09&#45;&gt;11</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M699.41,-121C704.62,-121 709.83,-121 715.03,-121"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="714.92,-123.1 720.92,-121 714.92,-118.9 714.92,-123.1"/>
+</g>
+
+<g id="edge12" class="edge">
+<title>09&#45;&gt;10</title>
+<path fill="none" stroke="#397566" stroke-width="1.15" d="M665.91,-148.44C683.39,-156.39 703.38,-164 722.6,-168 815.72,-187.38 843.27,-186.34 936.6,-168 954.38,-164.51 972.87,-158.25 989.69,-151.41"/>
+<polygon fill="#397566" stroke="#397566" stroke-width="1.15" points="990.46,-153.37 995.19,-149.12 988.84,-149.49 990.46,-153.37"/>
+</g>
+
+<g id="node1" class="node">
+<title>01</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M157.2,-430C157.2,-430 12,-430 12,-430 6,-430 0,-424 0,-418 0,-418 0,-388 0,-388 0,-382 6,-376 12,-376 12,-376 157.2,-376 157.2,-376 163.2,-376 169.2,-382 169.2,-388 169.2,-388 169.2,-418 169.2,-418 169.2,-424 163.2,-430 157.2,-430"/>
+<text xml:space="preserve" text-anchor="start" x="63.75" y="-408.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#1c4765">01 / 12 表</text>
+<text xml:space="preserve" text-anchor="start" x="44.59" y="-392.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#1c4765">部署、身份与组织</text>
+</g>
+
+<g id="node2" class="node">
+<title>02</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M350.2,-430C350.2,-430 205,-430 205,-430 199,-430 193,-424 193,-418 193,-418 193,-388 193,-388 193,-382 199,-376 205,-376 205,-376 350.2,-376 350.2,-376 356.2,-376 362.2,-382 362.2,-388 362.2,-388 362.2,-418 362.2,-418 362.2,-424 356.2,-430 350.2,-430"/>
+<text xml:space="preserve" text-anchor="start" x="256.75" y="-408.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#1c4765">02 / 10 表</text>
+<text xml:space="preserve" text-anchor="start" x="242.59" y="-392.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#1c4765">内容与企业目录</text>
+</g>
+
+<g id="node3" class="node">
+<title>03</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M543.2,-430C543.2,-430 398,-430 398,-430 392,-430 386,-424 386,-418 386,-418 386,-388 386,-388 386,-382 392,-376 398,-376 398,-376 543.2,-376 543.2,-376 549.2,-376 555.2,-382 555.2,-388 555.2,-388 555.2,-418 555.2,-418 555.2,-424 549.2,-430 543.2,-430"/>
+<text xml:space="preserve" text-anchor="start" x="449.75" y="-408.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#1c4765">03 / 15 表</text>
+<text xml:space="preserve" text-anchor="start" x="430.59" y="-392.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#1c4765">连接、权限与知识</text>
+</g>
+
+<g id="node4" class="node">
+<title>04</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M736.2,-430C736.2,-430 591,-430 591,-430 585,-430 579,-424 579,-418 579,-418 579,-388 579,-388 579,-382 585,-376 591,-376 591,-376 736.2,-376 736.2,-376 742.2,-376 748.2,-382 748.2,-388 748.2,-388 748.2,-418 748.2,-418 748.2,-424 742.2,-430 736.2,-430"/>
+<text xml:space="preserve" text-anchor="start" x="645.53" y="-408.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#12746b">04 / 8 表</text>
+<text xml:space="preserve" text-anchor="start" x="623.59" y="-392.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">模板、套件与环境</text>
+</g>
+
+<g id="node5" class="node">
+<title>16</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M254.2,-336C254.2,-336 109,-336 109,-336 103,-336 97,-330 97,-324 97,-324 97,-294 97,-294 97,-288 103,-282 109,-282 109,-282 254.2,-282 254.2,-282 260.2,-282 266.2,-288 266.2,-294 266.2,-294 266.2,-324 266.2,-324 266.2,-330 260.2,-336 254.2,-336"/>
+<text xml:space="preserve" text-anchor="start" x="160.75" y="-314.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#275076">16 / 12 表</text>
+<text xml:space="preserve" text-anchor="start" x="141.59" y="-298.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">消息、交接与审计</text>
+</g>
+
+<g id="node6" class="node">
+<title>05</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M543.2,-336C543.2,-336 398,-336 398,-336 392,-336 386,-330 386,-324 386,-324 386,-294 386,-294 386,-288 392,-282 398,-282 398,-282 543.2,-282 543.2,-282 549.2,-282 555.2,-288 555.2,-294 555.2,-294 555.2,-324 555.2,-324 555.2,-330 549.2,-336 543.2,-336"/>
+<text xml:space="preserve" text-anchor="start" x="449.75" y="-314.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#12746b">05 / 13 表</text>
+<text xml:space="preserve" text-anchor="start" x="430.59" y="-298.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">模型、技能与工具</text>
+</g>
+
+<g id="node7" class="node">
+<title>06</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M736.2,-336C736.2,-336 591,-336 591,-336 585,-336 579,-330 579,-324 579,-324 579,-294 579,-294 579,-288 585,-282 591,-282 591,-282 736.2,-282 736.2,-282 742.2,-282 748.2,-288 748.2,-294 748.2,-294 748.2,-324 748.2,-324 748.2,-330 742.2,-336 736.2,-336"/>
+<text xml:space="preserve" text-anchor="start" x="645.53" y="-314.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#12746b">06 / 8 表</text>
+<text xml:space="preserve" text-anchor="start" x="619.93" y="-298.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">Agent 发布与流转</text>
+</g>
+
+<g id="node8" class="node">
+<title>15</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M929.2,-336C929.2,-336 784,-336 784,-336 778,-336 772,-330 772,-324 772,-324 772,-294 772,-294 772,-288 778,-282 784,-282 784,-282 929.2,-282 929.2,-282 935.2,-282 941.2,-288 941.2,-294 941.2,-294 941.2,-324 941.2,-324 941.2,-330 935.2,-336 929.2,-336"/>
+<text xml:space="preserve" text-anchor="start" x="835.75" y="-314.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#635286">15 / 12 表</text>
+<text xml:space="preserve" text-anchor="start" x="816.59" y="-298.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">试跑、质量与设置</text>
+</g>
+
+<g id="node9" class="node">
+<title>17</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M254.2,-242C254.2,-242 109,-242 109,-242 103,-242 97,-236 97,-230 97,-230 97,-200 97,-200 97,-194 103,-188 109,-188 109,-188 254.2,-188 254.2,-188 260.2,-188 266.2,-194 266.2,-200 266.2,-200 266.2,-230 266.2,-230 266.2,-236 260.2,-242 254.2,-242"/>
+<text xml:space="preserve" text-anchor="start" x="160.75" y="-220.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#275076">17 / 10 表</text>
+<text xml:space="preserve" text-anchor="start" x="141.59" y="-204.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">日志、异常与留存</text>
+</g>
+
+<g id="node10" class="node">
+<title>07</title>
+<path fill="#dcefeb" stroke="#2e586e" stroke-width="1.05" d="M591.2,-242C591.2,-242 446,-242 446,-242 440,-242 434,-236 434,-230 434,-230 434,-200 434,-200 434,-194 440,-188 446,-188 446,-188 591.2,-188 591.2,-188 597.2,-188 603.2,-194 603.2,-200 603.2,-200 603.2,-230 603.2,-230 603.2,-236 597.2,-242 591.2,-242"/>
+<text xml:space="preserve" text-anchor="start" x="497.75" y="-220.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#2e586e">07 / 11 表</text>
+<text xml:space="preserve" text-anchor="start" x="478.59" y="-204.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#2e586e">会话、任务与审批</text>
+</g>
+
+<g id="node11" class="node">
+<title>08</title>
+<path fill="#dcefeb" stroke="#2e586e" stroke-width="1.05" d="M977.2,-242C977.2,-242 832,-242 832,-242 826,-242 820,-236 820,-230 820,-230 820,-200 820,-200 820,-194 826,-188 832,-188 832,-188 977.2,-188 977.2,-188 983.2,-188 989.2,-194 989.2,-200 989.2,-200 989.2,-230 989.2,-230 989.2,-236 983.2,-242 977.2,-242"/>
+<text xml:space="preserve" text-anchor="start" x="886.53" y="-220.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#2e586e">08 / 7 表</text>
+<text xml:space="preserve" text-anchor="start" x="864.59" y="-204.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#2e586e">运行、协作与结果</text>
+</g>
+
+<g id="node12" class="node">
+<title>12</title>
+<path fill="#ffffff" stroke="#7a5c28" stroke-width="1.05" d="M784.2,-242C784.2,-242 639,-242 639,-242 633,-242 627,-236 627,-230 627,-230 627,-200 627,-200 627,-194 633,-188 639,-188 639,-188 784.2,-188 784.2,-188 790.2,-188 796.2,-194 796.2,-200 796.2,-200 796.2,-230 796.2,-230 796.2,-236 790.2,-242 784.2,-242"/>
+<text xml:space="preserve" text-anchor="start" x="693.53" y="-220.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#7a5c28">12 / 8 表</text>
+<text xml:space="preserve" text-anchor="start" x="671.59" y="-204.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">岗位、记忆与事项</text>
+</g>
+
+<g id="node13" class="node">
+<title>18</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M254.2,-148C254.2,-148 109,-148 109,-148 103,-148 97,-142 97,-136 97,-136 97,-106 97,-106 97,-100 103,-94 109,-94 109,-94 254.2,-94 254.2,-94 260.2,-94 266.2,-100 266.2,-106 266.2,-106 266.2,-136 266.2,-136 266.2,-142 260.2,-148 254.2,-148"/>
+<text xml:space="preserve" text-anchor="start" x="160.75" y="-126.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#275076">18 / 11 表</text>
+<text xml:space="preserve" text-anchor="start" x="131.59" y="-110.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">迁移、见证与节点日志</text>
+</g>
+
+<g id="node14" class="node">
+<title>11</title>
+<path fill="#dcefeb" stroke="#7a5c28" stroke-width="1.05" d="M880.2,-148C880.2,-148 735,-148 735,-148 729,-148 723,-142 723,-136 723,-136 723,-106 723,-106 723,-100 729,-94 735,-94 735,-94 880.2,-94 880.2,-94 886.2,-94 892.2,-100 892.2,-106 892.2,-106 892.2,-136 892.2,-136 892.2,-142 886.2,-148 880.2,-148"/>
+<text xml:space="preserve" text-anchor="start" x="786.75" y="-126.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#7a5c28">11 / 12 表</text>
+<text xml:space="preserve" text-anchor="start" x="767.59" y="-110.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">事件、轮次与输入</text>
+</g>
+
+<g id="node15" class="node">
+<title>09</title>
+<path fill="#dcefeb" stroke="#2e586e" stroke-width="1.05" d="M687.2,-148C687.2,-148 542,-148 542,-148 536,-148 530,-142 530,-136 530,-136 530,-106 530,-106 530,-100 536,-94 542,-94 542,-94 687.2,-94 687.2,-94 693.2,-94 699.2,-100 699.2,-106 699.2,-106 699.2,-136 699.2,-136 699.2,-142 693.2,-148 687.2,-148"/>
+<text xml:space="preserve" text-anchor="start" x="596.53" y="-126.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#2e586e">09 / 9 表</text>
+<text xml:space="preserve" text-anchor="start" x="574.59" y="-110.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#2e586e">实例、租约与暂停</text>
+</g>
+
+<g id="node16" class="node">
+<title>10</title>
+<path fill="#dcefeb" stroke="#7a5c28" stroke-width="1.05" d="M1124.2,-148C1124.2,-148 979,-148 979,-148 973,-148 967,-142 967,-136 967,-136 967,-106 967,-106 967,-100 973,-94 979,-94 979,-94 1124.2,-94 1124.2,-94 1130.2,-94 1136.2,-100 1136.2,-106 1136.2,-106 1136.2,-136 1136.2,-136 1136.2,-142 1130.2,-148 1124.2,-148"/>
+<text xml:space="preserve" text-anchor="start" x="1033.53" y="-126.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#7a5c28">10 / 9 表</text>
+<text xml:space="preserve" text-anchor="start" x="1011.59" y="-110.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#7a5c28">持久工作区与恢复</text>
+</g>
+
+<g id="node17" class="node">
+<title>14</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M565.2,-54C565.2,-54 420,-54 420,-54 414,-54 408,-48 408,-42 408,-42 408,-12 408,-12 408,-6 414,0 420,0 420,0 565.2,0 565.2,0 571.2,0 577.2,-6 577.2,-12 577.2,-12 577.2,-42 577.2,-42 577.2,-48 571.2,-54 565.2,-54"/>
+<text xml:space="preserve" text-anchor="start" x="471.75" y="-32.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#635286">14 / 12 表</text>
+<text xml:space="preserve" text-anchor="start" x="452.59" y="-16.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">文件、引用与交付</text>
+</g>
+
+<g id="node18" class="node">
+<title>13</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M941.2,-54C941.2,-54 796,-54 796,-54 790,-54 784,-48 784,-42 784,-42 784,-12 784,-12 784,-6 790,0 796,0 796,0 941.2,0 941.2,0 947.2,0 953.2,-6 953.2,-12 953.2,-12 953.2,-42 953.2,-42 953.2,-48 947.2,-54 941.2,-54"/>
+<text xml:space="preserve" text-anchor="start" x="847.75" y="-32.2" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="10.00" fill="#635286">13 / 15 表</text>
+<text xml:space="preserve" text-anchor="start" x="828.59" y="-16.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">计量、对账与预算</text>
+</g>
+</g>
+</svg>

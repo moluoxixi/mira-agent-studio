@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">引用与副本的后续责任</title><desc id="desc">选择方式取决于来源方是否需要持续控制正文，以及接收方是否需要独立维护。需要怎样使用方法。受控引用 → 接收团队只需绑定使用，来源团队需要保持持续控制。 → 随授权使用 → 撤回后不能继续按旧授权运行，责任人变化需要交接。。独立副本 → 接收团队需要本地维护审核后的正文，并对使用和导出承担责任。 → 按回执处置 → 来源方可要求停用与核对导出件，不能远程擦除已带出的文件。。副本处置记录用于说明谁已做了什么。外部持有人实际处置情况仍需核实。</desc>
+<rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    资源广场与分发</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    16.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">引用与副本的后续责任</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">选择方式取决于来源方是否需要持续控制正文，以及接收方是否需要独立维护。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">副本处置记录用于说明谁已做了什么。外部持有人实际处置情况仍需核实。</text>
+<polygon points="720,192 985,254 720,316 455,254" fill="#192f50"></polygon>
+<text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">需要怎样使用方法</text>
+<line x1="720" y1="316" x2="720" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="377.0" y1="345" x2="1063.0" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="377.0" y1="345" x2="377.0" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="377.0,379 383.0,366.0 371.0,366.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="386" width="654.0" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="65.0" y="401" width="624.0" height="50" rx="9" fill="#e0f5ee"></rect>
+<text x="377.0" y="434" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">受控引用</text>
+<text x="75.0" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">接收团队只需绑定使用，来源团队需要保持持续控制。</text>
+<line x1="377.0" y1="575" x2="377.0" y2="616" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="377.0,616 383.0,603.0 371.0,603.0" fill="#0a715c"></polygon>
+<rect x="50.0" y="623" width="654.0" height="143" rx="14" fill="#e0f5ee"></rect>
+<text x="74.0" y="662" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="start">随授权使用</text>
+<text x="74.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">撤回后不能继续按旧授权运行，责任人变化需要交接。</text>
+<line x1="1063.0" y1="345" x2="1063.0" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1063.0,379 1069.0,366.0 1057.0,366.0" fill="#4f6581"></polygon>
+<rect x="736.0" y="386" width="654.0" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="751.0" y="401" width="624.0" height="50" rx="9" fill="#fff2da"></rect>
+<text x="1063.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">独立副本</text>
+<text x="761.0" y="491" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">接收团队需要本地维护审核后的正文，并对使用和导出承担责任。</text>
+<line x1="1063.0" y1="575" x2="1063.0" y2="616" stroke="#94540d" stroke-width="2.3"></line>
+<polygon points="1063.0,616 1069.0,603.0 1057.0,603.0" fill="#94540d"></polygon>
+<rect x="736.0" y="623" width="654.0" height="143" rx="14" fill="#fff2da"></rect>
+<text x="760.0" y="662" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">按回执处置</text>
+<text x="760.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">来源方可要求停用与核对导出件，不能远程擦除已带出的文件。</text>
+</svg>

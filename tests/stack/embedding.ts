@@ -1,8 +1,8 @@
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { getLlama } from 'node-llama-cpp'
-import { check } from '../../server/core.ts'
-import { LocalQueue } from '../../server/queue.ts'
+import { check } from '../../apps/api/src/domain/core.ts'
+import { LocalQueue } from '../../apps/api/src/infrastructure/queue/queue.ts'
 import { type Lab, listen, close, secret } from './engine.ts'
 
 export async function embeddings(lab: Lab) {

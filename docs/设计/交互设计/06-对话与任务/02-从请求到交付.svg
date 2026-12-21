@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">从请求到交付</title><desc id="desc">以查商品为例，先核对可用工具和编号，再检查返回内容。没有工具可选时 / 检查该 Agent、当前版本和运行环境是否允许查询。必要时联系维护者。。选择助手 → 核对团队与版本。准备材料 → 预览附件提取文字。加入操作 → 填写编号并确认。查看进度 → 识别等待条件。核对正文 → 检查名称、分区和来源。评价结果 → 记录缺项与反馈。在任务详情复制任务编号。原环境受限时先核清执行与回执，符合重提条件才按现有权限重新申请。</desc>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    对话与任务</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    06.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从请求到交付</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以查商品为例，先核对可用工具和编号，再检查返回内容。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">在任务详情复制任务编号。原环境受限时先核清执行与回执，符合重提条件才按现有权限重新申请。</text>
+<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择助手</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对团队与版本</text>
+<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
+<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">准备材料</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">预览附件提取文字</text>
+<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
+<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">加入操作</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">填写编号并确认</text>
+<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
+<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">查看进度</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">识别等待条件</text>
+<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
+<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核对正文</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">检查名称、分区和来源</text>
+<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
+<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">评价结果</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">记录缺项与反馈</text>
+<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">没有工具可选时</text>
+<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">检查该 Agent、当前版本和运行环境是否允许查询。必要时联系维护者。</text>
+</svg>

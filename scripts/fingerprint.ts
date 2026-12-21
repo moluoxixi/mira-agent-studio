@@ -1,36 +1,62 @@
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
 export const hash = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex')
 
 // Limit the digest to the repeatable build and the tests. User data, secrets,
 // documentation and generated outputs are deliberately outside this set.
-export function sourceDigest() {
+export const serverProjects = [
+  'packages/contracts',
+  'packages/domain',
+  'packages/runner',
+  'apps/api',
+  'apps/executor',
+]
+export const webOutput = () => resolve(process.env.MIRA_DIST || 'apps/web/dist')
+export function sourceDigest(root = process.cwd()) {
   const files = [
-    'index.html',
     'package.json',
     'package-lock.json',
     'tsconfig.json',
-    'vite.config.ts',
+    'tsconfig.base.json',
+    'tsconfig.build.json',
     '启动 Mira.command',
     '验收完整方案.command',
   ]
-  for (const dir of ['deploy', 'examples', 'public', 'src', 'shared', 'server', 'scripts', 'tests']) {
-    for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+  function collect(dir: string) {
+    for (const entry of readdirSync(resolve(root, dir), { withFileTypes: true })) {
       if (
-        !f.isFile() ||
-        !/(?:\.(?:ts|vue|css|svg|json|py|txt|md|csv|template|toml|ya?ml|dockerignore)|^Dockerfile)$/.test(
-          f.name,
+        ['node_modules', 'dist', 'coverage', 'reports', '.data', '.runtime', '.git', '__pycache__'].includes(
+          entry.name,
         )
       )
         continue
-      files.push(relative(process.cwd(), resolve(f.parentPath, f.name)))
+      const path = dir + '/' + entry.name
+      if (entry.isDirectory()) collect(path)
+      else if (
+        entry.isFile() &&
+        /(?:\.(?:ts|mts|js|mjs|vue|css|html|svg|png|woff2|json|py|txt|md|csv|template|toml|ya?ml|dockerignore)|^Dockerfile)$/.test(
+          entry.name,
+        )
+      )
+        files.push(path)
     }
   }
+  for (const dir of ['apps', 'packages', 'deploy', 'examples', 'scripts', 'tests']) collect(dir)
   const digest = createHash('sha256')
-  for (const path of files.sort()) digest.update(JSON.stringify([path, hash(path)]) + '\n')
+  for (const path of files.sort()) digest.update(JSON.stringify([path, hash(resolve(root, path))]) + '\n')
   return digest.digest('hex')
+}
+
+export function serverManifest(root = process.cwd()) {
+  const files: Record<string, string> = {}
+  for (const project of serverProjects) {
+    const dir = resolve(root, project, 'dist')
+    if (!existsSync(dir)) continue
+    for (const [file, sha] of Object.entries(buildManifest(dir))) files[project + '/dist/' + file] = sha
+  }
+  return files
 }
 
 // Older open tabs can still request a lazy chunk from a previous release.

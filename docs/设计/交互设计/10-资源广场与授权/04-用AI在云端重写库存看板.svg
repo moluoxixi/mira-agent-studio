@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">用 AI 在云端重写库存看板</title><desc id="desc">编辑提案 · 假设隔离验证通过且甲获准编辑和发布。甲把库存表改成门店卡片时，乙从团队原址打开仍看到 v1。恢复规则待定 / 拟用 v1 源稿另存新草稿，再私下预览、确认发布。发布成功前原址仍是 v2，不沿用旧授权。已发布 v1 → 甲打开团队已发布的库存看板，点「用 Mira AI 编辑」。云端编辑整页 → Mira 从可编辑源稿生成整页代码。甲可继续让 AI 重写布局和交互。试看未保存的变更 → 仅甲能在浏览器里试用门店卡片。虚构库存标明「示例数据」。保存后重新预览 → 甲点「保存草稿」，再打开已保存的 v2 私有预览。文件或配置有变，须重新保存并预览。确认发布到指定空间 → 甲选「门店运营」空间，核对受众和预览版 v2，点「确认发布」。发布成功后见 v2 → 获准访客新打开原址看到 v2 卡片。旧窗口须重新加载。试看未保存的变更不能代替预览已保存的 v2。发布只更新选定空间，访客仍按本人权限查库存。</desc>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    资源广场与授权</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    10.04</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">用 AI 在云端重写库存看板</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">编辑提案 · 假设隔离验证通过且甲获准编辑和发布。甲把库存表改成门店卡片时，乙从团队原址打开仍看到 v1。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">试看未保存的变更不能代替预览已保存的 v2。发布只更新选定空间，访客仍按本人权限查库存。</text>
+<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">已发布 v1</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">甲打开团队已发布的库存看板，点</text>
+<text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">「用 Mira AI 编辑」</text>
+<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
+<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">云端编辑整页</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">Mira 从可编辑源稿生成整页代码。</text>
+<text x="549" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">甲可继续让 AI 重写布局和交互</text>
+<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
+<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">试看未保存的变更</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">仅甲能在浏览器里试用门店卡片。</text>
+<text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">虚构库存标明「示例数据」</text>
+<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
+<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">保存后重新预览</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">甲点「保存草稿」，再打开已保存</text>
+<text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">的 v2 私有预览。文件或配置有变，</text>
+<text x="1023" y="644" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">须重新保存并预览</text>
+<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
+<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">确认发布到指定空间</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">甲选「门店运营」空间，核对受众</text>
+<text x="549" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">和预览版 v2，点「确认发布」</text>
+<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
+<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">发布成功后见 v2</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">获准访客新打开原址看到 v2 卡片。</text>
+<text x="75" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">旧窗口须重新加载</text>
+<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">恢复规则待定</text>
+<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">拟用 v1 源稿另存新草稿，再私下预览、确认发布。发布成功前原址仍是 v2，不沿用旧授权</text>
+</svg>

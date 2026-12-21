@@ -19,5 +19,6 @@ work/
 .DS_Store
 *.log
 .runtime/
+.worker/
 __pycache__/
 *.pyc

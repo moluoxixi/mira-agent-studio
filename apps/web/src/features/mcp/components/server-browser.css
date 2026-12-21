@@ -1,0 +1,261 @@
+.browser {
+  display: grid;
+  grid-template-columns: clamp(240px, 27%, 344px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.directory,
+.service-detail {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #fff;
+}
+.directory {
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 16px;
+  max-height: calc(100dvh - 48px);
+}
+.directory .search {
+  width: 100%;
+  max-width: none;
+  flex: none;
+}
+.directory-list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.service,
+.tool,
+.access > * {
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 13px;
+  white-space: normal;
+  text-align: left;
+  width: 100%;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+.service {
+  padding: 14px 11px;
+  border-radius: 10px;
+  gap: 11px;
+}
+.service[aria-pressed='true'] {
+  background: var(--lav);
+  color: var(--dark);
+}
+.service:hover,
+.tool:hover,
+.access button:hover {
+  background: #f7f7fc;
+}
+.symbol {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: #f5f3ff;
+  color: var(--purple);
+  border-radius: 10px;
+  flex: none;
+}
+.service[aria-pressed='true'] .symbol {
+  background: #fff;
+}
+.symbol svg {
+  width: 18px;
+  height: 18px;
+}
+.symbol.native {
+  background: #eef6f6;
+  color: #267369;
+}
+.service > .grow,
+.tool > .grow,
+.access .grow,
+.identity {
+  min-width: 0;
+}
+.service small,
+.tool small,
+.access small {
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.55;
+  margin-top: 3px;
+}
+.service > svg,
+.tool > svg {
+  color: var(--soft);
+  flex: none;
+}
+.service-detail {
+  padding: clamp(18px, 2vw, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  container-type: inline-size;
+}
+.identity {
+  flex-basis: 210px;
+  overflow-wrap: anywhere;
+}
+.identity .hint {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.identity .state-dot {
+  font-size: 12px;
+}
+.section-title {
+  margin-bottom: 12px;
+}
+.section-title h3 {
+  font-size: 15px;
+  letter-spacing: 0.1px;
+}
+.section-title .chip {
+  padding: 2px 8px;
+}
+.tools,
+.access {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.tool,
+.access > * {
+  padding: 15px 17px;
+  gap: 14px;
+  border: 0;
+  border-radius: 0;
+}
+.tool + .tool,
+.access > * + * {
+  border-top: 1px solid var(--line);
+}
+.tool .symbol {
+  background: #f3f5f8;
+  color: #576480;
+}
+.tool .chip,
+.tool > small {
+  flex: none;
+}
+.tool .desc {
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tool .version {
+  display: inline;
+  margin-left: 6px;
+}
+.access > * > svg {
+  color: var(--purple);
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+.access .link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dark);
+  font-size: 13px;
+  flex: none;
+}
+.access .link svg {
+  width: 15px;
+}
+.access small {
+  font-size: 13px;
+}
+.none {
+  padding: 22px 10px;
+  text-align: center;
+  color: var(--soft);
+}
+.route {
+  align-self: flex-start;
+}
+.path p {
+  line-height: 1.8;
+}
+@container (max-width:440px) {
+  .tool,
+  .access > * {
+    padding: 12px;
+    gap: 9px;
+  }
+  .tool .symbol {
+    display: none;
+  }
+  .access > * {
+    flex-wrap: wrap;
+  }
+  .access .grow {
+    flex-basis: 145px;
+  }
+  .access .link {
+    margin-left: auto;
+  }
+}
+@media (max-width: 980px) {
+  .browser {
+    grid-template-columns: 219px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .directory {
+    padding: 10px;
+  }
+  .service .symbol {
+    display: none;
+  }
+  .service {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 740px) {
+  .browser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .directory {
+    position: static;
+    gap: 9px;
+  }
+  .directory-list {
+    flex-direction: row;
+  }
+  .service {
+    flex: none;
+    width: fit-content;
+    max-width: 220px;
+    padding: 9px 13px;
+  }
+  .service > svg {
+    display: none;
+  }
+  .service small {
+    font-size: 11px;
+  }
+  .service[aria-pressed='true'] {
+    border: 1px solid #dcd6fc;
+  }
+}

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
-import { application } from '../server/http.ts'
-import { Store } from '../server/store.ts'
-import { emptyConfig, type State } from '../shared/types.ts'
+import { application } from '../apps/api/src/bootstrap/http.ts'
+import { Store } from '../apps/api/src/infrastructure/storage/store.ts'
+import { emptyConfig, type State } from '@mira/domain/types'
 
 const store = new Store(':memory:', () => [
   { id: 'local', name: 'fixture', provider: 'local', context: 8192, ready: true },
 ])
-const server = application(store, {
+const server = await application(store, {
   generate: async ({ emit }) => {
     await delay(5)
     emit('OK')

@@ -1,0 +1,135 @@
+<svg width="489pt" height="375pt"
+ viewBox="0.00 0.00 489.00 375.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 362.16)">
+<title>04 沙箱模板、套件与环境 · 数据关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-362.16 475.68,-362.16 475.68,12.96 -12.96,12.96"/>
+
+<g id="edge1" class="edge">
+<title>sandbox_template&#45;&gt;runtime_suite</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M226.68,-300.68C226.68,-294.08 226.68,-286.91 226.68,-280.15"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="229.93,-303.22 223.43,-303.22 223.43,-301.92 229.93,-301.92 229.93,-303.22"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="226.68,-303.87 226.68,-300.62"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="226.68,-280.44 229.61,-273.94 226.68,-276.8 226.68,-274.32 226.68,-274.32 226.68,-274.32 226.68,-276.8 223.76,-273.94 226.68,-280.44"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>runtime_suite&#45;&gt;suite_check</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M176.51,-226.28C158.77,-218.02 138.76,-208.7 120.79,-200.33"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="180.19,-224.41 177.44,-230.3 176.27,-229.75 179.01,-223.86 180.19,-224.41"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="179.41,-227.63 176.46,-226.25"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="121.01,-200.44 116.36,-195.04 117.72,-198.9 115.47,-197.85 115.47,-197.85 115.47,-197.85 117.72,-198.9 113.89,-200.34 121.01,-200.44"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>runtime_suite&#45;&gt;allowed_suite</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M276.85,-226.28C294.59,-218.02 314.6,-208.7 332.57,-200.33"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="275.92,-230.3 273.17,-224.41 274.35,-223.86 277.09,-229.75 275.92,-230.3"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="273.95,-227.63 276.9,-226.25"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="332.35,-200.44 339.47,-200.34 335.64,-198.9 337.89,-197.85 337.89,-197.85 337.89,-197.85 335.64,-198.9 337,-195.04 332.35,-200.44"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>runtime_suite&#45;&gt;deployment_default</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M226.68,-224.64C226.68,-218.04 226.68,-210.87 226.68,-204.11"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="229.93,-227.18 223.43,-227.18 223.43,-225.88 229.93,-225.88 229.93,-227.18"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="226.68,-227.83 226.68,-224.58"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="226.68,-204.4 229.61,-197.9 226.68,-200.76 226.68,-198.28 226.68,-198.28 226.68,-198.28 226.68,-200.76 223.76,-197.9 226.68,-204.4"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>suite_check&#45;&gt;suite_release</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M67.68,-148.6C67.68,-142 67.68,-134.83 67.68,-128.07"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="70.93,-151.14 64.43,-151.14 64.43,-149.84 70.93,-149.84 70.93,-151.14"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="67.68,-151.79 67.68,-148.54"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="67.68,-128.36 70.61,-121.86 67.68,-124.72 67.68,-122.24 67.68,-122.24 67.68,-122.24 67.68,-124.72 64.76,-121.86 67.68,-128.36"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>allowed_suite&#45;&gt;environment</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M385.68,-148.6C385.68,-142 385.68,-134.83 385.68,-128.07"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="388.93,-151.14 382.43,-151.14 382.43,-149.84 388.93,-149.84 388.93,-151.14"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="385.68,-151.79 385.68,-148.54"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="385.68,-128.36 388.61,-121.86 385.68,-124.72 385.68,-122.24 385.68,-122.24 385.68,-122.24 385.68,-124.72 382.76,-121.86 385.68,-128.36"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>environment&#45;&gt;environment_access</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M385.68,-72.56C385.68,-64.72 385.68,-56.09 385.68,-48.27"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="388.93,-75.1 382.43,-75.1 382.43,-73.8 388.93,-73.8 388.93,-75.1"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="385.68,-75.75 385.68,-72.5"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="382.43,-46.08 388.93,-46.08 388.93,-47.38 382.43,-47.38 382.43,-46.08"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="385.68,-45.43 385.68,-48.68"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>tenant&#45;&gt;allowed_suite</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M385.68,-224.64C385.68,-218.04 385.68,-210.87 385.68,-204.11"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="388.93,-227.18 382.43,-227.18 382.43,-225.88 388.93,-225.88 388.93,-227.18"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="385.68,-227.83 385.68,-224.58"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="385.68,-204.4 388.61,-197.9 385.68,-200.76 385.68,-198.28 385.68,-198.28 385.68,-198.28 385.68,-200.76 382.76,-197.9 385.68,-204.4"/>
+</g>
+
+<g id="node1" class="node">
+<title>sandbox_template</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M284.88,-349.2C284.88,-349.2 168.48,-349.2 168.48,-349.2 162.48,-349.2 156.48,-343.2 156.48,-337.2 156.48,-337.2 156.48,-316.16 156.48,-316.16 156.48,-310.16 162.48,-304.16 168.48,-304.16 168.48,-304.16 284.88,-304.16 284.88,-304.16 290.88,-304.16 296.88,-310.16 296.88,-316.16 296.88,-316.16 296.88,-337.2 296.88,-337.2 296.88,-343.2 290.88,-349.2 284.88,-349.2"/>
+<text xml:space="preserve" text-anchor="start" x="206.68" y="-332.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">沙箱模板</text>
+<text xml:space="preserve" text-anchor="start" x="172.67" y="-313.48" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_sandbox_template</text>
+</g>
+
+<g id="node2" class="node">
+<title>runtime_suite</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M282.36,-273.16C282.36,-273.16 171,-273.16 171,-273.16 165,-273.16 159,-267.16 159,-261.16 159,-261.16 159,-240.12 159,-240.12 159,-234.12 165,-228.12 171,-228.12 171,-228.12 282.36,-228.12 282.36,-228.12 288.36,-228.12 294.36,-234.12 294.36,-240.12 294.36,-240.12 294.36,-261.16 294.36,-261.16 294.36,-267.16 288.36,-273.16 282.36,-273.16"/>
+<text xml:space="preserve" text-anchor="start" x="206.68" y="-256.04" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">运行套件</text>
+<text xml:space="preserve" text-anchor="start" x="181.67" y="-237.44" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_runtime_suite</text>
+</g>
+
+<g id="node3" class="node">
+<title>suite_check</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M123.36,-197.12C123.36,-197.12 12,-197.12 12,-197.12 6,-197.12 0,-191.12 0,-185.12 0,-185.12 0,-164.08 0,-164.08 0,-158.08 6,-152.08 12,-152.08 12,-152.08 123.36,-152.08 123.36,-152.08 129.36,-152.08 135.36,-158.08 135.36,-164.08 135.36,-164.08 135.36,-185.12 135.36,-185.12 135.36,-191.12 129.36,-197.12 123.36,-197.12"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-180" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">组合实测</text>
+<text xml:space="preserve" text-anchor="start" x="28.67" y="-161.4" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_suite_check</text>
+</g>
+
+<g id="node4" class="node">
+<title>suite_release</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M123.36,-121.08C123.36,-121.08 12,-121.08 12,-121.08 6,-121.08 0,-115.08 0,-109.08 0,-109.08 0,-88.04 0,-88.04 0,-82.04 6,-76.04 12,-76.04 12,-76.04 123.36,-76.04 123.36,-76.04 129.36,-76.04 135.36,-82.04 135.36,-88.04 135.36,-88.04 135.36,-109.08 135.36,-109.08 135.36,-115.08 129.36,-121.08 123.36,-121.08"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-103.96" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">发布决定</text>
+<text xml:space="preserve" text-anchor="start" x="22.67" y="-85.36" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_suite_release</text>
+</g>
+
+<g id="node5" class="node">
+<title>allowed_suite</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M441.36,-197.12C441.36,-197.12 330,-197.12 330,-197.12 324,-197.12 318,-191.12 318,-185.12 318,-185.12 318,-164.08 318,-164.08 318,-158.08 324,-152.08 330,-152.08 330,-152.08 441.36,-152.08 441.36,-152.08 447.36,-152.08 453.36,-158.08 453.36,-164.08 453.36,-164.08 453.36,-185.12 453.36,-185.12 453.36,-191.12 447.36,-197.12 441.36,-197.12"/>
+<text xml:space="preserve" text-anchor="start" x="365.68" y="-180" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">企业准入</text>
+<text xml:space="preserve" text-anchor="start" x="340.67" y="-161.4" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_allowed_suite</text>
+</g>
+
+<g id="node6" class="node">
+<title>environment</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M441.36,-121.08C441.36,-121.08 330,-121.08 330,-121.08 324,-121.08 318,-115.08 318,-109.08 318,-109.08 318,-88.04 318,-88.04 318,-82.04 324,-76.04 330,-76.04 330,-76.04 441.36,-76.04 441.36,-76.04 447.36,-76.04 453.36,-82.04 453.36,-88.04 453.36,-88.04 453.36,-109.08 453.36,-109.08 453.36,-115.08 447.36,-121.08 441.36,-121.08"/>
+<text xml:space="preserve" text-anchor="start" x="365.68" y="-103.96" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">团队环境</text>
+<text xml:space="preserve" text-anchor="start" x="346.67" y="-85.36" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_environment</text>
+</g>
+
+<g id="node7" class="node">
+<title>environment_access</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M450.72,-45.04C450.72,-45.04 320.64,-45.04 320.64,-45.04 314.64,-45.04 308.64,-39.04 308.64,-33.04 308.64,-33.04 308.64,-12 308.64,-12 308.64,-6 314.64,0 320.64,0 320.64,0 450.72,0 450.72,0 456.72,0 462.72,-6 462.72,-12 462.72,-12 462.72,-33.04 462.72,-33.04 462.72,-39.04 456.72,-45.04 450.72,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="365.68" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">选择范围</text>
+<text xml:space="preserve" text-anchor="start" x="325.67" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_environment_access</text>
+</g>
+
+<g id="node8" class="node">
+<title>deployment_default</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M291.72,-197.12C291.72,-197.12 161.64,-197.12 161.64,-197.12 155.64,-197.12 149.64,-191.12 149.64,-185.12 149.64,-185.12 149.64,-164.08 149.64,-164.08 149.64,-158.08 155.64,-152.08 161.64,-152.08 161.64,-152.08 291.72,-152.08 291.72,-152.08 297.72,-152.08 303.72,-158.08 303.72,-164.08 303.72,-164.08 303.72,-185.12 303.72,-185.12 303.72,-191.12 297.72,-197.12 291.72,-197.12"/>
+<text xml:space="preserve" text-anchor="start" x="206.68" y="-180" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#12746b">部署推荐</text>
+<text xml:space="preserve" text-anchor="start" x="166.67" y="-161.4" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#12746b">m_deployment_default</text>
+</g>
+
+<g id="node9" class="node">
+<title>tenant</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M441.36,-273.16C441.36,-273.16 330,-273.16 330,-273.16 324,-273.16 318,-267.16 318,-261.16 318,-261.16 318,-240.12 318,-240.12 318,-234.12 324,-228.12 330,-228.12 330,-228.12 441.36,-228.12 441.36,-228.12 447.36,-228.12 453.36,-234.12 453.36,-240.12 453.36,-240.12 453.36,-261.16 453.36,-261.16 453.36,-267.16 447.36,-273.16 441.36,-273.16"/>
+<text xml:space="preserve" text-anchor="start" x="364" y="-256.04" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">01 / 租户</text>
+<text xml:space="preserve" text-anchor="start" x="361.68" y="-237.44" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_tenant</text>
+</g>
+</g>
+</svg>

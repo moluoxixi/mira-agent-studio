@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">知识授权怎样生效</title><desc id="desc">首先识别接入方式实际能保证的权限精度，再判断当前身份和共同可见范围。来源能限制到文档吗。可以限制 → 取得每个相关身份的授权文档，过滤停用、归档和当前不适用的版本。 → 按交集检索 → 运营可看 A、C，岗位只可看 C。本次委托只检索 C。。只能整库查询 → 资料负责人确认整库均可共享，管理员在 Mira 逐人选定可查询者。 → 名单内才可查询 → 这项授权覆盖整条连接可以搜到的全部材料。。范围无法保证 → 来源混有不同人才能看的材料，且接口无法限制文档。 → 停止开放这批资料 → 先整理共享内容，或换成可逐文档控制的托管方式。。Mira 能控制谁可发起整库查询。没有文档限制能力的上游不能替平台做逐文件权限判断。</desc>
+<rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    知识库</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    08.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">知识授权怎样生效</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">首先识别接入方式实际能保证的权限精度，再判断当前身份和共同可见范围。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">Mira 能控制谁可发起整库查询。没有文档限制能力的上游不能替平台做逐文件权限判断。</text>
+<polygon points="720,192 985,254 720,316 455,254" fill="#192f50"></polygon>
+<text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">来源能限制到文档吗</text>
+<line x1="720" y1="316" x2="720" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="262.66666666666663" y1="345" x2="1177.3333333333333" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="262.66666666666663" y1="345" x2="262.66666666666663" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="262.7,379 268.7,366.0 256.7,366.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="65.0" y="401" width="395.3333333333333" height="50" rx="9" fill="#e0f5ee"></rect>
+<text x="262.7" y="434" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">可以限制</text>
+<text x="75.0" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">取得每个相关身份的授权文档，过滤停</text>
+<text x="75.0" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">用、归档和当前不适用的版本。</text>
+<line x1="262.66666666666663" y1="575" x2="262.66666666666663" y2="616" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="262.7,616 268.7,603.0 256.7,603.0" fill="#0a715c"></polygon>
+<rect x="50.0" y="623" width="425.3333333333333" height="143" rx="14" fill="#e0f5ee"></rect>
+<text x="74.0" y="662" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="start">按交集检索</text>
+<text x="74.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">运营可看 A、C，岗位只可看 C。本次委</text>
+<text x="74.0" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">托只检索 C。</text>
+<line x1="720.0" y1="345" x2="720.0" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="720.0,379 726.0,366.0 714.0,366.0" fill="#4f6581"></polygon>
+<rect x="507.3333333333333" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="522.3333333333333" y="401" width="395.3333333333333" height="50" rx="9" fill="#fff2da"></rect>
+<text x="720.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">只能整库查询</text>
+<text x="532.3" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">资料负责人确认整库均可共享，管理员</text>
+<text x="532.3" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">在 Mira 逐人选定可查询者。</text>
+<line x1="720.0" y1="575" x2="720.0" y2="616" stroke="#94540d" stroke-width="2.3"></line>
+<polygon points="720.0,616 726.0,603.0 714.0,603.0" fill="#94540d"></polygon>
+<rect x="507.3333333333333" y="623" width="425.3333333333333" height="143" rx="14" fill="#fff2da"></rect>
+<text x="531.3" y="662" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">名单内才可查询</text>
+<text x="531.3" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">这项授权覆盖整条连接可以搜到的全部材</text>
+<text x="531.3" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">料。</text>
+<line x1="1177.3333333333333" y1="345" x2="1177.3333333333333" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1177.3,379 1183.3,366.0 1171.3,366.0" fill="#4f6581"></polygon>
+<rect x="964.6666666666666" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="979.6666666666666" y="401" width="395.3333333333333" height="50" rx="9" fill="#eeedff"></rect>
+<text x="1177.3" y="434" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">范围无法保证</text>
+<text x="989.7" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">来源混有不同人才能看的材料，且接口</text>
+<text x="989.7" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">无法限制文档。</text>
+<line x1="1177.3333333333333" y1="575" x2="1177.3333333333333" y2="616" stroke="#5142bd" stroke-width="2.3"></line>
+<polygon points="1177.3,616 1183.3,603.0 1171.3,603.0" fill="#5142bd"></polygon>
+<rect x="964.6666666666666" y="623" width="425.3333333333333" height="143" rx="14" fill="#eeedff"></rect>
+<text x="988.7" y="662" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="start">停止开放这批资料</text>
+<text x="988.7" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">先整理共享内容，或换成可逐文档控制的</text>
+<text x="988.7" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">托管方式。</text>
+</svg>

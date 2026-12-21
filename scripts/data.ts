@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
 import { lstatSync } from 'node:fs'
-import { restoreData } from '../server/backup.ts'
-import { AppError, check } from '../server/core.ts'
-import { backupCli } from '../server/recovery.ts'
+import { restoreData } from '../apps/api/src/infrastructure/storage/backup.ts'
+import { AppError, check } from '@mira/runner/guards'
+import { backupCli } from '../apps/api/src/modules/recovery/public.ts'
 import { DatabaseSync } from 'node:sqlite'
 
 process.umask(0o077)
@@ -47,7 +47,9 @@ try {
     )
     console.log(result.dir)
     if (result.requiresKey) console.log('含加密连接。请另行恢复原 connectors.key 或使用原 MIRA_MASTER_KEY。')
-    console.log('暂勿上线。先按 docs/恢复演练.md 核对授权、删除记录、待办及外部回执，避免重复执行。')
+    console.log(
+      '暂勿上线。先按 docs/设计/技术设计/20-部署与恢复/README.md 核对授权、删除记录、待办及外部回执，避免重复执行。',
+    )
   }
 } catch (e) {
   console.error(e instanceof AppError ? e.message : '处理失败，请检查源文件、密钥、目录权限及目标是否已存在')

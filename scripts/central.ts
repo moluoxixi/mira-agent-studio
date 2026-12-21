@@ -1,10 +1,10 @@
 import { resolve } from 'node:path'
-import { backupCli } from '../server/recovery.ts'
-import { PostgresControl } from '../server/postgres.ts'
-import { closeStorage } from '../server/storage.ts'
-import { restoreCentral } from '../server/central-backup.ts'
-import { AppError, check } from '../server/core.ts'
-import { loadSecrets } from '../server/secrets.ts'
+import { backupCli } from '../apps/api/src/modules/recovery/public.ts'
+import { PostgresControl } from '../apps/api/src/infrastructure/storage/postgres.ts'
+import { closeStorage } from '../apps/api/src/infrastructure/storage/storage.ts'
+import { restoreCentral } from '../apps/api/src/infrastructure/storage/central-backup.ts'
+import { AppError, check } from '@mira/runner/guards'
+import { loadSecrets } from '../apps/api/src/infrastructure/config/secrets.ts'
 process.umask(0o077)
 try {
   await loadSecrets()
@@ -31,7 +31,9 @@ try {
         result.count +
         ' 条记录。原登录会话、邀请码和待办授权已失效，未完成任务已暂停。团队和本人须重新授权消息接收。',
     )
-    console.log('暂勿上线。先按 docs/恢复演练.md 核对授权、删除记录、待办及外部回执，避免重复执行。')
+    console.log(
+      '暂勿上线。先按 docs/设计/技术设计/20-部署与恢复/README.md 核对授权、删除记录、待办及外部回执，避免重复执行。',
+    )
   }
 } catch (e) {
   console.error(e instanceof AppError ? e.message : '处理失败，请检查快照、存储权限和可用空间')

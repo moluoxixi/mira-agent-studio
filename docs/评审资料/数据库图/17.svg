@@ -1,0 +1,132 @@
+<svg width="499pt" height="307pt"
+ viewBox="0.00 0.00 499.00 307.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 294)">
+<title>17 运行日志、异常与留存 · 数据关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-294 486.08,-294 486.08,12.96 -12.96,12.96"/>
+
+<g id="edge1" class="edge">
+<title>log_policy&#45;&gt;log_batch</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M141.16,-22.52C148.69,-22.52 156.37,-22.52 163.95,-22.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="138.76,-25.77 138.77,-19.27 140.07,-19.27 140.06,-25.77 138.76,-25.77"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="138.11,-22.52 141.36,-22.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="163.99,-22.52 170.49,-25.45 167.63,-22.52 170.11,-22.52 170.11,-22.52 170.11,-22.52 167.63,-22.52 170.49,-19.6 163.99,-22.52"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>log_batch&#45;&gt;log_event</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" stroke-dasharray="5,2" d="M309.76,-22.52C316.63,-22.52 323.61,-22.52 330.51,-22.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="307.58,-25.77 307.58,-19.27 308.88,-19.27 308.88,-25.77 307.58,-25.77"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="306.93,-22.52 310.18,-22.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="330.5,-22.52 337,-25.45 334.13,-22.52 336.61,-22.52 336.61,-22.52 336.61,-22.52 334.13,-22.52 337,-19.6 330.5,-22.52"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>incident&#45;&gt;incident_fact</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M309.76,-211.82C316.63,-213.03 323.61,-214.26 330.51,-215.48"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="307.01,-214.63 308.14,-208.23 309.42,-208.45 308.29,-214.85 307.01,-214.63"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="306.93,-211.32 310.13,-211.88"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="330.6,-215.49 336.49,-219.5 334.18,-216.12 336.62,-216.55 336.62,-216.55 336.62,-216.55 334.18,-216.12 337.51,-213.74 330.6,-215.49"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>incident&#45;&gt;incident_hold</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M309.76,-186.8C316.63,-185.55 323.61,-184.27 330.51,-183.01"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="308.15,-190.4 306.99,-184 308.27,-183.77 309.43,-190.16 308.15,-190.4"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="306.93,-187.32 310.13,-186.73"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="330.61,-183 337.53,-184.71 334.18,-182.34 336.62,-181.9 336.62,-181.9 336.62,-181.9 334.18,-182.34 336.48,-178.95 330.61,-183"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>retention_policy&#45;&gt;retention_work</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M143.38,-258.52C150.29,-258.52 157.3,-258.52 164.23,-258.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="141.17,-261.77 141.17,-255.27 142.47,-255.27 142.47,-261.77 141.17,-261.77"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="140.52,-258.52 143.77,-258.52"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="164.23,-258.52 170.73,-261.45 167.87,-258.52 170.35,-258.52 170.35,-258.52 170.35,-258.52 167.87,-258.52 170.73,-255.6 164.23,-258.52"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>team_member&#45;&gt;incident</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" stroke-dasharray="5,2" d="M141.16,-199.52C148.69,-199.52 156.37,-199.52 163.95,-199.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="138.76,-202.77 138.77,-196.27 140.07,-196.27 140.06,-202.77 138.76,-202.77"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="138.11,-199.52 141.36,-199.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="163.99,-199.52 170.49,-202.45 167.63,-199.52 170.11,-199.52 170.11,-199.52 170.11,-199.52 167.63,-199.52 170.49,-196.6 163.99,-199.52"/>
+</g>
+
+<g id="node1" class="node">
+<title>log_policy</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M125.88,-45.04C125.88,-45.04 14.52,-45.04 14.52,-45.04 8.52,-45.04 2.52,-39.04 2.52,-33.04 2.52,-33.04 2.52,-12 2.52,-12 2.52,-6 8.52,0 14.52,0 14.52,0 125.88,0 125.88,0 131.88,0 137.88,-6 137.88,-12 137.88,-12 137.88,-33.04 137.88,-33.04 137.88,-39.04 131.88,-45.04 125.88,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="50.2" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">日志策略</text>
+<text xml:space="preserve" text-anchor="start" x="34.19" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_log_policy</text>
+</g>
+
+<g id="node2" class="node">
+<title>log_batch</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M294.76,-45.04C294.76,-45.04 183.4,-45.04 183.4,-45.04 177.4,-45.04 171.4,-39.04 171.4,-33.04 171.4,-33.04 171.4,-12 171.4,-12 171.4,-6 177.4,0 183.4,0 183.4,0 294.76,0 294.76,0 300.76,0 306.76,-6 306.76,-12 306.76,-12 306.76,-33.04 306.76,-33.04 306.76,-39.04 300.76,-45.04 294.76,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="219.08" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">归档批次</text>
+<text xml:space="preserve" text-anchor="start" x="206.07" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_log_batch</text>
+</g>
+
+<g id="node3" class="node">
+<title>log_event</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M461.12,-45.04C461.12,-45.04 349.76,-45.04 349.76,-45.04 343.76,-45.04 337.76,-39.04 337.76,-33.04 337.76,-33.04 337.76,-12 337.76,-12 337.76,-6 343.76,0 349.76,0 349.76,0 461.12,0 461.12,0 467.12,0 473.12,-6 473.12,-12 473.12,-12 473.12,-33.04 473.12,-33.04 473.12,-39.04 467.12,-45.04 461.12,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="385.44" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">运行日志</text>
+<text xml:space="preserve" text-anchor="start" x="372.43" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_log_event</text>
+</g>
+
+<g id="node4" class="node">
+<title>log_gap</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M125.88,-104.04C125.88,-104.04 14.52,-104.04 14.52,-104.04 8.52,-104.04 2.52,-98.04 2.52,-92.04 2.52,-92.04 2.52,-71 2.52,-71 2.52,-65 8.52,-59 14.52,-59 14.52,-59 125.88,-59 125.88,-59 131.88,-59 137.88,-65 137.88,-71 137.88,-71 137.88,-92.04 137.88,-92.04 137.88,-98.04 131.88,-104.04 125.88,-104.04"/>
+<text xml:space="preserve" text-anchor="start" x="50.2" y="-86.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">日志缺口</text>
+<text xml:space="preserve" text-anchor="start" x="43.2" y="-68.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_log_gap</text>
+</g>
+
+<g id="node5" class="node">
+<title>scan_cursor</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M125.88,-163.04C125.88,-163.04 14.52,-163.04 14.52,-163.04 8.52,-163.04 2.52,-157.04 2.52,-151.04 2.52,-151.04 2.52,-130 2.52,-130 2.52,-124 8.52,-118 14.52,-118 14.52,-118 125.88,-118 125.88,-118 131.88,-118 137.88,-124 137.88,-130 137.88,-130 137.88,-151.04 137.88,-151.04 137.88,-157.04 131.88,-163.04 125.88,-163.04"/>
+<text xml:space="preserve" text-anchor="start" x="50.2" y="-145.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">异常扫描</text>
+<text xml:space="preserve" text-anchor="start" x="31.19" y="-127.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_scan_cursor</text>
+</g>
+
+<g id="node6" class="node">
+<title>incident</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M294.76,-222.04C294.76,-222.04 183.4,-222.04 183.4,-222.04 177.4,-222.04 171.4,-216.04 171.4,-210.04 171.4,-210.04 171.4,-189 171.4,-189 171.4,-183 177.4,-177 183.4,-177 183.4,-177 294.76,-177 294.76,-177 300.76,-177 306.76,-183 306.76,-189 306.76,-189 306.76,-210.04 306.76,-210.04 306.76,-216.04 300.76,-222.04 294.76,-222.04"/>
+<text xml:space="preserve" text-anchor="start" x="224.08" y="-204.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">处置单</text>
+<text xml:space="preserve" text-anchor="start" x="209.08" y="-186.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_incident</text>
+</g>
+
+<g id="node7" class="node">
+<title>incident_fact</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M461.12,-251.04C461.12,-251.04 349.76,-251.04 349.76,-251.04 343.76,-251.04 337.76,-245.04 337.76,-239.04 337.76,-239.04 337.76,-218 337.76,-218 337.76,-212 343.76,-206 349.76,-206 349.76,-206 461.12,-206 461.12,-206 467.12,-206 473.12,-212 473.12,-218 473.12,-218 473.12,-239.04 473.12,-239.04 473.12,-245.04 467.12,-251.04 461.12,-251.04"/>
+<text xml:space="preserve" text-anchor="start" x="385.44" y="-233.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">调查事实</text>
+<text xml:space="preserve" text-anchor="start" x="360.43" y="-215.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_incident_fact</text>
+</g>
+
+<g id="node8" class="node">
+<title>incident_hold</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M461.12,-192.04C461.12,-192.04 349.76,-192.04 349.76,-192.04 343.76,-192.04 337.76,-186.04 337.76,-180.04 337.76,-180.04 337.76,-159 337.76,-159 337.76,-153 343.76,-147 349.76,-147 349.76,-147 461.12,-147 461.12,-147 467.12,-147 473.12,-153 473.12,-159 473.12,-159 473.12,-180.04 473.12,-180.04 473.12,-186.04 467.12,-192.04 461.12,-192.04"/>
+<text xml:space="preserve" text-anchor="start" x="380.44" y="-174.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">拦截与保全</text>
+<text xml:space="preserve" text-anchor="start" x="360.43" y="-156.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_incident_hold</text>
+</g>
+
+<g id="node9" class="node">
+<title>retention_policy</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M128.4,-281.04C128.4,-281.04 12,-281.04 12,-281.04 6,-281.04 0,-275.04 0,-269.04 0,-269.04 0,-248 0,-248 0,-242 6,-236 12,-236 12,-236 128.4,-236 128.4,-236 134.4,-236 140.4,-242 140.4,-248 140.4,-248 140.4,-269.04 140.4,-269.04 140.4,-275.04 134.4,-281.04 128.4,-281.04"/>
+<text xml:space="preserve" text-anchor="start" x="50.2" y="-263.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">保留策略</text>
+<text xml:space="preserve" text-anchor="start" x="16.19" y="-245.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_retention_policy</text>
+</g>
+
+<g id="node10" class="node">
+<title>retention_work</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M294.76,-281.04C294.76,-281.04 183.4,-281.04 183.4,-281.04 177.4,-281.04 171.4,-275.04 171.4,-269.04 171.4,-269.04 171.4,-248 171.4,-248 171.4,-242 177.4,-236 183.4,-236 183.4,-236 294.76,-236 294.76,-236 300.76,-236 306.76,-242 306.76,-248 306.76,-248 306.76,-269.04 306.76,-269.04 306.76,-275.04 300.76,-281.04 294.76,-281.04"/>
+<text xml:space="preserve" text-anchor="start" x="219.08" y="-263.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">清理责任</text>
+<text xml:space="preserve" text-anchor="start" x="191.07" y="-245.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_retention_work</text>
+</g>
+
+<g id="node11" class="node">
+<title>team_member</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M125.88,-222.04C125.88,-222.04 14.52,-222.04 14.52,-222.04 8.52,-222.04 2.52,-216.04 2.52,-210.04 2.52,-210.04 2.52,-189 2.52,-189 2.52,-183 8.52,-177 14.52,-177 14.52,-177 125.88,-177 125.88,-177 131.88,-177 137.88,-183 137.88,-189 137.88,-189 137.88,-210.04 137.88,-210.04 137.88,-216.04 131.88,-222.04 125.88,-222.04"/>
+<text xml:space="preserve" text-anchor="start" x="38.52" y="-204.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">01 / 团队资格</text>
+<text xml:space="preserve" text-anchor="start" x="31.19" y="-186.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_team_member</text>
+</g>
+</g>
+</svg>

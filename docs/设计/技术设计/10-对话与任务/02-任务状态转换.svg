@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1054" viewBox="0 0 1440 1054" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">任务状态转换</title><desc id="desc">实线表示常见推进方向，虚线表示返回审批或重新核对后续办。取消条件适用于多个状态。新请求按时间和审批要求进入定时、待审批或排队。 / 定时、排队、待审批、暂停或执行中的任务均可发起取消。 / 失败、驳回或取消后，只有满足重试条件才可重新提交。原业务结果不明确时须先查回执。。已定时 → scheduled → 等待到期。改期后可能需要重新申请。。待审批 → approval → 提交或运行中需要另一人核对。。排队中 → queued → 审批与时间条件满足，等待领取。。运行中 → running → 受租约保护，记录当前阶段和步骤。。已完成 → done → 已保存终态和当前允许交付的内容。。已暂停 → paused → 等待补充输入、重新登录或人工继续。。失败 → error → 核对中断原因与是否可以重试。。已驳回 → rejected → 审批人不同意这次申请。。已取消 → cancelled → 停止后续步骤，已发请求另查回执。。只有任务所有者在仍有权访问的情况下才能继续原会话。审批结束、工作区回收与业务受理分别记录。</desc>
+<rect x="0" y="0" width="1440" height="1054" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    对话与任务</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">状态    /    10.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">任务状态转换</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">实线表示常见推进方向，虚线表示返回审批或重新核对后续办。取消条件适用于多个状态。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="971" x2="1390" y2="971" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="999" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="1018" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">只有任务所有者在仍有权访问的情况下才能继续原会话。审批结束、工作区回收与业务受理分别记录。</text>
+<rect x="52" y="451" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="61" y="460" width="242" height="48" rx="9" fill="#eeedff"></rect>
+<text x="75" y="493" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="start">已定时</text>
+<text x="289" y="491" fill="#5142bd" font-size="17" font-weight="normal" text-anchor="end">scheduled</text>
+<text x="71" y="539" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">等待到期。改期后可能需</text>
+<text x="71" y="567" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">要重新申请。</text>
+<rect x="420" y="237" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="429" y="246" width="242" height="48" rx="9" fill="#fff2da"></rect>
+<text x="443" y="279" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">待审批</text>
+<text x="657" y="277" fill="#94540d" font-size="17" font-weight="normal" text-anchor="end">approval</text>
+<text x="439" y="325" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">提交或运行中需要另一人</text>
+<text x="439" y="353" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">核对。</text>
+<rect x="420" y="451" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="429" y="460" width="242" height="48" rx="9" fill="#e7f3fa"></rect>
+<text x="443" y="493" fill="#15627c" font-size="22" font-weight="bold" text-anchor="start">排队中</text>
+<text x="657" y="491" fill="#15627c" font-size="17" font-weight="normal" text-anchor="end">queued</text>
+<text x="439" y="539" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">审批与时间条件满足，等</text>
+<text x="439" y="567" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">待领取。</text>
+<rect x="790" y="451" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="799" y="460" width="242" height="48" rx="9" fill="#eeedff"></rect>
+<text x="813" y="493" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="start">运行中</text>
+<text x="1027" y="491" fill="#5142bd" font-size="17" font-weight="normal" text-anchor="end">running</text>
+<text x="809" y="539" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">受租约保护，记录当前阶</text>
+<text x="809" y="567" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">段和步骤。</text>
+<rect x="1130" y="451" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1139" y="460" width="242" height="48" rx="9" fill="#e0f5ee"></rect>
+<text x="1153" y="493" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="start">已完成</text>
+<text x="1367" y="491" fill="#0a715c" font-size="17" font-weight="normal" text-anchor="end">done</text>
+<text x="1149" y="539" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">已保存终态和当前允许交</text>
+<text x="1149" y="567" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">付的内容。</text>
+<rect x="790" y="701" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="799" y="710" width="242" height="48" rx="9" fill="#e7f3fa"></rect>
+<text x="813" y="743" fill="#15627c" font-size="22" font-weight="bold" text-anchor="start">已暂停</text>
+<text x="1027" y="741" fill="#15627c" font-size="17" font-weight="normal" text-anchor="end">paused</text>
+<text x="809" y="789" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">等待补充输入、重新登录</text>
+<text x="809" y="817" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">或人工继续。</text>
+<rect x="1130" y="701" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1139" y="710" width="242" height="48" rx="9" fill="#f9eefe"></rect>
+<text x="1153" y="743" fill="#7b4584" font-size="22" font-weight="bold" text-anchor="start">失败</text>
+<text x="1367" y="741" fill="#7b4584" font-size="17" font-weight="normal" text-anchor="end">error</text>
+<text x="1149" y="789" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">核对中断原因与是否可以</text>
+<text x="1149" y="817" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">重试。</text>
+<rect x="52" y="237" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="61" y="246" width="242" height="48" rx="9" fill="#f9eefe"></rect>
+<text x="75" y="279" fill="#7b4584" font-size="22" font-weight="bold" text-anchor="start">已驳回</text>
+<text x="289" y="277" fill="#7b4584" font-size="17" font-weight="normal" text-anchor="end">rejected</text>
+<text x="71" y="325" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">审批人不同意这次申请。</text>
+<rect x="52" y="701" width="260" height="129" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="61" y="710" width="242" height="48" rx="9" fill="#f9eefe"></rect>
+<text x="75" y="743" fill="#7b4584" font-size="22" font-weight="bold" text-anchor="start">已取消</text>
+<text x="289" y="741" fill="#7b4584" font-size="17" font-weight="normal" text-anchor="end">cancelled</text>
+<text x="71" y="789" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">停止后续步骤，已发请求</text>
+<text x="71" y="817" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">另查回执。</text>
+<text x="366" y="284" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="middle">审核结果</text>
+<line x1="415" y1="316" x2="315" y2="316" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="315,316 328.0,322.0 328.0,310.0" fill="#4f6581"></polygon>
+<text x="365" y="343" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">驳回</text>
+<line x1="549" y1="370" x2="549" y2="445" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="549,445 555.0,432.0 543.0,432.0" fill="#4f6581"></polygon>
+<text x="606" y="415" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">批准且到期</text>
+<line x1="433" y1="370" x2="293" y2="445" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="293,445 307.3,444.2 301.6,433.6" fill="#4f6581"></polygon>
+<text x="284" y="392" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">批准未到期</text>
+<line x1="316" y1="514" x2="413" y2="514" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="413,514 400.0,508.0 400.0,520.0" fill="#4f6581"></polygon>
+<text x="365" y="498" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">到期</text>
+<line x1="683" y1="514" x2="784" y2="514" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="784,514 771.0,508.0 771.0,520.0" fill="#4f6581"></polygon>
+<text x="734" y="498" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">领取任务</text>
+<line x1="1053" y1="514" x2="1124" y2="514" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1124,514 1111.0,508.0 1111.0,520.0" fill="#4f6581"></polygon>
+<text x="1088" y="498" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">交付</text>
+<line x1="919" y1="585" x2="919" y2="695" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="919,695 925.0,682.0 913.0,682.0" fill="#4f6581"></polygon>
+<text x="1000" y="649" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">等待补充或暂停</text>
+<line x1="1054" y1="580" x2="1158" y2="696" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1158,696 1153.8,682.3 1144.9,690.3" fill="#4f6581"></polygon>
+<text x="1162" y="626" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">异常</text>
+<line x1="920" y1="451" x2="920" y2="301" stroke="#5142bd" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<line x1="920" y1="301" x2="686" y2="301" stroke="#5142bd" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="686,301 699.0,307.0 699.0,295.0" fill="#5142bd"></polygon>
+<text x="800" y="284" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">提出需批准的步骤</text>
+<line x1="850" y1="701" x2="850" y2="648" stroke="#5142bd" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<line x1="850" y1="648" x2="552" y2="648" stroke="#5142bd" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<line x1="552" y1="648" x2="552" y2="585" stroke="#5142bd" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="552,585 546.0,598.0 558.0,598.0" fill="#5142bd"></polygon>
+<text x="702" y="635" fill="#253d5c" font-size="17" font-weight="bold" text-anchor="middle">续办前重新检查</text>
+<rect x="1130" y="237" width="260" height="128" rx="13" fill="#e8eef9"></rect>
+<text x="1150" y="276" fill="#192f50" font-size="22" font-weight="bold" text-anchor="start">首次提交</text>
+<text x="1150" y="311" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">新请求按时间和审批要求</text>
+<text x="1150" y="339" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">进入定时、待审批或排队。</text>
+<rect x="332" y="729" width="387" height="83" rx="10" fill="#e8eef9"></rect>
+<text x="350" y="762" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">定时、排队、待审批、暂停或执行中的任</text>
+<text x="350" y="790" fill="#253d5c" font-size="18" font-weight="normal" text-anchor="start">务均可发起取消。</text>
+<rect x="52" y="871" width="1338" height="65" rx="10" fill="#e8eef9"></rect>
+<text x="73" y="911" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">失败、驳回或取消后，只有满足重试条件才可重新提交。原业务结果不明确时须先查回执。</text>
+</svg>

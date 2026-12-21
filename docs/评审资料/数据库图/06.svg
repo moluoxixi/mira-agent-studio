@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="774pt" height="220pt" viewBox="0.00 0.00 774.00 220.00">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 207.04)">
+<title>06 域实体关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-207.04 760.72,-207.04 760.72,12.96 -12.96,12.96"/>
+
+<g id="edge1" class="edge">
+<title>agent-&gt;agent_release</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M134.99,-149.45C163.28,-140.47 196.03,-130.07 224.64,-120.98"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="133.6,-153.14 131.73,-147.24 132.91,-146.86 134.79,-152.77 133.6,-153.14"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="132.08,-150.38 135.03,-149.44"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="224.4,-121.06 231.15,-121.84 227.72,-120 229.94,-119.3 229.94,-119.3 229.94,-119.3 227.72,-120 229.46,-116.52 224.4,-121.06"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>review_request-&gt;agent_release</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" stroke-dasharray="5,2" d="M458.77,-149.45C430.48,-140.47 397.73,-130.07 369.12,-120.98"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="462.03,-147.24 460.16,-153.14 458.97,-152.77 460.85,-146.86 462.03,-147.24"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="461.68,-150.38 458.73,-149.44"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="369.36,-121.06 364.3,-116.52 366.04,-120 363.82,-119.3 363.82,-119.3 363.82,-119.3 366.04,-120 362.61,-121.84 369.36,-121.06"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>review_request-&gt;transfer</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" stroke-dasharray="5,2" d="M551.7,-148.71C560.04,-140.76 569.46,-131.78 578.04,-123.62"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="552.33,-152.39 548.05,-147.9 548.95,-147.05 553.22,-151.54 552.33,-152.39"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="549.74,-150.57 551.98,-148.44"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="577.93,-123.71 584.34,-121.46 580.45,-121.31 582.14,-119.7 582.14,-119.7 582.14,-119.7 580.45,-121.31 580.5,-117.42 577.93,-123.71"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>agent_release-&gt;release_asset</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M248.26,-73.75C229.47,-65.13 207.95,-55.26 188.85,-46.51"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="251.76,-71.94 249.17,-77.58 248.05,-77.06 250.63,-71.42 251.76,-71.94"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="251.03,-75.02 248.21,-73.73"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="189,-46.58 184.53,-41.46 185.83,-45.12 183.71,-44.15 183.71,-44.15 183.71,-44.15 185.83,-45.12 182.2,-46.53 189,-46.58"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>agent_release-&gt;collaboration_link</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M296.88,-72.4C296.88,-65.36 296.88,-57.58 296.88,-50.31"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="299.98,-74.59 293.78,-74.59 293.78,-73.35 299.98,-73.35 299.98,-74.59"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="296.88,-75.21 296.88,-72.11"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="296.88,-50.4 299.67,-44.2 296.88,-46.91 296.88,-44.58 296.88,-44.58 296.88,-44.58 296.88,-46.91 294.09,-44.2 296.88,-50.4"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>agent_release-&gt;release_scope</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M345.5,-73.75C364.29,-65.13 385.81,-55.26 404.91,-46.51"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="344.59,-77.58 342,-71.94 343.13,-71.42 345.71,-77.06 344.59,-77.58"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="342.73,-75.02 345.55,-73.73"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="404.76,-46.58 411.56,-46.53 407.93,-45.12 410.05,-44.15 410.05,-44.15 410.05,-44.15 407.93,-45.12 409.23,-41.46 404.76,-46.58"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>catalog_item-&gt;transfer</title>
+<path fill="none" stroke="#12746b" stroke-width="1.15" d="M658.06,-148.71C649.72,-140.76 640.3,-131.78 631.72,-123.62"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="661.71,-147.9 657.43,-152.39 656.54,-151.54 660.81,-147.05 661.71,-147.9"/>
+<polyline fill="none" stroke="#12746b" stroke-width="1.15" points="660.02,-150.57 657.78,-148.44"/>
+<polygon fill="#12746b" stroke="#12746b" stroke-width="1.15" points="631.83,-123.71 629.26,-117.42 629.31,-121.31 627.62,-119.7 627.62,-119.7 627.62,-119.7 629.31,-121.31 625.42,-121.46 631.83,-123.71"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>environment-&gt;agent_release</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" d="M243.7,-148.71C252.04,-140.76 261.46,-131.78 270.04,-123.62"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="244.33,-152.39 240.05,-147.9 240.95,-147.05 245.22,-151.54 244.33,-152.39"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="241.74,-150.57 243.98,-148.44"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="269.93,-123.71 276.34,-121.46 272.45,-121.31 274.14,-119.7 274.14,-119.7 274.14,-119.7 272.45,-121.31 272.5,-117.42 269.93,-123.71"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>model_config-&gt;agent_release</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" d="M350.06,-148.71C341.72,-140.76 332.3,-131.78 323.72,-123.62"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="353.71,-147.9 349.43,-152.39 348.54,-151.54 352.81,-147.05 353.71,-147.9"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="352.02,-150.57 349.78,-148.44"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="323.83,-123.71 321.26,-117.42 321.31,-121.31 319.62,-119.7 319.62,-119.7 319.62,-119.7 321.31,-121.31 317.42,-121.46 323.83,-123.71"/>
+</g>
+
+<g id="node1" class="node">
+<title>agent</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M119.76,-194.08C119.76,-194.08 12,-194.08 12,-194.08 6,-194.08 0,-188.08 0,-182.08 0,-182.08 0,-162.72 0,-162.72 0,-156.72 6,-150.72 12,-150.72 12,-150.72 119.76,-150.72 119.76,-150.72 125.76,-150.72 131.76,-156.72 131.76,-162.72 131.76,-162.72 131.76,-182.08 131.76,-182.08 131.76,-188.08 125.76,-194.08 119.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">助手与当前私稿</text>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_agent</text>
+</g>
+
+<g id="node2" class="node">
+<title>review_request</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M581.76,-194.08C581.76,-194.08 474,-194.08 474,-194.08 468,-194.08 462,-188.08 462,-182.08 462,-182.08 462,-162.72 462,-162.72 462,-156.72 468,-150.72 474,-150.72 474,-150.72 581.76,-150.72 581.76,-150.72 587.76,-150.72 593.76,-156.72 593.76,-162.72 593.76,-162.72 593.76,-182.08 593.76,-182.08 593.76,-188.08 587.76,-194.08 581.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="527.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">配置审批</text>
+<text xml:space="preserve" text-anchor="middle" x="527.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_review_request</text>
+</g>
+
+<g id="node3" class="node">
+<title>agent_release</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M350.76,-118.72C350.76,-118.72 243,-118.72 243,-118.72 237,-118.72 231,-112.72 231,-106.72 231,-106.72 231,-87.36 231,-87.36 231,-81.36 237,-75.36 243,-75.36 243,-75.36 350.76,-75.36 350.76,-75.36 356.76,-75.36 362.76,-81.36 362.76,-87.36 362.76,-87.36 362.76,-106.72 362.76,-106.72 362.76,-112.72 356.76,-118.72 350.76,-118.72"/>
+<text xml:space="preserve" text-anchor="middle" x="296.88" y="-101.44" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">助手发布</text>
+<text xml:space="preserve" text-anchor="middle" x="296.88" y="-84.84" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_agent_release</text>
+</g>
+
+<g id="node4" class="node">
+<title>release_asset</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M190.76,-43.36C190.76,-43.36 83,-43.36 83,-43.36 77,-43.36 71,-37.36 71,-31.36 71,-31.36 71,-12 71,-12 71,-6 77,0 83,0 83,0 190.76,0 190.76,0 196.76,0 202.76,-6 202.76,-12 202.76,-12 202.76,-31.36 202.76,-31.36 202.76,-37.36 196.76,-43.36 190.76,-43.36"/>
+<text xml:space="preserve" text-anchor="middle" x="136.88" y="-26.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">依赖清单</text>
+<text xml:space="preserve" text-anchor="middle" x="136.88" y="-9.48" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_release_asset</text>
+</g>
+
+<g id="node5" class="node">
+<title>collaboration_link</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M357.41,-43.36C357.41,-43.36 236.35,-43.36 236.35,-43.36 230.35,-43.36 224.35,-37.36 224.35,-31.36 224.35,-31.36 224.35,-12 224.35,-12 224.35,-6 230.35,0 236.35,0 236.35,0 357.41,0 357.41,0 363.41,0 369.41,-6 369.41,-12 369.41,-12 369.41,-31.36 369.41,-31.36 369.41,-37.36 363.41,-43.36 357.41,-43.36"/>
+<text xml:space="preserve" text-anchor="middle" x="296.88" y="-26.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">协作链接</text>
+<text xml:space="preserve" text-anchor="middle" x="296.88" y="-9.48" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_collaboration_link</text>
+</g>
+
+<g id="node6" class="node">
+<title>release_scope</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M510.76,-43.36C510.76,-43.36 403,-43.36 403,-43.36 397,-43.36 391,-37.36 391,-31.36 391,-31.36 391,-12 391,-12 391,-6 397,0 403,0 403,0 510.76,0 510.76,0 516.76,0 522.76,-6 522.76,-12 522.76,-12 522.76,-31.36 522.76,-31.36 522.76,-37.36 516.76,-43.36 510.76,-43.36"/>
+<text xml:space="preserve" text-anchor="middle" x="456.88" y="-26.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">试点与范围</text>
+<text xml:space="preserve" text-anchor="middle" x="456.88" y="-9.48" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_release_scope</text>
+</g>
+
+<g id="node7" class="node">
+<title>catalog_item</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M735.76,-194.08C735.76,-194.08 628,-194.08 628,-194.08 622,-194.08 616,-188.08 616,-182.08 616,-182.08 616,-162.72 616,-162.72 616,-156.72 622,-150.72 628,-150.72 628,-150.72 735.76,-150.72 735.76,-150.72 741.76,-150.72 747.76,-156.72 747.76,-162.72 747.76,-162.72 747.76,-182.08 747.76,-182.08 747.76,-188.08 741.76,-194.08 735.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="681.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">上架条目</text>
+<text xml:space="preserve" text-anchor="middle" x="681.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_catalog_item</text>
+</g>
+
+<g id="node8" class="node">
+<title>transfer</title>
+<path fill="#ffffff" stroke="#12746b" stroke-width="1.05" d="M658.76,-118.72C658.76,-118.72 551,-118.72 551,-118.72 545,-118.72 539,-112.72 539,-106.72 539,-106.72 539,-87.36 539,-87.36 539,-81.36 545,-75.36 551,-75.36 551,-75.36 658.76,-75.36 658.76,-75.36 664.76,-75.36 670.76,-81.36 670.76,-87.36 670.76,-87.36 670.76,-106.72 670.76,-106.72 670.76,-112.72 664.76,-118.72 658.76,-118.72"/>
+<text xml:space="preserve" text-anchor="middle" x="604.88" y="-101.44" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">受控交付</text>
+<text xml:space="preserve" text-anchor="middle" x="604.88" y="-84.84" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_transfer</text>
+</g>
+
+<g id="node9" class="node">
+<title>environment</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M273.76,-194.08C273.76,-194.08 166,-194.08 166,-194.08 160,-194.08 154,-188.08 154,-182.08 154,-182.08 154,-162.72 154,-162.72 154,-156.72 160,-150.72 166,-150.72 166,-150.72 273.76,-150.72 273.76,-150.72 279.76,-150.72 285.76,-156.72 285.76,-162.72 285.76,-162.72 285.76,-182.08 285.76,-182.08 285.76,-188.08 279.76,-194.08 273.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="219.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#435767">04 / 团队环境</text>
+<text xml:space="preserve" text-anchor="middle" x="219.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_environment</text>
+</g>
+
+<g id="node10" class="node">
+<title>model_config</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M427.76,-194.08C427.76,-194.08 320,-194.08 320,-194.08 314,-194.08 308,-188.08 308,-182.08 308,-182.08 308,-162.72 308,-162.72 308,-156.72 314,-150.72 320,-150.72 320,-150.72 427.76,-150.72 427.76,-150.72 433.76,-150.72 439.76,-156.72 439.76,-162.72 439.76,-162.72 439.76,-182.08 439.76,-182.08 439.76,-188.08 433.76,-194.08 427.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="373.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#435767">05 / 模型版本</text>
+<text xml:space="preserve" text-anchor="middle" x="373.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_model_config</text>
+</g>
+</g>
+</svg>
