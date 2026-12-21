@@ -1,12 +1,13 @@
 import { spawn } from 'node:child_process'
+import { discover, testArgs, testEnvironment } from './test-suites.ts'
 import { testProcess } from './acceptance.ts'
-import { readFileSync, readdirSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { buildManifest, hash, matchesBuild, sourceDigest } from './fingerprint.ts'
+import { buildManifest, hash, matchesBuild, sourceDigest, serverManifest } from './fingerprint.ts'
 import { renderReport, validateReport, type Stage, type Report } from './report.ts'
-import { localDocker } from '../server/controller.ts'
-import { check } from '../server/core.ts'
+import { localDocker } from '@mira/runner/controller'
+import { check } from '@mira/runner/guards'
 
 // Never load .env, the live database, external model settings or company identities.
 // Every test uses throw-away users and data. Model weights and pinned images are reusable.
@@ -20,24 +21,25 @@ const target =
 if (save && !fileArg) mkdirSync('reports', { recursive: true, mode: 0o700 })
 const page = target && save ? target.replace(/\.json$/i, '') + '.html' : undefined
 if (target) check(!existsSync(target) && (!page || !existsSync(page)), '报告文件已存在，请选择新路径')
-const env: NodeJS.ProcessEnv = { ...process.env }
-for (const name of Object.keys(env)) {
-  if (/^(MIRA_|VITE_|RESPONSES_|PG|REDIS_|OPENAI_|AWS_|LANGFUSE_|OTEL_|VAULT_|BAO_|NODE_OPTIONS$)/.test(name))
-    delete env[name]
-}
+const files = discover()
+const env = testEnvironment()
 env.MIRA_DOCKER_HOST = localDocker().host
 env.MIRA_SANDBOX = 'opensandbox'
-env.NODE_DISABLE_COMPILE_CACHE = '1'
 if (scope !== 'isolated') {
   const build = mkdtempSync(resolve(tmpdir(), 'mira-web-accept-'))
-  env.MIRA_DIST = build
+  env.MIRA_ACCEPTANCE_BUILD = build
+  env.MIRA_DIST = resolve(build, 'apps/web/dist')
   process.on('exit', () => rmSync(build, { recursive: true, force: true }))
 }
 const started = new Date()
 const sourceSha256 = sourceDigest()
 const stages: Stage[] = []
-async function run(args: string[], mode?: string, extra: Record<string, string> = {}) {
-  if (!mode) {
+async function run(
+  args: string[],
+  stage?: Pick<Stage, 'suite' | 'files' | 'name'>,
+  extra: Record<string, string> = {},
+) {
+  if (!stage) {
     const setup = spawn(process.execPath, args, {
       env: { ...env, ...extra },
       stdio: ['ignore', 'inherit', 'inherit'],
@@ -49,6 +51,7 @@ async function run(args: string[], mode?: string, extra: Record<string, string> 
     if (status !== 0) throw Error('准备阶段失败，请检查模型、Docker 和依赖')
     return
   }
+  const mode = stage.name
   const { child: proc, done } = testProcess(args, { ...env, ...extra })
   let raw = '',
     tail = '',
@@ -73,7 +76,7 @@ async function run(args: string[], mode?: string, extra: Record<string, string> 
   if (tail) display(tail)
   const count = (field: string) => Number(raw.match(new RegExp('^# ' + field + ' ([0-9.]+)', 'm'))?.[1] ?? -1)
   const item = {
-    name: mode,
+    ...stage,
     tests: count('tests'),
     pass: count('pass'),
     fail: count('fail'),
@@ -100,46 +103,50 @@ async function run(args: string[], mode?: string, extra: Record<string, string> 
   }
   console.log(mode + ' 通过 ' + item.pass + ' 项，耗时 ' + (item.ms / 1000).toFixed(1) + ' 秒')
 }
-const files = (path: string, suffix: string) =>
-  readdirSync(path)
-    .filter((f) => f.endsWith(suffix))
-    .sort()
-    .map((f) => path + '/' + f)
-async function tests(name: string, paths: string[], extra?: Record<string, string>) {
-  console.log('\n开始' + name)
-  await run(['--test', '--test-concurrency=1', '--test-reporter=tap', ...paths], name, extra)
+async function tests(name: string, suite: string, extra?: Record<string, string>) {
+  const paths = files(suite)
+  console.log('\n开始' + name + '，共 ' + paths.length + ' 个测试文件')
+  await run(testArgs(paths), { name, suite, files: paths }, extra)
 }
 console.log('准备验收环境。只使用临时业务数据，保留已校验的模型、控制器和镜像。')
 let uiFiles: Record<string, string> | undefined
+let serverFiles: Record<string, string> | undefined
 if (env.MIRA_DIST) {
   console.log('在独立目录检查类型并构建页面，不更改当前正在使用的工作台。')
   await run(['node_modules/vue-tsc/bin/vue-tsc.js', '--noEmit'])
-  await run(['node_modules/vite/bin/vite.js', 'build', '--outDir', env.MIRA_DIST])
+  await run(['scripts/build.ts'])
+  serverFiles = serverManifest(env.MIRA_ACCEPTANCE_BUILD)
   uiFiles = buildManifest(env.MIRA_DIST)
 }
 await run(['scripts/model.ts'])
 if (scope === 'all' || scope === 'isolated') await run(['scripts/model.ts', '--4b'])
 if (scope !== 'isolated') {
-  check(existsSync(resolve(env.MIRA_DIST || 'dist', 'index.html')), '请先运行 npm run build')
+  check(existsSync(resolve(env.MIRA_DIST || 'apps/web/dist', 'index.html')), '请先运行 npm run build')
   await run(['scripts/model.ts', '--embedding'])
 }
 await run(['scripts/sandbox.ts', '--ensure'])
 if (scope === 'all') {
-  await tests('业务规则和接口', files('tests', '.test.ts'))
-  await tests('本机推理', ['tests/local.integration.ts'])
+  await tests('业务规则和接口', 'test')
+  await tests('本机推理', 'local')
 }
 if (scope === 'all' || scope === 'isolated') {
-  await tests('隔离策略与真实推理', ['tests/local.integration.ts', 'tests/isolation.integration.ts'], {
+  await tests('隔离策略与真实推理', 'isolated', {
     MIRA_TEST_SANDBOX: '1',
   })
 }
 if (scope !== 'isolated') await run(['tests/stack/prepare.ts'])
-if (scope === 'full') await tests('完整业务流程', ['tests/stack/full.integration.ts'])
-else if (scope !== 'isolated') await tests('外部组件与完整业务流程', files('tests/stack', '.integration.ts'))
+if (scope === 'full') await tests('完整业务流程', 'full')
+else if (scope !== 'isolated') await tests('外部组件与完整业务流程', 'stack')
 check(sourceDigest() === sourceSha256, '验收过程中代码或测试有变动，请重跑以取得同一版本的结果。')
 if (env.MIRA_DIST && uiFiles)
   check(matchesBuild(uiFiles, buildManifest(env.MIRA_DIST)), '验收中构建文件有变化，请重新检查。')
+if (serverFiles)
+  check(
+    JSON.stringify(serverFiles) === JSON.stringify(serverManifest(env.MIRA_ACCEPTANCE_BUILD)),
+    '验收中服务构建发生变化，请重新验收。',
+  )
 const report: Report = {
+  serverFiles,
   sourceSha256,
   scope,
   started: started.toISOString(),

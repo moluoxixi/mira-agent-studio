@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto'
 import { createReadStream, copyFileSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { check } from '../server/core.ts'
-import { codexVersion } from '../shared/execution.ts'
+import { check } from '@mira/runner/guards'
+import { codexVersion } from '@mira/domain/execution'
 
 // Only the statically linked Linux CLI enters the image. No desktop account,
 // workstation configuration, package install hook or host credential is copied.

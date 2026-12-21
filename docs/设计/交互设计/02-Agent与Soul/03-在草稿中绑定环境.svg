@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">在草稿中绑定环境</title><desc id="desc">待实现。编辑者选择沙箱和 Harness，发布版本绑定完整环境。协作助手各用自己的绑定。采购助手 A · 运行环境 / 保存草稿 / 可选范围取自环境管理。没有绑定可以暂存，试跑和发布前必须选定。 / 团队默认只补充新草稿的空项。多套模板或策略符合时，需要确认具体版本。。采购助手 A → 沙箱与 Harness → 模板和策略 → 协作助手 B → 试跑与发布。当前草稿 → OpenSandbox　＋　Codex　·　可分别选择 → 采购分析 v3　·　只读库存　·　已通过组合验证 → 库存助手 v2　·　阿里云 Agent Sandbox　＋　DSH → 核对 A 和 B 的权限与能力，再试跑并发布 A。改变 A 的环境不会改变 B。发起对话直接使用发布绑定。B 发布新版本后，A 需更新协作链接并重新发布才会使用。</desc>
+<rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Agent与Soul</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    02.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">在草稿中绑定环境</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">待实现。编辑者选择沙箱和 Harness，发布版本绑定完整环境。协作助手各用自己的绑定。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">改变 A 的环境不会改变 B。发起对话直接使用发布绑定。B 发布新版本后，A 需更新协作链接并重新发布才会使用。</text>
+<rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
+<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">采购助手 A · 运行环境</text>
+<rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
+<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">保存草稿</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">可选范围取自环境管理。没有绑定可以暂存，试跑和发布前必须选定。</text>
+<line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
+<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">采购助手 A</text>
+<rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
+<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">沙箱与 Harness</text>
+<rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模板和策略</text>
+<rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">协作助手 B</text>
+<rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">试跑与发布</text>
+<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">当前草稿</text>
+<rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">OpenSandbox　＋　Codex　·　可分别选择</text>
+<rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">采购分析 v3　·　只读库存　·　已通过组合验证</text>
+<rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">库存助手 v2　·　阿里云 Agent Sandbox　＋　DSH</text>
+<rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对 A 和 B 的权限与能力，再试跑并发布 A</text>
+<rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">团队默认只补充新草稿的空项。多套模板或策略符合时，需要确认具体版本。</text>
+</svg>

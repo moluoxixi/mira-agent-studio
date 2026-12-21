@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { edge } from './edge.ts'
 import { Lab, secret } from './engine.ts'
 import { launch } from './web.ts'
-import { messageRequest } from '../../server/a2a.ts'
+import { messageRequest } from '../../apps/api/src/protocols/a2a.ts'
 
 test(
   'APISIX HTTPS 入口直通页面、受限登录、安全 Cookie、A2A 事件与真实隔离工作区',
@@ -70,7 +70,9 @@ test(
     assert.match(answer, /周三/)
     const gallery = await fetch(origin + '/api/architecture/', { headers: { Cookie: auth.Cookie } })
     assert.equal(gallery.status, 200)
-    assert.match(await gallery.text(), /13-isolation\.svg/)
+    const html = await gallery.text()
+    assert.match(html, /技术设计\/00-项目全景\/01-系统全景\.svg/)
+    assert.match(html, /交互设计\/index\.html/)
     const r = web.db.runs(web.team)[0]
     assert.equal(r.isolation?.state, 'released')
     assert.ok(r.isolation?.harnessCompleted)

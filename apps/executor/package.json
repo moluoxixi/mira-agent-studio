@@ -1,0 +1,24 @@
+{
+  "name": "@mira/executor",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node ../../scripts/build.ts --project apps/executor",
+    "test": "npm --prefix ../.. run test:executor",
+    "start": "npm --prefix ../.. run worker"
+  },
+  "dependencies": {
+    "@mira/contracts": "0.4.0",
+    "@mira/domain": "0.4.0",
+    "@mira/runner": "0.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

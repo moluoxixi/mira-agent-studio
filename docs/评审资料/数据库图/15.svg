@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="712pt" height="446pt" viewBox="0.00 0.00 712.00 446.00">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 433.12)">
+<title>15 域实体关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-433.12 698.72,-433.12 698.72,12.96 -12.96,12.96"/>
+
+
+
+
+<g id="edge3" class="edge">
+<title>test_sample-&gt;test_run</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M512.01,-299.47C500.82,-291.26 488.12,-281.95 476.69,-273.56"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="515.56,-298.23 511.89,-303.23 510.89,-302.5 514.56,-297.5 515.56,-298.23"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="514.22,-301.1 511.72,-299.26"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="476.85,-273.68 473.5,-267.76 474.04,-271.62 472.16,-270.24 472.16,-270.24 472.16,-270.24 474.04,-271.62 470.2,-272.26 476.85,-273.68"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>test_run-&gt;test_allocation</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M435.47,-223.12C433.22,-215.94 430.72,-207.99 428.4,-200.59"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="439.12,-224.42 433.21,-226.27 432.84,-225.09 438.75,-223.23 439.12,-224.42"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="436.35,-225.93 435.42,-222.98"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="428.48,-200.82 429.28,-194.06 427.43,-197.49 426.74,-195.27 426.74,-195.27 426.74,-195.27 427.43,-197.49 423.96,-195.73 428.48,-200.82"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>test_run-&gt;quality_case</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M496.39,-224.58C517.4,-215.87 541.56,-205.86 562.9,-197.01"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="495.36,-228.36 492.99,-222.64 494.13,-222.16 496.51,-227.89 495.36,-228.36"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="493.6,-225.74 496.46,-224.55"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="562.76,-197.07 569.56,-197.28 565.98,-195.74 568.13,-194.85 568.13,-194.85 568.13,-194.85 565.98,-195.74 567.42,-192.12 562.76,-197.07"/>
+</g>
+
+<g id="edge11" class="edge">
+<title>test_run-&gt;assessment</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M373.82,-232.44C298.6,-216.84 188.88,-194.08 188.88,-194.08 188.88,-194.08 188.88,-150.72 188.88,-150.72 188.88,-150.72 225.29,-135.62 259.12,-121.58"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="376.5,-229.83 375.24,-235.9 374.03,-235.65 375.28,-229.57 376.5,-229.83"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="376.48,-232.99 373.44,-232.36"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="258.87,-121.69 265.67,-121.89 262.09,-120.35 264.25,-119.46 264.25,-119.46 264.25,-119.46 262.09,-120.35 263.53,-116.73 258.87,-121.69"/>
+</g>
+
+<g id="edge14" class="edge">
+<title>test_run-&gt;verify_batch</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M466.66,-223.56C481.14,-209.43 496.88,-194.08 496.88,-194.08 496.88,-194.08 506.6,-153.5 513.4,-125.09"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="467.14,-227.42 462.81,-222.98 463.7,-222.12 468.03,-226.56 467.14,-227.42"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="464.53,-225.64 466.75,-223.47"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="513.36,-125.28 517.51,-119.9 514.17,-121.89 514.71,-119.63 514.71,-119.63 514.71,-119.63 514.17,-121.89 512.09,-118.6 513.36,-125.28"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>quality_case-&gt;assessment</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M550.54,-154.67C502.15,-142.99 437.71,-127.44 388.6,-115.59"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="553.67,-152.23 552.21,-158.26 551.01,-157.97 552.46,-151.94 553.67,-152.23"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="553.54,-155.39 550.53,-154.66"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="388.48,-115.56 383.11,-111.39 385.09,-114.74 382.82,-114.19 382.82,-114.19 382.82,-114.19 385.09,-114.74 381.8,-116.82 388.48,-115.56"/>
+</g>
+
+<g id="edge12" class="edge">
+<title>quality_case-&gt;verify_batch</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M589.01,-148.75C577.82,-140.54 565.12,-131.23 553.69,-122.84"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="592.56,-147.51 588.89,-152.51 587.89,-151.78 591.56,-146.78 592.56,-147.51"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="591.22,-150.38 588.72,-148.54"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="553.85,-122.96 550.5,-117.04 551.04,-120.9 549.16,-119.52 549.16,-119.52 549.16,-119.52 551.04,-120.9 547.2,-121.54 553.85,-122.96"/>
+</g>
+
+<g id="edge15" class="edge">
+<title>verify_batch-&gt;verify_fact</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M519.88,-72.4C519.88,-65.36 519.88,-57.58 519.88,-50.31"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="522.98,-74.59 516.78,-74.59 516.78,-73.35 522.98,-73.35 522.98,-74.59"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="519.88,-75.21 519.88,-72.11"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="519.88,-50.4 522.67,-44.2 519.88,-46.91 519.88,-44.58 519.88,-44.58 519.88,-44.58 519.88,-46.91 517.09,-44.2 519.88,-50.4"/>
+</g>
+
+<g id="edge1" class="edge">
+<title>agent-&gt;test_sample</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" d="M542.88,-373.84C542.88,-366.8 542.88,-359.02 542.88,-351.75"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="545.98,-376.03 539.78,-376.03 539.78,-374.79 545.98,-374.79 545.98,-376.03"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="542.88,-376.65 542.88,-373.55"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="542.88,-351.84 545.67,-345.64 542.88,-348.35 542.88,-346.02 542.88,-346.02 542.88,-346.02 542.88,-348.35 540.09,-345.64 542.88,-351.84"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>agent-&gt;test_run</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" stroke-dasharray="5,2" d="M509.48,-374.63C488.69,-360.41 465.88,-344.8 465.88,-344.8 465.88,-344.8 456.16,-304.22 449.36,-275.81"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="513.24,-373.45 509.74,-378.57 508.72,-377.86 512.22,-372.75 513.24,-373.45"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="512,-376.36 509.45,-374.61"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="449.4,-276 450.67,-269.32 448.59,-272.61 448.05,-270.35 448.05,-270.35 448.05,-270.35 448.59,-272.61 445.25,-270.62 449.4,-276"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>agent-&gt;quality_case</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" d="M576.28,-374.63C597.07,-360.41 619.88,-344.8 619.88,-344.8 619.88,-344.8 673.88,-269.44 673.88,-269.44 673.88,-269.44 673.88,-226.08 673.88,-226.08 673.88,-226.08 659.9,-212.44 646.16,-199.04"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="576.02,-378.57 572.52,-373.45 573.54,-372.75 577.04,-377.86 576.02,-378.57"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="573.76,-376.36 576.31,-374.61"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="646.25,-199.12 643.76,-192.79 643.75,-196.69 642.08,-195.06 642.08,-195.06 642.08,-195.06 643.75,-196.69 639.86,-196.79 646.25,-199.12"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>job_attempt-&gt;quality_case</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" stroke-dasharray="5,2" d="M604.29,-223.12C606.54,-215.94 609.04,-207.99 611.36,-200.59"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="606.55,-226.27 600.64,-224.42 601.01,-223.23 606.92,-225.09 606.55,-226.27"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="603.41,-225.93 604.34,-222.98"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="611.28,-200.82 615.8,-195.73 612.33,-197.49 613.02,-195.27 613.02,-195.27 613.02,-195.27 612.33,-197.49 610.48,-194.06 611.28,-200.82"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>answer_snapshot-&gt;answer_feedback</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" d="M233.77,-148.75C222.13,-140.54 208.93,-131.23 197.05,-122.84"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="237.36,-147.49 233.78,-152.55 232.77,-151.84 236.34,-146.77 237.36,-147.49"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="236.08,-150.38 233.54,-148.59"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="197.07,-122.86 193.61,-117.01 194.22,-120.85 192.32,-119.51 192.32,-119.51 192.32,-119.51 194.22,-120.85 190.39,-121.57 197.07,-122.86"/>
+</g>
+
+<g id="edge10" class="edge">
+<title>answer_snapshot-&gt;assessment</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" stroke-dasharray="5,2" d="M281.67,-148.24C286.82,-140.67 292.59,-132.22 297.89,-124.43"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="282.99,-151.81 277.86,-148.32 278.56,-147.29 283.68,-150.78 282.99,-151.81"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="280.07,-150.57 281.82,-148.01"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="297.77,-124.61 303.57,-121.06 299.73,-121.73 301.04,-119.81 301.04,-119.81 301.04,-119.81 299.73,-121.73 298.95,-117.92 297.77,-124.61"/>
+</g>
+
+<g id="edge13" class="edge">
+<title>answer_snapshot-&gt;verify_batch</title>
+<path fill="none" stroke="#798a97" stroke-width="1.15" stroke-dasharray="5,2" d="M334.93,-151.46C369.92,-141.35 412.38,-129.09 447.79,-118.86"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="333.74,-155.03 332.02,-149.07 333.21,-148.73 334.93,-154.68 333.74,-155.03"/>
+<polyline fill="none" stroke="#798a97" stroke-width="1.15" points="332.28,-152.22 335.26,-151.36"/>
+<polygon fill="#798a97" stroke="#798a97" stroke-width="1.15" points="447.54,-118.93 454.27,-119.89 450.89,-117.97 453.12,-117.32 453.12,-117.32 453.12,-117.32 450.89,-117.97 452.72,-114.53 447.54,-118.93"/>
+</g>
+
+<g id="node1" class="node">
+<title>team_settings</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M119.76,-420.16C119.76,-420.16 12,-420.16 12,-420.16 6,-420.16 0,-414.16 0,-408.16 0,-408.16 0,-388.8 0,-388.8 0,-382.8 6,-376.8 12,-376.8 12,-376.8 119.76,-376.8 119.76,-376.8 125.76,-376.8 131.76,-382.8 131.76,-388.8 131.76,-388.8 131.76,-408.16 131.76,-408.16 131.76,-414.16 125.76,-420.16 119.76,-420.16"/>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-402.88" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">团队设置</text>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-386.28" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_team_settings</text>
+</g>
+
+<g id="node2" class="node">
+<title>absence</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M119.76,-344.8C119.76,-344.8 12,-344.8 12,-344.8 6,-344.8 0,-338.8 0,-332.8 0,-332.8 0,-313.44 0,-313.44 0,-307.44 6,-301.44 12,-301.44 12,-301.44 119.76,-301.44 119.76,-301.44 125.76,-301.44 131.76,-307.44 131.76,-313.44 131.76,-313.44 131.76,-332.8 131.76,-332.8 131.76,-338.8 125.76,-344.8 119.76,-344.8"/>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-327.52" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">代办安排</text>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-310.92" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_absence</text>
+</g>
+
+<g id="node3" class="node">
+<title>tool_draft</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M119.76,-269.44C119.76,-269.44 12,-269.44 12,-269.44 6,-269.44 0,-263.44 0,-257.44 0,-257.44 0,-238.08 0,-238.08 0,-232.08 6,-226.08 12,-226.08 12,-226.08 119.76,-226.08 119.76,-226.08 125.76,-226.08 131.76,-232.08 131.76,-238.08 131.76,-238.08 131.76,-257.44 131.76,-257.44 131.76,-263.44 125.76,-269.44 119.76,-269.44"/>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-252.16" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">工具草稿</text>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-235.56" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_tool_draft</text>
+</g>
+
+<g id="node4" class="node">
+<title>agent_card</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M119.76,-194.08C119.76,-194.08 12,-194.08 12,-194.08 6,-194.08 0,-188.08 0,-182.08 0,-182.08 0,-162.72 0,-162.72 0,-156.72 6,-150.72 12,-150.72 12,-150.72 119.76,-150.72 119.76,-150.72 125.76,-150.72 131.76,-156.72 131.76,-162.72 131.76,-162.72 131.76,-182.08 131.76,-182.08 131.76,-188.08 125.76,-194.08 119.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">协作卡片</text>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_agent_card</text>
+</g>
+
+<g id="node5" class="node">
+<title>test_sample</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M596.76,-344.8C596.76,-344.8 489,-344.8 489,-344.8 483,-344.8 477,-338.8 477,-332.8 477,-332.8 477,-313.44 477,-313.44 477,-307.44 483,-301.44 489,-301.44 489,-301.44 596.76,-301.44 596.76,-301.44 602.76,-301.44 608.76,-307.44 608.76,-313.44 608.76,-313.44 608.76,-332.8 608.76,-332.8 608.76,-338.8 602.76,-344.8 596.76,-344.8"/>
+<text xml:space="preserve" text-anchor="middle" x="542.88" y="-327.52" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">样例版本</text>
+<text xml:space="preserve" text-anchor="middle" x="542.88" y="-310.92" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_test_sample</text>
+</g>
+
+<g id="node6" class="node">
+<title>test_run</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M496.76,-269.44C496.76,-269.44 389,-269.44 389,-269.44 383,-269.44 377,-263.44 377,-257.44 377,-257.44 377,-238.08 377,-238.08 377,-232.08 383,-226.08 389,-226.08 389,-226.08 496.76,-226.08 496.76,-226.08 502.76,-226.08 508.76,-232.08 508.76,-238.08 508.76,-238.08 508.76,-257.44 508.76,-257.44 508.76,-263.44 502.76,-269.44 496.76,-269.44"/>
+<text xml:space="preserve" text-anchor="middle" x="442.88" y="-252.16" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">非正式执行</text>
+<text xml:space="preserve" text-anchor="middle" x="442.88" y="-235.56" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_test_run</text>
+</g>
+
+<g id="node7" class="node">
+<title>test_allocation</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M473.76,-194.08C473.76,-194.08 366,-194.08 366,-194.08 360,-194.08 354,-188.08 354,-182.08 354,-182.08 354,-162.72 354,-162.72 354,-156.72 360,-150.72 366,-150.72 366,-150.72 473.76,-150.72 473.76,-150.72 479.76,-150.72 485.76,-156.72 485.76,-162.72 485.76,-162.72 485.76,-182.08 485.76,-182.08 485.76,-188.08 479.76,-194.08 473.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="419.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">试验资源</text>
+<text xml:space="preserve" text-anchor="middle" x="419.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_test_allocation</text>
+</g>
+
+<g id="node8" class="node">
+<title>answer_feedback</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M215.76,-118.72C215.76,-118.72 108,-118.72 108,-118.72 102,-118.72 96,-112.72 96,-106.72 96,-106.72 96,-87.36 96,-87.36 96,-81.36 102,-75.36 108,-75.36 108,-75.36 215.76,-75.36 215.76,-75.36 221.76,-75.36 227.76,-81.36 227.76,-87.36 227.76,-87.36 227.76,-106.72 227.76,-106.72 227.76,-112.72 221.76,-118.72 215.76,-118.72"/>
+<text xml:space="preserve" text-anchor="middle" x="161.88" y="-101.44" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">主观评价</text>
+<text xml:space="preserve" text-anchor="middle" x="161.88" y="-84.84" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_answer_feedback</text>
+</g>
+
+<g id="node9" class="node">
+<title>quality_case</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M673.76,-194.08C673.76,-194.08 566,-194.08 566,-194.08 560,-194.08 554,-188.08 554,-182.08 554,-182.08 554,-162.72 554,-162.72 554,-156.72 560,-150.72 566,-150.72 566,-150.72 673.76,-150.72 673.76,-150.72 679.76,-150.72 685.76,-156.72 685.76,-162.72 685.76,-162.72 685.76,-182.08 685.76,-182.08 685.76,-188.08 679.76,-194.08 673.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="619.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">问题处置单（可选）</text>
+<text xml:space="preserve" text-anchor="middle" x="619.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_quality_case</text>
+</g>
+
+<g id="node10" class="node">
+<title>assessment</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M369.76,-118.72C369.76,-118.72 262,-118.72 262,-118.72 256,-118.72 250,-112.72 250,-106.72 250,-106.72 250,-87.36 250,-87.36 250,-81.36 256,-75.36 262,-75.36 262,-75.36 369.76,-75.36 369.76,-75.36 375.76,-75.36 381.76,-81.36 381.76,-87.36 381.76,-87.36 381.76,-106.72 381.76,-106.72 381.76,-112.72 375.76,-118.72 369.76,-118.72"/>
+<text xml:space="preserve" text-anchor="middle" x="315.88" y="-101.44" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">评审结论</text>
+<text xml:space="preserve" text-anchor="middle" x="315.88" y="-84.84" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_assessment</text>
+</g>
+
+<g id="node11" class="node">
+<title>verify_batch</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M573.76,-118.72C573.76,-118.72 466,-118.72 466,-118.72 460,-118.72 454,-112.72 454,-106.72 454,-106.72 454,-87.36 454,-87.36 454,-81.36 460,-75.36 466,-75.36 466,-75.36 573.76,-75.36 573.76,-75.36 579.76,-75.36 585.76,-81.36 585.76,-87.36 585.76,-87.36 585.76,-106.72 585.76,-106.72 585.76,-112.72 579.76,-118.72 573.76,-118.72"/>
+<text xml:space="preserve" text-anchor="middle" x="519.88" y="-101.44" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">核验批次</text>
+<text xml:space="preserve" text-anchor="middle" x="519.88" y="-84.84" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_verify_batch</text>
+</g>
+
+<g id="node12" class="node">
+<title>verify_fact</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M573.76,-43.36C573.76,-43.36 466,-43.36 466,-43.36 460,-43.36 454,-37.36 454,-31.36 454,-31.36 454,-12 454,-12 454,-6 460,0 466,0 466,0 573.76,0 573.76,0 579.76,0 585.76,-6 585.76,-12 585.76,-12 585.76,-31.36 585.76,-31.36 585.76,-37.36 579.76,-43.36 573.76,-43.36"/>
+<text xml:space="preserve" text-anchor="middle" x="519.88" y="-26.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">逐表字段事实</text>
+<text xml:space="preserve" text-anchor="middle" x="519.88" y="-9.48" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_verify_fact</text>
+</g>
+
+<g id="node13" class="node">
+<title>agent</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M596.76,-420.16C596.76,-420.16 489,-420.16 489,-420.16 483,-420.16 477,-414.16 477,-408.16 477,-408.16 477,-388.8 477,-388.8 477,-382.8 483,-376.8 489,-376.8 489,-376.8 596.76,-376.8 596.76,-376.8 602.76,-376.8 608.76,-382.8 608.76,-388.8 608.76,-388.8 608.76,-408.16 608.76,-408.16 608.76,-414.16 602.76,-420.16 596.76,-420.16"/>
+<text xml:space="preserve" text-anchor="middle" x="542.88" y="-402.88" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#435767">06 / 助手与当前私稿</text>
+<text xml:space="preserve" text-anchor="middle" x="542.88" y="-386.28" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_agent</text>
+</g>
+
+<g id="node14" class="node">
+<title>job_attempt</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M650.76,-269.44C650.76,-269.44 543,-269.44 543,-269.44 537,-269.44 531,-263.44 531,-257.44 531,-257.44 531,-238.08 531,-238.08 531,-232.08 537,-226.08 543,-226.08 543,-226.08 650.76,-226.08 650.76,-226.08 656.76,-226.08 662.76,-232.08 662.76,-238.08 662.76,-238.08 662.76,-257.44 662.76,-257.44 662.76,-263.44 656.76,-269.44 650.76,-269.44"/>
+<text xml:space="preserve" text-anchor="middle" x="596.88" y="-252.16" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#435767">07 / 任务尝试与终局</text>
+<text xml:space="preserve" text-anchor="middle" x="596.88" y="-235.56" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_job_attempt</text>
+</g>
+
+<g id="node15" class="node">
+<title>answer_snapshot</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M319.76,-194.08C319.76,-194.08 212,-194.08 212,-194.08 206,-194.08 200,-188.08 200,-182.08 200,-182.08 200,-162.72 200,-162.72 200,-156.72 206,-150.72 212,-150.72 212,-150.72 319.76,-150.72 319.76,-150.72 325.76,-150.72 331.76,-156.72 331.76,-162.72 331.76,-162.72 331.76,-182.08 331.76,-182.08 331.76,-188.08 325.76,-194.08 319.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="265.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#435767">11 / 正文快照</text>
+<text xml:space="preserve" text-anchor="middle" x="265.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_answer_snapshot</text>
+</g>
+</g>
+</svg>

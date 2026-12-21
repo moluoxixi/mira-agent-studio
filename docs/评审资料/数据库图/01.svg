@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="866pt" height="308pt" viewBox="0.00 0.00 866.00 308.00">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 295.2)">
+<title>01 域实体关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-295.2 852.72,-295.2 852.72,12.96 -12.96,12.96"/>
+
+<g id="edge1" class="edge">
+<title>account-&gt;login_session</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M196.78,-225.6C173.3,-216.24 147.31,-205.88 124.72,-196.86"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="200.13,-223.6 197.84,-229.36 196.68,-228.9 198.98,-223.14 200.13,-223.6"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="199.56,-226.71 196.68,-225.56"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="124.86,-196.92 120.14,-192.03 121.62,-195.63 119.46,-194.77 119.46,-194.77 119.46,-194.77 121.62,-195.63 118.07,-197.22 124.86,-196.92"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>account-&gt;deployment_role</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M248.66,-223.3C244.27,-215.7 239.59,-207.57 235.3,-200.13"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="252.43,-223.63 247.05,-226.72 246.43,-225.65 251.81,-222.55 252.43,-223.63"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="250.05,-225.71 248.5,-223.03"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="235.4,-200.3 234.72,-193.54 233.65,-197.28 232.49,-195.27 232.49,-195.27 232.49,-195.27 233.65,-197.28 229.88,-196.33 235.4,-200.3"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>account-&gt;member</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" stroke-dasharray="5,2" d="M334.98,-225.6C358.46,-216.24 384.45,-205.88 407.04,-196.86"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="333.92,-229.36 331.63,-223.6 332.78,-223.14 335.08,-228.9 333.92,-229.36"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="332.2,-226.71 335.08,-225.56"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="406.9,-196.92 413.69,-197.22 410.14,-195.63 412.3,-194.77 412.3,-194.77 412.3,-194.77 410.14,-195.63 411.62,-192.03 406.9,-196.92"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>account-&gt;tenant_role</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M285.16,-223.25C303.55,-194.73 330.97,-152.19 348.64,-124.78"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="286.47,-226.94 281.26,-223.58 281.93,-222.54 287.14,-225.9 286.47,-226.94"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="283.53,-225.78 285.21,-223.18"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="348.69,-124.71 354.39,-121.01 350.58,-121.78 351.84,-119.82 351.84,-119.82 351.84,-119.82 350.58,-121.78 349.7,-117.98 348.69,-124.71"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>tenant-&gt;member</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M465.88,-222.82C465.88,-215.61 465.88,-207.97 465.88,-200.9"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="468.98,-225.09 462.78,-225.09 462.78,-223.85 468.98,-223.85 468.98,-225.09"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="465.88,-225.71 465.88,-222.61"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="465.88,-201.18 468.67,-194.98 465.88,-197.7 465.88,-195.37 465.88,-195.37 465.88,-195.37 465.88,-197.7 463.09,-194.98 465.88,-201.18"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>tenant-&gt;tenant_role</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M427.73,-223.89C408.36,-209.03 388.88,-194.08 388.88,-194.08 388.88,-194.08 379.16,-153.5 372.36,-125.09"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="431.48,-222.86 427.71,-227.78 426.72,-227.02 430.5,-222.1 431.48,-222.86"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="430.09,-225.7 427.63,-223.81"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="372.4,-125.28 373.67,-118.6 371.59,-121.89 371.05,-119.63 371.05,-119.63 371.05,-119.63 371.59,-121.89 368.25,-119.9 372.4,-125.28"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>tenant-&gt;team</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M521.19,-224.51C538.17,-215.72 556.68,-206.13 573.03,-197.67"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="520.85,-228.18 518,-222.67 519.1,-222.1 521.96,-227.61 520.85,-228.18"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="518.88,-225.71 521.63,-224.29"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="573.1,-197.63 579.89,-197.25 576.2,-196.02 578.27,-194.95 578.27,-194.95 578.27,-194.95 576.2,-196.02 577.32,-192.3 573.1,-197.63"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>member-&gt;tenant_role</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M435.01,-148.75C423.82,-140.54 411.12,-131.23 399.69,-122.84"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="438.56,-147.51 434.89,-152.51 433.89,-151.78 437.56,-146.78 438.56,-147.51"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="437.22,-150.38 434.72,-148.54"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="399.85,-122.96 396.5,-117.04 397.04,-120.9 395.16,-119.52 395.16,-119.52 395.16,-119.52 397.04,-120.9 393.2,-121.54 399.85,-122.96"/>
+</g>
+
+<g id="edge10" class="edge">
+<title>member-&gt;team_member</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M510.48,-148.99C527.42,-140.48 546.79,-130.75 564.03,-122.08"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="509.66,-152.87 506.88,-147.33 507.99,-146.77 510.77,-152.31 509.66,-152.87"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="507.72,-150.38 510.49,-148.99"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="563.9,-122.15 570.69,-121.86 567.01,-120.58 569.1,-119.54 569.1,-119.54 569.1,-119.54 567.01,-120.58 568.19,-116.87 563.9,-122.15"/>
+</g>
+
+<g id="edge15" class="edge">
+<title>member-&gt;invitation</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" stroke-dasharray="5,2" d="M465.88,-147.34C465.88,-120.7 465.88,-77.84 465.88,-49.96"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="468.98,-149.79 462.78,-149.79 462.78,-148.55 468.98,-148.55 468.98,-149.79"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="465.88,-150.41 465.88,-147.31"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="465.88,-50.15 468.67,-43.95 465.88,-46.67 465.88,-44.34 465.88,-44.34 465.88,-44.34 465.88,-46.67 463.09,-43.95 465.88,-50.15"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>team-&gt;team_member</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M617.3,-147.76C616.53,-140.72 615.69,-132.94 614.89,-125.67"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="620.62,-149.62 614.46,-150.29 614.33,-149.06 620.49,-148.39 620.62,-149.62"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="617.61,-150.57 617.27,-147.49"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="614.9,-125.72 617,-119.25 614.52,-122.25 614.27,-119.94 614.27,-119.94 614.27,-119.94 614.52,-122.25 611.45,-119.86 614.9,-125.72"/>
+</g>
+
+<g id="edge11" class="edge">
+<title>team-&gt;membership_grant</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M649.81,-148.55C668.44,-134.33 688.88,-118.72 688.88,-118.72 688.88,-118.72 688.88,-75.36 688.88,-75.36 688.88,-75.36 670.38,-61.24 652.55,-47.62"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="649.92,-152.36 646.16,-147.44 647.14,-146.68 650.91,-151.61 649.92,-152.36"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="647.55,-150.28 650.01,-148.4"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="652.78,-47.8 649.55,-41.82 650.01,-45.68 648.16,-44.27 648.16,-44.27 648.16,-44.27 650.01,-45.68 646.16,-46.25 652.78,-47.8"/>
+</g>
+
+<g id="edge13" class="edge">
+<title>team-&gt;invitation</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M583.29,-148.72C560.27,-134.45 534.88,-118.72 534.88,-118.72 534.88,-118.72 504.98,-77.11 484.55,-48.66"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="586.9,-147.31 583.64,-152.58 582.58,-151.93 585.85,-146.66 586.9,-147.31"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="585.8,-150.28 583.16,-148.64"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="484.69,-48.87 483.34,-42.2 482.66,-46.04 481.3,-44.14 481.3,-44.14 481.3,-44.14 482.66,-46.04 478.81,-45.46 484.69,-48.87"/>
+</g>
+
+<g id="edge16" class="edge">
+<title>team-&gt;principal</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M656.9,-148.72C680.2,-134.45 705.88,-118.72 705.88,-118.72 705.88,-118.72 735.34,-77.11 755.48,-48.66"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="656.51,-152.6 653.27,-147.31 654.33,-146.66 657.57,-151.95 656.51,-152.6"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="654.36,-150.28 657.01,-148.66"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="755.32,-48.89 761.18,-45.45 757.33,-46.05 758.68,-44.15 758.68,-44.15 758.68,-44.15 757.33,-46.05 756.63,-42.22 755.32,-48.89"/>
+</g>
+
+<g id="edge12" class="edge">
+<title>team_member-&gt;membership_grant</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M614.46,-72.4C615.23,-65.36 616.07,-57.58 616.87,-50.31"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="617.3,-74.93 611.14,-74.26 611.27,-73.03 617.43,-73.7 617.3,-74.93"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="614.15,-75.21 614.49,-72.13"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="616.86,-50.36 620.31,-44.5 617.24,-46.89 617.49,-44.58 617.49,-44.58 617.49,-44.58 617.24,-46.89 614.76,-43.89 616.86,-50.36"/>
+</g>
+
+<g id="edge14" class="edge">
+<title>team_member-&gt;invitation</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" d="M567.28,-73.63C550.34,-65.12 530.97,-55.39 513.73,-46.72"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="570.88,-71.97 568.1,-77.51 566.99,-76.95 569.77,-71.41 570.88,-71.97"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="570.04,-75.02 567.27,-73.63"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="513.86,-46.79 509.57,-41.51 510.75,-45.22 508.66,-44.18 508.66,-44.18 508.66,-44.18 510.75,-45.22 507.07,-46.5 513.86,-46.79"/>
+</g>
+
+<g id="edge17" class="edge">
+<title>team_member-&gt;principal</title>
+<path fill="none" stroke="#1c4765" stroke-width="1.15" stroke-dasharray="5,2" d="M661.11,-73.75C680.13,-65.13 701.93,-55.26 721.26,-46.51"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="660.15,-77.59 657.59,-71.94 658.72,-71.43 661.28,-77.07 660.15,-77.59"/>
+<polyline fill="none" stroke="#1c4765" stroke-width="1.15" points="658.3,-75.02 661.13,-73.74"/>
+<polygon fill="#1c4765" stroke="#1c4765" stroke-width="1.15" points="721.17,-46.55 727.97,-46.53 724.35,-45.11 726.47,-44.15 726.47,-44.15 726.47,-44.15 724.35,-45.11 725.67,-41.45 721.17,-46.55"/>
+</g>
+
+<g id="node1" class="node">
+<title>installation</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M165.76,-275.84C165.76,-275.84 58,-275.84 58,-275.84 52,-275.84 46,-269.84 46,-263.84 46,-263.84 46,-244.48 46,-244.48 46,-238.48 52,-232.48 58,-232.48 58,-232.48 165.76,-232.48 165.76,-232.48 171.76,-232.48 177.76,-238.48 177.76,-244.48 177.76,-244.48 177.76,-263.84 177.76,-263.84 177.76,-269.84 171.76,-275.84 165.76,-275.84"/>
+<text xml:space="preserve" text-anchor="middle" x="111.88" y="-258.56" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">安装与写权</text>
+<text xml:space="preserve" text-anchor="middle" x="111.88" y="-241.96" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_installation</text>
+</g>
+
+<g id="node2" class="node">
+<title>account</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M319.76,-282.24C319.76,-282.24 212,-282.24 212,-282.24 206,-282.24 200,-276.24 200,-270.24 200,-270.24 200,-238.08 200,-238.08 200,-232.08 206,-226.08 212,-226.08 212,-226.08 319.76,-226.08 319.76,-226.08 325.76,-226.08 331.76,-232.08 331.76,-238.08 331.76,-238.08 331.76,-270.24 331.76,-270.24 331.76,-276.24 325.76,-282.24 319.76,-282.24"/>
+<text xml:space="preserve" text-anchor="middle" x="265.88" y="-264.96" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">登录账号与联合身份</text>
+<text xml:space="preserve" text-anchor="middle" x="265.88" y="-248.36" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_account</text>
+<text xml:space="preserve" text-anchor="middle" x="265.88" y="-235.36" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="9.00" fill="#1e7168">UK issuer + subject</text>
+</g>
+
+<g id="node3" class="node">
+<title>login_session</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M119.76,-194.08C119.76,-194.08 12,-194.08 12,-194.08 6,-194.08 0,-188.08 0,-182.08 0,-182.08 0,-162.72 0,-162.72 0,-156.72 6,-150.72 12,-150.72 12,-150.72 119.76,-150.72 119.76,-150.72 125.76,-150.72 131.76,-156.72 131.76,-162.72 131.76,-162.72 131.76,-182.08 131.76,-182.08 131.76,-188.08 125.76,-194.08 119.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">登录会话</text>
+<text xml:space="preserve" text-anchor="middle" x="65.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_login_session</text>
+</g>
+
+<g id="node4" class="node">
+<title>deployment_role</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M273.76,-194.08C273.76,-194.08 166,-194.08 166,-194.08 160,-194.08 154,-188.08 154,-182.08 154,-182.08 154,-162.72 154,-162.72 154,-156.72 160,-150.72 166,-150.72 166,-150.72 273.76,-150.72 273.76,-150.72 279.76,-150.72 285.76,-156.72 285.76,-162.72 285.76,-162.72 285.76,-182.08 285.76,-182.08 285.76,-188.08 279.76,-194.08 273.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="219.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">部署职责</text>
+<text xml:space="preserve" text-anchor="middle" x="219.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_deployment_role</text>
+</g>
+
+<g id="node5" class="node">
+<title>tenant</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M519.76,-282.24C519.76,-282.24 412,-282.24 412,-282.24 406,-282.24 400,-276.24 400,-270.24 400,-270.24 400,-238.08 400,-238.08 400,-232.08 406,-226.08 412,-226.08 412,-226.08 519.76,-226.08 519.76,-226.08 525.76,-226.08 531.76,-232.08 531.76,-238.08 531.76,-238.08 531.76,-270.24 531.76,-270.24 531.76,-276.24 525.76,-282.24 519.76,-282.24"/>
+<text xml:space="preserve" text-anchor="middle" x="465.88" y="-264.96" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">租户</text>
+<text xml:space="preserve" text-anchor="middle" x="465.88" y="-248.36" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_tenant</text>
+<text xml:space="preserve" text-anchor="middle" x="465.88" y="-235.36" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="9.00" fill="#1e7168">UK tenant_code</text>
+</g>
+
+<g id="node6" class="node">
+<title>member</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M519.76,-194.08C519.76,-194.08 412,-194.08 412,-194.08 406,-194.08 400,-188.08 400,-182.08 400,-182.08 400,-162.72 400,-162.72 400,-156.72 406,-150.72 412,-150.72 412,-150.72 519.76,-150.72 519.76,-150.72 525.76,-150.72 531.76,-156.72 531.76,-162.72 531.76,-162.72 531.76,-182.08 531.76,-182.08 531.76,-188.08 525.76,-194.08 519.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="465.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">成员</text>
+<text xml:space="preserve" text-anchor="middle" x="465.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_member</text>
+</g>
+
+<g id="node7" class="node">
+<title>tenant_role</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M419.76,-118.72C419.76,-118.72 312,-118.72 312,-118.72 306,-118.72 300,-112.72 300,-106.72 300,-106.72 300,-87.36 300,-87.36 300,-81.36 306,-75.36 312,-75.36 312,-75.36 419.76,-75.36 419.76,-75.36 425.76,-75.36 431.76,-81.36 431.76,-87.36 431.76,-87.36 431.76,-106.72 431.76,-106.72 431.76,-112.72 425.76,-118.72 419.76,-118.72"/>
+<text xml:space="preserve" text-anchor="middle" x="365.88" y="-101.44" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">企业角色</text>
+<text xml:space="preserve" text-anchor="middle" x="365.88" y="-84.84" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_tenant_role</text>
+</g>
+
+<g id="node8" class="node">
+<title>team</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M673.76,-194.08C673.76,-194.08 566,-194.08 566,-194.08 560,-194.08 554,-188.08 554,-182.08 554,-182.08 554,-162.72 554,-162.72 554,-156.72 560,-150.72 566,-150.72 566,-150.72 673.76,-150.72 673.76,-150.72 679.76,-150.72 685.76,-156.72 685.76,-162.72 685.76,-162.72 685.76,-182.08 685.76,-182.08 685.76,-188.08 679.76,-194.08 673.76,-194.08"/>
+<text xml:space="preserve" text-anchor="middle" x="619.88" y="-176.8" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">团队</text>
+<text xml:space="preserve" text-anchor="middle" x="619.88" y="-160.2" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_team</text>
+</g>
+
+<g id="node9" class="node">
+<title>team_member</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M665.76,-118.72C665.76,-118.72 558,-118.72 558,-118.72 552,-118.72 546,-112.72 546,-106.72 546,-106.72 546,-87.36 546,-87.36 546,-81.36 552,-75.36 558,-75.36 558,-75.36 665.76,-75.36 665.76,-75.36 671.76,-75.36 677.76,-81.36 677.76,-87.36 677.76,-87.36 677.76,-106.72 677.76,-106.72 677.76,-112.72 671.76,-118.72 665.76,-118.72"/>
+<text xml:space="preserve" text-anchor="middle" x="611.88" y="-101.44" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">团队资格</text>
+<text xml:space="preserve" text-anchor="middle" x="611.88" y="-84.84" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_team_member</text>
+</g>
+
+<g id="node10" class="node">
+<title>membership_grant</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M674.41,-43.36C674.41,-43.36 565.35,-43.36 565.35,-43.36 559.35,-43.36 553.35,-37.36 553.35,-31.36 553.35,-31.36 553.35,-12 553.35,-12 553.35,-6 559.35,0 565.35,0 565.35,0 674.41,0 674.41,0 680.41,0 686.41,-6 686.41,-12 686.41,-12 686.41,-31.36 686.41,-31.36 686.41,-37.36 680.41,-43.36 674.41,-43.36"/>
+<text xml:space="preserve" text-anchor="middle" x="619.88" y="-26.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">角色来源</text>
+<text xml:space="preserve" text-anchor="middle" x="619.88" y="-9.48" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_membership_grant</text>
+</g>
+
+<g id="node11" class="node">
+<title>invitation</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M519.76,-43.36C519.76,-43.36 412,-43.36 412,-43.36 406,-43.36 400,-37.36 400,-31.36 400,-31.36 400,-12 400,-12 400,-6 406,0 412,0 412,0 519.76,0 519.76,0 525.76,0 531.76,-6 531.76,-12 531.76,-12 531.76,-31.36 531.76,-31.36 531.76,-37.36 525.76,-43.36 519.76,-43.36"/>
+<text xml:space="preserve" text-anchor="middle" x="465.88" y="-26.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">邀请</text>
+<text xml:space="preserve" text-anchor="middle" x="465.88" y="-9.48" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_invitation</text>
+</g>
+
+<g id="node12" class="node">
+<title>principal</title>
+<path fill="#ffffff" stroke="#1c4765" stroke-width="1.05" d="M827.76,-43.36C827.76,-43.36 720,-43.36 720,-43.36 714,-43.36 708,-37.36 708,-31.36 708,-31.36 708,-12 708,-12 708,-6 714,0 720,0 720,0 827.76,0 827.76,0 833.76,0 839.76,-6 839.76,-12 839.76,-12 839.76,-31.36 839.76,-31.36 839.76,-37.36 833.76,-43.36 827.76,-43.36"/>
+<text xml:space="preserve" text-anchor="middle" x="773.88" y="-26.08" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="bold" font-size="12.00" fill="#2e586e">执行主体</text>
+<text xml:space="preserve" text-anchor="middle" x="773.88" y="-9.48" font-family="Menlo, Consolas, monospace" font-size="10.00" fill="#334a60">m_principal</text>
+</g>
+</g>
+</svg>

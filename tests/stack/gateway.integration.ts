@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { Lab } from './engine.ts'
 import { inference } from './inference.ts'
 import { launch } from './web.ts'
-import { emptyConfig } from '../../shared/types.ts'
+import { emptyConfig } from '@mira/domain/types'
 
 test(
   '真实 Web → 独立 DSH → LiteLLM 的 Responses 和 Chat 两条链路 → 本机 Qwen 流式生成',

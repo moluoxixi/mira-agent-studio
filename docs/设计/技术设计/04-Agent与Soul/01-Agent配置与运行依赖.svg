@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">Agent配置与运行依赖</title><desc id="desc">角色、文件包和工具各自维护，发布时组合，运行时校验。Agent 发布版本 / 由团队内的草稿产生，发布范围与版本号共同决定谁在使用。身份与表达 → 名称、头像、简介和开场白 → Soul 正文与可选来源版本 → 模型和回复方式。可读材料 → Skill ID 和指定版本 → 当前部署的单源检索能力 → 本轮附件与授权引用。可执行能力 → 勾选 MCP 中的具体工具 → 记录所属服务与底层来源 → 指定协作者与分工。执行与交付 → 沙箱、Harness 及执行规则 → 查询要求、审批与复核 → 结果、证据与反馈。角色正文会影响模型行为，但决定业务访问范围的是服务端的成员关系、授权、环境和审批。</desc>
+<rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Agent与Soul</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    04.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">Agent配置与运行依赖</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">角色、文件包和工具各自维护，发布时组合，运行时校验。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">角色正文会影响模型行为，但决定业务访问范围的是服务端的成员关系、授权、环境和审批。</text>
+<rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">Agent 发布版本</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">由团队内的草稿产生，发布范围与版本号共同决定谁在使用</text>
+<line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="210.0" y1="330" x2="1230.0" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="210.0" y1="330" x2="210.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="210.0,363 216.0,350.0 204.0,350.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="60.0" y="380" width="300.0" height="60" rx="10" fill="#eeedff"></rect>
+<text x="210.0" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">身份与表达</text>
+<circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">名称、头像、简介和开场白</text>
+<line x1="71.0" y1="538" x2="349.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">Soul 正文与可选来源版本</text>
+<line x1="71.0" y1="624" x2="349.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型和回复方式</text>
+<line x1="550.0" y1="330" x2="550.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="550.0,363 556.0,350.0 544.0,350.0" fill="#4f6581"></polygon>
+<rect x="390.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="400.0" y="380" width="300.0" height="60" rx="10" fill="#e7f3fa"></rect>
+<text x="550.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">可读材料</text>
+<circle cx="418.0" cy="480" r="4" fill="#15627c"></circle>
+<text x="433.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">Skill ID 和指定版本</text>
+<line x1="411.0" y1="538" x2="689.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="418.0" cy="566" r="4" fill="#15627c"></circle>
+<text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前部署的单源检索能力</text>
+<line x1="411.0" y1="624" x2="689.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="418.0" cy="652" r="4" fill="#15627c"></circle>
+<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">本轮附件与授权引用</text>
+<line x1="890.0" y1="330" x2="890.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="890.0,363 896.0,350.0 884.0,350.0" fill="#4f6581"></polygon>
+<rect x="730.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="740.0" y="380" width="300.0" height="60" rx="10" fill="#e0f5ee"></rect>
+<text x="890.0" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">可执行能力</text>
+<circle cx="758.0" cy="480" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">勾选 MCP 中的具体工具</text>
+<line x1="751.0" y1="538" x2="1029.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="758.0" cy="566" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">记录所属服务与底层来源</text>
+<line x1="751.0" y1="624" x2="1029.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="758.0" cy="652" r="4" fill="#0a715c"></circle>
+<text x="773.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">指定协作者与分工</text>
+<line x1="1230.0" y1="330" x2="1230.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1230.0,363 1236.0,350.0 1224.0,350.0" fill="#4f6581"></polygon>
+<rect x="1070.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1080.0" y="380" width="300.0" height="60" rx="10" fill="#fff2da"></rect>
+<text x="1230.0" y="419" fill="#94540d" font-size="23" font-weight="bold" text-anchor="middle">执行与交付</text>
+<circle cx="1098.0" cy="480" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">沙箱、Harness 及执行规</text>
+<text x="1113.0" y="518" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">则</text>
+<line x1="1091.0" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="1098.0" cy="566" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查询要求、审批与复核</text>
+<line x1="1091.0" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="1098.0" cy="652" r="4" fill="#94540d"></circle>
+<text x="1113.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">结果、证据与反馈</text>
+</svg>

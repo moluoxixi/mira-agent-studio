@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">企业目录同步</title><desc id="desc">待实现。先核准范围和入队规则，再按计划同步，异常时按原批次处理。企业设置 · 组织与人员 / 预览变化 / 目录连接　·　组织树　·　人员　·　映射规则　·　同步记录 / 首次预览不改变权限。缺页或空目录不批量移除成员。可信的个人停用立即处理。。组织与人员 → 企业与目录连接 → 同步计划 → 组织映射与成员资格 → 批次与待处理事项。需要核对的内容 → 上游企业、只读凭据状态、部门和门店范围 → 时区、周期、全量核对、最长延迟和下次执行时间 → 确认待关联人员、映射、首次登录和冲突处理 → 查看失败原因、停用影响和交接进度，修复后重试。迟到的批次不恢复旧资格。目录过期时暂停依赖该资格的办理，完成全量核对后再计算权限。</desc>
+<rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    团队与平台设置</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    11.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">企业目录同步</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">待实现。先核准范围和入队规则，再按计划同步，异常时按原批次处理。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">迟到的批次不恢复旧资格。目录过期时暂停依赖该资格的办理，完成全量核对后再计算权限。</text>
+<rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
+<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">企业设置 · 组织与人员</text>
+<rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
+<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">预览变化</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">目录连接　·　组织树　·　人员　·　映射规则　·　同步记录</text>
+<line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
+<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">组织与人员</text>
+<rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
+<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">企业与目录连接</text>
+<rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">同步计划</text>
+<rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">组织映射与成员资格</text>
+<rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">批次与待处理事项</text>
+<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">需要核对的内容</text>
+<rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">上游企业、只读凭据状态、部门和门店范围</text>
+<rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">时区、周期、全量核对、最长延迟和下次执行时间</text>
+<rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">确认待关联人员、映射、首次登录和冲突处理</text>
+<rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查看失败原因、停用影响和交接进度，修复后重试</text>
+<rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">首次预览不改变权限。缺页或空目录不批量移除成员。可信的个人停用立即处理。</text>
+</svg>

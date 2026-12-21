@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">从问题定位实现</title><desc id="desc">沿页面、请求、记录三条线找到同一对象，核对团队和版本是否相同。定位对象 / 团队 · 用户或岗位 · 资源版本 · 任务或操作编号。交互与显示 → 页面路由与组件 → 表单选择和失效反馈 → 前端请求与进度订阅。业务与授权 → 接口控制器与操作名 → 当前身份和资源范围 → 状态机与执行条件。持久记录 → 团队配置与版本 → 任务、运行与事件 → 业务回执和用量。同一名称可能对应不同版本。核对时使用对象编号和当次生效的版本。</desc>
+<rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工程索引</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    22.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从问题定位实现</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">沿页面、请求、记录三条线找到同一对象，核对团队和版本是否相同。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">同一名称可能对应不同版本。核对时使用对象编号和当次生效的版本。</text>
+<rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">定位对象</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">团队 · 用户或岗位 · 资源版本 · 任务或操作编号</text>
+<line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="266.66666666666663" y1="330" x2="1173.3333333333333" y2="330" stroke="#4f6581" stroke-width="2"></line>
+<line x1="266.66666666666663" y1="330" x2="266.66666666666663" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="266.7,363 272.7,350.0 260.7,350.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
+<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">交互与显示</text>
+<circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">页面路由与组件</text>
+<line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">表单选择和失效反馈</text>
+<line x1="71.0" y1="624" x2="462.3333333333333" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">前端请求与进度订阅</text>
+<line x1="720.0" y1="330" x2="720.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="720.0,363 726.0,350.0 714.0,350.0" fill="#4f6581"></polygon>
+<rect x="503.3333333333333" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="513.3333333333333" y="380" width="413.3333333333333" height="60" rx="10" fill="#e7f3fa"></rect>
+<text x="720.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">业务与授权</text>
+<circle cx="531.3333333333333" cy="480" r="4" fill="#15627c"></circle>
+<text x="546.3" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">接口控制器与操作名</text>
+<line x1="524.3333333333333" y1="538" x2="915.6666666666666" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="531.3333333333333" cy="566" r="4" fill="#15627c"></circle>
+<text x="546.3" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前身份和资源范围</text>
+<line x1="524.3333333333333" y1="624" x2="915.6666666666666" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="531.3333333333333" cy="652" r="4" fill="#15627c"></circle>
+<text x="546.3" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">状态机与执行条件</text>
+<line x1="1173.3333333333333" y1="330" x2="1173.3333333333333" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1173.3,363 1179.3,350.0 1167.3,350.0" fill="#4f6581"></polygon>
+<rect x="956.6666666666666" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="966.6666666666666" y="380" width="413.3333333333333" height="60" rx="10" fill="#e0f5ee"></rect>
+<text x="1173.3" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">持久记录</text>
+<circle cx="984.6666666666666" cy="480" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">团队配置与版本</text>
+<line x1="977.6666666666666" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="984.6666666666666" cy="566" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">任务、运行与事件</text>
+<line x1="977.6666666666666" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
+<circle cx="984.6666666666666" cy="652" r="4" fill="#0a715c"></circle>
+<text x="999.7" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">业务回执和用量</text>
+</svg>

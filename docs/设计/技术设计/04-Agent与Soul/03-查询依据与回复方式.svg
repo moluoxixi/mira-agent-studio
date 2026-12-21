@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="981" viewBox="0 0 1440 981" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">查询依据与回复方式</title><desc id="desc">是否允许回答取决于本轮真实资料，用户何时看到内容由交付配置决定。使用者 / 运行服务 / 资料与工具 / 模型与核验。0 → 1 → 本轮问题或确认的参数。1 → 2 → 按身份请求查询。2 → 1 → 返回已获准内容。1 → 1 → 开启强制查询时，检查当前执行的查询步骤。缺少有效结果就停止交付。1 → 3 → 提交本轮可用的资料与指令。3 → 1 → 返回允许交付的内容和状态。1 → 0 → 两种方式都可显示进度。1 → 1 → 流式可见正文片段。整段暂存正文和依据，等待完成。1 → 0 → 返回最终正文或具体原因。分步选择能力时可以先规划再查询。协作者必须独立满足自身查询要求。</desc>
+<rect x="0" y="0" width="1440" height="981" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Agent与Soul</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    04.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">查询依据与回复方式</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">是否允许回答取决于本轮真实资料，用户何时看到内容由交付配置决定。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="898" x2="1390" y2="898" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="926" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="945" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">分步选择能力时可以先规划再查询。协作者必须独立满足自身查询要求。</text>
+<rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
+<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">使用者</text>
+<line x1="220.0" y1="260" x2="220.0" y2="875" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="451.33333333333326" y="201" width="224" height="58" rx="11" fill="#e7f3fa"></rect>
+<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">运行服务</text>
+<line x1="563.3333333333333" y1="260" x2="563.3333333333333" y2="875" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="794.6666666666666" y="201" width="224" height="58" rx="11" fill="#e0f5ee"></rect>
+<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">资料与工具</text>
+<line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="875" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<rect x="1138.0" y="201" width="224" height="58" rx="11" fill="#fff2da"></rect>
+<text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">模型与核验</text>
+<line x1="1250.0" y1="260" x2="1250.0" y2="875" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<circle cx="220.0" cy="321" r="5" fill="#5142bd"></circle>
+<line x1="225.0" y1="321" x2="559.3333333333333" y2="321" stroke="#5142bd" stroke-width="2.3"></line>
+<polygon points="559.3,321 546.3,315.0 546.3,327.0" fill="#5142bd"></polygon>
+<rect x="269.66666666666663" y="284" width="244" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">本轮问题或确认的参数</text>
+<text x="65" y="314" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">01</text>
+<circle cx="563.3333333333333" cy="390" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="390" x2="902.6666666666666" y2="390" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,390 889.7,384.0 889.7,396.0" fill="#15627c"></polygon>
+<rect x="646.0" y="353" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="377" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">按身份请求查询</text>
+<text x="65" y="383" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">02</text>
+<circle cx="906.6666666666666" cy="459" r="5" fill="#0a715c"></circle>
+<line x1="901.6666666666666" y1="459" x2="567.3333333333333" y2="459" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,459 580.3,465.0 580.3,453.0" fill="#0a715c"></polygon>
+<rect x="646.0" y="422" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="446" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回已获准内容</text>
+<text x="65" y="452" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">03</text>
+<rect x="132" y="486" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
+<text x="735" y="521" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">开启强制查询时，检查当前执行的查询步骤。缺少有效结果就停止交付</text>
+<text x="65" y="521" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">04</text>
+<circle cx="563.3333333333333" cy="597" r="5" fill="#15627c"></circle>
+<line x1="568.3333333333333" y1="597" x2="1246.0" y2="597" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="1246.0,597 1233.0,591.0 1233.0,603.0" fill="#15627c"></polygon>
+<rect x="762.6666666666666" y="560" width="288" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="906.7" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">提交本轮可用的资料与指令</text>
+<text x="65" y="590" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">05</text>
+<circle cx="1250.0" cy="666" r="5" fill="#94540d"></circle>
+<line x1="1245.0" y1="666" x2="567.3333333333333" y2="666" stroke="#94540d" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,666 580.3,672.0 580.3,660.0" fill="#94540d"></polygon>
+<rect x="762.6666666666666" y="629" width="288" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="906.7" y="653" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回允许交付的内容和状态</text>
+<text x="65" y="659" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">06</text>
+<circle cx="563.3333333333333" cy="735" r="5" fill="#15627c"></circle>
+<line x1="558.3333333333333" y1="735" x2="224.0" y2="735" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="224.0,735 237.0,741.0 237.0,729.0" fill="#15627c"></polygon>
+<rect x="269.66666666666663" y="698" width="244" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">两种方式都可显示进度</text>
+<text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
+<rect x="132" y="762" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
+<text x="735" y="797" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">流式可见正文片段。整段暂存正文和依据，等待完成</text>
+<text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
+<circle cx="563.3333333333333" cy="873" r="5" fill="#15627c"></circle>
+<line x1="558.3333333333333" y1="873" x2="224.0" y2="873" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="224.0,873 237.0,879.0 237.0,867.0" fill="#15627c"></polygon>
+<rect x="258.66666666666663" y="836" width="266" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="860" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回最终正文或具体原因</text>
+<text x="65" y="866" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">09</text>
+</svg>

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { type Lab, secret, until } from './engine.ts'
 import { central } from './storage.ts'
-import { openStorage, closeStorage } from '../../server/storage.ts'
+import { openStorage, closeStorage } from '../../apps/api/src/infrastructure/storage/storage.ts'
 import { vault } from './bao.ts'
 import { edge, reserve } from './edge.ts'
 import { prepareSSO } from './sso.ts'
@@ -59,7 +59,10 @@ export async function deployed(lab: Lab, collector: string, stock: string) {
       ...config,
       ...source,
     }
-    const proc = spawn(process.execPath, ['server/main.ts'], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const proc = spawn(process.execPath, ['apps/api/src/bootstrap/main.ts'], {
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
     let stderr = '',
       stdout = ''
     proc.stdout.on('data', (v) => {

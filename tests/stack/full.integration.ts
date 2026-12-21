@@ -8,9 +8,9 @@ import { deployed } from './deployed.ts'
 import { knowledge } from './ragflow.ts'
 import { observability } from './observation.ts'
 import { inference } from './inference.ts'
-import { emptyConfig } from '../../shared/types.ts'
-import { traceKey } from '../../server/telemetry.ts'
-import type { PlatformInfo } from '../../shared/web.ts'
+import { emptyConfig } from '@mira/domain/types'
+import { traceKey } from '../../apps/api/src/infrastructure/telemetry/telemetry.ts'
+import type { PlatformInfo } from '@mira/domain/web'
 
 // Three temporary networks keep application, RAG and trace databases independent.
 test(
@@ -94,6 +94,18 @@ test(
     const { api: author, actor: editor } = await web.user('manager', 'editor')
     const { api: member, actor: clerk } = await web.user('clerk', 'member')
     const { api: admin, actor: lead } = await web.user('lead', 'publisher')
+    const libraryId = await operator.act({ op: 'kb.attach', source: handbook, confirmed: true })
+    const library = (await operator.state()).team.services.find((s) => s.id === libraryId)!
+    const source = { id: library.id, caps: library.allowed }
+    await operator.act({
+      op: 'kb.policy',
+      id: library.id,
+      at: library.at,
+      scope: 'selected',
+      revision: 0,
+      wholeConfirmed: true,
+      grants: [lead, editor, clerk].map((m) => ({ id: m.user, level: 'search' })),
+    })
     await operator.act({ op: 'team.transfer', id: lead.user })
     assert.equal((await admin.state()).role, 'owner')
     await admin.call('platform', { op: 'list' }, 403)
@@ -101,20 +113,7 @@ test(
     await allowDestination((x) => admin.call('egress', x), provider, 'model')
     await allowDestination((x) => admin.call('egress', x), handbook, 'search')
     const service = await admin.grant(stock, true)
-    const source = await admin.grant(handbook)
-    const library = (await admin.state()).team.services.find((s) => s.id === source.id)!
-    await admin.act({
-      op: 'kb.policy',
-      id: library.id,
-      at: library.at,
-      scope: 'selected',
-      revision: 0,
-      grants: [
-        { id: lead.user, level: 'read' },
-        { id: editor.user, level: 'search' },
-        { id: clerk.user, level: 'search' },
-      ],
-    })
+    await admin.call('action', { op: 'kb.attach', source: handbook, confirmed: true }, 403)
     const question = '门店牛奶库存低于多少瓶时需要补货？'
     await until(
       '可用的门店制度',
@@ -195,8 +194,8 @@ test(
       nonce: secret(),
       files: [{ name: '门店.txt', text: '门店牛奶的商品编码是 C58。' }],
     }
-    await member.call('jobs', input, 400)
-    const job = await member.call('jobs', { ...input, confirmed: true })
+    await member.call('jobs', input, 400, 'retry-admission')
+    const job = await member.call('jobs', { ...input, confirmed: true }, 200, 'retry-admission')
     assert.equal(forge.upstream.calls.length, 0)
     assert.equal((await admin.state()).badge?.tasks, 1)
     assert.equal((await admin.call('jobs', { op: 'list', session: job.session })).items.length, 0)
@@ -274,7 +273,9 @@ test(
       rev: (await admin.state()).team.agents.find((a) => a.id === id)!.rev,
     })
     assert.equal((await member.call('jobs', { op: 'list', session: job.session })).items.length, 0)
-    await member.call('jobs', { ...input, nonce: secret(), confirmed: true }, 403)
+    await member.call('jobs', { ...input, nonce: secret(), confirmed: true }, 403, 'retry-admission')
+    assert.equal((await member.call('jobs', { op: 'list', session: job.session })).items.length, 0)
+    assert.equal((await view()).queue?.delivered, 0)
     assert.equal(forge.upstream.calls.length, 1)
     t.diagnostic(
       'MIRA-EVIDENCE ' +

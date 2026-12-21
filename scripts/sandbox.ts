@@ -1,12 +1,13 @@
-import { runtimeVersion } from '../shared/execution.ts'
+import { runtimeVersion } from '@mira/domain/execution'
+import { publishWorker } from './worker-pins.ts'
 import { buildWorker } from './worker-image.ts'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync, readFileSync, renameSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { controllerBin, localDocker, makeRunner, runnerReceipt, sandboxFolder } from '../server/controller.ts'
-import { dockerEnv } from '../server/sandbox.ts'
-import { digest } from '../server/core.ts'
+import { controllerBin, localDocker, makeRunner, runnerReceipt, sandboxFolder } from '@mira/runner/controller'
+import { dockerEnv } from '@mira/runner/sandbox'
+import { digest, uid } from '@mira/runner/guards'
 
 process.umask(0o077)
 const source = resolve('deploy/sandbox')
@@ -16,6 +17,7 @@ const inputs = [
   'cordis.patch.yml',
   'worker.py',
   'engines.py',
+  'example_engine.py',
   'controller.py',
   'controller.toml',
   'controller-lock.txt',
@@ -86,25 +88,36 @@ if (mode === 'opensandbox') {
     { stdio: 'inherit' },
   )
 }
-const tag = 'mira/agent-web:0.4.0'
-console.log('构建只读 DSH 与 Codex 工作镜像…')
-await buildWorker(
-  source,
-  ['requirements.txt', 'Dockerfile', 'cordis.patch.yml', 'worker.py', 'engines.py'],
-  tag,
-  env,
-)
-const image = docker(['image', 'inspect', tag, '--format', '{{.Id}}'])
+// Test a unique candidate. A failed probe must not replace the installed version.
+const candidate = 'mira/agent-web:candidate-' + uid()
 const temp = mkdtempSync(resolve(tmpdir(), 'mira-verify-'))
-const sandbox = makeRunner(temp, mode, image)!
+let image = ''
 try {
-  await sandbox.probe()
-  await sandbox.probe('codex')
-  mkdirSync(sandboxFolder, { recursive: true })
-  writeFileSync(runnerReceipt + '.next', JSON.stringify({ image, revision }) + '\n', { mode: 0o600 })
-  renameSync(runnerReceipt + '.next', runnerReceipt)
+  console.log('构建只读 DSH 与 Codex 工作镜像…')
+  await buildWorker(
+    source,
+    ['requirements.txt', 'Dockerfile', 'cordis.patch.yml', 'worker.py', 'engines.py', 'example_engine.py'],
+    candidate,
+    env,
+  )
+  image = docker(['image', 'inspect', candidate, '--format', '{{.Id}}'])
+  const sandbox = makeRunner(temp, mode, image)!
+  try {
+    await sandbox.probe()
+    await sandbox.probe('codex')
+  } finally {
+    await sandbox.shutdown()
+  }
+  publishWorker(runnerReceipt, { image, revision }, docker)
   console.log('隔离环境自检通过，已固定工作镜像 ' + image.slice(0, 19) + '。')
 } finally {
-  await sandbox.shutdown()
   rmSync(temp, { recursive: true, force: true })
+  if (image) {
+    try {
+      if (docker(['image', 'inspect', candidate, '--format', '{{.Id}}']) === image)
+        docker(['image', 'rm', candidate])
+    } catch {
+      console.warn('请在核对使用情况后清理候选镜像标签 ' + candidate)
+    }
+  }
 }

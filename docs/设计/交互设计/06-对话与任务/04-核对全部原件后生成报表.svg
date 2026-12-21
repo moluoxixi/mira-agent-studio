@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">核对全部原件后生成报表</title><desc id="desc">已补齐 07 南站店的摘要。两批原件和本轮使用的依据逐份对应，小周已点「确认全部 13 份」。13 家门店周销售报表 / 生成报表 / 门店运营 · 任务详情 / 参考文件　　已确认全部 13 份，等待生成 / 点击后再次核对。文件、版本、权限或本轮依据有变时暂停，定位到变化行并重新确认。。两批原件 · 已保存 13/13 → 第 1 批　01 至 12 · 已保存 12 份 → 第 2 批　13 · 已保存 1 份 → 来源、版本和使用权限均有效 → 查看全部 13 份原件。本轮报表 · 将纳入 13/13 → 两批摘要合并后，13 份原件均可逐份追溯 → 查看依据　07 南站店 · 周销.csv · v2 → 摘要 A07 → 查看依据　13 虹桥店 · 周销.csv · v2 → 摘要 B01 → 范围已确认 · 返回清单可重新核对。生成后从「查看来源」核对实际纳入的原件。结果不明时先查原任务，不重复生成。</desc>
+<rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    对话与任务</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    06.04</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">核对全部原件后生成报表</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">已补齐 07 南站店的摘要。两批原件和本轮使用的依据逐份对应，小周已点「确认全部 13 份」。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">生成后从「查看来源」核对实际纳入的原件。结果不明时先查原任务，不重复生成。</text>
+<rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
+<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">13 家门店周销售报表</text>
+<rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
+<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">生成报表</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">门店运营 · 任务详情 / 参考文件　　已确认全部 13 份，等待生成</text>
+<line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
+<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">两批原件 · 已保存 13/13</text>
+<rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
+<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">第 1 批　01 至 12 · 已保存 12 份</text>
+<rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">第 2 批　13 · 已保存 1 份</text>
+<rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">来源、版本和使用权限均有效</text>
+<rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查看全部 13 份原件</text>
+<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">本轮报表 · 将纳入 13/13</text>
+<rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">两批摘要合并后，13 份原件均可逐份追溯</text>
+<rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查看依据　07 南站店 · 周销.csv · v2 → 摘要 A07</text>
+<rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查看依据　13 虹桥店 · 周销.csv · v2 → 摘要 B01</text>
+<rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">范围已确认 · 返回清单可重新核对</text>
+<rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">点击后再次核对。文件、版本、权限或本轮依据有变时暂停，定位到变化行并重新确认。</text>
+</svg>

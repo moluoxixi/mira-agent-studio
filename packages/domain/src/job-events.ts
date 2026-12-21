@@ -1,0 +1,56 @@
+export type {
+  JobEventKind,
+  JobEvent,
+  EventPage,
+  AnswerFrame,
+  DeliveryState,
+  Delivery,
+} from '@mira/contracts/jobs/events'
+import type { TurnStatus } from '@mira/contracts/jobs'
+
+export const eventLabels = {
+  created: '已创建任务',
+  scheduled: '已安排执行时间',
+  queued: '已进入队列',
+  started: '开始办理',
+  run: '启动执行程序',
+  child: '启动协作助手',
+  model: '请求模型',
+  modelResult: '模型返回',
+  tool: '办理工具操作',
+  delegation: '交办协作任务',
+  context: '已载入资料',
+  text: '更新回答',
+  approval: '等待审批',
+  approved: '已通过审批',
+  reassigned: '已重新分配审批人',
+  interrupted: '调用中断，用量待核对',
+  rejected: '已驳回',
+  paused: '已暂停',
+  input: '等待补充信息',
+  feedback: '已补充信息',
+  resumed: '继续办理',
+  retried: '重新提交',
+  file: '已生成文件',
+  receipt: '业务回执',
+  reconciled: '已核对业务回执',
+  workspace: '申请独立工作区',
+  workspaceFailed: '工作区未能启动',
+  released: '已回收工作区',
+  cleanup: '工作区回收待确认',
+  cancelled: '已取消',
+  done: '任务完成',
+  error: '任务未完成',
+  progress: '进度已更新',
+  takeover: '执行服务接管',
+} as const
+export const terminalJob = (status: TurnStatus) => ['done', 'cancelled', 'error', 'rejected'].includes(status)
+
+export const deliveryLabels = {
+  waiting: '等待发送',
+  sending: '正在确认',
+  query: '正在核对回执',
+  done: '渠道已接收',
+  blocked: '授权已变化，已停止',
+  manual: '需要核对',
+}

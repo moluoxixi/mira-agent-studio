@@ -1,0 +1,171 @@
+<svg width="692pt" height="425pt"
+ viewBox="0.00 0.00 692.00 425.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 411.96)">
+<title>18 迁移、独立恢复与节点本地存储 · 数据关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-411.96 679.4,-411.96 679.4,12.96 -12.96,12.96"/>
+<g id="clust1" class="cluster">
+<title>cluster_C</title>
+<path fill="#fafcfd" stroke="#cad6dd" d="M20,-8C20,-8 646.44,-8 646.44,-8 652.44,-8 658.44,-14 658.44,-20 658.44,-20 658.44,-197 658.44,-197 658.44,-203 652.44,-209 646.44,-209 646.44,-209 20,-209 20,-209 14,-209 8,-203 8,-197 8,-197 8,-20 8,-20 8,-14 14,-8 20,-8"/>
+<text xml:space="preserve" text-anchor="middle" x="333.22" y="-195.1" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="11.00" fill="#405668">控制库</text>
+</g>
+<g id="clust2" class="cluster">
+<title>cluster_X</title>
+<path fill="#fafcfd" stroke="#cad6dd" d="M20,-217C20,-217 313.72,-217 313.72,-217 319.72,-217 325.72,-223 325.72,-229 325.72,-229 325.72,-288 325.72,-288 325.72,-294 319.72,-300 313.72,-300 313.72,-300 20,-300 20,-300 14,-300 8,-294 8,-288 8,-288 8,-229 8,-229 8,-223 14,-217 20,-217"/>
+<text xml:space="preserve" text-anchor="middle" x="166.86" y="-286.1" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="11.00" fill="#405668">独立见证库</text>
+</g>
+<g id="clust3" class="cluster">
+<title>cluster_N</title>
+<path fill="#fafcfd" stroke="#cad6dd" d="M20,-308C20,-308 313.72,-308 313.72,-308 319.72,-308 325.72,-314 325.72,-320 325.72,-320 325.72,-379 325.72,-379 325.72,-385 319.72,-391 313.72,-391 313.72,-391 20,-391 20,-391 14,-391 8,-385 8,-379 8,-379 8,-320 8,-320 8,-314 14,-308 20,-308"/>
+<text xml:space="preserve" text-anchor="middle" x="166.86" y="-377.1" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-size="11.00" fill="#405668">执行节点日志库</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>migration_batch&#45;&gt;migration_map</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M320.72,-39C327.59,-39 334.57,-39 341.47,-39"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="318.54,-42.25 318.54,-35.75 319.84,-35.75 319.84,-42.25 318.54,-42.25"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="317.89,-39 321.14,-39"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="341.46,-39 347.96,-41.93 345.09,-39 347.57,-39 347.57,-39 347.57,-39 345.09,-39 347.96,-36.08 341.46,-39"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>backup_policy&#45;&gt;backup_copy</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M320.72,-98C327.59,-98 334.57,-98 341.47,-98"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="318.54,-101.25 318.54,-94.75 319.84,-94.75 319.84,-101.25 318.54,-101.25"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="317.89,-98 321.14,-98"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="341.46,-98 347.96,-100.93 345.09,-98 347.57,-98 347.57,-98 347.57,-98 345.09,-98 347.96,-95.08 341.46,-98"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>backup_copy&#45;&gt;recovery_run</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M487.08,-98C493.95,-98 500.93,-98 507.83,-98"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="484.9,-101.25 484.9,-94.75 486.2,-94.75 486.2,-101.25 484.9,-101.25"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="484.25,-98 487.5,-98"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="507.82,-98 514.32,-100.93 511.45,-98 513.93,-98 513.93,-98 513.93,-98 511.45,-98 514.32,-95.08 507.82,-98"/>
+</g>
+
+<g id="edge1" class="edge">
+<title>installation&#45;&gt;migration_batch</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M151.49,-74.02C160.38,-70.83 169.51,-67.55 178.45,-64.34"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="150.41,-77.86 148.21,-71.74 149.43,-71.3 151.63,-77.42 150.41,-77.86"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="148.7,-75.02 151.76,-73.92"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="178.45,-64.34 185.55,-64.9 181.87,-63.11 184.2,-62.27 184.2,-62.27 184.2,-62.27 181.87,-63.11 183.58,-59.39 178.45,-64.34"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>installation&#45;&gt;backup_policy</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M154.36,-98C162.51,-98 170.83,-98 178.98,-98"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="152.18,-101.25 152.18,-94.75 153.48,-94.75 153.48,-101.25 152.18,-101.25"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="151.53,-98 154.78,-98"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="181.33,-94.75 181.33,-101.25 180.03,-101.25 180.03,-94.75 181.33,-94.75"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="181.98,-98 178.73,-98"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>installation&#45;&gt;recovery_action</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" d="M151.49,-121.98C160.38,-125.17 169.51,-128.45 178.45,-131.66"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="148.21,-124.26 150.41,-118.14 151.63,-118.58 149.43,-124.7 148.21,-124.26"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="148.7,-120.98 151.76,-122.08"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="178.45,-131.66 183.58,-136.61 181.87,-132.89 184.2,-133.73 184.2,-133.73 184.2,-133.73 181.87,-132.89 185.55,-131.1 178.45,-131.66"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>witness_entry&#45;&gt;witness_cut</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M154.36,-248C161.23,-248 168.21,-248 175.11,-248"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="152.18,-251.25 152.18,-244.75 153.48,-244.75 153.48,-251.25 152.18,-251.25"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="151.53,-248 154.78,-248"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="175.1,-248 181.6,-250.93 178.73,-248 181.21,-248 181.21,-248 181.21,-248 178.73,-248 181.6,-245.08 175.1,-248"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>worker_journal&#45;&gt;worker_reply</title>
+<path fill="none" stroke="#275076" stroke-width="1.15" d="M154.36,-339C161.23,-339 168.21,-339 175.11,-339"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="152.18,-342.25 152.18,-335.75 153.48,-335.75 153.48,-342.25 152.18,-342.25"/>
+<polyline fill="none" stroke="#275076" stroke-width="1.15" points="151.53,-339 154.78,-339"/>
+<polygon fill="#275076" stroke="#275076" stroke-width="1.15" points="175.1,-339 181.6,-341.93 178.73,-339 181.21,-339 181.21,-339 181.21,-339 178.73,-339 181.6,-336.08 175.1,-339"/>
+</g>
+
+<g id="node1" class="node">
+<title>migration_batch</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M305.72,-61.52C305.72,-61.52 194.36,-61.52 194.36,-61.52 188.36,-61.52 182.36,-55.52 182.36,-49.52 182.36,-49.52 182.36,-28.48 182.36,-28.48 182.36,-22.48 188.36,-16.48 194.36,-16.48 194.36,-16.48 305.72,-16.48 305.72,-16.48 311.72,-16.48 317.72,-22.48 317.72,-28.48 317.72,-28.48 317.72,-49.52 317.72,-49.52 317.72,-55.52 311.72,-61.52 305.72,-61.52"/>
+<text xml:space="preserve" text-anchor="start" x="230.04" y="-44.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">迁移批次</text>
+<text xml:space="preserve" text-anchor="start" x="199.03" y="-25.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_migration_batch</text>
+</g>
+
+<g id="node2" class="node">
+<title>migration_map</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M472.08,-61.52C472.08,-61.52 360.72,-61.52 360.72,-61.52 354.72,-61.52 348.72,-55.52 348.72,-49.52 348.72,-49.52 348.72,-28.48 348.72,-28.48 348.72,-22.48 354.72,-16.48 360.72,-16.48 360.72,-16.48 472.08,-16.48 472.08,-16.48 478.08,-16.48 484.08,-22.48 484.08,-28.48 484.08,-28.48 484.08,-49.52 484.08,-49.52 484.08,-55.52 478.08,-61.52 472.08,-61.52"/>
+<text xml:space="preserve" text-anchor="start" x="396.4" y="-44.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">旧键映射</text>
+<text xml:space="preserve" text-anchor="start" x="371.39" y="-25.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_migration_map</text>
+</g>
+
+<g id="node3" class="node">
+<title>backup_policy</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M305.72,-120.52C305.72,-120.52 194.36,-120.52 194.36,-120.52 188.36,-120.52 182.36,-114.52 182.36,-108.52 182.36,-108.52 182.36,-87.48 182.36,-87.48 182.36,-81.48 188.36,-75.48 194.36,-75.48 194.36,-75.48 305.72,-75.48 305.72,-75.48 311.72,-75.48 317.72,-81.48 317.72,-87.48 317.72,-87.48 317.72,-108.52 317.72,-108.52 317.72,-114.52 311.72,-120.52 305.72,-120.52"/>
+<text xml:space="preserve" text-anchor="start" x="230.04" y="-103.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">备份规则</text>
+<text xml:space="preserve" text-anchor="start" x="205.03" y="-84.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_backup_policy</text>
+</g>
+
+<g id="node4" class="node">
+<title>backup_copy</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M472.08,-120.52C472.08,-120.52 360.72,-120.52 360.72,-120.52 354.72,-120.52 348.72,-114.52 348.72,-108.52 348.72,-108.52 348.72,-87.48 348.72,-87.48 348.72,-81.48 354.72,-75.48 360.72,-75.48 360.72,-75.48 472.08,-75.48 472.08,-75.48 478.08,-75.48 484.08,-81.48 484.08,-87.48 484.08,-87.48 484.08,-108.52 484.08,-108.52 484.08,-114.52 478.08,-120.52 472.08,-120.52"/>
+<text xml:space="preserve" text-anchor="start" x="396.4" y="-103.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">备份副本</text>
+<text xml:space="preserve" text-anchor="start" x="377.39" y="-84.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_backup_copy</text>
+</g>
+
+<g id="node5" class="node">
+<title>recovery_run</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M638.44,-120.52C638.44,-120.52 527.08,-120.52 527.08,-120.52 521.08,-120.52 515.08,-114.52 515.08,-108.52 515.08,-108.52 515.08,-87.48 515.08,-87.48 515.08,-81.48 521.08,-75.48 527.08,-75.48 527.08,-75.48 638.44,-75.48 638.44,-75.48 644.44,-75.48 650.44,-81.48 650.44,-87.48 650.44,-87.48 650.44,-108.52 650.44,-108.52 650.44,-114.52 644.44,-120.52 638.44,-120.52"/>
+<text xml:space="preserve" text-anchor="start" x="562.76" y="-103.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">恢复批次</text>
+<text xml:space="preserve" text-anchor="start" x="540.75" y="-84.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_recovery_run</text>
+</g>
+
+<g id="node6" class="node">
+<title>recovery_action</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M305.72,-179.52C305.72,-179.52 194.36,-179.52 194.36,-179.52 188.36,-179.52 182.36,-173.52 182.36,-167.52 182.36,-167.52 182.36,-146.48 182.36,-146.48 182.36,-140.48 188.36,-134.48 194.36,-134.48 194.36,-134.48 305.72,-134.48 305.72,-134.48 311.72,-134.48 317.72,-140.48 317.72,-146.48 317.72,-146.48 317.72,-167.52 317.72,-167.52 317.72,-173.52 311.72,-179.52 305.72,-179.52"/>
+<text xml:space="preserve" text-anchor="start" x="230.04" y="-162.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">恢复核对</text>
+<text xml:space="preserve" text-anchor="start" x="199.03" y="-143.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_recovery_action</text>
+</g>
+
+<g id="node7" class="node">
+<title>object_gc</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M139.36,-61.52C139.36,-61.52 28,-61.52 28,-61.52 22,-61.52 16,-55.52 16,-49.52 16,-49.52 16,-28.48 16,-28.48 16,-22.48 22,-16.48 28,-16.48 28,-16.48 139.36,-16.48 139.36,-16.48 145.36,-16.48 151.36,-22.48 151.36,-28.48 151.36,-28.48 151.36,-49.52 151.36,-49.52 151.36,-55.52 145.36,-61.52 139.36,-61.52"/>
+<text xml:space="preserve" text-anchor="start" x="63.68" y="-44.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">对象回收</text>
+<text xml:space="preserve" text-anchor="start" x="50.67" y="-25.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_object_gc</text>
+</g>
+
+<g id="node8" class="node">
+<title>installation</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M139.36,-120.52C139.36,-120.52 28,-120.52 28,-120.52 22,-120.52 16,-114.52 16,-108.52 16,-108.52 16,-87.48 16,-87.48 16,-81.48 22,-75.48 28,-75.48 28,-75.48 139.36,-75.48 139.36,-75.48 145.36,-75.48 151.36,-81.48 151.36,-87.48 151.36,-87.48 151.36,-108.52 151.36,-108.52 151.36,-114.52 145.36,-120.52 139.36,-120.52"/>
+<text xml:space="preserve" text-anchor="start" x="47" y="-103.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">01 / 安装与写权</text>
+<text xml:space="preserve" text-anchor="start" x="41.67" y="-84.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_installation</text>
+</g>
+
+<g id="node9" class="node">
+<title>witness_entry</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M139.36,-270.52C139.36,-270.52 28,-270.52 28,-270.52 22,-270.52 16,-264.52 16,-258.52 16,-258.52 16,-237.48 16,-237.48 16,-231.48 22,-225.48 28,-225.48 28,-225.48 139.36,-225.48 139.36,-225.48 145.36,-225.48 151.36,-231.48 151.36,-237.48 151.36,-237.48 151.36,-258.52 151.36,-258.52 151.36,-264.52 145.36,-270.52 139.36,-270.52"/>
+<text xml:space="preserve" text-anchor="start" x="63.68" y="-253.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">独立事实</text>
+<text xml:space="preserve" text-anchor="start" x="38.67" y="-234.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_witness_entry</text>
+</g>
+
+<g id="node10" class="node">
+<title>witness_cut</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M305.72,-270.52C305.72,-270.52 194.36,-270.52 194.36,-270.52 188.36,-270.52 182.36,-264.52 182.36,-258.52 182.36,-258.52 182.36,-237.48 182.36,-237.48 182.36,-231.48 188.36,-225.48 194.36,-225.48 194.36,-225.48 305.72,-225.48 305.72,-225.48 311.72,-225.48 317.72,-231.48 317.72,-237.48 317.72,-237.48 317.72,-258.52 317.72,-258.52 317.72,-264.52 311.72,-270.52 305.72,-270.52"/>
+<text xml:space="preserve" text-anchor="start" x="230.04" y="-253.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">独立截止</text>
+<text xml:space="preserve" text-anchor="start" x="211.03" y="-234.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_witness_cut</text>
+</g>
+
+<g id="node11" class="node">
+<title>worker_journal</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M139.36,-361.52C139.36,-361.52 28,-361.52 28,-361.52 22,-361.52 16,-355.52 16,-349.52 16,-349.52 16,-328.48 16,-328.48 16,-322.48 22,-316.48 28,-316.48 28,-316.48 139.36,-316.48 139.36,-316.48 145.36,-316.48 151.36,-322.48 151.36,-328.48 151.36,-328.48 151.36,-349.52 151.36,-349.52 151.36,-355.52 145.36,-361.52 139.36,-361.52"/>
+<text xml:space="preserve" text-anchor="start" x="63.68" y="-344.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">节点日志</text>
+<text xml:space="preserve" text-anchor="start" x="35.67" y="-325.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_worker_journal</text>
+</g>
+
+<g id="node12" class="node">
+<title>worker_reply</title>
+<path fill="#ffffff" stroke="#275076" stroke-width="1.05" d="M305.72,-361.52C305.72,-361.52 194.36,-361.52 194.36,-361.52 188.36,-361.52 182.36,-355.52 182.36,-349.52 182.36,-349.52 182.36,-328.48 182.36,-328.48 182.36,-322.48 188.36,-316.48 194.36,-316.48 194.36,-316.48 305.72,-316.48 305.72,-316.48 311.72,-316.48 317.72,-322.48 317.72,-328.48 317.72,-328.48 317.72,-349.52 317.72,-349.52 317.72,-355.52 311.72,-361.52 305.72,-361.52"/>
+<text xml:space="preserve" text-anchor="start" x="230.04" y="-344.4" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#275076">节点回复</text>
+<text xml:space="preserve" text-anchor="start" x="208.03" y="-325.8" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#275076">m_worker_reply</text>
+</g>
+</g>
+</svg>

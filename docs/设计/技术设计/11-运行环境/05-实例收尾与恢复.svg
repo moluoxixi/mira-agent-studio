@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">实例收尾与恢复</title><desc id="desc">设计草稿。已启动的尝试，先存收尾意图，记录版本或缺口，再申请释放。恢复时先核实原实例。释放与业务结果是否已确认。实例释放不明 → 释放调用超时，或无法证明实例已不存在。 → 保留待回收记录 → 核对原资源和释放回执，不重复启动。。已释放，业务未明 → 有释放证明，外部业务尚无明确结果。 → 按原操作号查单 → 保留未决状态，禁止重发业务动作。。仅缺终态 → 任务已结束，资源、委托和业务结果均已核清。 → 只补交终态 → 核对任务租约与证据，不重办原动作。。关闭连接或进程退出不能单独证明实例已经释放。重启后还需检查已释放但未完成结案的记录。</desc>
+<rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    11.05</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">实例收尾与恢复</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">设计草稿。已启动的尝试，先存收尾意图，记录版本或缺口，再申请释放。恢复时先核实原实例。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">关闭连接或进程退出不能单独证明实例已经释放。重启后还需检查已释放但未完成结案的记录。</text>
+<polygon points="720,192 985,254 720,316 455,254" fill="#192f50"></polygon>
+<text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">释放与业务结果是否已确认</text>
+<line x1="720" y1="316" x2="720" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="262.66666666666663" y1="345" x2="1177.3333333333333" y2="345" stroke="#4f6581" stroke-width="2"></line>
+<line x1="262.66666666666663" y1="345" x2="262.66666666666663" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="262.7,379 268.7,366.0 256.7,366.0" fill="#4f6581"></polygon>
+<rect x="50.0" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="65.0" y="401" width="395.3333333333333" height="50" rx="9" fill="#e0f5ee"></rect>
+<text x="262.7" y="434" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">实例释放不明</text>
+<text x="75.0" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">释放调用超时，或无法证明实例已不存</text>
+<text x="75.0" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">在。</text>
+<line x1="262.66666666666663" y1="575" x2="262.66666666666663" y2="616" stroke="#0a715c" stroke-width="2.3"></line>
+<polygon points="262.7,616 268.7,603.0 256.7,603.0" fill="#0a715c"></polygon>
+<rect x="50.0" y="623" width="425.3333333333333" height="143" rx="14" fill="#e0f5ee"></rect>
+<text x="74.0" y="662" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="start">保留待回收记录</text>
+<text x="74.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对原资源和释放回执，不重复启动。</text>
+<line x1="720.0" y1="345" x2="720.0" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="720.0,379 726.0,366.0 714.0,366.0" fill="#4f6581"></polygon>
+<rect x="507.3333333333333" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="522.3333333333333" y="401" width="395.3333333333333" height="50" rx="9" fill="#fff2da"></rect>
+<text x="720.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">已释放，业务未明</text>
+<text x="532.3" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">有释放证明，外部业务尚无明确结果。</text>
+<line x1="720.0" y1="575" x2="720.0" y2="616" stroke="#94540d" stroke-width="2.3"></line>
+<polygon points="720.0,616 726.0,603.0 714.0,603.0" fill="#94540d"></polygon>
+<rect x="507.3333333333333" y="623" width="425.3333333333333" height="143" rx="14" fill="#fff2da"></rect>
+<text x="531.3" y="662" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">按原操作号查单</text>
+<text x="531.3" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">保留未决状态，禁止重发业务动作。</text>
+<line x1="1177.3333333333333" y1="345" x2="1177.3333333333333" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1177.3,379 1183.3,366.0 1171.3,366.0" fill="#4f6581"></polygon>
+<rect x="964.6666666666666" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="979.6666666666666" y="401" width="395.3333333333333" height="50" rx="9" fill="#eeedff"></rect>
+<text x="1177.3" y="434" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">仅缺终态</text>
+<text x="989.7" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">任务已结束，资源、委托和业务结果均</text>
+<text x="989.7" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">已核清。</text>
+<line x1="1177.3333333333333" y1="575" x2="1177.3333333333333" y2="616" stroke="#5142bd" stroke-width="2.3"></line>
+<polygon points="1177.3,616 1183.3,603.0 1171.3,603.0" fill="#5142bd"></polygon>
+<rect x="964.6666666666666" y="623" width="425.3333333333333" height="143" rx="14" fill="#eeedff"></rect>
+<text x="988.7" y="662" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="start">只补交终态</text>
+<text x="988.7" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对任务租约与证据，不重办原动作。</text>
+</svg>

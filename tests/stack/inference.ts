@@ -1,10 +1,10 @@
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { type Lab, listen, close, secret, live } from './engine.ts'
-import { generate, providers, unload } from '../../server/models.ts'
-import { check, uid } from '../../server/core.ts'
-import type { Turn } from '../../shared/types.ts'
-import { LocalQueue } from '../../server/queue.ts'
+import { generate, providers, unload } from '../../apps/api/src/modules/models/models.ts'
+import { check, uid } from '../../apps/api/src/domain/core.ts'
+import type { Turn } from '@mira/contracts/sessions'
+import { LocalQueue } from '../../apps/api/src/infrastructure/queue/queue.ts'
 
 // A real local Qwen model behind a narrow OpenAI-compatible text endpoint.
 // Both native Responses and Chat use the same real model and token meter.

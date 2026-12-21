@@ -1,0 +1,256 @@
+<svg width="832pt" height="410pt"
+ viewBox="0.00 0.00 832.00 410.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 397)">
+<title>13 调用、计量、对账与预算 · 数据关系</title>
+<polygon fill="#fafcfd" stroke="none" points="-12.96,12.96 -12.96,-397 818.8,-397 818.8,12.96 -12.96,12.96"/>
+
+<g id="edge2" class="edge">
+<title>price_version&#45;&gt;metered_call</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M138.36,-175.19C145.23,-174.27 152.21,-173.34 159.11,-172.42"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="136.61,-178.71 135.74,-172.26 137.03,-172.09 137.9,-178.53 136.61,-178.71"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="135.53,-175.57 138.75,-175.14"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="159.16,-172.41 165.99,-174.45 162.76,-171.93 165.22,-171.6 165.22,-171.6 165.22,-171.6 162.76,-171.93 165.21,-168.65 159.16,-172.41"/>
+</g>
+
+<g id="edge3" class="edge">
+<title>metered_call&#45;&gt;usage_report</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M280.93,-186.95C306.3,-200.45 332.72,-214.52 332.72,-214.52 332.72,-214.52 339.67,-217.94 349.17,-222.6"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="277.21,-188.65 280.27,-182.92 281.42,-183.53 278.36,-189.26 277.21,-188.65"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="278.17,-185.48 281.04,-187.01"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="349.2,-222.62 353.74,-228.11 352.46,-224.22 354.69,-225.31 354.69,-225.31 354.69,-225.31 352.46,-224.22 356.32,-222.86 349.2,-222.62"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>metered_call&#45;&gt;settlement</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M304.85,-181.1C320.57,-185.29 332.72,-188.52 332.72,-188.52 332.72,-188.52 430.69,-194.69 500.94,-199.12"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="301.87,-183.67 303.55,-177.39 304.8,-177.73 303.13,-184.01 301.87,-183.67"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="302.08,-180.36 305.22,-181.2"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="503.4,-196.02 502.99,-202.5 501.7,-202.42 502.11,-195.94 503.4,-196.02"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="503.85,-199.3 500.6,-199.1"/>
+</g>
+
+<g id="edge10" class="edge">
+<title>metered_call&#45;&gt;invoice_line</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M305,-153.3C312.53,-152.3 320.21,-151.29 327.79,-150.29"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="303.02,-156.84 302.17,-150.39 303.46,-150.22 304.31,-156.67 303.02,-156.84"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="301.95,-153.7 305.18,-153.27"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="327.89,-150.28 334.72,-152.33 331.5,-149.8 333.96,-149.48 333.96,-149.48 333.96,-149.48 331.5,-149.8 333.95,-146.53 327.89,-150.28"/>
+</g>
+
+<g id="edge14" class="edge">
+<title>metered_call&#45;&gt;budget_hold</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M280.93,-138.09C306.3,-124.59 332.72,-110.52 332.72,-110.52 332.72,-110.52 335.79,-109.23 340.63,-107.2"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="280.27,-142.12 277.21,-136.39 278.36,-135.78 281.42,-141.51 280.27,-142.12"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="278.17,-139.56 281.04,-138.03"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="340.71,-107.17 347.83,-107.36 344.06,-105.77 346.35,-104.81 346.35,-104.81 346.35,-104.81 344.06,-105.77 345.57,-101.96 340.71,-107.17"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>usage_report&#45;&gt;usage_metric</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M473.88,-254.39C481.41,-255.02 489.09,-255.67 496.67,-256.3"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="471.21,-257.43 471.75,-250.95 473.05,-251.06 472.51,-257.54 471.21,-257.43"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="470.83,-254.13 474.07,-254.41"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="496.74,-256.31 502.97,-259.76 500.36,-256.61 502.83,-256.82 502.83,-256.82 502.83,-256.82 500.36,-256.61 503.46,-253.94 496.74,-256.31"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>usage_report&#45;&gt;settlement</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M473.88,-229.66C482.8,-227.25 491.92,-224.79 500.84,-222.39"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="472.31,-233.44 470.62,-227.17 471.87,-226.83 473.56,-233.11 472.31,-233.44"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="470.83,-230.48 473.97,-229.63"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="502.12,-218.67 503.82,-224.95 502.56,-225.29 500.87,-219.01 502.12,-218.67"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="503.6,-221.64 500.46,-222.49"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>usage_metric&#45;&gt;settlement_item</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M642.48,-249.8C649.35,-248.55 656.33,-247.27 663.23,-246.01"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="640.87,-253.4 639.71,-247 640.99,-246.77 642.15,-253.16 640.87,-253.4"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="639.65,-250.32 642.85,-249.73"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="663.33,-246 670.25,-247.71 666.9,-245.34 669.34,-244.9 669.34,-244.9 669.34,-244.9 666.9,-245.34 669.2,-241.95 663.33,-246"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>settlement&#45;&gt;settlement_item</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M642.48,-215.82C649.35,-217.03 656.33,-218.26 663.23,-219.48"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="639.73,-218.63 640.86,-212.23 642.14,-212.45 641.01,-218.85 639.73,-218.63"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="639.65,-215.32 642.85,-215.88"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="663.32,-219.49 669.21,-223.5 666.9,-220.12 669.34,-220.55 669.34,-220.55 669.34,-220.55 666.9,-220.12 670.23,-217.74 663.32,-219.49"/>
+</g>
+
+<g id="edge11" class="edge">
+<title>invoice_line&#45;&gt;invoice_line</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" stroke-dasharray="5,2" d="M371.88,-166.45C374.43,-172.54 384.78,-177.04 402.92,-177.04 417.76,-177.04 427.39,-174.03 431.79,-169.6"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="368.2,-164.62 374.57,-163.34 374.83,-164.61 368.45,-165.9 368.2,-164.62"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="371.25,-163.34 371.9,-166.53"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="431.78,-169.63 437.1,-164.89 433.26,-166.31 434.27,-164.05 434.27,-164.05 434.27,-164.05 433.26,-166.31 431.76,-162.5 431.78,-169.63"/>
+</g>
+
+<g id="edge12" class="edge">
+<title>budget_rule&#45;&gt;budget_ledger</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M138.36,-37.52C145.23,-37.52 152.21,-37.52 159.11,-37.52"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="136.18,-40.77 136.18,-34.27 137.48,-34.27 137.48,-40.77 136.18,-40.77"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="135.53,-37.52 138.78,-37.52"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="159.1,-37.52 165.6,-40.45 162.73,-37.52 165.21,-37.52 165.21,-37.52 165.21,-37.52 162.73,-37.52 165.6,-34.6 159.1,-37.52"/>
+</g>
+
+<g id="edge13" class="edge">
+<title>budget_ledger&#45;&gt;budget_hold</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M305,-55.97C312.69,-57.99 320.53,-60.06 328.26,-62.1"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="301.75,-58.47 303.41,-52.19 304.67,-52.52 303.01,-58.8 301.75,-58.47"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="301.95,-55.16 305.1,-55.99"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="328.06,-62.05 333.6,-66.53 331.58,-62.97 333.97,-63.61 333.97,-63.61 333.97,-63.61 331.58,-62.97 335.09,-60.87 328.06,-62.05"/>
+</g>
+
+<g id="edge15" class="edge">
+<title>budget_ledger&#45;&gt;budget_exception</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M304.77,-31.25C311.59,-30.64 318.53,-30.02 325.41,-29.4"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="302.89,-34.68 302.31,-28.21 303.61,-28.09 304.19,-34.57 302.89,-34.68"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="301.95,-31.51 305.19,-31.21"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="325.4,-29.4 332.14,-31.73 329.02,-29.07 331.5,-28.85 331.5,-28.85 331.5,-28.85 329.02,-29.07 331.62,-25.9 325.4,-29.4"/>
+</g>
+
+<g id="edge16" class="edge">
+<title>alert_rule&#45;&gt;usage_alert</title>
+<path fill="none" stroke="#635286" stroke-width="1.15" d="M138.36,-361.52C145.23,-361.52 152.21,-361.52 159.11,-361.52"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="136.18,-364.77 136.18,-358.27 137.48,-358.27 137.48,-364.77 136.18,-364.77"/>
+<polyline fill="none" stroke="#635286" stroke-width="1.15" points="135.53,-361.52 138.78,-361.52"/>
+<polygon fill="#635286" stroke="#635286" stroke-width="1.15" points="159.1,-361.52 165.6,-364.45 162.73,-361.52 165.21,-361.52 165.21,-361.52 165.21,-361.52 162.73,-361.52 165.6,-358.6 159.1,-361.52"/>
+</g>
+
+<g id="edge1" class="edge">
+<title>execution_run&#45;&gt;metered_call</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" stroke-dasharray="5,2" d="M138.36,-141.21C145.37,-142.78 152.5,-144.39 159.54,-145.97"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="135.45,-143.88 136.88,-137.54 138.15,-137.83 136.72,-144.17 135.45,-143.88"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="135.53,-140.57 138.7,-141.28"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="159.26,-145.91 164.96,-150.19 162.81,-146.71 165.23,-147.26 165.23,-147.26 165.23,-147.26 162.81,-146.71 166.25,-144.49 159.26,-145.91"/>
+</g>
+
+<g id="edge4" class="edge">
+<title>source_item&#45;&gt;usage_report</title>
+<path fill="none" stroke="#9aaeb9" stroke-width="1.15" stroke-dasharray="5,2" d="M305,-248.52C312.53,-248.52 320.21,-248.52 327.79,-248.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="302.6,-251.77 302.61,-245.27 303.91,-245.27 303.9,-251.77 302.6,-251.77"/>
+<polyline fill="none" stroke="#9aaeb9" stroke-width="1.15" points="301.95,-248.52 305.2,-248.52"/>
+<polygon fill="#9aaeb9" stroke="#9aaeb9" stroke-width="1.15" points="327.83,-248.52 334.33,-251.45 331.47,-248.52 333.95,-248.52 333.95,-248.52 333.95,-248.52 331.47,-248.52 334.33,-245.6 327.83,-248.52"/>
+</g>
+
+<g id="node1" class="node">
+<title>price_version</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M123.36,-207.04C123.36,-207.04 12,-207.04 12,-207.04 6,-207.04 0,-201.04 0,-195.04 0,-195.04 0,-174 0,-174 0,-168 6,-162 12,-162 12,-162 123.36,-162 123.36,-162 129.36,-162 135.36,-168 135.36,-174 135.36,-174 135.36,-195.04 135.36,-195.04 135.36,-201.04 129.36,-207.04 123.36,-207.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-189.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">价格版本</text>
+<text xml:space="preserve" text-anchor="start" x="22.67" y="-171.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_price_version</text>
+</g>
+
+<g id="node2" class="node">
+<title>metered_call</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M289.72,-185.04C289.72,-185.04 178.36,-185.04 178.36,-185.04 172.36,-185.04 166.36,-179.04 166.36,-173.04 166.36,-173.04 166.36,-152 166.36,-152 166.36,-146 172.36,-140 178.36,-140 178.36,-140 289.72,-140 289.72,-140 295.72,-140 301.72,-146 301.72,-152 301.72,-152 301.72,-173.04 301.72,-173.04 301.72,-179.04 295.72,-185.04 289.72,-185.04"/>
+<text xml:space="preserve" text-anchor="start" x="214.04" y="-167.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">独立调用</text>
+<text xml:space="preserve" text-anchor="start" x="192.03" y="-149.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_metered_call</text>
+</g>
+
+<g id="node3" class="node">
+<title>usage_report</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M458.6,-271.04C458.6,-271.04 347.24,-271.04 347.24,-271.04 341.24,-271.04 335.24,-265.04 335.24,-259.04 335.24,-259.04 335.24,-238 335.24,-238 335.24,-232 341.24,-226 347.24,-226 347.24,-226 458.6,-226 458.6,-226 464.6,-226 470.6,-232 470.6,-238 470.6,-238 470.6,-259.04 470.6,-259.04 470.6,-265.04 464.6,-271.04 458.6,-271.04"/>
+<text xml:space="preserve" text-anchor="start" x="382.92" y="-253.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">用量报告</text>
+<text xml:space="preserve" text-anchor="start" x="360.91" y="-235.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_usage_report</text>
+</g>
+
+<g id="node4" class="node">
+<title>usage_metric</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M627.48,-285.04C627.48,-285.04 516.12,-285.04 516.12,-285.04 510.12,-285.04 504.12,-279.04 504.12,-273.04 504.12,-273.04 504.12,-252 504.12,-252 504.12,-246 510.12,-240 516.12,-240 516.12,-240 627.48,-240 627.48,-240 633.48,-240 639.48,-246 639.48,-252 639.48,-252 639.48,-273.04 639.48,-273.04 639.48,-279.04 633.48,-285.04 627.48,-285.04"/>
+<text xml:space="preserve" text-anchor="start" x="551.8" y="-267.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">原始指标</text>
+<text xml:space="preserve" text-anchor="start" x="529.79" y="-249.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_usage_metric</text>
+</g>
+
+<g id="node5" class="node">
+<title>settlement</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M627.48,-226.04C627.48,-226.04 516.12,-226.04 516.12,-226.04 510.12,-226.04 504.12,-220.04 504.12,-214.04 504.12,-214.04 504.12,-193 504.12,-193 504.12,-187 510.12,-181 516.12,-181 516.12,-181 627.48,-181 627.48,-181 633.48,-181 639.48,-187 639.48,-193 639.48,-193 639.48,-214.04 639.48,-214.04 639.48,-220.04 633.48,-226.04 627.48,-226.04"/>
+<text xml:space="preserve" text-anchor="start" x="551.8" y="-208.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">结算选择</text>
+<text xml:space="preserve" text-anchor="start" x="535.79" y="-190.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_settlement</text>
+</g>
+
+<g id="node6" class="node">
+<title>settlement_item</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M793.84,-255.04C793.84,-255.04 682.48,-255.04 682.48,-255.04 676.48,-255.04 670.48,-249.04 670.48,-243.04 670.48,-243.04 670.48,-222 670.48,-222 670.48,-216 676.48,-210 682.48,-210 682.48,-210 793.84,-210 793.84,-210 799.84,-210 805.84,-216 805.84,-222 805.84,-222 805.84,-243.04 805.84,-243.04 805.84,-249.04 799.84,-255.04 793.84,-255.04"/>
+<text xml:space="preserve" text-anchor="start" x="718.16" y="-237.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">计价明细</text>
+<text xml:space="preserve" text-anchor="start" x="687.15" y="-219.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_settlement_item</text>
+</g>
+
+<g id="node7" class="node">
+<title>invoice_line</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M458.6,-163.04C458.6,-163.04 347.24,-163.04 347.24,-163.04 341.24,-163.04 335.24,-157.04 335.24,-151.04 335.24,-151.04 335.24,-130 335.24,-130 335.24,-124 341.24,-118 347.24,-118 347.24,-118 458.6,-118 458.6,-118 464.6,-118 470.6,-124 470.6,-130 470.6,-130 470.6,-151.04 470.6,-151.04 470.6,-157.04 464.6,-163.04 458.6,-163.04"/>
+<text xml:space="preserve" text-anchor="start" x="382.92" y="-145.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">账单更正</text>
+<text xml:space="preserve" text-anchor="start" x="360.91" y="-127.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_invoice_line</text>
+</g>
+
+<g id="node8" class="node">
+<title>budget_rule</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M123.36,-60.04C123.36,-60.04 12,-60.04 12,-60.04 6,-60.04 0,-54.04 0,-48.04 0,-48.04 0,-27 0,-27 0,-21 6,-15 12,-15 12,-15 123.36,-15 123.36,-15 129.36,-15 135.36,-21 135.36,-27 135.36,-27 135.36,-48.04 135.36,-48.04 135.36,-54.04 129.36,-60.04 123.36,-60.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-42.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">预算规则</text>
+<text xml:space="preserve" text-anchor="start" x="28.67" y="-24.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_budget_rule</text>
+</g>
+
+<g id="node9" class="node">
+<title>budget_ledger</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M289.72,-60.04C289.72,-60.04 178.36,-60.04 178.36,-60.04 172.36,-60.04 166.36,-54.04 166.36,-48.04 166.36,-48.04 166.36,-27 166.36,-27 166.36,-21 172.36,-15 178.36,-15 178.36,-15 289.72,-15 289.72,-15 295.72,-15 301.72,-21 301.72,-27 301.72,-27 301.72,-48.04 301.72,-48.04 301.72,-54.04 295.72,-60.04 289.72,-60.04"/>
+<text xml:space="preserve" text-anchor="start" x="214.04" y="-42.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">周期余额</text>
+<text xml:space="preserve" text-anchor="start" x="189.03" y="-24.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_budget_ledger</text>
+</g>
+
+<g id="node10" class="node">
+<title>budget_hold</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M458.6,-104.04C458.6,-104.04 347.24,-104.04 347.24,-104.04 341.24,-104.04 335.24,-98.04 335.24,-92.04 335.24,-92.04 335.24,-71 335.24,-71 335.24,-65 341.24,-59 347.24,-59 347.24,-59 458.6,-59 458.6,-59 464.6,-59 470.6,-65 470.6,-71 470.6,-71 470.6,-92.04 470.6,-92.04 470.6,-98.04 464.6,-104.04 458.6,-104.04"/>
+<text xml:space="preserve" text-anchor="start" x="392.92" y="-86.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">预留</text>
+<text xml:space="preserve" text-anchor="start" x="363.91" y="-68.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_budget_hold</text>
+</g>
+
+<g id="node11" class="node">
+<title>budget_exception</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M461.12,-45.04C461.12,-45.04 344.72,-45.04 344.72,-45.04 338.72,-45.04 332.72,-39.04 332.72,-33.04 332.72,-33.04 332.72,-12 332.72,-12 332.72,-6 338.72,0 344.72,0 344.72,0 461.12,0 461.12,0 467.12,0 473.12,-6 473.12,-12 473.12,-12 473.12,-33.04 473.12,-33.04 473.12,-39.04 467.12,-45.04 461.12,-45.04"/>
+<text xml:space="preserve" text-anchor="start" x="382.92" y="-27.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">临时额度</text>
+<text xml:space="preserve" text-anchor="start" x="348.91" y="-9.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_budget_exception</text>
+</g>
+
+<g id="node12" class="node">
+<title>capacity_claim</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M123.36,-266.04C123.36,-266.04 12,-266.04 12,-266.04 6,-266.04 0,-260.04 0,-254.04 0,-254.04 0,-233 0,-233 0,-227 6,-221 12,-221 12,-221 123.36,-221 123.36,-221 129.36,-221 135.36,-227 135.36,-233 135.36,-233 135.36,-254.04 135.36,-254.04 135.36,-260.04 129.36,-266.04 123.36,-266.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-248.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">容量占用</text>
+<text xml:space="preserve" text-anchor="start" x="19.67" y="-230.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_capacity_claim</text>
+</g>
+
+<g id="node13" class="node">
+<title>cost_baseline</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M123.36,-325.04C123.36,-325.04 12,-325.04 12,-325.04 6,-325.04 0,-319.04 0,-313.04 0,-313.04 0,-292 0,-292 0,-286 6,-280 12,-280 12,-280 123.36,-280 123.36,-280 129.36,-280 135.36,-286 135.36,-292 135.36,-292 135.36,-313.04 135.36,-313.04 135.36,-319.04 129.36,-325.04 123.36,-325.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-307.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">人工基准</text>
+<text xml:space="preserve" text-anchor="start" x="22.67" y="-289.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_cost_baseline</text>
+</g>
+
+<g id="node14" class="node">
+<title>alert_rule</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M123.36,-384.04C123.36,-384.04 12,-384.04 12,-384.04 6,-384.04 0,-378.04 0,-372.04 0,-372.04 0,-351 0,-351 0,-345 6,-339 12,-339 12,-339 123.36,-339 123.36,-339 129.36,-339 135.36,-345 135.36,-351 135.36,-351 135.36,-372.04 135.36,-372.04 135.36,-378.04 129.36,-384.04 123.36,-384.04"/>
+<text xml:space="preserve" text-anchor="start" x="47.68" y="-366.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">告警规则</text>
+<text xml:space="preserve" text-anchor="start" x="31.67" y="-348.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_alert_rule</text>
+</g>
+
+<g id="node15" class="node">
+<title>usage_alert</title>
+<path fill="#ffffff" stroke="#635286" stroke-width="1.05" d="M289.72,-384.04C289.72,-384.04 178.36,-384.04 178.36,-384.04 172.36,-384.04 166.36,-378.04 166.36,-372.04 166.36,-372.04 166.36,-351 166.36,-351 166.36,-345 172.36,-339 178.36,-339 178.36,-339 289.72,-339 289.72,-339 295.72,-339 301.72,-345 301.72,-351 301.72,-351 301.72,-372.04 301.72,-372.04 301.72,-378.04 295.72,-384.04 289.72,-384.04"/>
+<text xml:space="preserve" text-anchor="start" x="214.04" y="-366.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#635286">用量告警</text>
+<text xml:space="preserve" text-anchor="start" x="195.03" y="-348.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#635286">m_usage_alert</text>
+</g>
+
+<g id="node16" class="node">
+<title>execution_run</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M123.36,-148.04C123.36,-148.04 12,-148.04 12,-148.04 6,-148.04 0,-142.04 0,-136.04 0,-136.04 0,-115 0,-115 0,-109 6,-103 12,-103 12,-103 123.36,-103 123.36,-103 129.36,-103 135.36,-109 135.36,-115 135.36,-115 135.36,-136.04 135.36,-136.04 135.36,-142.04 129.36,-148.04 123.36,-148.04"/>
+<text xml:space="preserve" text-anchor="start" x="41" y="-130.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">08 / 运行树</text>
+<text xml:space="preserve" text-anchor="start" x="22.67" y="-112.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_execution_run</text>
+</g>
+
+<g id="node17" class="node">
+<title>source_item</title>
+<path fill="#eaf0f4" stroke="#798a97" stroke-width="1.05" d="M289.72,-271.04C289.72,-271.04 178.36,-271.04 178.36,-271.04 172.36,-271.04 166.36,-265.04 166.36,-259.04 166.36,-259.04 166.36,-238 166.36,-238 166.36,-232 172.36,-226 178.36,-226 178.36,-226 289.72,-226 289.72,-226 295.72,-226 301.72,-232 301.72,-238 301.72,-238 301.72,-259.04 301.72,-259.04 301.72,-265.04 295.72,-271.04 289.72,-271.04"/>
+<text xml:space="preserve" text-anchor="start" x="202.36" y="-253.92" font-family="Helvetica, Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif,sans-Serif" font-weight="bold" font-size="12.00" fill="#435767">11 / 原始位置</text>
+<text xml:space="preserve" text-anchor="start" x="195.03" y="-235.32" font-family="Menlo, Consolas, Courier New, monospace,monospace" font-size="10.00" fill="#435767">m_source_item</text>
+</g>
+</g>
+</svg>

@@ -123,7 +123,7 @@ class Bridge(BaseHTTPRequestHandler):
             self.event("message_delta", delta={"stop_reason": "end_turn", "stop_sequence": None},
                        usage={"output_tokens": result["tokens"]})
             self.event("message_stop")
-        self.server.complete = True
+        self.server.complete.set()
 
 
 class Broker(HTTPServer):
@@ -160,19 +160,22 @@ def execute():
         threading.Thread(target=broker.serve_forever, daemon=True).start()
         client = adapter(f"http://127.0.0.1:{broker.server_port}")
         try:
-            write("ready", engine=engine, version=client.version, maxRounds=9, **limits)
+            write("ready", engine=engine, version=client.version, maxRounds=9,
+                  protocols=[1], capabilities=["model", "proposal", "usage"], **limits)
             # The harness owns the loop. An action is just a proposal. Only the
             # server can execute it and send the next bounded, approved context.
             for n in range(1, 10):
                 frame = json.loads(read())
-                require(frame["type"] == "turn" and frame["n"] == n)
+                require(frame["type"] == "turn" and frame["n"] == n and frame.get("protocol", 1) == 1)
                 broker.count = n
                 broker.turn = frame["payload"]
                 require(set(json.loads(broker.turn)) == {"system", "text", "history"})
+                # The SDK can observe the terminal event before the writer
+                # returns from flush(). Never reuse a previous turn's signal.
+                broker.complete = threading.Event()
                 broker.awaiting = True
-                broker.complete = False
                 answer = client.turn(broker.turn)
-                require(broker.complete and not broker.awaiting)
+                require(not broker.awaiting and broker.complete.wait(timeout=2))
                 op = decision(answer) if frame["plan"] else None
                 if not op:
                     write("done", text=answer, n=n)
