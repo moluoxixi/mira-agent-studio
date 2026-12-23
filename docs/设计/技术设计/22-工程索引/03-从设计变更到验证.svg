@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从设计变更到验证</title><desc id="desc">用同一条业务路径依次检查界面、数据、执行和保留行为。验证入口 / 先定位受影响的用例，再根据依赖范围选择对应测试套件。。语义 → 明确默认值。契约 → 读写和兼容。交互 → 选择与反馈。业务 → 权限和状态。数据 → 存储与恢复。验证 → 正常和失败。附表记录入口和执行条件。一次实际运行的结果取决于当时的代码与环境。</desc>
+<title id="title">从设计变更到验证</title><desc id="desc">用同一条业务路径依次检查界面、数据、执行和保留行为。验证入口 / 先定位受影响的用例，再根据依赖范围选择对应测试套件。。语义 → 明确默认值。契约 → 读写与校验。交互 → 选择与反馈。业务 → 权限和状态。数据 → 存储与恢复。验证 → 正常和失败。附表记录入口和执行条件。一次实际运行的结果取决于当时的代码与环境。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工程索引</text>
@@ -21,7 +21,7 @@
 <rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
 <text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">契约</text>
-<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">读写和兼容</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">读写与校验</text>
 <line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
 <rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>

@@ -2,14 +2,13 @@
 
 **v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/enterprise-acceptance.md)。 [目标办理流程](../../docs/设计/平台演进方案.md#business)要求企业审批并确认实际结果，旧审批路径只核退役和历史原单。
 
-这套工具提供 M0 盘点、M1 风险核对和隔离还原证据，适用于小型 SQLite 安装。命令只接收显式指定的文件，没有自动寻找生产库的逻辑。先在合成样本或隔离副本验证，切勿直接对在线库操作。Java 与 NestJS 使用相同的[命令行工具](../tools/operations.mjs)、[核对规则](../tools/inspection.mjs)和[进程测试](../../tests/platform/operations.test.mjs)。
+以下记录 v1 小型 SQLite 隔离验收的[工具](../tools/operations.mjs)、[核对规则](../tools/inspection.mjs)与[进程测试](../../tests/platform/operations.test.mjs)。只允许在合成样本或隔离副本复查历史行为，不接入在线库。当前 DB03 的恢复标准见 [DA16](../../docs/设计/评审稿/数据库验收场景.md#da16)。
 
 ## 运行方法
 
-在仓库根目录使用项目支持的 Node.js 版本。下例以已停机安装的完整离线副本为输入。旧版与 v1 分别演示。备份和预览要求事先由密钥保管方提供独立的环境变量 `MIRA_OFFLINE_KEY`，值为 32 字节随机密钥的 64 位小写十六进制。复用安装内容密钥会被拒绝。密钥应与归档分开保存，不要填写在命令行或提交到仓库。
+在仓库根目录使用项目支持的 Node.js 版本。下例以已停机安装的完整离线副本为输入。以下仅演示 v1。备份和预览要求事先由密钥保管方提供独立的环境变量 `MIRA_OFFLINE_KEY`，值为 32 字节随机密钥的 64 位小写十六进制。复用安装内容密钥会被拒绝。密钥应与归档分开保存，不要填写在命令行或提交到仓库。
 
 ```sh
-node platform/tools/operations.mjs inspect /isolated/legacy/mira.sqlite
 node platform/tools/operations.mjs inspect /isolated/v1/control.db
 node platform/tools/operations.mjs backup /isolated/v1/control.db /isolated/v1-archive
 node platform/tools/operations.mjs preview /isolated/v1-archive/backup.mira /isolated/rehearsal
@@ -20,7 +19,6 @@ node platform/tools/operations.mjs inspect /isolated/rehearsal/control.db
 
 | 操作 | 产物与判断 |
 | --- | --- |
-| inspect 旧版 | 仅给团队、账号、成员、会话、任务等计数。多团队账号、无主任务、同团队多知识源、重复业务号、未决记录及无法核对的可选表单独列出。所有团队均未认领，不按用户名、邮箱、团队名或知识源推断企业 |
 | inspect v1 | 按受信发行目录的清单复核迁移顺序和文件摘要，在内存建参照库比对表、索引、触发器等结构，并核 SQLite 完整性与外键。核安装唯一性、数据库格式、后端标签、迁移摘要、密钥指纹格式、写入代次。只回传安装号摘要，不展示原凭据或行级明细 |
 | backup | 仅接受符合当前结构且安装状态为 serving 的离线 v1 副本。将原文件、安装号摘要、后端、写入代次、迁移摘要与源文件摘要一起用 AES-256-GCM 密封，逐次随机生成 12 字节 IV，写出前解密比对。生成 `backup.mira` 与 `report.json`，允许保存含未决动作的现场 |
 | preview | 先核归档认证标签、元数据、源摘要和安装结构，在私有临时副本中将唯一安装记录改为 frozen，保留原后端和写入代次，再核对数据。目标目录只写出冻结的 `control.db` 和 `report.json`。两个后端均拒绝接管该库，工具不提供解冻动作 |
@@ -30,9 +28,9 @@ node platform/tools/operations.mjs inspect /isolated/rehearsal/control.db
 - 当前版本尚未安装引擎原生轮次表。`unavailable` 列出 `turns`，避免把未接入误报为零条异常。
 - `pending` 按类别计数，包括审批和目录待批、未关闭任务、等待、步骤、委托、未确认发件、处置中的实例和挂载、未结束租约、工作区写权、恢复缺口及未完成的输出。同一任务可能命中多类，不能直接相加当作独立任务数。到期租约也不等于外部动作已停止。
 - `totals` 记录控制事实和外部依赖线索，包括文档版本、知识来源、目录屏障、检查点和对象引用。缺少绑定范围、活动文档无匹配版本、停用修订无屏障、工作区缺可用检查点或登记的知识访问后端不符时增加 `CONTROL_FACTS_INCOMPLETE`。此检查不解析内容密钥、不核实外部文件、用户现权或厂商回执。
-- `blockers` 列明仍需的独立截止点、删除证明、授权复核和相关依赖。库内自报的身份、代次、状态及摘要不能证明它是最新权威副本。对账时按原编号核实业务结果、锁定旧写入者、核最新停用和删除记录，再按 [M0–M6](../../docs/设计/评审稿/全平台数据库设计.md#storage-move) 另行实施。工具不修改旧版数据、不代替旧端备份流程、不自动迁移或回退。
+- `blockers` 记录独立截止点、删除证明、授权与核对缺口。库内代次和摘要不能证明副本可以接管。当前恢复只认本安装的同栈、同方言、同版 DB03 受信备份。
 
-旧版归档可能包含已退出的自建库和专用索引。离线工具仍会核对这些历史责任，新版不会启用旧路径。`staleIndexMappings` 统计存在缺失、过期或多余副本映射的活动路径数量。`remoteCopies` 包括已退回本地但尚未核销的历史副本记录，数量非零时列出 `REMOTE_COPY_INVENTORY_REQUIRED`。离线结果无法代替对远端存续、删除或实际读取范围的核查。
+旧版自建资料与索引统计仅为历史工具的诊断输出，无接管、认领、换源或恢复权限。
 
 ## 文件与故障边界
 

@@ -1,18 +1,18 @@
 # Mira 开发待办与验收总览
 
-**授权专项 · [本机部署](../docs/授权部署与联验.md)与[旧版逐项证据](authorization-evidence.md)。** [AZ01–AZ18](authorization-delivery.md#steps) 细化 BE、IX、MG。原 10 项任务和 84 项用例有本机基线。[AZ11–AZ18](authorization-delivery.md#reuse-work)承接[32 项工具与复用](authorization-acceptance.md#reuse-cases)和[20 项复审场景](authorization-acceptance.md#continuity-cases)，52 项待验，共 [136 项验收](authorization-acceptance.md)。按工具开放、A/C 适用范围、在途取票、核权与实际出站分别举证。企业可保留现有签发端，独立权限产品另验 OIDC。
+**授权专项 · [本机部署](../docs/授权部署与联验.md)与[历史逐项证据](authorization-evidence.md)。** [AZ01–AZ18](authorization-delivery.md#steps) 细化 BE、IX、MG。原 10 项任务和 84 项用例有本机基线。[AZ11–AZ18](authorization-delivery.md#reuse-work)承接[32 项工具与复用](authorization-acceptance.md#reuse-cases)和[20 项复审场景](authorization-acceptance.md#continuity-cases)，52 项待验，共 [136 项验收](authorization-acceptance.md)。按工具开放、A/C 适用范围、在途取票、核权与实际出站分别举证。企业可保留现有签发端，独立权限产品另验 OIDC。
 
 **沙箱专项 · 待开发。** [SB01–SB12](sandbox-delivery.md#steps) 细化双端 BE 任务，[SA01–SA56](sandbox-acceptance.md) 补验挂载、销毁后原生恢复和交接。先证明 Fast 跨节点可恢复，并行核阿里云协议模拟。收到实联通知前不碰云资源。分开记录两端与两种 Harness 的[八格证据](sandbox-acceptance.md#matrix)。
 
-**企业接入和网关。** [IX11–IX13](enterprise-delivery.md#plan) 覆盖空间来源、切换与共享。[MG07–MG09](mcp-authorization.md#work) 覆盖独立部署、门户代办写和跨库故障。用例分列 [EA49–EA68](enterprise-acceptance.md#spaces) 与 [MC29–MC48](mcp-authorization.md#cases)。先冻结契约，分别验 J、N，关停两端单验 G。仓储路径已有本机证据，完整 EA 和 MC 清单未验完。
+**企业接入和网关。** [IX11–IX13](enterprise-delivery.md#plan) 覆盖空间来源、切换与共享。[MG07–MG09](mcp-authorization.md#work) 覆盖独立部署、门户代办写和跨库故障。用例分列 [EA49–EA78](enterprise-acceptance.md#spaces) 与 [MC29–MC48](mcp-authorization.md#cases)。先冻结契约，分别验 J、N，关停两端单验 G。仓储路径已有本机证据，完整 EA 和 MC 清单未验完。
 
 **MCP 授权专项 · [本机进度与剩余条件](authorization-evidence.md)。** [统一授权网关](../docs/设计/MCP统一授权网关.md) · [MG01–MG09 分工](mcp-authorization.md#work) · [MC01–MC48 验收](mcp-authorization.md#cases)。内部任务与对外应用分别证明身份，由独立网关 G 逐次验权、按需获取或复用业务凭据并代发。外部应用可经授权代表用户写入。对外调用不经过工作台登录，但必须通过所访问服务的授权入口。
 
-**当前范围**　[企业接入 IX01–IX13](enterprise-delivery.md) · [新增验收 EA01–EA68](enterprise-acceptance.md) · [管理菜单](../docs/设计/企业接入与管理菜单.md) · [权限契约](../docs/设计/统一权限系统与接入契约.md) · [数据库 DB03](../docs/设计/评审稿/企业接入数据库设计.md)。Mira 不再自管人事、应用角色分配和业务审批。原 61 项的邀请、团队、业务授权和审批内容按本轮子任务替换，历史勾选不转入新版本。
+**当前范围**　[企业接入 IX01–IX13](enterprise-delivery.md) · [新增验收 EA01–EA78](enterprise-acceptance.md) · [管理菜单](../docs/设计/企业接入与管理菜单.md) · [权限契约](../docs/设计/统一权限系统与接入契约.md) · [数据库 DB03](../docs/设计/评审稿/企业接入数据库设计.md)。Mira 不再自管人事、应用角色分配和业务审批。原 61 项的邀请、团队、业务授权和审批内容按本轮子任务替换，历史勾选不转入新版本。
 
 **当前开发主线**　[两套独立后端的 24 项任务](backend-delivery.md) · [64 个独立验收用例与入口清单](backend-acceptance.md) · [本轮审核](../docs/设计/方案多维度审核报告.md#backend-review)。用同一份原 Vue 工作台，Java 和 NestJS 各自从空库安装到完整办理和恢复。先分别验证 BE01，严禁依赖另一端的业务、登录或调度。
 
-**现有实现和先前证据**　[PF 分项进度](platform-delivery.md) · [本机记录](platform-acceptance.md) · [过渡安装](../platform/README.md)。现行工作台仍由 NestJS 承接业务，企业服务可选 Java 或 NestJS。下方原有任务与勾选按原版本保留，按[对应表](backend-delivery.md#coverage)进入逐端验收。
+**现有实现和先前证据**　[PF 分项进度](platform-delivery.md) · [本机记录](platform-acceptance.md) · [历史安装附件](../platform/README.md)。现行工作台仍由 NestJS 承接业务，企业服务可选 Java 或 NestJS。下方原有任务与勾选按原版本保留，按[对应表](backend-delivery.md#coverage)进入逐端验收。
 
 [库存联调记录](../platform/v1/inventory.md)证明历史版本曾对接独立仓储。目标需在企业完成审批，工作台仅核提交意图与原单结果，分别执行 EA25–EA36 和 BA46–BA49。
 
@@ -25,10 +25,10 @@
 
 | 编号 | 优先级 | 设计与验证范围 | 现场边界 |
 | --- | --- | --- | --- |
-| ARCH-01 | P0 | [任务事件](../apps/api/src/modules/jobs/job-events.ts)与业务变更同事务提交，[旧库与回滚测试](../apps/api/tests/integration/jobs/job-events.integration.ts)通过 | 历史任务保留旧记录，不补造旧事件 |
+| ARCH-01 | P0 | [任务事件](../apps/api/src/modules/jobs/job-events.ts)与业务变更同事务提交，[DB03 回滚测试](../apps/api/tests/integration/jobs/job-events.integration.ts)通过 | 历史审核样本只读，不补造业务事件 |
 | ARCH-02 | P0 | [正式任务 SSE](../apps/api/src/protocols/job-events.ts)、两端同步、慢读断开、撤权关闭与轮询降级通过 | 生产代理需核验缓冲及空闲断开 |
 | ARCH-03 | P0 | [前端接收器](../apps/web/src/features/tasks/job-stream.ts)支持游标补读、过期重置、去重，已验证第 10 至 30 条断点和分页并发。[持续订阅测试](../scripts/events-profile.ts)核对 35 端共 52,605 次接收、280 次重连 | 正式任务接口覆盖，草稿和外部 A2A 保留原协议 |
-| ARCH-04 | P0 | [协议](../packages/runner/src/runtime-protocol.ts)和[执行通道](../packages/runner/src/harness.ts)统一，两种引擎分别在两种沙箱完成多轮任务。[升级保留旧镜像](../scripts/worker-pins.ts)，回退时分别核对两种引擎 | 旧镜像仍受版本和固定摘要限制 |
+| ARCH-04 | P0 | [协议](../packages/runner/src/runtime-protocol.ts)和[执行通道](../packages/runner/src/harness.ts)统一，两种引擎分别在两种沙箱完成多轮任务。[核验镜像摘要](../scripts/worker-pins.ts)，回退时分别核对两种引擎 | 缺握手字段或构建摘要不符时拒绝执行 |
 | ARCH-05 | P1 | [远程适配器](../apps/api/src/modules/execution/remote-runner.ts)已验证幂等启动、状态查询、回执补传与取消，HTTPS 代理丢失启动与动作响应后可恢复 | 跨主机需验证 HTTPS 和时钟 |
 | ARCH-06 | P1 | [独立执行节点](../apps/executor/src/main.ts)可并行工作、排空退出，[双进程试验](../tests/integration/executor/takeover.integration.ts)通过 | 仅隔离执行分布式部署，控制平台仍为单写 |
 | ARCH-07 | P1 | [任务租约](../apps/api/src/modules/jobs/job-ownership.ts)原子领取、续租、过期再领取、代次切换及迟到提交拒绝通过 | 控制端失去执行权后暂停，须核对续办 |
@@ -47,11 +47,11 @@
 - **按业务模块组织路由。** 账单、知识库、任务等模块各自注册路由。应用入口负责组装模块和公共中间件，启动入口负责监听端口及管理数据库、队列和沙箱的启停。
 - **隔离 HTTP 与业务逻辑。** 控制器负责校验输入、调用服务和转换响应。服务通过参数接收必要依赖、调用者身份和取消信号，不直接依赖 NestJS 或 Fastify 的请求对象。跨模块调用走公开的服务接口。
 - **统一处理公共逻辑。** Nest 守卫按入口核验身份，异常过滤器统一转换错误，Fastify 钩子生成请求编号、记录脱敏日志并确认写入。服务层核验团队、资源和操作权限，后台任务与 HTTP 请求复用同一套授权规则。
-- **每批迁移都要可验证。** 在业务层测试权限和状态变化，在 HTTP 层测试成功、参数错误、未登录和无权访问。合并前通过类型检查、相关回归测试和构建。
+- **每批变更都要可验证。** 在业务层测试权限和状态变化，在 HTTP 层测试成功、参数错误、未登录和无权访问。合并前通过类型检查、相关回归测试和构建。
 
-### 迁移与验收
+### 版本变更与验收
 
-- [x] **接口和启动对照。** 相同脚本核对 18 组请求的路径、状态、关键响应字段、错误和会话行为。验证开发、生产和旧版回退，中心数据另做版本升级与回滚演练。
+- [x] **接口和启动对照。** 相同脚本核对 18 组请求的路径、状态、关键响应字段、错误和会话行为。验证开发、生产和同一 DB03 版本回退，另做版本变更与回滚演练。
 - [x] **流式响应和负载。** 覆盖 NDJSON 首事件、断连取消、A2A SSE 重订阅、MCP Streamable HTTP 实际客户端与撤权重试。目标部署容量继续按产品 12 联验。
 
 - [x] **模块边界。** 拆出任务、数字员工、运行上下文、协作和模型调用。编辑器、工作台、任务中心和员工页面按职责拆分。执行[依赖检查](../tests/architecture/module-boundaries.test.ts)和[界面交互回归](../apps/web/tests/integration/inbox/inbox-navigation.integration.ts)。
