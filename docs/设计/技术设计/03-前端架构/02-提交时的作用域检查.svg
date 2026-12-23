@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1050" viewBox="0 0 1440 1050" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">提交时的作用域检查</title><desc id="desc">影响预览和修订冲突共用状态码，前端需要区分返回结构。业务页面 / 共享客户端 / 控制器 / 业务事务。0 → 1 → 提交变更和基线。1 → 2 → 绑定账号与团队。2 → 3 → 校验权限和影响。3 → 1 → 409 与 impactPreview。1 → 0 → 请求确认受影响对象。0 → 1 → 确认同一变更。1 → 1 → 重新核对用户、团队和输入，附带 impactLock。1 → 2 → 提交确认后的请求。2 → 3 → 重算影响并提交。3 → 0 → 重新获取当前投影。普通过期修订不会自动按影响确认重试。</desc>
+<title id="title">提交时的作用域检查</title><desc id="desc">影响预览和修订冲突共用状态码，前端需要区分返回结构。业务页面 / 共享客户端 / 控制器 / 业务事务。0 → 1 → 提交变更和基线。1 → 2 → 绑定账号与空间。2 → 3 → 校验权限和影响。3 → 1 → 409 与 impactPreview。1 → 0 → 请求确认受影响对象。0 → 1 → 确认同一变更。1 → 1 → 重新核对用户、空间和输入，附带 impactLock。1 → 2 → 提交确认后的请求。2 → 3 → 重算影响并提交。3 → 0 → 重新获取当前投影。普通过期修订不会自动按影响确认重试。</desc>
 <rect x="0" y="0" width="1440" height="1050" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    前端架构</text>
@@ -32,7 +32,7 @@
 <line x1="568.3333333333333" y1="390" x2="902.6666666666666" y2="390" stroke="#15627c" stroke-width="2.3"></line>
 <polygon points="902.7,390 889.7,384.0 889.7,396.0" fill="#15627c"></polygon>
 <rect x="646.0" y="353" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="377" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">绑定账号与团队</text>
+<text x="735.0" y="377" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">绑定账号与空间</text>
 <text x="65" y="383" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">02</text>
 <circle cx="906.6666666666666" cy="459" r="5" fill="#0a715c"></circle>
 <line x1="911.6666666666666" y1="459" x2="1246.0" y2="459" stroke="#0a715c" stroke-width="2.3"></line>
@@ -59,7 +59,7 @@
 <text x="391.7" y="653" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">确认同一变更</text>
 <text x="65" y="659" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">06</text>
 <rect x="132" y="693" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="728" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">重新核对用户、团队和输入，附带 impactLock</text>
+<text x="735" y="728" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">重新核对用户、空间和输入，附带 impactLock</text>
 <text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
 <circle cx="563.3333333333333" cy="804" r="5" fill="#15627c"></circle>
 <line x1="568.3333333333333" y1="804" x2="902.6666666666666" y2="804" stroke="#15627c" stroke-width="2.3"></line>

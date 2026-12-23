@@ -19,6 +19,7 @@ export function useTaskDetail(
   // Keep visits separate, and invalidate parameter lookups even within a visit.
   let visit = 0,
     inspection = 0
+  let openedRequest: string | undefined
   onBeforeUnmount(() => {
     visit++
     inspection++
@@ -56,8 +57,10 @@ export function useTaskDetail(
   const manual = ref<ActionSummary>()
   const inspecting = ref('')
   const manualKey = computed(() =>
-    application.value?.operationName && !reviewAction.value
-      ? [team.value.id, key.value, application.value.updated].join('/')
+    application.value?.operationName &&
+    !reviewAction.value &&
+    application.value.approvalRequestId === openedRequest
+      ? [team.value.id, key.value, application.value.updated, openedRequest].join('/')
       : undefined,
   )
   watch(
@@ -69,7 +72,12 @@ export function useTaskDetail(
       if (!stamp) return
       inspecting.value = '正在读取原始参数，请稍候'
       try {
-        const result = await api<ActionSummary>('jobs', { op: 'inspect', team: team.value.id, id: key.value })
+        const result = await api<ActionSummary>('jobs', {
+          op: 'inspect',
+          team: team.value.id,
+          id: key.value,
+          approvalRequestId: openedRequest,
+        })
         if (request !== inspection) return
         manual.value = result
         inspecting.value = ''
@@ -98,6 +106,7 @@ export function useTaskDetail(
   const isBusy = computed(() => (busy.value ? '正在处理，请稍候' : ''))
   function open(item: WorkSummary) {
     visit++
+    openedRequest = item.approvalRequestId
     key.value = item.id
     mode.value = 'detail'
     reason.value = ''
@@ -105,15 +114,25 @@ export function useTaskDetail(
   }
   function closeDetail() {
     visit++
+    openedRequest = undefined
     target.value = key.value = ''
   }
   watch(missing, closeDetail)
   watch(picked, (item) => {
+    // A refreshed list can contain another request for the same job. Never
+    // carry an open confirmation or rejection reason into that request.
+    if (item && application.value && item.approvalRequestId !== openedRequest) {
+      closeDetail()
+      if (!busy.value) toast('审批申请已更新，请重新打开核对', true)
+      return
+    }
     if (key.value && !target.value && !item) closeDetail()
   })
   async function update(op: 'approve' | 'reject' | 'reschedule' | 'cancel' | 'resume' | 'retry') {
     const origin = visit
-    if ((op === 'approve' || op === 'reject') && (inspecting.value || !application.value)) return
+    const deciding = op === 'approve' || op === 'reject'
+    const request = application.value
+    if (deciding && (inspecting.value || !request || request.approvalRequestId !== openedRequest)) return
     if (op === 'approve' && selfWhy.value) return
     if (!picked.value || busy.value) return
     if (op === 'reschedule') {
@@ -139,7 +158,19 @@ export function useTaskDetail(
     )
       return
     const changed = await action(
-      { op, id: key.value, reason: reason.value, proof: proposed.value?.proof, due: Date.parse(date.value) },
+      {
+        op,
+        id: key.value,
+        ...(op === 'reschedule' && { due: Date.parse(date.value) }),
+        ...(op === 'reject' && { reason: reason.value }),
+        ...(deciding && { proof: proposed.value?.proof }),
+        ...(deciding &&
+          request?.approvalRequestId && {
+            approvalRequestId: request.approvalRequestId,
+            expectedRevision: request.updated,
+            commandId: 'review-' + request.approvalRequestId,
+          }),
+      },
       '已处理任务',
     )
     if (origin !== visit) return

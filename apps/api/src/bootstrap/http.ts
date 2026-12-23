@@ -29,8 +29,17 @@ export async function application(store: Store, opts: Options = {}) {
       'MIRA_ORIGIN 需为 HTTPS 源地址，不带末尾斜线，且仅可用于构建版',
     )
   }
-  const inviteOnly = Boolean(origin || opts.inviteOnly)
-  const cookieName = origin ? '__Host-mira_session' : 'mira_session'
+  const inviteOnly = Boolean(origin || opts.inviteOnly || store.enterprise)
+  if (store.enterprise) {
+    check(
+      !store.db.prepare('SELECT 1 FROM miraLibraryRoots LIMIT 1').get(),
+      '当前安装已存在旧知识库。请先离线核对归属和引用，再启用企业服务。',
+      409,
+    )
+  }
+  const cookieName =
+    (origin ? '__Host-mira_session' : 'mira_session') +
+    (store.enterprise ? '_' + store.enterprise.cookieSuffix : '')
   const cookieFlags = origin
     ? '; HttpOnly; Path=/; SameSite=Strict; Secure'
     : '; HttpOnly; Path=/api; SameSite=Strict'

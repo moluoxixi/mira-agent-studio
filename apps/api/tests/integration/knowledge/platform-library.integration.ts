@@ -42,7 +42,7 @@ test('跨团队共享按人员和文档限定，读取原件、Agent、撤权、
   join()
   const id = act({ op: 'kb.create', name: '门店培训' })
   const first = act({ op: 'kb.save', id, name: '公报', content: '交接单上有橘子 27 箱。' })
-  const second = act({ op: 'kb.save', id, name: '内部账目', content: '交接单上有橘子 91 箱。' })
+  const second = act({ op: 'kb.save', id, name: '内部账目', content: '交接单上有橘子九十一箱。' })
   const master = () => db.space(user, team).team.services.find((s) => s.id === id)!
   const shared = () => db.space(member, other).team
   const sync = (members: string[], level = 'read') =>
@@ -101,7 +101,10 @@ test('跨团队共享按人员和文档限定，读取原件、Agent、撤权、
     )
   const events = await run()
   assert.ok(events.some((e) => e.type === 'context' && e.evidence[0].text.includes('27')))
-  assert.doesNotMatch(JSON.stringify(events), /91|内部账目/)
+  // Match protected data and its id without confusing timestamps or random ids for the quantity.
+  const stream = JSON.stringify(events)
+  assert.doesNotMatch(stream, /九十一|内部账目/)
+  assert.ok(!stream.includes(second))
   assert.ok(
     libraryAudience(db, db.space(user, team).team, user, id).teams.find((g) => g.team === other)?.agents
       .length,

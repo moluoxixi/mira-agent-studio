@@ -47,6 +47,7 @@ function rootLibrary(db: DatabaseSync, row: { team: string; id: string }) {
 }
 
 export function requireEmptyLibrary(store: Store, user: string) {
+  check(!store.enterprise, '请在「知识库」中接入企业已登记的来源。', 409)
   allow(store.registry.operator(user), '仅平台管理员可以接入全平台知识库')
   check(
     !roots(store.db).length,

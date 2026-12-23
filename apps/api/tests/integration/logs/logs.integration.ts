@@ -172,7 +172,18 @@ test('LOG-01/05：真实队列完成驳回、重试、批准和恢复，删除�
     assert.equal(f.call({ op: 'list', id: key.id }).calls, 0)
     jobs.update(reviewer, { ...input, op: 'reject', reason: marker })
     jobs.update(f.user, { ...input, op: 'retry' })
-    jobs.update(reviewer, { ...input, op: 'approve' })
+    assert.throws(() => jobs.update(reviewer, { ...input, op: 'approve' }), { code: 'RECONFIRM_REQUIRED' })
+    const [request] = jobs.list(reviewer, { team: f.team, op: 'list' }).approvals
+    const command = {
+      ...input,
+      op: 'approve',
+      commandId: 'approved-retry',
+      approvalRequestId: request.approvalRequestId,
+      expectedRevision: request.updated,
+    }
+    const receipt = jobs.update(reviewer, command)
+    assert.equal(receipt?.attempt, 2)
+    assert.deepEqual(jobs.update(reviewer, command), receipt)
     jobs.pump()
     for (let n = 0; n < 100 && jobs.read(f.user, f.team, key.id).status !== 'done'; n++) await delay(10)
     assert.equal(jobs.read(f.user, f.team, key.id).status, 'done')

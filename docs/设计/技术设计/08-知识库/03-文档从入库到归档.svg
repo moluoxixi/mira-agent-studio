@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">文档从入库到归档</title><desc id="desc">同一个文档标识可有多版内容。原件、抽取正文、索引和引用之间都有明确关系。历史引用 / 读取时核对当时的版本以及当前可见范围。新稿、移动和归档不能静默替换历史依据。。导入或编写 → 选择目录，登记文档名称，检查格式和正文。。保存版本 → 保留原件状态、摘要、作者和内容，生成新的版本号。。分段和索引 → 按内容切分，建立本地索引或准备外部处理副本。。确定适用范围 → 核对使用人和文档。正式制度另行审批和判断有效期。。检索与查看 → 只在获准范围中查找，命中后记录具体依据。。停用或归档 → 从可检索集合移除，保留恢复和历史核对所需信息。。在回收站恢复与最终删除是不同动作。仍有远程副本的文档不能直接完成永久移除。</desc>
+<title id="title">文档从入库到归档</title><desc id="desc">旧部署追溯。同一个文档标识可有多版内容。原件、抽取正文、索引和引用之间都有明确关系。历史引用 / 读取时核对当时的版本以及当前可见范围。新稿、移动和归档不能静默替换历史依据。。导入或编写 → 选择目录，登记文档名称，检查格式和正文。。保存版本 → 保留原件状态、摘要、作者和内容，生成新的版本号。。分段和索引 → 按内容切分，建立本地索引或准备外部处理副本。。确定适用范围 → 核对使用人和文档。正式制度另行审批和判断有效期。。检索与查看 → 只在获准范围中查找，命中后记录具体依据。。停用或归档 → 从可检索集合移除，保留恢复和历史核对所需信息。。在回收站恢复与最终删除是不同动作。仍有远程副本的文档不能直接完成永久移除。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    知识库</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    08.03</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">文档从入库到归档</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">同一个文档标识可有多版内容。原件、抽取正文、索引和引用之间都有明确关系。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">旧部署追溯。同一个文档标识可有多版内容。原件、抽取正文、索引和引用之间都有明确关系。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>

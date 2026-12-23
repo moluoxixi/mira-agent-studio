@@ -1,70 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">授权判断的四个层次</title><desc id="desc">以一次查询为例，范围从调用者逐层缩小到最终可见的结果。当前请求是否获准 / 各层只决定本层的范围，后续动作仍要通过下一层。身份 → 个人账号与有效会话 → 被派工的岗位身份 → 独立登记的机器调用者。团队角色 → 检查当前成员关系 → 检查团队与资源域 → 核对基础动作权限。版本与资源 → 生效版本和试点名单 → 工具与 Skill 的授权 → 知识范围和导出级别。业务访问 → 业务主体是否匹配 → 当前操作是否要审批 → 交付前确认访问仍有效。部署管理员和团队管理员可以是不同的人。需要两种身份时，只有同时满足才能操作。</desc>
-<rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">一次操作由谁判定</title><desc id="desc">以工作台调用库存工具为例。不同责任方分别核对本次操作。责任方 / 核对 / 不随之授予。企业身份源 → 签发者、主体与在职状态 → 应用资格。企业权限中心 → 准入和角色或动作上限 → 具体助手的访问权。Mira → 空间、资源、版本与动作 → 下游业务数据。独立 MCP 网关 → 入口、主体、目标、授权与投递 → 用户的业务审批权。企业业务系统 → 业务动作、仓库、单据和审批 → 其他系统权限。企业无需维护内部接口。外部应用直接访问网关，独立证明其授权范围。</desc>
+<rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    身份与团队</text>
-<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    02.02</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">授权判断的四个层次</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以一次查询为例，范围从调用者逐层缩小到最终可见的结果。</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    02.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">一次操作由谁判定</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以工作台调用库存工具为例。不同责任方分别核对本次操作。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">部署管理员和团队管理员可以是不同的人。需要两种身份时，只有同时满足才能操作。</text>
-<rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
-<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">当前请求是否获准</text>
-<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">各层只决定本层的范围，后续动作仍要通过下一层</text>
-<line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
-<line x1="210.0" y1="330" x2="1230.0" y2="330" stroke="#4f6581" stroke-width="2"></line>
-<line x1="210.0" y1="330" x2="210.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="210.0,363 216.0,350.0 204.0,350.0" fill="#4f6581"></polygon>
-<rect x="50.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="60.0" y="380" width="300.0" height="60" rx="10" fill="#eeedff"></rect>
-<text x="210.0" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">身份</text>
-<circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">个人账号与有效会话</text>
-<line x1="71.0" y1="538" x2="349.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">被派工的岗位身份</text>
-<line x1="71.0" y1="624" x2="349.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立登记的机器调用者</text>
-<line x1="550.0" y1="330" x2="550.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="550.0,363 556.0,350.0 544.0,350.0" fill="#4f6581"></polygon>
-<rect x="390.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="400.0" y="380" width="300.0" height="60" rx="10" fill="#e7f3fa"></rect>
-<text x="550.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">团队角色</text>
-<circle cx="418.0" cy="480" r="4" fill="#15627c"></circle>
-<text x="433.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">检查当前成员关系</text>
-<line x1="411.0" y1="538" x2="689.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="418.0" cy="566" r="4" fill="#15627c"></circle>
-<text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">检查团队与资源域</text>
-<line x1="411.0" y1="624" x2="689.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="418.0" cy="652" r="4" fill="#15627c"></circle>
-<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对基础动作权限</text>
-<line x1="890.0" y1="330" x2="890.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="890.0,363 896.0,350.0 884.0,350.0" fill="#4f6581"></polygon>
-<rect x="730.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="740.0" y="380" width="300.0" height="60" rx="10" fill="#e0f5ee"></rect>
-<text x="890.0" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">版本与资源</text>
-<circle cx="758.0" cy="480" r="4" fill="#0a715c"></circle>
-<text x="773.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">生效版本和试点名单</text>
-<line x1="751.0" y1="538" x2="1029.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="758.0" cy="566" r="4" fill="#0a715c"></circle>
-<text x="773.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">工具与 Skill 的授权</text>
-<line x1="751.0" y1="624" x2="1029.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="758.0" cy="652" r="4" fill="#0a715c"></circle>
-<text x="773.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">知识范围和导出级别</text>
-<line x1="1230.0" y1="330" x2="1230.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="1230.0,363 1236.0,350.0 1224.0,350.0" fill="#4f6581"></polygon>
-<rect x="1070.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="1080.0" y="380" width="300.0" height="60" rx="10" fill="#fff2da"></rect>
-<text x="1230.0" y="419" fill="#94540d" font-size="23" font-weight="bold" text-anchor="middle">业务访问</text>
-<circle cx="1098.0" cy="480" r="4" fill="#94540d"></circle>
-<text x="1113.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">业务主体是否匹配</text>
-<line x1="1091.0" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="1098.0" cy="566" r="4" fill="#94540d"></circle>
-<text x="1113.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前操作是否要审批</text>
-<line x1="1091.0" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
-<circle cx="1098.0" cy="652" r="4" fill="#94540d"></circle>
-<text x="1113.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">交付前确认访问仍有效</text>
+<line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="792" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">企业无需维护内部接口。外部应用直接访问网关，独立证明其授权范围。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">责任方</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">核对</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">不随之授予</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">企业身份源</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">签发者、主体与在职状态</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">应用资格</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">企业权限中心</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">准入和角色或动作上限</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">具体助手的访问权</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">Mira</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">空间、资源、版本与动作</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">下游业务数据</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">独立 MCP 网关</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">入口、主体、目标、授权与投递</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">用户的业务审批权</text>
+<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">企业业务系统</text>
+<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">业务动作、仓库、单据和审批</text>
+<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">其他系统权限</text>
 </svg>

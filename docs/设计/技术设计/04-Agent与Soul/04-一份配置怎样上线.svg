@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">一份配置怎样上线</title><desc id="desc">以下为启用审核和试点时的一条路径。团队可按策略省去可选环节。版本回退 / 取历史配置新建版本，保留回退来源。实时权限、业务身份和审核条件仍要重新核对。。保存草稿 → 核对版本和角色来源，解析工具、文件和协作关系。。试跑与测试 → 记录当前配置下的试跑、每道题的结果和人工反馈。。选择发布范围 → 明确团队、仅自己或指定成员，按需选择试点。。独立审核 → 另一位有权发布的人核对差异、使用范围和试跑依据。。产生版本 → 冻结配置、发布说明、依据和发布人，分配递增版本号。。使用与调整 → 按试点成员选择版本，结合反馈决定后续发布或下架。。审核申请、测试结果、人工反馈和业务回执回答不同问题，不能互相替代。</desc>
+<title id="title">一份配置怎样上线</title><desc id="desc">以下为启用审核和试点时的一条路径。空间可按策略省去可选环节。版本回退 / 取历史配置新建版本，保留回退来源。实时权限、业务身份和审核条件仍要重新核对。。保存草稿 → 核对版本和角色来源，解析工具、文件和协作关系。。试跑与测试 → 记录当前配置下的试跑、每道题的结果和人工反馈。。选择发布范围 → 明确空间、仅自己或指定成员，按需选择试点。。独立审核 → 另一位有权发布的人核对差异、使用范围和试跑依据。。产生版本 → 冻结配置、发布说明、依据和发布人，分配递增版本号。。使用与调整 → 按试点成员选择版本，结合反馈决定后续发布或下架。。审核申请、测试结果、人工反馈和业务回执回答不同问题，不能互相替代。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Agent与Soul</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    04.04</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">一份配置怎样上线</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以下为启用审核和试点时的一条路径。团队可按策略省去可选环节。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以下为启用审核和试点时的一条路径。空间可按策略省去可选环节。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
@@ -30,7 +30,7 @@
 <rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
 <text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择发布范围</text>
-<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">明确团队、仅自己或指定成员，按</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">明确空间、仅自己或指定成员，按</text>
 <text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">需选择试点。</text>
 <line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>

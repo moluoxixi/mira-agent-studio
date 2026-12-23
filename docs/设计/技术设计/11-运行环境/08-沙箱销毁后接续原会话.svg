@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">沙箱销毁后接续原会话</title><desc id="desc">待实现。平台保存步骤和回执，持久存储保留获准文件与会话历史。只读历史无需启动沙箱。文件或历史缺失 / 保留最后可核实的内容并说明缺口。拒绝空白续接，不重新下单或自动发布。。准备等待 → 库存意见已确认。停止新动作，登记收尾意图。提交保存点 → 核对文件、引擎历史和进度，提交可恢复版本。释放沙箱 → 先记意图。核清挂载失效、终止和清理。批准后续算 → 尚需计算且条件齐备，自动排队续办。重挂与恢复 → 按固定路径找回文件与原生会话，只送新输入。交付建议 → 检查上一轮和文件是否完整，复用原库存意见。执行记录和沙箱实例可以改变，用户仍在同一会话中。未保存的编辑、进程内存和网络连接无法由工作区恢复。</desc>
+<title id="title">沙箱销毁后接续原会话</title><desc id="desc">待实现。平台保存步骤和回执，持久存储保留获准文件与会话历史。只读历史无需启动沙箱。文件或历史缺失 / 保留最后可核实的内容并说明缺口。拒绝空白续接，不重新下单或自动发布。。准备等待 → 库存意见已确认。停止新动作，登记收尾意图。提交保存点 → 核对文件、引擎历史和进度，提交可恢复版本。释放沙箱 → 先记意图，核实停写、终止和清理。条件齐备续算 → 尚需计算且条件齐备，自动排队续办。重挂或导入 → 按固定路径找回文件与原生会话，只送新输入。交付建议 → 检查上一轮和文件是否完整，复用原库存意见。阿里云重挂 AgenticFS，Fast 在新节点导入核准版本。用户仍在原会话，未保存的编辑可能丢失。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
@@ -9,7 +9,7 @@
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">执行记录和沙箱实例可以改变，用户仍在同一会话中。未保存的编辑、进程内存和网络连接无法由工作区恢复。</text>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">阿里云重挂 AgenticFS，Fast 在新节点导入核准版本。用户仍在原会话，未保存的编辑可能丢失。</text>
 <rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
@@ -30,14 +30,13 @@
 <rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
 <text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">释放沙箱</text>
-<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">先记意图。核清挂载失效、终止和</text>
-<text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">清理</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">先记意图，核实停写、终止和清理</text>
 <line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
 <rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
-<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">批准后续算</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">条件齐备续算</text>
 <text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">尚需计算且条件齐备，自动排队续</text>
 <text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">办</text>
 <line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
@@ -45,7 +44,7 @@
 <rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
-<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">重挂与恢复</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">重挂或导入</text>
 <text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">按固定路径找回文件与原生会话，</text>
 <text x="549" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">只送新输入</text>
 <line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">连接登记与使用范围</title><desc id="desc">管理员先确定系统能接到哪里，业务模块再决定本次可以把哪些内容送过去。团队连接登记表 / 类型、固定目标、授权方式、用途、修订时间和启用状态。模型 → Responses 和 Chat → 模型标识、上下文、单价 → 团队选择和 Agent 绑定。工具与业务 → 上游 MCP 和业务接口 → 来源授权与工具字段映射 → 当前身份和业务审批。知识 → RAGFlow 和知识检索 API → 唯一数据集或检索适配器 → 逐文档或整库检索范围。协作与内容 → A2A 和 Skill 来源 → 协作目录或技能导入 → 分工、版本与可发送内容。平台配置能否访问连接，团队决定谁能使用资源，接收方还要确认本次身份与操作。</desc>
+<title id="title">连接登记与使用范围</title><desc id="desc">管理员先确定系统能接到哪里，业务模块再决定本次可以把哪些内容送过去。受信连接登记 / 类型、固定目标、授权方式、用途、修订时间和启用状态。模型 → Responses 和 Chat → 模型标识、上下文、单价 → 资源范围和 Agent 绑定。工具与业务 → 上游 MCP 和业务接口 → 来源授权与工具字段映射 → 网关验权用票，企业核业务权。知识 → RAGFlow 和知识检索 API → 唯一数据集或检索适配器 → 逐文档或整库检索范围。协作与内容 → A2A 和 Skill 来源 → 协作目录或技能导入 → 分工、版本与可发送内容。连接限定访问目标，平台核验资源范围，企业按当前业务身份和操作作决定。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    模型与连接</text>
@@ -9,9 +9,9 @@
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">平台配置能否访问连接，团队决定谁能使用资源，接收方还要确认本次身份与操作。</text>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">连接限定访问目标，平台核验资源范围，企业按当前业务身份和操作作决定。</text>
 <rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
-<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">团队连接登记表</text>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">受信连接登记</text>
 <text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">类型、固定目标、授权方式、用途、修订时间和启用状态</text>
 <line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="210.0" y1="330" x2="1230.0" y2="330" stroke="#4f6581" stroke-width="2"></line>
@@ -27,7 +27,7 @@
 <text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型标识、上下文、单价</text>
 <line x1="71.0" y1="624" x2="349.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">团队选择和 Agent 绑定</text>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">资源范围和 Agent 绑定</text>
 <line x1="550.0" y1="330" x2="550.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="550.0,363 556.0,350.0 544.0,350.0" fill="#4f6581"></polygon>
 <rect x="390.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
@@ -40,7 +40,8 @@
 <text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">来源授权与工具字段映射</text>
 <line x1="411.0" y1="624" x2="689.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="418.0" cy="652" r="4" fill="#15627c"></circle>
-<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前身份和业务审批</text>
+<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">网关验权用票，企业核业务</text>
+<text x="433.0" y="690" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">权</text>
 <line x1="890.0" y1="330" x2="890.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="890.0,363 896.0,350.0 884.0,350.0" fill="#4f6581"></polygon>
 <rect x="730.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>

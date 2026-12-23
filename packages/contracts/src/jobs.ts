@@ -20,6 +20,22 @@ export type Conversation = {
 }
 
 export type JobReceipt = { id: string; session: string }
+export type ApprovalCommand = {
+  op: 'approve' | 'reject'
+  team: string
+  id: string
+  approvalRequestId: string
+  expectedRevision: number
+  commandId: string
+  proof?: string
+  reason?: string
+}
+export type ApprovalReceipt = {
+  ok: true
+  approvalRequestId: string
+  attempt: number
+  decision: 'approved' | 'rejected'
+}
 export type JobSubmission = {
   op: 'send'
   team: string

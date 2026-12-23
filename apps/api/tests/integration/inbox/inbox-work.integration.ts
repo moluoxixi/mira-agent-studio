@@ -156,7 +156,16 @@ test('任务审批仅当前处理人收到，驳回、重试、补件和完成�
   jobs.update(member, { team, id, op: 'retry' })
   assert.equal(get(member, 'failure').length, 0)
   assert.equal(list(owner).unread, 1)
-  jobs.update(owner, { team, id, op: 'approve' })
+  assert.throws(() => jobs.update(owner, { team, id, op: 'approve' }), { code: 'RECONFIRM_REQUIRED' })
+  const [current] = jobs.list(owner, { team, op: 'list' }).approvals
+  jobs.update(owner, {
+    team,
+    id,
+    op: 'approve',
+    commandId: 'after-retry',
+    approvalRequestId: current.approvalRequestId,
+    expectedRevision: current.updated,
+  })
   assert.equal(get(owner, 'approval').length, 0)
   const j = raw(id)
   assert.equal(j.status, 'queued')
@@ -188,19 +197,41 @@ test('任务审批到期仅催办新处理人，旧提醒不能转交、审批�
     request = raw(id)
   const [prior] = get(owner, 'approval')
   assert.equal(open(owner, prior.id), 'tasks/review/' + id)
+  const [first] = jobs.list(owner, { team, op: 'list' }).approvals
+  const expired = {
+    team,
+    id,
+    op: 'approve',
+    commandId: 'expired',
+    approvalRequestId: first.approvalRequestId,
+    expectedRevision: first.updated,
+  }
   request.deadline = Date.now() - 1
+  persist(request)
+  assert.throws(() => jobs.update(owner, expired), { code: 'RECONFIRM_REQUIRED' })
   assert.equal(assignReviewer(store.space(owner, team).team, request), true)
   assert.equal(request.assignedReviewer, alternate)
   persist(request)
   assert.equal(get(owner, 'approval').length, 0)
   assert.throws(() => open(owner, prior.id))
   assert.throws(() => jobs.update(owner, { op: 'approve', team, id }))
+  assert.throws(() => jobs.update(owner, expired), { status: 403 })
   const [next] = get(alternate, 'approval')
   assert.ok(next.unread)
   assert.match(next.title, /超时/)
   assert.equal(get(member, 'task')[0].due, request.deadline)
   assert.equal(open(alternate, next.id), 'tasks/review/' + id)
-  jobs.update(alternate, { op: 'approve', team, id })
+  const [current] = jobs.list(alternate, { team, op: 'list' }).approvals
+  assert.notEqual(current.approvalRequestId, first.approvalRequestId)
+  assert.throws(() => jobs.update(alternate, expired), { code: 'RECONFIRM_REQUIRED' })
+  jobs.update(alternate, {
+    op: 'approve',
+    team,
+    id,
+    commandId: 'after-transfer',
+    approvalRequestId: current.approvalRequestId,
+    expectedRevision: current.updated,
+  })
   assert.equal(get(alternate, 'approval').length, 0)
   assert.equal(get(member, 'task')[0].status, 'progress')
 })

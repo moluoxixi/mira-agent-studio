@@ -75,6 +75,7 @@ test('HTTP 从空白团队到发布、邀请、试用、回滚、撤权与重开
       assert.equal((await diagram(file, other.cookie)).status, 403)
     }
     for (const file of [
+      '评审稿/企业接入对象关系.svg',
       'acceptance.json',
       'acceptance.html',
       'current/',
@@ -135,7 +136,9 @@ test('HTTP 从空白团队到发布、邀请、试用、回滚、撤权与重开
       )
     }
     const dir = new URL('../../../../../docs/设计/', import.meta.url)
-    const all = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.svg'))
+    const all = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) =>
+      /^(技术设计|交互设计)\/.+\.svg$/.test(f),
+    )
     assert.deepEqual([...files].sort(), all.sort())
     assert.ok(files.size >= 59)
     for (const file of files) {

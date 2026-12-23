@@ -1,63 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">目录同步与异常处理</title><desc id="desc">待实现。定时与手动触发共用批次控制。首次全量预览获批后，正常批次按规则自动执行。缺页或异常缩减 / 暂停普通批次，保留原快照和游标。可信单人停用可独立生效。。核对企业 → 确认连接、范围、规则版本和上次成功游标。领取批次 → 每个连接只允许一个有效批次。重复触发返回原记录。拉取并暂存 → 完整收集组织、人员与任职关系，核对全部分页。预览变化 → 核对身份、映射、调岗、停用和待交接事项。提交变化 → 变更与成功游标一并提交，旧批次不能覆盖新停用。回读与追踪 → 确认成员资格、失效范围、审计和下次执行时间。先到的人员等待登录认领，先登录的账号等待核实。超过允许延迟时暂停依赖过期资格的操作，核对后恢复。</desc>
-<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">每家企业只选一种空间管理方式</title><desc id="desc">企业接入配置决定谁能维护业务空间及成员。角色与资源共享由 Mira 管理。操作 / 手动创建 / 企业消息同步。维护人 → 已授权管理员和负责人 → 企业签名消息。成员 → 从已核验的人员中增减 → 企业主动推送，Mira 不拉取。生效 → 核角色、范围与预期修订 → 去重、核代次、连续修订和完整性。异常 → 负责人失权先封闭，等待补任 → 缺失或过期先阻断，等企业补发。切换 → 推送前核完整基线和映射 → 转手动先取最终清单、核对责任人。同一租户不混用两种来源。企业撤销身份立即生效，切换和旧快照均不能恢复旧授权。</desc>
+<rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    身份与团队</text>
-<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    02.05</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">目录同步与异常处理</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">待实现。定时与手动触发共用批次控制。首次全量预览获批后，正常批次按规则自动执行。</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    02.05</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">每家企业只选一种空间管理方式</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">企业接入配置决定谁能维护业务空间及成员。角色与资源共享由 Mira 管理。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">先到的人员等待登录认领，先登录的账号等待核实。超过允许延迟时暂停依赖过期资格的操作，核对后恢复。</text>
-<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
-<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
-<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核对企业</text>
-<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">确认连接、范围、规则版本和上次</text>
-<text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">成功游标</text>
-<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
-<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
-<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
-<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">领取批次</text>
-<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">每个连接只允许一个有效批次。重</text>
-<text x="549" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">复触发返回原记录</text>
-<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
-<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
-<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
-<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">拉取并暂存</text>
-<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">完整收集组织、人员与任职关系，</text>
-<text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对全部分页</text>
-<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
-<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
-<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
-<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">预览变化</text>
-<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对身份、映射、调岗、停用和待</text>
-<text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">交接事项</text>
-<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
-<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
-<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
-<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">提交变化</text>
-<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">变更与成功游标一并提交，旧批次</text>
-<text x="549" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">不能覆盖新停用</text>
-<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
-<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
-<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
-<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">回读与追踪</text>
-<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">确认成员资格、失效范围、审计和</text>
-<text x="75" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">下次执行时间</text>
-<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
-<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">缺页或异常缩减</text>
-<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
-<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">暂停普通批次，保留原快照和游标。可信单人停用可独立生效。</text>
+<line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="792" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">同一租户不混用两种来源。企业撤销身份立即生效，切换和旧快照均不能恢复旧授权。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">操作</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">手动创建</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">企业消息同步</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">维护人</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">已授权管理员和负责人</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">企业签名消息</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">成员</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">从已核验的人员中增减</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">企业主动推送，Mira 不拉取</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">生效</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核角色、范围与预期修订</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">去重、核代次、连续修订和完整性</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">异常</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">负责人失权先封闭，等待补任</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">缺失或过期先阻断，等企业补发</text>
+<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">切换</text>
+<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">推送前核完整基线和映射</text>
+<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">转手动先取最终清单、核对责任人</text>
 </svg>

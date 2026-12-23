@@ -15,6 +15,7 @@ import {
   ui,
   go,
 } from '../../../app/studio'
+import EnterpriseDirectory from '../components/EnterpriseDirectory.vue'
 import SettingsLayout from '../../../shared/ui/SettingsLayout.vue'
 const name = ref(team.value.name),
   budget = ref(team.value.budget)
@@ -86,6 +87,7 @@ function expire() {
     <template #actions
       ><button class="primary" v-if="admin" @click="show('invite')"><Plus />邀请成员</button></template
     >
+    <EnterpriseDirectory v-if="admin && state.enterprise?.enabled" />
     <section class="box">
       <h3>
         团队成员 <small>{{ team.members.length }}</small>

@@ -54,6 +54,17 @@ export type WorkItem = {
   text: string
   files: ResourceFile[]
   operation?: ChatRequest['operation']
+  /** Revision the initiator acknowledged after the worker lost its lease or the answer failed. */
+  receiptClosedAtRevision?: number
+  /** Read-time view of an explicit, approved business result. Never persisted on a job. */
+  operationResult?: {
+    id: string
+    kind: import('./business.ts').OperationKind
+    source: string
+    at: number
+    fields: Record<string, string | number | boolean>
+    canClose?: true
+  }
   verification?: import('./quality.ts').Verification
   dataVerification?: import('./verification.ts').DataVerification
   policyVerification?: import('./policy-doc.ts').PolicyVerification
@@ -113,7 +124,7 @@ export type WorkSummary = Pick<
   | 'requestedBy'
   | 'actions'
   | 'withheld'
-> & { title: string }
+> & { title: string; approvalRequestId?: string }
 export type WorkList = {
   conversations: Conversation[]
   jobs: WorkSummary[]
@@ -134,6 +145,7 @@ export const itemRevision = (j: WorkItem) =>
     j.answerDenied || '',
     j.attachmentDenied || '',
     j.artifactDenied || '',
+    ...(j.operationResult ? [j.operationResult.id] : []),
   ].join('/')
 export const reviewLabel = {
   pending: '待审核',

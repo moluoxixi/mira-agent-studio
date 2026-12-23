@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">工作区依赖关系</title><desc id="desc">三个应用的部署和变更节奏可以不同。共享包只提供稳定的协议、规则和执行能力。Mira 工作区 / 根锁文件 · 统一构建 · 分工程声明依赖。Web 工作台 → Vue 页面与组合函数 → 用户交互与响应式状态 → 使用 contracts 与 domain。API 控制端 → NestJS + Fastify → 模块、协议、存储与调度 → 组合三个共享包的能力。执行节点 → 工作区与本地事件日志 → 受控指令通道 → 使用 runner 和执行协议。依赖方向从应用流向共享包。执行节点不加载团队工作台，页面不直接访问控制端数据库。</desc>
+<title id="title">工作区依赖关系</title><desc id="desc">当前 npm 工作区的三个应用可分别部署。独立 Java 工程与完整目标见第 04 节。Mira 工作区 / 根锁文件 · 统一构建 · 分工程声明依赖。Web 工作台 → Vue 页面与组合函数 → 用户交互与响应式状态 → 使用 contracts 与 domain。API 控制端 → NestJS + Fastify → 模块、协议、存储与调度 → 组合三个共享包的能力。执行节点 → 工作区与本地事件日志 → 受控指令通道 → 使用 runner 和执行协议。依赖方向从应用流向共享包。执行节点不加载团队工作台，页面不直接访问控制端数据库。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工程与模块</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    01.01</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">工作区依赖关系</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">三个应用的部署和变更节奏可以不同。共享包只提供稳定的协议、规则和执行能力。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">当前 npm 工作区的三个应用可分别部署。独立 Java 工程与完整目标见第 04 节。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>

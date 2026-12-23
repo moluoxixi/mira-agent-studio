@@ -29,18 +29,22 @@ function fixture(t: TestContext) {
   imports['features/knowledge/api'] = api
   return { ...ctx, library, api }
 }
-test('知识库主页面、建库、文档导入、检索、版本阅读和工具选择模板可以编译', () => {
+test('企业知识库、同源维护、历史资料阅读和工具选择模板可以编译', () => {
   for (const view of [
-    'CreateLibrary',
+    'EnterpriseLibrary',
+    'LibraryConnection',
+    'LibraryContent',
+    'LegacyLibrary',
     'LibraryDocuments',
     'DocumentReader',
     'LibrarySearch',
     'DocumentExplorer',
     'LibrarySettings',
-    'SourceChange',
+    'PlatformLibrary',
   ])
     compileView(folder + view + '.vue')
   compileView('features/knowledge/pages/Knowledge.vue')
+  compileView('features/teams/components/EnterpriseDirectory.vue')
   compileView('features/agents/components/ToolPicker.vue')
 })
 test('检索后只能按授权查看原文，问题变更、版本变化或撤权时不能回填旧片段', async (t) => {

@@ -3,8 +3,25 @@ import type { Space } from '@mira/domain/types'
 import type { WorkItem } from '@mira/domain/web'
 import { eligibleForTool } from '../operations/public.ts'
 import { jobSourcesCurrent } from '../knowledge/public.ts'
+import { fingerprint } from '@mira/runner/guards'
 
 export const approvalWindow = 24 * 60 * 60 * 1000
+// A job revision is monotonically incremented by JobRepository.save. The same
+// step (and therefore the same content proof) can be submitted more than once.
+export function approvalRequestId(j: WorkItem) {
+  const step = j.progress?.steps.find((s) => s.status === 'review')
+  return fingerprint([
+    j.team,
+    j.id,
+    j.attempt,
+    j.updated,
+    j.due,
+    j.assignedReviewer,
+    j.deadline,
+    step?.id,
+    step?.proof,
+  ])
+}
 export function subject(j: WorkItem) {
   const step = j.progress?.steps.find((s) => s.status === 'review')
   if (step)

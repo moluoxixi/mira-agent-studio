@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="981" viewBox="0 0 1440 981" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">跨团队申请与接收</title><desc id="desc">以门店团队向培训团队申请交接方法为例，申请指定版本、用途和交付方式。培训团队 / 资源广场 / 门店发布人 / 门店 Agent。0 → 1 → 贡献团队技能。1 → 0 → 核对来源与共享范围。0 → 1 → 批准上架摘要。2 → 1 → 选择版本并申请。1 → 0 → 提交具体团队与用途。0 → 1 → 批准本次交付方式。1 → 2 → 确认接收和责任人。2 → 3 → 选择获准的本地版本。3 → 1 → 用受控引用时再次核对来源有效性。来源更新后，接收方单独确认升级。需要在应用中换版时还须重新选择并发布 Agent。</desc>
+<title id="title">跨空间申请与接收</title><desc id="desc">以门店空间向培训空间申请交接方法为例，申请指定版本、用途和交付方式。培训空间 / 资源广场 / 门店发布人 / 门店 Agent。0 → 1 → 贡献空间技能。1 → 0 → 核对来源与共享范围。0 → 1 → 批准上架摘要。2 → 1 → 选择版本并申请。1 → 0 → 提交具体空间与用途。0 → 1 → 批准本次交付方式。1 → 2 → 确认接收和责任人。2 → 3 → 选择获准的本地版本。3 → 1 → 用受控引用时再次核对来源有效性。来源更新后，接收方单独确认升级。需要在应用中换版时还须重新选择并发布 Agent。</desc>
 <rect x="0" y="0" width="1440" height="981" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    资源广场与分发</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    16.02</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">跨团队申请与接收</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以门店团队向培训团队申请交接方法为例，申请指定版本、用途和交付方式。</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">跨空间申请与接收</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以门店空间向培训空间申请交接方法为例，申请指定版本、用途和交付方式。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="898" x2="1390" y2="898" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="926" width="7" height="24" rx="3" fill="#5142bd"></rect>
 <text x="76" y="945" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">来源更新后，接收方单独确认升级。需要在应用中换版时还须重新选择并发布 Agent。</text>
 <rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
-<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">培训团队</text>
+<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">培训空间</text>
 <line x1="220.0" y1="260" x2="220.0" y2="875" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="451.33333333333326" y="201" width="224" height="58" rx="11" fill="#e7f3fa"></rect>
 <text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">资源广场</text>
@@ -26,7 +26,7 @@
 <line x1="225.0" y1="321" x2="559.3333333333333" y2="321" stroke="#5142bd" stroke-width="2.3"></line>
 <polygon points="559.3,321 546.3,315.0 546.3,327.0" fill="#5142bd"></polygon>
 <rect x="313.66666666666663" y="284" width="156" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">贡献团队技能</text>
+<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">贡献空间技能</text>
 <text x="65" y="314" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">01</text>
 <circle cx="563.3333333333333" cy="390" r="5" fill="#15627c"></circle>
 <line x1="558.3333333333333" y1="390" x2="224.0" y2="390" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
@@ -50,7 +50,7 @@
 <line x1="558.3333333333333" y1="597" x2="224.0" y2="597" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
 <polygon points="224.0,597 237.0,603.0 237.0,591.0" fill="#15627c"></polygon>
 <rect x="280.66666666666663" y="560" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">提交具体团队与用途</text>
+<text x="391.7" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">提交具体空间与用途</text>
 <text x="65" y="590" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">05</text>
 <circle cx="220.0" cy="666" r="5" fill="#5142bd"></circle>
 <line x1="225.0" y1="666" x2="559.3333333333333" y2="666" stroke="#5142bd" stroke-width="2.3"></line>

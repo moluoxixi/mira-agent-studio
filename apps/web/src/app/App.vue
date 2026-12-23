@@ -35,6 +35,8 @@ import {
 import { roles, liveOf } from '@mira/domain/types'
 import {
   current,
+  api,
+  attempt,
   page,
   active,
   go,
@@ -87,52 +89,102 @@ const Logs = lazyView(() => import('../features/logs/pages/Logs.vue'))
 const Quality = lazyView(() => import('../features/quality/pages/Quality.vue'))
 const Employees = lazyView(() => import('../features/staff/pages/Employees.vue'))
 const SkillForm = lazyView(() => import('../features/skills/components/SkillForm.vue'), 'dialog')
-const nav = computed(() => [
-  {
-    title: '工作空间',
-    items: [
-      { key: 'home', label: '工作首页', icon: House },
-      { key: 'agents', label: 'Agent 中心', icon: Bot },
-      { key: 'staff', label: '数字员工', icon: ContactRound },
-      { key: 'chat', label: '对话工作台', icon: MessagesSquare },
-      { key: 'tasks', label: '任务中心', icon: ListChecks },
-      { key: 'catalog', label: '资源广场', icon: Compass },
-      ...(!edit.value && team.value.services.some((s) => s.knowledgeAccess && s.knowledgeAccess !== 'none')
-        ? [{ key: 'knowledge', label: '知识库', icon: BookOpenText }]
-        : []),
-    ],
-  },
-  ...(edit.value
+const ExecutionApprovals = lazyView(() => import('../features/operations/pages/ExecutionApprovals.vue'))
+const RuntimeCatalog = lazyView(() => import('../features/platform/pages/RuntimeCatalog.vue'))
+const AuthorizedBusiness = lazyView(() => import('../features/operations/pages/AuthorizedBusiness.vue'))
+const PolicyAdmin = lazyView(() => import('../features/gateway/pages/PolicyAdmin.vue'))
+const PlatformChat = lazyView(() => import('../features/workroom/pages/PlatformChat.vue'))
+const access = computed(() => data.value?.authorization)
+const canRead = computed(() => !!access.value?.actions.includes('platform.read'))
+async function signOut() {
+  await attempt(async () => {
+    await api('logout')
+    localStorage.removeItem('miraTeam')
+    data.value = undefined
+    go('home', true)
+    await init()
+  })
+}
+const nav = computed(() =>
+  access.value
     ? [
         {
-          title: '资源',
+          title: '工作空间',
           items: [
-            { key: 'prompts', label: 'Soul 角色库', icon: NotebookPen },
-            { key: 'skills', label: 'Skills 中心', icon: Boxes },
-            { key: 'mcp', label: 'MCP 服务', icon: Cable },
-            { key: 'knowledge', label: '知识库', icon: BookOpenText },
+            { key: 'home', label: '工作首页', icon: House },
+            ...(canRead.value ? [{ key: 'chat', label: '对话工作台', icon: MessagesSquare }] : []),
+            { key: 'tasks', label: '任务中心', icon: ListChecks },
+            ...(access.value.approve ? [{ key: 'reviews', label: '执行审批', icon: ClipboardCheck }] : []),
+            { key: 'business', label: '业务回执', icon: ShieldCheck },
+            ...(canRead.value ? [{ key: 'knowledge', label: '知识库', icon: BookOpenText }] : []),
           ],
         },
+        ...(access.value.admin || access.value.configure
+          ? [
+              {
+                title: '管理',
+                items: [
+                  ...(access.value.configure
+                    ? [
+                        { key: 'agents', label: 'Agent 中心', icon: Bot },
+                        { key: 'environments', label: '运行环境', icon: Server },
+                      ]
+                    : []),
+                  ...(access.value.admin ? [{ key: 'gateway', label: 'MCP 授权', icon: Cable }] : []),
+                ],
+              },
+            ]
+          : []),
       ]
-    : []),
-  {
-    title: '管理',
-    items: [
-      ...(edit.value ? [{ key: 'reviews', label: '审核中心', icon: ClipboardCheck }] : []),
-      { key: 'quality', label: '回答质量', icon: ClipboardCheck },
-      { key: 'business', label: admin.value ? '业务权限与回执' : '业务回执', icon: ShieldCheck },
-      ...(edit.value && state.value.gatewayLab
-        ? [{ key: 'gateway', label: 'MCP 网关联测', icon: Layers3 }]
-        : []),
-      { key: 'runs', label: '运行记录', icon: ChartNoAxesColumn },
-      { key: 'logs', label: '日志中心', icon: ListChecks },
-      { key: 'usage', label: '用量与预算', icon: Gauge },
-      ...(edit.value ? [{ key: 'environments', label: '运行环境', icon: Server }] : []),
-      ...(edit.value ? [{ key: 'models', label: '模型与连接', icon: Cpu }] : []),
-      { key: 'team', label: '团队与权限', icon: UsersRound },
-    ],
-  },
-])
+    : [
+        {
+          title: '工作空间',
+          items: [
+            { key: 'home', label: '工作首页', icon: House },
+            { key: 'agents', label: 'Agent 中心', icon: Bot },
+            { key: 'staff', label: '数字员工', icon: ContactRound },
+            { key: 'chat', label: '对话工作台', icon: MessagesSquare },
+            { key: 'tasks', label: '任务中心', icon: ListChecks },
+            { key: 'catalog', label: '资源广场', icon: Compass },
+            ...(!edit.value &&
+            (state.value.enterprise?.enabled ||
+              team.value.services.some((s) => s.knowledgeAccess && s.knowledgeAccess !== 'none'))
+              ? [{ key: 'knowledge', label: '知识库', icon: BookOpenText }]
+              : []),
+          ],
+        },
+        ...(edit.value
+          ? [
+              {
+                title: '资源',
+                items: [
+                  { key: 'prompts', label: 'Soul 角色库', icon: NotebookPen },
+                  { key: 'skills', label: 'Skills 中心', icon: Boxes },
+                  { key: 'mcp', label: 'MCP 服务', icon: Cable },
+                  { key: 'knowledge', label: '知识库', icon: BookOpenText },
+                ],
+              },
+            ]
+          : []),
+        {
+          title: '管理',
+          items: [
+            ...(edit.value ? [{ key: 'reviews', label: '审核中心', icon: ClipboardCheck }] : []),
+            { key: 'quality', label: '回答质量', icon: ClipboardCheck },
+            { key: 'business', label: admin.value ? '业务权限与回执' : '业务回执', icon: ShieldCheck },
+            ...(edit.value && state.value.gatewayLab
+              ? [{ key: 'gateway', label: 'MCP 网关联测', icon: Layers3 }]
+              : []),
+            { key: 'runs', label: '运行记录', icon: ChartNoAxesColumn },
+            { key: 'logs', label: '日志中心', icon: ListChecks },
+            { key: 'usage', label: '用量与预算', icon: Gauge },
+            ...(edit.value ? [{ key: 'environments', label: '运行环境', icon: Server }] : []),
+            ...(edit.value ? [{ key: 'models', label: '模型与连接', icon: Cpu }] : []),
+            { key: 'team', label: '团队与权限', icon: UsersRound },
+          ],
+        },
+      ],
+)
 const navKey = computed(
   () =>
     (
@@ -146,7 +198,11 @@ const badge = computed(
     (state.value.badge?.contributions || 0),
 )
 const editing = computed(
-  () => page.value === 'edit' && edit.value && (active.value || current.value.split('/')[1] === 'new'),
+  () =>
+    !access.value &&
+    page.value === 'edit' &&
+    edit.value &&
+    (active.value || current.value.split('/')[1] === 'new'),
 )
 function toggle() {
   ui.compact = !ui.compact
@@ -195,7 +251,17 @@ function returnHome() {
             ><component :is="ui.compact ? PanelLeftOpen : PanelLeftClose"
           /></Btn>
         </div>
-        <Popover :width="232" align="left">
+        <div
+          v-if="state.enterprise?.enabled && !ui.compact"
+          class="enterprise-name ellipsis"
+          :title="state.enterprise.label"
+        >
+          {{ state.enterprise.label }}
+        </div>
+        <div v-if="access" class="team-switch">
+          <span class="team-icon"><Layers3 :size="17" /></span><span class="ellipsis">{{ team.name }}</span>
+        </div>
+        <Popover v-else :width="232" align="left">
           <template #trigger
             ><button class="team-switch" aria-label="切换团队" :title="team.name">
               <span class="team-icon"><Layers3 :size="17" /></span
@@ -223,7 +289,7 @@ function returnHome() {
               @click="go(item.key)"
             >
               <component :is="item.icon" /><span>{{ item.label }}</span
-              ><InboxBadge v-if="item.key === 'home'" /><span
+              ><InboxBadge v-if="!access && item.key === 'home'" /><span
                 v-if="item.key === 'staff' && state.badge?.staff"
                 class="badge"
                 >{{ state.badge.staff }}</span
@@ -232,8 +298,8 @@ function returnHome() {
           </section>
         </nav>
         <div class="side-bottom">
-          <ImpactNotices :key="team.id" />
-          <button class="help-link" @click="show('guide')" title="使用指南">
+          <ImpactNotices v-if="!access" :key="team.id" />
+          <button v-if="!access" class="help-link" @click="show('guide')" title="使用指南">
             <BookOpen /><span>使用指南</span>
           </button>
           <hr />
@@ -248,10 +314,11 @@ function returnHome() {
                 </div>
                 <ChevronsUpDown :size="16" /></button
             ></template>
-            <button @click="show('profile')"><UserRound />个人资料与登录设置</button>
+            <button v-if="!access" @click="show('profile')"><UserRound />个人资料与登录设置</button>
             <button v-if="state.me.operator" @click="go('platform')"><Layers3 />平台管理</button>
-            <button @click="show('login')"><LogIn />切换账号</button>
-            <button v-if="state.me.login" @click="show('logout')">退出当前账号</button>
+            <button v-if="!access" @click="show('login')"><LogIn />切换账号</button>
+            <button v-if="access" @click="signOut">退出当前工作台</button
+            ><button v-else-if="state.me.login" @click="show('logout')">退出当前账号</button>
           </Popover>
         </div>
       </aside>
@@ -261,8 +328,30 @@ function returnHome() {
           ><img src="/mira.svg" width="25" alt="" /><strong>Mira Studio</strong
           ><span class="push ellipsis">{{ team.name }}</span>
         </div>
-        <main :key="[team.id, state.me.id, state.role, !!state.me.operator, current].join('/')">
-          <Home v-if="page === 'home'" />
+        <main
+          :key="
+            [
+              team.id,
+              state.me.id,
+              state.role,
+              !!state.me.operator,
+              state.enterprise?.enabled ? state.enterprise.scope : '',
+              current,
+            ].join('/')
+          "
+        >
+          <template v-if="access">
+            <Knowledge v-if="canRead && page === 'knowledge'" />
+            <ExecutionApprovals v-else-if="access.approve && page === 'reviews'" />
+            <RuntimeCatalog v-else-if="access.configure && ['agents', 'environments'].includes(page)" />
+            <PolicyAdmin v-else-if="access.admin && page === 'gateway'" />
+            <PlatformChat v-else-if="canRead && page === 'chat'" />
+            <AuthorizedBusiness v-else-if="['home', 'tasks', 'business'].includes(page)" />
+            <Empty v-else title="页面不可用" detail="请核对应用和业务空间权限。"
+              ><button class="primary" @click="go('home')">返回首页</button></Empty
+            >
+          </template>
+          <Home v-else-if="page === 'home'" />
           <Agents v-else-if="page === 'agents'" />
           <Employees v-else-if="page === 'staff'" />
           <Workroom v-else-if="page === 'chat'" />
@@ -300,7 +389,7 @@ function returnHome() {
         </main>
       </div>
     </div>
-    <ImpactDialog />
+    <ImpactDialog v-if="!access" />
     <template v-if="ui.dialog">
       <Releases v-if="['history', 'publish', 'rollback'].includes(ui.dialog)" :key="ui.dialog" />
       <SkillForm v-else-if="ui.dialog === 'skill'" />
@@ -311,3 +400,13 @@ function returnHome() {
   </template>
   <Note v-if="!ui.dialog && !ui.modalCount && (!data || !editing)" />
 </template>
+
+<style scoped>
+.enterprise-name {
+  flex: none;
+  line-height: 18px;
+  margin: 0 12px 6px;
+  font-size: 12px;
+  color: var(--soft);
+}
+</style>

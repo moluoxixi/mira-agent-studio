@@ -218,7 +218,7 @@ async function submit() {
           <strong>没有自己的资料，怎样练习？</strong>
           <p>
             在「Skills 中心」创建 Skill
-            时点「填入交接示例」。请在独立练习环境中，由管理员把下方的虚构制度导入自建库，在「人员与岗位」授权参与练习的同事。编辑助手时绑定技能和知识库。
+            时点「填入交接示例」。请管理员把下方的虚构制度导入练习企业已接入的知识库，确认参与者有权读取，核准检索问题的外发范围。编辑助手时绑定技能和知识库。
           </p>
           <p v-if="state.providers.some((p) => p.id === 'local-4b' && p.ready)">
             这份表格用 Qwen3.5-4B 验证过。<span v-if="!team.models.includes('local-4b')"

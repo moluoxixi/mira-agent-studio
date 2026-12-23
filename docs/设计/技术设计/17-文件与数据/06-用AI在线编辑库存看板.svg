@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">我在改库存看板，访客看到哪一版？</title><desc id="desc">设计推演 · 甲想把「门店运营」的库存表改成门店卡片。乙仍从团队原址打开看板。发生了什么 / 作者甲与云端 AI / 团队访客乙看到什么。从 v1 开始编辑 → 甲点「用 Mira AI 编辑」。云端复制 v1 的源码、素材和配置，生成私有副本。 → 乙从团队原址打开 v1 表格，看不到甲的工作副本。。在云端改整页 → AI 在沙箱里写整页代码。甲看到进度，云端自动记录恢复点。 → 仍是 v1。恢复点只供甲断线续编，不会改动团队入口。。第一步　本人预览 → 检查通过后，甲用「示例数据」试选门店、展开卡片。此时还未保存。 → 仍是 v1。乙拿到甲的预览地址也打不开。。第二步　应用并保存 → 甲点「应用到草稿」，再点「保存草稿」。云端确认后才有私有草稿 v2。 → 仍是 v1。乙看不到 v2 的卡片。。第三步　复核同一版 → 核对已保存的 v2 与预览一致，再核对目标空间、受众和发布权。 → 仍是 v1。甲取消或检查未通过，团队版不变。。第四步　确认发布 → 甲确认只更新「门店运营」。失败保留 v1，没收到回执先按操作号查询。 → 成功后，乙新打开或刷新原址看到 v2 卡片。已打开的 v1 不强制切换。。允许 AI 自由写整页代码。隔离验证前只可私下预览无敏感数据的样例，不接企业数据，不发布。</desc>
+<title id="title">我在改库存看板，访客看到哪一版？</title><desc id="desc">设计推演 · 甲想把「门店运营」的库存表改成门店卡片。乙仍从指定范围原址打开看板。发生了什么 / 作者甲与云端 AI / 指定范围访客乙看到什么。从 v1 开始编辑 → 甲点「用 Mira AI 编辑」。云端复制 v1 的源码、素材和配置，生成私有副本。 → 乙从指定范围原址打开 v1 表格，看不到甲的工作副本。。在云端改整页 → AI 在沙箱里写整页代码。甲看到进度，云端自动记录恢复点。 → 仍是 v1。恢复点只供甲断线续编，不会改动指定范围入口。。第一步　本人预览 → 检查通过后，甲用「示例数据」试选门店、展开卡片。此时还未保存。 → 仍是 v1。乙拿到甲的预览地址也打不开。。第二步　应用并保存 → 甲点「应用到草稿」，再点「保存草稿」。云端确认后才有私有草稿 v2。 → 仍是 v1。乙看不到 v2 的卡片。。第三步　复核同一版 → 核对已保存的 v2 与预览一致，再核对目标空间、受众和发布权。 → 仍是 v1。甲取消或检查未通过，指定范围版不变。。第四步　确认发布 → 甲确认只更新「门店运营」。失败保留 v1，没收到回执先按操作号查询。 → 成功后，乙新打开或刷新原址看到 v2 卡片。已打开的 v1 不强制切换。。允许 AI 自由写整页代码。隔离验证前只可私下预览无敏感数据的样例，不接企业数据，不发布。</desc>
 <rect x="0" y="0" width="1440" height="920" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    文件与数据</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    17.06</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">我在改库存看板，访客看到哪一版？</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">设计推演 · 甲想把「门店运营」的库存表改成门店卡片。乙仍从团队原址打开看板。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">设计推演 · 甲想把「门店运营」的库存表改成门店卡片。乙仍从指定范围原址打开看板。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="837" x2="1390" y2="837" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="865" width="7" height="24" rx="3" fill="#5142bd"></rect>
@@ -15,21 +15,22 @@
 <rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
 <text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">作者甲与云端 AI</text>
 <rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
-<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">团队访客乙看到什么</text>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">指定范围访客乙看到什么</text>
 <rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
 <text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">从 v1 开始编辑</text>
 <rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="365" y="314" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">甲点「用 Mira AI 编辑」。云端复制 v1 的源码、</text>
 <text x="365" y="345" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">素材和配置，生成私有副本。</text>
 <rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">乙从团队原址打开 v1 表格，看不到甲的工作副本。</text>
+<text x="877" y="314" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">乙从指定范围原址打开 v1 表格，看不到甲的工作副本。</text>
 <rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
 <text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">在云端改整页</text>
 <rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="365" y="406" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">AI 在沙箱里写整页代码。甲看到进度，云端自动</text>
 <text x="365" y="437" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">记录恢复点。</text>
 <rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="406" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仍是 v1。恢复点只供甲断线续编，不会改动团队入口。</text>
+<text x="877" y="406" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仍是 v1。恢复点只供甲断线续编，不会改动指定范围</text>
+<text x="877" y="437" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">入口。</text>
 <rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
 <text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">第一步　本人预览</text>
 <rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
@@ -50,7 +51,7 @@
 <text x="365" y="682" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对已保存的 v2 与预览一致，再核对目标空间、</text>
 <text x="365" y="713" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">受众和发布权。</text>
 <rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仍是 v1。甲取消或检查未通过，团队版不变。</text>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仍是 v1。甲取消或检查未通过，指定范围版不变。</text>
 <rect x="50" y="742" width="278" height="80" rx="10" fill="#e7efff"></rect>
 <text x="73" y="790" fill="#284e9c" font-size="21" font-weight="bold" text-anchor="start">第四步　确认发布</text>
 <rect x="344" y="742" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>

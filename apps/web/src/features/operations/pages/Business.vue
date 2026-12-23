@@ -343,7 +343,11 @@ function recordCheck() {
               {{ dateTime(r.until) }}</small
             >
           </div>
-          <span>{{ !r.enabled ? '已停用' : r.until <= Date.now() ? '已到期' : '已登记' }}</span>
+          <span v-if="!r.enabled">已停用</span>
+          <span v-else-if="r.until <= Date.now()">已到期</span>
+          <span v-else-if="!dest.targets.some((d) => d.id === r.target && d.enabled)">接收方不可用</span>
+          <span v-else-if="dest.targets.some((d) => d.id === r.target && d.needsReview)">需重新确认</span>
+          <span v-else>已登记</span>
           <button class="text-btn" @click="editTarget(r.target)">修改</button>
           <Btn v-if="r.enabled" class="text-btn" :why="lock" @click="revoke(r.target)">停用</Btn>
         </article>

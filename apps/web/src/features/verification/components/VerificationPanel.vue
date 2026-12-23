@@ -2,8 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import type { WorkItem } from '@mira/domain/web'
 import { verdictLabel, rangeLabel } from '@mira/domain/verification'
+import { receiptNotice } from '../../operations/ui'
 import type { RowRange } from '@mira/contracts/verification'
-import { api, attempt, confirmAction, dateTime, state, team, toast, ui } from '../../../app/studio'
+import { api, attempt, confirmAction, close, dateTime, state, team, toast, ui } from '../../../app/studio'
 
 const props = defineProps<{ item: WorkItem }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -77,7 +78,10 @@ function correct(at: number) {
   confirmAction(
     '按原始记录更正本轮回答？',
     '将用本轮获准资料的计算结果替换回答并重新核对。仅在本地计算，不调用模型或重新提交业务。',
-    () => apply('correct', at),
+    () => {
+      close()
+      return apply('correct', at)
+    },
     '更正并复核',
   )
 }
@@ -85,11 +89,14 @@ function correct(at: number) {
 <template>
   <section v-if="report" class="card verification" aria-label="数据核验">
     <header class="row wrap">
-      <strong>数据核验</strong>
+      <strong>{{ item.operationResult && !report.corrected ? '生成回答核验' : '数据核验' }}</strong>
       <span class="verdict" :class="report.status">{{ verdictLabel[report.status] }}</span>
       <span class="hint">{{ scopes[report.scope] }} · {{ dateTime(report.at) }}</span>
     </header>
     <p v-if="report.corrected" class="hint">已按本轮原始数据生成并再次核对。</p>
+    <p v-else-if="item.operationResult && report.status !== 'verified'" class="hint">
+      {{ receiptNotice(item.operationResult.kind, item.operationResult.fields) }}
+    </p>
     <div v-if="attention.length" class="findings" aria-live="polite">
       <div v-for="(finding, i) of attention.slice(0, 4)" :key="i">
         <b :class="finding.status">{{ finding.field }}</b> · {{ finding.reason }}

@@ -15,7 +15,7 @@ import {
   Trash2,
   ArrowRight,
 } from '@lucide/vue'
-import { team, current, admin, go, ui, toast } from '../../../app/studio'
+import { team, state, current, admin, go, ui, toast } from '../../../app/studio'
 import type { Connector, EndpointKind } from '@mira/contracts/connections'
 import { connectionsFor } from '../api'
 import Modal from '../../../shared/ui/Modal.vue'
@@ -36,6 +36,13 @@ const labels = {
   a2a: 'A2A 助手',
   skill: 'Git · SKILL.md',
 }
+const choices = computed(() =>
+  Object.fromEntries(
+    Object.entries(labels).filter(
+      ([kind]) => kind !== 'knowledge-api' && (!state.value.enterprise || kind !== 'ragflow'),
+    ),
+  ),
+)
 const icons = {
   responses: Cpu,
   chat: Cpu,
@@ -148,7 +155,9 @@ async function load() {
   if (next) {
     targetName.value = next.name || team.value.name
     defaultModel.value = next.defaultModel || team.value.defaultModel
-    rows.value = next.connections
+    rows.value = next.connections.filter(
+      (item) => !state.value.enterprise || !['ragflow', 'knowledge-api'].includes(item.kind),
+    )
     targets.value = next.targets
   }
   ready.value = true
@@ -242,7 +251,7 @@ async function update(c: Connector, remove = false) {
     <div class="row wrap">
       <select v-model="type" class="auto" aria-label="筛选连接类型">
         <option value="">全部类型</option>
-        <option v-for="(label, k) in labels" :value="k">{{ label }}</option>
+        <option v-for="(label, k) in choices" :key="k" :value="k">{{ label }}</option>
       </select>
       <span class="hint">{{ list.length }} 项 Web 登记的连接 · 环境文件中配置的服务由部署者单独管理</span>
     </div>
@@ -307,7 +316,7 @@ async function update(c: Connector, remove = false) {
         <label class="field"
           ><span>服务类型</span><strong v-if="form.id">{{ labels[form.kind] }}</strong
           ><select v-else v-model="form.kind" @change="changed">
-            <option v-for="(label, k) in labels" :value="k">{{ label }}</option>
+            <option v-for="(label, k) in choices" :key="k" :value="k">{{ label }}</option>
           </select></label
         >
         <label class="field"

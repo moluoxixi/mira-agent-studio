@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">一次调用占用多少预算</title><desc id="desc">这里画出需要提前预留的模型路径。直接发出的调用也要按当下范围检查。重启处理 / 区分尚未发出的预留和实际发出但没有结果的调用。后者需要核对供应方用量。。定位预算 → 确定使用人、团队、Agent、模型和根任务。。核对可用量 → 已使用和正在预留的量共同占用额度，叠加有效追加。。创建预留 → 暂时占用本轮所需的请求数、上下文和预计费用。。实际发出 → 预留仍有效时进入运行中，未发出则释放或等待过期。。登记用量 → 保存实际词元与计价，未取得完整数据时保留待核对。。更新汇总 → 同步关联运行、剩余额度和告警，等待必要的账单确认。。预算预留用于并发判断。最终成本取决于已经发出的调用、用量和核对凭据。</desc>
+<title id="title">一次调用占用多少预算</title><desc id="desc">这里画出需要提前预留的模型路径。直接发出的调用也要按当下范围检查。重启处理 / 区分尚未发出的预留和实际发出但没有结果的调用。后者需要核对供应方用量。。定位预算 → 确定使用人、空间、Agent、模型和根任务。。核对可用量 → 已使用和正在预留的量共同占用额度，叠加有效追加。。创建预留 → 暂时占用本轮所需的请求数、上下文和预计费用。。实际发出 → 预留仍有效时进入运行中，未发出则释放或等待过期。。登记用量 → 保存实际词元与计价，未取得完整数据时保留待核对。。更新汇总 → 同步关联运行、剩余额度和告警，等待必要的账单确认。。预算预留用于并发判断。最终成本取决于已经发出的调用、用量和核对凭据。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    用量与预算</text>
@@ -14,7 +14,7 @@
 <rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
 <text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">定位预算</text>
-<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">确定使用人、团队、Agent、模型</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">确定使用人、空间、Agent、模型</text>
 <text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">和根任务。</text>
 <line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>

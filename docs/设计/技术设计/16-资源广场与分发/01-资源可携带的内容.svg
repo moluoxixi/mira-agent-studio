@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">资源可携带的内容</title><desc id="desc">安装动作建立接收方自己的对象，跨团队复用不会转移业务身份。资源 / 可以交付 / 接收团队另外处理。Agent → 草稿、角色正文、开场白与查询要求 → 模型、工具、知识、技能、协作者和发布范围。Soul → 允许共享的角色正文 → 按本团队角色库维护版本。MCP → 来源介绍和接入说明 → 独立登记连接、发现工具、批准范围。跨团队 Skill → 审核后的方法说明与正文，按方式使用 → 本地责任人、业务资源与运行授权。历史知识共享 → 历史上架信息 → 在唯一知识库中申请所需文档和检索权限。能在广场发现一项资源，只说明该项对当前人可见。正文、原件和执行权限分别判断。</desc>
+<title id="title">资源可携带的内容</title><desc id="desc">安装动作建立接收方自己的对象，跨空间复用不会转移业务身份。资源 / 可以交付 / 接收空间另外处理。Agent → 草稿、角色正文、开场白与查询要求 → 模型、工具、知识、技能、协作者和发布范围。Soul → 允许共享的角色正文 → 按本空间角色库维护版本。MCP → 来源介绍和接入说明 → 独立登记连接、发现工具、批准范围。跨空间 Skill → 审核后的方法说明与正文，按方式使用 → 本地责任人、业务资源与运行授权。历史知识共享 → 历史上架信息 → 在唯一知识库中申请所需文档和检索权限。能在广场发现一项资源，只说明该项对当前人可见。正文、原件和执行权限分别判断。</desc>
 <rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    资源广场与分发</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    16.01</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">资源可携带的内容</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">安装动作建立接收方自己的对象，跨团队复用不会转移业务身份。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">安装动作建立接收方自己的对象，跨空间复用不会转移业务身份。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
@@ -15,7 +15,7 @@
 <rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
 <text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">可以交付</text>
 <rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
-<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">接收团队另外处理</text>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">接收空间另外处理</text>
 <rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
 <text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">Agent</text>
 <rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
@@ -27,7 +27,7 @@
 <rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">允许共享的角色正文</text>
 <rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按本团队角色库维护版本</text>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按本空间角色库维护版本</text>
 <rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
 <text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">MCP</text>
 <rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
@@ -35,7 +35,7 @@
 <rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立登记连接、发现工具、批准范围</text>
 <rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
-<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">跨团队 Skill</text>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">跨空间 Skill</text>
 <rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">审核后的方法说明与正文，按方式使用</text>
 <rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>

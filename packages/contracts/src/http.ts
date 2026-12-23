@@ -12,4 +12,8 @@ export const status = {
 } as const
 
 // HTTP carries the code. Keep the existing JSON envelope for older clients.
-export type ApiProblem = { message: string; impactPreview?: ImpactPreview }
+export type ApiProblem = {
+  message: string
+  impactPreview?: ImpactPreview
+  code?: 'RECONFIRM_REQUIRED' | 'SUBMISSION_CONFLICT' | 'TARGET_AUTHORIZATION_UNAVAILABLE'
+}

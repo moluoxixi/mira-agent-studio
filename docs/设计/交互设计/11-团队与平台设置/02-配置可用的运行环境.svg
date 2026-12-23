@@ -1,57 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">配置可用的运行环境</title><desc id="desc">现行流程。以允许业务查询的团队环境为例。启用工具前先确认调用范围与审批要求。原环境停用时 / 查看关联 Agent、未完成工作和替代环境。使用者需要知道应重新选择还是申请恢复。。确定团队 → 核对成员与职责。登记连接 → 明确使用范围。选择模型 → 确认就绪与容量。新建环境 → 引擎、隔离与步数。设置权限 → 工具和外部访问。验证效果 → 用目标身份试跑。环境检查成功只能说明相应环境可工作，企业系统的实际访问还需用获准身份确认。</desc>
-<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="736" viewBox="0 0 1440 736" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">模型、连接和环境的不同用途</title><desc id="desc">使用、配置和凭据管理分别授权。资源 / 操作 / 结果。模型 → 配置可用模型和默认值 → 仅供获授权的人选择。连接 → 核接收方、用途与密钥引用 → 敏感内容不进入网页。运行环境 → 验证沙箱、Harness 和模板 → 按实际绑定和恢复实测开放。资源配额 → 核用量、额度与超限提示 → 不管理仓储业务限额。调试通过不能替代实际推理、授权或持久卷恢复。</desc>
+<rect x="0" y="0" width="1440" height="736" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    团队与平台设置</text>
-<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    11.02</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">配置可用的运行环境</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">现行流程。以允许业务查询的团队环境为例。启用工具前先确认调用范围与审批要求。</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    11.02</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">模型、连接和环境的不同用途</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">使用、配置和凭据管理分别授权。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">环境检查成功只能说明相应环境可工作，企业系统的实际访问还需用获准身份确认。</text>
-<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
-<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
-<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">确定团队</text>
-<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对成员与职责</text>
-<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
-<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
-<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
-<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">登记连接</text>
-<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">明确使用范围</text>
-<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
-<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
-<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
-<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择模型</text>
-<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">确认就绪与容量</text>
-<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
-<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
-<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
-<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">新建环境</text>
-<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">引擎、隔离与步数</text>
-<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
-<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
-<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
-<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">设置权限</text>
-<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">工具和外部访问</text>
-<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
-<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
-<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
-<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">验证效果</text>
-<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">用目标身份试跑</text>
-<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
-<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">原环境停用时</text>
-<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
-<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查看关联 Agent、未完成工作和替代环境。使用者需要知道应重新选择还是申请恢复。</text>
+<line x1="50" y1="653" x2="1390" y2="653" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="681" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="700" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">调试通过不能替代实际推理、授权或持久卷恢复。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">资源</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">操作</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">结果</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">模型</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">配置可用模型和默认值</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仅供获授权的人选择</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">连接</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核接收方、用途与密钥引用</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">敏感内容不进入网页</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">运行环境</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">验证沙箱、Harness 和模板</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按实际绑定和恢复实测开放</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">资源配额</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核用量、额度与超限提示</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">不管理仓储业务限额</text>
 </svg>

@@ -1,6 +1,24 @@
 # Mira 开发待办与验收总览
 
+**授权专项 · [本机部署](../docs/授权部署与联验.md)与[旧版逐项证据](authorization-evidence.md)。** [AZ01–AZ18](authorization-delivery.md#steps) 细化 BE、IX、MG。原 10 项任务和 84 项用例有本机基线。[AZ11–AZ18](authorization-delivery.md#reuse-work)承接[32 项工具与复用](authorization-acceptance.md#reuse-cases)和[20 项复审场景](authorization-acceptance.md#continuity-cases)，52 项待验，共 [136 项验收](authorization-acceptance.md)。按工具开放、A/C 适用范围、在途取票、核权与实际出站分别举证。企业可保留现有签发端，独立权限产品另验 OIDC。
+
+**沙箱专项 · 待开发。** [SB01–SB12](sandbox-delivery.md#steps) 细化双端 BE 任务，[SA01–SA56](sandbox-acceptance.md) 补验挂载、销毁后原生恢复和交接。先证明 Fast 跨节点可恢复，并行核阿里云协议模拟。收到实联通知前不碰云资源。分开记录两端与两种 Harness 的[八格证据](sandbox-acceptance.md#matrix)。
+
+**企业接入和网关。** [IX11–IX13](enterprise-delivery.md#plan) 覆盖空间来源、切换与共享。[MG07–MG09](mcp-authorization.md#work) 覆盖独立部署、门户代办写和跨库故障。用例分列 [EA49–EA68](enterprise-acceptance.md#spaces) 与 [MC29–MC48](mcp-authorization.md#cases)。先冻结契约，分别验 J、N，关停两端单验 G。仓储路径已有本机证据，完整 EA 和 MC 清单未验完。
+
+**MCP 授权专项 · [本机进度与剩余条件](authorization-evidence.md)。** [统一授权网关](../docs/设计/MCP统一授权网关.md) · [MG01–MG09 分工](mcp-authorization.md#work) · [MC01–MC48 验收](mcp-authorization.md#cases)。内部任务与对外应用分别证明身份，由独立网关 G 逐次验权、按需获取或复用业务凭据并代发。外部应用可经授权代表用户写入。对外调用不经过工作台登录，但必须通过所访问服务的授权入口。
+
+**当前范围**　[企业接入 IX01–IX13](enterprise-delivery.md) · [新增验收 EA01–EA68](enterprise-acceptance.md) · [管理菜单](../docs/设计/企业接入与管理菜单.md) · [权限契约](../docs/设计/统一权限系统与接入契约.md) · [数据库 DB03](../docs/设计/评审稿/企业接入数据库设计.md)。Mira 不再自管人事、应用角色分配和业务审批。原 61 项的邀请、团队、业务授权和审批内容按本轮子任务替换，历史勾选不转入新版本。
+
+**当前开发主线**　[两套独立后端的 24 项任务](backend-delivery.md) · [64 个独立验收用例与入口清单](backend-acceptance.md) · [本轮审核](../docs/设计/方案多维度审核报告.md#backend-review)。用同一份原 Vue 工作台，Java 和 NestJS 各自从空库安装到完整办理和恢复。先分别验证 BE01，严禁依赖另一端的业务、登录或调度。
+
+**现有实现和先前证据**　[PF 分项进度](platform-delivery.md) · [本机记录](platform-acceptance.md) · [过渡安装](../platform/README.md)。现行工作台仍由 NestJS 承接业务，企业服务可选 Java 或 NestJS。下方原有任务与勾选按原版本保留，按[对应表](backend-delivery.md#coverage)进入逐端验收。
+
+[库存联调记录](../platform/v1/inventory.md)证明历史版本曾对接独立仓储。目标需在企业完成审批，工作台仅核提交意图与原单结果，分别执行 EA25–EA36 和 BA46–BA49。
+
 <a id="arch"></a>
+**以下专项保留旧问题及当时的实现记录。** 已调整的权限、工作台和企业办理以 BE、IX、MG 为开发入口，以 BA、EA、MC 为验收依据。各专项原编号用来追溯问题，不重新开放团队、账号或本地业务批准。
+
 ## 运行架构专项
 
 [运行环境](../docs/设计/技术设计/11-运行环境/README.md) · [部署与恢复](../docs/设计/技术设计/20-部署与恢复/README.md) · [技术设计](../docs/设计/技术设计/README.md)
@@ -77,7 +95,7 @@
 | --- | --- | --- |
 | 数字员工代办时可能扩大权限 | [SEC-01 至 03](permissions-and-data-protection.md#sec-01) 与 [产品 03](product-readiness.md#product-03) | 企业侧能核实委托人、工号和事项。个人委托只用双方共同权限，能派岗位任务的人不能借此看受限明细 |
 | 同一个 Agent 并发处理多人的任务 | [SEC-11 至 12](permissions-and-data-protection.md#sec-11) | 让后发的查询先返回，身份、文件和结果仍归各自任务。注销一个会话不影响另一个 |
-| 其他应用直接调用 MCP | [SEC-09 至 10](permissions-and-data-protection.md#sec-09)、[SEC-11](permissions-and-data-protection.md#sec-11)、[SEC-13](permissions-and-data-protection.md#sec-13) | 不经过 Mira 仍核验应用与实际身份。不同企业和服务的权限不互通，一个应用超限不挤占其他应用的额度 |
+| 其他应用直接调用 MCP | [SEC-09 至 10](permissions-and-data-protection.md#sec-09)、[SEC-11](permissions-and-data-protection.md#sec-11)、[SEC-13](permissions-and-data-protection.md#sec-13) | 无需进入 Mira 工作台，服务端网关核验应用与实际身份。不同企业和服务的权限不互通，一个应用超限不挤占其他应用的额度 |
 | 专属 Skill 被其他助手或工号复用 | [SEC-14](permissions-and-data-protection.md#sec-14) | 仅获准的助手和工号可在规定范围内使用，不能凭 Skill 获得业务数据权限 |
 | 内容在协办、评审、日志或撤权后再次流出 | [SEC-04 至 06](permissions-and-data-protection.md#sec-04) 与 [产品 04](product-readiness.md#product-04) | 未获准的接收端收不到资料，撤权后旧链接、历史结果和导出均不能继续泄露 |
 | 回滚改了草稿，刷新服务打断工作 | [01](../issue/agent-v3.md#issue-01)、[02](../issue/agent-v3.md#issue-02)、[09](../issue/agent-v3.md#issue-09) | 回滚后未发布内容保留，原样刷新不暂停派单 |
@@ -96,7 +114,7 @@
 | [07](../issue/agent-v3.md#issue-07)、[10](../issue/agent-v3.md#issue-10) | [产品 01–02](product-readiness.md#product-01)、[LOG-06](log-center.md#log-06)、[LOG-08](log-center.md#log-08) | 先保护请求和回执，接入具体服务时验证远端续查和拒绝原因 |
 | [11](../issue/agent-v3.md#issue-11)、[16](../issue/agent-v3.md#issue-16) | [产品 11](product-readiness.md#product-11)、[产品 08](product-readiness.md#product-08) | 试岗确认与审批资格独立核验，不允许自批或无人处理 |
 
-## 三个试点如何验收
+## 三个旧试点的复核边界
 
 三个试点都按[权限验收方法](permissions-and-data-protection.md#verification)分别检查有权、无权和中途撤权，覆盖本人直接使用、个人委托数字员工和岗位工作。权限专项与业务功能共用证据。对外 MCP 还需用独立外部应用与业务方联验。
 
@@ -104,7 +122,7 @@
 | --- | --- | --- | --- |
 | 门店交接与库存核对 | 员工独立上传、补充、下载，核对行数和人名 | 交换负责人、遗漏一批、重复处理一批 | 脱敏样表、逐行差异、覆盖数量和导出结果 |
 | 企业制度查询 | 回答可定位到有效版本、适用范围和原文 | 更换版本、撤回权限、提供冲突制度 | 两个角色的核验结果、版本号、复核记录 |
-| 模拟采购与复核 | 另一位具备资格的人员看完依据后批准，仅生成一张单 | 重复点击、断网、重启、删除聊天 | 操作编号、对端单数、审批决定、回执和费用 |
+| 模拟采购与复核 | 经办人确认，另一位有资格者在企业系统批准，仓储只生成一张单 | 重复点击、断网、重启、删除聊天 | 操作编号、对端单数、审批决定、回执和费用 |
 
 使用隔离环境与虚构或脱敏数据，不向真实业务系统提交采购、付款或删除操作。样例金额、比例和数量用于复现行为。正式额度、评测通过线、数据保留期及恢复目标由对应负责人结合试点设定。
 

@@ -99,7 +99,9 @@ export class SessionController {
       user = session.user
     }
     identify(req, user)
-    if (!store.profile(user).teams.length) return { gate: 'join' }
+    const first = store.profile(user).teams[0]
+    if (!first) return { gate: 'join' }
+    if (store.enterprise) await store.enterprise.prepare(first.id, user, req.mira.signal)
     return this.snapshot(user, undefined, input.skillView === 'index')
   }
 

@@ -19,6 +19,7 @@ export type Identity = {
   issuer?: string
   employee?: { code: string; caseId: string }
   authority?: import('@mira/domain/staff').StaffAuthority
+  approvedInput?: () => { reviewer: string; inputsSha256: string } | undefined
   invocation?: {
     run: string
     agent: string
@@ -216,6 +217,15 @@ export async function authorization(
       )
     else allow(actor.subject || process.env.MIRA_BROKER_ALLOW_LOCAL === '1', '访问该系统需要企业单点登录')
     const url = safeUrl(process.env.MIRA_BROKER_URL!)
+    // Reviewer identity goes only to explicitly enabled, pinned broker targets.
+    const approval =
+      actor.invocation?.operation &&
+      !delegation &&
+      !actor.employee &&
+      process.env.MIRA_BROKER_APPROVAL_TARGETS?.split(',').some((name) => name.trim() === ep.target) &&
+      brokerRoutes().get(ep.target) === resource
+        ? actor.approvedInput?.()
+        : undefined
     const res = await fetch(url, {
       method: 'POST',
       signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
@@ -225,7 +235,7 @@ export async function authorization(
         actor: actor.user,
         employee: actor.employee,
         delegation,
-        invocation: actor.invocation,
+        invocation: approval ? { ...actor.invocation, approval } : actor.invocation,
         binding,
         issuer: actor.issuer,
         subject: actor.subject,

@@ -243,6 +243,7 @@ export function registerCapabilities({
                 endpoint,
                 actor: {
                   ...actor,
+                  approvedInput: manual ? hooks?.approvedInput : undefined,
                   invocation: {
                     run: run.id,
                     agent: run.agentId,

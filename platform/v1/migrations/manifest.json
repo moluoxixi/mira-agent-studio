@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "name": "001.sql",
+      "sha256": "015a325e9c35b658d14b14326a9a71b36579ebee168798cc1f5e003318584df2"
+    },
+    {
+      "name": "002.sql",
+      "sha256": "75c69b2957fc0355fe3d2c6956970bd4f8c5696602b2ddacbaa49bf0d59757b7"
+    },
+    {
+      "name": "003.sql",
+      "sha256": "d1f72e4c9ddf078a223e6e882211f1c18ea8b848e4eeeb83ea996dac538fc28d"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="904" viewBox="0 0 1440 904" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">业务空间和独立网关的分库关系</title><desc id="desc">Mira 管空间和任务，独立网关受理内外业务，企业决定审批和执行结果。各方只通过接口与事件核对。</desc>
+<rect x="0" y="0" width="1440" height="904" rx="18" fill="#f6f9fb" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="0" width="1440" height="119" rx="17" fill="#133343" stroke="none" stroke-width="1.6"/>
+<rect x="0" y="90" width="1440" height="30" rx="0" fill="#133343" stroke="none" stroke-width="1.6"/>
+<text x="40" y="42" fill="#93d9ce" font-size="20" text-anchor="start" font-weight="630">MIRA     /     DB03                                       业务空间与独立网关</text>
+<text x="40" y="91" fill="#ffffff" font-size="34" text-anchor="start" font-weight="630">一笔申请如何跨系统核对</text>
+<text x="1396" y="85" fill="#cee0e5" font-size="20" text-anchor="end" font-weight="430">设计候选     ·     仅列关键关系</text>
+<text x="42" y="162" fill="#385667" font-size="22" text-anchor="start" font-weight="630">谁提供事实</text>
+<text x="401" y="162" fill="#385667" font-size="22" text-anchor="start" font-weight="630">入口依据</text>
+<text x="737" y="162" fill="#385667" font-size="22" text-anchor="start" font-weight="630">写入方和对象</text>
+<text x="1073" y="162" fill="#385667" font-size="22" text-anchor="start" font-weight="630">验收结果</text>
+<rect x="39" y="186" width="310" height="101" rx="11" fill="#dff3ed" stroke="#dff3ed" stroke-width="1.6"/>
+<text x="58" y="226" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">身份与应用准入</text>
+<text x="58" y="263" fill="#173949" font-size="19" text-anchor="start" font-weight="430">企业身份及授权上限</text>
+<path d="M359 237 H384" stroke="#006e65" fill="none" stroke-width="2.5"/><path d="M389 237 l-9 -6 v12z" fill="#006e65"/>
+<rect x="399" y="186" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="418" y="226" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">Mira · 195 / 196</text>
+<text x="418" y="263" fill="#173949" font-size="19" text-anchor="start" font-weight="430">接入代次与登录事务</text>
+<path d="M695 237 H720" stroke="#006e65" fill="none" stroke-width="2.5"/><path d="M725 237 l-9 -6 v12z" fill="#006e65"/>
+<rect x="735" y="186" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="754" y="226" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">Mira · 005 / 006 / 022</text>
+<text x="754" y="263" fill="#173949" font-size="19" text-anchor="start" font-weight="430">企业、人员与停用</text>
+<path d="M1031 237 H1056" stroke="#006e65" fill="none" stroke-width="2.5"/><path d="M1061 237 l-9 -6 v12z" fill="#006e65"/>
+<rect x="1071" y="186" width="331" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="1090" y="226" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">能否进入应用</text>
+<text x="1090" y="263" fill="#173949" font-size="19" text-anchor="start" font-weight="430">无企业组织树也可接入</text>
+<rect x="39" y="306" width="310" height="101" rx="11" fill="#dff3ed" stroke="#dff3ed" stroke-width="1.6"/>
+<text x="58" y="346" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">业务空间</text>
+<text x="58" y="383" fill="#173949" font-size="19" text-anchor="start" font-weight="430">手动或企业主动推送</text>
+<path d="M359 357 H384" stroke="#006e65" fill="none" stroke-width="2.5"/><path d="M389 357 l-9 -6 v12z" fill="#006e65"/>
+<rect x="399" y="306" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="418" y="346" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">Mira · 068 / 066</text>
+<text x="418" y="383" fill="#173949" font-size="19" text-anchor="start" font-weight="430">模式、代次与消息收件</text>
+<path d="M695 357 H720" stroke="#006e65" fill="none" stroke-width="2.5"/><path d="M725 357 l-9 -6 v12z" fill="#006e65"/>
+<rect x="735" y="306" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="754" y="346" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">Mira · 198 / 199</text>
+<text x="754" y="383" fill="#173949" font-size="19" text-anchor="start" font-weight="430">唯一归属与成员角色</text>
+<path d="M1031 357 H1056" stroke="#006e65" fill="none" stroke-width="2.5"/><path d="M1061 357 l-9 -6 v12z" fill="#006e65"/>
+<rect x="1071" y="306" width="331" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="1090" y="346" fill="#006e65" font-size="23" text-anchor="start" font-weight="630">只有一个写方</text>
+<text x="1090" y="383" fill="#173949" font-size="19" text-anchor="start" font-weight="430">旧快照不能抵消已知撤销</text>
+<rect x="39" y="426" width="310" height="101" rx="11" fill="#e5eefb" stroke="#e5eefb" stroke-width="1.6"/>
+<text x="58" y="466" fill="#335f9e" font-size="23" text-anchor="start" font-weight="630">跨空间共享</text>
+<text x="58" y="503" fill="#173949" font-size="19" text-anchor="start" font-weight="430">资源方限定版本和用途</text>
+<path d="M359 477 H384" stroke="#335f9e" fill="none" stroke-width="2.5"/><path d="M389 477 l-9 -6 v12z" fill="#335f9e"/>
+<rect x="399" y="426" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="418" y="466" fill="#335f9e" font-size="23" text-anchor="start" font-weight="630">Mira · 026 / 197</text>
+<text x="418" y="503" fill="#173949" font-size="19" text-anchor="start" font-weight="430">受众与权限策略</text>
+<path d="M695 477 H720" stroke="#335f9e" fill="none" stroke-width="2.5"/><path d="M725 477 l-9 -6 v12z" fill="#335f9e"/>
+<rect x="735" y="426" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="754" y="466" fill="#335f9e" font-size="23" text-anchor="start" font-weight="630">Mira · 055 / 062</text>
+<text x="754" y="503" fill="#173949" font-size="19" text-anchor="start" font-weight="430">依赖和发布范围</text>
+<path d="M1031 477 H1056" stroke="#335f9e" fill="none" stroke-width="2.5"/><path d="M1061 477 l-9 -6 v12z" fill="#335f9e"/>
+<rect x="1071" y="426" width="331" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="1090" y="466" fill="#335f9e" font-size="23" text-anchor="start" font-weight="630">使用不等于管理</text>
+<text x="1090" y="503" fill="#173949" font-size="19" text-anchor="start" font-weight="430">数据范围仍由上游限制</text>
+<rect x="39" y="546" width="310" height="101" rx="11" fill="#fcf0df" stroke="#fcf0df" stroke-width="1.6"/>
+<text x="58" y="586" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">独立网关 G</text>
+<text x="58" y="623" fill="#173949" font-size="19" text-anchor="start" font-weight="430">内部意图或门户用户委托</text>
+<path d="M359 597 H384" stroke="#854a19" fill="none" stroke-width="2.5"/><path d="M389 597 l-9 -6 v12z" fill="#854a19"/>
+<rect x="399" y="546" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="418" y="586" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">G · 201 / 056 / 084</text>
+<text x="418" y="623" fill="#173949" font-size="19" text-anchor="start" font-weight="430">客户端、外部授权、调用</text>
+<path d="M695 597 H720" stroke="#854a19" fill="none" stroke-width="2.5"/><path d="M725 597 l-9 -6 v12z" fill="#854a19"/>
+<rect x="735" y="546" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="754" y="586" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">G · 160 / 161</text>
+<text x="754" y="623" fill="#173949" font-size="19" text-anchor="start" font-weight="430">原号、投递与发送权</text>
+<path d="M1031 597 H1056" stroke="#854a19" fill="none" stroke-width="2.5"/><path d="M1061 597 l-9 -6 v12z" fill="#854a19"/>
+<rect x="1071" y="546" width="331" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="1090" y="586" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">企业审批与执行</text>
+<text x="1090" y="623" fill="#173949" font-size="19" text-anchor="start" font-weight="430">外部代办无须 Mira 任务</text>
+<rect x="39" y="666" width="310" height="101" rx="11" fill="#fcf0df" stroke="#fcf0df" stroke-width="1.6"/>
+<text x="58" y="706" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">企业结果</text>
+<text x="58" y="743" fill="#173949" font-size="19" text-anchor="start" font-weight="430">仓储回执或按原号查询</text>
+<path d="M359 717 H384" stroke="#854a19" fill="none" stroke-width="2.5"/><path d="M389 717 l-9 -6 v12z" fill="#854a19"/>
+<rect x="399" y="666" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="418" y="706" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">G · 162 / 204</text>
+<text x="418" y="743" fill="#173949" font-size="19" text-anchor="start" font-weight="430">观测与受限事件投递</text>
+<path d="M695 717 H720" stroke="#854a19" fill="none" stroke-width="2.5"/><path d="M725 717 l-9 -6 v12z" fill="#854a19"/>
+<rect x="735" y="666" width="286" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="754" y="706" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">Mira · 066 / 092</text>
+<text x="754" y="743" fill="#173949" font-size="19" text-anchor="start" font-weight="430">仅内部按原号消费进度</text>
+<path d="M1031 717 H1056" stroke="#854a19" fill="none" stroke-width="2.5"/><path d="M1061 717 l-9 -6 v12z" fill="#854a19"/>
+<rect x="1071" y="666" width="331" height="101" rx="11" fill="#ffffff" stroke="#d5e3e8" stroke-width="1.6"/>
+<text x="1090" y="706" fill="#854a19" font-size="23" text-anchor="start" font-weight="630">重复投递不重办</text>
+<text x="1090" y="743" fill="#173949" font-size="19" text-anchor="start" font-weight="430">外部门户向网关按权限查单</text>
+<rect x="39" y="805" width="1363" height="71" rx="10" fill="#e4edf1" stroke="none" stroke-width="1.6"/>
+<text x="64" y="849" fill="#234353" font-size="20" text-anchor="start" font-weight="430">箭头表示核对顺序。Mira 与 G 各自提交，通过受信接口和事件交换事实。企业掌握最终业务结果。</text>
+</svg>

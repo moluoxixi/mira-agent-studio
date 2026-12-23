@@ -18,11 +18,13 @@ export class KnowledgeController {
   @Inject(Store) private readonly store!: Store
   @ApiPost('policyDoc')
   policyDoc(@Call() { user, input }: MemberCall) {
+    check(!this.store.enterprise, '企业知识库的文档由原系统维护。', 409)
     return policyDocApi(this.store, user, input)
   }
 
   @ApiPost('knowledge')
   async knowledge(@Call() { user, input, login, ticket, signal: connection }: MemberCall) {
+    check(!this.store.enterprise, '请通过企业知识库检索。', 409)
     const { team, me } = this.store.space(user, input.team)
     const actor = this.store.identity(user, team.id, undefined, login)
     const signal = AbortSignal.any([connection, AbortSignal.timeout(20000)])

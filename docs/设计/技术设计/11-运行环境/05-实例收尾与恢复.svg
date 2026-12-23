@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">实例收尾与恢复</title><desc id="desc">设计草稿。已启动的尝试，先存收尾意图，记录版本或缺口，再申请释放。恢复时先核实原实例。释放与业务结果是否已确认。实例释放不明 → 释放调用超时，或无法证明实例已不存在。 → 保留待回收记录 → 核对原资源和释放回执，不重复启动。。已释放，业务未明 → 有释放证明，外部业务尚无明确结果。 → 按原操作号查单 → 保留未决状态，禁止重发业务动作。。仅缺终态 → 任务已结束，资源、委托和业务结果均已核清。 → 只补交终态 → 核对任务租约与证据，不重办原动作。。关闭连接或进程退出不能单独证明实例已经释放。重启后还需检查已释放但未完成结案的记录。</desc>
+<title id="title">实例收尾与恢复</title><desc id="desc">待实现。登记收尾、提交版本或缺口，核实实际释放或符合条件的交还。重启先查原归属。资源去向与业务结果是否已确认。实例释放不明 → 释放调用超时，或无法证明实例已不存在。 → 保留待回收记录 → 核对原资源和释放回执，不重复启动。。已释放，业务未明 → 有释放证明，外部业务尚无明确结果。 → 按原操作号查单 → 保留未决状态，禁止重发业务动作。。仅缺终态 → 任务已结束，资源、委托和业务结果均已核清。 → 只补交终态 → 核对任务租约与证据，不重办原动作。。交还只结束旧执行权，保管仍占用容量。断线和进程退出均不足以证明已释放。</desc>
 <rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    11.05</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">实例收尾与恢复</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">设计草稿。已启动的尝试，先存收尾意图，记录版本或缺口，再申请释放。恢复时先核实原实例。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">待实现。登记收尾、提交版本或缺口，核实实际释放或符合条件的交还。重启先查原归属。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">关闭连接或进程退出不能单独证明实例已经释放。重启后还需检查已释放但未完成结案的记录。</text>
+<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">交还只结束旧执行权，保管仍占用容量。断线和进程退出均不足以证明已释放。</text>
 <polygon points="720,192 985,254 720,316 455,254" fill="#192f50"></polygon>
-<text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">释放与业务结果是否已确认</text>
+<text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">资源去向与业务结果是否已确认</text>
 <line x1="720" y1="316" x2="720" y2="345" stroke="#4f6581" stroke-width="2"></line>
 <line x1="262.66666666666663" y1="345" x2="1177.3333333333333" y2="345" stroke="#4f6581" stroke-width="2"></line>
 <line x1="262.66666666666663" y1="345" x2="262.66666666666663" y2="379" stroke="#4f6581" stroke-width="2.3"></line>

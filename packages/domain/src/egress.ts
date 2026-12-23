@@ -50,5 +50,12 @@ export type EgressRule = {
   stamp: string
 }
 export type EgressSettings = { revision: number; rules: EgressRule[] }
-export type Destination = { id: string; name: string; kind: Purpose; local?: boolean; enabled: boolean }
+export type Destination = {
+  id: string
+  name: string
+  kind: Purpose
+  local?: boolean
+  enabled: boolean
+  needsReview?: true
+}
 export type EgressView = { settings: EgressSettings; targets: Destination[] }

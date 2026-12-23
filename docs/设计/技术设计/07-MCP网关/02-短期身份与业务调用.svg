@@ -1,91 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1188" viewBox="0 0 1440 1188" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">短期身份与业务调用</title><desc id="desc">应用发来的授权用于确认来访者。下游业务系统收到的是为这次操作单独换取的身份。外部应用 / Mira 网关 / 签发方 / 业务系统。0 → 1 → 初始化或读取工具。1 → 2 → 核验来访身份。2 → 1 → 确认主体与范围。1 → 0 → 返回授权工具列表。0 → 1 → 指定工具和参数。1 → 1 → 再次核验身份，核对授权、版本、工具、参数和配额，记录调用编号。1 → 2 → 申请本次业务授权。2 → 1 → 返回短期业务身份。1 → 3 → 按登记目标执行只读查询。3 → 1 → 返回业务数据，按字段筛选。1 → 1 → 检查时限和审批状态，记录是否交付。1 → 0 → 返回允许的字段。一次业务授权仅面向已确认的操作和目标。应用身份不透传给业务系统，业务授权不返回调用方。</desc>
-<rect x="0" y="0" width="1440" height="1188" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1050" viewBox="0 0 1440 1050" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">短期身份与业务调用</title><desc id="desc">每次重新授权。凭据命中时跳过外部获取，仍核当前权限与实际目标。两种入口 / 统一授权网关 / 授权或保管方 / 业务系统。0 → 1 → 请求工具及参数。1 → 1 → 验证入口、主体与委托，核对工具版本、用途、目标、参数和当前权限。1 → 1 → 写入核意图与原号，登记调用和额度，按策略检查可用凭据。1 → 2 → 未命中才解析目标票。2 → 1 → 已有或新签的目标票。1 → 1 → 核验目标、范围与持有者，发出前复核现权和原路由。1 → 3 → 用目标专用令牌调用。3 → 1 → 返回业务结果或受理依据。1 → 1 → 保存必要事实，核撤销与可见字段，不记录令牌。1 → 0 → 交付可见结果或进度。本地列工具不取票。查单另核读权。回调仅更新授权，不自动发件。</desc>
+<rect x="0" y="0" width="1440" height="1050" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    MCP网关</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    07.02</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">短期身份与业务调用</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">应用发来的授权用于确认来访者。下游业务系统收到的是为这次操作单独换取的身份。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">每次重新授权。凭据命中时跳过外部获取，仍核当前权限与实际目标。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="1105" x2="1390" y2="1105" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="1133" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="1152" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">一次业务授权仅面向已确认的操作和目标。应用身份不透传给业务系统，业务授权不返回调用方。</text>
+<line x1="50" y1="967" x2="1390" y2="967" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="995" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="1014" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">本地列工具不取票。查单另核读权。回调仅更新授权，不自动发件。</text>
 <rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
-<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">外部应用</text>
-<line x1="220.0" y1="260" x2="220.0" y2="1082" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">两种入口</text>
+<line x1="220.0" y1="260" x2="220.0" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="451.33333333333326" y="201" width="224" height="58" rx="11" fill="#e7f3fa"></rect>
-<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">Mira 网关</text>
-<line x1="563.3333333333333" y1="260" x2="563.3333333333333" y2="1082" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">统一授权网关</text>
+<line x1="563.3333333333333" y1="260" x2="563.3333333333333" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="794.6666666666666" y="201" width="224" height="58" rx="11" fill="#e0f5ee"></rect>
-<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">签发方</text>
-<line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="1082" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">授权或保管方</text>
+<line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="1138.0" y="201" width="224" height="58" rx="11" fill="#fff2da"></rect>
 <text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">业务系统</text>
-<line x1="1250.0" y1="260" x2="1250.0" y2="1082" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
+<line x1="1250.0" y1="260" x2="1250.0" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <circle cx="220.0" cy="321" r="5" fill="#5142bd"></circle>
 <line x1="225.0" y1="321" x2="559.3333333333333" y2="321" stroke="#5142bd" stroke-width="2.3"></line>
 <polygon points="559.3,321 546.3,315.0 546.3,327.0" fill="#5142bd"></polygon>
-<rect x="291.66666666666663" y="284" width="200" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">初始化或读取工具</text>
+<rect x="302.66666666666663" y="284" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">请求工具及参数</text>
 <text x="65" y="314" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">01</text>
-<circle cx="563.3333333333333" cy="390" r="5" fill="#15627c"></circle>
-<line x1="568.3333333333333" y1="390" x2="902.6666666666666" y2="390" stroke="#15627c" stroke-width="2.3"></line>
-<polygon points="902.7,390 889.7,384.0 889.7,396.0" fill="#15627c"></polygon>
-<rect x="657.0" y="353" width="156" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="377" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">核验来访身份</text>
+<rect x="132" y="348" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
+<text x="735" y="383" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">验证入口、主体与委托，核对工具版本、用途、目标、参数和当前权限</text>
 <text x="65" y="383" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">02</text>
-<circle cx="906.6666666666666" cy="459" r="5" fill="#0a715c"></circle>
-<line x1="901.6666666666666" y1="459" x2="567.3333333333333" y2="459" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="567.3,459 580.3,465.0 580.3,453.0" fill="#0a715c"></polygon>
-<rect x="646.0" y="422" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="446" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">确认主体与范围</text>
+<rect x="132" y="417" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
+<text x="735" y="452" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">写入核意图与原号，登记调用和额度，按策略检查可用凭据</text>
 <text x="65" y="452" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">03</text>
 <circle cx="563.3333333333333" cy="528" r="5" fill="#15627c"></circle>
-<line x1="558.3333333333333" y1="528" x2="224.0" y2="528" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="224.0,528 237.0,534.0 237.0,522.0" fill="#15627c"></polygon>
-<rect x="291.66666666666663" y="491" width="200" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="515" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回授权工具列表</text>
+<line x1="568.3333333333333" y1="528" x2="902.6666666666666" y2="528" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="902.7,528 889.7,522.0 889.7,534.0" fill="#15627c"></polygon>
+<rect x="624.0" y="491" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="515" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">未命中才解析目标票</text>
 <text x="65" y="521" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">04</text>
-<circle cx="220.0" cy="597" r="5" fill="#5142bd"></circle>
-<line x1="225.0" y1="597" x2="559.3333333333333" y2="597" stroke="#5142bd" stroke-width="2.3"></line>
-<polygon points="559.3,597 546.3,591.0 546.3,603.0" fill="#5142bd"></polygon>
-<rect x="302.66666666666663" y="560" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">指定工具和参数</text>
+<circle cx="906.6666666666666" cy="597" r="5" fill="#0a715c"></circle>
+<line x1="901.6666666666666" y1="597" x2="567.3333333333333" y2="597" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,597 580.3,603.0 580.3,591.0" fill="#0a715c"></polygon>
+<rect x="624.0" y="560" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">已有或新签的目标票</text>
 <text x="65" y="590" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">05</text>
 <rect x="132" y="624" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="659" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">再次核验身份，核对授权、版本、工具、参数和配额，记录调用编号</text>
+<text x="735" y="659" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">核验目标、范围与持有者，发出前复核现权和原路由</text>
 <text x="65" y="659" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">06</text>
 <circle cx="563.3333333333333" cy="735" r="5" fill="#15627c"></circle>
-<line x1="568.3333333333333" y1="735" x2="902.6666666666666" y2="735" stroke="#15627c" stroke-width="2.3"></line>
-<polygon points="902.7,735 889.7,729.0 889.7,741.0" fill="#15627c"></polygon>
-<rect x="635.0" y="698" width="200" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">申请本次业务授权</text>
+<line x1="568.3333333333333" y1="735" x2="1246.0" y2="735" stroke="#15627c" stroke-width="2.3"></line>
+<polygon points="1246.0,735 1233.0,729.0 1233.0,741.0" fill="#15627c"></polygon>
+<rect x="795.6666666666666" y="698" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="906.7" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">用目标专用令牌调用</text>
 <text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
-<circle cx="906.6666666666666" cy="804" r="5" fill="#0a715c"></circle>
-<line x1="901.6666666666666" y1="804" x2="567.3333333333333" y2="804" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="567.3,804 580.3,810.0 580.3,798.0" fill="#0a715c"></polygon>
-<rect x="635.0" y="767" width="200" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="791" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回短期业务身份</text>
+<circle cx="1250.0" cy="804" r="5" fill="#94540d"></circle>
+<line x1="1245.0" y1="804" x2="567.3333333333333" y2="804" stroke="#94540d" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="567.3,804 580.3,810.0 580.3,798.0" fill="#94540d"></polygon>
+<rect x="773.6666666666666" y="767" width="266" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="906.7" y="791" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回业务结果或受理依据</text>
 <text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
-<circle cx="563.3333333333333" cy="873" r="5" fill="#15627c"></circle>
-<line x1="568.3333333333333" y1="873" x2="1246.0" y2="873" stroke="#15627c" stroke-width="2.3"></line>
-<polygon points="1246.0,873 1233.0,867.0 1233.0,879.0" fill="#15627c"></polygon>
-<rect x="773.6666666666666" y="836" width="266" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="906.7" y="860" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">按登记目标执行只读查询</text>
+<rect x="132" y="831" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
+<text x="735" y="866" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">保存必要事实，核撤销与可见字段，不记录令牌</text>
 <text x="65" y="866" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">09</text>
-<circle cx="1250.0" cy="942" r="5" fill="#94540d"></circle>
-<line x1="1245.0" y1="942" x2="567.3333333333333" y2="942" stroke="#94540d" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="567.3,942 580.3,948.0 580.3,936.0" fill="#94540d"></polygon>
-<rect x="762.6666666666666" y="905" width="288" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="906.7" y="929" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回业务数据，按字段筛选</text>
+<circle cx="563.3333333333333" cy="942" r="5" fill="#15627c"></circle>
+<line x1="558.3333333333333" y1="942" x2="224.0" y2="942" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
+<polygon points="224.0,942 237.0,948.0 237.0,936.0" fill="#15627c"></polygon>
+<rect x="280.66666666666663" y="905" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="391.7" y="929" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">交付可见结果或进度</text>
 <text x="65" y="935" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">10</text>
-<rect x="132" y="969" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="1004" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">检查时限和审批状态，记录是否交付</text>
-<text x="65" y="1004" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">11</text>
-<circle cx="563.3333333333333" cy="1080" r="5" fill="#15627c"></circle>
-<line x1="558.3333333333333" y1="1080" x2="224.0" y2="1080" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="224.0,1080 237.0,1086.0 237.0,1074.0" fill="#15627c"></polygon>
-<rect x="302.66666666666663" y="1043" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="1067" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回允许的字段</text>
-<text x="65" y="1073" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">12</text>
 </svg>

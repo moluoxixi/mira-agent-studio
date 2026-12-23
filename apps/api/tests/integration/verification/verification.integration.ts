@@ -256,6 +256,23 @@ function operation(outcome: TaskStep['outcome'], result: ResourceFile[] = []): T
     status: outcome === 'done' ? 'done' : outcome === 'denied' ? 'declined' : 'uncertain',
   }
 }
+test('制度中需提交的凭证与实际单据分开处理，具体编号和业务核对仍须原始记录', () => {
+  const material: TaskStep = {
+    ...operation('done', [
+      { name: '报销说明', text: '需要电子发票和行程单。', origin: { library: 'guide' } },
+    ]),
+    kind: 'library',
+  }
+  const ask = '差旅报销需要什么材料？请说明办理时限并列出凭证。'
+  for (const q of [ask, '申请报销需提供哪些凭证？'])
+    assert.equal(prepareVerification(q, [], [material]), undefined)
+  for (const q of [ask + '请核对凭证号 X55。', '报销需要哪些凭证？请查付款结果。', '请核对我的报销凭证。']) {
+    const report = verifyAnswer(prepareVerification(q, [], [material]), '已报销。')
+    assert.ok(report && report.status !== 'verified')
+  }
+  assert.ok(prepareVerification(ask, [], []))
+  assert.ok(prepareVerification(ask, [], [{ ...material, parent: 'peer' }]))
+})
 test('补货门槛与实存分开核对，缺原文、冲突、未授权或子任务内容不能充当门店依据', () => {
   const query = '门店牛奶库存低于多少瓶时需要补货？'
   const rule = (n: number): TaskStep => ({
@@ -465,4 +482,22 @@ test('异常数字状态不能被解析成已付款，回执序号不会混成�
     [operation('done', [order('{"status":"done","receipt":"R01"}')])],
   )!
   assert.equal(verifyAnswer(p, p.summary)!.status, 'verified')
+})
+
+test('库存核对只认明确的库存字段，出库数量和申请单数量不能充当剩余库存', () => {
+  const q = '核对出库回执 OUT-0118 和库存变化'
+  const row = { sku: 'MILK-01', quantity: 3, receipt: 'OUT-0118', unit: '箱' }
+  for (const data of [row, { ...row, after: 117 }, { ...row, available: 117 }]) {
+    const step = operation('done', [order(JSON.stringify(data))])
+    const plan = prepareVerification(q, [], [step])!
+    const values = plan.tables[0].rows[0].values
+    assert.equal(values.库存, undefined)
+    assert.equal(values.数量, '3箱')
+    assert.notEqual(verifyAnswer(plan, '库存 3 箱')!.status, 'verified')
+    assert.doesNotMatch(plan.summary, /库存 3/)
+  }
+  const source = operation('done', [order(JSON.stringify({ ...row, stock: 117 }))])
+  const values = prepareVerification(q, [], [source])!.tables[0].rows[0].values
+  assert.equal(values.库存, '117箱')
+  assert.equal(values.数量, '3箱')
 })

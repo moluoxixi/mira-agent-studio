@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">岗位工作与个人委托</title><desc id="desc">同一个工号承接两类工作，长期记忆、资料、收尾和移交范围分别计算。判断项 / 岗位交班 / 个人采购核对。工作归属 → 团队里的固定工号和岗位职责 → 当前委托人与此工号的个人范围。使用身份 → 在岗身份及明确授予岗位的资源 → 委托人和工号同时获准的交集。长期记忆 → 交接安排、岗位规范与长期分工 → 本人格式、术语等个人偏好。交付与核验 → 按主管、管理员和接收人层级显示 → 由本人继续处理，另按需要申请审核。更换主管 → 移交确认范围中的岗位事项、记忆和计划 → 个人范围不移交给新主管。停用后 → 相关事项转入人工处理，暂停计划 → 由原委托人按允许的范围收尾。换主管、成员身份变化和个人授权到期均需重新核对。接收结论不自动获得内部工作原文。</desc>
+<title id="title">岗位工作与个人委托</title><desc id="desc">同一个工号承接两类工作，长期记忆、资料、收尾和移交范围分别计算。判断项 / 岗位交班 / 个人采购核对。工作归属 → 空间里的固定工号和岗位职责 → 当前委托人与此工号的个人范围。使用身份 → 在岗身份及明确授予岗位的资源 → 委托人和工号同时获准的交集。长期记忆 → 交接安排、岗位规范与长期分工 → 本人格式、术语等个人偏好。交付与核验 → 按主管、管理员和接收人层级显示 → 由本人继续处理，另按需要申请审核。更换主管 → 移交确认范围中的岗位事项、记忆和计划 → 个人范围不移交给新主管。停用后 → 相关事项转入人工处理，暂停计划 → 由原委托人按允许的范围收尾。换主管、成员身份变化和个人授权到期均需重新核对。接收结论不自动获得内部工作原文。</desc>
 <rect x="0" y="0" width="1440" height="920" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    数字员工</text>
@@ -19,7 +19,7 @@
 <rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
 <text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">工作归属</text>
 <rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">团队里的固定工号和岗位职责</text>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">空间里的固定工号和岗位职责</text>
 <rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前委托人与此工号的个人范围</text>
 <rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>

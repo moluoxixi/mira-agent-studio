@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="912" viewBox="0 0 1440 912" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">查询工具的字段映射</title><desc id="desc">以查询编号为 A01 的库存为例。下游返回的字段只有被选中且检查通过才会交付。调用方 / 工具服务 / 业务连接 / 库存系统。0 → 1 → 查询库存，code=A01。1 → 1 → 核对服务路由、定义、当前身份与参数。只使用登记过的方法和路径。1 → 2 → 把 code 映射为 sku。2 → 3 → GET 查询 sku=A01。3 → 2 → 返回 JSON 对象。2 → 1 → 核对连接和响应类型。1 → 1 → 只保留声明的字段，把 data.quantity 映射为 quantity，检查必需字段。1 → 0 → 返回经筛选的结果。这里的编号和字段仅说明映射。实际结果由业务系统提供，缺失字段时不能自行补值。</desc>
+<title id="title">查询工具的字段映射</title><desc id="desc">以查询编号为 A01 的库存为例。下游返回的字段只有被选中且检查通过才会交付。调用方 / 授权网关 / 出站连接器 / 库存系统。0 → 1 → 查询库存，code=A01。1 → 1 → 核对服务、目标、身份和参数，按需解析业务凭据。1 → 2 → 映射 sku，绑定本次授权。2 → 3 → GET 查询 sku=A01。3 → 2 → 返回 JSON 对象。2 → 1 → 核对连接和响应类型。1 → 1 → 只保留声明的字段，把 data.quantity 映射为 quantity，检查必需字段。1 → 0 → 返回经筛选的结果。映射完成后只有网关内的连接器能向指定目标发出带票请求，调用方只拿到获准字段。</desc>
 <rect x="0" y="0" width="1440" height="912" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    MCP服务与工具</text>
@@ -9,15 +9,15 @@
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="829" x2="1390" y2="829" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="857" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="876" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">这里的编号和字段仅说明映射。实际结果由业务系统提供，缺失字段时不能自行补值。</text>
+<text x="76" y="876" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">映射完成后只有网关内的连接器能向指定目标发出带票请求，调用方只拿到获准字段。</text>
 <rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
 <text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">调用方</text>
 <line x1="220.0" y1="260" x2="220.0" y2="806" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="451.33333333333326" y="201" width="224" height="58" rx="11" fill="#e7f3fa"></rect>
-<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">工具服务</text>
+<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">授权网关</text>
 <line x1="563.3333333333333" y1="260" x2="563.3333333333333" y2="806" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="794.6666666666666" y="201" width="224" height="58" rx="11" fill="#e0f5ee"></rect>
-<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">业务连接</text>
+<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">出站连接器</text>
 <line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="806" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="1138.0" y="201" width="224" height="58" rx="11" fill="#fff2da"></rect>
 <text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">库存系统</text>
@@ -29,13 +29,13 @@
 <text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">查询库存，code=A01</text>
 <text x="65" y="314" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">01</text>
 <rect x="132" y="348" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="383" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">核对服务路由、定义、当前身份与参数。只使用登记过的方法和路径</text>
+<text x="735" y="383" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">核对服务、目标、身份和参数，按需解析业务凭据</text>
 <text x="65" y="383" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">02</text>
 <circle cx="563.3333333333333" cy="459" r="5" fill="#15627c"></circle>
 <line x1="568.3333333333333" y1="459" x2="902.6666666666666" y2="459" stroke="#15627c" stroke-width="2.3"></line>
 <polygon points="902.7,459 889.7,453.0 889.7,465.0" fill="#15627c"></polygon>
-<rect x="620.7" y="422" width="228.59999999999997" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="446" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">把 code 映射为 sku</text>
+<rect x="600.02" y="422" width="269.96" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="735.0" y="446" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">映射 sku，绑定本次授权</text>
 <text x="65" y="452" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">03</text>
 <circle cx="906.6666666666666" cy="528" r="5" fill="#0a715c"></circle>
 <line x1="911.6666666666666" y1="528" x2="1246.0" y2="528" stroke="#0a715c" stroke-width="2.3"></line>

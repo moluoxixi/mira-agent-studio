@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">租户知识接入与维护</title><desc id="desc">待实现。两端首批建议提供 RAGFlow、Dify、FastGPT。首次启用后只维护原来源。知识库 · 首次接入 / 核对后启用 / 当前企业　·　来源类型　·　连接检查　·　授权与外发范围 / 启用后来源固定。无法证明仍是同一来源时拒绝保存，停用不会恢复首次接入入口。。接入状态 → 尚未接入 → 已启用 → 连接异常或暂停 → 文档与授权。管理员可做什么 → 选择一种类型，核对企业、数据集、管理团队与能力 → 查看已绑定来源、版本、可见范围和最近验证结果 → 复核原服务身份、上游库、用途及可读范围 → 按已验证能力维护正文、检索索引和可见范围。助手只决定是否启用。整库检索需持续证明可见范围，证明失效先停查询与交付，核实同源和权限后恢复。</desc>
+<title id="title">租户知识接入与维护</title><desc id="desc">两端提供 RAGFlow、Dify、FastGPT 适配包。首次启用后只维护原来源。知识库 · 接入企业知识库 / 核对后启用 / 当前企业　·　来源类型　·　连接检查　·　授权与外发范围 / 启用后来源固定。无法证明仍是同一来源时拒绝保存，停用不会恢复首次接入入口。。接入状态 → 尚未接入 → 已启用 → 连接异常或暂停 → 文档与授权。管理员可做什么 → 选择企业已授权的连接，验证原服务和数据集 → 核对企业与检索范围，分别核准页面和助手的外发范围 → 确认仍是同一来源，修复后重新确认外发权限 → 联系上游维护资料，在工作台复核实际可读范围。助手只决定是否启用。整库检索需持续证明可见范围，证明失效先停查询与交付，核实同源和权限后恢复。</desc>
 <rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    知识库与文档</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    05.03</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">租户知识接入与维护</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">待实现。两端首批建议提供 RAGFlow、Dify、FastGPT。首次启用后只维护原来源。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">两端提供 RAGFlow、Dify、FastGPT 适配包。首次启用后只维护原来源。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
 <text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">助手只决定是否启用。整库检索需持续证明可见范围，证明失效先停查询与交付，核实同源和权限后恢复。</text>
 <rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
-<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">知识库 · 首次接入</text>
+<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">知识库 · 接入企业知识库</text>
 <rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
 <text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">核对后启用</text>
 <text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">当前企业　·　来源类型　·　连接检查　·　授权与外发范围</text>
@@ -28,13 +28,13 @@
 <text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">文档与授权</text>
 <text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">管理员可做什么</text>
 <rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
-<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">选择一种类型，核对企业、数据集、管理团队与能力</text>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">选择企业已授权的连接，验证原服务和数据集</text>
 <rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查看已绑定来源、版本、可见范围和最近验证结果</text>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对企业与检索范围，分别核准页面和助手的外发范围</text>
 <rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">复核原服务身份、上游库、用途及可读范围</text>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">确认仍是同一来源，修复后重新确认外发权限</text>
 <rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按已验证能力维护正文、检索索引和可见范围</text>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">联系上游维护资料，在工作台复核实际可读范围</text>
 <rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
 <text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">启用后来源固定。无法证明仍是同一来源时拒绝保存，停用不会恢复首次接入入口。</text>
 </svg>

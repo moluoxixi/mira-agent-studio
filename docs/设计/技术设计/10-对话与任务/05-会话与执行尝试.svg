@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">会话与执行尝试</title><desc id="desc">待实现。一次提问对应一个任务。每次尝试至多启动一个根运行，入口和协作者各用自己的绑定。阶段 / 固定的记录 / 避免重复执行。首次提交 → 记录入口与协作路径的发布绑定 → 同一提交重试时返回原任务。排队与审批 → 任务已有版本，尚未实际启动 → 首次审批通过前不预占沙箱。实际启动 → 领取时才创建根运行和本地实例 → 根运行登记实例，事务提交后才申请。接管原记录 → 校验归属，换发租约并递增代次 → 不增加尝试，不新增第二个根运行。释放后续算 → 按本次等待的版本与步骤恢复 → 确需运算才开新尝试，不重办旧动作。仅重连、查单或补记回执不增加尝试。新环境须重新绑定并发布助手后使用，旧会话不自动换版。</desc>
+<title id="title">会话与执行尝试</title><desc id="desc">待实现。一次提问对应一个任务。每次尝试至多启动一个根运行，入口和协作者各用自己的绑定。阶段 / 固定的记录 / 避免重复执行。首次提交 → 记录入口与协作路径的发布绑定 → 同一提交重试时返回原任务。排队与确认 → 任务已有版本，尚未实际启动 → 本人确认前不预占沙箱。实际启动 → 领取时才创建根运行和本地实例 → 根运行登记实例，事务提交后才申请。接管原记录 → 校验归属，换发租约并递增代次 → 不增加尝试，不新增第二个根运行。释放后续算 → 按本次等待的版本与步骤恢复 → 确需运算才开新尝试，不重办旧动作。仅重连、查单或补记回执不增加尝试。新环境须重新绑定并发布助手后使用，旧会话不自动换版。</desc>
 <rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    对话与任务</text>
@@ -23,11 +23,11 @@
 <rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">同一提交重试时返回原任务</text>
 <rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
-<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">排队与审批</text>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">排队与确认</text>
 <rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">任务已有版本，尚未实际启动</text>
 <rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">首次审批通过前不预占沙箱</text>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">本人确认前不预占沙箱</text>
 <rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
 <text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">实际启动</text>
 <rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>

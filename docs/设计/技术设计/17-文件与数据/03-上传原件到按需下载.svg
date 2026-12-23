@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1119" viewBox="0 0 1440 1119" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">上传原件到按需下载</title><desc id="desc">该路径仅在启用了原件存储时使用。单独提取的文字仍供本轮任务读取。上传人 / 浏览器 / 文件与任务服务 / 私有对象存储。0 → 1 → 选择文件并预览。1 → 1 → 抽取正文和文字摘要，用户确认后才开始提交。1 → 2 → 逐个上传原件。2 → 3 → 加密写入和核验长度。3 → 2 → 确认保存。2 → 1 → 返回限时文件引用。1 → 2 → 随业务提交绑定引用。2 → 2 → 确认上传人、团队、用途、位置和摘要，未绑定对象另行过期。0 → 2 → 按原任务或知识版本申请下载。2 → 3 → 获准后读取原件。2 → 0 → 最终核对后交付。读取文字与下载原件分开。审批角色、岗位主管或接收人不因看到任务就自动获得附件原件。</desc>
+<title id="title">上传原件到按需下载</title><desc id="desc">该路径仅在启用了原件存储时使用。单独提取的文字仍供本轮任务读取。上传人 / 浏览器 / 文件与任务服务 / 私有对象存储。0 → 1 → 选择文件并预览。1 → 1 → 抽取正文和文字摘要，用户确认后才开始提交。1 → 2 → 逐个上传原件。2 → 3 → 加密写入和核验长度。3 → 2 → 确认保存。2 → 1 → 返回限时文件引用。1 → 2 → 随业务提交绑定引用。2 → 2 → 确认上传人、空间、用途、位置和摘要，未绑定对象另行过期。0 → 2 → 按原任务或知识版本申请下载。2 → 3 → 获准后读取原件。2 → 0 → 最终核对后交付。读取文字与下载原件分开。审批角色、岗位主管或接收人不因看到任务就自动获得附件原件。</desc>
 <rect x="0" y="0" width="1440" height="1119" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    文件与数据</text>
@@ -62,7 +62,7 @@
 <text x="735.0" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">随业务提交绑定引用</text>
 <text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
 <rect x="132" y="762" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="797" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">确认上传人、团队、用途、位置和摘要，未绑定对象另行过期</text>
+<text x="735" y="797" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">确认上传人、空间、用途、位置和摘要，未绑定对象另行过期</text>
 <text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
 <circle cx="220.0" cy="873" r="5" fill="#5142bd"></circle>
 <line x1="225.0" y1="873" x2="902.6666666666666" y2="873" stroke="#5142bd" stroke-width="2.3"></line>

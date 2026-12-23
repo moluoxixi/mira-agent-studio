@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从门店和采购看工具复用</title><desc id="desc">两个服务各自选择工具。更新定义后按使用方逐个确认影响。维护项 / 门店 MCP / 采购 MCP。查看商品 → 选择查商品 → 无此需要时不选择。查询库存 → 引用同一项库存查询 → 引用同一项库存查询。提交补货 → 不对普通门店开放 → 仅在业务条件允许时选择。授权 Agent → 门店复核员 → 采购助理。外部应用 → 仅申请已核准的只读项 → 写入操作不能对外开放。工具维护一次，服务分别选用。一个服务里的权限不会跟着工具传给另一个服务。</desc>
+<title id="title">从门店和采购看工具复用</title><desc id="desc">内部绑定与外部授权分开。按目标选凭据包，可复用的范围须审核。维护项 / 门店 MCP / 采购 MCP。查看商品 → 选择查商品 → 无此需要时不选择。查询库存 → 引用同一项库存查询 → 引用同一项库存查询。提交补货 → 不对普通门店开放 → 仅在业务条件允许时选择。授权 Agent → 门店复核员 → 采购助理。外部应用 → 货架屏以应用身份只读 → 门户可申请代表用户写入。门户另验受托范围、用户意图与稳定业务键。企业决定审批与结果，授权不能跨服务传递。</desc>
 <rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    MCP与工具</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    04.03</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从门店和采购看工具复用</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">两个服务各自选择工具。更新定义后按使用方逐个确认影响。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">内部绑定与外部授权分开。按目标选凭据包，可复用的范围须审核。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="792" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">工具维护一次，服务分别选用。一个服务里的权限不会跟着工具传给另一个服务。</text>
+<text x="76" y="792" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">门户另验受托范围、用户意图与稳定业务键。企业决定审批与结果，授权不能跨服务传递。</text>
 <rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
 <text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">维护项</text>
 <rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
@@ -43,7 +43,7 @@
 <rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
 <text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">外部应用</text>
 <rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">仅申请已核准的只读项</text>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">货架屏以应用身份只读</text>
 <rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">写入操作不能对外开放</text>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">门户可申请代表用户写入</text>
 </svg>

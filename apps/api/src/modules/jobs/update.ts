@@ -1,9 +1,9 @@
 import { CancelRemote } from '../../protocols/public.ts'
-import { actions, proof, unsafeRetry } from '../operations/public.ts'
+import { actions, operationResult, proof, unsafeRetry } from '../operations/public.ts'
 import { eraseConversation } from '../retention/public.ts'
 import { jobSourcesCurrent } from '../knowledge/public.ts'
 import { canResumeOperation } from '@mira/domain/business'
-import { mayProcess } from './approvals.ts'
+import { reviewCommand } from './approval-commands.ts'
 import { type Action } from '@mira/domain/types'
 import { pendingJob } from '@mira/domain/web'
 import { allow, check, number, required, text } from '../../domain/core.ts'
@@ -31,14 +31,9 @@ export function update(repo: JobRepository, activity: JobActivity, user: string,
     allow(item.team === team.id)
     const now = Date.now()
     if (['approve', 'reject'].includes(x.op)) {
-      check(item.status === 'approval', '该审批已处理', 409)
-      allow(mayProcess(team, me, item), '请由当前指定且具备相应权限的另一位审批人处理')
+      const decision = reviewCommand(repo, team, me, item, x)
+      if (decision.replay) return decision.replay
       const waiting = item.progress?.steps.find((s) => s.status === 'review')
-      check(
-        !['args', 'operation', 'files', 'text'].some((k) => Object.hasOwn(x, k)),
-        '审批不可更改操作内容，请驳回后重新申请',
-        409,
-      )
       if (waiting) {
         allow(user !== item.owner && user !== item.assignment?.by, '该操作需要另一位发布人或管理员审批')
         allow(jobSourcesCurrent(team, item, user), '无权审核本次操作的依据')
@@ -60,14 +55,15 @@ export function update(repo: JobRepository, activity: JobActivity, user: string,
           waiting.status = 'ready'
           waiting.approvedBy = me.id
           waiting.approvedAt = waiting.updated = now
-          item.attempt++
+          // A review raised by an executing step holds its old run. Retry and
+          // re-login have already allocated a new attempt and cleared runId.
+          if (item.runId) item.attempt++
           item.runId = undefined
         }
         if (item.assignment || r.needsApproval || team.requireReview)
           allow(user !== item.owner && user !== item.assignment?.by, '该操作需要另一位发布人或管理员审批')
         item.status = item.due > now ? 'scheduled' : 'queued'
         item.approvedBy = me.id
-        repo.save(item, me.name + ' 已批准运行')
       } else {
         if (waiting) {
           waiting.status = 'declined'
@@ -76,8 +72,9 @@ export function update(repo: JobRepository, activity: JobActivity, user: string,
         }
         item.status = 'rejected'
         item.error = text(x.reason, 240)
-        repo.save(item, me.name + ' 已驳回')
       }
+      const receipt = decision.commit?.()
+      repo.save(item, me.name + (x.op === 'approve' ? ' 已批准运行' : ' 已驳回'))
       repo.store.audit(team.id, {
         at: now,
         by: me.name,
@@ -89,7 +86,7 @@ export function update(repo: JobRepository, activity: JobActivity, user: string,
             ? [item.id, x.proof].join(' · ')
             : item.id,
       })
-      return
+      return receipt
     }
     if (item.assignment) {
       allow(['pause', 'resume', 'retry', 'cancelChild', 'verifyCancel'].includes(x.op))
@@ -115,6 +112,41 @@ export function update(repo: JobRepository, activity: JobActivity, user: string,
     } else {
       allow(item.owner === user)
       allow(repo.canRead(team, me, repo.session(item.session).value), '此任务已不可访问')
+    }
+    if (x.op === 'closeWithReceipt') {
+      // Local confirmation only. Never enqueue a run, re-exchange a token or
+      // let an unconfirmed external outcome turn into a completed job.
+      repo.read(user, team.id, item.id)
+      allow(repo.activeLogin(item, login), '请使用原账号重新登录后核对回执')
+      const result = operationResult(repo.store, team, user, item)
+      allow(result && result.id === x.operationId, '无法核对该操作回执，请刷新检查权限')
+      if (
+        item.status === 'done' &&
+        item.receiptClosedAtRevision &&
+        item.receiptClosedAtRevision === x.expectedRevision
+      )
+        return
+      check(
+        result.canClose && x.expectedRevision === item.updated && !activity.active.has(item.id),
+        '任务或回执已变化，请刷新后核对',
+        409,
+      )
+      item.receiptClosedAtRevision = item.updated
+      item.status = 'done'
+      item.error = undefined
+      item.answer = '已按业务回执办结。未重新提交业务操作，未生成新的模型回答。'
+      delete item.verification
+      delete item.dataVerification
+      delete item.policyVerification
+      repo.save(item, '经办人核对后按业务回执办结')
+      repo.store.audit(team.id, {
+        at: now,
+        by: me.name,
+        action: '按业务回执办结',
+        target: item.name,
+        detail: [item.id, result.id].join(' · '),
+      })
+      return
     }
     if (x.op === 'verifyCancel') {
       repo.viewJob(user, x)

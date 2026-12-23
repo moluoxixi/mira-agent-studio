@@ -5,7 +5,8 @@ import { environment } from '../execution/public.ts'
 import { expireApprovals, businessRule, eligibleForTool } from '../operations/public.ts'
 import { queueTerminal } from './terminal-notices.ts'
 import { jobSourcesVisible, jobSourcesCurrent, sourcesAvailable } from '../knowledge/public.ts'
-import { assignReviewer, mayProcess } from './approvals.ts'
+import { approvalRequestId, assignReviewer, mayProcess } from './approvals.ts'
+import type { ApprovalLedger } from './approval-commands.ts'
 import type { Staff } from '../staff/public.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { ChatRequest } from '@mira/contracts/sessions'
@@ -59,7 +60,7 @@ function manualReview(team: Space, j: WorkItem): ActionSummary {
 }
 export type Grant = { caller: string; valid: () => void; context?: { traceId: string; parentSpan: string } }
 export const parse = <T>(r: Record<string, unknown>) => JSON.parse(r.body as string) as T
-export type StoredJob = WorkItem & { submissionStamp?: string }
+export type StoredJob = WorkItem & ApprovalLedger & { submissionStamp?: string }
 export type StoredConversation = Conversation & { access: string; owner: string; team: string }
 export const stamp = (m: Member) => fingerprint([m.id, m.access, m.role])
 export function request(j: WorkItem): ChatRequest {
@@ -102,7 +103,7 @@ export class JobRepository {
     valid.valid()
   }
   record(id: string) {
-    return parse<WorkItem>(
+    return parse<StoredJob>(
       required(this.store.db.prepare('SELECT body FROM jobs WHERE id=?').get(text(id)), '任务已删除或不存在'),
     )
   }
@@ -175,9 +176,11 @@ export class JobRepository {
     )
     this.savedScope(j)
     allow(mayProcess(team, me, j), '无权审核本次操作')
-    return manualReview(team, j)
+    const id = approvalRequestId(j)
+    check(x.approvalRequestId === undefined || x.approvalRequestId === id, '申请已更新，请刷新后核对', 409)
+    return { ...manualReview(team, j), approvalRequestId: id, expectedRevision: j.updated }
   }
-  save(item: WorkItem, event?: string, runId?: string, fresh = false): void {
+  save(item: StoredJob, event?: string, runId?: string, fresh = false): void {
     // Keep the job, conversation and staff timeline at the same durable revision.
     if (!this.store.db.isTransaction) return this.store.atomic(() => this.save(item, event, runId, fresh))
     const previous = fresh ? undefined : this.record(item.id)
@@ -186,7 +189,14 @@ export class JobRepository {
       this.peers.delete(item.id)
     }
     item.updated = Math.max(Date.now(), item.updated + 1)
-    if (item.status === 'approval') assignReviewer(this.store.space(item.owner, item.team).team, item)
+    delete item.legacyReview
+    if (item.status === 'approval') {
+      assignReviewer(this.store.space(item.owner, item.team).team, item)
+      // A legacy client can safely decide only an unambiguous first request.
+      // Never infer a missing request ID for a reissued or pre-upgrade approval.
+      if (fresh || (previous?.status === 'running' && item.attempt === 1))
+        item.legacyReview = approvalRequestId(item)
+    }
     if (item.status === 'error') expireApprovals(item.progress, item.updated)
     if (item.needsApproval && event && item.status !== 'running') this.store.touch(item.team)
     if (event) item.history.push({ at: item.updated, text: event, runId })

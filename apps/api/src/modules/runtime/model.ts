@@ -57,6 +57,8 @@ export function modelGateway(
         release = await queue.acquire(g.signal, (ahead) => send({ type: 'queued', ahead }))
         step('模型排队', wait)
       }
+      if (store.enterprise && store.enterprise.service(team.id, user))
+        await store.enterprise.prepare(team.id, user, g.signal)
       recheck()
       const currentTeam = store.space(user, team.id).team
       if (deps.model.provider !== 'local') {
@@ -108,6 +110,8 @@ export function modelGateway(
           used = { input, output }
         },
       })
+      if (store.enterprise && store.enterprise.service(team.id, user))
+        await store.enterprise.prepare(team.id, user, g.signal)
       outbound?.delivery.confirmed()
       outbound?.finish(call)
       const estimated = !used

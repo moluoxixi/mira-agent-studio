@@ -1,57 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从发起到交付</title><desc id="desc">以一次需要访问企业数据的任务为例。出现疑问时 / 沿原任务查看进度、材料和回执，根据当前可做的动作继续。。确认身份 → 当前团队与委托范围。选 Agent → 核对名称和生效版本。提交内容 → 问题、材料与操作参数。观察进度 → 处理、等待或补充信息。核对交付 → 看正文、依据与业务回执。反馈或修正 → 保留原结果和修正关系。申请已受理时先等待结果。遇到外部回执不明，先按原编号核对。</desc>
+<title id="title">从库存查询到企业结果</title><desc id="desc">按发生顺序分别核实意图、企业审批与库存变化。结果依据 / 受理、审批和实际出库在同一详情分别展示。。选择助手 → 使用已发布版本。查询库存 → 企业按身份返回。确认提交 → 核对商品和数量。等待企业 → 在企业系统审批。核对结果 → 审批不等于扣库。交付 → 展示回执与汇总。任务未结案时只查原号。未收到执行结果时不显示已出库。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    交互全景</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    00.02</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从发起到交付</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以一次需要访问企业数据的任务为例。</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从库存查询到企业结果</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">按发生顺序分别核实意图、企业审批与库存变化。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">申请已受理时先等待结果。遇到外部回执不明，先按原编号核对。</text>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">任务未结案时只查原号。未收到执行结果时不显示已出库。</text>
 <rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
-<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">确认身份</text>
-<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">当前团队与委托范围</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择助手</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">使用已发布版本</text>
 <line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
 <rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
-<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选 Agent</text>
-<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对名称和生效版本</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">查询库存</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">企业按身份返回</text>
 <line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
 <rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
-<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">提交内容</text>
-<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">问题、材料与操作参数</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">确认提交</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对商品和数量</text>
 <line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
 <rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
-<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">观察进度</text>
-<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">处理、等待或补充信息</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">等待企业</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">在企业系统审批</text>
 <line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
 <rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
-<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核对交付</text>
-<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">看正文、依据与业务回执</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核对结果</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">审批不等于扣库</text>
 <line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
 <rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
-<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">反馈或修正</text>
-<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">保留原结果和修正关系</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">交付</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">展示回执与汇总</text>
 <rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
-<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">出现疑问时</text>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">结果依据</text>
 <line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
-<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">沿原任务查看进度、材料和回执，根据当前可做的动作继续。</text>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">受理、审批和实际出库在同一详情分别展示。</text>
 </svg>

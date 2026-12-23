@@ -162,7 +162,8 @@ export class Jobs {
   }
   // Do not leave revoked or stale future tasks waiting for approval indefinitely.
   private invalidate() {
-    if (this.store.revision === this.seenRevision) {
+    const due = this.store.enterprise && !this.pendingReview && Date.now() >= this.nextEnterpriseCheck
+    if ((this.store.revision === this.seenRevision && !due) || this.pendingReview) {
       for (const [id, grant] of this.repo.peers) {
         try {
           grant.valid()
@@ -178,25 +179,86 @@ export class Jobs {
       }
       return
     }
+    this.nextEnterpriseCheck = Date.now() + 15000
     const tasks = this.store.db
       .prepare("SELECT body FROM jobs WHERE status IN ('scheduled','approval','queued')")
       .all()
-    for (const row of tasks) {
-      const j = parse<WorkItem>(row)
-      try {
-        const r = this.repo.savedScope(j)
-        if (j.status !== 'approval') this.repo.authorized(j, r.team, r.needsApproval)
-        else if (assignReviewer(r.team, j)) this.repo.save(j, j.error || '已重新分配审批人')
-      } catch (e) {
-        if (!(e instanceof AppError)) throw e
-        j.status = 'error'
-        j.error = j.progress?.steps.length
-          ? '权限、版本或服务已变更，后续步骤已停止。请核对已完成的操作后重新发起。'
-          : '权限、版本或服务已变更，任务未执行。请重新确认后发起。'
-        this.repo.save(j, j.error)
-      }
-    }
+    if (!this.store.enterprise) for (const row of tasks) this.revalidate(parse<WorkItem>(row))
     this.seenRevision = this.store.revision
+    if (this.store.enterprise && tasks.length && !this.pendingReview) {
+      const scan = this.reviewPending(tasks.map((row) => parse<WorkItem>(row)))
+        .catch(() => {
+          this.seenRevision = -1
+        })
+        .finally(() => {
+          this.activity.inFlight.delete(scan)
+          this.pendingReview = false
+        })
+      this.pendingReview = true
+      this.activity.inFlight.add(scan)
+    }
+  }
+  private revalidate(j: WorkItem) {
+    try {
+      const r = this.repo.savedScope(j)
+      if (j.status !== 'approval') this.repo.authorized(j, r.team, r.needsApproval)
+      else if (assignReviewer(r.team, j)) this.repo.save(j, j.error || '已重新分配审批人')
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e
+      j.status = 'error'
+      j.error = j.progress?.steps.length
+        ? '权限、版本或服务已变更，后续步骤已停止。请核对已完成的操作后重新发起。'
+        : '权限、版本或服务已变更，任务未执行。请重新确认后发起。'
+      this.repo.save(j, j.error)
+    }
+  }
+
+  private pendingReview = false
+  private nextEnterpriseCheck = 0
+  private async reviewPending(tasks: WorkItem[]) {
+    const enterprise = this.store.enterprise!
+    const groups = new Map<string, WorkItem[]>()
+    for (const item of tasks) {
+      const key = item.team + '/' + item.owner
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key)!.push(item)
+    }
+    // Re-check the author's own authority independently of the HTTP handler
+    // that queued the task. Never overwrite an approval or claim after an await.
+    for (const items of groups.values()) {
+      if (this.activity.closing) return
+      await enterprise.library.within(async () => {
+        const { team, owner } = items[0]
+        if (!(await enterprise.prepare(team, owner, AbortSignal.timeout(3500)))) return
+        if (this.activity.closing) return
+        for (const item of items) {
+          if (this.activity.active.has(item.id)) continue
+          const row = this.store.db
+            .prepare('SELECT body FROM jobs WHERE id=? AND status=? AND updated=?')
+            .get(item.id, item.status, item.updated)
+          if (row && row.body === JSON.stringify(item)) this.revalidate(item)
+        }
+      })
+    }
+  }
+  async prepareReview(user: string, x: Action, signal: AbortSignal) {
+    const platform = this.store.enterprise
+    if (!platform || typeof x.team !== 'string') return
+    const { team, me } = this.store.space(user, x.team)
+    if (!platform.service(team.id, user)) return
+    // Only load owners of reviews assigned to this account. The caller
+    // cannot select another identity or use its credential for retrieval.
+    const rows = this.store.db
+      .prepare(
+        `SELECT DISTINCT user FROM jobs WHERE team=? AND
+      json_extract(body,'$.assignedReviewer')=? AND user<>? AND
+      ((?='list' AND status='approval') OR id=?)`,
+      )
+      .all(team.id, me.id, user, x.op, typeof x.id === 'string' ? x.id : '')
+    for (const row of rows) {
+      signal.throwIfAborted()
+      await platform.prepare(team.id, String(row.user), signal)
+    }
   }
   pump() {
     if (this.activity.closing || (this.store.control && !this.store.control.info().online)) return
@@ -271,7 +333,18 @@ export class Jobs {
     const ctl = new AbortController()
     const release = keepOwnership(this.store, lease, () => ctl.abort())
     this.activity.active.set(item.id, ctl)
-    const task = execute(this.repo, this.activity, item, ctl, lease)
+    const run = () => execute(this.repo, this.activity, item, ctl, lease)
+    const platform = this.store.enterprise
+    const work = platform
+      ? platform.library.within(async () => {
+          await platform.prepare(item.team, item.owner, ctl.signal)
+          if (ctl.signal.aborted || !lease.matches()) return
+          const row = this.store.db.prepare('SELECT updated,status FROM jobs WHERE id=?').get(item.id)
+          if (!row || row.updated !== item.updated || row.status !== item.status) return
+          return run()
+        })
+      : run()
+    const task = work
       .finally(async () => {
         release()
         if (!this.activity.closing) {

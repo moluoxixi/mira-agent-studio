@@ -160,6 +160,8 @@ export type Space = {
   directory?: AgentDirectory[]
 }
 export type State = {
+  authorization?: { tenant: string; admin: boolean; actions: string[]; approve: boolean; configure: boolean }
+  enterprise?: { enabled: false } | { enabled: true; label: string; scope: string }
   gatewayLab?: boolean
   libraryPlatform?: {
     state: 'empty' | 'active' | 'conflict'

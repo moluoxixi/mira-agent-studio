@@ -1,57 +1,57 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">工作台导航与任务入口</title><desc id="desc">同一团队下，用户围绕可执行的工作、可复用的资源和管理决策切换。Mira Studio / 团队决定资源范围，角色决定能看到的操作。工作空间 → 首页、Agent 和数字员工 → 对话、任务、资源广场 → 有权限时可阅读知识库。资源维护 → Soul 角色库和 Skills 中心 → MCP 服务和工具 → 知识库内容与检索配置。管理与追踪 → 审核、回答质量与业务回执 → 运行、日志、用量与预算 → 环境、模型、连接和成员。团队选择器改变整个工作区。筛选器只改变列表范围。进入某个版本会改变编辑或使用对象。</desc>
+<title id="title">工作台导航与任务入口</title><desc id="desc">普通员工处理工作，有授权的人在同一个应用里进入管理。原工作台 / 按应用功能与资源范围显示。日常工作 → 首页、Agent、对话 → 任务中心与查单 → 数字员工和资源广场。资源 → 角色、技能、MCP → 知识库和模型 → 运行环境。管理 → 企业接入、空间与资源权限 → MCP 网关管理、资源配置 → 平台治理、运营分析。企业审批在企业系统办理，Mira 仅展示本人确认、当前进度和已获准的结果。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工作台与导航</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    01.01</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">工作台导航与任务入口</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">同一团队下，用户围绕可执行的工作、可复用的资源和管理决策切换。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">普通员工处理工作，有授权的人在同一个应用里进入管理。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">团队选择器改变整个工作区。筛选器只改变列表范围。进入某个版本会改变编辑或使用对象。</text>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">企业审批在企业系统办理，Mira 仅展示本人确认、当前进度和已获准的结果。</text>
 <rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
-<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">Mira Studio</text>
-<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">团队决定资源范围，角色决定能看到的操作</text>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">原工作台</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">按应用功能与资源范围显示</text>
 <line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="266.66666666666663" y1="330" x2="1173.3333333333333" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="266.66666666666663" y1="330" x2="266.66666666666663" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="266.7,363 272.7,350.0 260.7,350.0" fill="#4f6581"></polygon>
 <rect x="50.0" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
-<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">工作空间</text>
+<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">日常工作</text>
 <circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">首页、Agent 和数字员工</text>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">首页、Agent、对话</text>
 <line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">对话、任务、资源广场</text>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">任务中心与查单</text>
 <line x1="71.0" y1="624" x2="462.3333333333333" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">有权限时可阅读知识库</text>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">数字员工和资源广场</text>
 <line x1="720.0" y1="330" x2="720.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="720.0,363 726.0,350.0 714.0,350.0" fill="#4f6581"></polygon>
 <rect x="503.3333333333333" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="513.3333333333333" y="380" width="413.3333333333333" height="60" rx="10" fill="#e7f3fa"></rect>
-<text x="720.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">资源维护</text>
+<text x="720.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">资源</text>
 <circle cx="531.3333333333333" cy="480" r="4" fill="#15627c"></circle>
-<text x="546.3" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">Soul 角色库和 Skills 中心</text>
+<text x="546.3" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">角色、技能、MCP</text>
 <line x1="524.3333333333333" y1="538" x2="915.6666666666666" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="531.3333333333333" cy="566" r="4" fill="#15627c"></circle>
-<text x="546.3" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">MCP 服务和工具</text>
+<text x="546.3" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">知识库和模型</text>
 <line x1="524.3333333333333" y1="624" x2="915.6666666666666" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="531.3333333333333" cy="652" r="4" fill="#15627c"></circle>
-<text x="546.3" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">知识库内容与检索配置</text>
+<text x="546.3" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">运行环境</text>
 <line x1="1173.3333333333333" y1="330" x2="1173.3333333333333" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="1173.3,363 1179.3,350.0 1167.3,350.0" fill="#4f6581"></polygon>
 <rect x="956.6666666666666" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="966.6666666666666" y="380" width="413.3333333333333" height="60" rx="10" fill="#e0f5ee"></rect>
-<text x="1173.3" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">管理与追踪</text>
+<text x="1173.3" y="419" fill="#0a715c" font-size="23" font-weight="bold" text-anchor="middle">管理</text>
 <circle cx="984.6666666666666" cy="480" r="4" fill="#0a715c"></circle>
-<text x="999.7" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">审核、回答质量与业务回执</text>
+<text x="999.7" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">企业接入、空间与资源权限</text>
 <line x1="977.6666666666666" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="984.6666666666666" cy="566" r="4" fill="#0a715c"></circle>
-<text x="999.7" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">运行、日志、用量与预算</text>
+<text x="999.7" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">MCP 网关管理、资源配置</text>
 <line x1="977.6666666666666" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="984.6666666666666" cy="652" r="4" fill="#0a715c"></circle>
-<text x="999.7" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">环境、模型、连接和成员</text>
+<text x="999.7" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">平台治理、运营分析</text>
 </svg>
