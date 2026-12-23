@@ -10,7 +10,7 @@
 | Dify 知识库 (`dify`) | 支持内部数据集 | 核准后可开通 |
 | FastGPT 知识库 (`fastgpt`) | 支持 | 未开放 |
 
-产品包清单表示实现能力。真实产品版本与联验范围见[验收记录](../../task/platform-acceptance.md)。自建库与通用接口已退出新安装的接入目录。旧记录仅用于兼容核对，不会被认领为外部来源。
+产品包清单表示实现能力。真实产品版本与联验范围见[验收记录](../../task/platform-acceptance.md)。自建库与通用接口已退出新安装的接入目录。历史记录只供审计，不会被认领为外部来源。
 
 ## 工作台的权限检查
 
@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | [RAGFlow HTTP API](https://ragflow.io/docs/http_api_reference#retrieve-chunks) | `/api/v1/retrieval`。传 `question`、单项 `dataset_ids`、`page:1`、`page_size:4`、`highlight:false`。直接整库请求不加文档过滤 | `code=0`，读取 `data.chunks`。校验 `dataset_id`。用 `document_id`、`id` 定位，取 `document_keyword`、`content`、`similarity` |
 | [Dify 内部知识库](https://github.com/langgenius/dify-docs/blob/main/en/api-reference/openapi_service.json#L20720) | `/v1/datasets/{dataset}/retrieve`。传 `query`，实际数据集标识按 Dify 的 UUID 规则配置 | 读取 `records[].segment` 的文档号和片段号。校验回显的数据集及 `document.id`。拒绝已停用的片段，包括 `disabled_at` 非空的记录。正文可附问答内容。无稳定片段标识的外部库返回格式不在此包范围内 |
-| [FastGPT 检索接口](https://doc.fastgpt.io/openapi/reference/dataset-search/search) | `/api/core/dataset/search`。传单项 `scope.datasetIds` 和 `query.text`。真实部署使用 24 位十六进制数据集标识 | `code=200`，读取 `data.list`。校验 `datasetId`，用 `collectionId`、`id` 定位。保留问答顺序，取第一项评分。Mira 只接收未提供索引状态的旧格式或 `indexStatus=indexed` 的记录 |
+| [FastGPT 检索接口](https://doc.fastgpt.io/openapi/reference/dataset-search/search) | `/api/core/dataset/search`。传单项 `scope.datasetIds` 和 `query.text`。真实部署使用 24 位十六进制数据集标识 | `code=200`，读取 `data.list`。校验 `datasetId`，用 `collectionId`、`id` 定位。保留问答顺序，取第一项评分。早期 v1 曾接收未提供索引状态的响应或 `indexStatus=indexed` 的记录 |
 
 整库响应若回显 `dataset_id`、`datasetId`、`dataset_ids`、`datasetIds` 或 `scope.datasetIds`，必须只指向已绑定的数据集。RAGFlow 的文档聚合也核对数据集，空结果仍检查来源。Dify 的片段须有 `document_id`，嵌套的 `document.id` 不得替代它。
 

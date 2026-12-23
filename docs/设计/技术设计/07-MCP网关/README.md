@@ -83,9 +83,9 @@ G 提供受保护资源元数据。门户按受信发现结果完成授权码和
 
 若合法工具请求在保管或交换环节收到不完整绑定，按[授权失败契约](../../MCP统一授权网关.md#exchange-failure)报告目标授权不可用。只有工具输入本身无效才要求调用方改参数。关闭交互后按[待领材料规则](../../OIDC与业务Token适配.md#first-use-cleanup)核对删除结果，回调响应和界面已关闭都不能单独证明清理完成。
 
-### 已有实现与迁移差异
+### 历史实现对照
 
-旧 NestJS 版本用 `MIRA_MCP_APPLICATIONS`、`MIRA_ORIGIN` 和团队路径 `/api/mcp/{团队ID}/svc-{服务ID}/v{版本}` 提供外部服务。内部另走连接授权。旧协议入口使用无状态 HTTP POST、JSON-RPC 2.0，接受 `2025-11-25`、`2025-06-18`、`2025-03-26`，上限 32768 字节。原联测路径独立保留诊断用途。现有地址、团队管理员复核及自有身份核验均不足以证明新入口通过。按[新增授权场景](../../../../task/authorization-acceptance.md)与[专项验收](../../../../task/mcp-authorization.md)在两端分别复验。
+旧 NestJS 版本用 `MIRA_MCP_APPLICATIONS`、`MIRA_ORIGIN` 和团队路径 `/api/mcp/{团队ID}/svc-{服务ID}/v{版本}` 提供外部服务。该段只用于历史协议审计，不属于 DB03 当前入口、权限边界或兼容要求。内部另走连接授权。现有地址、团队管理员复核及自有身份核验均不足以证明新入口通过。按[新增授权场景](../../../../task/authorization-acceptance.md)与[专项验收](../../../../task/mcp-authorization.md)在两端分别复验。
 
 ### 实现入口
 

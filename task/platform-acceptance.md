@@ -62,7 +62,7 @@ npm run build
 | [企业目录](../tests/platform/directory.test.mjs)如何处理异常 | 两端各验 6 项。普通轮询不覆盖停用屏障。过期不复权，预览期间出现新的过期风险须重新预览。路径末尾多余分隔符不改变绑定，链接文件不能作为快照 |
 | [环境与协作](../tests/platform/environments.test.mjs)何时选择 | 在两端核对阿里云、OpenSandbox 与 Codex、DSH 的四种受信组合。发布后会话不能覆盖环境，协作方按自己的绑定解析。未接入多 Agent 执行器时保持排队 |
 | [实例删除后](../tests/platform/reference-node.test.mjs)还能否追问 | 使用独立临时目录和持久目录，先删除实例目录再重建。校验历史问题、摘要和版本，不在副本中保存知识正文、凭据和审批权。缺失副本或卷不符不得从空历史继续 |
-| [安装](../tests/platform/storage.test.mjs)与[离线还原](../tests/platform/operations.test.mjs)是否安全可退 | 校验三份迁移、73 张表及依赖和原始定义，拒绝换写入方。旧库只盘点，还原副本保持冻结，报告不能授予写入权 |
+| [安装](../tests/platform/storage.test.mjs)与[离线还原](../tests/platform/operations.test.mjs)是否安全可退 | 校验 DB03 空库定义、依赖和受信备份，拒绝换写入方。历史 SQL 只作审核样本，恢复副本保持冻结，报告不能授予写入权 |
 | [阿里云接口](../tests/platform/aliyun-sandbox.test.mjs) | Team 隔离、元数据分页、无幂等创建、响应丢失先查、暂停/恢复、累计活跃上限、挂载占用、追加失败原子性、销毁和旧令牌失效 |
 | [两种绑定重建](../tests/platform/aliyun-recovery.test.mjs) | Java 和 NestJS 各跑两种绑定。首轮加密副本经模拟文件接口入卷，删实例、清空暂存、重启服务，等待审批时无实例。批准后新实例恢复首版并保存第二版，会话号不变 |
 | [工作台办理业务](../apps/api/tests/integration/operations/operations.integration.ts) | 换票仅发往已核准目标并匹配参数。只有原经办人可按当前授权查看回执。已确认单项出库后回答中断可按原单办结，重复请求不再发货。失权、无证据或另有待办时拒绝 |

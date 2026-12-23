@@ -65,7 +65,7 @@
 
 ### 09 · 架构偏差 · MCP 工具 ID 随定义变化
 
-分开保存稳定工具 ID、定义指纹和授权修订。迁移旧绑定时保留历史映射，无法确定对应关系的工具需重新确认。[工具标识](../apps/api/src/modules/mcp/mcp.ts#L312) · [刷新授权](../apps/api/src/modules/mcp/commands.ts) · [02](#issue-02)
+分开保存稳定工具 ID、定义指纹和授权修订。绑定当前核准的工具版本，缺少有效引用时拒绝执行，不推断对应关系。[工具标识](../apps/api/src/modules/mcp/mcp.ts#L312) · [刷新授权](../apps/api/src/modules/mcp/commands.ts) · [02](#issue-02)
 
 - [x] **验收**　同一服务有甲、乙两个工具。修改甲的描述或参数，甲的 ID 不变、指纹变化，新旧记录均能追溯到引用它的 Agent、版本和岗位。甲的旧绑定在重新授权前不可执行，乙继续可用。
 

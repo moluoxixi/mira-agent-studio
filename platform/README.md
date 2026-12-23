@@ -1,10 +1,10 @@
-# 在 Mira 工作台接入企业知识库和组织目录
+# 企业服务 v1 联调档案与当前接入指引
 
 **现行实现与后续目标分开。** 下文保留旧工作台操作。目标按[空间双模式](../docs/设计/业务空间与成员消息.md)、[独立 MCP 网关](../docs/设计/MCP统一授权网关.md)和[OIDC 与业务授权](../docs/设计/OIDC与业务Token适配.md)重新验收。
 
 [运行环境目标](../docs/设计/沙箱生命周期与会话恢复.md)采用阿里云自动浅休眠、到期销毁及 AgenticFS，OpenSandbox 首选 Fast 与受控副本。现有模拟和 Docker 联调只记录历史能力。[分端验收](../task/sandbox-acceptance.md#matrix)。
 
-**过渡版本安装记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../docs/设计/企业接入与管理菜单.md)、[接入契约](../docs/设计/统一权限系统与接入契约.md)和[专项验收](../task/enterprise-acceptance.md)。 下文团队和业务复核操作用于复现存量版本，新的部署按 [IX01–IX13](../task/enterprise-delivery.md) 交付。
+**过渡版本安装记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../docs/设计/企业接入与管理菜单.md)、[接入契约](../docs/设计/统一权限系统与接入契约.md)和[专项验收](../task/enterprise-acceptance.md)。 下文团队和业务复核操作用于查阅历史版本，新的部署按 [IX01–IX13](../task/enterprise-delivery.md) 交付。
 
 [工作台](../README.md) · [平台配置与接口](v1/README.md) · [支持的知识库](v1/providers.md) · [任务清单](../task/platform-delivery.md) · [验证记录](../task/platform-acceptance.md) · [库存与审批](v1/inventory.md) · [沙箱接口模拟](tools/aliyun-sandbox/README.md)
 
@@ -28,10 +28,11 @@
 
 ## 首次安装
 
-1. 在仓库根使用 Node.js 24.12 以上版本执行 `npm ci` 和 `npm run build`。选 Java 时另用 JDK 21、Maven 3.9 执行 `npm run platform:build:java`。准备原工作台的运行环境和模型，见[启动说明](../README.md)。
-2. 指定独立的 `MIRA_DATA_DIR`。新装先在可信本机按原启动方式绑定管理员登录名和密码，创建团队、邀请成员，再停止进程。记录团队 ID 和成员账号 ID。企业模式强制登录，空账号库会拒绝启动。已有部署级知识库的安装须先单独核对历史数据，不可直接覆盖、改绑或删除。
-3. 按[部署配置](v1/README.md)准备企业服务的独立空库、配置、内容密钥、成员令牌和上游凭据。`actors[].actor` 使用工作台成员 ID。为每个需要接入的企业核实真实数据集、可读范围、期限及证明。需要同步时按[目录协议](v1/directory.md)提供受信文件。
-4. 运行企业服务。下面示例假定配置引用的密钥已通过运行环境注入。配置、数据库及目录都在工作台静态目录外，限服务账号访问。Java 和 NestJS 使用不同安装目录，禁止轮流打开同一库。
+**当前方案。** 按[双端交付](../task/backend-delivery.md)为选定后端准备独立空库和受信企业接入。手动模式由获准管理员创建平级空间，消息模式由企业按 [SP-1](../docs/设计/业务空间与成员消息.md) 主动推送。成员、资源授权和跨空间绑定分别验证。没有团队对照配置、旧账号认领、组织轮询或目录导入步骤。
+
+**历史命令。** 以下仅记录 `f53ec6e` 的企业服务构建与启动方式，需隔离测试配置，不接收正式安装的数据。早期工作台和企业服务的团队关联参数只见历史源码，不作为部署模板。
+
+在仓库根使用 Node.js 24.12 以上版本执行 `npm ci` 和 `npm run build`。选 Java 时另用 JDK 21、Maven 3.9 执行 `npm run platform:build:java`。准备原工作台的运行环境和模型，见[启动说明](../README.md)。
 
 ```sh
 export MIRA_PLATFORM_ROOT="$PWD"
@@ -47,38 +48,9 @@ node --conditions=mira-built apps/api/dist/bootstrap/tenant-platform.js
 
 开发环境也可运行 `npm run platform:nest`。安装会记录适配器实现和 SQL 的摘要，请保持已核准的构建产物和启动方式一致。出现摘要不一致时先核实安装与发布版本，不得编辑台账跳过检查。
 
-5. 工作台在单独进程中设置 `MIRA_STUDIO_PLATFORM`。下面是该文件的结构示例，使用实际工作台 ID 替换示例值，并使企业、团队和成员与企业服务配置逐一匹配。
-
-```json
-{
-  "version": 1,
-  "backend": "nest",
-  "port": 4310,
-  "teams": [
-    {
-      "workspace": "studioTeamId",
-      "tenant": "north",
-      "team": "sales",
-      "label": "北区公司",
-      "members": [{ "user": "studioUserId", "tokenEnv": "NORTH_ADMIN" }],
-      "libraries": { "manuals": "产品手册" }
-    }
-  ]
-}
-```
-
-- `backend` 取 `java` 或 `nest`，`port` 指向本机对应进程。`workspace` 与 `tenant/team` 一一对应。`libraries` 只为 `sources[].id` 提供显示名。账号 ID 与登录名是不同字段，成员令牌逐企业、团队、账号唯一。
-- 工作台进程只注入成员令牌及自身所需配置。上游密钥和企业服务内容密钥由企业服务保管。浏览器使用登录会话访问 [工作台网关](../apps/api/src/modules/platform/enterprise.controller.ts)，只能调用获准的知识库与目录操作。工作台负责人还需具备企业侧管理资格才能维护，管理资格和整库读取资格分别核对。
-- 映射变更采用同目录原子替换。更换进程端口、后端或环境变量须按安装计划重启。生产部署通过 HTTPS 提供工作台，勿将内部 API 端口暴露给客户端。
-
-```sh
-export MIRA_DATA_DIR=/srv/mira/studio
-export MIRA_STUDIO_PLATFORM=/srv/mira/studio-enterprise.json
-export MIRA_REQUIRE_LOGIN=1
-node --conditions=mira-built apps/api/dist/bootstrap/main.js
-```
-
 ## 用户验收
+
+当前产品按[企业接入验收](../task/enterprise-acceptance.md)及[双端验收](../task/backend-acceptance.md)分别验证。下列步骤仅描述早期联调时的页面和行为。
 
 1. 用实际账号登录，在团队下的「知识库」核对企业名称。管理员首次选择部署方核准的连接，验证、核对整库读取范围，再确认接入。每个企业至多绑定一库。停用仍保留原身份，修复限同一来源和相同范围。
 2. 通过「外发授权」进入「业务权限与回执 → 外发范围」。按用途核准接收方、问题字段、有效期、指定助手及是否允许知识库页面直接查询。连接修复后须重新核准。文档清单与片段另需上游浏览权限。

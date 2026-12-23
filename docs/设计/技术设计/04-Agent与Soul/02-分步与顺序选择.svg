@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">分步与顺序选择</title><desc id="desc">只用两个设置表达内部执行方式。三个取值继续兼容已保存的配置。如何选择下一步。用户指定操作 → 未打开分步。固定读取配置的材料和协作内容。 → answer → 业务动作由人选择，参数随本轮请求一起确认。。按任务选择 → 打开分步。模型在当前可用能力中提出下一步。 → auto → 按需检索、申请工具或发起协作，受执行预算约束。。先完成前置步骤 → 打开分步且指定顺序。先处理协作者与资料。 → flow → 协作可逐项复核，随后再由模型选择剩余步骤。。回复方式和是否要求查询独立配置。允许分步并不会增加已授权的工具，也不会豁免审批。</desc>
+<title id="title">分步与顺序选择</title><desc id="desc">只用两个设置表达内部执行方式。显式保存模式，缺失或未知时拒绝。如何选择下一步。用户指定操作 → 未打开分步。固定读取配置的材料和协作内容。 → answer → 业务动作由人选择，参数随本轮请求一起确认。。按任务选择 → 打开分步。模型在当前可用能力中提出下一步。 → auto → 按需检索、申请工具或发起协作，受执行预算约束。。先完成前置步骤 → 打开分步且指定顺序。先处理协作者与资料。 → flow → 协作可逐项复核，随后再由模型选择剩余步骤。。回复方式和是否要求查询独立配置。允许分步并不会增加已授权的工具，也不会豁免审批。</desc>
 <rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Agent与Soul</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    04.02</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">分步与顺序选择</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">只用两个设置表达内部执行方式。三个取值继续兼容已保存的配置。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">只用两个设置表达内部执行方式。显式保存模式，缺失或未知时拒绝。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>

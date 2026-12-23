@@ -187,11 +187,11 @@ test('DB03 | 三批现行责任、独立网关与退役编号逐项守恒', () =
     .map(rows)
   assert.deepEqual(
     batches.map((batch) => batch.length),
-    [76, 83, 28],
+    [74, 83, 28],
   )
   const live = batches.flat()
   const removed = rows(retired)
-  assert.equal(removed.length, 17)
+  assert.equal(removed.length, 19)
   const all = [...live, ...removed]
   assert.equal(new Set(all.map((row) => row[1])).size, 204)
   assert.deepEqual(
@@ -200,8 +200,9 @@ test('DB03 | 三批现行责任、独立网关与退役编号逐项守恒', () =
   )
   assert.deepEqual(
     removed.map((row) => Number(row[2])),
-    [2, 4, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 69, 81, 155],
+    [2, 4, 7, 8, 9, 10, 11, 15, 16, 17, 18, 19, 20, 21, 69, 78, 79, 81, 155],
   )
+  for (const row of live) assert.doesNotMatch(row[0], /m_migration_(?:batch|map)\b/)
   assert.deepEqual(
     live
       .filter((row) => row[0].includes('网关 ·'))

@@ -19,7 +19,7 @@
 
 **可复核数据**　授权码与企业同意后，门户和原工作台单独申请 `MILK-01` 一件，审批前后库存均为 120，执行后 119。拒绝样本 `OAT-04` 申请 10、库存 8，结果为拒绝，回执前后均为 8。零窗口下关闭和开启在途合并，20 笔业务访问分别发生 20 和 1 次保管读取，缓存命中均为 0。两个网关进程竞争原单，仅 1 项有效投递、1 张企业申请。最终许可响应丢失时，核对确认未发前为 0 次提交。正缓存合并组 20 笔并发读取，取消其中一笔，仓储收到 19 笔。独立对外网关切换签发方时，丢失首次出库响应的原单仍只有一次写、一份申请，执行后余量 119。
 
-**旧版补充样本**　两个独立租户分别使用同名经办人和相同业务键，一方执行后库存 119，另一方仍为 120。两个显式批准的库存读工具按顺序调用三次，业务签发 1、命中 2、仓储收到 3、用量 3。单一策略版分别验证内部本人、岗位、内部限时委托、门户代办、应用自身，仓储收到五份不同的实际凭据。对续签注入范围扩大、响应丢失和旧保管快照，均未重复使用原代次。
+**历史补充样本**　两个独立租户分别使用同名经办人和相同业务键，一方执行后库存 119，另一方仍为 120。两个显式批准的库存读工具按顺序调用三次，业务签发 1、命中 2、仓储收到 3、用量 3。单一策略版分别验证内部本人、岗位、内部限时委托、门户代办、应用自身，仓储收到五份不同的实际凭据。对续签注入范围扩大、响应丢失和旧保管快照，均未重复使用原代次。
 
 **运行限制**　单安装固定租户和仓储目标。仅预登记双人签名的独立对外网关有受限签发方交接。受管远端 MCP 为可选单跳读。独立权限产品在本机签发不透明业务票。可选 DPoP 或同机共享保管轮换，不接受 mTLS 持钥票。未接企业现有 IdP、云上凭据托管或跨机多活。联合签发采用两个本机服务。控制器按绑定联验交接、回执办结及第二次计算。阿里云仅用 HTTP 模拟卷，OpenSandbox 用受信节点复制目录，均未接实际集群或模型。DB03 表数和退役清单由 [存储测试](../tests/platform/storage.test.mjs) 核对。物理库和目标职责的关系见[部署说明](../docs/授权部署与联验.md#持久化和恢复)。
 
@@ -140,7 +140,7 @@
 | AC45 | 闭环 | [identity](../tests/authorization/identity.test.mjs)、[login](../tests/authorization/login.test.mjs)、[events](../tests/authorization/events.test.mjs) | 未登记回调、越权范围、缺 S256、本人拒绝、并发、重复兑换、跨客户端及错误验证器均已验。 |
 | AC46 | 闭环 | [identity](../tests/authorization/identity.test.mjs)、[gateway](../tests/authorization/gateway.test.mjs)、[usage](../tests/authorization/usage.test.mjs) | OIDC、OAuth 资源、机器分开，UserInfo、自省和 MCP 发现可用，登录票不获业务资格。 |
 | AC47 | 部分 | [identity](../tests/authorization/identity.test.mjs)、[workbench](../tests/authorization/workbench.test.mjs)、[events](../tests/authorization/events.test.mjs) | 换键、停键、刷新重放、单应用撤销已验。全部设备和客户端的组合未齐。 |
-| AC48 | 部分 | [identity](../tests/authorization/identity.test.mjs)、[events](../tests/authorization/events.test.mjs) | 身份旧库与见证丢失拒启，离线接收方重启后补投。灾备中旧族、旧码组合待验。 |
+| AC48 | 部分 | [identity](../tests/authorization/identity.test.mjs)、[events](../tests/authorization/events.test.mjs) | 身份库或独立见证缺失拒启，离线接收方重启后补投。灾备中的旧族、旧码组合待验。 |
 
 ## AZ09 · 故障与撤权
 
@@ -150,7 +150,7 @@
 | AC50 | 部分 | [events](../tests/authorization/events.test.mjs)、[custody](../tests/authorization/custody.test.mjs) | 权威失联当次阻断，恢复后重核，序列缺口拦截。未测现场传播上限和陈旧副本。 |
 | AC51 | 部分 | [events](../tests/authorization/events.test.mjs)、[workbench](../tests/authorization/workbench.test.mjs)、[agents](../tests/authorization/agents.test.mjs)、[assignments](../tests/authorization/assignments.test.mjs)、[usage](../tests/authorization/usage.test.mjs) | 门户、会话、在职、岗位、工具撤销后重试不复活。未遍历全部策略变更与发件阶段组合。 |
 | AC52 | 闭环 | [custody](../tests/authorization/custody.test.mjs)、[recovery](../tests/authorization/recovery.test.mjs) | 无权、429、超时、丢失签发结果、临界到期、503、目标 401 已验。无自动换包、重投或重复写。权威可用后只处理新请求。 |
-| AC53 | 闭环 | [interaction](../tests/authorization/interaction.test.mjs)、[replicas](../tests/authorization/replicas.test.mjs)、[identity](../tests/authorization/identity.test.mjs) | 分别验证进程内与共享保管、意图提交响应丢失。旧网关库及丢见证拒启，恢复旧保管文件重放仍只一张原单。 |
+| AC53 | 闭环 | [interaction](../tests/authorization/interaction.test.mjs)、[replicas](../tests/authorization/replicas.test.mjs)、[identity](../tests/authorization/identity.test.mjs) | 分别验证进程内与共享保管、意图提交响应丢失。共享保管库或见证缺失拒启，恢复同一 DB03 版本的受信保管文件重放仍只一张原单。 |
 | AC54 | 部分 | [recovery](../tests/authorization/recovery.test.mjs)、[agents](../tests/authorization/agents.test.mjs)、[refresh](../tests/authorization/refresh.test.mjs) | 隔离票、持有证明、数据库、保管库、测试盘和 MCP 结果已查。外部代理、遥测、运维备份、实机工作盘待核。 |
 
 ## AZ10 · 安装、运维与发布
@@ -160,8 +160,8 @@
 | AC55 | 闭环 | [workbench](../tests/authorization/workbench.test.mjs)、[issuer](../tests/authorization/issuer.test.mjs)、[admin](../tests/authorization/admin.test.mjs)、[usage](../tests/authorization/usage.test.mjs)、[agents](../tests/authorization/agents.test.mjs)、[remote](../tests/authorization/remote.test.mjs)、[isolation](../tests/authorization/isolation.test.mjs) | Java 单开，原 Vue 工作台及授权浏览器流程已验。G 离线入口返回 503，已登录的工作台仍可用，恢复不补发。限本机部署。 |
 | AC56 | 闭环 | [workbench](../tests/authorization/workbench.test.mjs)、[issuer](../tests/authorization/issuer.test.mjs)、[admin](../tests/authorization/admin.test.mjs)、[usage](../tests/authorization/usage.test.mjs)、[agents](../tests/authorization/agents.test.mjs)、[remote](../tests/authorization/remote.test.mjs)、[isolation](../tests/authorization/isolation.test.mjs) | NestJS 单开，同一原前端、仓储初值、管理、撤权、授权与用量分别对账。G 离线无直连，重启不补发。限本机部署。 |
 | AC57 | 部分 | [gateway](../tests/authorization/gateway.test.mjs)、[portal](../tests/authorization/portal.test.mjs)、[usage](../tests/authorization/usage.test.mjs) | 停 J/N 后采购门户可代办、看板可查询，未接现有企业授权服务器。 |
-| AC58 | 部分 | [provision](../tests/authorization/provision.test.mjs)、[login](../tests/authorization/login.test.mjs)、[workbench](../tests/authorization/workbench.test.mjs)、[isolation](../tests/authorization/isolation.test.mjs) | SQLite 新装、独立租户同号、唯一登录及授权重放已验。存量跨租户升级和清理压力未验。 |
-| AC59 | 部分 | [admin](../tests/authorization/admin.test.mjs)、[transfer](../tests/authorization/transfer.test.mjs) | 适配包变化时停用、核验、重新审批和升版已验，受限交接可在激活前放弃。未迁移存量 Keycloak、代理和双头安装。 |
+| AC58 | 部分 | [provision](../tests/authorization/provision.test.mjs)、[login](../tests/authorization/login.test.mjs)、[workbench](../tests/authorization/workbench.test.mjs)、[isolation](../tests/authorization/isolation.test.mjs) | SQLite 新装、独立租户同号、唯一登录及授权重放已验。DB03 空库初始化、条件裁剪和清理压力未完成双端现场验证。 |
+| AC59 | 部分 | [admin](../tests/authorization/admin.test.mjs)、[transfer](../tests/authorization/transfer.test.mjs) | 适配包变化时停用、核验、重新审批和升版已验，受限交接可在激活前放弃。历史 Keycloak、代理和双头配置只作为拒绝样本，未完成双端现场验证。 |
 | AC60 | 部分 | [usage](../tests/authorization/usage.test.mjs)、[custody](../tests/authorization/custody.test.mjs)、[dispatch](../tests/authorization/dispatch.test.mjs) | 管理页分入口展示 24 小时投递、响应和取票复用。未做跨企业压测与独立计费核销。 |
 
 ## 复审补充 61–68 · 接入、主体与代办
@@ -205,7 +205,7 @@
 
 <a id="review-baseline"></a>
 
-## 复审实测　旧版并发对照与待修反例
+## 复审实测　历史并发对照与待修反例
 
 **取证范围。** 网关和两端用 `f8f78d2`，独立仓储用 `3318a90`。以隔离本机 HTTP 复核，未连接生产服务。旧版 [gateway](../tests/authorization/gateway.test.mjs)、[dispatch](../tests/authorization/dispatch.test.mjs)、[recovery](../tests/authorization/recovery.test.mjs)、[approvals](../tests/authorization/approvals.test.mjs)、[agents](../tests/authorization/agents.test.mjs)、[replicas](../tests/authorization/replicas.test.mjs)、[interaction](../tests/authorization/interaction.test.mjs)、[refresh](../tests/authorization/refresh.test.mjs) 八个文件合计 66 项通过。它们与此前 167 项有重叠，不相加。下列反例为另做的隔离观察，尚未写入程序回归。旧用例验证的单项行为仍有参考价值，超出其断言的分支须按新版复验。
 
@@ -226,7 +226,7 @@
 
 ### 可复现边界和复验判据
 
-| 旧版条件 | 隔离观察与结论边界 | 复验 |
+| 历史条件 | 隔离观察与结论边界 | 复验 |
 | --- | --- | --- |
 | 门户短时续签，读缓存 0，首个刷新响应暂停约 300 毫秒，20 笔并发 | 1 笔完成，19 笔返回 `-32042` 并新增 19 个等待。旧[并发断言](../tests/authorization/refresh.test.mjs#L176)允许竞争者失败，未区分忙与缺同意 | AC121–AC122。每代一次刷新，超时可重试，单纯竞争新增交互为 0 |
 | P 代 U 出库已获授权且 `ready`，J、N 分别仅把看板 D 的机器读缓存改为 20 秒 | 原轮查询返回 `-32602`，继续失败。库内仍为 `ready/unsent`，W 未收到申请。未证交易已发 | AC129–AC130。无关改配不失联，同域切换保留原号、封闭旧许可 |
@@ -241,7 +241,7 @@
 
 <a id="pressure-baseline"></a>
 
-## 旧版对照　同一工具串行三次的 HTTP 计数
+## 历史成本对照　同一工具串行三次的 HTTP 计数
 
 **只用于定位成本。** 前次本机评估基于 `f8f78d2`、独立仓储 `3318a90`，使用[工作台](../tests/authorization/workbench.mjs)和[独立门户](../tests/authorization/stack.mjs)隔离样本。每组一个 G 进程，选预授权 `exchange` 包，关闭并发合并。先登录并完成授权，开始观测后每组查三次相同库存，各用独立请求。内部包含每次 `prepare` 与 `confirm`，门户使用 `stock_lookup`。仅按授权端与仓储端收到的 HTTP 路径计数，去掉查询串，不读取请求头、票或业务正文。每组重新起栈。
 
@@ -271,4 +271,4 @@
 | AZ15 · AC101–104、AC125、AC127、AC132 | 待验 | 内外分阶段取证、发件前去重与逐笔许可、本端可信上限、入口换票连续性 |
 | AZ16 · AC105–108、AC126 | 待验 | 同等业务负载下各端点总量、峰值、排队、尾延迟、失败率和最坏撤权时延 |
 | AZ17 · AC109–112、AC131、AC135–AC136 | 待验 | 逐笔证明与首用、旧许可封存、找回投影、审批及协作恢复，原号与企业事实 |
-| AZ18 · AC113–116、AC129–AC130 | 待验 | 正常改配、同域换轮与旧安装迁移分别验证，方言、回退及三种独立运行证据 |
+| AZ18 · AC113–116、AC129–AC130 | 待验 | 正常改配、同域换轮与 DB03 版本变更分别验证，方言、回退及三种独立运行证据 |

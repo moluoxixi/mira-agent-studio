@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">部署单元与数据归属</title><desc id="desc">现行工程供迁移核对。独立网关和双后端的目标见第 01、07、20 章。Node.js 控制进程 / NestJS 模块 · Fastify 传输 · 当前授权 · 单写入者。持久数据 → 本地 SQLite 文件 → 或 PostgreSQL 与内存投影 → S3 可保存加密原件。执行容量 → 本机隔离或独立节点 → 工作区与 Harness → 游标确认和资源释放。外部服务 → 模型、知识与业务系统 → 业务身份与短期授权 → 接收方和字段范围。异步通知 → SQL 任务与事件 → 可选 Redis 唤醒 → SSE 进度与正文补读。扩展执行节点与扩展业务写入是不同问题。独立执行节点不持有整套团队数据。</desc>
+<title id="title">部署单元与数据归属</title><desc id="desc">现行工程供历史实现审核。独立网关和双后端的目标见第 01、07、20 章。Node.js 控制进程 / NestJS 模块 · Fastify 传输 · 当前授权 · 单写入者。持久数据 → 本地 SQLite 文件 → 或 PostgreSQL 与内存投影 → S3 可保存加密原件。执行容量 → 本机隔离或独立节点 → 工作区与 Harness → 游标确认和资源释放。外部服务 → 模型、知识与业务系统 → 业务身份与短期授权 → 接收方和字段范围。异步通知 → SQL 任务与事件 → 可选 Redis 唤醒 → SSE 进度与正文补读。扩展执行节点与扩展业务写入是不同问题。独立执行节点不持有整套团队数据。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    项目全景</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    00.02</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">部署单元与数据归属</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">现行工程供迁移核对。独立网关和双后端的目标见第 01、07、20 章。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">现行工程供历史实现审核。独立网关和双后端的目标见第 01、07、20 章。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>

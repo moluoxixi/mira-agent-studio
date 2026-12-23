@@ -181,8 +181,9 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 .home .row a{font-size:14px}.home .ui{--accent:#066454}.home .ui h2{color:var(--green)}
 @media(max-width:760px){.role-grid,.status-grid,.home .shortcuts{grid-template-columns:1fr;gap:10px}.home .book{padding:8px 16px}.home .book a{grid-template-columns:26px 1fr;gap:0 8px}.home small{grid-column:2}.home section{padding-top:25px}.home .links{gap:8px}.home .links a{font-size:14px;padding:7px 11px}.home header{padding:17px 0}.home .switch a{min-width:auto}.home .row{gap:10px}.home .row a{font-size:13px}}
 </style></head><body id="top"><div class="read-progress" aria-hidden="true"></div><main class="home">
-<header><a class="brand" href="#top"><span class="mark">M</span>Mira 系统设计</a>
+<header><a class="brand" href="#top"><span class="mark">M</span>Mira 系统设计 · 历史</a>
 <nav class="switch" aria-label="阅读分卷"><a href="./技术设计/index.html">技术设计（23 章 + 5 附表）</a><a href="./交互设计/index.html">交互设计（14 章）</a></nav></header>
+<div role="note" style="margin:18px 0;padding:12px 16px;background:#fff5e4;color:#603b0b;border:1px solid #d7b578;border-radius:7px;line-height:1.7"><strong>历史快照，仅供复核当时的设计。</strong> 页内旧表数、团队字段、安装流程和接口示例均不作为当前要求。新装从空库建立 DB03 的适用部分，共 185 项候选职责，不接收旧数据或团队映射。现行方案请查阅仓库 <code>docs/设计/</code> 下的《平台演进方案》《方案多维度审核报告》和 <code>评审稿/分阶段实施清单.md</code>。</div>
 <section id="tech"><div class="label">MIRA　/　系统设计总入口</div><h1>项目全景与阅读导引</h1>
 <p class="lead">Vue 3 工作台将请求交给 NestJS 与 Fastify 控制进程统一管理身份、权限、任务和持久化，隔离沙箱中的 Harness 推进分步执行，任务进度通过 SSE 回到页面。本设计库包含<strong>《技术设计》</strong>与<strong>《交互设计》</strong>两卷，支持按角色路线、实现状态或跨卷主题直接进入。</p>
 <div class="links"><a class="primary" href="./技术设计/index.html#tech">技术速览 →</a><a href="./技术设计/index.html">阅读技术设计</a><a class="ui-btn" href="./交互设计/index.html">阅读交互设计 →</a><a href="./交互设计/index.html#c13">5 个业务全流程 →</a><a href="./技术设计/Mira-技术设计.pdf">技术卷 PDF ↗</a><a href="./交互设计/Mira-交互设计.pdf">交互卷 PDF ↗</a></div>
