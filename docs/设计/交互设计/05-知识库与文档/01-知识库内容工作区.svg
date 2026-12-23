@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">知识库内容工作区</title><desc id="desc">文档维护、检索测试和授权按本人范围出现。来源只支持检索时不提供假文档目录。知识库 / 上传文档 / 文档 · 检索测试 · 制度与核验 · 权限与设置 / 同一份自建正文可以维护检索索引。首次接入后固定来源的规则见第 03 节。。查找内容 → 文件夹与文档清单 → 按名称查找文档 → 当前版本与状态 → 可处理的归档或停用项。打开文档后 → 先读当前版本正文，确认标题和修改时间 → 按权限查看历史版本、可用原件和来源 → 需要更新时先核对原版本与新增内容 → 回到检索测试，检查命中的片段和实际原文。只有检索权时能看到获准的匹配片段，并不因此拥有整份原文。</desc>
+<title id="title">知识库内容工作区</title><desc id="desc">检索和文档浏览按当前成员和产品能力开放。资料由原知识库维护。知识库 / 外发授权 / 企业 · 数据集 · 检索与文档 / 每家企业固定一个数据集。授权范围不明时不发送问题，不交付内容。。企业资料 → 检索问题 → 获准的文档清单 → 打开文档片段 → 查看来源。核对内容 → 输入一个业务问题，查看匹配片段 → 核对标题和引用，确认是否可用于回答 → 需要更新时联系原知识库维护人 → 切换企业后重新核对权限与内容。只有检索权时能看到获准的匹配片段，并不因此拥有整份原文。</desc>
 <rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    知识库与文档</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    05.01</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">知识库内容工作区</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">文档维护、检索测试和授权按本人范围出现。来源只支持检索时不提供假文档目录。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">检索和文档浏览按当前成员和产品能力开放。资料由原知识库维护。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
@@ -14,27 +14,27 @@
 <rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
 <text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">知识库</text>
 <rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
-<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">上传文档</text>
-<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">文档 · 检索测试 · 制度与核验 · 权限与设置</text>
+<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">外发授权</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">企业 · 数据集 · 检索与文档</text>
 <line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
-<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">查找内容</text>
+<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">企业资料</text>
 <rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
-<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">文件夹与文档清单</text>
+<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">检索问题</text>
 <rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按名称查找文档</text>
+<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">获准的文档清单</text>
 <rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前版本与状态</text>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">打开文档片段</text>
 <rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">可处理的归档或停用项</text>
-<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">打开文档后</text>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查看来源</text>
+<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">核对内容</text>
 <rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
-<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">先读当前版本正文，确认标题和修改时间</text>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">输入一个业务问题，查看匹配片段</text>
 <rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按权限查看历史版本、可用原件和来源</text>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对标题和引用，确认是否可用于回答</text>
 <rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">需要更新时先核对原版本与新增内容</text>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">需要更新时联系原知识库维护人</text>
 <rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">回到检索测试，检查命中的片段和实际原文</text>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">切换企业后重新核对权限与内容</text>
 <rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
-<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">同一份自建正文可以维护检索索引。首次接入后固定来源的规则见第 03 节。</text>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">每家企业固定一个数据集。授权范围不明时不发送问题，不交付内容。</text>
 </svg>

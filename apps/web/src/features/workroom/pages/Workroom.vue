@@ -189,9 +189,32 @@ function scroll(force = false) {
   nextTick(() => e.scrollTo({ top: e.scrollHeight }))
 }
 watch(
-  () => [view.value.items.length, tail.value?.status, tail.value?.answer.length].join(':'),
-  (_, old) => {
-    nextTick(() => scroll(!old || old.startsWith('0:')))
+  [
+    () => view.value.items.length,
+    () => tail.value?.status,
+    () => tail.value?.answer.length,
+    () => tail.value?.operationResult?.id,
+  ] as const,
+  ([, , , receipt], old) => {
+    const first = !old?.[0]
+    // Follow a new receipt before a long model answer pushes it off screen.
+    // Do not move the reader away from an earlier turn.
+    const before = scroller.value
+    const follow = first || !before || before.scrollHeight - before.scrollTop - before.clientHeight <= 150
+    nextTick(() => {
+      const e = scroller.value
+      if (receipt && receipt !== old?.[3] && e) {
+        if (!follow) return
+        const card = e.querySelector('.exchange:last-child [data-operation-result]')
+        if (card) {
+          e.scrollTo({
+            top: e.scrollTop + card.getBoundingClientRect().top - e.getBoundingClientRect().top - 12,
+          })
+          return
+        }
+      }
+      scroll(first)
+    })
   },
 )
 function start(id = agent.value?.id) {

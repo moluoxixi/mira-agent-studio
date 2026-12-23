@@ -1,5 +1,5 @@
 import { executeAction } from '../../modules/actions/public.ts'
-import { platform } from '../../modules/platform/public.ts'
+import { platform, EnterprisePlatform } from '../../modules/platform/public.ts'
 import { parse } from './row.ts'
 import { initTerminal, initOwnership, initJobEvents, recordCleanup } from '../../modules/jobs/public.ts'
 import { refreshAssignments } from '../../modules/agents/public.ts'
@@ -53,7 +53,8 @@ const derive = promisify(scrypt)
 
 type Account = { id: string; name: string; login: string; secret: string }
 function sessionLifetime() {
-  const gated = !!process.env.MIRA_ORIGIN || process.env.MIRA_REQUIRE_LOGIN === '1'
+  const gated =
+    !!process.env.MIRA_ORIGIN || process.env.MIRA_REQUIRE_LOGIN === '1' || !!process.env.MIRA_STUDIO_PLATFORM
   const hours = Number(process.env.MIRA_SESSION_HOURS || (gated ? 12 : 24 * 180))
   check(
     Number.isInteger(hours) && hours >= 1 && hours <= 24 * 180,
@@ -69,6 +70,7 @@ async function newLogin(input: Action) {
   return { login, secret: salt + ':' + ((await derive(pass, salt, 64)) as Buffer).toString('hex') }
 }
 export class Store {
+  readonly enterprise = EnterprisePlatform.configured()
   db: DatabaseSync
   control?: PostgresControl
   telemetry = telemetry()
@@ -99,12 +101,18 @@ export class Store {
   touch(team: string) {
     this.stamps.set(team, uid())
   }
+  private viewStamp(team: string, user: string) {
+    const stamp = this.stamps.get(team) || this.boot
+    if (!this.enterprise) return stamp
+    const library = this.enterprise.service(team, user)
+    return fingerprint([stamp, this.enterprise.view(team, user), library?.id, library?.at, library?.name])
+  }
   sync(user: string, team: string, stamp?: string) {
     allow(
       this.db.prepare('SELECT 1 FROM memberships WHERE user=? AND team=?').get(user, text(team)),
       '团队权限已变更，请返回工作空间',
     )
-    return { changed: stamp !== (this.stamps.get(team) || this.boot) }
+    return { changed: stamp !== this.viewStamp(team, user) }
   }
   readonly sessionSeconds = sessionLifetime()
   registry: Registry
@@ -415,7 +423,10 @@ export class Store {
         s.capabilities = []
       }
     }
-    bindPlatformLibrary(this, team)
+    if (this.enterprise) {
+      const library = this.enterprise.service(team.id, user)
+      if (library && !me.digital) team.services.push(library)
+    } else bindPlatformLibrary(this, team)
     bindPolicySources(this, team)
     bindDistributedSkills(this, team)
     return { team, me }
@@ -538,7 +549,7 @@ export class Store {
     return {
       me: profile,
       staffStamp: owner ? staffStamp(team) : undefined,
-      stamp: this.stamps.get(team.id) || this.boot,
+      stamp: this.viewStamp(team.id, user),
       role: me.role,
       badge: {
         staff: staffAttention(team, me, this.db),
@@ -560,7 +571,9 @@ export class Store {
             )
           : 0,
       },
-      libraryPlatform: platformLibraryState(this, user, team),
+      ...(this.enterprise
+        ? { enterprise: this.enterprise.view(team.id, user) }
+        : { libraryPlatform: platformLibraryState(this, user, team) }),
       gatewayLab: gatewayAvailable(),
       team: projectSpace(team, me, operator, skillIndexOnly),
       providers: this.providers(team.id),

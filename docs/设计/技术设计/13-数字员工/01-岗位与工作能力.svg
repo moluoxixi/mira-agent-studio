@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">岗位与工作能力</title><desc id="desc">岗位沿用团队中的 Agent 配置，另外管理工号授权、持续工作和需要移交的材料。一位数字员工 / 所属团队、工号、主管、部门、职责和在岗状态。可用能力 → 已发布 Agent 与版本 → 工具、字段和值域 → 可查文档与专属技能。工作范围 → 岗位工作或个人委托 → 派工人、接收人与期限 → 本轮是否需要审批。记忆和计划 → 岗位经验与个人偏好分开 → 定时安排和业务事件 → 变更后重新核对范围。事项与交接 → 一个事项可有多轮任务 → 人工核对后结案 → 换主管先核对移交范围。数字员工是独立的岗位身份。可以按获准的职责工作，不能登录工作台自行批准或授权。</desc>
+<title id="title">岗位与工作能力</title><desc id="desc">岗位沿用空间中的 Agent 配置，另外管理工号授权、持续工作和需要移交的材料。一位数字员工 / 所属空间、岗位标识、主管、职责和在岗状态。可用能力 → 已发布 Agent 与版本 → 工具、字段和值域 → 可查文档与专属技能。工作范围 → 岗位工作或个人委托 → 派工人、接收人与期限 → 本轮是否需要审批。记忆和计划 → 岗位经验与个人偏好分开 → 定时安排和业务事件 → 变更后重新核对范围。事项与交接 → 一个事项可有多轮任务 → 人工核对后结案 → 换主管先核对移交范围。数字员工是独立的岗位身份。可以按获准的职责工作，不能登录工作台自行批准或授权。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    数字员工</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    13.01</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">岗位与工作能力</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">岗位沿用团队中的 Agent 配置，另外管理工号授权、持续工作和需要移交的材料。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">岗位沿用空间中的 Agent 配置，另外管理工号授权、持续工作和需要移交的材料。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
 <text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">数字员工是独立的岗位身份。可以按获准的职责工作，不能登录工作台自行批准或授权。</text>
 <rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
 <text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">一位数字员工</text>
-<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">所属团队、工号、主管、部门、职责和在岗状态</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">所属空间、岗位标识、主管、职责和在岗状态</text>
 <line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="210.0" y1="330" x2="1230.0" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="210.0" y1="330" x2="210.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>

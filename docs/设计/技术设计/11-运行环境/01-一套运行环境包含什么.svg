@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">一套运行环境包含什么</title><desc id="desc">团队配置运行环境，用户在 Agent 中选择。每次隔离执行分配一个独立实例。运行环境（现行实现） / 名称、修订、启停、已核对的隔离提供方和镜像。沙箱 → OpenSandbox 或 Docker → 资源上限与一次性工作区 → 完成后确认回收。沙箱内的 Harness → DSH 或 Codex → 校验版本、协议和回合 → 返回动作申请或终态。执行规则 → 允许工具及允许外连 → 模型回合上限 → 继承上游的访问限制。沙箱外的控制端 → 身份、授权与预算 → 模型、检索和业务调用 → 事件、交付与持久状态。待实现。编辑 Agent 时分别选择沙箱和 Harness，发布前绑定完整环境。对话和协作者均使用各自的绑定。</desc>
+<title id="title">一套运行环境包含什么</title><desc id="desc">授权人员配置运行环境，编辑者在 Agent 草稿中选择。每次隔离执行分配一个独立实例。运行环境（现行实现） / 名称、修订、启停、已核对的隔离提供方和镜像。沙箱 → OpenSandbox 或 Docker → 资源上限与一次性工作区 → 完成后确认回收。沙箱内的 Harness → DSH 或 Codex → 校验版本、协议和回合 → 返回动作申请或终态。执行规则 → 允许工具及允许外连 → 模型回合上限 → 继承上游的访问限制。沙箱外的控制端 → 身份、授权与预算 → 模型、检索和业务调用 → 事件、交付与持久状态。待实现。编辑 Agent 时分别选择沙箱和 Harness，发布前绑定完整环境。对话和协作者均使用各自的绑定。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    11.01</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">一套运行环境包含什么</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">团队配置运行环境，用户在 Agent 中选择。每次隔离执行分配一个独立实例。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">授权人员配置运行环境，编辑者在 Agent 草稿中选择。每次隔离执行分配一个独立实例。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>

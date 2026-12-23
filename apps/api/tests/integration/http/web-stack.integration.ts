@@ -283,9 +283,28 @@ test(
       undefined,
       409,
     )
-    await call('jobs', { op: 'approve', id: task.id, proof: 'old' }, undefined, 409)
+    const invalid = await call('jobs', { op: 'approve', id: task.id, proof: 'old' }, undefined, 409)
+    assert.equal(invalid.code, undefined)
+    const { approvalRequestId, expectedRevision } = inspection
+    assert.ok(approvalRequestId && expectedRevision)
+    assert.equal(approvalRequestId, pending.approvals[0].approvalRequestId)
+    assert.equal(expectedRevision, pending.approvals[0].updated)
+    const command = {
+      op: 'approve',
+      id: task.id,
+      proof: inspection.proof,
+      commandId: 'review-C58',
+      approvalRequestId,
+      expectedRevision,
+    }
+    const stale = await call('jobs', { ...command, expectedRevision: expectedRevision - 1 }, undefined, 409)
+    assert.equal(stale.code, 'RECONFIRM_REQUIRED')
     assert.equal(calls.length, 0)
-    await call('jobs', { op: 'approve', id: task.id, proof: inspection.proof })
+    const receipt = await call('jobs', command)
+    assert.deepEqual(receipt, { ok: true, approvalRequestId, decision: 'approved', attempt: 1 })
+    assert.deepEqual(await call('jobs', command), receipt)
+    const changed = await call('jobs', { ...command, op: 'reject', reason: '过期决定' }, undefined, 409)
+    assert.equal(changed.code, 'SUBMISSION_CONFLICT')
     await call('jobs', { op: 'approve', id: task.id, proof: inspection.proof }, undefined, 409)
     const list = async (): Promise<WorkList> => call('jobs', { op: 'list', session: task.session }, reader)
     let job = (await list()).items[0]

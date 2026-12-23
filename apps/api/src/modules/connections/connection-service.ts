@@ -36,6 +36,7 @@ export async function connections(
     return { message: '已读取 ' + imported.skill.slug }
   }
   if (ep.kind === 'ragflow' || ep.kind === 'knowledge-api') {
+    check(!store.enterprise, '请在「知识库」中验证企业连接。', 409)
     const source = team.services.find((s) =>
       s.index?.active
         ? s.index.source === ep.id

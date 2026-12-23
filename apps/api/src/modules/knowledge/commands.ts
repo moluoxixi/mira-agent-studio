@@ -36,6 +36,7 @@ export function changeKnowledge(
   input: Action,
   login?: string,
 ) {
+  check(!store.enterprise, '企业知识库仅允许首次接入和同源维护。', 409)
   const { op } = input
   if (op === 'kb.replace') return replaceLibrary(store, team, me, input)
   if (op === 'kb.resolveConflict') return resolveLibraryConflict(store, team, me, input)

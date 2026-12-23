@@ -126,3 +126,55 @@ test('试跑、对话、普通成员均展示授权 MCP，停用后不退回原�
   assert.equal(operationChoices(config, [service])[0].service.name, server.name)
   assert.deepEqual(operationChoices(config, [service], []), [])
 })
+
+test('回执保留原单结果，出库前后和本次数量分别显示，不把查单完成写成出库成功', async () => {
+  const { receiptFields } = await import('./receipt-fields.ts')
+  const lookup = receiptFields({
+    id: 'read',
+    source: '仓储',
+    kind: 'query',
+    at: 1,
+    fields: {
+      operationId: 'read',
+      outboundId: 'issue',
+      receipt: 'DEN-42',
+      operationStatus: 'denied',
+      quantity: 9,
+      stockBefore: 8,
+      stock: 8,
+      unit: '盒',
+      sku: 'OAT-04',
+    },
+  })
+  const cells = Object.fromEntries(lookup.map(({ label, value }) => [label, value]))
+  assert.equal(cells.原单结果, '已拒绝')
+  assert.equal(cells.申请数量, '9 盒')
+  assert.equal(cells.变动前库存, '8 盒')
+  assert.equal(cells.变动后库存, '8 盒')
+  assert.equal(cells.回执号, 'DEN-42')
+  assert.equal(cells.原操作编号, 'issue')
+  assert.doesNotMatch(JSON.stringify(cells), /已出库|已办成/)
+  const stock = receiptFields({
+    id: 'read',
+    source: '仓储',
+    kind: 'query',
+    at: 1,
+    fields: { stock: 0, unit: '箱', note: '<b>原文</b>' },
+  })
+  assert.deepEqual(
+    stock.map((c) => c.value),
+    ['0 箱', '<b>原文</b>'],
+  )
+})
+
+test('审批保留原始参数和值类型，核验失败不能改变已办结的回执或查单结论', async () => {
+  const { approvalArgs, receiptNotice } = await import('./receipt-fields.ts')
+  assert.equal(approvalArgs({ sku: 'TEA-03', quantity: 2 }), '商品编码（sku）　"TEA-03"\n数量（quantity）　2')
+  for (const raw of [{}, { nested: { quantity: 2 } }, { sku: 'A', custom: 42 }, { toString: false }])
+    assert.equal(approvalArgs(raw), JSON.stringify(raw, null, 2))
+  assert.equal(approvalArgs({ quantity: '02' }), '数量（quantity）　"02"')
+  assert.match(receiptNotice('write', { status: 'done' }), /已完成.*请勿重复提交/)
+  assert.match(receiptNotice('critical', { status: 'denied' }), /已拒绝/)
+  for (const note of [receiptNotice('query', { operationStatus: 'denied' }), receiptNotice('write', {})])
+    assert.doesNotMatch(note, /已完成|已办成|成功/)
+})

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="981" viewBox="0 0 1440 981" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">一项独立复核怎样完成</title><desc id="desc">把“检查商品陈列区”交给团队内协作者时，复核人应当拿到自己的查询结果。主 Agent / 协作控制 / 复核 Agent / 查询来源。0 → 1 → 发出分工与必要输入。1 → 1 → 检查目标版本、环境、工具交集、知识范围和路径。1 → 2 → 创建独立子运行。2 → 3 → 按自身权限查询。3 → 2 → 返回本轮结果。2 → 1 → 传回进度和意见。1 → 1 → 要求独立查询时核对实际步骤。缺少结果不能替代复核。1 → 0 → 返回可用意见或原因。0 → 0 → 主 Agent 仍需按自身约束完成查询，必要时等待人工批准。没有独立证据时允许明确放弃咨询意见。必须完成的复核仍要取得有效结果。</desc>
+<title id="title">一项独立复核怎样完成</title><desc id="desc">把“检查商品陈列区”交给企业内协作者时，复核人应当拿到自己的查询结果。主 Agent / 协作控制 / 复核 Agent / 查询来源。0 → 1 → 发出分工与必要输入。1 → 1 → 检查目标版本、环境、工具交集、知识范围和路径。1 → 2 → 创建独立子运行。2 → 3 → 按自身权限查询。3 → 2 → 返回本轮结果。2 → 1 → 传回进度和意见。1 → 1 → 要求独立查询时核对实际步骤。缺少结果不能替代复核。1 → 0 → 返回可用意见或原因。0 → 0 → 主 Agent 仍需按自身约束完成查询，必要时等待本人确认。没有独立证据时允许明确放弃咨询意见。必须完成的复核仍要取得有效结果。</desc>
 <rect x="0" y="0" width="1440" height="981" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    协作与A2A</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    12.02</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">一项独立复核怎样完成</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">把“检查商品陈列区”交给团队内协作者时，复核人应当拿到自己的查询结果。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">把“检查商品陈列区”交给企业内协作者时，复核人应当拿到自己的查询结果。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="898" x2="1390" y2="898" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="926" width="7" height="24" rx="3" fill="#5142bd"></rect>
@@ -65,6 +65,6 @@
 <text x="391.7" y="791" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回可用意见或原因</text>
 <text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
 <rect x="132" y="831" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="866" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">主 Agent 仍需按自身约束完成查询，必要时等待人工批准</text>
+<text x="735" y="866" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">主 Agent 仍需按自身约束完成查询，必要时等待本人确认</text>
 <text x="65" y="866" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">09</text>
 </svg>

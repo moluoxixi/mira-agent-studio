@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从交班原话到人工结案</title><desc id="desc">岗位工作中，把原话、长期规则、补充材料和确认结论分开保存。人员变更 / 换主管时移交岗位事项与计划。员工个人委托和记忆保持原有边界。。准备交接方法 → 分别检查主文件、示例和其他资源，选择已发布版本。。交办岗位事项 → 指定工号、Agent、原话、期限与本轮记忆偏好。。逐行整理 → 拆出补牛奶和盘点纸巾，未知字段标明待确认。。主管复核 → 检查来源和缺项。同团队协办只传委托与回执。双方各核本岗能力和办理结果。。补充并继续 → 补齐人员和时间，选定是否允许参考上一轮结果。。完成交接 → 确认成品，记录依据。只收进度者未另获授权时看不到结论。。主管核对后决定是否结案。接收进度或结论不附带正文、附件、记忆或内部核验说明的访问权。</desc>
+<title id="title">从交班原话到人工结案</title><desc id="desc">岗位工作中，把原话、长期规则、补充材料和确认结论分开保存。人员变更 / 换主管时移交岗位事项与计划。员工个人委托和记忆保持原有边界。。准备交接方法 → 分别检查主文件、示例和其他资源，选择已发布版本。。交办岗位事项 → 指定工号、Agent、原话、期限与本轮记忆偏好。。逐行整理 → 拆出补牛奶和盘点纸巾，未知字段标明待确认。。主管复核 → 检查来源和缺项。企业内协办只传委托与回执。双方各核本岗能力和办理结果。。补充并继续 → 补齐人员和时间，选定是否允许参考上一轮结果。。完成交接 → 确认成品，记录依据。只收进度者未另获授权时看不到结论。。主管核对后决定是否结案。接收进度或结论不附带正文、附件、记忆或内部核验说明的访问权。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    业务全流程</text>
@@ -38,7 +38,7 @@
 <rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
 <text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">主管复核</text>
-<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">检查来源和缺项。同团队协办只传</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">检查来源和缺项。企业内协办只传</text>
 <text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">委托与回执。双方各核本岗能力和</text>
 <text x="1023" y="644" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">办理结果。</text>
 <line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>

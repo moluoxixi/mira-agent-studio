@@ -36,7 +36,11 @@ export function createClient(session: () => ActiveSession | undefined) {
         const impactLock = await confirmImpact(obj.impactPreview)
         return send({ ...(body as object), impactLock })
       }
-      if (!r.ok) throw Object.assign(Error(obj.message || '操作失败，请稍后重试'), { status: r.status })
+      if (!r.ok)
+        throw Object.assign(Error(obj.message || '操作失败，请稍后重试'), {
+          status: r.status,
+          code: obj.code,
+        })
       return obj
     }
 
@@ -47,4 +51,15 @@ export function createClient(session: () => ActiveSession | undefined) {
     return send(params)
   }
   return api
+}
+
+// Before the first workspace is displayed the global session is still empty.
+// Bind the read to the authenticated start result without rendering the default team.
+export async function restoreWorkspace<T extends ActiveSession>(initial: T, team: string): Promise<T> {
+  if (initial.team.id === team) return initial
+  const read = createClient(() => initial)
+  const selected = await read<T>('state', { team })
+  if (selected.me.id !== initial.me.id || selected.team.id !== team)
+    throw Error('账号或团队已变化，请重新登录后核对。')
+  return selected
 }

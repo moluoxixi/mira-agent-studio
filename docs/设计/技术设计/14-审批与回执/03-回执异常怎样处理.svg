@@ -1,56 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">回执异常怎样处理</title><desc id="desc">遇到超时首先区分请求是否送达和业务方有没有给出可核实的结论。外部系统确认了什么。确认未送达 → 请求尚未交付，或业务系统明确声明没有送达。 → 检查后再申请 → 只处理允许继续的步骤，已成功的步骤保持原结果。。已受理或结果未知 → 对方仍在处理，或发出请求后缺少可核实的回执。 → 按原编号核对 → 通过已配置的只读查单或人工登记核对，禁止盲目重发。。已有最终处理结论 → 已办成、有明确业务拒绝，或明确的参数错误。 → 登记最终状态 → 按实际结果收尾。需要纠正时另提关联的补救操作。。业务动作的成败以业务系统和核实记录为准。模型说“已办理”不构成业务回执。</desc>
-<rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="736" viewBox="0 0 1440 736" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">网络中断时先查原单</title><desc id="desc">区分是否送达、是否执行以及是否仍有未完成的工作。已知事实 / 允许 / 禁止。未知送达 → 按原号查单 → 换号再发。企业正在审批 → 查进度 → 在平台代批。已出库未汇总 → 只恢复剩余步骤 → 再次扣库。本地任务已取消 → 保留外部执行结果 → 宣称已撤销。需要补救时由企业另行办理，关联原单和新回执。</desc>
+<rect x="0" y="0" width="1440" height="736" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    审批与回执</text>
-<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    14.03</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">回执异常怎样处理</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">遇到超时首先区分请求是否送达和业务方有没有给出可核实的结论。</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    14.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">网络中断时先查原单</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">区分是否送达、是否执行以及是否仍有未完成的工作。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">业务动作的成败以业务系统和核实记录为准。模型说“已办理”不构成业务回执。</text>
-<polygon points="720,192 985,254 720,316 455,254" fill="#192f50"></polygon>
-<text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">外部系统确认了什么</text>
-<line x1="720" y1="316" x2="720" y2="345" stroke="#4f6581" stroke-width="2"></line>
-<line x1="262.66666666666663" y1="345" x2="1177.3333333333333" y2="345" stroke="#4f6581" stroke-width="2"></line>
-<line x1="262.66666666666663" y1="345" x2="262.66666666666663" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="262.7,379 268.7,366.0 256.7,366.0" fill="#4f6581"></polygon>
-<rect x="50.0" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="65.0" y="401" width="395.3333333333333" height="50" rx="9" fill="#e0f5ee"></rect>
-<text x="262.7" y="434" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">确认未送达</text>
-<text x="75.0" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">请求尚未交付，或业务系统明确声明没</text>
-<text x="75.0" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">有送达。</text>
-<line x1="262.66666666666663" y1="575" x2="262.66666666666663" y2="616" stroke="#0a715c" stroke-width="2.3"></line>
-<polygon points="262.7,616 268.7,603.0 256.7,603.0" fill="#0a715c"></polygon>
-<rect x="50.0" y="623" width="425.3333333333333" height="143" rx="14" fill="#e0f5ee"></rect>
-<text x="74.0" y="662" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="start">检查后再申请</text>
-<text x="74.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">只处理允许继续的步骤，已成功的步骤保</text>
-<text x="74.0" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">持原结果。</text>
-<line x1="720.0" y1="345" x2="720.0" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="720.0,379 726.0,366.0 714.0,366.0" fill="#4f6581"></polygon>
-<rect x="507.3333333333333" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="522.3333333333333" y="401" width="395.3333333333333" height="50" rx="9" fill="#fff2da"></rect>
-<text x="720.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">已受理或结果未知</text>
-<text x="532.3" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">对方仍在处理，或发出请求后缺少可核</text>
-<text x="532.3" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">实的回执。</text>
-<line x1="720.0" y1="575" x2="720.0" y2="616" stroke="#94540d" stroke-width="2.3"></line>
-<polygon points="720.0,616 726.0,603.0 714.0,603.0" fill="#94540d"></polygon>
-<rect x="507.3333333333333" y="623" width="425.3333333333333" height="143" rx="14" fill="#fff2da"></rect>
-<text x="531.3" y="662" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">按原编号核对</text>
-<text x="531.3" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">通过已配置的只读查单或人工登记核对，</text>
-<text x="531.3" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">禁止盲目重发。</text>
-<line x1="1177.3333333333333" y1="345" x2="1177.3333333333333" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
-<polygon points="1177.3,379 1183.3,366.0 1171.3,366.0" fill="#4f6581"></polygon>
-<rect x="964.6666666666666" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="979.6666666666666" y="401" width="395.3333333333333" height="50" rx="9" fill="#eeedff"></rect>
-<text x="1177.3" y="434" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">已有最终处理结论</text>
-<text x="989.7" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">已办成、有明确业务拒绝，或明确的参</text>
-<text x="989.7" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">数错误。</text>
-<line x1="1177.3333333333333" y1="575" x2="1177.3333333333333" y2="616" stroke="#5142bd" stroke-width="2.3"></line>
-<polygon points="1177.3,616 1183.3,603.0 1171.3,603.0" fill="#5142bd"></polygon>
-<rect x="964.6666666666666" y="623" width="425.3333333333333" height="143" rx="14" fill="#eeedff"></rect>
-<text x="988.7" y="662" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="start">登记最终状态</text>
-<text x="988.7" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按实际结果收尾。需要纠正时另提关联的</text>
-<text x="988.7" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">补救操作。</text>
+<line x1="50" y1="653" x2="1390" y2="653" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="681" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="700" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">需要补救时由企业另行办理，关联原单和新回执。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">已知事实</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">允许</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">禁止</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">未知送达</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按原号查单</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">换号再发</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">企业正在审批</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查进度</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">在平台代批</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">已出库未汇总</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">只恢复剩余步骤</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">再次扣库</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">本地任务已取消</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">保留外部执行结果</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">宣称已撤销</text>
 </svg>

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1050" viewBox="0 0 1440 1050" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">沙箱消息与模型调用</title><desc id="desc">图中展示一次模型轮次。独立节点模式在控制端和沙箱之间增加命令转发、游标和确认。沙箱内 Harness / 控制端 / 模型提供方 / 业务系统。0 → 1 → ready · 引擎与协议。1 → 0 → turn · 输入和轮次。0 → 1 → generate · 输入摘要。1 → 2 → 模型调用与计量。2 → 1 → 正文和用量。1 → 0 → result · 文本与词元。0 → 1 → request 或 done。1 → 1 → 若提出下一步，核对能力、团队、执行环境、审批与当前执行权。1 → 3 → 仅发出获准的业务请求。3 → 1 → 查询结果或业务回执。获准的结果可进入下一轮。沙箱只交换受约束的消息，模型和业务访问身份由控制端管理。</desc>
+<title id="title">沙箱消息与模型调用</title><desc id="desc">图中展示一次模型轮次。独立节点模式在控制端和沙箱之间增加命令转发、游标和确认。沙箱内 Harness / 控制端 / 模型提供方 / 独立 MCP 网关。0 → 1 → ready · 引擎与协议。1 → 0 → turn · 输入和轮次。0 → 1 → generate · 输入摘要。1 → 2 → 模型调用与计量。2 → 1 → 正文和用量。1 → 0 → result · 文本与词元。0 → 1 → request 或 done。1 → 1 → 若提出下一步，核对能力、空间、执行环境、审批与当前执行权。1 → 3 → 提交执行证明和请求。3 → 1 → 查询结果或业务回执。获准的结果可进入下一轮。沙箱只交换受约束的消息，网关逐次验权并按需用票。</desc>
 <rect x="0" y="0" width="1440" height="1050" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    项目全景</text>
@@ -9,7 +9,7 @@
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="967" x2="1390" y2="967" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="995" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="1014" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">获准的结果可进入下一轮。沙箱只交换受约束的消息，模型和业务访问身份由控制端管理。</text>
+<text x="76" y="1014" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">获准的结果可进入下一轮。沙箱只交换受约束的消息，网关逐次验权并按需用票。</text>
 <rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
 <text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">沙箱内 Harness</text>
 <line x1="220.0" y1="260" x2="220.0" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
@@ -20,7 +20,7 @@
 <text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">模型提供方</text>
 <line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <rect x="1138.0" y="201" width="224" height="58" rx="11" fill="#fff2da"></rect>
-<text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">业务系统</text>
+<text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">独立 MCP 网关</text>
 <line x1="1250.0" y1="260" x2="1250.0" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
 <circle cx="220.0" cy="321" r="5" fill="#5142bd"></circle>
 <line x1="225.0" y1="321" x2="559.3333333333333" y2="321" stroke="#5142bd" stroke-width="2.3"></line>
@@ -65,13 +65,13 @@
 <text x="391.7" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">request 或 done</text>
 <text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
 <rect x="132" y="762" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="797" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">若提出下一步，核对能力、团队、执行环境、审批与当前执行权</text>
+<text x="735" y="797" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">若提出下一步，核对能力、空间、执行环境、审批与当前执行权</text>
 <text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
 <circle cx="563.3333333333333" cy="873" r="5" fill="#15627c"></circle>
 <line x1="568.3333333333333" y1="873" x2="1246.0" y2="873" stroke="#15627c" stroke-width="2.3"></line>
 <polygon points="1246.0,873 1233.0,867.0 1233.0,879.0" fill="#15627c"></polygon>
-<rect x="784.6666666666666" y="836" width="244" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="906.7" y="860" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">仅发出获准的业务请求</text>
+<rect x="795.6666666666666" y="836" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
+<text x="906.7" y="860" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">提交执行证明和请求</text>
 <text x="65" y="866" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">09</text>
 <circle cx="1250.0" cy="942" r="5" fill="#94540d"></circle>
 <line x1="1245.0" y1="942" x2="567.3333333333333" y2="942" stroke="#94540d" stroke-width="2.3" stroke-dasharray="9 7"></line>

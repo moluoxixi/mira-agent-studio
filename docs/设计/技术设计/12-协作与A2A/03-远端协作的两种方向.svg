@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">远端协作的两种方向</title><desc id="desc">两个方向分别确定身份和结果范围，客户端不能凭消息编号跨调用来源读取其他任务。处理环节 / Mira 委托远端 / 远端委托 Mira。发现 → 读取已登记目标的 Agent Card → 仅显示当前调用方可用的发布版本。身份 → 按登记连接和当前业务主体取得访问权 → 核对目标、企业身份、受众和团队成员。输入 → 发送获准问题及必要分工 → 接受新的用户纯文本消息和关联上下文。处理 → 直接接收文本，或跟踪远程任务 → 建立正式任务，保存来源与消息去重信息。订阅 → 按需获取状态，等待所需的外部确认 → 允许相同主体与来源读取或重新订阅。取消 → 向远端申请并核对对方是否实际停止 → 返回当前状态，未决取消继续跟踪。A2A 交付的是任务结果或状态。对端内部的查询过程不能仅凭自然语言回复得到验证。</desc>
+<title id="title">远端协作的两种方向</title><desc id="desc">两个方向分别确定身份和结果范围，客户端不能凭消息编号跨调用来源读取其他任务。处理环节 / Mira 委托远端 / 远端委托 Mira。发现 → 读取已登记目标的 Agent Card → 仅显示当前调用方可用的发布版本。身份 → 按登记连接和当前业务主体取得访问权 → 核对目标、企业身份、受众和主体范围。输入 → 发送获准问题及必要分工 → 接受新的用户纯文本消息和关联上下文。处理 → 直接接收文本，或跟踪远程任务 → 建立正式任务，保存来源与消息去重信息。订阅 → 按需获取状态，等待所需的外部确认 → 允许相同主体与来源读取或重新订阅。取消 → 向远端申请并核对对方是否实际停止 → 返回当前状态，未决取消继续跟踪。A2A 交付的是任务结果或状态。对端内部的查询过程不能仅凭自然语言回复得到验证。</desc>
 <rect x="0" y="0" width="1440" height="920" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    协作与A2A</text>
@@ -27,7 +27,7 @@
 <rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按登记连接和当前业务主体取得访问权</text>
 <rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对目标、企业身份、受众和团队成员</text>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核对目标、企业身份、受众和主体范围</text>
 <rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
 <text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">输入</text>
 <rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>

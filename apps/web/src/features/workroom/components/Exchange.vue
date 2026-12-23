@@ -14,10 +14,22 @@ import {
 } from '@lucide/vue'
 import { jobLabel, pendingJob, type WorkItem } from '@mira/domain/web'
 import type { ResourceFile } from '@mira/contracts/files'
-import { state, team, dateTime, act } from '../../../app/studio'
+import {
+  state,
+  team,
+  dateTime,
+  act,
+  confirmAction,
+  close,
+  attempt,
+  api,
+  toast,
+  ui,
+} from '../../../app/studio'
 import { tableData } from '../../../app/web'
 import { VerificationPanel } from '../../verification/ui'
 import { PolicyDocEvidence } from '../../knowledge/ui'
+import { OperationResult } from '../../operations/ui'
 import { QualityFeedback } from '../../quality/ui'
 import { JobSteps, JobStatus } from '../../tasks/ui'
 import RunProgress from './RunProgress.vue'
@@ -40,6 +52,33 @@ const hasTable = computed(
 const rating = (j: WorkItem) => {
   const r = state.value.runs.find((r) => r.id === j.runId)
   return r ? r.rating : j.rating
+}
+function closeWithReceipt() {
+  const { id, team: workspace, updated: expectedRevision, operationResult: result } = props.j
+  if (!result?.canClose || props.busy || ui.pending || props.j.withheld) return
+  confirmAction(
+    '确认按这张回执办结？',
+    '回执号 ' +
+      result.fields.receipt +
+      '。任务将标记为已完成，保留原操作记录。不会再次提交业务操作或调用模型。',
+    async () => {
+      close()
+      if (workspace !== team.value.id || id !== props.j.id || props.j.withheld) return
+      const response = await attempt(() =>
+        api('jobs', {
+          op: 'closeWithReceipt',
+          team: workspace,
+          id,
+          expectedRevision,
+          operationId: result.id,
+        }),
+      )
+      if (workspace !== team.value.id || id !== props.j.id) return
+      emit('changed')
+      if (response) toast('已按业务回执办结')
+    },
+    '确认办结',
+  )
 }
 async function rate(j: WorkItem, v: 'good' | 'bad') {
   if (await act({ op: 'rating', id: j.runId, rating: rating(j) === v ? '' : v }, '已保存评价'))
@@ -70,7 +109,12 @@ async function rate(j: WorkItem, v: 'good' | 'bad') {
       </button>
     </div>
     <div class="respond">
-      <JobSteps v-if="!j.withheld" :job="j" :controls="controls" @changed="emit('changed')" />
+      <JobSteps
+        v-if="!j.withheld"
+        :job="j"
+        :controls="controls && !j.operationResult?.canClose"
+        @changed="emit('changed')"
+      />
       <RunProgress
         v-if="!j.withheld && j.status === 'running' && j.runningSince"
         :started="j.runningSince"
@@ -78,8 +122,14 @@ async function rate(j: WorkItem, v: 'good' | 'bad') {
         :fallback="j.history.at(-1)?.text"
       />
       <p v-if="j.answer && ['error', 'cancelled', 'paused'].includes(j.status)" class="hint">回答未完成</p>
+      <OperationResult
+        v-if="!j.withheld && j.operationResult"
+        :result="j.operationResult"
+        :busy="busy || !!ui.pending"
+        @close-with-receipt="closeWithReceipt"
+      />
       <Answer v-if="j.answer" :text="j.answer" />
-      <div v-if="j.error" class="info warn">{{ j.error }}</div>
+      <div v-if="j.error && !j.operationResult?.canClose" class="info warn">{{ j.error }}</div>
       <p class="muted" v-else-if="j.status === 'scheduled'">
         计划在 {{ dateTime(j.due) }} 执行，可在任务中心调整。
       </p>
@@ -106,7 +156,10 @@ async function rate(j: WorkItem, v: 'good' | 'bad') {
         v-if="j.status === 'done' && !j.withheld && j.policyVerification"
         :result="j.policyVerification"
       />
-      <div class="row wrap result-tools" v-if="j.status === 'done' && !j.withheld">
+      <div
+        class="row wrap result-tools"
+        v-if="j.status === 'done' && !j.withheld && !j.receiptClosedAtRevision"
+      >
         <QualityFeedback :run-id="j.runId" />
         <Btn class="ico" :why="j.answerDenied" tip="复制回答" @click="emit('save', j, 'copy')"><Copy /></Btn>
         <Btn class="ico" :why="j.answerDenied" tip="下载 Markdown" @click="emit('save', j)"><Download /></Btn>
@@ -137,7 +190,12 @@ async function rate(j: WorkItem, v: 'good' | 'bad') {
 
       <Btn
         class="text-btn"
-        v-if="controls && !j.withheld && ['error', 'cancelled', 'rejected'].includes(j.status)"
+        v-if="
+          controls &&
+          !j.withheld &&
+          !j.operationResult?.canClose &&
+          ['error', 'cancelled', 'rejected'].includes(j.status)
+        "
         :why="busy ? '正在处理，请稍候' : retryReason(j)"
         @click="emit('retry', j.id)"
         ><RefreshCw />{{ retryLabel(j) }}</Btn

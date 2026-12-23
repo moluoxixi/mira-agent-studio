@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">环境管理页面</title><desc id="desc">待实现。按管理范围展示模板、环境、实例和工作区。计算资源和持久存储分开核对。环境管理 · 模板与发布 / 查看验证结果 / 阿里云 Agent Sandbox 或 OpenSandbox　×　Codex 或 DSH / 基础运行和销毁恢复都通过才可正式发布。禁用项提示原因和恢复条件。。环境管理 → 模板与发布 → 企业范围 → 团队环境 → 实例与会话工作区。逐项核对 → 按当前后端查看四种组合的检查结果和版本，逐项发布 → 选择本企业可用的模板、组合、团队和配额 → 配置步数、工具和网络范围，为每种组合生成环境版本 → 查原申请、挂载记录、释放证明与工作区占用。环境发布后供编辑者绑定。发起对话沿用助手的版本。恢复验收核对销毁后读回文件和实际续问。</desc>
+<title id="title">环境管理页面</title><desc id="desc">待实现。按管理范围展示模板、环境、实例和工作区。计算资源和持久存储分开核对。环境管理 · 模板与发布 / 查看验证结果 / 阿里云极速版与 AgenticFS 或 Fast Sandbox 与受控副本　×　Codex 或 DSH / 基础与销毁恢复都通过才能发布。短留单验，禁用时解释原因与恢复条件。。环境管理 → 模板与发布 → 企业范围 → 环境配置 → 实例与会话工作区。逐项核对 → 按当前后端查看四种组合的检查结果和版本，逐项发布 → 选择本企业可用的模板、组合、范围和配额 → 设超时、保存余量和成功后保留秒数，按版本发布 → 查归属、保管截止、工作区版本和实际回收证明。环境发布后供编辑者绑定。发起对话沿用助手的版本。恢复验收核对销毁后读回文件和实际续问。</desc>
 <rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    团队与平台设置</text>
@@ -15,7 +15,7 @@
 <text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">环境管理 · 模板与发布</text>
 <rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
 <text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">查看验证结果</text>
-<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">阿里云 Agent Sandbox 或 OpenSandbox　×　Codex 或 DSH</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">阿里云极速版与 AgenticFS 或 Fast Sandbox 与受控副本　×　Codex 或 DSH</text>
 <line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
 <text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">环境管理</text>
 <rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
@@ -23,18 +23,18 @@
 <rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
 <text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">企业范围</text>
 <rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">团队环境</text>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">环境配置</text>
 <rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
 <text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">实例与会话工作区</text>
 <text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">逐项核对</text>
 <rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
 <text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">按当前后端查看四种组合的检查结果和版本，逐项发布</text>
 <rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">选择本企业可用的模板、组合、团队和配额</text>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">选择本企业可用的模板、组合、范围和配额</text>
 <rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">配置步数、工具和网络范围，为每种组合生成环境版本</text>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">设超时、保存余量和成功后保留秒数，按版本发布</text>
 <rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查原申请、挂载记录、释放证明与工作区占用</text>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">查归属、保管截止、工作区版本和实际回收证明</text>
 <rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
-<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">基础运行和销毁恢复都通过才可正式发布。禁用项提示原因和恢复条件。</text>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">基础与销毁恢复都通过才能发布。短留单验，禁用时解释原因与恢复条件。</text>
 </svg>

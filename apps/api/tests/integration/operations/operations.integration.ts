@@ -14,7 +14,7 @@ import { discover } from '../../../src/modules/mcp/mcp.ts'
 import { digest } from '../../../src/domain/core.ts'
 import { emptyConfig, type Action } from '@mira/domain/types'
 import type { Role } from '@mira/contracts/identity'
-import type { WorkItem } from '@mira/domain/web'
+import type { WorkItem, WorkSummary } from '@mira/domain/web'
 import { progressLabel, nextStep } from '@mira/domain/business'
 import { Program } from '../../../src/modules/operations/program.ts'
 import { standardEnvironment, type Progress } from '@mira/domain/execution'
@@ -27,6 +27,11 @@ import type { CaseDetail } from '@mira/domain/staff'
 const target = 'https://erp.example.test/mcp'
 const receipt = 'PO-2003'
 const args = { shop: '南', amount: 100, count: 2 }
+function decision(request: WorkSummary) {
+  const { approvalRequestId, updated: expectedRevision } = request
+  assert.ok(approvalRequestId)
+  return { approvalRequestId, expectedRevision, commandId: 'review-' + approvalRequestId }
+}
 async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quote' = 'purchase') {
   const workflow = scenario === 'workflow'
   const env = process.env,
@@ -41,7 +46,8 @@ async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quot
     MIRA_BROKER_KEY: 'local-fixture',
     MIRA_BROKER_ALLOW_LOCAL: '1',
   }
-  const result = { type: 'done', lookup: 'done', pause: async () => {} }
+  const result = { type: 'done', lookup: 'done', pause: async () => {}, interrupt: '' }
+  const invocations: Record<string, unknown>[] = []
   const calls: string[] = [],
     actors: string[] = [],
     inputs: string[] = [],
@@ -56,9 +62,10 @@ async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quot
   globalThis.fetch = async (input, init) => {
     const req = new Request(input, init)
     if (req.method === 'GET') return new Response(null, { status: 405 })
-    const { actor, id, method, params, binding, resource } = await req.json()
+    const { actor, id, method, params, binding, resource, invocation } = await req.json()
     if (req.url === 'https://identity.example.test/exchange') {
       actors.push(actor)
+      if (invocation) invocations.push(invocation)
       return Response.json({
         audience: 'purchase',
         expires_in: 45,
@@ -119,6 +126,11 @@ async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quot
     )
       return respond({ operationId, code: 'SERVICE_UNAVAILABLE', delivered: false }, true)
     if (result.type === 'invalid') return respond({ operationId, code: 'INVALID_ARGUMENT' }, true)
+    if (result.type === 'deniedWithReceipt')
+      return respond(
+        { operationId, receipt, status: 'denied', code: 'BUSINESS_DENIED', secretCost: '内部价格' },
+        true,
+      )
     if (result.type === 'denied') return respond({ operationId, code: 'BUSINESS_DENIED' }, true)
     if (params.name === 'lookup_cost') {
       // The business service decides the outcome. Internal annotations are not approved result fields.
@@ -241,6 +253,9 @@ async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quot
   const runtime = new Runtime(
     store,
     async (g) => {
+      if (result.interrupt === 'lease')
+        store.db.prepare('UPDATE jobLeases SET until=0 WHERE team=?').run(team)
+      if (result.interrupt === 'answer') throw Error('模型回答中断')
       inputs.push(scenario === 'quote' ? JSON.stringify([g.system, g.text, g.history]) : g.system)
       return {
         text:
@@ -285,10 +300,25 @@ async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quot
     )
   const read = (id: string) =>
     JSON.parse(String(store.db.prepare('SELECT body FROM jobs WHERE id=?').get(id)?.body)) as WorkItem
+  const roots = (id: string) =>
+    store.db
+      .prepare(
+        "SELECT json_extract(body,'$.attempt') AS attempt FROM jobEvents WHERE team=? AND job=? AND json_extract(body,'$.type')='run' ORDER BY seq",
+      )
+      .all(team, id)
+      .map((r) => r.attempt)
   const approve = (id: string, who = read(id).assignedReviewer!) => {
     const j = active.at(-1)!
-    const { proof } = j.inspect(who, { op: 'inspect', id, team })
-    j.update(who, { op: 'approve', team, id, proof })
+    const { proof, approvalRequestId, expectedRevision } = j.inspect(who, { op: 'inspect', id, team })
+    j.update(who, {
+      op: 'approve',
+      team,
+      id,
+      proof,
+      approvalRequestId,
+      expectedRevision,
+      commandId: 'manual-' + approvalRequestId,
+    })
   }
   const finish = async (id: string) => {
     active.at(-1)!.pump()
@@ -303,7 +333,9 @@ async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quot
     throw Error('任务没有结束')
   }
   actors.length = 0
+  invocations.length = 0
   return {
+    invocations,
     team,
     store,
     account,
@@ -317,6 +349,7 @@ async function fixture(t: TestContext, scenario: 'purchase' | 'workflow' | 'quot
     jobs,
     approve,
     read,
+    roots,
     finish,
     view,
     result,
@@ -411,6 +444,19 @@ test('断网后未确定的操作禁止重发，删除聊天、重启后仍按�
   const final = await f.finish(j.id)
   assert.equal(final.status, 'error')
   assert.equal(f.view()[0].state, 'unknown')
+  assert.throws(() =>
+    f.jobs.update(
+      f.user,
+      {
+        op: 'closeWithReceipt',
+        team: f.team,
+        id: j.id,
+        operationId: f.view()[0].id,
+        expectedRevision: final.updated,
+      },
+      digest(f.account.token),
+    ),
+  )
   assert.throws(() => f.jobs.update(f.user, { op: 'retry', id: j.id, team: f.team }))
   f.jobs.update(f.user, { op: 'delete', session: j.session, team: f.team })
   await f.restart()
@@ -608,19 +654,25 @@ test('产品 01 · 真实队列中采购、预留、发货逐步审批，重启�
     assert.equal(request.id, task.id)
     assert.equal(request.actions?.[0].tool, tools[stage])
     const action = { op: 'approve', team, id: task.id, proof: request.actions![0].proof }
-    jobs.update(f.owner, action)
+    const command = { ...action, ...decision(request) }
+    const receipt = jobs.update(f.owner, command)
+    assert.deepEqual(jobs.update(f.owner, command), receipt)
     assert.throws(() => jobs.update(f.owner, action), /已处理/)
+    return command
   }
+  let shipping: ReturnType<typeof approve> | undefined
   for (let stage = 0; stage < 3; stage++) {
     const waiting = await f.finish(task.id)
     assert.equal(waiting.status, 'approval', waiting.error)
+    assert.equal(waiting.attempt, stage + 1)
     assert.equal(f.jobs.runtime.busy(user), false)
     assert.deepEqual(f.slots, { reserved: 0, active: 0 })
     assert.equal(todayCalls(f.store, team), stage + 1)
-    approve(f.jobs, stage)
+    shipping = approve(f.jobs, stage)
   }
   const first = await f.finish(task.id)
   assert.equal(first.status, 'error', first.error)
+  assert.equal(first.attempt, 4)
   const list = f.jobs.list(user, { op: 'list', team, session: task.session })
   for (const item of [list.jobs[0], list.items[0]]) {
     assert.equal(progressLabel(item), '部分成功')
@@ -633,14 +685,39 @@ test('产品 01 · 真实队列中采购、预留、发货逐步审批，重启�
   }
   const ids = first.progress!.steps.map((s) => s.id)
   assert.deepEqual(f.calls, ids)
+  const priorOrders = ids.slice(0, 2).map((id) => getOperation(f.store, team, id))
   const jobs = await f.restart()
   f.result.type = 'done'
   jobs.update(user, { op: 'retry', team, id: task.id }, login)
   assert.equal(f.read(task.id).status, 'approval')
+  assert.equal(f.read(task.id).attempt, 5)
+  assert.deepEqual(f.roots(task.id), [1, 2, 3, 4])
   assert.deepEqual(f.calls, ids)
-  approve(jobs, 2)
+  assert.ok(shipping)
+  const pending = f.read(task.id)
+  assert.equal(pending.progress!.steps[2].proof, shipping.proof)
+  assert.equal(pending.progress!.steps[2].approvedAt, undefined)
+  assert.equal(jobs.update(f.owner, shipping)?.attempt, 4)
+  assert.throws(() => jobs.update(f.owner, { ...shipping, commandId: 'stale' }), {
+    code: 'RECONFIRM_REQUIRED',
+  })
+  assert.throws(() => jobs.update(f.owner, { op: 'approve', team, id: task.id, proof: shipping.proof }), {
+    code: 'RECONFIRM_REQUIRED',
+  })
+  assert.deepEqual(f.read(task.id), pending)
+  const current = approve(jobs, 2)
+  assert.notEqual(current.approvalRequestId, shipping.approvalRequestId)
+  assert.equal(f.read(task.id).attempt, 5)
+  assert.deepEqual(f.roots(task.id), [1, 2, 3, 4])
   const completed = await f.finish(task.id)
   assert.equal(completed.status, 'done', completed.error)
+  assert.equal(completed.attempt, 5)
+  assert.deepEqual(f.roots(task.id), [1, 2, 3, 4, 5])
+  assert.equal(jobs.update(f.owner, current)?.attempt, 5)
+  assert.deepEqual(
+    ids.slice(0, 2).map((id) => getOperation(f.store, team, id)),
+    priorOrders,
+  )
   assert.deepEqual(
     completed.progress?.steps.map((s) => s.id),
     ids,
@@ -731,15 +808,21 @@ test('产品 01 · 数字员工按原事项续办，未送达的末步重新审�
   const approve = (jobs: Jobs) => {
     const [request] = jobs.list(f.reviewer, { op: 'list', team }).approvals
     assert.equal(request.id, job)
-    jobs.update(f.reviewer, { op: 'approve', team, id: job, proof: request.actions![0].proof })
+    const command = { op: 'approve', team, id: job, proof: request.actions![0].proof, ...decision(request) }
+    const receipt = jobs.update(f.reviewer, command)
+    assert.deepEqual(jobs.update(f.reviewer, command), receipt)
+    return command
   }
+  let shipping: ReturnType<typeof approve> | undefined
   for (let stage = 0; stage < 3; stage++) {
     const waiting = await f.finish(job)
     assert.equal(waiting.status, 'approval', waiting.error)
-    approve(f.jobs)
+    assert.equal(waiting.attempt, stage + 1)
+    shipping = approve(f.jobs)
   }
   const first = await f.finish(job)
   assert.equal(first.status, 'error', first.error)
+  assert.equal(first.attempt, 4)
   const entry = detail(f.jobs)
   assert.equal(entry.status, 'failed')
   assert.equal(entry.outputs.length, 1)
@@ -748,14 +831,43 @@ test('产品 01 · 数字员工按原事项续办，未送达的末步重新审�
   assert.match(nextStep(entry.outputs[0]), /request_delivery/)
   const ids = first.progress!.steps.map((s) => s.id)
   assert.deepEqual(f.calls, ids)
+  const priorOrders = ids.slice(0, 2).map((id) => getOperation(store, team, id))
   const jobs = await f.restart()
   f.result.type = 'done'
   assert.throws(() => jobs.update(f.reviewer, { op: 'retry', team, id: job }))
   jobs.update(owner, { op: 'retry', team, id: job })
   assert.equal(detail(jobs).status, 'working')
-  approve(jobs)
+  assert.equal(f.read(job).attempt, 5)
+  assert.deepEqual(f.roots(job), [1, 2, 3, 4])
+  assert.ok(shipping)
+  const pending = f.read(job)
+  assert.equal(pending.status, 'approval')
+  assert.equal(jobs.update(f.reviewer, shipping)?.attempt, 4)
+  assert.throws(() => jobs.update(f.reviewer, { ...shipping, commandId: 'stale' }), {
+    code: 'RECONFIRM_REQUIRED',
+  })
+  assert.throws(() => jobs.update(f.reviewer, { op: 'approve', team, id: job, proof: shipping.proof }), {
+    code: 'RECONFIRM_REQUIRED',
+  })
+  assert.deepEqual(f.read(job), pending)
+  assert.deepEqual(f.calls, ids)
+  const current = approve(jobs)
+  assert.notEqual(current.approvalRequestId, shipping.approvalRequestId)
+  assert.equal(f.read(job).attempt, 5)
+  assert.deepEqual(f.roots(job), [1, 2, 3, 4])
   const done = await f.finish(job)
   assert.equal(done.status, 'done', done.error)
+  assert.equal(done.attempt, 5)
+  assert.deepEqual(f.roots(job), [1, 2, 3, 4, 5])
+  assert.equal(jobs.update(f.reviewer, current)?.attempt, 5)
+  assert.deepEqual(
+    ids.slice(0, 2).map((id) => getOperation(store, team, id)),
+    priorOrders,
+  )
+  assert.deepEqual(
+    done.progress!.steps.map((s) => s.id),
+    ids,
+  )
   assert.deepEqual(f.calls, [...ids, ids[2]])
   assert.equal(f.created.size, 3)
   assert.equal(detail(jobs).status, 'review')
@@ -908,6 +1020,7 @@ test('产品 01、08 · 登录丢失后重新审批原自动操作，不能改�
   const hold = await f.finish(id)
   assert.equal(hold.status, 'approval', hold.error)
   const step = hold.progress!.steps[0]
+  const old = f.jobs.list(reviewer, { op: 'list', team }).approvals[0]
   f.jobs.update(reviewer, { team, op: 'approve', id, proof: step.proof })
   const jobs = await f.restart()
   assert.equal((await f.finish(id)).pauseReason, 'login')
@@ -920,6 +1033,20 @@ test('产品 01、08 · 登录丢失后重新审批原自动操作，不能改�
   assert.equal(again.progress!.steps[0].approvedBy, undefined)
   assert.equal(again.progress!.steps[0].proof, step.proof)
   assert.throws(() => jobs.update(f.publisher, { op: 'approve', team, id, proof: step.proof }))
+  const approve = { op: 'approve', team, id, proof: step.proof }
+  assert.throws(() => jobs.update(reviewer, approve), { code: 'RECONFIRM_REQUIRED' })
+  assert.throws(() => jobs.update(reviewer, { ...approve, ...decision(old) }), { code: 'RECONFIRM_REQUIRED' })
+  assert.equal(f.calls.length, 0)
+  const request = jobs.list(reviewer, { op: 'list', team }).approvals[0]
+  assert.notEqual(request.approvalRequestId, old.approvalRequestId)
+  const renewed = { ...approve, ...decision(request) }
+  const receipt = jobs.update(reviewer, renewed)
+  assert.deepEqual(jobs.update(reviewer, renewed), receipt)
+  assert.equal(f.read(id).attempt, again.attempt)
+  assert.equal(f.read(id).status, 'queued')
+  assert.equal(f.calls.length, 0)
+  await f.api({ ...f.rule, rev: 1, approvers: [f.owner] })
+  assert.throws(() => jobs.update(reviewer, renewed), { status: 403 })
   assert.equal(f.calls.length, 0)
 })
 
@@ -1016,4 +1143,182 @@ test('先查后写的采购助手即使已审批也须命中本轮资料，未�
   assert.equal(f.actors.length, 1)
   assert.equal(f.view()[0].state, 'done')
   assert.match(f.inputs[0], /雪松毛巾/)
+})
+
+test('仅单次明确操作的发起人可看获准的回执字段，权限变化时刷新移除，审批摘要始终不含结果', async (t) => {
+  const f = await fixture(t)
+  await f.api(f.rule)
+  const j = f.send()
+  f.approve(j.id)
+  const final = await f.finish(j.id)
+  assert.equal(final.status, 'done', final.error)
+  const page = (user: string, known = {}) =>
+    f.jobs.list(user, { op: 'list', team: f.team, session: final.session, known })
+  const before = page(f.user)
+  const result = before.items[0].operationResult
+  assert.ok(result)
+  assert.equal(result.id, f.view()[0].id)
+  assert.equal(result.kind, 'write')
+  assert.deepEqual(result.fields, { receipt: f.view()[0].receipt, status: 'done' })
+  assert.doesNotMatch(JSON.stringify(before.jobs), /operationResult|受限底价/)
+  assert.doesNotMatch(JSON.stringify(page(f.owner)), /operationResult|受限底价/)
+  const { itemRevision } = await import('@mira/domain/web')
+  const known = { [final.id]: itemRevision(before.items[0]) }
+  assert.equal(page(f.user, known).items.length, 0)
+  await f.api({ ...f.rule, rev: 1, enabled: false })
+  const current = page(f.user, known)
+  assert.equal(current.items.length, 1)
+  assert.equal(current.items[0].operationResult, undefined)
+})
+
+test('原系统明确拒绝并签发回执时只显示获准的结果与单号，拒绝详情不透传', async (t) => {
+  const f = await fixture(t)
+  await f.api(f.rule)
+  f.result.type = 'deniedWithReceipt'
+  const j = f.send()
+  f.approve(j.id)
+  const final = await f.finish(j.id)
+  const page = f.jobs.list(f.user, { op: 'list', team: f.team, session: final.session })
+  assert.equal(final.status, 'error')
+  const result = page.items[0].operationResult
+  assert.deepEqual(result?.fields, { status: 'denied', receipt: f.view()[0].receipt })
+  assert.doesNotMatch(JSON.stringify(result), /secretCost|内部价格/)
+})
+
+test('仅指定业务系统获批后换票可带审核人和精确参数摘要，不发送审批凭据或原始参数', async (t) => {
+  const f = await fixture(t)
+  await f.api(f.rule)
+  process.env.MIRA_BROKER_APPROVAL_TARGETS = 'other, purchase'
+  const j = f.send()
+  assert.equal(f.invocations.length, 0)
+  f.approve(j.id)
+  assert.equal((await f.finish(j.id)).status, 'done')
+  assert.equal(f.invocations.length, 1)
+  assert.deepEqual(f.invocations[0].approval, {
+    reviewer: f.owner,
+    inputsSha256: digest(
+      JSON.stringify([
+        ['amount', 100],
+        ['count', 2],
+        ['shop', '南'],
+      ]),
+    ),
+  })
+  assert.doesNotMatch(JSON.stringify(f.invocations), /南|shop|amount|proof|approvalSeal/)
+  process.env.MIRA_BROKER_APPROVAL_TARGETS = 'other'
+  const next = f.send('next')
+  f.approve(next.id)
+  assert.equal((await f.finish(next.id)).status, 'done')
+  assert.equal(f.invocations[1].approval, undefined)
+})
+
+for (const interrupt of ['lease', 'answer']) {
+  test('正式出库已经确认，回答中断后可核对原回执办结，不重新执行操作或生成回答 · ' + interrupt, async (t) => {
+    const f = await fixture(t)
+    await f.api(f.rule)
+    f.result.interrupt = interrupt
+    const j = f.send()
+    f.approve(j.id)
+    const stopped = await f.finish(j.id)
+    assert.equal(stopped.status, interrupt === 'lease' ? 'paused' : 'error')
+    assert.equal(f.view()[0].state, 'done')
+    const jobs = await f.restart()
+    const page = () => jobs.list(f.user, { team: f.team, session: stopped.session, op: 'list' }).items[0]
+    const result = page().operationResult
+    assert.equal(result?.fields.receipt, f.view()[0].receipt)
+    assert.equal(result?.canClose, true)
+    const request = {
+      op: 'closeWithReceipt',
+      team: f.team,
+      id: j.id,
+      operationId: result!.id,
+      expectedRevision: page().updated,
+    }
+    const finish = (change = {}, user = f.user) =>
+      jobs.update(user, { ...request, ...change }, digest(f.account.token))
+    assert.throws(() => finish({ operationId: 'other' }))
+    assert.throws(() => finish({ expectedRevision: 0 }))
+    assert.throws(() => finish({}, f.owner))
+    assert.throws(() => finish({ op: 'resume' }))
+    const modelCalls = f.inputs.length
+    finish()
+    finish()
+    const end = page()
+    assert.equal(end.status, 'done')
+    assert.match(end.answer, /回执/)
+    assert.doesNotMatch(end.answer, /PO-2003|底价/)
+    assert.equal(end.receiptClosedAtRevision, request.expectedRevision)
+    assert.equal(end.error, undefined)
+    assert.equal(end.operationResult?.canClose, undefined)
+    assert.deepEqual(end.operationResult?.fields, result?.fields)
+    assert.equal(end.attempt, stopped.attempt)
+    assert.equal(end.runId, stopped.runId)
+    assert.equal(end.history.filter((e) => e.text.includes('按业务回执办结')).length, 1)
+    assert.equal(f.inputs.length, modelCalls)
+    assert.equal(f.calls.length, 1)
+    assert.equal(f.view().length, 1)
+    await f.api({ ...f.rule, rev: 1, enabled: false })
+    assert.equal(page().operationResult, undefined)
+    assert.throws(() => finish())
+  })
+}
+test('回复中断后如授权已撤销，不得按回执办结', async (t) => {
+  const f = await fixture(t)
+  await f.api(f.rule)
+  f.result.interrupt = 'lease'
+  const j = f.send()
+  f.approve(j.id)
+  const paused = await f.finish(j.id)
+  const proof = f.view()[0]
+  const request = {
+    op: 'closeWithReceipt',
+    team: f.team,
+    id: j.id,
+    operationId: proof.id,
+    expectedRevision: paused.updated,
+  }
+  await f.api({ ...f.rule, rev: 1, enabled: false })
+  assert.throws(() => f.jobs.update(f.user, request, digest(f.account.token)))
+  assert.equal(f.read(j.id).status, 'paused')
+  assert.equal(f.calls.length, 1)
+})
+
+test('确认后只保存了业务流水时，仅按现权回显单号，不从申请参数推算库存', async (t) => {
+  const f = await fixture(t)
+  await f.api(f.rule)
+  f.result.interrupt = 'lease'
+  const j = f.send()
+  f.approve(j.id)
+  const stopped = await f.finish(j.id)
+  const store = (body: WorkItem) =>
+    f.store.db.prepare('UPDATE jobs SET body=? WHERE id=?').run(JSON.stringify(body), j.id)
+  const page = () => f.jobs.list(f.user, { op: 'list', team: f.team, session: j.session }).items[0]
+  delete stopped.progress!.steps[0].result
+  store(stopped)
+  const result = page().operationResult
+  assert.deepEqual(result?.fields, { status: 'done', receipt: f.view()[0].receipt })
+  assert.equal(result?.canClose, true)
+  const request = {
+    op: 'closeWithReceipt',
+    team: f.team,
+    id: j.id,
+    operationId: result!.id,
+    expectedRevision: stopped.updated,
+  }
+  const finish = () => f.jobs.update(f.user, request, digest(f.account.token))
+  const withPending = structuredClone(stopped)
+  withPending.progress!.steps.push({
+    ...withPending.progress!.steps[0],
+    kind: 'agent',
+    status: 'input',
+    outcome: undefined,
+    id: 'next',
+  })
+  store(withPending)
+  assert.equal(page().operationResult?.canClose, undefined)
+  assert.throws(finish)
+  store(stopped)
+  finish()
+  assert.deepEqual(page().operationResult?.fields, result?.fields)
+  assert.equal(f.calls.length, 1)
 })

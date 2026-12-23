@@ -46,7 +46,9 @@ async function start() {
   }
   try {
     const origin = process.env.MIRA_ORIGIN
-    const inviteOnly = Boolean(origin || process.env.MIRA_REQUIRE_LOGIN === '1')
+    const inviteOnly = Boolean(
+      origin || process.env.MIRA_REQUIRE_LOGIN === '1' || process.env.MIRA_STUDIO_PLATFORM,
+    )
     sandbox = process.env.MIRA_WORKERS !== undefined ? remoteFromEnv() : makeRunner(folder)
     store = await openStorage(folder)
     check(

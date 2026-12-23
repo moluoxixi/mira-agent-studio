@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">知识授权怎样生效</title><desc id="desc">首先识别接入方式实际能保证的权限精度，再判断当前身份和共同可见范围。来源能限制到文档吗。可以限制 → 取得每个相关身份的授权文档，过滤停用、归档和当前不适用的版本。 → 按交集检索 → 运营可看 A、C，岗位只可看 C。本次委托只检索 C。。只能整库查询 → 资料负责人确认整库均可共享，管理员在 Mira 逐人选定可查询者。 → 名单内才可查询 → 这项授权覆盖整条连接可以搜到的全部材料。。范围无法保证 → 来源混有不同人才能看的材料，且接口无法限制文档。 → 停止开放这批资料 → 先整理共享内容，或换成可逐文档控制的托管方式。。Mira 能控制谁可发起整库查询。没有文档限制能力的上游不能替平台做逐文件权限判断。</desc>
+<title id="title">知识授权怎样生效</title><desc id="desc">旧部署追溯。首先识别接入方式实际能保证的权限精度，再判断当前身份和共同可见范围。来源能限制到文档吗。可以限制 → 取得每个相关身份的授权文档，过滤停用、归档和当前不适用的版本。 → 按交集检索 → 运营可看 A、C，岗位只可看 C。本次委托只检索 C。。只能整库查询 → 资料负责人确认整库均可共享，管理员在 Mira 逐人选定可查询者。 → 名单内才可查询 → 这项授权覆盖整条连接可以搜到的全部材料。。范围无法保证 → 来源混有不同人才能看的材料，且接口无法限制文档。 → 停止开放这批资料 → 先整理共享内容，或换成可逐文档控制的托管方式。。Mira 能控制谁可发起整库查询。没有文档限制能力的上游不能替平台做逐文件权限判断。</desc>
 <rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    知识库</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    08.02</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">知识授权怎样生效</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">首先识别接入方式实际能保证的权限精度，再判断当前身份和共同可见范围。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">旧部署追溯。首先识别接入方式实际能保证的权限精度，再判断当前身份和共同可见范围。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>

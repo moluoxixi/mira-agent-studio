@@ -27,6 +27,11 @@ export function registerTransport(
   fastify.removeAllContentTypeParsers()
   fastify.addContentTypeParser('*', (_request, stream, done) => done(null, stream))
   fastify.decorateRequest('mira', null)
+  const library = store.enterprise?.library
+  if (library)
+    fastify.addHook('onRequest', (_request, _response, next) => {
+      library.within(next)
+    })
   fastify.addHook('onRequest', async (request, response) => {
     const res = response.raw
     res.setHeader('X-Request-ID', request.id)
@@ -148,6 +153,20 @@ export class RequestGuard implements CanActivate {
       res.setHeader('Retry-After', '5')
       overload()
     }
+    if (
+      store.enterprise &&
+      req.mira.user &&
+      (path !== '/api/enterprise' || req.body.route === 'knowledge/search')
+    ) {
+      const team = mode === 'agent' ? req.params.team : req.body?.team
+      if (
+        typeof team === 'string' &&
+        store.db.prepare('SELECT 1 FROM memberships WHERE user=? AND team=?').get(req.mira.user, team)
+      ) {
+        await store.enterprise.prepare(team, req.mira.user, signal)
+        allow(current(req, store, this.config.inviteOnly) === req.mira.user, '会话已变化，请重新登录。')
+      }
+    }
     if (this.metadata.get<boolean>(impactKey, context.getHandler())) req.body.impactCheck = true
     return true
   }
@@ -167,7 +186,14 @@ export class ApiErrors implements ExceptionFilter {
         .code(status.conflict)
         .send({ message: error.message, impactPreview: error.preview } satisfies ApiProblem)
     } else if (error instanceof AppError) {
-      reply.code(error.status).send({ message: error.message } satisfies ApiProblem)
+      const code = 'code' in error ? error.code : undefined
+      const message: ApiProblem = { message: error.message }
+      if (
+        error.status === status.conflict &&
+        (code === 'RECONFIRM_REQUIRED' || code === 'SUBMISSION_CONFLICT')
+      )
+        message.code = code
+      reply.code(error.status).send(message)
     } else {
       reply.code(status.failed).send({ message: '服务暂时不可用，请稍后重试' } satisfies ApiProblem)
     }

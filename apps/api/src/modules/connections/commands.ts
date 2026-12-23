@@ -7,6 +7,12 @@ import { recordModelPrice } from '../billing/public.ts'
 // Apply the registry update and dependent grant changes inside the caller’s transaction.
 export function changeConnection(store: Store, team: Space, actorId: string, name: string, input: Action) {
   const op = input.op
+  if (store.enterprise && op === 'connector.save')
+    check(
+      input.kind !== 'ragflow' && input.kind !== 'knowledge-api',
+      '请在「知识库」中维护企业已登记的来源。',
+      409,
+    )
   const finish = beginImpact(store, actorId, team, input)
   const before = store.registry.list(team.id).find((c) => c.id === input.id)
   const { action, item } = store.registry.change(team.id, input)

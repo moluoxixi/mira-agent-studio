@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">委托与本地实例</title><desc id="desc">待实现。先辨认接收方与执行位置，再决定谁记录运行、分配实例和核对结果。任务由谁执行。接收入站请求 → 调用身份与消息核验通过，受理为本地独立任务。 → 实际启动时建根运行 → 原上下文只作关联，不借外部执行权。。团队内协作 → 在同一任务下按协作链接调用 B。 → 使用 B 的绑定和实例 → 沿用任务代次，工作区和实例独立。。纯出站委托 → 父运行登记子运行，向远端服务发出消息。 → 核对原消息与回执 → 没有本地子实例，不等待本地释放。。每次委托按任务、稳定步骤和序次关联原消息与回执。更换父运行先查原委托，不能重复办理。</desc>
+<title id="title">委托与本地实例</title><desc id="desc">待实现。先辨认接收方与执行位置，再决定谁记录运行、分配实例和核对结果。任务由谁执行。接收入站请求 → 调用身份与消息核验通过，受理为本地独立任务。 → 实际启动时建根运行 → 原上下文只作关联，不借外部执行权。。企业内协作 → 在同一任务下按协作链接调用 B。 → 使用 B 的绑定和实例 → 沿用任务代次，工作区和实例独立。。纯出站委托 → 父运行登记子运行，向远端服务发出消息。 → 核对原消息与回执 → 没有本地子实例，不等待本地释放。。每次委托按任务、稳定步骤和序次关联原消息与回执。更换父运行先查原委托，不能重复办理。</desc>
 <rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    协作与A2A</text>
@@ -30,7 +30,7 @@
 <polygon points="720.0,379 726.0,366.0 714.0,366.0" fill="#4f6581"></polygon>
 <rect x="507.3333333333333" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="522.3333333333333" y="401" width="395.3333333333333" height="50" rx="9" fill="#fff2da"></rect>
-<text x="720.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">团队内协作</text>
+<text x="720.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">企业内协作</text>
 <text x="532.3" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">在同一任务下按协作链接调用 B。</text>
 <line x1="720.0" y1="575" x2="720.0" y2="616" stroke="#94540d" stroke-width="2.3"></line>
 <polygon points="720.0,616 726.0,603.0 714.0,603.0" fill="#94540d"></polygon>

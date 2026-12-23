@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">多后端共同契约</title><desc id="desc">待实现。Java 和 NestJS 都要交付。部署方选用其中一套，工作台遵循相同契约。同一个工作台 / 版本化的请求、错误、能力与事件规则。NestJS 后端 → 继续维护现有实现 → 按模块或 npm 包交付 → 独立发布和恢复。Java 后端 → 按共同契约独立实现 → 按模块或 JAR 交付 → 独立发布和恢复。共同验收 → 权限与可见内容 → 重试、补读和回执 → 逐包与逐组合联验。新后端逐项提供自己的验证证据。请求失败后不跨后端重发，避免一笔业务被办理两次。</desc>
+<title id="title">多后端共同契约</title><desc id="desc">完整交付目标。部署选择一套业务后端，另一套不启动。两端分别从空库完成办理。同一份原 Vue 工作台 / 统一请求、权限、错误、能力与事件契约。NestJS 后端 → 独立登录、授权与发布 → 确认、执行和回执 → 独立结案与恢复。Java 后端 → 独立登录、授权与发布 → 确认、执行和回执 → 独立结案与恢复。共同验收 → 权限与可见内容 → 重试、补读和回执 → 与同一独立网关联验。两端先各自核对预期和外部台账，再比较结果。请求失败不跨后端重发，同一事实只有一个写入方。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工程与模块</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    01.04</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">多后端共同契约</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">待实现。Java 和 NestJS 都要交付。部署方选用其中一套，工作台遵循相同契约。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">完整交付目标。部署选择一套业务后端，另一套不启动。两端分别从空库完成办理。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">新后端逐项提供自己的验证证据。请求失败后不跨后端重发，避免一笔业务被办理两次。</text>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">两端先各自核对预期和外部台账，再比较结果。请求失败不跨后端重发，同一事实只有一个写入方。</text>
 <rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
-<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">同一个工作台</text>
-<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">版本化的请求、错误、能力与事件规则</text>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">同一份原 Vue 工作台</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">统一请求、权限、错误、能力与事件契约</text>
 <line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="266.66666666666663" y1="330" x2="1173.3333333333333" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="266.66666666666663" y1="330" x2="266.66666666666663" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
@@ -21,26 +21,26 @@
 <rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
 <text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">NestJS 后端</text>
 <circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">继续维护现有实现</text>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立登录、授权与发布</text>
 <line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按模块或 npm 包交付</text>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">确认、执行和回执</text>
 <line x1="71.0" y1="624" x2="462.3333333333333" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立发布和恢复</text>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立结案与恢复</text>
 <line x1="720.0" y1="330" x2="720.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="720.0,363 726.0,350.0 714.0,350.0" fill="#4f6581"></polygon>
 <rect x="503.3333333333333" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="513.3333333333333" y="380" width="413.3333333333333" height="60" rx="10" fill="#e7f3fa"></rect>
 <text x="720.0" y="419" fill="#15627c" font-size="23" font-weight="bold" text-anchor="middle">Java 后端</text>
 <circle cx="531.3333333333333" cy="480" r="4" fill="#15627c"></circle>
-<text x="546.3" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按共同契约独立实现</text>
+<text x="546.3" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立登录、授权与发布</text>
 <line x1="524.3333333333333" y1="538" x2="915.6666666666666" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="531.3333333333333" cy="566" r="4" fill="#15627c"></circle>
-<text x="546.3" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按模块或 JAR 交付</text>
+<text x="546.3" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">确认、执行和回执</text>
 <line x1="524.3333333333333" y1="624" x2="915.6666666666666" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="531.3333333333333" cy="652" r="4" fill="#15627c"></circle>
-<text x="546.3" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立发布和恢复</text>
+<text x="546.3" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立结案与恢复</text>
 <line x1="1173.3333333333333" y1="330" x2="1173.3333333333333" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="1173.3,363 1179.3,350.0 1167.3,350.0" fill="#4f6581"></polygon>
 <rect x="956.6666666666666" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
@@ -53,5 +53,5 @@
 <text x="999.7" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">重试、补读和回执</text>
 <line x1="977.6666666666666" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="984.6666666666666" cy="652" r="4" fill="#0a715c"></circle>
-<text x="999.7" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">逐包与逐组合联验</text>
+<text x="999.7" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">与同一独立网关联验</text>
 </svg>

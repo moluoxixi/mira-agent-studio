@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">委托边界与子运行</title><desc id="desc">用户只需向主 Agent 提问。分工决定传给谁，实际权限决定对方能做什么。主 Agent / 最多两个直接协作者，向下最多两层，共四个子任务。团队协作者 → 固定已发布版本和分工 → 继承工具、外连和知识范围限制 → 独立运行、取证和计量。外部协作者 → 登记 A2A 连接与目标卡片 → 只发送准许的必要内容 → 记录即时结果或任务标识与状态。父任务继续 → 汇总允许返回的协作结果 → 需要时等待人工逐项复核 → 缺依据时明确记录未取得意见。一个协作者拿到的资料不能自动满足另一个 Agent 的强制查询条件。</desc>
+<title id="title">委托边界与子运行</title><desc id="desc">用户只需向主 Agent 提问。分工决定传给谁，实际权限决定对方能做什么。主 Agent / 最多两个直接协作者，向下最多两层，共四个子任务。内部协作者 → 固定已发布版本和分工 → 继承工具、外连和知识范围限制 → 独立运行、取证和计量。外部协作者 → 登记 A2A 连接与目标卡片 → 只发送准许的必要内容 → 记录即时结果或任务标识与状态。父任务继续 → 汇总允许返回的协作结果 → 需要时等待人工逐项复核 → 缺依据时明确记录未取得意见。一个协作者拿到的资料不能自动满足另一个 Agent 的强制查询条件。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    协作与A2A</text>
@@ -19,7 +19,7 @@
 <polygon points="266.7,363 272.7,350.0 260.7,350.0" fill="#4f6581"></polygon>
 <rect x="50.0" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
-<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">团队协作者</text>
+<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">内部协作者</text>
 <circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
 <text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">固定已发布版本和分工</text>
 <line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>

@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { BookOpenText, Link2, Plus } from '@lucide/vue'
+import { BookOpenText, Link2 } from '@lucide/vue'
 import { act, go, state, team, ui } from '../../../app/studio'
 import Empty from '../../../shared/ui/Empty.vue'
 import Modal from '../../../shared/ui/Modal.vue'
-const emit = defineEmits<{ create: []; linked: [id: string]; legacy: [] }>()
+const emit = defineEmits<{ linked: [id: string]; legacy: [] }>()
 const platform = computed(() => state.value.libraryPlatform)
-const options = computed(() =>
-  state.value.sources.filter((s) => (s.type === 'ragflow' || s.type === 'external') && !s.allowIndexing),
-)
+const options = computed(() => state.value.sources.filter((s) => s.type === 'ragflow' && !s.allowIndexing))
 const source = ref(''),
   agreement = ref(false),
   dialog = ref(false),
@@ -87,13 +85,12 @@ function openSource() {
     title="尚未接入平台知识库"
     :detail="
       platform?.canManage
-        ? '整套 Mira 共用一个库。可管理自己的文档，或只读接入已有数据集。'
+        ? '可只读接入已登记的 RAGFlow 数据集。其他知识库产品请由管理员配置企业服务。'
         : '需要平台管理员先接入知识库并分配权限。'
     "
   >
     <div class="row wrap" v-if="platform?.canManage">
       <button class="secondary" @click="openSource()"><Link2 />接入已有库</button>
-      <button class="primary" @click="emit('create')"><Plus />新建知识库</button>
     </div>
   </Empty>
   <Modal v-if="dialog" title="接入已有知识库" :exit="() => (dialog = false)" :width="540">
@@ -104,7 +101,7 @@ function openSource() {
           <option v-for="s of options" :value="s.id" :key="s.id">{{ s.name }}</option>
         </select></label
       >
-      <p v-else class="info">请先在连接管理中登记 RAGFlow 数据集或知识检索 API，再返回这里确认。</p>
+      <p v-else class="info">请先在连接管理中登记 RAGFlow 数据集，再返回这里确认。</p>
       <div><button class="text-btn" @click="go('connections')">管理连接</button></div>
       <p>正文和版本由来源系统维护。接入后仍需在业务权限中允许向该服务发送检索问题。</p>
       <p class="info warn">

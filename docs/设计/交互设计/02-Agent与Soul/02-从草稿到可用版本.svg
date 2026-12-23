@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从草稿到可用版本</title><desc id="desc">先试最常见的一条请求，再试缺少依据和权限变化时的行为。需要双人审核时 / 发布人查看申请、版本、范围及检查结果。申请人不能同时批准自己的请求。。定义职责 → 选择或编写角色。配置能力 → 仅选需要的资源。保存草稿 → 核对修改状态。试跑与评价 → 对照来源和回答。确定范围 → 成员、团队或试点。发布核对 → 重新进入线上版本。恢复草稿可继续编辑，回滚会产生一个新的对外版本。</desc>
+<title id="title">从草稿到可用版本</title><desc id="desc">先试最常见的一条请求，再试缺少依据和权限变化时的行为。需要双人审核时 / 发布人查看申请、版本、范围及检查结果。申请人不能同时批准自己的请求。。定义职责 → 选择或编写角色。配置能力 → 仅选需要的资源。保存草稿 → 核对修改状态。试跑与评价 → 对照来源和回答。确定范围 → 人员、空间或试点。发布核对 → 重新进入线上版本。恢复草稿可继续编辑，回滚会产生一个新的对外版本。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    Agent与Soul</text>
@@ -42,7 +42,7 @@
 <rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
 <text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">确定范围</text>
-<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">成员、团队或试点</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">人员、空间或试点</text>
 <line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
 <rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>

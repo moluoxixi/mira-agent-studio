@@ -1,40 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">团队设置与平台管理</title><desc id="desc">入队映射已经核准、团队存在且身份匹配时，门店新增店员可通过同步自动入队（待实现）。团队与权限 / 邀请成员 / 团队成员 · 真人与数字员工 · 权限和移交 / 涉及授权收窄时先阅读影响范围，避免打断仍在运行的工作。。需要设置什么 → 成员角色与团队 → 连接及可用范围 → 模型与运行环境 → 隔离检查与节点状态。保存前确认什么 → 被修改的成员、当前角色、待交接对象 → 哪个团队能用这条连接，允许哪些数据离开 → 模型和运行环境各自的选择，许可的工具与步数 → 实际隔离状态、上一次检查时间、异常原因。只启用模型不会自动允许工具访问，给用户编辑权也不会自动授予全部业务资料。</desc>
-<rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">管理菜单按职责分六组</title><desc id="desc">按企业授予的应用上限、当前角色和对象权限显示。入口 / 可以办理 / 仍需遵守的限制。企业接入 → OIDC 登录、准入和空间来源 → 不维护企业部门、人员和密码。空间与资源权限 → 空间、成员、角色与共享 → 同步时成员只读，资源另核权。MCP 网关管理 → 路由、凭据包、应用与授权审计 → 开放复核不能代替企业审批。资源配置 → 模型、环境、连接、AI 配额 → 不能设置仓库权限和业务限额。平台治理 → 发布审核、操作审计和日志 → 不能批准出库。运营分析 → 质量、运行、用量和费用 → 不能直接读取任意用户对话。员工日常对话无需进入管理页。禁用控件提示原因和恢复条件。</desc>
+<rect x="0" y="0" width="1440" height="920" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    团队与平台设置</text>
-<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    11.01</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">团队设置与平台管理</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">入队映射已经核准、团队存在且身份匹配时，门店新增店员可通过同步自动入队（待实现）。</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    11.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">管理菜单按职责分六组</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">按企业授予的应用上限、当前角色和对象权限显示。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">只启用模型不会自动允许工具访问，给用户编辑权也不会自动授予全部业务资料。</text>
-<rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
-<rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
-<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">团队与权限</text>
-<rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
-<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">邀请成员</text>
-<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">团队成员 · 真人与数字员工 · 权限和移交</text>
-<line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
-<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">需要设置什么</text>
-<rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
-<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">成员角色与团队</text>
-<rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">连接及可用范围</text>
-<rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型与运行环境</text>
-<rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">隔离检查与节点状态</text>
-<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">保存前确认什么</text>
-<rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
-<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">被修改的成员、当前角色、待交接对象</text>
-<rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">哪个团队能用这条连接，允许哪些数据离开</text>
-<rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型和运行环境各自的选择，许可的工具与步数</text>
-<rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">实际隔离状态、上一次检查时间、异常原因</text>
-<rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
-<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">涉及授权收窄时先阅读影响范围，避免打断仍在运行的工作。</text>
+<line x1="50" y1="837" x2="1390" y2="837" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="865" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="884" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">员工日常对话无需进入管理页。禁用控件提示原因和恢复条件。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">入口</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">可以办理</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">仍需遵守的限制</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">企业接入</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">OIDC 登录、准入和空间来源</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">不维护企业部门、人员和密码</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">空间与资源权限</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">空间、成员、角色与共享</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">同步时成员只读，资源另核权</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">MCP 网关管理</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">路由、凭据包、应用与授权审计</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">开放复核不能代替企业审批</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">资源配置</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型、环境、连接、AI 配额</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">不能设置仓库权限和业务限额</text>
+<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">平台治理</text>
+<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">发布审核、操作审计和日志</text>
+<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">不能批准出库</text>
+<rect x="50" y="742" width="278" height="80" rx="10" fill="#e7efff"></rect>
+<text x="73" y="790" fill="#284e9c" font-size="21" font-weight="bold" text-anchor="start">运营分析</text>
+<rect x="344" y="742" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="790" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">质量、运行、用量和费用</text>
+<rect x="856" y="742" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="790" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">不能直接读取任意用户对话</text>
 </svg>

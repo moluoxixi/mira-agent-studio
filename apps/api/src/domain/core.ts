@@ -49,7 +49,15 @@ export function capabilityStamp(service: Service, id: string) {
 // Keep legacy fingerprints stable. A routed tool additionally depends on
 // this MCP's own access epoch, even if it was disabled and re-enabled.
 export function bindingStamp(space: Space, service: Service, id: string, link?: Binding) {
-  const stamp = capabilityStamp(service, id)
+  // The enterprise connector is a read-only projection into its own workspace.
+  // Its membership list only contains the participants checked in this request.
+  // Pin the binding and policy revision, not the presence of another reviewer.
+  // Each participant still needs a fresh grant before retrieval or disclosure.
+  const projected = service.homeTeam === space.id && service.type === 'external' && service.policy
+  const stamp = capabilityStamp(
+    projected ? { ...service, policy: { ...projected, grants: [] } } : service,
+    id,
+  )
   if (!link || !routeFor(link, id)) return stamp
   const server = routeServer(space, link, id)
   return [...stamp, server?.id, server?.enabled, server?.accessRev]

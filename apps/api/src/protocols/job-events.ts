@@ -38,6 +38,13 @@ export class JobEventsController {
     allow((!site || site === 'same-origin') && (!origin || origin === url.origin))
     const team = req.params.team,
       job = req.params.job
+    // Event subscriptions bypass the POST body guard. Refresh the request-local
+    // library grant from the route before each page and after a durable flush.
+    const authorize = async () => {
+      check(current(req, store, this.config.inviteOnly) === user, '登录已失效', 401)
+      store.space(user, team)
+      await store.enterprise!.prepare(team, user, signal)
+    }
     const read = () => {
       store.control?.assertOnline()
       check(current(req, this.store, this.config.inviteOnly) === user, '登录已失效', 401)
@@ -71,11 +78,14 @@ export class JobEventsController {
       while (!signal.aborted && !res.destroyed) {
         // Pin the event page and answer before the commit barrier. A newer
         // projection written during that await belongs to the next iteration.
+        if (store.enterprise) await authorize()
+        if (signal.aborted || res.destroyed) break
         const item = read()
         const page = eventPage(store.db, item, after, limit)
         if (!stream && terminalJob(item.status)) page.delivery = deliveryState(store, item)
         if (store.control) {
           await store.control.flush()
+          if (store.enterprise && !signal.aborted && !res.destroyed) await authorize()
           if (signal.aborted || res.destroyed) break
           if (read().updated !== item.updated) continue
         }

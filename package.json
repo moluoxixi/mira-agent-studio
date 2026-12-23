@@ -7,6 +7,19 @@
     "node": ">=24.12"
   },
   "scripts": {
+    "iam": "node services/identity/src/main.ts",
+    "portal": "node services/portal/src/main.ts",
+    "gateway": "node services/gateway/src/main.ts",
+    "authorization": "node scripts/authorization.mjs",
+    "authorization:verify": "npm run build && npm run platform:build:java && npm run authorization:check",
+    "authorization:check": "tsc -p services/tsconfig.json && node --test --test-timeout=60000 tests/authorization/*.test.mjs",
+    "platform:verify": "npm run platform:build:java && npm run typecheck && tsc --noEmit -p apps/api/tsconfig.json && npm run platform:test",
+    "platform:mock:aliyun": "node platform/tools/aliyun-sandbox/start.mjs",
+    "platform:probe:aliyun": "node platform/tools/aliyun-sandbox/probe.mjs",
+    "platform:nest": "node apps/api/src/bootstrap/tenant-platform.ts",
+    "platform:java": "java -jar apps/api-java/target/mira-api-java.jar",
+    "platform:build:java": "mvn -q -f apps/api-java/pom.xml clean package",
+    "platform:test": "node --test --test-concurrency=3 --test-timeout=120000 apps/api/src/modules/tenant-knowledge/providers/providers.test.ts tests/platform/*.test.mjs tests/platform-ui/*.test.mjs",
     "bench:http": "node scripts/http-profile.ts",
     "bench:events": "node scripts/events-profile.ts",
     "dev": "node --watch --env-file-if-exists=.env apps/api/src/bootstrap/main.ts --dev",
@@ -75,6 +88,7 @@
   },
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "services/*"
   ]
 }

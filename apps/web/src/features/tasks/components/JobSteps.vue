@@ -7,6 +7,7 @@ import type { ActionSummary } from '@mira/contracts/execution'
 import type { ResourceFile } from '@mira/contracts/files'
 import type { TurnStatus } from '@mira/contracts/jobs'
 import { api, attempt, team, toast, dateTime, go, ui } from '../../../app/studio'
+import { approvalArgs } from '../../operations/ui'
 import { download } from '../../../app/web'
 const props = defineProps<{
   job: {
@@ -148,7 +149,11 @@ function exportFile(index: number) {
             >重新核对取消状态</Btn
           >
           <p v-if="s.kind === 'review' && s.arguments" class="opinion">{{ s.arguments['协作意见'] }}</p>
-          <pre v-else-if="s.arguments">{{ JSON.stringify(s.arguments, null, 2) }}</pre>
+          <pre v-else-if="s.arguments">{{
+            reviewOnly && s.kind === 'operation'
+              ? approvalArgs(s.arguments)
+              : JSON.stringify(s.arguments, null, 2)
+          }}</pre>
           <p v-if="s.basis?.length">依据 {{ s.basis.join('，') }}</p>
           <details v-if="!reviewOnly && (s.kind === 'agent' || s.kind === 'operation' || s.parent)">
             <summary>

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">运营问题的定位入口</title><desc id="desc">选择同一个时间范围和对象，分别核对任务、用量、操作结果和配置变化。用量与预算 / 刷新统计 / 统计区间 · 当前可见团队 · Agent 或岗位 · 费用与额度申请 / 有未定价或待核对记录时，不能把当前显示的合计当作最终账单。。查询范围 → 统计区间与筛选 → 任务和运行记录 → 配置变化与日志 → 异常和备份状态。在详情里找依据 → 从任务确认是否重试、协作或多次调用 → 按实际计量查看预留、已发生和待确认费用 → 查看限制是临时额度到期还是正常预算耗尽 → 确定责任人、处理期限、复核和解除条件。导出前核对可见范围、字段和接收对象。能查看汇总并不自动获得全部原始记录。</desc>
+<title id="title">运营问题的定位入口</title><desc id="desc">选择同一个时间范围和对象，分别核对任务、用量、操作结果和配置变化。用量与预算 / 刷新统计 / 统计区间 · 当前可见范围 · Agent 或岗位 · 费用与额度申请 / 有未定价或待核对记录时，不能把当前显示的合计当作最终账单。。查询范围 → 统计区间与筛选 → 任务和运行记录 → 配置变化与日志 → 异常和备份状态。在详情里找依据 → 从任务确认是否重试、协作或多次调用 → 按实际计量查看预留、已发生和待确认费用 → 查看限制是临时额度到期还是正常预算耗尽 → 确定责任人、处理期限、复核和解除条件。导出前核对可见范围、字段和接收对象。能查看汇总并不自动获得全部原始记录。</desc>
 <rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    用量日志与恢复</text>
@@ -15,7 +15,7 @@
 <text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">用量与预算</text>
 <rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
 <text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">刷新统计</text>
-<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">统计区间 · 当前可见团队 · Agent 或岗位 · 费用与额度申请</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">统计区间 · 当前可见范围 · Agent 或岗位 · 费用与额度申请</text>
 <line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
 <text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">查询范围</text>
 <rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>

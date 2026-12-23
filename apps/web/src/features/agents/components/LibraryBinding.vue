@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { LibraryBig } from '@lucide/vue'
 import type { AgentConfig } from '@mira/contracts/agents'
 import { providerProfile, isLibrary, libraryBindings, searchable, toolBindings } from '@mira/domain/knowledge'
-import { team } from '../../../app/studio'
+import { team, state } from '../../../app/studio'
 const { config } = defineProps<{ config: AgentConfig }>()
 const libraries = computed(() =>
   team.value.services.filter(
@@ -41,7 +41,10 @@ function selectLibrary(event: Event) {
     <div class="row wrap">
       <LibraryBig class="purple" :size="19" />
       <h3>知识库</h3>
-      <small>全平台共用 · {{ config.requireLookup ? '与只读工具至少选一项' : '选填' }}</small>
+      <small
+        >{{ state.enterprise ? '企业授权' : '平台授权' }} ·
+        {{ config.requireLookup ? '与只读工具至少选一项' : '选填' }}</small
+      >
     </div>
     <select
       aria-label="绑定知识库"
@@ -66,7 +69,7 @@ function selectLibrary(event: Event) {
       }}
     </p>
     <p v-else-if="!libraries.length" class="hint">
-      本团队暂无你可以检索的知识库。可联系管理员授权，或先在「知识库」添加内容。
+      本团队暂无你可以检索的知识库。请在「知识库」中核对当前来源，或联系管理员授权。
     </p>
     <p v-else class="hint">仅列出当前团队中你可以检索的知识库。协作 Agent 也须遵循同一范围。</p>
   </section>

@@ -58,6 +58,98 @@ export function getOperation(store: Store, team: string, id: string) {
     ),
   )
 }
+// The live workroom may show an explicit operation's authorised fields even
+// when the generated prose is inconclusive. Never include raw MCP content,
+// delegated/automatic steps, fields from a different policy, or draft replies.
+export function operationResult(
+  store: Store,
+  team: Space,
+  user: string,
+  job: WorkItem,
+): WorkItem['operationResult'] {
+  const op = job.operation
+  if (!op || job.owner !== user || job.team !== team.id || job.assignment) return
+  const steps = job.progress?.steps.filter((s) => s.kind === 'operation' && !s.parent && !s.automatic)
+  if (steps?.length !== 1) return
+  const step = steps[0]
+  if (step.service !== op.service || step.tool !== op.cap) return
+  const interrupted = job.status === 'error' || job.status === 'paused'
+  const done = (job.status === 'done' || interrupted) && step.status === 'done' && step.outcome === 'done'
+  const denied = job.status === 'error' && step.status === 'declined' && step.outcome === 'denied'
+  if (!done && !denied) return
+  const service = team.services.find((s) => s.id === op.service)
+  if (service?.type !== 'http') return
+  try {
+    const rule = checkTool(team, job.agent, user, op)
+    const record = getOperation(store, team.id, step.id)
+    if (
+      !rule ||
+      rule.revision !== record.rule ||
+      record.actor !== user ||
+      record.owner !== user ||
+      record.state !== step.outcome ||
+      record.job !== job.id ||
+      record.agent !== job.agent ||
+      record.service !== op.service ||
+      record.tool !== op.cap ||
+      record.argsHash !== fingerprint(op) ||
+      record.definition !== rule.definition ||
+      !record.approver ||
+      record.approver === user
+    )
+      return
+    const source = { id: step.id, kind: rule.kind, source: service.name, at: record.updated }
+    if (denied) {
+      if (!record.receipt || !rule.results.includes('receipt') || !rule.results.includes('status')) return
+      return { ...source, fields: { status: 'denied', receipt: record.receipt } }
+    }
+    const sealed =
+      rule.kind !== 'query' &&
+      !!record.receipt &&
+      rule.results.includes('receipt') &&
+      rule.results.includes('status')
+    const closable =
+      interrupted &&
+      sealed &&
+      job.via === 'web' &&
+      !job.caller &&
+      !job.pauseReason &&
+      job.progress?.steps.length === 1 &&
+      !job.files.length &&
+      !job.receiptClosedAtRevision
+    // The business ledger may have committed before the final step payload
+    // was saved. In that case only the confirmed, authorised receipt survives.
+    if (!step.result?.length && sealed && (interrupted || job.receiptClosedAtRevision)) {
+      return {
+        ...source,
+        fields: { status: 'done', receipt: record.receipt! },
+        ...(closable ? { canClose: true } : {}),
+      }
+    }
+    if (step.result?.length !== 1 || step.result[0].origin) return
+    // Stored step data was already filtered by permittedResult during dispatch.
+    // Apply the same field allowlist again, without reading any submitted arguments.
+    const row: unknown = JSON.parse(step.result[0].text)
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return
+    const fields: Record<string, string | number | boolean> = {}
+    for (const [key, value] of Object.entries(row)) {
+      if (
+        !rule.results.includes(key) ||
+        !['string', 'number', 'boolean'].includes(typeof value) ||
+        String(value).length > 512 ||
+        (typeof value === 'number' && !Number.isFinite(value))
+      )
+        return
+      fields[key] = value
+    }
+    if (!Object.keys(fields).length) return
+    if (sealed && (fields.status !== 'done' || fields.receipt !== record.receipt)) return
+    return { ...source, fields, ...(closable ? { canClose: true } : {}) }
+  } catch (error) {
+    if (error instanceof AppError || error instanceof SyntaxError) return
+    throw error
+  }
+}
 function storeRecord(store: Store, r: OperationRecord) {
   store.db
     .prepare(
@@ -143,20 +235,52 @@ type Start = {
   op: Operation
   step: TaskStep
 }
+function runningJob({ store, run, team }: Start) {
+  const j: WorkItem | undefined = run.job
+    ? JSON.parse(
+        String(
+          required(store.db.prepare('SELECT body FROM jobs WHERE team=? AND id=?').get(team.id, run.job))
+            .body,
+        ),
+      )
+    : undefined
+  if (j) allow(j.owner === run.user && j.status === 'running', '任务已停止')
+  return j
+}
+
+// Only an explicit, individually approved write may get an input-bound grant.
+// Recheck the live job here and again in begin() before the tool call.
+function approvedInput(x: Start) {
+  const j = runningJob(x)
+  const seal = j?.approvalSeal
+  if (!j?.operation || !seal || j.assignment || x.step.automatic || x.cap.readOnly) return
+  const { team } = x.store.space(x.run.user, x.team.id)
+  const rule = checkTool(team, x.run.agentId, x.run.user, x.op, x.actor.user)
+  if (!rule || rule.kind === 'query') return
+  allow(
+    j.owner === x.actor.user &&
+      j.agent === x.run.agentId &&
+      j.operation.service === x.op.service &&
+      j.operation.cap === x.op.cap &&
+      fingerprint(j.operation.args) === fingerprint(x.op.args) &&
+      seal.by !== j.owner &&
+      seal.by === j.approvedBy &&
+      seal.proof &&
+      Date.now() < seal.at + 86400000 &&
+      team.members.some((m) => m.id === seal.by && eligibleForTool(team, m, x.op)),
+    '操作参数或审批已变化，请重新提交',
+  )
+  const pairs = Object.keys(x.op.args)
+    .sort()
+    .map((k) => [k, x.op.args[k]])
+  return { reviewer: seal.by, inputsSha256: fingerprint(pairs) }
+}
 function begin(x: Start) {
   const { store, run, actor, op, step: s, cap, service } = x
   return store.atomic(() => {
     const { team, me } = store.space(run.user, x.team.id)
     const rule = checkTool(team, run.agentId, run.user, op, actor.user)
-    const j: WorkItem | undefined = run.job
-      ? JSON.parse(
-          String(
-            required(store.db.prepare('SELECT body FROM jobs WHERE team=? AND id=?').get(team.id, run.job))
-              .body,
-          ),
-        )
-      : undefined
-    if (j) allow(j.owner === run.user && j.status === 'running', '任务已停止')
+    const j = runningJob(x)
     const approver = s.approvedBy || j?.approvalSeal?.by
     const approval = s.proof || j?.approvalSeal?.proof
     if (rule || service.approval || (service.type === 'http' && j)) {
@@ -268,6 +392,10 @@ export function operationHooks(x: Start, guard: () => void) {
   let record: OperationRecord | undefined
   const { step: s, store, op, cap, team } = x
   return {
+    approvedInput() {
+      guard()
+      return approvedInput(x)
+    },
     async beforeDispatch() {
       guard()
       record = begin(x)

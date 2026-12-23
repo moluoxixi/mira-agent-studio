@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">个人网页的流程与权限</title><desc id="desc">库存看板提案 · 假设隔离验证通过且甲获准向团队发布 v1。乙打开时先核对网页访问权，再核对查询权限。乙能看到什么？。网页不可访问 → 乙已被移出发布范围，或访问的旧地址已失效 → 停止加载网页 → 提示「此入口不可用」。请联系发布者，不读取素材，也不发起查询。能打开，不能查 → 乙能打开 v1，但没有库存接口权限，或查询时已失去门店数据权限 → 保留布局，清空数字 → 提示「无权查询」。获权后再查，不显示旧数字或迟到的结果。能打开，也能查 → 受控区域经 MCP 网关按乙的企业身份、组织范围、接口和数据权限核验 → 只返回乙获准的数据 → 乙只可查 A 店。即使甲能查 B 店，乙也看不到 B 店库存。隔离未验证时只允许本人私下预览示例数据，不接真实数据，不分享、不发布。基础隔离无法落实时停止预览。</desc>
+<title id="title">个人网页的流程与权限</title><desc id="desc">库存看板提案 · 假设隔离验证通过且甲获准向指定范围发布 v1。乙打开时先核对网页访问权，再核对查询权限。乙能看到什么？。网页不可访问 → 乙已被移出发布范围，或访问的旧地址已失效 → 停止加载网页 → 提示「此入口不可用」。请联系发布者，不读取素材，也不发起查询。能打开，不能查 → 乙能打开 v1，但没有库存接口权限，或查询时已失去门店数据权限 → 保留布局，清空数字 → 提示「无权查询」。获权后再查，不显示旧数字或迟到的结果。能打开，也能查 → 受控区域经 MCP 网关按乙的企业身份、组织范围、接口和数据权限核验 → 只返回乙获准的数据 → 乙只可查 A 店。即使甲能查 B 店，乙也看不到 B 店库存。隔离未验证时只允许本人私下预览示例数据，不接真实数据，不分享、不发布。基础隔离无法落实时停止预览。</desc>
 <rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    资源广场与授权</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分支    /    10.03</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">个人网页的流程与权限</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">库存看板提案 · 假设隔离验证通过且甲获准向团队发布 v1。乙打开时先核对网页访问权，再核对查询权限。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">库存看板提案 · 假设隔离验证通过且甲获准向指定范围发布 v1。乙打开时先核对网页访问权，再核对查询权限。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>

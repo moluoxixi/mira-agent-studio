@@ -376,7 +376,7 @@ def table_widths(source, header):
     if group == 'a04':
         return (33, 37, 30)
     if group == 'a02':
-        return (17, 25, 58)
+        return (50, 50) if len(header) == 2 else (17, 25, 58)
     if group == 'a05' and len(header) == 3:
         return (28, 36, 36)
     if len(header) == 2:
@@ -711,7 +711,7 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 <div class="role-links"><a href="./技术设计/index.html#tech">技术速览</a><a href="./技术设计/index.html#c01">01 工程与模块</a><a href="./技术设计/index.html#c10">10 对话与任务</a><a href="./技术设计/index.html#c11">11 运行环境</a><a href="./技术设计/index.html#c21">21 跨模块调用链</a><a href="./技术设计/index.html#c22">22 工程索引与附表</a></div></div>
 
 <div class="role-card ui-role"><h3><span>测试 / 审核 / 运维</span><span class="role-tag">权限回执与灾备套件</span></h3>
-<p>核对发布审核、任务审批与未知业务回执防重发规则，验证取证门槛与逐行核验，查看部署参数、备份恢复与 149 个测试文件入口。</p>
+<p>核对发布审核、任务审批与未知业务回执防重发规则，验证取证门槛与逐行核验，查看部署参数、备份恢复与 测试入口。</p>
 <div class="role-links"><a href="./交互设计/index.html#c08">交互 08 审批与回执</a><a href="./技术设计/index.html#c14">技术 14 审批与回执</a><a href="./交互设计/index.html#c09">交互 09 质量核验</a><a href="./技术设计/index.html#c20">技术 20 部署与恢复</a><a href="./技术设计/index.html#a05">附表 05 测试入口</a></div></div>
 </div></section>
 
@@ -719,8 +719,8 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 <p class="sub-lead">网页版对标题或正文中的提案与待确认标记自动附加视觉徽章，方便区分仓库现行落地基线与规划方案：</p>
 <div class="status-grid">
 <div class="status-card is-base"><strong>现行落地基线（默认无后缀章节）</strong>
-对应当前仓库已实现并由五份代码附表索引的能力：模块化单体控制端、单机 SQLite / 中心单写 PostgreSQL（可选 Redis 与 S3）、Agent/Soul/Skills/MCP/平台唯一知识库、OpenSandbox/Docker 隔离执行与独立执行节点、SSE 游标恢复、数字员工、审批回执、质量核验、预算、日志与快照恢复。
-<div class="role-links"><a href="./技术设计/index.html#tech">看技术速览</a><a href="./技术设计/index.html#a02">55 条路由与操作</a><a href="./技术设计/index.html#a03">物理表与契约</a></div></div>
+对应当前仓库已实现并由五份代码附表索引的能力：模块化单体控制端、单机 SQLite / 中心单写 PostgreSQL（可选 Redis 与 S3）、Agent/Soul/Skills/MCP/企业单源知识库、OpenSandbox/Docker 隔离执行与独立执行节点、SSE 游标恢复、数字员工、审批回执、质量核验、预算、日志与快照恢复。企业服务提供 Java 和 NestJS 两种实现，原工作台承接登录、对话、审批与独立仓储调用。阿里云沙箱只完成本地接口模拟。
+<div class="role-links"><a href="./技术设计/index.html#tech">看技术速览</a><a href="./技术设计/index.html#a02">工作台与企业服务接口</a><a href="./技术设计/index.html#a03">物理表与契约</a></div></div>
 
 <div class="status-card is-prop"><strong>演进设计提案 <span class="badge badge-proposal">（设计提案）</span> <span class="badge badge-proposal">（拟议）</span></strong>
 面向个人网页私有预览、匿名分享与空间发布，以及用 Mira AI 在云端重写已发布库存看板的架构与权限推演（文中注明“仅为设计，未开发或联调真实模型与 MCP”）；匿名分享开关、有效期、公共空间边界、审批归属与 MCP 写入等标注 <span class="badge badge-pending">（待定）</span>。

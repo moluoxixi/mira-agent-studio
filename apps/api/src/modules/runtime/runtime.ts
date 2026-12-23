@@ -263,8 +263,25 @@ export class Runtime {
       environment(current.team, config.environment, exec.environments || [profile])
       allow(current.scope === scope, '权限发生变化，本次运行已停止')
     }
+    // A binding may be revoked by the enterprise service independently of
+    // local store revisions. Refresh it while the model or sandbox is busy.
+    const platform = this.store.enterprise
+    const attached = platform?.service(team.id, user)
+    let checking = false
+    let nextCheck = 0
     // Check rights even when a slow upstream has not streamed any text yet.
     const guard = setInterval(() => {
+      if (platform && attached && !checking && Date.now() >= nextCheck) {
+        checking = true
+        nextCheck = Date.now() + 2000
+        void platform
+          .prepare(team.id, user, signal)
+          .then(recheck)
+          .catch((e) => stop.abort(e))
+          .finally(() => {
+            checking = false
+          })
+      }
       try {
         recheck()
       } catch (e) {

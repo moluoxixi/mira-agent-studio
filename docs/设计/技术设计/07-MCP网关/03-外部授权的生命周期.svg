@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="883" viewBox="0 0 1440 883" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">外部授权的生命周期</title><desc id="desc">客户端是否还能访问由实时计算的授权状态决定。旧地址和历史批准记录都不能单独决定可用性。授权现在是否有效。申请处理中 → 记录申请人、当前版本、工具和期限，等待另一位符合资格的成员。 → pending → 可以审批、拒绝或收回，不能据此访问工具。。已批准且仍匹配 → 成员身份、服务、目录、业务映射和期限都有效。 → approved → 列出授权交集。真实调用还要有当日剩余额度。。终止或条件改变 → 被拒、被收回、已过期或原有条件发生变化。 → 停止交付 → 对应 rejected、revoked、expired、stale，核对后重新申请。。申请和复核必须由不同的人完成，其中至少一位是团队管理员。</desc>
+<title id="title">外部授权的生命周期</title><desc id="desc">客户端是否还能访问由实时计算的授权状态决定。旧地址和历史批准记录都不能单独决定可用性。授权现在是否有效。申请处理中 → 记录申请人、版本、身份模式、工具和期限，等待独立复核。 → pending → 可以通过、拒绝或收回，不能据此访问工具。。已批准且仍匹配 → 主体、应用、签发方、服务、业务映射和期限均有效。 → active → 列出授权交集。真实调用还要有当日剩余额度。。终止或条件改变 → 被拒、被收回、已过期或原有条件发生变化。 → 停止交付 → 已拒绝、撤销、过期或实时失配，核对后重新申请。。网关管理员申请，另一位获授网关复核权的人审核。开放工具不能授予企业出库批准权。</desc>
 <rect x="0" y="0" width="1440" height="883" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    MCP网关</text>
@@ -9,7 +9,7 @@
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="800" x2="1390" y2="800" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="828" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">申请和复核必须由不同的人完成，其中至少一位是团队管理员。</text>
+<text x="76" y="847" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">网关管理员申请，另一位获授网关复核权的人审核。开放工具不能授予企业出库批准权。</text>
 <polygon points="720,192 985,254 720,316 455,254" fill="#192f50"></polygon>
 <text x="720" y="262" fill="#ffffff" font-size="22" font-weight="bold" text-anchor="middle">授权现在是否有效</text>
 <line x1="720" y1="316" x2="720" y2="345" stroke="#4f6581" stroke-width="2"></line>
@@ -19,25 +19,25 @@
 <rect x="50.0" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="65.0" y="401" width="395.3333333333333" height="50" rx="9" fill="#e0f5ee"></rect>
 <text x="262.7" y="434" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">申请处理中</text>
-<text x="75.0" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">记录申请人、当前版本、工具和期限，</text>
-<text x="75.0" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">等待另一位符合资格的成员。</text>
+<text x="75.0" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">记录申请人、版本、身份模式、工具和</text>
+<text x="75.0" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">期限，等待独立复核。</text>
 <line x1="262.66666666666663" y1="575" x2="262.66666666666663" y2="616" stroke="#0a715c" stroke-width="2.3"></line>
 <polygon points="262.7,616 268.7,603.0 256.7,603.0" fill="#0a715c"></polygon>
 <rect x="50.0" y="623" width="425.3333333333333" height="143" rx="14" fill="#e0f5ee"></rect>
 <text x="74.0" y="662" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="start">pending</text>
-<text x="74.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">可以审批、拒绝或收回，不能据此访问工</text>
+<text x="74.0" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">可以通过、拒绝或收回，不能据此访问工</text>
 <text x="74.0" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">具。</text>
 <line x1="720.0" y1="345" x2="720.0" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="720.0,379 726.0,366.0 714.0,366.0" fill="#4f6581"></polygon>
 <rect x="507.3333333333333" y="386" width="425.3333333333333" height="181" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="522.3333333333333" y="401" width="395.3333333333333" height="50" rx="9" fill="#fff2da"></rect>
 <text x="720.0" y="434" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">已批准且仍匹配</text>
-<text x="532.3" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">成员身份、服务、目录、业务映射和期</text>
-<text x="532.3" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">限都有效。</text>
+<text x="532.3" y="491" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">主体、应用、签发方、服务、业务映射</text>
+<text x="532.3" y="524" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">和期限均有效。</text>
 <line x1="720.0" y1="575" x2="720.0" y2="616" stroke="#94540d" stroke-width="2.3"></line>
 <polygon points="720.0,616 726.0,603.0 714.0,603.0" fill="#94540d"></polygon>
 <rect x="507.3333333333333" y="623" width="425.3333333333333" height="143" rx="14" fill="#fff2da"></rect>
-<text x="531.3" y="662" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">approved</text>
+<text x="531.3" y="662" fill="#94540d" font-size="22" font-weight="bold" text-anchor="start">active</text>
 <text x="531.3" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">列出授权交集。真实调用还要有当日剩余</text>
 <text x="531.3" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">额度。</text>
 <line x1="1177.3333333333333" y1="345" x2="1177.3333333333333" y2="379" stroke="#4f6581" stroke-width="2.3"></line>
@@ -51,6 +51,6 @@
 <polygon points="1177.3,616 1183.3,603.0 1171.3,603.0" fill="#5142bd"></polygon>
 <rect x="964.6666666666666" y="623" width="425.3333333333333" height="143" rx="14" fill="#eeedff"></rect>
 <text x="988.7" y="662" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="start">停止交付</text>
-<text x="988.7" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">对应 rejected、revoked、expired、</text>
-<text x="988.7" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">stale，核对后重新申请。</text>
+<text x="988.7" y="703" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">已拒绝、撤销、过期或实时失配，核对后</text>
+<text x="988.7" y="734" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">重新申请。</text>
 </svg>

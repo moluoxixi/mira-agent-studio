@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从预警定位问题</title><desc id="desc">以团队查询突然无法继续为例，先区分额度、授权、连接和外部业务状态。业务结果不明时 / 优先处理原单及未结回执。恢复记录或重新启用连接都不表示原业务已经撤销。。打开待办 → 查看时间与对象。回到原任务 → 核对实际症状。对照用量 → 预留与已发生。核对变更 → 权限和运行条件。处理原因 → 额度或依赖恢复。再次确认 → 核对影响与结果。认可收到一条预警并不解除实际的预算上限。</desc>
+<title id="title">从预警定位问题</title><desc id="desc">以库存查询突然无法继续为例，先区分额度、授权、连接和外部业务状态。业务结果不明时 / 优先处理原单及未结回执。恢复记录或重新启用连接都不表示原业务已经撤销。。打开待办 → 查看时间与对象。回到原任务 → 核对实际症状。对照用量 → 预留与已发生。核对变更 → 权限和运行条件。处理原因 → 额度或依赖恢复。再次确认 → 核对影响与结果。认可收到一条预警并不解除实际的预算上限。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    用量日志与恢复</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    12.02</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从预警定位问题</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以团队查询突然无法继续为例，先区分额度、授权、连接和外部业务状态。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以库存查询突然无法继续为例，先区分额度、授权、连接和外部业务状态。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>

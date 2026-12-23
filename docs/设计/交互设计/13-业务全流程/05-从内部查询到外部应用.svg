@@ -1,63 +1,63 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从内部查询到外部应用</title><desc id="desc">外部业务查询直接经过网关。不需要先经过聊天、岗位或模型生成。撤权或升级 / 服务版本、业务映射或审批条件变化后，按新版本和当前身份重新核对。。登记真实接口 → 为库存固定查询路径，确认输入、允许返回的字段和目标。。组合服务 → 从已有工具中选择库存查询，发布到团队的服务版本。。申请给应用 → 明确盘点应用、业务身份、接收方、用途和当日额度。。独立复核 → 核对可开放工具交集和版本，确认授权期限。。发现和调用 → 客户端列出自己能用的工具，选择名称并提交参数。。按次授权与交付 → 网关取得短期业务身份，调用后再次核对，返回获准字段。。示例商品查询不能代替真实库存接口。对外批准只覆盖申请中那一份服务版本和工具子集。</desc>
+<title id="title">从内部查询到外部代办</title><desc id="desc">外部采购门户直接访问独立授权网关，无需先创建 Mira 对话或任务。结果不明 / 保留原单，仅查进度。未能确认企业未受理前不得重发。。登记工具 → 区分库存查询、出库申请和原单查询。。核准应用 → 门户申请代表用户代办，另一名网关复核者核准范围。。用户确认 → 核对仓、商品、数量和用途，绑定受信证明和业务键。。网关发件 → 核委托与意图，登记原号和额度，核写票后代发。。企业办理 → 按原号受理，企业决定是否审批，仓储确认执行。。按号查单 → 重新核权，按原号查询，按允许字段返回进度和结果。。货架屏用应用自身身份只读。门户受托写入需另行授权，任何调用方均拿不到业务令牌。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    业务全流程</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    13.05</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从内部查询到外部应用</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">外部业务查询直接经过网关。不需要先经过聊天、岗位或模型生成。</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从内部查询到外部代办</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">外部采购门户直接访问独立授权网关，无需先创建 Mira 对话或任务。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">示例商品查询不能代替真实库存接口。对外批准只覆盖申请中那一份服务版本和工具子集。</text>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">货架屏用应用自身身份只读。门户受托写入需另行授权，任何调用方均拿不到业务令牌。</text>
 <rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
-<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">登记真实接口</text>
-<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">为库存固定查询路径，确认输入、</text>
-<text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">允许返回的字段和目标。</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">登记工具</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">区分库存查询、出库申请和原单查</text>
+<text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">询。</text>
 <line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
 <rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
-<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">组合服务</text>
-<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">从已有工具中选择库存查询，发布</text>
-<text x="549" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">到团队的服务版本。</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核准应用</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">门户申请代表用户代办，另一名网</text>
+<text x="549" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">关复核者核准范围。</text>
 <line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
 <rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
 <text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
-<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">申请给应用</text>
-<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">明确盘点应用、业务身份、接收方、</text>
-<text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">用途和当日额度。</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">用户确认</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对仓、商品、数量和用途，绑定</text>
+<text x="1023" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">受信证明和业务键。</text>
 <line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
 <rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
-<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">独立复核</text>
-<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对可开放工具交集和版本，确认</text>
-<text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">授权期限。</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">网关发件</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核委托与意图，登记原号和额度，</text>
+<text x="1023" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核写票后代发。</text>
 <line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
 <rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
 <text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
-<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">发现和调用</text>
-<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">客户端列出自己能用的工具，选择</text>
-<text x="549" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">名称并提交参数。</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">企业办理</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">按原号受理，企业决定是否审批，</text>
+<text x="549" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">仓储确认执行。</text>
 <line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
 <rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
-<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">按次授权与交付</text>
-<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">网关取得短期业务身份，调用后再</text>
-<text x="75" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">次核对，返回获准字段。</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">按号查单</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">重新核权，按原号查询，按允许字</text>
+<text x="75" y="611" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">段返回进度和结果。</text>
 <rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
-<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">撤权或升级</text>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">结果不明</text>
 <line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
-<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">服务版本、业务映射或审批条件变化后，按新版本和当前身份重新核对。</text>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">保留原单，仅查进度。未能确认企业未受理前不得重发。</text>
 </svg>

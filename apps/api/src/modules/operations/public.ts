@@ -15,6 +15,7 @@ export {
   getOperation,
   initOperations,
   operationHooks,
+  operationResult,
   recoverOperations,
   replacement,
   requestKey,

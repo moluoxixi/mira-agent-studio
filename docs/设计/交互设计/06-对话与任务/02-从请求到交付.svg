@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">从请求到交付</title><desc id="desc">以查商品为例，先核对可用工具和编号，再检查返回内容。没有工具可选时 / 检查该 Agent、当前版本和运行环境是否允许查询。必要时联系维护者。。选择助手 → 核对团队与版本。准备材料 → 预览附件提取文字。加入操作 → 填写编号并确认。查看进度 → 识别等待条件。核对正文 → 检查名称、分区和来源。评价结果 → 记录缺项与反馈。在任务详情复制任务编号。原环境受限时先核清执行与回执，符合重提条件才按现有权限重新申请。</desc>
+<title id="title">从请求到交付</title><desc id="desc">以查商品为例，先核对可用工具和编号，再检查返回内容。没有工具可选时 / 检查该 Agent、当前版本和运行环境是否允许查询。必要时联系维护者。。选择助手 → 核对企业与版本。准备材料 → 预览附件提取文字。加入操作 → 填写编号并确认。查看进度 → 识别等待条件。核对正文 → 检查名称、分区和来源。评价结果 → 记录缺项与反馈。在任务详情复制任务编号。原环境受限时先核清执行与回执，符合重提条件才按现有权限重新申请。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    对话与任务</text>
@@ -14,7 +14,7 @@
 <rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
 <text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择助手</text>
-<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对团队与版本</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核对企业与版本</text>
 <line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
 <rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>

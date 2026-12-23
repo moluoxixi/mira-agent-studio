@@ -1,82 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1050" viewBox="0 0 1440 1050" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">登录与空间加载</title><desc id="desc">从浏览器进入一个经确认的团队，后续调用继续检查当前身份。浏览器 / 会话服务 / 身份提供方 / 账号与团队。0 → 1 → 请求工作台初始状态。1 → 3 → 凭会话摘要查找账号和有效期。1 → 1 → 没有有效会话时进入登录流程。本机体验可创建本地账号。1 → 2 → 发起企业登录。2 → 1 → 回调并核对身份。1 → 3 → 绑定签发方和主体，建立会话。0 → 1 → 选定目标团队。1 → 3 → 读取当前成员及资源范围。3 → 1 → 返回团队业务对象。1 → 0 → 按角色裁剪工作区。会话标识本人。团队成员关系、应用授权和岗位身份各有独立的生命周期。</desc>
-<rect x="0" y="0" width="1440" height="1050" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">从企业登录到工作台</title><desc id="desc">企业或独立权限系统提供 OIDC，登录后再核应用准入。主体关联 / 核验签发者和稳定主体标识，同名或同邮箱不能自动合并。。登录请求 → 校验来源。OIDC 登录 → 核签发者。一次消费 → 回调与 PKCE。申请准入 → 核应用和人。选择企业 → 只列获准项。加载工作台 → 核动作和资源。登录不预取业务令牌。签发来源不可用时不能退回本地账号。</desc>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    身份与团队</text>
-<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">时序    /    02.01</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">登录与空间加载</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">从浏览器进入一个经确认的团队，后续调用继续检查当前身份。</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    02.01</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从企业登录到工作台</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">企业或独立权限系统提供 OIDC，登录后再核应用准入。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="967" x2="1390" y2="967" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="995" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="1014" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">会话标识本人。团队成员关系、应用授权和岗位身份各有独立的生命周期。</text>
-<rect x="108.0" y="201" width="224" height="58" rx="11" fill="#eeedff"></rect>
-<text x="220.0" y="239" fill="#5142bd" font-size="22" font-weight="bold" text-anchor="middle">浏览器</text>
-<line x1="220.0" y1="260" x2="220.0" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
-<rect x="451.33333333333326" y="201" width="224" height="58" rx="11" fill="#e7f3fa"></rect>
-<text x="563.3" y="239" fill="#15627c" font-size="22" font-weight="bold" text-anchor="middle">会话服务</text>
-<line x1="563.3333333333333" y1="260" x2="563.3333333333333" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
-<rect x="794.6666666666666" y="201" width="224" height="58" rx="11" fill="#e0f5ee"></rect>
-<text x="906.7" y="239" fill="#0a715c" font-size="22" font-weight="bold" text-anchor="middle">身份提供方</text>
-<line x1="906.6666666666666" y1="260" x2="906.6666666666666" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
-<rect x="1138.0" y="201" width="224" height="58" rx="11" fill="#fff2da"></rect>
-<text x="1250.0" y="239" fill="#94540d" font-size="22" font-weight="bold" text-anchor="middle">账号与团队</text>
-<line x1="1250.0" y1="260" x2="1250.0" y2="944" stroke="#bdccdf" stroke-width="1.7" stroke-dasharray="6 7"></line>
-<circle cx="220.0" cy="321" r="5" fill="#5142bd"></circle>
-<line x1="225.0" y1="321" x2="559.3333333333333" y2="321" stroke="#5142bd" stroke-width="2.3"></line>
-<polygon points="559.3,321 546.3,315.0 546.3,327.0" fill="#5142bd"></polygon>
-<rect x="280.66666666666663" y="284" width="222" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="308" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">请求工作台初始状态</text>
-<text x="65" y="314" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">01</text>
-<circle cx="563.3333333333333" cy="390" r="5" fill="#15627c"></circle>
-<line x1="568.3333333333333" y1="390" x2="1246.0" y2="390" stroke="#15627c" stroke-width="2.3"></line>
-<polygon points="1246.0,390 1233.0,384.0 1233.0,396.0" fill="#15627c"></polygon>
-<rect x="751.6666666666666" y="353" width="310" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="906.7" y="377" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">凭会话摘要查找账号和有效期</text>
-<text x="65" y="383" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">02</text>
-<rect x="132" y="417" width="1190" height="56" rx="10" fill="#e9eff8"></rect>
-<text x="735" y="452" fill="#192f50" font-size="20" font-weight="bold" text-anchor="middle">没有有效会话时进入登录流程。本机体验可创建本地账号</text>
-<text x="65" y="452" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">03</text>
-<circle cx="563.3333333333333" cy="528" r="5" fill="#15627c"></circle>
-<line x1="568.3333333333333" y1="528" x2="902.6666666666666" y2="528" stroke="#15627c" stroke-width="2.3"></line>
-<polygon points="902.7,528 889.7,522.0 889.7,534.0" fill="#15627c"></polygon>
-<rect x="657.0" y="491" width="156" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="515" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">发起企业登录</text>
-<text x="65" y="521" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">04</text>
-<circle cx="906.6666666666666" cy="597" r="5" fill="#0a715c"></circle>
-<line x1="901.6666666666666" y1="597" x2="567.3333333333333" y2="597" stroke="#0a715c" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="567.3,597 580.3,603.0 580.3,591.0" fill="#0a715c"></polygon>
-<rect x="646.0" y="560" width="178" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="735.0" y="584" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">回调并核对身份</text>
-<text x="65" y="590" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">05</text>
-<circle cx="563.3333333333333" cy="666" r="5" fill="#15627c"></circle>
-<line x1="568.3333333333333" y1="666" x2="1246.0" y2="666" stroke="#15627c" stroke-width="2.3"></line>
-<polygon points="1246.0,666 1233.0,660.0 1233.0,672.0" fill="#15627c"></polygon>
-<rect x="751.6666666666666" y="629" width="310" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="906.7" y="653" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">绑定签发方和主体，建立会话</text>
-<text x="65" y="659" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">06</text>
-<circle cx="220.0" cy="735" r="5" fill="#5142bd"></circle>
-<line x1="225.0" y1="735" x2="559.3333333333333" y2="735" stroke="#5142bd" stroke-width="2.3"></line>
-<polygon points="559.3,735 546.3,729.0 546.3,741.0" fill="#5142bd"></polygon>
-<rect x="313.66666666666663" y="698" width="156" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="722" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">选定目标团队</text>
-<text x="65" y="728" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">07</text>
-<circle cx="563.3333333333333" cy="804" r="5" fill="#15627c"></circle>
-<line x1="568.3333333333333" y1="804" x2="1246.0" y2="804" stroke="#15627c" stroke-width="2.3"></line>
-<polygon points="1246.0,804 1233.0,798.0 1233.0,810.0" fill="#15627c"></polygon>
-<rect x="773.6666666666666" y="767" width="266" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="906.7" y="791" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">读取当前成员及资源范围</text>
-<text x="65" y="797" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">08</text>
-<circle cx="1250.0" cy="873" r="5" fill="#94540d"></circle>
-<line x1="1245.0" y1="873" x2="567.3333333333333" y2="873" stroke="#94540d" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="567.3,873 580.3,879.0 580.3,867.0" fill="#94540d"></polygon>
-<rect x="806.6666666666666" y="836" width="200" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="906.7" y="860" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">返回团队业务对象</text>
-<text x="65" y="866" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">09</text>
-<circle cx="563.3333333333333" cy="942" r="5" fill="#15627c"></circle>
-<line x1="558.3333333333333" y1="942" x2="224.0" y2="942" stroke="#15627c" stroke-width="2.3" stroke-dasharray="9 7"></line>
-<polygon points="224.0,942 237.0,948.0 237.0,936.0" fill="#15627c"></polygon>
-<rect x="291.66666666666663" y="905" width="200" height="31" rx="3" fill="#f6f8fc"></rect>
-<text x="391.7" y="929" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">按角色裁剪工作区</text>
-<text x="65" y="935" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">10</text>
+<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">登录不预取业务令牌。签发来源不可用时不能退回本地账号。</text>
+<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">登录请求</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">校验来源</text>
+<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
+<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">OIDC 登录</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核签发者</text>
+<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
+<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">一次消费</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">回调与 PKCE</text>
+<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
+<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">申请准入</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核应用和人</text>
+<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
+<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择企业</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">只列获准项</text>
+<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
+<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">加载工作台</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">核动作和资源</text>
+<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">主体关联</text>
+<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">核验签发者和稳定主体标识，同名或同邮箱不能自动合并。</text>
 </svg>

@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ArrowRight } from '@lucide/vue'
-import { ui, api, gate, attempt, init, go, sso, current, localEntry } from '../../../app/studio'
+import {
+  ui,
+  api,
+  gate,
+  attempt,
+  init,
+  go,
+  sso,
+  current,
+  localEntry,
+  enterpriseOnly,
+} from '../../../app/studio'
 const register = ref(false),
   join = gate.value === 'join'
 const code = ref(''),
@@ -19,7 +30,16 @@ const why = computed(() => {
 })
 async function enterprise() {
   await attempt(async () => {
-    const result = await api('oidc', { code: code.value })
+    const result = await api(
+      'oidc',
+      enterpriseOnly.value
+        ? {
+            returnTo: ['home', 'business', 'chat', 'gateway', 'tasks', 'knowledge'].includes(current.value)
+              ? current.value
+              : 'home',
+          }
+        : { code: code.value },
+    )
     location.assign(result.url)
   })
 }
@@ -73,11 +93,21 @@ function createLocal() {
               ? '当前账号没有可访问的团队，请向管理员获取邀请码。'
               : register
                 ? '注册后会按邀请指定的角色加入团队。'
-                : '管理团队的 Agent、技能和服务。'
+                : enterpriseOnly
+                  ? '使用企业账号进入你的业务空间。'
+                  : '管理团队的 Agent、技能和服务。'
           }}
         </p>
       </header>
-      <form class="stack" @submit.prevent="submit">
+      <form v-if="enterpriseOnly" class="stack" @submit.prevent="enterprise">
+        <p v-if="current === 'login-failed'" class="info warn" role="alert">
+          企业登录未完成。请核对应用准入和空间权限后重新登录。
+        </p>
+        <Btn type="submit" class="primary" :why="ui.pending ? '正在前往企业登录，请等待完成' : ''"
+          >企业登录<ArrowRight
+        /></Btn>
+      </form>
+      <form v-else class="stack" @submit.prevent="submit">
         <p class="info warn" v-if="current === 'login-failed'">
           企业登录未完成。首次登录需先点击「凭邀请码注册」，填写邀请码后选择企业登录。
         </p>

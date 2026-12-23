@@ -1,7 +1,7 @@
-import { actions, publicProgress } from '../operations/public.ts'
+import { actions, operationResult, publicProgress } from '../operations/public.ts'
 import { jobSourcesVisible } from '../knowledge/public.ts'
 import { exportCheck } from '../governance/public.ts'
-import { mayProcess } from './approvals.ts'
+import { approvalRequestId, mayProcess } from './approvals.ts'
 import { canPublish, type Action } from '@mira/domain/types'
 import { itemRevision, type WorkList, type WorkItem, type WorkSummary } from '@mira/domain/web'
 import type { Conversation } from '@mira/contracts/jobs'
@@ -136,6 +136,7 @@ export function list(repo: JobRepository, user: string, x: Action): WorkList {
       const steps = actions(j.progress, true)
       approvals.push({
         ...meta(j, j.name + (steps?.length ? ' · 操作审批' : ' · 运行申请')),
+        approvalRequestId: approvalRequestId(j),
         ...(j.assignment?.lane === 'personal' ? { reason: '个人委托，请仅核对本次审批所需信息' } : {}),
         actions: steps,
       })
@@ -146,11 +147,19 @@ export function list(repo: JobRepository, user: string, x: Action): WorkList {
   const items =
     session && visible.has(session)
       ? repo.items(session).map((j) => {
-          const { progress, environments: _, submissionStamp: _submission, ...visible } = j
+          const {
+            progress,
+            environments: _,
+            submissionStamp: _submission,
+            legacyReview: _legacy,
+            approvalCommands: _commands,
+            ...visible
+          } = j
           if (jobSourcesVisible(team, j))
             return {
               ...visible,
               ...publicProgress(progress, j.status === 'done', true),
+              operationResult: operationResult(repo.store, team, user, j),
               answerDenied: denied(j, 'answer') || undefined,
               attachmentDenied: j.files.length ? denied(j, 'attachment') || undefined : undefined,
               artifactDenied: denied(j, 'artifact') || undefined,

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">一次模型调用</title><desc id="desc">从编辑器选择的模型 ID 到最终交付，容量、授权、用量和正文分别处理。连接测试 / 最小测试能证明这次连接可生成内容。真实业务的上下文、输出正确性和数据范围仍须单独核对。。选择可用模型 → 读取团队启用清单与默认项，保留已有 Agent 的选择。。估算容量 → 统计角色、技能与工具定义，预留问题和回复空间。。解析运行依赖 → 核对模型状态、环境与实际可用的材料范围。。检查出站内容 → 远程模型按接收方和字段授权。本地模型检查实际分词数。。进行生成 → 适配本地推理或两种远程接口，提取正文、停止原因和用量。。结算和交付 → 保存调用用量，根据核验和回复方式决定交付时机。。配置中的流式回复与模型供应方的传输格式相互独立。整段返回也可以在内部逐块读取。</desc>
+<title id="title">一次模型调用</title><desc id="desc">从编辑器选择的模型 ID 到最终交付，容量、授权、用量和正文分别处理。连接测试 / 最小测试能证明这次连接可生成内容。真实业务的上下文、输出正确性和数据范围仍须单独核对。。选择可用模型 → 读取空间启用清单与默认项，保留已有 Agent 的选择。。估算容量 → 统计角色、技能与工具定义，预留问题和回复空间。。解析运行依赖 → 核对模型状态、环境与实际可用的材料范围。。检查出站内容 → 远程模型按接收方和字段授权。本地模型检查实际分词数。。进行生成 → 适配本地推理或两种远程接口，提取正文、停止原因和用量。。结算和交付 → 保存调用用量，根据核验和回复方式决定交付时机。。配置中的流式回复与模型供应方的传输格式相互独立。整段返回也可以在内部逐块读取。</desc>
 <rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    模型与连接</text>
@@ -14,7 +14,7 @@
 <rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
 <text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
 <text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">选择可用模型</text>
-<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">读取团队启用清单与默认项，保留</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">读取空间启用清单与默认项，保留</text>
 <text x="75" y="358" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">已有 Agent 的选择。</text>
 <line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>

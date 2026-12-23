@@ -15,6 +15,14 @@ type Retry = Status &
   Partial<Pick<WorkItem, 'operation'>>
 export function retryReason(j: Retry) {
   if (j.withheld) return '资料访问权限已变化，请在获得授权后新建对话'
+  if (
+    (j.operationName || j.operation) &&
+    j.actions?.length === 1 &&
+    j.actions[0].kind === 'operation' &&
+    j.actions[0].status === 'done' &&
+    j.actions[0].outcome === 'done'
+  )
+    return '业务操作已完成，请打开原对话核对回执。若无法查看，请联系管理员核对权限。'
   return (
     retryBlock(j.actions) ||
     ((j.operationName || j.operation) && !canResumeOperation(j)

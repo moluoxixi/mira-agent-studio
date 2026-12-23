@@ -66,6 +66,11 @@ function targets(store: Store, team: Space): Destination[] {
     const kind = kindOf(c)
     return kind ? [{ id: c.id, kind, name: c.name, enabled: c.enabled }] : []
   })
+  if (store.enterprise)
+    for (const s of team.services) {
+      if (s.homeTeam === team.id && s.type === 'external')
+        result.push({ id: s.source, name: s.name, kind: 'search', enabled: s.enabled })
+    }
   const internal = team.agents.flatMap((a) =>
     a.live
       ? [
@@ -96,6 +101,10 @@ function targets(store: Store, team: Space): Destination[] {
 const stamp = (store: Store, t: Space, id: string) => {
   const c = recipients(store, t).find((c) => c.id === id)
   if (c) return fingerprint([c.kind, c.id, c.url, c.at, c.datasets, c.target, c.model])
+  if (store.enterprise) {
+    const s = t.services.find((s) => s.homeTeam === t.id && s.type === 'external' && s.source === id)
+    if (s) return fingerprint(['enterprise', s.id, s.source, s.at])
+  }
   const a = t.agents.find((a) => a.id === id)
   if (a) return fingerprint([id, a.live])
   return fingerprint([id, t.modelStamps?.[id]])
@@ -181,6 +190,13 @@ export function egressApi(store: Store, user: string, x: Action): EgressView {
         target: id,
         detail: '规则版本 ' + settings.revision,
       })
+    }
+    // A repaired connection retains its target id but voids the prior consent.
+    // Show this as a view property, never as a persisted authorization change.
+    const byId = new Map(list.map((d) => [d.id, d]))
+    for (const rule of settings.rules) {
+      const d = byId.get(rule.target)
+      if (rule.enabled && d && rule.stamp !== stamp(store, team, d.id)) d.needsReview = true
     }
     return { settings, targets: list }
   })

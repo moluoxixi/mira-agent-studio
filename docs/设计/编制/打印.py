@@ -420,9 +420,9 @@ class Book:
                 if source in ('服务版本怎样影响使用方','首页待办、交接表和通知') and self.y>TOP+255:
                     self.addpage()
                 if self.y>TOP:self.y+=(6 if TECHNICAL else 4)
+                if h2:self.focus=source
                 self.ensure(hh+reserve)
                 if h2:
-                    self.focus=source
                     seq+=1
                     self.mark(key+'s'+str(seq),source,1)
                     self.box(PAD,self.y+1,3.7,16,VIOLET,1)

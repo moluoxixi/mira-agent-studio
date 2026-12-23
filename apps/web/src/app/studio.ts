@@ -1,9 +1,11 @@
 import { ui, toast, show, close } from '../shared/ui/state'
-import { createClient } from '../shared/http/client'
-import { computed, ref, shallowRef } from 'vue'
+import { createClient, restoreWorkspace } from '../shared/http/client'
+import { enterpriseClient } from '../shared/http/enterprise'
+import { computed, ref, shallowRef, onScopeDispose } from 'vue'
 import { canPublish, isEditor, type State, type Agent, type Action } from '@mira/domain/types'
 export const data = shallowRef<State>()
 export const sso = ref(false)
+export const enterpriseOnly = ref(false)
 export const localEntry = ref(false)
 export const gate = ref<'' | 'login' | 'join'>('')
 export const state = computed(() => data.value!)
@@ -63,6 +65,11 @@ window.addEventListener('beforeunload', (e) => {
   }
 })
 export const api = createClient(() => data.value)
+export function useEnterprise() {
+  const client = enterpriseClient(() => data.value, api)
+  onScopeDispose(client.close)
+  return client.request
+}
 export async function attempt<T>(fn: () => Promise<T>, { background = false } = {}): Promise<T | undefined> {
   if (!background) ui.pending++
   try {
@@ -75,6 +82,13 @@ export async function attempt<T>(fn: () => Promise<T>, { background = false } = 
 }
 let seq = 0
 function acceptWorkspace(workspace: State) {
+  if (workspace.authorization) {
+    workspace.enterprise = {
+      enabled: true,
+      label: workspace.authorization.tenant,
+      scope: [workspace.authorization.tenant, workspace.me.id, workspace.stamp].join('/'),
+    }
+  }
   data.value = workspace
   if (workspace.me.login) localStorage.miraSignIn = '1'
 }
@@ -87,26 +101,31 @@ export async function init() {
   ui.fatal = ''
   const n = ++seq
   try {
-    const initial = await api<State | { gate: 'login' | 'join'; sso?: boolean; local?: boolean }>('start', {
+    const initial = await api<
+      State | { gate: 'login' | 'join'; sso?: boolean; local?: boolean; enterpriseOnly?: boolean }
+    >('start', {
       signIn: localStorage.miraSignIn === '1',
     })
     if (n !== seq) return
     if ('gate' in initial) {
       data.value = undefined
+      enterpriseOnly.value = !!initial.enterpriseOnly
       sso.value = !!initial.sso
       localEntry.value = !!initial.local
       gate.value = initial.gate
       return
     }
     const last = localStorage.miraTeam
-    const id = routeTeam.value || initial.me.teams.find((t) => t.id === last)?.id || initial.team.id
-    const selected = id === initial.team.id ? initial : await api<State>('state', { team: id }, initial.me.id)
+    const id = initial.authorization
+      ? initial.team.id
+      : routeTeam.value || initial.me.teams.find((t) => t.id === last)?.id || initial.team.id
+    const selected = await restoreWorkspace(initial, id)
     if (n !== seq) return
     acceptWorkspace(selected)
     gate.value = ''
     localStorage.miraTeam = id
   } catch (e) {
-    ui.fatal = e instanceof Error ? e.message : '加载失败'
+    if (n === seq) ui.fatal = e instanceof Error ? e.message : '加载失败'
   }
 }
 export async function act(input: Action, success?: string, onConflict?: () => Promise<void>) {
@@ -173,7 +192,15 @@ async function syncWorkspace() {
     if (changed && idle()) await refresh(snapshot.team.id)
   } catch (error) {
     const err = error as Error & { status?: number }
-    if (idle() && [401, 403, 409].includes(err.status || 0)) ui.fatal = err.message
+    if (idle() && [401, 403, 409].includes(err.status || 0)) {
+      if (snapshot.authorization) {
+        data.value = undefined
+        enterpriseOnly.value = true
+        sso.value = true
+        gate.value = 'login'
+        go('home', true)
+      } else ui.fatal = err.message
+    }
   } finally {
     syncing = false
   }

@@ -1,49 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">成员变化与资源归属</title><desc id="desc">角色、成员和岗位分别处理，避免把旧访问范围直接授予接替人。团队操作 / 即时变更 / 后续动作。加入 → 按单次邀请添加成员并消耗邀请码 → 重新取团队数据，按实际角色展示。变更角色 → 更新角色和访问标识 → 降级时收回相关 Skill 授权。管理员移交 → 现有发布人接任，原管理员转为发布人 → 重新判定管理权限，部署名单不随之转移。移除成员 → 退出名单、授权和个人限额，接管团队资源 → 先处理主管关系，后续访问重新核权。岗位离任 → 从数字员工入口暂停或办理交接 → 在任工作、派工权限和结果访问分别处理。旧任务的创建者记录仍用于追溯。身份变化后读取内容时，必须再次核对当前权限。</desc>
-<rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">撤权与交接</title><desc id="desc">账号停用与空间成员变更分别处理。撤权优先，补任负责人不恢复旧权限。阻断范围 / 同时核查其他设备、运行中任务、排队、文件下载和知识引用。。核实事件 → 检查修订。阻断 → 停止旧授权。传播 → 终止旧订阅。查在途 → 按原号核对。核移交 → 只交公共责任。重验 → 复职另核权。失权不丢原单，个人委托、私人记忆和访问凭据不可交接。</desc>
+<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    身份与团队</text>
-<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    02.03</text>
-<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">成员变化与资源归属</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">角色、成员和岗位分别处理，避免把旧访问范围直接授予接替人。</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">流程    /    02.03</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">撤权与交接</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">账号停用与空间成员变更分别处理。撤权优先，补任负责人不恢复旧权限。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
-<line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
-<rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="792" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">旧任务的创建者记录仍用于追溯。身份变化后读取内容时，必须再次核对当前权限。</text>
-<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
-<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">团队操作</text>
-<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
-<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">即时变更</text>
-<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
-<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">后续动作</text>
-<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
-<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">加入</text>
-<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">按单次邀请添加成员并消耗邀请码</text>
-<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">重新取团队数据，按实际角色展示</text>
-<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
-<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">变更角色</text>
-<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">更新角色和访问标识</text>
-<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">降级时收回相关 Skill 授权</text>
-<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
-<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">管理员移交</text>
-<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">现有发布人接任，原管理员转为发布人</text>
-<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">重新判定管理权限，部署名单不随之转移</text>
-<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
-<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">移除成员</text>
-<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">退出名单、授权和个人限额，接管团队资源</text>
-<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">先处理主管关系，后续访问重新核权</text>
-<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
-<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">岗位离任</text>
-<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="365" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">从数字员工入口暂停或办理交接</text>
-<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="698" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">在任工作、派工权限和结果访问分别处理</text>
+<line x1="50" y1="817" x2="1390" y2="817" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="845" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="864" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">失权不丢原单，个人委托、私人记忆和访问凭据不可交接。</text>
+<rect x="50" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="244" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="270" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">01</text>
+<text x="131" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核实事件</text>
+<text x="75" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">检查修订</text>
+<line x1="450" y1="313" x2="516" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="516,313 503.0,307.0 503.0,319.0" fill="#4f6581"></polygon>
+<rect x="524" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="568" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">02</text>
+<text x="605" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">阻断</text>
+<text x="549" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">停止旧授权</text>
+<line x1="924" y1="313" x2="990" y2="313" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="990,313 977.0,307.0 977.0,319.0" fill="#4f6581"></polygon>
+<rect x="998" y="219" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="244" width="45" height="37" rx="10" fill="#e7f3fa"></rect>
+<text x="1042" y="270" fill="#15627c" font-size="19" font-weight="bold" text-anchor="middle">03</text>
+<text x="1079" y="272" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">传播</text>
+<text x="1023" y="325" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">终止旧订阅</text>
+<line x1="1194" y1="420" x2="1194" y2="465" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="1194,465 1200.0,452.0 1188.0,452.0" fill="#4f6581"></polygon>
+<rect x="998" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="1020" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="1042" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">04</text>
+<text x="1079" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">查在途</text>
+<text x="1023" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">按原号核对</text>
+<line x1="989" y1="566" x2="924" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="924,566 937.0,572.0 937.0,560.0" fill="#4f6581"></polygon>
+<rect x="524" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="546" y="497" width="45" height="37" rx="10" fill="#e0f5ee"></rect>
+<text x="568" y="523" fill="#0a715c" font-size="19" font-weight="bold" text-anchor="middle">05</text>
+<text x="605" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">核移交</text>
+<text x="549" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">只交公共责任</text>
+<line x1="515" y1="566" x2="450" y2="566" stroke="#4f6581" stroke-width="2.3"></line>
+<polygon points="450,566 463.0,572.0 463.0,560.0" fill="#4f6581"></polygon>
+<rect x="50" y="472" width="392" height="194" rx="15" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="72" y="497" width="45" height="37" rx="10" fill="#eeedff"></rect>
+<text x="94" y="523" fill="#5142bd" font-size="19" font-weight="bold" text-anchor="middle">06</text>
+<text x="131" y="525" fill="#192f50" font-size="24" font-weight="bold" text-anchor="start">重验</text>
+<text x="75" y="578" fill="#253d5c" font-size="21" font-weight="normal" text-anchor="start">复职另核权</text>
+<rect x="50" y="707" width="1340" height="76" rx="12" fill="#e8eef9"></rect>
+<text x="73" y="753" fill="#192f50" font-size="20" font-weight="bold" text-anchor="start">阻断范围</text>
+<line x1="271" y1="726" x2="271" y2="766" stroke="#b8c9de" stroke-width="2"></line>
+<text x="298" y="753" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">同时核查其他设备、运行中任务、排队、文件下载和知识引用。</text>
 </svg>

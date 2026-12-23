@@ -1,0 +1,383 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { z } from 'zod'
+import {
+  basic,
+  body,
+  ensure,
+  equal,
+  id,
+  key,
+  reply,
+  secret,
+  seconds,
+  sha,
+} from '../../shared/src/authority.ts'
+import {
+  businessHash,
+  actions,
+  owner,
+  packages,
+  packageHash,
+  tools,
+  validate,
+  writes,
+  type Principal,
+  type Config,
+} from './config.ts'
+import { closeWaiting } from './first-use.ts'
+import { reference, type Journal } from './journal.ts'
+import { probe, checkTarget } from './capabilities.ts'
+import { request } from './provider.ts'
+import type { Dispatch, Invocation } from './dispatch.ts'
+import type { RemoteStock } from './remote.ts'
+
+const context = z.strictObject({ actor: id, tenant: id, session: key, team: id })
+const invocation = context.extend({
+  callId: id,
+  execution: id,
+  step: id,
+  attempt: z.int().positive(),
+  occurrence: z.int().positive(),
+  chain: id,
+  mode: z.enum(['user', 'position', 'delegated']),
+  action: z.enum(actions),
+  args: z.record(z.string(), z.unknown()),
+  intentRef: id,
+  intentRevision: z.int().nonnegative(),
+  intentExpires: z.int(),
+  permitId: id,
+  expiresAt: z.int(),
+  ref: reference.optional(),
+  renew: z.literal(true).optional(),
+})
+const decision = z.object({
+  permitId: id,
+  callId: id,
+  requestHash: key,
+  dispatchEpoch: id,
+  expiresAt: z.int(),
+})
+const management = context.extend({
+  op: z.enum(['status', 'probe', 'propose', 'approve', 'withdraw', 'reject']),
+  rules: z.unknown().optional(),
+  version: z.int().optional(),
+  digest: key.optional(),
+})
+type Installation = Config['installations'][number]
+
+async function administer(j: Journal, installation: Installation, input: unknown) {
+  const p = management.parse(input)
+  ensure(installation.admins.includes(p.actor), 403, 'administrator_required')
+  const checks = p.op === 'probe' ? await probe(j.cfg) : undefined
+  const needsEvidence = p.op === 'approve' || p.op === 'propose'
+  const target = needsEvidence ? await checkTarget(j.cfg).catch(() => undefined) : undefined
+  const verify = (raw: unknown) => {
+    const parsed = validate(j.cfg, raw)
+    if (parsed.some((r) => r.enabled)) ensure(target?.warehouse, 409, 'target_unverified')
+    if (parsed.some((r) => r.enabled && r.writeReuse))
+      ensure(target?.writeReuse, 409, 'transaction_unverified')
+    return parsed
+  }
+  if (p.op !== 'status' && p.op !== 'probe')
+    j.write(() => {
+      const current = j.published()
+      const next = current.version + 1
+      if (p.op === 'propose') {
+        const rules = JSON.stringify(verify(p.rules))
+        ensure(p.version === current.version, 409, 'revision_conflict')
+        ensure(
+          j.db
+            .prepare('INSERT OR IGNORE INTO policies VALUES(?,?,?,?,NULL,?)')
+            .run(next, rules, sha(rules), p.actor, seconds()).changes,
+          409,
+          'pending_review',
+        )
+      } else {
+        ensure(p.version === next, 409, 'revision_conflict')
+        const row = j.db.prepare('SELECT * FROM policies WHERE version=? AND approver IS NULL').get(next)
+        ensure(row && p.digest === row.digest && sha(String(row.rules)) === row.digest, 409, 'stale_review')
+        ensure(
+          p.op === 'withdraw' ? row.author === p.actor : row.author !== p.actor,
+          403,
+          'independent_reviewer_required',
+        )
+        if (p.op === 'approve') {
+          verify(JSON.parse(String(row.rules)))
+          j.db.prepare('UPDATE policies SET approver=? WHERE version=?').run(p.actor, next)
+        } else j.db.prepare('DELETE FROM policies WHERE version=? AND approver IS NULL').run(next)
+      }
+      j.audit(p.op, p.actor, String(next))
+    })
+  const pending = j.db.prepare('SELECT * FROM policies WHERE approver IS NULL').get()
+  ensure(!pending || pending.digest === sha(String(pending.rules)), 503, 'policy_unavailable')
+  return {
+    ...j.published(),
+    checks,
+    allowWriteReuse: j.cfg.allowWriteReuse,
+    remoteStock: j.cfg.remoteStock?.origin,
+    holderBound: !!j.cfg.dpop,
+    rotateReads: !!j.cfg.sharedVault?.rotateReads,
+    pending: pending
+      ? {
+          digest: pending.digest,
+          version: pending.version,
+          author: pending.author,
+          rules: JSON.parse(String(pending.rules)),
+        }
+      : null,
+    packages: packages.map((name) => ({
+      name,
+      digest: packageHash(name),
+      installed: name === 'oauth' || name === 'machine' || !!j.cfg[name],
+    })),
+    resource: j.cfg.resource,
+    issuer: j.cfg.issuer,
+    client: j.cfg.downstream.id,
+    // A committed send intent is not proof that the receiver executed a business action.
+    usage: j.db
+      .prepare(
+        `SELECT c.origin AS channel,count(*) AS sent,
+    sum(d.outcome='received') AS received,sum(d.outcome='unknown') AS unconfirmed,
+    sum(c.source='hit') AS cacheHits,sum(c.source='merged') AS merged,sum(c.source='refresh') AS rotations
+    FROM dispatches d JOIN calls c ON c.id=d.call WHERE d.at>=?
+    GROUP BY c.origin ORDER BY c.origin`,
+      )
+      .all(Date.now() - 86400000),
+    counts: j.db.prepare('SELECT state,count(*) AS count FROM calls GROUP BY state').all(),
+  }
+}
+
+export async function installationRoute(
+  req: IncomingMessage,
+  res: ServerResponse,
+  u: URL,
+  dispatcher: Dispatch,
+  remote: RemoteStock,
+) {
+  const { journal: j } = dispatcher.credentials
+  const { cfg } = j
+  ensure(
+    req.method === 'POST' &&
+      !req.headers.origin &&
+      !u.search &&
+      req.headersDistinct.authorization?.length === 1,
+    403,
+  )
+  const install = cfg.installations.find((x) => equal(basic(x.id, x.secret), req.headers.authorization ?? ''))
+  ensure(install, 401, 'unknown_installation')
+  ensure(req.headers['content-type']?.split(';')[0] === 'application/json', 415)
+  const raw = await body(req)
+  const data = JSON.parse(raw)
+  const base = context.parse({
+    tenant: data.tenant,
+    team: data.team,
+    actor: data.actor,
+    session: data.session,
+  })
+  ensure(
+    base.tenant === cfg.tenant && cfg.subjects.some((a) => a.actor === base.actor),
+    403,
+    'unmapped_subject',
+  )
+  if (u.pathname === '/gateway/v1/admin/policies') return reply(res, 200, await administer(j, install, data))
+  const p: Principal = {
+    channel: 'internal',
+    mode: 'user',
+    actor: base.actor,
+    application: install.id,
+    client: install.id,
+    authority: sha(JSON.stringify([cfg.tenant, install.id, base.actor, base.session])),
+    chain: base.team,
+    actions: install.actions,
+    display: 'Mira 工作台',
+    redirect: install.origin,
+    interactive: true,
+    check: async () => j.valid(p, j.active().version),
+  }
+  if (u.pathname === '/gateway/v1/sessions/revoke') {
+    context.parse(data)
+    j.write(() => {
+      const row = j.db
+        .prepare("INSERT OR IGNORE INTO blocked VALUES(?,'session',?)")
+        .run(p.authority, seconds())
+      if (row.changes) j.audit('session_revoked', p.authority, install.id)
+      closeWaiting(j.db, 'session_revoked', owner(cfg, p), p.authority)
+    })
+    dispatcher.credentials.invalidate(p.actor, p.client, p.authority)
+    return reply(res, 200, { ended: true })
+  }
+  if (u.pathname === '/gateway/v1/availability') {
+    context.parse(data)
+    const current = j.published()
+    if (current.upgradeRequired) return reply(res, 200, { state: 'package_review_required', actions: [] })
+    j.valid(p, current.version)
+    const target = await checkTarget(cfg, p).catch(() => undefined)
+    j.valid(p, current.version)
+    if (!target?.warehouse) return reply(res, 200, { state: 'target_unverified', actions: [] })
+    const allowed = current.rules.filter(
+      (row) =>
+        install.modes.includes('user') &&
+        row.mode === 'user' &&
+        install.actions.includes(row.action) &&
+        row.enabled &&
+        (!row.writeReuse || target.writeReuse),
+    )
+    return reply(res, 200, { state: 'ready', actions: allowed.map((row) => row.action) })
+  }
+  j.valid(p, j.active().version)
+  if (u.pathname === '/gateway/v1/interactions/resolve' || u.pathname === '/gateway/v1/interactions/cancel') {
+    const info = context
+      .extend({
+        callId: id,
+        interactionId: id.optional(),
+        stateRevision: z.int().optional(),
+        command: id.optional(),
+      })
+      .parse(data)
+    const row = j.db
+      .prepare(
+        'SELECT i.id FROM interactions i JOIN calls c ON c.id=i.call WHERE i.call=? AND i.owner=? AND i.authorization=? ORDER BY i.rowid DESC LIMIT 1',
+      )
+      .get(info.callId, owner(cfg, p), p.authority)
+    ensure(row && (!info.interactionId || info.interactionId === row.id), 404, 'not_found')
+    let i = j.interaction(String(row.id))
+    if (u.pathname.endsWith('/cancel')) {
+      ensure(info.command && info.interactionId === i.id)
+      const cmd = info.command
+      if (i.state === 'cancelled')
+        ensure(j.db.prepare('SELECT 1 FROM interactions WHERE id=? AND command=?').get(i.id, sha(cmd)), 409)
+      else {
+        ensure(
+          info.stateRevision === i.revision && ['waiting', 'ready'].includes(i.state),
+          409,
+          'stale_interaction',
+        )
+        j.write(() => j.transition(i, 'cancelled', cmd))
+      }
+      i = j.interaction(i.id)
+    }
+    return reply(res, 200, {
+      status: i.expires <= seconds() ? 'expired' : i.state,
+      interactionId: i.id,
+      interactionRevision: i.round,
+      stateRevision: i.revision,
+      expiresAt: i.expires,
+      url: cfg.origin + '/gateway/v1/interactions/' + i.id + '/start',
+      operationId: i.operation,
+    })
+  }
+  const input = invocation.parse(data)
+  ensure(
+    input.expiresAt * 1000 > Date.now() &&
+      input.expiresAt <= seconds() + 60 &&
+      install.modes.includes(input.mode),
+    403,
+    'expired_or_disallowed',
+  )
+  const tool = tools.find((t) => t.action === input.action)!
+  const args = tool.schema.parse(input.args)
+  const business = sha(JSON.stringify([install.id, input.execution, input.step, input.occurrence]))
+  const hash = sha(raw)
+  p.mode = input.mode
+  p.chain = sha(JSON.stringify([base.team, input.chain]))
+  p.interactive = input.mode === 'user'
+  if (input.mode !== 'user') {
+    ensure(
+      input.action === 'stock.read' &&
+        !input.ref &&
+        !input.renew &&
+        input.chain === input.execution &&
+        input.attempt === 1 &&
+        (input.mode === 'position') === (input.actor === input.step),
+      403,
+      'invalid_assignment',
+    )
+    p.duty = {
+      assignment: input.chain,
+      position: input.step,
+      team: base.team,
+      mode: input.mode,
+      sku: tools[0].schema.parse(args).sku,
+    }
+  }
+  const recheck = async (op: string, operationId?: string, dispatchEpoch = secret(), intentRevision = 0) => {
+    const check = {
+      tenant: cfg.tenant,
+      client: install.id,
+      actor: p.actor,
+      callId: input.callId,
+      permitId: input.permitId,
+      action: input.action,
+      requestHash: hash,
+      dispatchEpoch,
+      operationId: operationId ?? '',
+      intentRevision,
+      interactionId: input.ref?.interactionId ?? '',
+    }
+    const result = decision.parse(
+      await request(
+        install.origin +
+          (p.duty ? '/api/gateway/assignments/' : '/api/gateway/dispatch-authorizations/') +
+          op,
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: basic(install.id, install.callbackSecret),
+          },
+          body: JSON.stringify(check),
+        },
+      ),
+    )
+    ensure(
+      result.requestHash === hash &&
+        result.callId === input.callId &&
+        result.permitId === input.permitId &&
+        result.dispatchEpoch === dispatchEpoch &&
+        result.expiresAt > Date.now() &&
+        result.expiresAt <= Date.now() + cfg.maxPropagationSeconds * 1000,
+      403,
+      'invalid_permit',
+    )
+    return result.expiresAt
+  }
+  p.check = async () => {
+    await recheck('check')
+  }
+  p.dispatch = (op, epoch, rev) => recheck('consume', op, epoch, rev)
+  await p.check()
+  if (u.pathname === '/gateway/v1/operations/resolve') {
+    ensure(writes(input.action), 403)
+    const order = j.find(p, business, businessHash(input.action, args))
+    if (!order) return reply(res, 200, { status: 'unsent', intentRevision: 0 })
+    ensure(order.action === input.action, 403)
+    return reply(res, 200, {
+      operationId: order.operation,
+      status: order.status,
+      revision: order.revision,
+      intentRevision: order.intent,
+    })
+  }
+  ensure(u.pathname === '/gateway/v1/invocations', 404)
+  const operation: Invocation = {
+    action: input.action,
+    args,
+    principal: p,
+    ref: input.ref,
+    requestId: input.callId,
+    renew: input.renew,
+    ...(writes(input.action)
+      ? {
+          business,
+          intent: input.intentRef,
+          approved: { expires: input.intentExpires, revision: input.intentRevision },
+        }
+      : {}),
+    aborted: () => res.destroyed,
+  }
+  const result =
+    cfg.remoteStock && !p.duty && input.action === 'stock.read'
+      ? await remote.run(operation)
+      : await dispatcher.invoke(operation)
+  return reply(res, 200, result)
+}

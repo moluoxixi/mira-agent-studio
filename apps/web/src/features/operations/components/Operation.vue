@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { operationChoices, operationLabel } from '../operation-choices'
+import { inputLabel } from '../receipt-fields'
 import { computed, ref, watch } from 'vue'
 import { Cable } from '@lucide/vue'
 import type { AgentConfig } from '@mira/contracts/agents'
@@ -107,7 +108,7 @@ function choose() {
         <p class="hint" v-if="tool.limit">岗位授权范围 · {{ tool.limit }}</p>
         <template v-if="simple"
           ><label class="field" v-for="[k, f] of fields" :key="k"
-            ><span>{{ k }}<i v-if="mandatory(k)" class="req">*</i></span>
+            ><span>{{ inputLabel(k) }}<i v-if="mandatory(k)" class="req">*</i></span>
             <select v-if="Array.isArray(f.enum)" v-model="values[k]">
               <option :value="undefined">{{ mandatory(k) ? '请选择' : '不填写' }}</option>
               <option v-for="v in f.enum" :key="String(v)" :value="v">{{ v }}</option>

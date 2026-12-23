@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">前端状态与依赖</title><desc id="desc">模块之间通过投影、类型和公开入口传递信息。Vue 应用壳 / App.vue · studio.ts · Overlays.vue。工作区 → 账号与团队投影 → 路由和权限计算 → 刷新序号与同步。业务功能 → 页面草稿与表单 → 提交命令与修订 → 任务消费和取消。通用组件与协议 → 界面、文件、请求 → 共享领域规则 → 类型与消息解码。发布版本、企业授权和任务执行权均由服务端维护。</desc>
+<title id="title">前端状态与依赖</title><desc id="desc">模块之间通过投影、类型和公开入口传递信息。Vue 应用壳 / App.vue · studio.ts · Overlays.vue。工作区 → 账号与空间投影 → 路由和权限计算 → 刷新序号与同步。业务功能 → 页面草稿与表单 → 提交命令与修订 → 任务消费和取消。通用组件与协议 → 界面、文件、请求 → 共享领域规则 → 类型与消息解码。发布版本、企业授权和任务执行权均由服务端维护。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    前端架构</text>
@@ -21,7 +21,7 @@
 <rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
 <text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">工作区</text>
 <circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">账号与团队投影</text>
+<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">账号与空间投影</text>
 <line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
 <text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">路由和权限计算</text>

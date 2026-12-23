@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">工作台的一轮对话</title><desc id="desc">先组织本轮内容，再看阶段、依据和交付。会话历史和单轮任务可以分别追踪。对话工作台 / 发送 / 当前 Agent · 已发布版本 · 本次选择的文件和操作 / 需要稍后执行时设置时间，涉及审批时核对说明，再确认本轮。。发起区域 → 问题与历史会话 → 附件与文字预览 · 分批上传参考文件（设计） → 选择操作并核对参数 → 定时、审批和发送。办理区域 → 排队、准备、查询、协作、生成等进度 → 等待用户补充材料或他人复核的原因 → 获准的正文、引用和核验结论，读制度时附来源与版本 → 反馈、继续追问和进入原任务的入口。切换会话不取消任务。停止后续步骤时，远端子任务未确认停止仍待核对，已发业务按原号查回执。</desc>
+<title id="title">工作台的一轮对话</title><desc id="desc">先组织本轮内容，再看阶段、依据和交付。会话历史和单轮任务可以分别追踪。对话工作台 / 发送 / 当前 Agent · 已发布版本 · 本次选择的文件和操作 / 需要稍后执行时设置时间，操作前核对接收方，再确认本轮。。发起区域 → 问题与历史会话 → 附件与文字预览 · 分批上传参考文件（设计） → 选择操作并核对参数 → 定时、确认和发送。办理区域 → 排队、准备、查询、协作、生成等进度 → 等待用户补充材料或他人复核的原因 → 获准的正文、引用和核验结论，读制度时附来源与版本 → 反馈、继续追问和进入原任务的入口。切换会话不取消任务。停止后续步骤时，远端子任务未确认停止仍待核对，已发业务按原号查回执。</desc>
 <rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    对话与任务</text>
@@ -25,7 +25,7 @@
 <rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
 <text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">选择操作并核对参数</text>
 <rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
-<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">定时、审批和发送</text>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">定时、确认和发送</text>
 <text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">办理区域</text>
 <rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
 <text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">排队、准备、查询、协作、生成等进度</text>
@@ -36,5 +36,5 @@
 <rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
 <text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">反馈、继续追问和进入原任务的入口</text>
 <rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
-<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">需要稍后执行时设置时间，涉及审批时核对说明，再确认本轮。</text>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">需要稍后执行时设置时间，操作前核对接收方，再确认本轮。</text>
 </svg>

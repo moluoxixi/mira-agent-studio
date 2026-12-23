@@ -444,7 +444,8 @@ export function verifyAnswer(
     details: details.length ? details : ['本次关键结论与原始记录一致'],
   }
   if (status !== 'verified') {
-    const warning = status === 'wrong' ? '发现错误，以下为原始数据核对结果。' : '无法核验全部结论。'
+    const warning =
+      status === 'wrong' ? '生成的回答与原始记录不一致，以下为核对结果。' : '生成的回答有部分结论无法核实。'
     if (plan.receipts.some((r) => r.state !== 'done')) {
       const accepted = plan.receipts.some((r) => r.state === 'accepted')
       const rejected = plan.receipts.every((r) => r.state === 'denied' || r.state === 'invalid')

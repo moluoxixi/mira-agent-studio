@@ -30,7 +30,14 @@ for (const reopen of [false, true])
   )
 
 test('重新核对同一项申请时忽略上次弹窗的迟到参数，只能按当前回执审批', async (t) => {
-  const item = { id: 'op', status: 'approval', due: 100, operationName: '核对交接', updated: 3 }
+  const item = {
+    id: 'op',
+    status: 'approval',
+    due: 100,
+    operationName: '核对交接',
+    updated: 3,
+    approvalRequestId: 'request-3',
+  }
   const list = { jobs: [], approvals: [item], items: [] }
   const { studio, mount } = visit(t, 'tasks/review', list)
   const page = await mount('features/tasks/pages/Tasks')
@@ -40,7 +47,10 @@ test('重新核对同一项申请时忽略上次弹窗的迟到参数，只能�
   let count = 0
   Object.assign(studio, {
     api: async (_: string, x: Row) => {
-      if (x.op === 'inspect') return ++count === 1 ? first.promise : next.promise
+      if (x.op === 'inspect') {
+        assert.equal(x.approvalRequestId, item.approvalRequestId)
+        return ++count === 1 ? first.promise : next.promise
+      }
       if (x.op === 'approve') {
         calls.push(x)
         return true
@@ -61,6 +71,39 @@ test('重新核对同一项申请时忽略上次弹窗的迟到参数，只能�
     calls.map((c) => c.proof),
     ['current'],
   )
+  assert.equal(calls[0].approvalRequestId, item.approvalRequestId)
+  assert.equal(calls[0].expectedRevision, item.updated)
+  assert.ok(calls[0].commandId)
+  assert.equal('due' in calls[0], false)
+})
+
+test('W26 · 同任务的下一轮申请不能继承旧弹窗的审批或理由，重新打开后才可决定', async (t) => {
+  const first = { id: 'one', due: 100, status: 'approval', approvalRequestId: 'old', updated: 3 }
+  const current = { ...first, approvalRequestId: 'current', updated: 4 }
+  const list = { jobs: [], approvals: [first], items: [] }
+  const { calls, mount } = visit(t, 'tasks/review/one', list)
+  const page = await mount('features/tasks/pages/Tasks')
+  assert.equal(page.picked.value.approvalRequestId, 'old')
+  page.detail.reason.value = '旧意见'
+  list.approvals = [current]
+  await page.load()
+  await vue.nextTick()
+  await page.detail.update('approve')
+  await page.detail.update('reject')
+  assert.equal(page.picked.value, undefined)
+  assert.equal(
+    calls.some((c) => c.op === 'approve' || c.op === 'reject'),
+    false,
+  )
+  page.open(current)
+  assert.equal(page.detail.reason.value, '')
+  page.detail.reason.value = '补充确认'
+  await page.detail.update('reject')
+  const [sent] = calls.filter((c) => c.op === 'reject')
+  assert.equal(sent.approvalRequestId, current.approvalRequestId)
+  assert.equal(sent.expectedRevision, current.updated)
+  assert.equal(sent.reason, '补充确认')
+  assert.ok(sent.commandId)
 })
 
 test('编辑时间时任务在另一端开始，收起改期输入，保留进度，不能继续提交旧时间', async (t) => {

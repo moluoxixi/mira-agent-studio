@@ -371,7 +371,13 @@ export async function searchLibrary(
   question: string,
   signal: AbortSignal,
   direct = false,
-  request?: { run?: Run; check: () => void; original?: string; step?: string },
+  request?: {
+    run?: Run
+    check: () => void
+    original?: string
+    step?: string
+    references?: (items: unknown[]) => void
+  },
 ) {
   allow(principals.includes(actor.user) && actor.team === team.id)
   signal.throwIfAborted()
@@ -389,10 +395,23 @@ export async function searchLibrary(
   const index = service.index
   if (index ? !index.active : service.type === 'knowledge')
     return store.knowledge.search(team, service.id, question, principals)
-  const ep = required(
-    store.registry.get(service.homeTeam || team.id, index?.source || service.source),
-    '知识库连接已失效',
-  )
+  const platform = store.enterprise
+  const projectedService = platform?.service(team.id, actor.user)
+  if (platform)
+    allow(
+      projectedService &&
+        projectedService.id === service.id &&
+        projectedService.at === service.at &&
+        projectedService.source === service.source &&
+        !index,
+      '企业知识库授权已变化，请重新查询。',
+    )
+  const ep = platform
+    ? undefined
+    : required(
+        store.registry.get(service.homeTeam || team.id, index?.source || service.source),
+        '知识库连接已失效',
+      )
   const filter = index?.documents
     .filter(
       (d) =>
@@ -401,10 +420,10 @@ export async function searchLibrary(
     )
     .map((d) => d.remote)
   if (index && !filter?.length) return []
-  if (index) allow(ep.at === index.at && filter?.length, '索引连接已变化，请重新核对')
+  if (index) allow(ep?.at === index.at && filter?.length, '索引连接已变化，请重新核对')
   else allow(!docs, '当前连接不能限定文档，请先同步索引')
   const outbound = beginEgress(store, team, {
-    target: ep.id,
+    target: ep?.id ?? service.source,
     owner: principals[0],
     actor,
     agent: actor.invocation?.agent,
@@ -453,7 +472,9 @@ export async function searchLibrary(
       current.at === service.at &&
         current.policy?.revision === service.policy?.revision &&
         JSON.stringify(current.index) === JSON.stringify(index) &&
-        store.registry.get(service.homeTeam || team.id, ep.id)?.at === ep.at,
+        (ep
+          ? store.registry.get(service.homeTeam || team.id, ep.id)?.at === ep.at
+          : current.source === service.source),
       '检索期间授权或索引已变化，请重新查询',
     )
   }
@@ -465,27 +486,56 @@ export async function searchLibrary(
         rule,
       )
     })
-    const hits = await retrieve(
-      ep,
-      actor,
-      projected,
-      signal,
-      service,
-      filter,
-      async () => {
+    const beforeSend = async () => {
+      guard()
+      call = beginExternal(store, team, meter, { kind: 'knowledge', service: service.id })
+      if (store.control) await store.control.flush()
+    }
+    const delivery = {
+      dispatch() {
         guard()
-        call = beginExternal(store, team, meter, { kind: 'knowledge', service: service.id })
-        if (store.control) await store.control.flush()
+        outbound.delivery.dispatch()
+        sent = true
       },
-      {
-        dispatch() {
+      confirmed: outbound.delivery.confirmed,
+    }
+    let hits: Excerpt[]
+    if (platform) {
+      const scope = platform.view(team.id, actor.user)
+      allow(scope.enabled, '该账号没有企业知识库权限。')
+      await beforeSend()
+      const result = await platform.call(
+        team.id,
+        actor.user,
+        scope.scope,
+        'knowledge/search',
+        { query: projected, expectedRevision: service.at },
+        signal,
+        () => {
           guard()
-          outbound.delivery.dispatch()
-          sent = true
+          return false
         },
-        confirmed: outbound.delivery.confirmed,
-      },
-    )
+        delivery.dispatch,
+      )
+      delivery.confirmed()
+      check('items' in result && Array.isArray(result.items), '知识库返回格式有误。', 502)
+      await platform.prepare(team.id, actor.user, signal)
+      guard()
+      request?.references?.(result.items)
+      hits = result.items.map((row) => ({
+        origin: {
+          library: service.id,
+          doc: row.documentId,
+          part: row.chunkId,
+          external: service.source + '@' + service.at,
+        },
+        name: text(String(row.title || '知识文档').slice(0, 120), 120),
+        text: text(String(row.text).slice(0, 800), 800),
+        score: row.score,
+      }))
+    } else {
+      hits = await retrieve(required(ep), actor, projected, signal, service, filter, beforeSend, delivery)
+    }
     guard()
     if (index) {
       // The remote index ranks passages only. Never release text absent from the authorised local document.

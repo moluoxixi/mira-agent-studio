@@ -75,6 +75,25 @@ const policy = /制度|政策|标准|上限|限额|条例|规定|条款|合规/
 const askOperation =
   /(?:提交|申请|办理|发起|执行|操作)(?:了|的)?(?:结果|状态|成功|完成|退款|付款|采购|支付)|(?:帮我|请|代为|给我)(?:提交|办理|执行|付款|退款|支付)/
 
+// Asking which supporting documents are required is a policy lookup. A
+// knowledge excerpt never proves a claim about a particular transaction.
+function requiredDocuments(question: string, steps: TaskStep[]) {
+  if (
+    !/需(?:要)?(?:准备|提供|提交|附上|附)?(?:哪些|什么|哪几种)(?:材料|资料|凭证)/.test(question) ||
+    !question.includes('凭证') ||
+    /凭证号|编号|核对|核实|验证|状态|结果|是否|已提交|这[笔张份]|本人|我的/.test(question) ||
+    business.test(question.replaceAll('凭证', ''))
+  )
+    return false
+  return steps.some(
+    (s) =>
+      !s.parent &&
+      s.kind === 'library' &&
+      s.status === 'done' &&
+      s.result?.some((r) => r.origin?.library && r.text.trim()),
+  )
+}
+
 // A replenishment threshold is a condition in the source, not an observation
 // of stock on hand. Keep the quotation separate from any current stock lookup.
 function restock(question: string, steps: TaskStep[]) {
@@ -117,14 +136,13 @@ export function prepareVerification(
   const all = !target && whole.test(question)
   const action =
     askOperation.test(question) && (business.test(question) || selected.some((s) => s.kind === 'operation'))
-  if (!stockRule && !selected.length && !files.length && (!business.test(question) || policy.test(question)))
-    return
+  if (!stockRule && !selected.length && !files.length) {
+    if (!business.test(question) || policy.test(question)) return
+    if (!target && !action && !all && requiredDocuments(question, steps)) return
+  }
   const sheets = readSources(files, selected, at)
-  if (/库存/.test(question))
-    for (const sheet of sheets) {
-      if (sheet.columns.some((c) => c && ['库存', '订单号', '金额', '退款'].includes(c.field))) continue
-      for (const col of sheet.columns) if (col?.field === '数量') col.field = '库存'
-    }
+  // A movement quantity is not a stock balance, even if the user asked for inventory.
+  // Only an explicit inventory column may provide that observation.
   const relevant = sheets.some((s) =>
     s.columns.some(
       (c, i) =>
