@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">一套运行环境包含什么</title><desc id="desc">授权人员配置运行环境，编辑者在 Agent 草稿中选择。每次隔离执行分配一个独立实例。运行环境（现行实现） / 名称、修订、启停、已核对的隔离提供方和镜像。沙箱 → OpenSandbox 或 Docker → 资源上限与一次性工作区 → 完成后确认回收。沙箱内的 Harness → DSH 或 Codex → 校验版本、协议和回合 → 返回动作申请或终态。执行规则 → 允许工具及允许外连 → 模型回合上限 → 继承上游的访问限制。沙箱外的控制端 → 身份、授权与预算 → 模型、检索和业务调用 → 事件、交付与持久状态。待实现。编辑 Agent 时分别选择沙箱和 Harness，发布前绑定完整环境。对话和协作者均使用各自的绑定。</desc>
+<title id="title">一套运行环境包含什么</title><desc id="desc">授权人员配置运行环境，编辑者在 Agent 草稿中选择。每次隔离执行分配一个独立实例。运行环境（双沙箱目标） / 名称、修订、启停、沙箱套件与 Harness 完整绑定；普通成功轮阿里云可短留，Fast 保存即释。沙箱 → 阿里云极速版（AgenticFS） → OpenSandbox Fast（持久副本） → timeout / idleDestroy / saveReserve。沙箱内的 Harness → DSH 或 Codex → 校验版本、协议和回合 → 固定目录只存数据，零业务 Token。执行规则 → 允许工具及允许外连 → 模型回合上限 → 继承上游的访问限制。沙箱外的控制端 → 身份、授权与双租约 → 模型、检索和经网关调用 → 事件、版本提交与回收证明。阿里云极速版自动浅休眠、禁用深休眠；审批等待、撤权、失败、试跑与协作一律保存后释放。当前阿里云限本地模拟。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
@@ -9,10 +9,10 @@
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
-<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">待实现。编辑 Agent 时分别选择沙箱和 Harness，发布前绑定完整环境。对话和协作者均使用各自的绑定。</text>
+<text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">阿里云极速版自动浅休眠、禁用深休眠；审批等待、撤权、失败、试跑与协作一律保存后释放。当前阿里云限本地模拟。</text>
 <rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
-<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">运行环境（现行实现）</text>
-<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">名称、修订、启停、已核对的隔离提供方和镜像</text>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">运行环境（双沙箱目标）</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="18" font-weight="normal" text-anchor="middle">名称、修订、启停、沙箱套件与 Harness 完整绑定；普通成功轮阿里云可短留，Fast 保存即释</text>
 <line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="210.0" y1="330" x2="1230.0" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="210.0" y1="330" x2="210.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
@@ -21,13 +21,15 @@
 <rect x="60.0" y="380" width="300.0" height="60" rx="10" fill="#eeedff"></rect>
 <text x="210.0" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">沙箱</text>
 <circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">OpenSandbox 或 Docker</text>
+<text x="93.0" y="487" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">阿里云极速版（AgenticFS）</text>
 <line x1="71.0" y1="538" x2="349.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="566" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">资源上限与一次性工作区</text>
+<text x="93.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">OpenSandbox Fast（持</text>
+<text x="93.0" y="604" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">久副本）</text>
 <line x1="71.0" y1="624" x2="349.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="78.0" cy="652" r="4" fill="#5142bd"></circle>
-<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">完成后确认回收</text>
+<text x="93.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">timeout / idleDestroy</text>
+<text x="93.0" y="690" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">/ saveReserve</text>
 <line x1="550.0" y1="330" x2="550.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="550.0,363 556.0,350.0 544.0,350.0" fill="#4f6581"></polygon>
 <rect x="390.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
@@ -40,7 +42,8 @@
 <text x="433.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">校验版本、协议和回合</text>
 <line x1="411.0" y1="624" x2="689.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="418.0" cy="652" r="4" fill="#15627c"></circle>
-<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">返回动作申请或终态</text>
+<text x="433.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">固定目录只存数据，零业务</text>
+<text x="433.0" y="690" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">Token</text>
 <line x1="890.0" y1="330" x2="890.0" y2="363" stroke="#4f6581" stroke-width="2.3"></line>
 <polygon points="890.0,363 896.0,350.0 884.0,350.0" fill="#4f6581"></polygon>
 <rect x="730.0" y="370" width="320.0" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
@@ -60,11 +63,11 @@
 <rect x="1080.0" y="380" width="300.0" height="60" rx="10" fill="#fff2da"></rect>
 <text x="1230.0" y="419" fill="#94540d" font-size="23" font-weight="bold" text-anchor="middle">沙箱外的控制端</text>
 <circle cx="1098.0" cy="480" r="4" fill="#94540d"></circle>
-<text x="1113.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">身份、授权与预算</text>
+<text x="1113.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">身份、授权与双租约</text>
 <line x1="1091.0" y1="538" x2="1369.0" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="1098.0" cy="566" r="4" fill="#94540d"></circle>
-<text x="1113.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型、检索和业务调用</text>
+<text x="1113.0" y="573" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">模型、检索和经网关调用</text>
 <line x1="1091.0" y1="624" x2="1369.0" y2="624" stroke="#e0e7f0" stroke-width="1.4"></line>
 <circle cx="1098.0" cy="652" r="4" fill="#94540d"></circle>
-<text x="1113.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">事件、交付与持久状态</text>
+<text x="1113.0" y="659" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">事件、版本提交与回收证明</text>
 </svg>

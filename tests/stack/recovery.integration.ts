@@ -12,7 +12,6 @@ import { closeStorage } from '../../apps/api/src/infrastructure/storage/storage.
 import { Store } from '../../apps/api/src/infrastructure/storage/store.ts'
 import { Runtime } from '../../apps/api/src/modules/runtime/runtime.ts'
 import { Jobs } from '../../apps/api/src/modules/jobs/jobs.ts'
-import { launch } from './web.ts'
 
 test(
   'SQLite 快照导入中心、完整对象加密备份和异地恢复。恢复不会重放，坏快照、被占用的目标和不可用的存储停止写入',
@@ -102,19 +101,21 @@ test(
     }
     cfg.MIRA_STORAGE_ID = env.MIRA_STORAGE_ID
     const original = await PostgresControl.open()
-    const login = await original.login({ op: 'login', login: 'restore-user', password })
-    const next = await launch(lab, { db: original, admin: login })
-    const api = next.api(team)
-    await api.call('state')
-    await blobs.remove()
-    await api.call(
-      'action',
-      { op: 'kb.save', id: kb, name: '未提交记录', content: '对象服务停机时不应报告已写入。' },
-      503,
-    )
-    await api.call('state', {}, 503)
-    assert.ok(!next.db.control?.info().online)
-    await next.stop()
+    try {
+      const login = await original.login({ op: 'login', login: 'restore-user', password })
+      await blobs.remove()
+      original.execute(login.user, {
+        team,
+        op: 'kb.save',
+        id: kb,
+        name: '未提交记录',
+        content: '对象服务停机时不应报告已写入。',
+      })
+      await assert.rejects(original.control!.flush())
+      assert.equal(original.control!.info().online, false)
+    } finally {
+      await closeStorage(original)
+    }
     await assert.rejects(PostgresControl.open(), /无法读取中心存储/)
   },
 )

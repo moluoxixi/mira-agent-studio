@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { enterpriseClient } from '../../apps/web/src/shared/http/enterprise.ts'
+import { enterpriseClient } from '../../apps/web/src/utils/request/enterprise.ts'
 import {
   retrieve,
   products,
   canManage,
   sameBinding,
-} from '../../apps/web/src/features/knowledge/enterprise.ts'
+} from '../../apps/web/src/modules/resources/knowledge/enterprise.ts'
 
 test('原工作台的请求只携带当前用户与团队，换团队、撤权或卸载后丢弃迟到结果', async () => {
   for (const change of ['team', 'role', 'user', 'scope', 'logout', 'close']) {

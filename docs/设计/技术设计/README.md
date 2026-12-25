@@ -2,11 +2,17 @@
 
 [系统设计总入口](../README.md)　/　[网页阅读版](index.html)　/　[独立 PDF](Mira-技术设计.pdf)　/　[切换到交互设计](../交互设计/README.md)
 
-[企业接入与管理菜单](../企业接入与管理菜单.md) · [统一权限契约](../统一权限系统与接入契约.md) · [专项验收](../../../task/enterprise-acceptance.md)
+[企业接入与管理菜单](../企业接入与管理菜单.md) · [统一权限契约](../统一权限系统与接入契约.md) · [专项验收](../../../task/01-identity-and-space.md)
 
 从 [项目全景](00-项目全景/README.md) 了解技术架构，或直接看 [技术速览](00-项目全景/技术速览.md)。先沿一次消息看进程、协议与数据，再进入对应模块查看命令、表、状态与失效条件。分角色阅读路线、现状实现与拟议方案说明及跨卷章节对照见 [系统设计总入口](../README.md)；第 `17` 章第 `05–06` 节含个人网页与云端 AI 编辑拟议设计，第 `22` 章附五份源码自动提取索引表。
 
-[两套独立后端的目标与现状](../平台演进方案.md#independent-backends) · [开发任务](../../../task/backend-delivery.md) · [独立验收](../../../task/backend-acceptance.md)
+[申报安装和历史矩阵](../平台演进方案.md#independent-backends) · [开发任务](../../../task/01-identity-and-space.md) · [独立验收](../../../task/01-identity-and-space.md)
+
+**本轮主线。** [多稿与多版本](04-Agent与Soul/README.md#versions) → [共享与授权路径](../业务空间与成员消息.md#decision) → [选版与迁移](04-Agent与Soul/README.md#routing) → [协作、业务原单和交付](21-跨模块调用链/README.md#joint) → [数据约束](../评审稿/企业接入数据库设计.md#release-model) → [联合验收](../../../task/03-agent-versions-and-sharing.md)。历史技术栈与图示按[本期范围](../平台演进方案.md#delivery)区分。
+
+**技术选型。** [Spring Boot 与两端适配边界](01-工程与模块/README.md#technology) · [Spring AI 与 Vercel AI SDK 模型管理](09-模型与连接/README.md#model-management) · [Vue 自定义传输](03-前端架构/README.md#transport) · [八组交叉验收](../../../task/03-agent-versions-and-sharing.md)。
+
+**代码链接边界。** 各章中的 apps/、packages/、services/、tests/ 和 platform/ 链接仅用于源码定位、历史审计或接口索引，不覆盖当前后端选型，也不能替代验收证据。当前正式业务以 Java 申报安装为主，Hono 只有在完整业务独立交付并获准后才加入条件对照。
 
 ![系统全景](00-项目全景/01-系统全景.svg)
 
@@ -22,12 +28,12 @@
 
 ## 资源契约与外部连接
 
-- [04 Agent与Soul](04-Agent与Soul/README.md)　角色快照、勾选范围、执行规则、试跑、发布与回退
+- [04 Agent与Soul](04-Agent与Soul/README.md)　角色快照、勾选范围、执行规则、并行草稿、候选试用、多版本投放、选择与退役
 - [05 Skills](05-Skills/README.md)　目录、文件、草稿、生成、发布、更新和脚本边界
 - [06 MCP服务与工具](06-MCP服务与工具/README.md)　选择工具、接入上游、从接口文档生成和维护定义
 - [07 MCP网关](07-MCP网关/README.md)　独立部署、内外授权、用户代办写入、业务令牌的按需获取与复用、撤销及工具交付
 - [08 知识库](08-知识库/README.md)　企业单源、三种产品包，历史旧版资料只作审核证据
-- [09 模型与连接](09-模型与连接/README.md)　模型选择、连接登记、数据外发和使用范围
+- [09 模型与连接](09-模型与连接/README.md)　模型选择、连接登记、资料来源、派生内容、外发和交付范围
 
 ## 执行、协作与交付
 

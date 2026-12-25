@@ -12,9 +12,10 @@ D = Path(__file__).resolve().parents[1] / "技术设计"
 ROOT = D.parents[2]
 DEST = D / '22-工程索引'
 API = ROOT / 'apps/api/src'
+HONO = ROOT / 'apps/api-hono/src'
 WEB = ROOT / 'apps/web/src'
 OWNERS = {
-    'actions':'团队变更', 'agents':'Agent', 'authoring':'AI 起草', 'billing':'用量与预算',
+    'authorization':'授权', 'actions':'团队变更', 'agents':'Agent', 'authoring':'AI 起草', 'billing':'用量与预算',
     'catalog':'资源与 Soul', 'connections':'连接目录', 'execution':'运行环境', 'files':'文件',
     'gateway':'网关', 'governance':'治理', 'home':'首页', 'identity':'身份', 'inbox':'待办与通知',
     'jobs':'任务', 'knowledge':'知识库', 'logs':'日志与记录', 'mcp':'MCP 服务', 'models':'模型',
@@ -68,119 +69,65 @@ def save(name, parts):
         p.write_text(content,encoding='utf-8')
 
 def pages():
-    shell=WEB/'app/App.vue'
-    routes=re.findall(r"\bpage === '([a-zA-Z-]+)'",read(shell))
-    entries=['主要挂载点在 '+link(shell)+'。按地址中的页面名检索，再看编辑权限、部署管理员标记和当前团队。弹层与独立使用页面可能共用组件。这里列出页面分支中的常量以及各目录直接维护的 Vue 文件。',
-        '## 页面分支',
-        '在壳组件中直接比较的页面名有 '+join(dict.fromkeys(routes))+'。编辑器、登录及其他特殊入口还需查看 '+link(WEB/'app/studio.ts')+' 和 '+link(WEB/'app/Overlays.vue')+'。',
-        '## 业务功能']
+    modules=WEB/'modules'
+    entries=[link(WEB/'main.ts')+' 收集模块的路由声明。'+link(WEB/'router/routes.ts')+' 按授权模式和权限查找页面，'+link(WEB/'App.vue')+' 选择布局。登录和加入团队由启动状态直接选择。',
+             '## 模块与页面',
+             '地址列列出模块声明的页面名。同名页面在不同授权模式下可以对应不同模块。组件按所在页面和组件目录命名。']
     rows=[]
     support=[]
-    for group in sorted((WEB/'features').iterdir()):
-        if not group.is_dir():
+    for module in sorted(modules.glob('*/*')):
+        if not module.is_dir():
             continue
-        vue=sorted(group.rglob('*.vue'))
-        direct=[p for p in vue if 'pages' in p.relative_to(group).parts]
-        key=OWNERS[group.name]+' '+link(group)
-        rows.append([key,links(direct),links(p for p in vue if p not in direct)])
-        if sources(group):
-            support.append([key,links(sources(group))])
-    entries.extend([table(['功能目录','页面文件','交互组件'],rows),
-                    '## 状态、校验和格式化',
-                    '在同一个功能目录下，组件之外的 TypeScript 文件负责取数、状态变化、选择、转换和展示。单元用例单列在附表五。',table(['功能目录','TypeScript 文件'],support),
-                    '## 页面壳与公共层'])
-    common=[]
-    for area in [WEB/'app', *sorted((WEB/'shared').iterdir())]:
-        if area.is_dir():
-            common.append([link(area,str(area.relative_to(WEB))),links(sorted([*area.rglob('*.vue'),*area.rglob('*.css'),*sources(area)]))])
+        key=link(module,module.relative_to(modules).as_posix())
+        route=module/'route.ts'
+        keys=re.findall(r"\bkey:\s*'([^']+)'",read(route)) if route.exists() else []
+        pages=[]
+        components=[]
+        for file in sorted(module.rglob('*.vue')):
+            parts=file.relative_to(module).parts
+            if 'components' in parts:
+                name=(parts[1]+'/' if parts[0]=='pages' else '')+file.parent.name
+                components.append(link(file,name))
+            else:
+                pages.append(link(file,'首页' if file.parent==module else file.parent.name))
+        rows.append([key,join(dict.fromkeys(keys)),'、'.join(pages) or '—','、'.join(components) or '—'])
+        files=sources(module)
+        if files:
+            support.append([key,'、'.join(link(file,file.relative_to(module).as_posix()) for file in files)])
+    entries.extend([table(['业务组与模块','地址','页面','组件'],rows),
+                    '## 模块声明与业务逻辑',
+                    '文件名相对模块根目录。单元测试和集成用例见附表五。',table(['业务组与模块','TypeScript 文件'],support),
+                    '## 应用入口、布局与公共层'])
+    common=[[link(WEB,'src'),links([WEB/'main.ts',WEB/'App.vue'])]]
+    for area in sorted(WEB.iterdir()):
+        if area.is_dir() and area!=modules:
+            files=sorted([*area.rglob('*.vue'),*area.rglob('*.css'),*sources(area)])
+            common.append([link(area),'、'.join(link(file,file.relative_to(area).as_posix()) for file in files)])
     save('01-页面与组件',entries+[table(['目录','组件与基础实现'],common)])
 
-PURPOSE = {
-    'action':'团队配置、Agent、Soul、Skill、MCP、配额等变更',
-    'run':'草稿试跑与直接对话，按 Accept 返回',
-    'jobs':'正式任务与会话操作','jobs/:team/:job/events':'指定任务的事件流',
-    'events/:team/:staff/:event':'数字员工事件入口','mcp/*':'MCP 协议分派',
-    'a2a/:team/:agent/.well-known/agent-card.json':'Agent 能力卡',
-    'a2a/:team/:agent':'远端 Agent 协作','cards':'协作卡片操作',
-    'architecture/*':'系统设计、图与打印版','*':'静态资源和页面入口',
-    'oidc/callback':'企业登录回调','oidc':'发起企业登录','login':'登录','register':'注册',
-    'start':'启动与恢复登录状态','sync':'同步变化','state':'获取当前工作区视图',
-    'password':'密码管理','revoke':'撤销会话','profile':'个人资料','logout':'退出登录',
-    'mcpAccess':'MCP 版本的应用授权','gateway':'网关联调与管理',
-    'retention':'数据保留与清理','business':'业务目标、授权与操作回执','quality':'回答质量与验证',
-    'recovery':'恢复准备、演练与交接','connections':'连接登记与检查','egress':'数据外发规则',
-    'inbox':'待办、处理与交接','notify':'通知配置和送达','platform':'平台管理、环境检查',
-    'enterprise':'企业知识库、目录同步与当前团队授权',
-    'verification':'结构化数据校验','environments':'执行环境管理',
-    'exportPolicy':'导出范围','incident':'事件调查与保留','impact':'影响与复核',
-    'catalog':'资源广场与安装','policyDoc':'制度资料的核对与授权','knowledge':'知识库、来源、文档、检索',
-    'billing':'用量账目与额度','metrics':'统计指标','files/upload':'原始上传流','files/discard':'放弃上传',
-    'files/original':'取回原件','files/export':'交付文件导出','staff':'数字员工、岗位、记忆、计划与事项',
-    'import':'导入技能包','skillDrafts':'私有草稿','skillFiles':'版本文件与授权','skillDistribution':'分发与安装',
-    'authoring':'辅助起草','logs':'日志、检索、归档','records':'执行与变更记录',
-}
-PLATFORM = API/'http/tenant-platform.ts'
 JAVA = ROOT/'apps/api-java/src/main/java/io/mira/platform/Main.java'
 
 def platform_routes():
-    # The v1 service has a separate listener. One array combines literal paths
-    # and the keys of its typed handler map. Fail closed on new declarations.
-    nest, java = read(PLATFORM), read(JAVA)
-    routes = re.findall(r"@Post\(\[(.*?)\]\)",nest,re.S)
-    handlers = re.findall(r"handlers:\s*\{([^}]+)\}",nest)
+    java = read(JAVA)
     groups = re.findall(r'"/api/v1/\(([a-z|]+)\)/\[\^/\]\+"',java)
-    if (len(routes)!=1 or len(handlers)!=1 or len(groups)!=1
-        or len(re.findall(r'@(Get|Post|Patch|Delete|Put|All|ApiPost)\(',nest)) != 1
+    if (len(groups)!=1
         or 'getRequestMethod().equals("POST")' not in java
         or 'path.equals("/api/v1/session")' not in java):
         raise ValueError('请检查企业服务路由提取规则')
-    keys = re.findall(r'^\s*(\w+):\s*\w+Service\s*$',handlers[0],re.M)
-    paths=[]
-    for line in routes[0].strip().splitlines():
-        line=line.strip().removesuffix(',')
-        if line == "...Object.keys(handlers).map((name) => '/api/v1/' + name + '/:operation')":
-            paths.extend('/api/v1/'+k+'/:operation' for k in keys)
-        elif re.fullmatch(r"'/api/v1/[a-z]+(?:/:operation)?'",line):
-            paths.append(line[1:-1])
-        else:
-            raise ValueError('未识别的企业接口 '+line)
-    other=['/api/v1/session']+['/api/v1/'+k+'/:operation' for k in groups[0].split('|')]
-    if sorted(paths)!=sorted(other) or len(set(paths))!=len(paths):
-        raise ValueError('两端的企业服务路由不一致 '+str(set(paths)^set(other)))
+    paths=['/api/v1/session']+['/api/v1/'+k+'/:operation' for k in groups[0].split('|')]
     areas={'session':'核对当前身份','knowledge':'知识库接入、检索、文档和引用',
            'directory':'受信目录快照、预览与同步','environments':'环境与 Agent 版本',
            'conversations':'会话、任务与回答','approvals':'执行前审批和决定',
            'runtime':'节点领取、工作区和结果登记'}
-    return ['## 独立企业服务',
-        '以下 POST 路径单列。生成时比对 '+link(PLATFORM,'NestJS')+' 与 '+link(JAVA,'Java')+' 的路由范围。会话、成员与节点凭据按调用核验。具体操作和权限由对应模块决定，业务结果仍需运行双端用例。',
+    return ['## Java 企业服务',
+        '路径由 '+link(JAVA)+' 定义。工作台会话和其他接口见 '+link(JAVA.with_name('Workbench.java'))+'。各模块按调用核验权限。',
         table(['POST 路径','业务范围'],[[code(p),areas[p.split('/')[3]]] for p in sorted(paths)])]
 
 def routes():
-    rows=[]
     operations=[]
-    expected=0
-    labels={'entry':'入口','oidc':'登录回调','machine':'机器协议','agent':'A2A','card':'能力卡',
-        'assets':'资源','events':'任务事件','architecture':'部署管理员','upload':'成员上传','member':'成员'}
-    for p in sources(API):
-        text=read(p)
-        if p == PLATFORM or '@Controller(' not in text:
-            continue
-        prefix=re.findall(r"@Controller\((?:'([^']*)')?\)",text)
-        if len(prefix)!=1: raise ValueError(p)
-        regs=list(re.finditer(r"@(Get|All|ApiPost)\((.+?)\)\s*(?:@AccessMode\('([^']+)'\)\s*)?(?:async )?(\w+)\(",text))
-        expected+=len(re.findall(r"@(Get|Post|Patch|Delete|Put|All|ApiPost)\(",text))
-        for m in regs:
-            kind, raw, mode, handler=m.groups()
-            access=re.search(r"access: '(\w+)'",raw)
-            flag=labels[mode or (access.group(1) if access else 'member')]
-            if 'impact: true' in raw: flag+=' · 影响确认'
-            method={'Get':'GET','All':'ALL','ApiPost':'POST'}[kind]
-            for suffix in re.findall(r"'([^']+)'",raw.split('{',1)[0]):
-                path='/'+('/'.join([prefix[0],suffix])).lstrip('/')
-                key=path.removeprefix('/api/').lstrip('/')
-                rows.append([method+' '+code(path),flag,PURPOSE[key],link(p)+' · '+code(handler)])
-        expected-=len(regs)
-    if expected or len({r[0] for r in rows})!=len(rows): raise ValueError('请检查路由提取规则')
+    app=HONO/'http/app.ts'
+    if "app.get('/healthz'," not in read(app):
+        raise ValueError('请核对 Hono 存活检查路径')
     for area in sorted((API/'modules').iterdir()):
         if not area.is_dir():continue
         for p in sources(area):
@@ -188,11 +135,11 @@ def routes():
             if matches:
                 operations.append([OWNERS[area.name],link(p),join(sorted(set(matches)))])
     save('02-接口与操作',[
-        '从 '+link(API/'http/routes.ts')+' 看装饰器，从 '+link(API/'http/boundary.ts')+' 看实际访问检查。下表展开数组声明，共 '+str(len(rows))+' 条方法与路径组合。ALL 仍由对应处理器约束方法。成员入口还需要满足实际模块的角色、对象与状态条件。',
-        '## 路径与处理函数',table(['方法与路径','请求路径分类','用途','控制器与方法'],sorted(rows,key=lambda r:r[0].split(' ')[1])),
+        '## Hono 骨架',
+        link(app)+' 只注册 '+code('GET /healthz')+'。当前无业务路由。',
         *platform_routes(),
-        '## 模块内的操作名',
-        '下表定位服务端与 op 直接比较的字符串，包含相等、排除和分支检查。同名操作必须结合上表路径和所在模块阅读。动态分派、集合判断和协议方法不在这一摘录内，不能把它当作可调用动作的白名单。',
+        '## TypeScript 业务库的操作名',
+        '下表定位服务端与 op 直接比较的字符串，包含相等、排除和分支检查。这些操作没有 HTTP 入口。动态分派、集合判断和协议方法不在这一摘录内，不能把它当作可调用动作的白名单。',
         table(['模块','实现','比较的操作名'],operations)])
 
 
@@ -243,12 +190,20 @@ def schema():
         parts.extend(['## '+label,'目录 '+code(str(base.relative_to(ROOT)))+' 下直接命名导出的类型、常量、函数与类。重复文件名表示接续上一行。',table(['文件','命名声明'],entries)])
     save('03-数据与契约',parts)
 
-ENV = """PORT|HTTP 监听端口
+ENV = """MIRA_HONO_PORT|Hono 回环端口，默认 4311
 MIRA_DATA_DIR|本地运行数据和默认模型所在目录
 MIRA_MODEL_FILE|指定本机推理模型
 MIRA_BACKUP_DIR|本地备份目的目录
 MIRA_RECOVERY_LEDGER_DIR|恢复记录所在目录
 MIRA_STUDIO_PLATFORM|工作台与企业服务的账号、团队和凭据映射文件
+MIRA_ACCESS_HOME|授权联验私有目录，其下使用 java 子目录
+MIRA_AUTH_PORT|初始化端口基数，Java 工作台端口为该值加 10
+MIRA_INVENTORY_ROOT|独立仓储工程目录
+MIRA_STOCK_PROFILE|仓储授权模式
+MIRA_REMOTE_STOCK_MCP|是否使用独立库存 MCP 服务
+MIRA_WAREHOUSE_NOTIFY|初始化时启用仓储事件通知
+MIRA_DEPLOYMENT_KEY|安装密钥，由私有配置提供
+MIRA_AUTHORIZATION_CONFIG|Java 工作台授权配置文件
 MIRA_PLATFORM_ROOT|企业服务查找契约与迁移的仓库根目录
 MIRA_PLATFORM_CONFIG|企业服务的身份、数据集与来源授权配置
 MIRA_PLATFORM_DB|企业控制库文件，每个安装独立写入
@@ -276,9 +231,8 @@ MIRA_NOTICE_KEY|通知投递认证
 MIRA_RUN_TIMEOUT_MS|单次执行的时间上限，毫秒
 MIRA_DOCKER_HOST|隔离服务使用的容器引擎
 MIRA_REQUIRE_LOGIN|要求登录的部署模式
-MIRA_ORIGIN|平台对外入口及同源校验基准
-MIRA_TRUST_PROXY_IP|本地代理转发来源地址的处理开关
-MIRA_MAX_RSS_MB|进程内存压力阈值，MB
+MIRA_ORIGIN|业务库中受信部署的来源地址
+MIRA_MAX_RSS_MB|任务准入的内存压力阈值，MiB
 MIRA_SESSION_HOURS|会话有效时间，小时
 MIRA_OPERATORS|部署管理员名单
 MIRA_MASTER_KEY|保护持久配置所用的主密钥
@@ -340,18 +294,20 @@ MIRA_TEST_SANDBOX|测试过程中的隔离配置"""
 def parameters():
     names=dict(x.split('|') for x in ENV.splitlines())
     mentions=defaultdict(set)
-    for base in [API,ROOT/'apps/executor/src',ROOT/'packages/runner/src',ROOT/'packages/domain/src',ROOT/'scripts']:
-        for p in sources(base):
-            for key in re.findall(r'\b((?:MIRA_|RESPONSES_)[A-Z0-9_]+)\b|\bprocess\.env\.(PORT)\b',read(p)):
-                # These two are startup log markers, not configuration.
-                if key[0] not in {'MIRA_PLATFORM_START_FAILED','MIRA_PLATFORM_READY'}:
-                    mentions[key[0] or key[1]].add(p)
+    files=[ROOT/'scripts/authorization.mjs', *JAVA.parent.rglob('*.java')]
+    for base in [API,HONO,ROOT/'apps/executor/src',ROOT/'packages/runner/src',ROOT/'packages/domain/src',ROOT/'scripts']:
+        files.extend(sources(base))
+    for p in files:
+        for key in re.findall(r'\b((?:MIRA_|RESPONSES_)[A-Z0-9_]+)\b|\bprocess\.env\.(PORT)\b',read(p)):
+            # These are startup log markers, not configuration.
+            if key[0] not in {'MIRA_PLATFORM_START_FAILED','MIRA_PLATFORM_READY','MIRA_PLATFORM_CLOSE_FAILED','MIRA_HONO_LISTENING'}:
+                mentions[key[0] or key[1]].add(p)
     example=ROOT/'.env.example'
     prescribed=set(re.findall(r'^#?\s*([A-Z][A-Z0-9_]+)=',read(example),re.M))
     missing=(set(mentions)|prescribed)-names.keys()-{'MIRA_REDIS_','MIRA_PG_','MIRA_S3_'}
     if missing:raise ValueError(missing)
     parts=['参考 '+link(example)+' 了解公开样例。此处只列配置名、用途和直接提及它的源码文件。文件中可能执行读取、校验、清理或转发。自定义引用名由部署指定。前缀条目需要补全后缀。不会读取本机实际配置。']
-    groups={'PORT':'入口、模型文件与运行目录','MIRA_STUDIO_PLATFORM':'工作台与企业服务','MIRA_SANDBOX':'执行环境与通知','MIRA_REQUIRE_LOGIN':'会话和企业身份','MIRA_A2A_AUDIENCE':'远端协作与业务身份','RESPONSES_BASE_URL':'模型与 MCP','MIRA_STORAGE_ID':'中心部署','MIRA_OTLP_URL':'观测','MIRA_DIST':'构建与测试内部变量'}
+    groups={'MIRA_HONO_PORT':'入口、模型文件与运行目录','MIRA_STUDIO_PLATFORM':'工作台与企业服务','MIRA_SANDBOX':'执行环境与通知','MIRA_REQUIRE_LOGIN':'会话和企业身份','MIRA_A2A_AUDIENCE':'远端协作与业务身份','RESPONSES_BASE_URL':'模型与 MCP','MIRA_STORAGE_ID':'中心部署','MIRA_OTLP_URL':'观测','MIRA_DIST':'构建与测试内部变量'}
     rows=[]
     for key,desc in names.items():
         if key in groups:
@@ -379,16 +335,16 @@ def tests():
     if unique!=found:raise ValueError(unique ^ found)
     rows=[
         ['npm test','应用、共享包、架构、跨包契约、回环集成','常规开发环境'],
-        ['npm run platform:verify','Java 与 NestJS 企业服务、原工作台、阿里云接口模拟','Node.js 24、JDK 21、Maven 3.9、回环服务'],
+        ['npm run platform:verify','Java 企业服务、知识库适配与阿里云接口模拟','Node.js 24、JDK 21、Maven 3.9、回环服务'],
         ['npm run test:integration','回环和跨进程交互','允许本机子进程及监听'],
         ['npm run test:local','本机模型','本地推理文件及运行依赖'],
         ['npm run test:isolated','模型、隔离和进程','容器引擎、执行镜像与本机模型'],
-        ['npm run test:stack','依赖服务、完整链路','容器、服务镜像与完整链路的依赖'],
-        ['npm run test:full','完整链路文件','同完整服务环境'],
-        ['npm run test:e2e','交互式浏览器流程','浏览器和独立测试进程'],
-        ['npm run verify','常规、本机、隔离、服务组合','不包含单独的交互式浏览器过程'],
+        ['npm run test:stack','存储、密钥与执行环境','容器与服务镜像'],
+        ['npm run test:hono','存活检查与业务路径未开放','Node.js 24'],
+        ['npm run authorization:verify','Java 工作台、独立授权与仓储','JDK 21、Maven 3.9、独立仓储工程'],
+        ['npm run verify','常规、本机、隔离、服务组合','本机模型和服务镜像，不含已移除的 HTTP 全链路用例'],
     ]
-    parts=['以 '+link(ROOT/'scripts/test-suites.ts')+' 定义的归属和 '+link(ROOT/'scripts/run-tests.ts')+' 的发现结果为准。常规入口覆盖 '+str(len(unique))+' 个 TypeScript 测试文件。平台命令复用 NestJS 适配器测试。单列的 Node.js 和 Java 专项文件不计入上述数量。下表描述的是选择范围，与执行结果无关。',
+    parts=['以 '+link(ROOT/'scripts/test-suites.ts')+' 定义的归属和 '+link(ROOT/'scripts/run-tests.ts')+' 的发现结果为准。各套件合计覆盖 '+str(len(unique))+' 个 TypeScript 测试文件。平台命令复用 TypeScript 知识库适配器测试。单列的 Node.js 和 Java 专项文件不计入上述数量。下表描述的是选择范围，与执行结果无关。',
        '## 组合命令',table(['命令','选择范围','环境条件'],[[code(c),s,d] for c,s,d in rows]),
        '各工作区和专项套件还可用 '+code('npm run test:名称')+' 单独执行。例如 '+code('npm run test:web')+'、'+code('npm run test:api')+'、'+code('npm run test:architecture')+'。完整名称见 '+link(ROOT/'package.json')+'。']
     groups=defaultdict(list)
@@ -406,6 +362,7 @@ def tests():
         parts.append('## '+str(directory.relative_to(ROOT)))
         parts.append(table(['相对目录','测试文件'],[[code(k),links(v)] for k,v in cases.items()]))
     platform_tests = [
+        ('工作台授权',ROOT/'tests/authorization','*.test.mjs'),
         ('平台与节点',ROOT/'tests/platform','*.test.mjs'),
         ('工作台和企业服务',ROOT/'tests/platform-ui','*.test.mjs'),
         ('Java 产品包和安装',ROOT/'apps/api-java/src/test/java','*Test.java'),

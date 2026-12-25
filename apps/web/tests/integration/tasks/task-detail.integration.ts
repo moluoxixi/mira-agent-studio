@@ -14,7 +14,7 @@ for (const reopen of [false, true])
       ]
       const list = { jobs, approvals: [], items: [] }
       const { studio, mount } = visit(t, 'tasks', list)
-      const page = await mount('features/tasks/pages/Tasks')
+      const page = await mount('modules/workbench/tasks/index')
       const done = deferred<boolean>()
       Object.assign(studio, { api: async (_: string, x: Row) => (x.op === 'cancel' ? done.promise : list) })
       page.open(jobs[0])
@@ -40,7 +40,7 @@ test('重新核对同一项申请时忽略上次弹窗的迟到参数，只能�
   }
   const list = { jobs: [], approvals: [item], items: [] }
   const { studio, mount } = visit(t, 'tasks/review', list)
-  const page = await mount('features/tasks/pages/Tasks')
+  const page = await mount('modules/workbench/tasks/index')
   const first = deferred<Row>(),
     next = deferred<Row>()
   const calls: Row[] = []
@@ -82,7 +82,7 @@ test('W26 · 同任务的下一轮申请不能继承旧弹窗的审批或理由�
   const current = { ...first, approvalRequestId: 'current', updated: 4 }
   const list = { jobs: [], approvals: [first], items: [] }
   const { calls, mount } = visit(t, 'tasks/review/one', list)
-  const page = await mount('features/tasks/pages/Tasks')
+  const page = await mount('modules/workbench/tasks/index')
   assert.equal(page.picked.value.approvalRequestId, 'old')
   page.detail.reason.value = '旧意见'
   list.approvals = [current]
@@ -110,7 +110,7 @@ test('编辑时间时任务在另一端开始，收起改期输入，保留进�
   const job = { id: 'one', status: 'scheduled', due: Date.now() + 300000 }
   const list = { jobs: [job], approvals: [], items: [] }
   const { calls, mount } = visit(t, 'tasks', list)
-  const page = await mount('features/tasks/pages/Tasks')
+  const page = await mount('modules/workbench/tasks/index')
   page.open(job)
   await vue.nextTick()
   assert.equal(page.detail.canReschedule.value, true)
@@ -135,20 +135,20 @@ test('任务按链接类型和编号定位，关闭后刷新不重开，撤销�
     approvals: [{ id: 'other', due: 1 }, item],
     items: [],
   }
-  const review = await visit(t, 'tasks/review/one', list).mount('features/tasks/pages/Tasks')
+  const review = await visit(t, 'tasks/review/one', list).mount('modules/workbench/tasks/index')
   assert.equal(review.tab.value, '待我审批')
   assert.equal(review.picked.value.id, 'one')
   list.approvals = []
   await review.load()
   assert.equal(review.missing.value, true)
   assert.equal(review.picked.value, undefined)
-  const job = await visit(t, 'tasks/item/one', list).mount('features/tasks/pages/Tasks')
+  const job = await visit(t, 'tasks/item/one', list).mount('modules/workbench/tasks/index')
   assert.equal(job.tab.value, '全部')
   assert.equal(job.picked.value.id, 'one')
   job.detail.closeDetail()
   await job.load()
   assert.equal(job.picked.value, undefined)
-  const ordinary = await visit(t, 'tasks/review', list).mount('features/tasks/pages/Tasks')
+  const ordinary = await visit(t, 'tasks/review', list).mount('modules/workbench/tasks/index')
   assert.equal(ordinary.tab.value, '待我审批')
   assert.equal(ordinary.missing.value, false)
 })
@@ -156,7 +156,7 @@ test('任务按链接类型和编号定位，关闭后刷新不重开，撤销�
 test('任务从进行中变为已结束时保留当前详情，失去访问权时关闭，恢复后不会自行打开', async (t) => {
   const item = { id: 'one', status: 'scheduled', due: 100 }
   const list = { jobs: [item], approvals: [], items: [] }
-  const page = await visit(t, 'tasks', list).mount('features/tasks/pages/Tasks')
+  const page = await visit(t, 'tasks', list).mount('modules/workbench/tasks/index')
   page.choose('进行中')
   page.open(item)
   await vue.nextTick()
@@ -191,7 +191,7 @@ test('任务筛选不串用同编号的个人任务和审批记录，切换分�
     jobs: [own],
     approvals: [approval],
     items: [],
-  }).mount('features/tasks/pages/Tasks')
+  }).mount('modules/workbench/tasks/index')
   page.q.value = '  个人 '
   page.source.value = 'web'
   assert.deepEqual(page.items.value, [own])

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import * as vue from 'vue'
-import { releaseBindings, trialSummary } from '../../../src/features/agents/release-details.ts'
+import { releaseBindings, trialSummary } from '../../../src/modules/workbench/agent/release-details.ts'
 import * as types from '@mira/domain/types'
 import { visit, type Row } from '../../helpers/studio.ts'
 
@@ -37,13 +37,13 @@ async function editing(t: TestContext) {
       return first.id
     },
   })
-  imports['features/skills/public'] = {
+  imports['modules/resources/skills/public'] = {
     skillBindingIssue: () => '',
   }
-  imports['features/agents/composables/useAgentDraft'] = ctx.read(
-    'features/agents/composables/useAgentDraft.ts',
+  imports['modules/workbench/agent/pages/editor/composables/useAgentDraft'] = ctx.read(
+    'modules/workbench/agent/pages/editor/composables/useAgentDraft.ts',
   )
-  const component = await mount('features/agents/pages/Editor')
+  const component = await mount('modules/workbench/agent/pages/editor/index')
   component.config.name = '改动一'
   await vue.nextTick()
   function finish(rev = 2) {
@@ -92,7 +92,7 @@ test('保存期间离开编辑页，不在其他页面弹出题库', async (t) =
 })
 
 test('库存查询示例默认要求本轮查询，不自动授权工具或知识库，普通角色保持可直接使用', async () => {
-  const { starters, applyStarter } = await import('../../../src/features/agents/starters.ts')
+  const { starters, applyStarter } = await import('../../../src/modules/workbench/agent/starters.ts')
   const item = starters.find((s) => s.name === '库存查询助手')!
   const query = types.emptyConfig('local')
   query.name = '门店自行命名'

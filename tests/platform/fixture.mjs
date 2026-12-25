@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite'
 export const root = fileURLToPath(new URL('../../', import.meta.url))
 export const products = ['ragflow', 'dify', 'fastgpt']
 export const key = () => randomBytes(32).toString('hex')
-export const backends = ['nest', 'java']
+export const backends = ['java']
 export function user(tenant, tokenEnv, actor = 'operator', admin = true, read = true) {
   return { tenant, team: 'sales', actor, tokenEnv, admin, read }
 }
@@ -33,9 +33,9 @@ export function mapping(tenant, provider, base, overrides = {}) {
   }
 }
 function startup(backend, extra, directory) {
-  const java = backend === 'java'
+  assert.equal(backend, 'java')
   const jar = join(directory, 'mira-api-java.jar')
-  if (java && !existsSync(jar)) {
+  if (!existsSync(jar)) {
     const built = join(root, 'apps/api-java/target/mira-api-java.jar')
     assert.ok(existsSync(built), '先执行 npm run platform:build:java')
     // Maven rewrites its output in place. Pin a private copy for this service and its restarts.
@@ -49,8 +49,8 @@ function startup(backend, extra, directory) {
       .map((k) => [k, process.env[k]]),
   )
   const child = spawn(
-    java ? (existsSync(localJava) && !process.env.JAVA_HOME ? localJava : 'java') : process.execPath,
-    java ? ['-jar', jar] : ['apps/api/src/bootstrap/tenant-platform.ts'],
+    existsSync(localJava) && !process.env.JAVA_HOME ? localJava : 'java',
+    ['-jar', jar],
     {
       cwd: root,
       env: { ...runtime, ...extra },
@@ -100,7 +100,7 @@ function startup(backend, extra, directory) {
 }
 
 export async function fixture(t, backend) {
-  assert.ok(backends.includes(backend), '请选择 nest 或 java')
+  assert.ok(backends.includes(backend), '当前只支持 Java')
   const dir = mkdtempSync(join(tmpdir(), 'mira-platform-'))
   const database = join(dir, 'control.db'),
     configFile = join(dir, 'config.json')

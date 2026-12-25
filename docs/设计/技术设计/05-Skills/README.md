@@ -60,19 +60,23 @@
 
 ### 共享范围与六种管理权
 
-个人技能可在草稿阶段使用。发布给其他人前须改为合适的共享范围或解除绑定。空间技能由获准维护者编辑，分享另核资源授权。专属技能可指定 Agent 或岗位，管理权另按人分配。
+个人技能可在草稿阶段使用。发布给其他人前须改为合适的共享范围或解除绑定。空间技能由获准维护者编辑，分享另核资源授权。专属技能须指明消费 Agent 的确切版本或获准岗位及其固定版本，管理权另按人分配。
 
 `read` 可以看原件，`edit` 可以维护，`bind` 可以在 Agent 中选择，`publish` 参与检查含该技能的 Agent 能否上线，`export` 决定能否带走原件，`grant` 决定能否分授。专属技能的编辑、导出或转授权要求同时具备阅读权。岗位只通过获准的任务使用方法，不能以岗位身份登录编辑。
 
 发布后升级 Skill 不会把旧 Agent 改为新版。示例中 v2 修正交接格式，仍绑定 v1 的 Agent 继续按 v1 解释。重新选择 v2、试跑并发布后才切换。停用、收回授权以及跨空间引用失效会在解析时另行检查。跨空间安装的具体差别见[资源广场与分发](../16-资源广场与分发/README.md)。
 
+**跨空间的生效条件。** 草稿发现、候选试用、正式绑定、受控运行、读取原件、复制与导出各有依据。来源授权必须覆盖目标版本、允许文件、实际用途和最终人群。本地接收不能扩展上限。候选授权到期不转成正式许可。来源撤回时按原边阻断未发和未交付，必要依赖失效即停相关能力。不可披露的规则应在受控端执行。独立副本按可携带清单另立归属及许可，保留来源与后续处置义务。
+
+**两个版本的差异。** 先对左右两份分别检查可查看的文件名、路径、正文及附件。无权的一侧不提供补丁、原文片段、受限名称或可推断内容的统计。仅有受控引用不能从对比、另存、历史恢复、导出或模板安装得到副本。撤授权后清理预览，核对[交付方式](../16-资源广场与分发/README.md#delivery)与[引用和复制对照](../../../../task/03-agent-versions-and-sharing.md)。
+
 ### 实现入口
 
 - [可打开的交接示例](../../../../examples/shift-audit/SKILL.md)　`examples/shift-audit/SKILL.md`
-- [文件树](../../../../apps/web/src/features/skills/components/SkillFileTree.vue)　`apps/web/src/features/skills/components/SkillFileTree.vue`
-- [右侧文件区](../../../../apps/web/src/features/skills/components/SkillFiles.vue)　`apps/web/src/features/skills/components/SkillFiles.vue`
-- [生成与采纳](../../../../apps/web/src/features/skills/components/SkillComposer.vue)　`apps/web/src/features/skills/components/SkillComposer.vue`
-- [ZIP 导入导出](../../../../apps/web/src/features/skills/skillPackage.ts)　`apps/web/src/features/skills/skillPackage.ts`
+- [文件树](../../../../apps/web/src/modules/resources/skills/components/SkillFileTree/index.vue)　`apps/web/src/modules/resources/skills/components/SkillFileTree/index.vue`
+- [右侧文件区](../../../../apps/web/src/modules/resources/skills/components/SkillFiles/index.vue)　`apps/web/src/modules/resources/skills/components/SkillFiles/index.vue`
+- [生成与采纳](../../../../apps/web/src/modules/resources/skills/components/SkillComposer/index.vue)　`apps/web/src/modules/resources/skills/components/SkillComposer/index.vue`
+- [ZIP 导入导出](../../../../apps/web/src/modules/resources/skills/skillPackage.ts)　`apps/web/src/modules/resources/skills/skillPackage.ts`
 - [文件规则](../../../../packages/domain/src/skill-files.ts)　`packages/domain/src/skill-files.ts`
 - [相对链接](../../../../packages/domain/src/skill-links.ts)　`packages/domain/src/skill-links.ts`
 - [六种管理权](../../../../packages/domain/src/skill-access.ts)　`packages/domain/src/skill-access.ts`

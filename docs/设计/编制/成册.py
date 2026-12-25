@@ -95,7 +95,7 @@ def title(file):
     return file.read_text(encoding='utf-8').split('\n', 1)[0][2:]
 
 
-def inline(text, file, rich=False):
+def inline(text, file, rich=False, linked_svgs=None):
     def convert(m):
         code, bold, caption, to = m.groups()
         if not rich:
@@ -104,9 +104,17 @@ def inline(text, file, rich=False):
             return '<code>' + escape(code) + '</code>'
         if bold:
             return '<strong>' + decorate_badges(escape(bold)) + '</strong>'
-        dest = (file.parent / to).resolve()
+        if to.startswith(('http://', 'https://')):
+            return f'<a href="{escape(to, quote=True)}" target="_blank" rel="noopener">{decorate_badges(escape(caption))}</a>'
+        path_part, _, _frag = to.partition('#')
+        dest = file if not path_part else (file.parent / path_part).resolve()
         if not dest.exists():
             raise ValueError(f'{file.stem} 指向不存在的路径 {to}')
+        if dest.suffix == '.svg' and dest.is_relative_to(BASE):
+            if linked_svgs is not None:
+                linked_svgs.append(dest)
+            rel_svg = './' + dest.relative_to(BASE).as_posix()
+            return f'<a href="{escape(rel_svg, quote=True)}" target="_blank" rel="noopener">{decorate_badges(escape(caption))}</a>'
         if dest in TARGETS:
             return '<a href="#' + TARGETS[dest] + '">' + decorate_badges(escape(caption)) + '</a>'
         cross = resolve_cross_volume(dest)
@@ -525,7 +533,7 @@ def page():
     ]
 
     for pos, (src, key, name, tag, item_blocks, h2_list, cats, _) in enumerate(parsed_Chapters):
-        fmt = lambda s: inline(s, src, rich=True)
+        fmt = lambda s: inline(s, src, rich=True, linked_svgs=used)
         is_appendix = key.startswith('a')
         label = '工程导读' if key == 'tech' else ('第 ' + key[1:] + ' 章' if key[0] == 'c' else '附表 ' + key[1:])
         data.append(

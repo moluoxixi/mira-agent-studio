@@ -11,6 +11,7 @@ export const serverProjects = [
   'packages/domain',
   'packages/runner',
   'apps/api',
+  'apps/api-hono',
   'apps/executor',
 ]
 export const webOutput = () => resolve(process.env.MIRA_DIST || 'apps/web/dist')

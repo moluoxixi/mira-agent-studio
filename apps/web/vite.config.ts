@@ -23,6 +23,7 @@ export default defineConfig({
   },
   server: {
     fs: {
+      allow: ['.', '../../packages/contracts', '../../packages/domain', '../../node_modules'],
       deny: [
         '.env',
         '.env.*',

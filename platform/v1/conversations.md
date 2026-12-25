@@ -1,6 +1,6 @@
 # 会话、提问、任务和结果
 
-**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/enterprise-acceptance.md)。
+**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/01-identity-and-space.md)。
 
 [工作台](../README.md) · [Agent 与环境](environments.md) · [执行前审批](approvals.md) · [任务执行](runtime-jobs.md) · [数据操作](conversations.sql)
 
@@ -33,4 +33,4 @@
 
 ## 验收入口
 
-[提交与追问](../../tests/platform/conversations.test.mjs) · [访问修订](../../tests/platform/knowledge-revisions.test.mjs) · [审批与重试](../../tests/platform/approvals.test.mjs) · [三种产品的检索及重建](../../tests/platform/runtime-knowledge.test.mjs) · [工作台审批与权限](../../tests/platform-ui/enterprise.test.mjs)
+[提交与追问](../../tests/platform/conversations.test.mjs) · [访问修订](../../tests/platform/knowledge-revisions.test.mjs) · [审批与重试](../../tests/platform/approvals.test.mjs) · [三种产品的检索及重建](../../tests/platform/runtime-knowledge.test.mjs)（原 `tests/platform-ui/enterprise.test.mjs` 已移除）

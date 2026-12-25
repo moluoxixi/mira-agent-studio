@@ -1,7 +1,4 @@
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { discover, suiteNames, testArgs, testEnvironment } from './test-suites.ts'
 
 const [suite = 'test', filter] = process.argv.slice(2)
@@ -30,22 +27,6 @@ if (suite === 'list') {
   }
 } else {
   const paths = files(suite)
-  if (suite === 'e2e') {
-    const folder = mkdtempSync(join(tmpdir(), 'mira-browser-'))
-    process.on('exit', () => rmSync(folder, { recursive: true, force: true }))
-    env.MIRA_DIST = join(folder, 'dist')
-    env.MIRA_DATA_DIR = join(folder, 'data')
-    env.MIRA_SANDBOX = 'text'
-    await node([
-      'scripts/build.ts',
-      '--project',
-      'apps/web',
-      '--outDir',
-      env.MIRA_DIST,
-      '--logLevel',
-      'error',
-    ])
-  }
   if (suite === 'local') {
     await node(['scripts/model.ts'])
     await node(['scripts/model.ts', '--4b'])

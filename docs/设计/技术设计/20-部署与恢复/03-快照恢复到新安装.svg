@@ -34,7 +34,7 @@
 <circle cx="220.0" cy="459" r="5" fill="#5142bd"></circle>
 <line x1="225.0" y1="459" x2="902.6666666666666" y2="459" stroke="#5142bd" stroke-width="2.3"></line>
 <polygon points="902.7,459 889.7,453.0 889.7,465.0" fill="#5142bd"></polygon>
-<rect x="408.33333333333326" y="422" width="310" height="31" rx="3" fill="#f6f8fc"></rect>
+<rect x="430.33333333333326" y="422" width="266" height="31" rx="3" fill="#f6f8fc"></rect>
 <text x="563.3" y="446" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="middle">核同栈同版，隔离原写者</text>
 <text x="65" y="452" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="start">03</text>
 <circle cx="563.3333333333333" cy="528" r="5" fill="#15627c"></circle>

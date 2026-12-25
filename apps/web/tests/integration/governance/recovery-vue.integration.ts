@@ -5,21 +5,21 @@ import { compileView } from '../../helpers/vue.ts'
 
 test('恢复管理与接任面板可经生产模板编译，禁用控件由外层提供恢复提示', () => {
   const root = new URL('../../../src/', import.meta.url)
-  const names = readdirSync(new URL('features/recovery/components/', root)).filter((n) =>
-    /^Recovery.*\.vue$/.test(n),
+  const names = readdirSync(new URL('modules/management/recovery/components/', root)).filter((n) =>
+    /^Recovery/.test(n),
   )
-  assert.ok(names.includes('RecoveryHandover.vue') && names.includes('RecoveryPanel.vue'))
+  assert.ok(names.includes('RecoveryHandover') && names.includes('RecoveryPanel'))
   for (const filename of [
-    'features/platform/pages/Platform.vue',
-    'shared/ui/Button.vue',
-    ...names.map((n) => 'features/recovery/components/' + n),
+    'modules/settings/platform/index.vue',
+    'components/BaseButton/index.vue',
+    ...names.map((n) => 'modules/management/recovery/components/' + n + '/index.vue'),
   ]) {
     const { source: code } = compileView(filename)
-    if (filename === 'shared/ui/Button.vue') {
+    if (filename === 'components/BaseButton/index.vue') {
       assert.match(code, /<span[^>]+:tabindex="why/)
       assert.match(code, /role="tooltip"/)
       assert.match(code, /:disabled="!!why"/)
     }
-    if (filename === 'features/platform/pages/Platform.vue') assert.match(code, /<RecoveryPanel/)
+    if (filename === 'modules/settings/platform/index.vue') assert.match(code, /<RecoveryPanel/)
   }
 })

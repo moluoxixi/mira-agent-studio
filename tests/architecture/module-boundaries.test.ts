@@ -5,11 +5,12 @@ import { dirname, posix, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { parse } from 'vue/compiler-sfc'
+import { parse, type SFCDescriptor } from 'vue/compiler-sfc'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const web = 'apps/web/src/'
 const api = 'apps/api/src/'
+const honoApi = 'apps/api-hono/src/'
 const workspaces = new Map<string, string>()
 const manifest = (dir: string) => JSON.parse(readFileSync(resolve(root, dir, 'package.json'), 'utf8'))
 for (const folder of ['apps', 'packages']) {
@@ -25,7 +26,7 @@ function sources(dir: string): string[] {
   return readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((entry) => {
     if (['dist', 'node_modules', 'reports', 'coverage'].includes(entry.name) || entry.name.startsWith('.'))
       return []
-    const file = dir + '/' + entry.name
+    const file = posix.join(dir, entry.name)
     if (entry.isDirectory()) return sources(file)
     return entry.isFile() && /\.(?:[cm]?[jt]s|vue)$/.test(entry.name) ? [file] : []
   })
@@ -34,12 +35,13 @@ function sources(dir: string): string[] {
 const project = (file: string) => file.match(/^(?:apps|packages)\/[^/]+/)?.[0]
 const isCase = (file: string) => /\.(test|integration|e2e)(?:\.[cm]?[tj]s)?$/.test(file)
 const testing = (file: string) => /(^|\/)tests\//.test(file) || isCase(file)
-const framework = /^(?:@nestjs\/|@fastify\/|fastify(?:\/|$)|hono(?:\/|$)|@hono\/)/
+const nest = /^(?:@nestjs\/|@fastify\/|fastify(?:\/|$))/
+const hono = /^(?:hono(?:\/|$)|@hono\/)/
+const framework = (target: string) => nest.test(target) || hono.test(target)
 const vue = /^(?:vue(?:\/|$)|@vue\/)/
-const moduleOf = (file: string) => file.match(/^apps\/api\/src\/modules\/([^/]+)\//)?.[1]
-const featureOf = (file: string) => file.match(/^apps\/web\/src\/features\/([^/]+)\//)?.[1]
+const moduleOf = (file: string) => file.match(/^apps\/api(?:-hono)?\/src\/modules\/([^/]+)\//)?.[1]
 const adapter = (file: string) =>
-  /^apps\/api\/src\/(?:bootstrap|http|protocols)\//.test(file) || /\.(?:controller|module)\.ts$/.test(file)
+  file.startsWith(honoApi + 'bootstrap/') || file.startsWith(honoApi + 'http/')
 
 function targetOf(file: string, id: string) {
   const specifier = id.split('?')[0]
@@ -50,14 +52,14 @@ function targetOf(file: string, id: string) {
 }
 
 const edges: { file: string; target: string; specifier: string }[] = []
-const templates = new Map<string, string>()
+const components = new Map<string, SFCDescriptor>()
 const wildcards: string[] = []
 for (const file of ['apps', 'packages', 'scripts', 'tests'].flatMap(sources)) {
   let source = readFileSync(resolve(root, file), 'utf8')
   if (file.endsWith('.vue')) {
     const { descriptor, errors } = parse(source, { filename: file })
     assert.deepEqual(errors, [], file)
-    templates.set(file, descriptor.template?.content || '')
+    components.set(file, descriptor)
     source = [descriptor.script?.content, descriptor.scriptSetup?.content].join('\n')
   }
   if (/\/(?:ui|public)\.ts$/.test(file) && /\bexport\s+\*/.test(source)) wildcards.push(file)
@@ -80,9 +82,9 @@ test('共享协议独立于界面、服务和运行环境，前后端不跨目�
       if (to && from !== to && (to.startsWith('apps/') || !specifier.startsWith('@mira/'))) return true
       if (target.startsWith('scripts/') || target.startsWith('../')) return true
       if (from === 'packages/contracts') return !target.startsWith('packages/contracts/src/')
-      if (from.startsWith('packages/') && (vue.test(target) || framework.test(target))) return true
+      if (from.startsWith('packages/') && (vue.test(target) || framework(target))) return true
       if (from === 'apps/web' || from === 'packages/domain')
-        return isBuiltin(target) || framework.test(target) || target.startsWith('packages/runner/')
+        return isBuiltin(target) || framework(target) || target.startsWith('packages/runner/')
       return vue.test(target)
     }),
     [],
@@ -93,46 +95,108 @@ test('HTTP 框架留在适配层，任务、执行与数字员工通过各自的
   assert.deepEqual(wildcards, [])
   assert.deepEqual(
     runtime.filter(({ file, target }) => {
-      if (!file.startsWith(api) && !file.startsWith('scripts/')) return false
+      const backend = file.startsWith(honoApi) ? honoApi : api
+      if (!file.startsWith(backend) && !file.startsWith('scripts/')) return false
+      if (framework(target)) return !adapter(file) || !hono.test(target)
+      if (target.startsWith(honoApi + 'bootstrap/')) return !file.startsWith(honoApi + 'bootstrap/')
+      if (target.startsWith(honoApi + 'http/')) return !adapter(file)
+      if (target.startsWith(api + 'protocols/') && target !== api + 'protocols/public.ts')
+        return !file.startsWith(api + 'protocols/')
       if (
-        framework.test(target) ||
-        target.startsWith(api + 'http/') ||
-        (target.startsWith(api + 'protocols/') && target !== api + 'protocols/public.ts')
-      )
-        return !adapter(file)
-      if (
-        file.startsWith(api + 'domain/') &&
-        (moduleOf(target) || target.startsWith(api + 'infrastructure/'))
+        file.startsWith(backend + 'domain/') &&
+        (moduleOf(target) || target.startsWith(backend + 'infrastructure/'))
       )
         return true
       if (!moduleOf(target) || moduleOf(file) === moduleOf(target)) return false
-      if (adapter(file) && target.endsWith('.module.ts')) return false
-      return !/^apps\/api\/src\/modules\/[^/]+\/public\.ts$/.test(target)
+      return !/^apps\/api(?:-hono)?\/src\/modules\/[^/]+\/public\.ts$/.test(target)
     }),
     [],
   )
 })
 
-test('组件和功能模块不回引整页，业务模板共用带原因提示的禁用控件', () => {
-  assert.deepEqual(
-    runtime.filter(({ file, target }) => {
-      if (!file.startsWith(web) || !target.startsWith(web)) return false
-      if (file.startsWith(web + 'shared/')) return !target.startsWith(web + 'shared/')
-      // Only the route table can dynamically mount full pages and top-level dialogs.
-      if (file === web + 'app/App.vue') return false
-      if (target.includes('/pages/') && !target.endsWith('.css')) return true
-      if (featureOf(file) && target.startsWith(web + 'app/'))
-        return !/\/app\/(?:studio|web)(?:\.ts)?$/.test(target)
-      return (
-        !!featureOf(target) &&
-        featureOf(file) !== featureOf(target) &&
-        !/^apps\/web\/src\/features\/[^/]+\/(?:public|ui)(?:\.ts)?$/.test(target)
+test('Vue 组件使用 TypeScript，模板不注入 HTML，列表和条件分开处理', () => {
+  for (const [file, component] of components) {
+    for (const script of [component.script, component.scriptSetup]) {
+      if (script) assert.equal(script.lang, 'ts', file)
+    }
+    const nodes = [...(component.template?.ast?.children ?? [])]
+    for (const node of nodes) {
+      if (!('props' in node)) continue
+      nodes.push(...node.children)
+      const directives = node.props.map((prop) => ('rawName' in prop ? prop.rawName : undefined))
+      const at = file + ':' + node.loc.start.line
+      assert.ok(!directives.includes('v-html'), at + ' 禁止 v-html')
+      assert.ok(
+        !directives.includes('v-if') || !directives.includes('v-for'),
+        at + ' 同一元素混用 v-if 和 v-for',
       )
-    }),
+    }
+  }
+})
+
+function crossesWebBoundary(file: string, target: string) {
+  const owner = (path: string) => path.match(/^modules\/[^/]+\/[^/]+\//)?.[0]
+  const from = owner(file)
+  const to = owner(target)
+  const shell = file === 'App.vue' || file === 'main.ts' || file.startsWith('layouts/')
+  if (target === 'App.vue' || target === 'main.ts' || target.startsWith('layouts/')) return !shell
+  if (!to) return false
+  if (file === 'App.vue' && target === 'modules/settings/access/index.vue') return false
+  const path = target.slice(to.length)
+  if (from !== to) return !(shell || from) || !/^(?:public|ui)(?:\.ts)?$/.test(path)
+  if (/^(?:pages\/[^/]+\/)?index\.vue$/.test(path)) return file !== to + 'route.ts'
+  const page = path.match(/^pages\/[^/]+\//)?.[0]
+  return !!page && !file.startsWith(to + page)
+}
+
+test('工作台跨模块只走公开入口，子页私有实现不被外部引用', () => {
+  const agent = 'modules/workbench/agent/'
+  const editor = agent + 'pages/editor/'
+  const component = editor + 'components/AgentBasics/index.vue'
+  assert.equal(crossesWebBoundary(editor + 'index.vue', component), false)
+  assert.equal(crossesWebBoundary(agent + 'index.vue', component), true)
+  assert.equal(crossesWebBoundary(agent + 'pages/use/index.vue', component), true)
+  assert.equal(crossesWebBoundary(agent + 'route.ts', editor + 'index.vue'), false)
+  assert.equal(crossesWebBoundary(component, editor + 'index.vue'), true)
+  assert.equal(crossesWebBoundary('modules/resources/agent/index.vue', agent + 'client'), true)
+  assert.equal(crossesWebBoundary('modules/resources/agent/index.vue', agent + 'ui'), false)
+  assert.equal(crossesWebBoundary('composables/useWorkspace.ts', agent + 'public'), true)
+
+  assert.deepEqual(
+    runtime.filter(
+      ({ file, target }) =>
+        file.startsWith(web) &&
+        target.startsWith(web) &&
+        crossesWebBoundary(file.slice(web.length), target.slice(web.length)),
+    ),
     [],
   )
-  for (const [file, template] of templates) {
-    if (file === web + 'shared/ui/Button.vue') continue
+})
+
+test('工作台按入口、布局、模块和公共目录放置文件，业务模板共用带原因提示的禁用控件', () => {
+  const registered = new Set(
+    runtime
+      .filter(({ file }) => /^apps\/web\/src\/modules\/[^/]+\/[^/]+\/route\.ts$/.test(file))
+      .map(({ target }) => target),
+  )
+  for (const file of sources(web)) {
+    const path = file.slice(web.length)
+    assert.match(
+      path,
+      /^(?:App\.vue$|main\.ts$|modules\/[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*\/|(?:layouts|components|composables|utils|router|permissions|types|constants)\/)/,
+      file,
+    )
+    if (
+      /^modules\/[^/]+\/[^/]+\/(?:pages\/[^/]+\/)?index\.vue$/.test(path) &&
+      path !== 'modules/settings/access/index.vue'
+    )
+      assert.ok(registered.has(file), file + ' 缺少模块路由')
+    if (file.endsWith('.vue') && path.includes('components/'))
+      assert.match(path, /components\/[A-Z]\w*\/index\.vue$/, file)
+  }
+  for (const [file, component] of components) {
+    if (file === web + 'components/BaseButton/index.vue') continue
+    const template = component.template?.content || ''
     assert.doesNotMatch(
       template,
       /<(?:button|input|select|textarea|Btn)\b(?:[^>"']|"[^"]*"|'[^']*')*?\s(?:v-bind:|:)?disabled(?=[\s=>/])/,
@@ -160,6 +224,7 @@ test('工作区独立声明运行依赖，应用与包共用根锁文件', () =>
   const locked = JSON.parse(readFileSync(resolve(root, 'package-lock.json'), 'utf8')).packages
   assert.deepEqual([...workspaces.keys()].sort(), [
     '@mira/api',
+    '@mira/api-hono',
     '@mira/contracts',
     '@mira/domain',
     '@mira/executor',
@@ -183,10 +248,7 @@ test('工作区独立声明运行依赖，应用与包共用根锁文件', () =>
         return (
           dependency !== name &&
           !pkg.dependencies?.[dependency] &&
-          !(
-            (testing(file) || !file.startsWith(dir + '/src/') || file === api + 'bootstrap/development.ts') &&
-            pkg.devDependencies?.[dependency]
-          )
+          !((testing(file) || !file.startsWith(dir + '/src/')) && pkg.devDependencies?.[dependency])
         )
       }),
       [],
@@ -194,11 +256,11 @@ test('工作区独立声明运行依赖，应用与包共用根锁文件', () =>
   }
   for (const dir of ['', ...workspaces.values()]) {
     const pkg = manifest(dir)
+    const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
     assert.deepEqual(
-      Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter((key) =>
-        /^(?:hono$|@hono\/)/.test(key),
-      ),
+      deps.filter((key) => nest.test(key) || (dir !== 'apps/api-hono' && hono.test(key))),
       [],
+      dir,
     )
   }
 })

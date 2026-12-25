@@ -13,7 +13,7 @@ import { unload } from '../../apps/api/src/modules/models/models.ts'
 import { emptyConfig, type Action } from '@mira/domain/types'
 import type { ChatRequest } from '@mira/contracts/sessions'
 import { importSkill } from '@mira/domain/skill'
-import { starters } from '../../apps/web/src/features/agents/starters.ts'
+import { starters } from '../../apps/web/src/modules/workbench/agent/starters.ts'
 
 function setupRuntime(db: Store, t: test.TestContext) {
   if (!process.env.MIRA_TEST_SANDBOX) return new Runtime(db)

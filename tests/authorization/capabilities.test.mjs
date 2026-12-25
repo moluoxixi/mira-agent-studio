@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser } from './support.mjs'
@@ -98,7 +99,7 @@ test('AC78 只核对原单时不借用原应用投递资格，受限核对方缺
   assert.equal(s.count('dispatch'), 2)
 })
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC06 工作台可登录，未登记的仓储不签发、不建单，普通用户无策略权限', async (t) => {
     const { workspace } = await import('./workbench.mjs')
     const { random } = await import('./support.mjs')

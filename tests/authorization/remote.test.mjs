@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { origin, random, basic } from './support.mjs'
@@ -5,7 +6,7 @@ import { workspace } from './workbench.mjs'
 import { lookup, approve } from './stack.mjs'
 import { serveStockMcp } from '../../services/stock-mcp/src/main.ts'
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC30 受管远端 MCP 一次性回调，隔离凭据、原请求和库存结果', async (t) => {
     const remote = await origin(),
       resource = remote + '/mcp'

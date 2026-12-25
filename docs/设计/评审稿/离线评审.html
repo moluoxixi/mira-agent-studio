@@ -1662,7 +1662,7 @@
 <p>同一资源仅一份详情。资源菜单供查阅与选择，管理入口只提供获准的配置动作。发布人从首页待办直达发布申请。只有运行任务资格的人从任务详情查本次进度，不能由此查看其他人的运行记录。平台运营方的租户开通、底层套件和部署诊断放在独立运维范围，租户管理员无跨企业入口。</p>
 <p><a class="named" id="old"></a></p>
 <h2 id="menus-s3">从现有十个管理菜单迁移</h2>
-<p>按 <a href="../../../apps/web/src/app/App.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/app/App.vue">App.vue 的现有入口</a>核对。下表按十个旧侧栏项计数，<code>changes</code> 和 <code>connections</code> 是页内子路由。账号区另有 <code>platform</code>，迁到受控运维域。<code>directory</code> 仅定位受限成员选择器，不能编辑企业通讯录。旧书签先重新认证并检查目标权限，再定位原对象。没有安全等价入口的写操作退役，不能悄悄替用户提交一次新操作。</p>
+<p>按 <a href="../../../apps/web/src/App.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/App.vue">App.vue 的现有入口</a>核对。下表按十个旧侧栏项计数，<code>changes</code> 和 <code>connections</code> 是页内子路由。账号区另有 <code>platform</code>，迁到受控运维域。<code>directory</code> 仅定位受限成员选择器，不能编辑企业通讯录。旧书签先重新认证并检查目标权限，再定位原对象。没有安全等价入口的写操作退役，不能悄悄替用户提交一次新操作。</p>
 <div aria-label="旧菜单及路由 · 新去向 · 迁移时必须验证" class="scrolltab" role="region" tabindex="0"><table>
 <thead>
 <tr>
@@ -5396,7 +5396,7 @@
 </thead>
 <tbody>
 <tr>
-<td>P0 · <a href="../../../apps/web/src/features/teams/pages/Team.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/features/teams/pages/Team.vue">旧团队</a>与<a href="../../../apps/web/src/app/App.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/app/App.vue">导航</a></td>
+<td>P0 · <a href="../../../apps/web/src/modules/settings/team/index.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/settings/team/index.vue">旧团队</a>与<a href="../../../apps/web/src/App.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/App.vue">导航</a></td>
 <td>恢复团队当租户会使门店登录和跨空间共享互相绑定。企业是隔离根，空间是虚拟协作范围。普通工作不强制切换。菜单、按钮及后端处理器按同一动作和对象复核</td>
 <td><a href="#old">十项菜单</a>、EA01–EA18</td>
 </tr>
@@ -5433,7 +5433,7 @@
 <h3 id="review-s3">本次复审如何定位差距</h3>
 <ol>
 <li><strong>请求实际到哪里。</strong> 本机验收时标为 Java 的工作台端口 53141 由 Node 提供，Java 在 53151。直接向 Java 发送不带登录凭据的空 JSON 请求，<code>/api/start</code>、<code>/api/login</code>、<code>/api/state</code>、<code>/api/run</code>、<code>/api/jobs</code>、<code>/api/enterprise</code> 返回 404，<code>/api/v1/session</code> 返回 401。端口只描述当时现场。<a href="../../../apps/api-java/src/main/java/io/mira/platform/Main.java" title="仓库或原参考目录中的文件 · ../../../apps/api-java/src/main/java/io/mira/platform/Main.java">Java 路由</a>仅处理 v1。<a href="../../../apps/api/src/modules/platform/enterprise.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/platform/enterprise.ts">工作台网关</a>只转成员核验、知识库和目录白名单操作。</li>
-<li><strong>谁真正受理和审批。</strong> <a href="../../../apps/web/src/features/workroom/pages/Workroom.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/features/workroom/pages/Workroom.vue">对话入口</a>通过<a href="../../../apps/web/src/features/tasks/composables/useWork.ts" title="仓库或原参考目录中的文件 · ../../../apps/web/src/features/tasks/composables/useWork.ts">任务请求</a>到 <a href="../../../apps/api/src/modules/jobs/jobs.controller.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/jobs/jobs.controller.ts">NestJS 任务控制器</a>。在 Java 入口对应的隔离验收现场，只读盘点工作台库有 15 个任务、8 条业务操作。平台库有 16 条知识使用记录，任务、审批、运行及 Agent 发布记录均为 0。抽查一笔待批和一笔已办结业务，均在工作台库。这是当时快照，复验须按每次操作前后增量判断。</li>
+<li><strong>谁真正受理和审批。</strong> <a href="../../../apps/web/src/modules/workbench/chat/index.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/workbench/chat/index.vue">对话入口</a>通过<a href="../../../apps/web/src/modules/workbench/tasks/composables/useWork.ts" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/workbench/tasks/composables/useWork.ts">任务请求</a>到 <a href="../../../apps/api/src/modules/jobs/jobs.controller.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/jobs/jobs.controller.ts">NestJS 任务控制器</a>。在 Java 入口对应的隔离验收现场，只读盘点工作台库有 15 个任务、8 条业务操作。平台库有 16 条知识使用记录，任务、审批、运行及 Agent 发布记录均为 0。抽查一笔待批和一笔已办结业务，均在工作台库。这是当时快照，复验须按每次操作前后增量判断。</li>
 <li><strong>什么测试会漏报。</strong> <a href="../../../tests/platform-ui/enterprise.test.mjs" title="仓库或原参考目录中的文件 · ../../../tests/platform-ui/enterprise.test.mjs">工作台联验</a>在两种企业服务前都启动 NestJS 工作台。它能证明网关对接，但不能证明 Java 独自登录或下单。<a href="../技术设计/22-工程索引/02-接口与操作.md" title="仓库或原参考目录中的文件 · ../技术设计/22-工程索引/02-接口与操作.md">接口索引</a>列 56 条工作台方法路径和 7 类 v1 路径，范围、动作与调用者不同。按<a href="#routes">入口归属表</a>逐项核验。</li>
 <li><strong>已有结果如何保留。</strong> <a href="../../../task/platform-acceptance.md" title="仓库或原参考目录中的文件 · ../../../task/platform-acceptance.md">分项验收记录</a>中的 RAGFlow、Dify、组织快照、库存与审批是真实的局部成果。FastGPT 仅协议测试。阿里云使用官方接口的本地模拟，参考节点只恢复问题和摘要，未证明原生会话。真实云联验等待通知。已接入能力可复用，独立运行要重新取证。</li>
 </ol>
@@ -5656,7 +5656,7 @@
 <tbody>
 <tr>
 <td>首次接入</td>
-<td><a href="../../../apps/web/src/features/knowledge/components/LibraryConnection.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/features/knowledge/components/LibraryConnection.vue">原工作台连接管理</a>先验证再确认</td>
+<td><a href="../../../apps/web/src/modules/resources/knowledge/components/LibraryConnection/index.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/resources/knowledge/components/LibraryConnection/index.vue">原工作台连接管理</a>先验证再确认</td>
 <td>同租户并发首次接入只能成功一次。未接入不阻断无知识依赖的任务</td>
 </tr>
 <tr>
@@ -5727,7 +5727,7 @@
 <p><strong>现有调用链。</strong> <code>packages/runner/src/worker-wire.ts</code> 的 <code>RunSpec</code> 含任务、运行、尝试和执行代次。<code>apps/api/src/protocols/a2a.ts</code> 的入站消息交给 <code>jobs.start</code>。<code>apps/api/src/modules/runtime/collaboration.ts</code> 中，外部委托登记子运行并直接访问远端，内部协作才调用 <code>runChild</code>。不能要求每条子运行都交出本地沙箱释放证明。</p>
 <p><strong>步骤与回执。</strong> 在现行 <code>runtime/collaboration.ts</code> 中，<code>delegate</code> 返回后更新外部协作运行。<code>apps/api/src/modules/operations/program.ts</code> 的 <code>offer.execute</code> 返回且复核通过后，写入步骤结果及状态，再由 <code>jobs/execute.ts</code> 的日志回调保存任务进度。例如一轮补货建议中，库存助手返回的「库存 8 件」是协作意见，Mira 在任务进度中保存获准的步骤结果或引用，任务中心按权展示。入口 Agent 汇总的建议才是整轮结果。仅咨询不产生采购单。另有独立人工复核时须等待决定，业务写入另查原操作回执。双端目标要求同库同步处理时原子保存，异步到达时允许凭已保存证据补记。该故障用例不代表现行版本已经存在独立回执表。</p>
 <p><strong>恢复缺口。</strong> <code>sandbox.ts</code> 与 <code>apps/api/src/modules/execution/remote-runner.ts</code> 的关闭、<code>apps/api/src/modules/jobs/execute.ts</code> 的保存逻辑尚不能证明收尾意图、清理结果和终态在崩溃后可连续恢复。未领取任务以状态、修订和无发件证据结束，已领取的尝试先存意图再核清外部结果。操作运行持有的原资源必须核双租约。保管期间只接受当前资源修订和责任方的受限清理。已释放后凭当前任务租约与历史证据补结案。一次尝试最多一份最终结果。历史回执与当前写入权分别验证。恢复业务和受限核对使用不同的准入条件。</p>
-<p><strong>事件证据。</strong> <code>apps/api/src/modules/jobs/job-events.ts</code> 按团队、任务和 <code>seq</code> 存事件。<code>apps/api/src/protocols/job-events.ts</code> 将数字序号用作 SSE 的任务游标，<code>apps/web/src/features/tasks/job-stream.ts</code> 只交付完整帧。<code>apps/executor/src/journal/worker-log.ts</code> 的 SQLite WAL 保护节点回执账本，已确认记录可被删除。<code>remote-runner.ts</code> 保存节点进度后确认，换节点时可使用内存里的 SDK 交互记录，无法据此保证进程重启后回放全部源事件。<code>sourceSeq</code> 和源 <code>eventId</code> 仅在通道具备并验证对应能力时使用。</p>
+<p><strong>事件证据。</strong> <code>apps/api/src/modules/jobs/job-events.ts</code> 按团队、任务和 <code>seq</code> 存事件。<code>apps/api/src/protocols/job-events.ts</code> 将数字序号用作 SSE 的任务游标，<code>apps/web/src/modules/workbench/tasks/job-stream.ts</code> 只交付完整帧。<code>apps/executor/src/journal/worker-log.ts</code> 的 SQLite WAL 保护节点回执账本，已确认记录可被删除。<code>remote-runner.ts</code> 保存节点进度后确认，换节点时可使用内存里的 SDK 交互记录，无法据此保证进程重启后回放全部源事件。<code>sourceSeq</code> 和源 <code>eventId</code> 仅在通道具备并验证对应能力时使用。</p>
 <p><strong>同名字段。</strong> <code>apps/api/src/modules/staff/plans.ts</code> 将业务 <code>eventId</code> 与规则编号一起派生去重标识，在团队和工号内查原事项，并比对 <code>reference</code>。目标按租户、岗位和规则重编作用域并保留旧事件键。该字段与适配器来源事件号、任务事件复合标识、SSE 游标分别处理。</p>
 <h3 id="review-s13">W　持久工作区可以延续对话，仍需验证挂载与恢复</h3>
 <p><strong>产品判断。</strong> 将工作文件和 Harness 历史放到生命周期独立于沙箱的持久存储。恢复时平台会话、原任务和已确认内容保持不变，执行实例可以更换。控制端保管授权、业务步骤和真实回执。接管原执行、重连网页、首次确认、补记回执不产生新运行。已释放的实例不能再接受指令，确需继续计算才按 R 节登记新尝试。工作区不能恢复进程内存或未提交的修改。</p>

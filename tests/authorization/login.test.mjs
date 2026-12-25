@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -7,7 +8,7 @@ import { Directory, settings } from '../../services/identity/src/store.ts'
 import { workspace } from './workbench.mjs'
 import { browser, random } from './support.mjs'
 
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' AC09 登录回调绑定浏览器、状态、签发者，双窗口只能建立一个会话', async (t) => {
     const { s, f, b, base, post, login } = await workspace(t, backend)
     const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
@@ -85,7 +86,7 @@ for (const backend of ['nest', 'java']) {
   )
 }
 
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' · AC09 浏览器回调不能越过安装切版，失败事务不复用，重新登录使用新代次', async (t) => {
     const { writeFileSync } = await import('node:fs')
     const { f, b, base, login, cfg } = await workspace(t, backend)

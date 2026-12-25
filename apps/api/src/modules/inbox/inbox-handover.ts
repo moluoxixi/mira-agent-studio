@@ -78,7 +78,7 @@ function sheets(name: string, data: string) {
           : ','
     return [csvLines(data, sep)]
   }
-  // apps/web/src/shared/files/sheet.ts already extracts visible cells and neutralizes formulas.
+  // apps/web/src/utils/files/sheet.ts already extracts visible cells and neutralizes formulas.
   const result: Line[][] = []
   let line = 0
   for (const row of data.split('\n')) {

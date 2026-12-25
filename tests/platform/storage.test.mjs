@@ -68,7 +68,6 @@ test('PF07 | DB01 每个迁移片段、索引、触发器与获批表定义一�
 })
 
 for (const backend of backends) {
-  const other = backends.find((b) => b !== backend)
   test(backend + ' | 单写锁、安装归属、密钥和结构，拒绝接管或自动修复', async (t) => {
     const f = await fixture(t, backend)
     f.config.actors.push(user('north', 'ADMIN'))
@@ -85,14 +84,12 @@ for (const backend of backends) {
     const writer = f.database + '.writer'
     assert.ok(existsSync(writer))
     await f.refuseStart()
-    await f.refuseStart(other)
     assert.ok(existsSync(writer))
     assert.deepEqual(await f.ok('/api/v1/session'), session)
     await f.stop()
     assert.equal(existsSync(writer), false)
     const snapshot = () => digest(readFileSync(f.database))
     const initial = snapshot()
-    await f.refuseStart(other)
     await f.refuseStart(backend, { MIRA_TEST_DATA_KEY: key() })
     assert.equal(snapshot(), initial)
     const folder = join(f.dir, 'release')

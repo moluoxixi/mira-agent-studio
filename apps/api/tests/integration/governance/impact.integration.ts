@@ -1,16 +1,10 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
-import type { AddressInfo } from 'node:net'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
 import { Store } from '../../../src/infrastructure/storage/store.ts'
 import { Jobs } from '../../../src/modules/jobs/jobs.ts'
 import { Runtime } from '../../../src/modules/runtime/runtime.ts'
 import { AppError, trialHash, uid } from '../../../src/domain/core.ts'
 import { newService } from '../../../src/modules/mcp/mcp.ts'
-import { application } from '../../../src/bootstrap/http.ts'
 import { configureEnvironment } from '../../../src/modules/execution/environments.ts'
 import type { Sandboxes } from '@mira/runner/sandbox'
 import { businessApi } from '../../../src/modules/operations/operations.ts'
@@ -653,80 +647,6 @@ test('岗位工具回收不重写旧试岗凭证，其他工号继续办理，�
   )
   assert.ok(f.assign(b, 'post'))
   assert.throws(() => f.view({ ...revoke, impactLock: p.lock }), /清单/)
-})
-
-test('真实 HTTP 服务强制预览且拒绝绕过，确认后清单、通知、复核结论可重开数据库读取', async (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'mira-impact-test-'))
-  const file = join(dir, 'impact.sqlite')
-  const store = new Store(file, local)
-  store.telemetry = undefined
-  const session = store.onboard(),
-    user = session.user,
-    team = store.profile(user).teams[0].id
-  const server = await application(store, { generate: async () => ({ text: '已核实', tokens: 1 }) })
-  let closed = false
-  async function close() {
-    await server.dispose()
-    store.db.close()
-    closed = true
-  }
-  t.after(async () => {
-    if (!closed) await close()
-    rmSync(dir, { recursive: true })
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
-  async function call(path: string, x: Action) {
-    const r = await fetch(base + '/api/' + path, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: base,
-        Cookie: 'mira_session=' + session.token,
-        'X-Mira-User': user,
-      },
-      body: JSON.stringify({ team, ...x }),
-    })
-    return { status: r.status, body: await r.json() }
-  }
-  const profile = await call('staff', {
-    op: 'profile',
-    code: 'M01',
-    name: '模拟岗',
-    agents: [store.space(user, team).team.agents[0].id],
-    manager: user,
-    stamp: store.state(user, team).staffStamp,
-    title: '业务办理',
-    department: '采购',
-    duties: '确认到货',
-  })
-  assert.equal(profile.status, 200)
-  const view = (await call('impact', { op: 'list' })).body as ImpactView
-  const reviewed = await call('impact', { op: 'review', stamp: view.stamp, ids: [view.grants[0].id] })
-  assert.equal(reviewed.status, 200)
-  const s = store.space(user, team).team.services[1]
-  const op = { op: 'service.update', id: s.id, at: s.at, enabled: false, allowed: [], impactCheck: false }
-  const blocked = await call('action', op)
-  assert.equal(blocked.status, 409)
-  assert.ok(blocked.body.impactPreview.items.length)
-  assert.ok(store.space(user, team).team.services[1].enabled)
-  assert.equal((await call('action', { ...op, impactLock: 'bad' })).status, 409)
-  const ok = await call('action', { ...op, impactLock: blocked.body.impactPreview.lock })
-  assert.equal(ok.status, 200)
-  const before = (await call('impact', { op: 'notices' })).body as ImpactInbox
-  assert.ok(before.unread)
-  await close()
-  const reopened = new Store(file, local)
-  try {
-    const after = impactApi(reopened, user, { op: 'list', team }) as ImpactView
-    assert.deepEqual(impactApi(reopened, user, { op: 'notices', team }), before)
-    assert.ok(after.grants.find((g) => g.id === view.grants[0].id)?.reviewed)
-    assert.deepEqual(after.records[0].items, blocked.body.impactPreview.items)
-    assert.equal(reopened.space(user, team).team.services[1].enabled, false)
-  } finally {
-    reopened.db.close()
-  }
 })
 
 test('紧急停用共用助手的工具时，只有获该工具授权的工号暂停，另一工号可继续建计划', async (t) => {

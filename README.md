@@ -1,38 +1,41 @@
 # Mira Studio · 企业 Agent 工作台
 
-**工作台 · [企业授权与仓储验收](docs/授权部署与联验.md)**　用 `npm run authorization -- init` 创建新的隔离安装。在已初始化的隔离安装中，用 `npm run authorization -- nest`（58140）或 `npm run authorization -- java`（58150）启动对应的授权联验服务。两端共用同一份 Vue 构建。仓储在独立工程中审批、执行并签发回执。历史验证见[授权证据档案](task/authorization-evidence.md)。
+## 当前开发入口
 
-**运行环境与会话恢复**　企业授权安装已在回环模拟卷和受信节点复制目录测试档核验按回执办结、原绑定恢复后重新查询。实机调度与跨节点恢复仍待联验。　[沙箱生命周期与会话恢复](docs/设计/沙箱生命周期与会话恢复.md)明确阿里云自动浅休眠、超时销毁和 AgenticFS 挂载，OpenSandbox 优先 Fast Sandbox 跨节点恢复。[复审](docs/设计/方案多维度审核报告.md#sandbox-review) · [开发任务](task/sandbox-delivery.md) · [验收场景](task/sandbox-acceptance.md)。阿里云实联待通知。
+在仓库根目录使用 Node.js 24.12 及以上版本，先执行 `npm ci`。开发与评审按改动范围阅读 [Vue](apps/web/AGENTS.md)、[Java](apps/api-java/AGENTS.md) 和 [Hono](apps/api-hono/AGENTS.md) 规范。[通用规范](.agents/rules/common/)列出官方资料和企业公开指南，[目录规范](.agents/rules/directories.md)说明各工作区的职责。
+
+| 用途 | 运行方式 | 当前范围 |
+| --- | --- | --- |
+| Vue 开发 | `npm run dev` | Vite 单独启动前端。需要登录或业务数据时使用 Java 工作台。 |
+| Hono 骨架 | `npm run dev:hono` 热重载，`npm start` 或 `npm run start:hono` 普通启动 | 默认仅监听 `127.0.0.1:4311`，只提供 [GET /healthz](http://127.0.0.1:4311/healthz)。通过环境变量 `MIRA_HONO_PORT` 改端口。 |
+| Java 工作台 | 按[授权部署与联验](docs/授权部署与联验.md)构建和初始化，再执行 `npm run authorization -- java` 或双击 [启动 Mira.command](启动%20Mira.command) | 默认访问 [127.0.0.1:58150](http://127.0.0.1:58150/)，依赖 JDK 21、Maven 3.9 和独立仓储工程。 |
+| 构建与测试 | `npm run build` 后用 `npm run start:built` 启动 Hono。`npm test` 跑常规回归，`npm run platform:verify` 验证 Java 平台 | [测试入口](docs/设计/技术设计/22-工程索引/05-测试入口.md)列出各套件。`npm run verify` 覆盖现有模块，旧 HTTP 全链路验收已停用。 |
+
+NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、协议客户端及[本机备份与恢复](scripts/data.ts)、[中心备份与恢复](scripts/central.ts)所需代码。原库不会自动迁移。Hono 暂不提供工作台、业务路由或数据访问。
+
+## 产品与部署资料
+
+**运行环境与会话恢复**　企业授权安装已在回环模拟卷和受信节点复制目录测试档核验按回执办结、原绑定恢复后重新查询。实机调度与跨节点恢复仍待联验。　[沙箱生命周期与会话恢复](docs/设计/沙箱生命周期与会话恢复.md)明确阿里云自动浅休眠、超时销毁和 AgenticFS 挂载，OpenSandbox 优先 Fast Sandbox 跨节点恢复。[复审](docs/设计/方案多维度审核报告.md#sandbox-review) · [开发任务](task/04-sandbox-and-recovery.md) · [验收场景](task/04-sandbox-and-recovery.md)。阿里云实联待通知。
 
 **设计目标**　[业务空间](docs/设计/业务空间与成员消息.md)按租户选择手动创建或企业消息同步，Mira 管资源与共享。[独立 MCP 网关](docs/设计/MCP统一授权网关.md#write)支持外部应用代表用户写入。业务审批、数据权限和执行结果由企业负责。
 
-**[OIDC 登录与业务授权设计](docs/设计/OIDC与业务Token适配.md)**　默认 OIDC 与 OAuth 2.0。独立权限产品也可签发，网关按目标选择适配包，逐次验权并按需复用业务凭据。[新方案](docs/设计/OIDC与业务Token适配.md#reuse)将工具开放与 A 按工具、C 按业务系统复用分开。并发获取、减少重复取证和恢复边界见[复审与放行条件](docs/设计/方案多维度审核报告.md#lifecycle-review)。[历史证据](task/authorization-evidence.md#review-baseline)与[52 项待验](task/authorization-evidence.md#new-evidence)分开记录。[18 项开发](task/authorization-delivery.md) · [136 项验收](task/authorization-acceptance.md) · [网关原 48 项](task/mcp-authorization.md)。
+**[OIDC 登录与业务授权设计](docs/设计/OIDC与业务Token适配.md)**　默认 OIDC 与 OAuth 2.0。独立权限产品也可签发，网关按目标选择适配包，逐次验权并按需复用业务凭据。[新方案](docs/设计/OIDC与业务Token适配.md#reuse)将工具开放与 A 按工具、C 按业务系统复用分开。并发获取、减少重复取证和恢复边界见[复审与放行条件](docs/设计/方案多维度审核报告.md#lifecycle-review)。[历史证据](task/02-mcp-gateway-and-reuse.md)与[52 项待验](task/02-mcp-gateway-and-reuse.md)分开记录。[18 项开发](task/02-mcp-gateway-and-reuse.md) · [136 项验收](task/02-mcp-gateway-and-reuse.md) · [网关原 48 项](task/02-mcp-gateway-and-reuse.md)。
 
-[开发版工作台](http://127.0.0.1:48231/)　·　[技术设计](docs/设计/技术设计/README.md)　·　[技术速览](docs/设计/技术设计/00-项目全景/技术速览.md)　·　[交互设计](docs/设计/交互设计/README.md)　·　[系统设计首页](docs/设计/index.html)　·　[部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md)　·　[数字员工](docs/设计/交互设计/07-数字员工/README.md)
+[Java 工作台](http://127.0.0.1:58150/)　·　[技术设计](docs/设计/技术设计/README.md)　·　[技术速览](docs/设计/技术设计/00-项目全景/技术速览.md)　·　[交互设计](docs/设计/交互设计/README.md)　·　[系统设计首页](docs/设计/index.html)　·　[部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md)　·　[数字员工](docs/设计/交互设计/07-数字员工/README.md)
 
-**企业接入整体目标，部分实施。** [管理菜单与企业接入](docs/设计/企业接入与管理菜单.md) · [独立统一权限系统与接口契约](docs/设计/统一权限系统与接入契约.md) · [架构与审核](docs/设计/方案多维度审核报告.md#iam-review) · [开发任务](task/enterprise-delivery.md) · [场景验收](task/enterprise-acceptance.md)。企业掌握应用授权、人员、业务审批及执行。Mira 使用原工作台，不再要求加入团队。
+**企业接入整体目标，部分实施。** [管理菜单与企业接入](docs/设计/企业接入与管理菜单.md) · [独立统一权限系统与接口契约](docs/设计/统一权限系统与接入契约.md) · [架构与审核](docs/设计/方案多维度审核报告.md#iam-review) · [开发任务](task/01-identity-and-space.md) · [场景验收](task/01-identity-and-space.md)。企业掌握应用授权、人员、业务审批及执行。Mira 使用原工作台，不再要求加入团队。
 
 ## 历史体验资料与本机操作边界
 
 > **历史资料边界。** 本节及后续体验示例保留旧界面快照，只用于 UI 和行为审核，不能作为正式产品的部署、接口、权限或数据库输入。正式产品从空库建立 DB03，按企业身份和业务空间当前契约运行，不提供旧版兼容、存量导入、旧团队映射、邀请注册或本地业务审批。
 
-历史体验示例可以在网页里写角色提示词，试跑满意后自行发布。可以从一个问题开始，暂时不用准备 API Key、MCP 服务或 Skill。当前本机开发模式首次体验会创建两支示例团队。独立产品验收使用正式账号和隔离数据。日常体验默认用 Qwen3.5-2B。核对多行表格时，建议按下文启用 Qwen3.5-4B。
+历史体验示例可以在网页里写角色提示词，试跑满意后自行发布。可以从一个问题开始，暂时不用准备 API Key、MCP 服务或 Skill。旧版首次体验会创建两支示例团队。独立产品验收使用正式账号和隔离数据。日常体验默认用 Qwen3.5-2B。核对多行表格时，建议按下文启用 Qwen3.5-4B。
 
 **本机示例按团队配置 Agent。** 在同一页编辑 Soul、选模型与运行环境、勾选能力。默认由使用者选择本轮工具。需要 Agent 自己分步处理时，展开「调用与复核规则」。数字员工另有工号、授权、事项和记忆。详见[Agent 与资源配置](docs/设计/交互设计/02-Agent与Soul/README.md)。
 
-开发者可从[工程与模块](docs/设计/技术设计/01-工程与模块/README.md)开始，按[页面与组件](docs/设计/技术设计/22-工程索引/01-页面与组件.md)查代码，按[测试范围](docs/设计/技术设计/22-工程索引/05-测试入口.md)选命令。当前 Web 服务使用 NestJS + Fastify，界面使用 Vue 3，前后端共用 TypeScript 协议。目标部署只接受空库初始化和本安装同版 DB03 的受信恢复。见[部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md)。
-
-同一仓库包含 `apps/web`、`apps/api`、`apps/api-java`、`apps/executor` 和 `packages/contracts`、`packages/domain`、`packages/runner`。从根目录执行 `npm ci`、`npm run build`，准备好模型和隔离环境后运行 `npm start`。默认访问地址仍是 [127.0.0.1:48231](http://127.0.0.1:48231/)。编译版主服务用 `npm run start:built`。独立执行节点按需开启。
-
-## 同一个工作台，Java 与 NestJS 两套后端
-
-**独立运行目标尚在实施。** 同一份原 Vue 构建由部署者接入一套完整后端。Java 不需要 NestJS 提供账号、对话、审批、执行或恢复，NestJS 同样不需要 Java。两套后端各有完整的安装、业务和升级责任。详见[复审结论](docs/设计/方案多维度审核报告.md#backend-review)、[24 项开发任务](task/backend-delivery.md)和[64 个独立运行用例](task/backend-acceptance.md)。
-
 ### 早期联调资料
 
-[企业部署与接入](platform/README.md) · [平台任务和验收进度](task/platform-delivery.md) · [知识库适配表](platform/v1/providers.md) · [独立库存系统](platform/v1/inventory.md) · [阿里云沙箱接口模拟](platform/tools/aliyun-sandbox/README.md)
-
-早期企业服务曾依赖 NestJS 工作台。此处仅保留联调记录。按现行方案，部署者选定 Java 或 NestJS 后，由该后端独立提供工作台所需能力。业务空间单选手动创建或企业消息同步。每租户最多绑定一个 RAGFlow、Dify 或 FastGPT 来源，停用后只允许修复原连接。
+[企业部署与接入](platform/README.md) · [平台任务和验收进度](task/01-identity-and-space.md) · [知识库适配表](platform/v1/providers.md) · [独立库存系统](platform/v1/inventory.md) · [阿里云沙箱接口模拟](platform/tools/aliyun-sandbox/README.md)
 
 ## 查看任务进度和恢复记录
 
@@ -44,24 +47,15 @@
 
 ## 先看技术设计，再按业务找交互
 
-- [平台演进方案（按模块交付）](docs/设计/平台演进方案.md) 和[方案多维度审核报告](docs/设计/方案多维度审核报告.md) 说明 Java、NestJS 两套后端的交付目标。两端分别验收常见知识库适配包、业务空间手动创建或企业推送、Agent 配置时的沙箱与 Harness 组合，以及沙箱销毁后恢复原对话。每租户最多一个固定知识源。协作 Agent 使用自己的环境。下文操作及代码入口以当前开发版为准。
+- [平台演进方案（按模块交付）](docs/设计/平台演进方案.md) 和[方案多维度审核报告](docs/设计/方案多维度审核报告.md) 记录过往交付目标。当前实现范围见本页开头。
 - [企业接入后的数据库方案](docs/设计/评审稿/企业接入数据库设计.md)按已定 5.1 C 分批，按 DB03 目标模型实施，共 185 项。独立权限产品另计。[查看实施清单](docs/设计/评审稿/分阶段实施清单.md)。
 - [项目技术全景](docs/设计/技术设计/00-项目全景/README.md) 从运行进程、数据归属和系统边界讲起。[技术速览](docs/设计/技术设计/00-项目全景/技术速览.md) 提供请求、SSE 事件样例、执行协议和断线恢复路径。
 - [技术设计网页版](docs/设计/技术设计/index.html) 及 [技术卷 PDF](docs/设计/技术设计/Mira-技术设计.pdf) 包含工程结构、配置与存储映射、接口、表字段、部署参数和测试入口。
 - [交互设计网页版](docs/设计/交互设计/index.html) 及 [交互卷 PDF](docs/设计/交互设计/Mira-交互设计.pdf) 从用户的目标、页面、操作与反馈展开。看完整示例可直接进入 [业务全流程](docs/设计/交互设计/13-业务全流程/README.md)。
 
-## 首次启动
+## 历史版本的首次体验
 
-> 以下步骤记录本机开发版实际界面。团队、邀请和本地口令仅用于复查当时的行为，不作为目标产品验收步骤。
-
-新电脑需要准备 Node.js 24.18、npm、Docker Desktop、uv 和 Python 3.12。仓库不包含模型权重、账号、密钥或业务数据库。本次改动保存在本地工作区。复跑本次验收请使用已交付的源码和对应锁文件。从远端重新获取的版本可能不同，先核对源码指纹。以下命令用于获取已同步的远端版本。
-
-```sh
-git clone https://github.com/moluoxixi/mira-agent-studio.git
-cd mira-agent-studio
-```
-
-先打开 Docker Desktop，再双击项目里的 [启动 Mira.command](启动%20Mira.command)，看到访问地址后打开网页。使用期间保留终端窗口，停止时按 Control + C。服务已经在运行时直接打开网页即可。首次运行需要联网安装依赖、下载默认模型并准备隔离环境。需要用 4B 做表格练习时，先在项目目录执行 `npm run model:4b`，再刷新网页。分步命令见[部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md)。
+> 以下步骤保留原界面使用记录。当前工作台按[授权部署与联验](docs/授权部署与联验.md)启动。
 
 **先绑定登录账号，避免丢失访问权。** 点左下角头像 → 个人资料与登录设置，填写显示名称、登录名和至少 10 位密码，点「保存」。本机首次访问会按浏览器创建账号。尚未绑定时，清理浏览器数据、更换浏览器、退出或凭据过期都可能让你失去原工作空间。请一直用同一个网址访问。
 
@@ -80,7 +74,7 @@ cd mira-agent-studio
 
 ## 让数字员工跟进一件事
 
-1. 在「门店运营团队」进入[数字员工](http://127.0.0.1:48231/#staff)，由团队管理员点「用交接示例试岗」。已有员工时用「新建数字员工 → 填入交接示例」。确认主管和「门店交接助手」后，点「创建并试岗」。
+1. 在「门店运营团队」进入「数字员工」，由团队管理员点「用交接示例试岗」。已有员工时用「新建数字员工 → 填入交接示例」。确认主管和「门店交接助手」后，点「创建并试岗」。
 2. 进入「长期记忆 → 新增记忆」保存一条核实过的交接规则。点「交办任务」，选「岗位工作」，把上面的交接问题发给小勤，设置截止时间。打开结果就能看到执行程序是否完成、工作区是否已回收。
 3. 资料不足时点「继续办理」补充。核实后点「确认结案」，写下依据。主管或管理员须核验本工号的试岗交付物。确认通过后，管理员才能「确认上岗」，再启用周期计划或业务事件、邀请另一位数字员工协办，或允许同事用自己的权限委托私人事项。
 
@@ -98,13 +92,13 @@ cd mira-agent-studio
 
 ## 怎样确认两次运行各自独立
 
-1. 点左下角头像 → [平台管理](http://127.0.0.1:48231/#platform) → 「隔离自检」。它会创建临时工作区，核对文件、网络、资源限制和执行通道，再回收工作区。这个入口只对部署管理员显示。
+1. 点左下角头像 → 「平台管理」 → 「隔离自检」。它会创建临时工作区，核对文件、网络、资源限制和执行通道，再回收工作区。这个入口只对部署管理员显示。
 2. 自检通过后，试用同一助手两次，打开「运行记录」，展开两条记录。工作区编号应当不同，两条都应显示已回收。正式对话保存在平台上，可以接着聊。
 3. 在「平台管理 → 部署信息」打开「技术设计与交互设计」。执行节点与沙箱内外的职责见 [运行环境](docs/设计/技术设计/11-运行环境/README.md)。
 
 需要核对本地构建时，可以按 [测试入口](docs/设计/技术设计/22-工程索引/05-测试入口.md) 选择测试范围。`npm run report:check` 可核对本机按需生成的记录。
 
-日常使用只要开启 Mira 和 Docker。需要重新验收整套组件时，双击 [验收完整方案.command](验收完整方案.command)。这个检查会创建独立的测试账号、数据库、网关和临时服务，资源占用较高，建议在不使用平台时运行。完成后清理测试实例，保留模型、依赖和镜像供下次使用。通过时会在 `reports/` 中新增一份可用浏览器打开的 HTML 报告和对应的 JSON 原始结果。
+[验收完整方案.command](验收完整方案.command) 保留原文件名，运行现有模块检查并将报告写入 `reports/`。涉及工作台授权的场景单独运行 `npm run authorization:verify`。
 
 ## 自己发布第一个 Agent
 

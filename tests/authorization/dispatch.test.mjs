@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -5,7 +6,7 @@ import { workspace } from './workbench.mjs'
 import { approve, lookup } from './stack.mjs'
 import { basic, random } from './support.mjs'
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   for (const failure of ['revoked', 'lost']) {
     test(
       backend + ' AC81/82 最终回验已消费，网关提交前' + (failure === 'revoked' ? '收到撤权' : '回验响应丢失'),
@@ -95,7 +96,7 @@ for (const backend of ['nest', 'java'])
     )
   }
 
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   for (const moment of ['before-consume', 'after-warehouse', 'late-permit']) {
     test(backend + ' AC42/49/81 撤权与交付边界 ' + moment, async (t) => {
       const { s, b, post, login, base } = await workspace(t, backend)

@@ -77,8 +77,8 @@ async function ensureImage(image: string, report: (msg: string) => void) {
   return { ref, pin }
 }
 export async function prepareComponents() {
-  const list = Object.keys(images)
-  console.log('核对完整联调需要的 ' + list.length + ' 个固定镜像。首次准备需要较多空间和下载时间。')
+  const list = ['postgres', 'minio', 'redis', 'openbao']
+  console.log('核对存储与执行环境测试需要的 ' + list.length + ' 个固定镜像。首次准备需要较多空间和下载时间。')
   for (const name of list) await ensureImage(name, console.log)
   console.log('联调镜像已就绪。')
 }

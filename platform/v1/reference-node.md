@@ -1,6 +1,6 @@
 # 在同一台机器验证会话副本恢复
 
-**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/enterprise-acceptance.md)。
+**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/01-identity-and-space.md)。
 
 [受控节点协议](node.md) · [运行环境](environments.md) · [会话与审批](approvals.md) · [节点程序](../../tests/platform/reference-node.mjs) · [回归测试](../../tests/platform/reference-node.test.mjs)
 
