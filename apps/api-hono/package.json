@@ -1,0 +1,25 @@
+{
+  "name": "@mira/api-hono",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node ../../scripts/build.ts --project apps/api-hono",
+    "test": "npm --prefix ../.. run test:hono",
+    "dev": "node --watch src/bootstrap/main.ts",
+    "start": "node src/bootstrap/main.ts",
+    "start:built": "node dist/bootstrap/main.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.24"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

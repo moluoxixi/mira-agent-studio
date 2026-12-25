@@ -1,15 +1,9 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
-import { request } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { fixture, denied } from '../../helpers/workspace.ts'
 import { saveBusinessSettings } from '../../../src/modules/operations/public.ts'
 import { manageAccess } from '../../../src/modules/gateway/server-access.ts'
 import { publishedMessage, publishedRoute } from '../../../src/modules/gateway/server-protocol.ts'
-import { application } from '../../../src/bootstrap/http.ts'
 import { serverPath } from '@mira/domain/mcp-servers'
 import { blankSpec, newField } from '@mira/domain/tool-spec'
 import type { Action } from '@mira/domain/types'
@@ -280,67 +274,4 @@ test('换票拒绝后不访问接口，不返回任何业务结果', async (t) =
   claims.subject = 'other'
   await assert.rejects(run(), /验证失败/)
   assert.deepEqual(events, [])
-})
-
-// Route the public test origin through a loopback reverse proxy without
-// making network requests to a live issuer or a business system.
-async function relay(req: Request, port: number) {
-  const url = new URL(req.url)
-  const body = req.body ? Buffer.from(await req.arrayBuffer()) : undefined
-  return new Promise<Response>((resolve, reject) => {
-    const out = request(
-      {
-        hostname: '127.0.0.1',
-        port,
-        path: url.pathname,
-        method: req.method,
-        headers: { ...Object.fromEntries(req.headers), host: url.host },
-      },
-      (r) => {
-        const chunks: Buffer[] = []
-        r.on('data', (c) => chunks.push(c))
-        r.on('end', () =>
-          resolve(
-            new Response(r.statusCode === 202 ? null : Buffer.concat(chunks), {
-              status: r.statusCode,
-              headers: { 'content-type': String(r.headers['content-type'] || '') },
-            }),
-          ),
-        )
-      },
-    )
-    out.on('error', reject)
-    out.end(body)
-  })
-}
-test('官方 MCP 客户端通过实际 NestJS 路由初始化、列出授权工具并取得字段白名单内结果', async (t) => {
-  const { db, install, approve, remote, path, events } = setup(t)
-  install()
-  approve()
-  const server = await application(db, { origin })
-  const client = new Client({ name: '门店报表', version: '1.0.0' })
-  try {
-    server.listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    const port = (server.address() as AddressInfo).port
-    globalThis.fetch = async (u, init) => {
-      const req = new Request(u, init)
-      return new URL(req.url).origin === origin ? relay(req, port) : remote(req)
-    }
-    const transport = new StreamableHTTPClientTransport(new URL(origin + path), {
-      requestInit: { headers: { Authorization: 'Bearer ' + upstream } },
-    })
-    await client.connect(transport)
-    const tools = await client.listTools()
-    assert.deepEqual(
-      tools.tools.map((x) => x.name),
-      [tool],
-    )
-    const answer = await client.callTool({ name: tool, arguments: { sku: 'A01' } })
-    assert.deepEqual(answer.structuredContent, { remaining: 27 })
-    assert.deepEqual(events, ['exchange', 'query'])
-  } finally {
-    await client.close()
-    await server.dispose()
-  }
 })

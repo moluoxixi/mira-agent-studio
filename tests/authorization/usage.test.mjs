@@ -1,10 +1,11 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { workspace } from './workbench.mjs'
 import { lookup, portalClient, continueCall, approve, omitCustodyAudience } from './stack.mjs'
 import { random, origin, browser, eventually } from './support.mjs'
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(
     backend + ' AC28/31/57/60 保持网关热缓存，停业务后端，门户和看板分别授权，恢复后按入口对账',
     async (t) => {
@@ -100,7 +101,7 @@ for (const backend of ['nest', 'java'])
     },
   )
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC01/13/15/16 内部本人三类预授权包，保管和换票只在第一次实际访问时发生', async (t) => {
     const { config, rules, packageHash } = await import('../../services/gateway/src/config.ts')
     const { browser, sha } = await import('./support.mjs')
@@ -208,7 +209,7 @@ test('AC27/31/32 两个获批库存工具同域共享短票，提案不生效，
   const { browser } = await import('./support.mjs')
   const { user } = await import('../platform/fixture.mjs')
   const password = random()
-  const { s, post, login, b, base } = await workspace(t, 'nest', {
+  const { s, post, login, b, base } = await workspace(t, 'java', {
     subjects: [{ sub: 'reviewer', actor: 'reviewer' }],
     accounts: [
       { id: 'reviewer', name: '策略复核', password, clients: ['workbench'], actions: ['gateway.admin'] },

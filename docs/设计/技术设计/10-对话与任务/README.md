@@ -84,15 +84,31 @@
 
 ![会话与执行尝试](05-会话与执行尝试.svg)
 
-**完整部署目标（分批实施）**　本节定义 Java、NestJS 共用的任务规则。前四节及源码入口用于对照现状。验收参照审核报告的 B、E、R、W、A、S、Q、H 组。
+**正式受理目标**　本节定义当前申报安装的任务规则。前四节只作历史对照。结合[交叉验收](../../../../task/03-agent-versions-and-sharing.md)和本章原有场景核对。
 
 ### 会话记录各 Agent 的发布绑定
 
-编辑者在配置 [Agent](../04-Agent与Soul/README.md) 时选择沙箱和 Harness，发布前确定一套完整环境。工作台发消息只指定获准的 Agent 版本及任务内容。服务端读取该发布版本的绑定，拒绝请求中夹带的环境、套件和 Harness 覆盖参数。首次正式提交复制入口绑定与本地协作路径的版本快照，和首个任务一起持久化。已排队、待首次确认和预约的任务都不占用实例。
+编辑者在配置 [Agent](../04-Agent与Soul/README.md) 时选择沙箱和 Harness，发布前确定一套完整环境。预览可带选版意向。正式提交固定用户已确认的使用关系、确切版本、投放与条件修订、用途、处理与接收方、费用、任务内容及稳定提交号。服务端按[选择规则](../04-Agent与Soul/README.md#routing)核实实际版本、受众、费用和接收方。与用户确认不一致时中止并请其重选。服务端读取该发布版本的绑定，拒绝请求中夹带的环境、套件和 Harness 覆盖参数。首次正式提交复制入口绑定与本地协作路径的版本快照、命中的投放与授权路径、成员关系代次、使用和交付约束、预算依据，和首个任务一起持久化。已排队、待首次确认和预约的任务都不占用实例。
 
-正式请求通过 `/api/jobs` 受理，正式工作台只保留一条当前受理契约。Java 与 NestJS 各自把该契约写入本端权威事务，由唯一调度者推进。试跑、历史回读及查看状态不另建正式任务。BA28–BA29 比对原页重放和正式入口，旧路径一律拒绝。
+正式请求通过 `/api/jobs` 受理，正式工作台只保留一条当前受理契约。当前安装把受理结果写入本端权威事务，由唯一调度者推进。试跑、历史回读及查看状态不另建正式任务。BA28–BA29 比对原页重放和正式入口，旧路径一律拒绝。
 
 以租户、调用主体、渠道和稳定提交号查原记录。先核可见性再比原始请求。可读且同键同内容返回原任务，原版下线也不再执行。异文冲突，失权不泄露任务存在。仅新受理才检查入口版本与发布资格。两个提交竞争时先写入者确定绑定，另一方按原键回读。[共同契约](../01-工程与模块/README.md)规定错误类别。
+
+只因后台默认变化仍按首次请求回读。可见原号只改明确版、业务关系、接收人或付款方中的一项均为异文冲突，不创建第二个任务。尚未受理且所见选择已失效，重核后重新确认。另起新提交仍须按[同一业务发生](../../平台演进方案.md#business-occurrence)约束写入。
+
+<a id="resume"></a>
+
+### 同一事项续办和新请求的界线
+
+已受理的快照是本次能力上限。每次执行取原上限与当前允许范围的共同部分，不能借其他来源补齐被撤回的路径。旧会话追问是新任务，仍按原版、使用关系与路径核对能否新增。换版或换使用关系须另开会话。停止新增和试点正常到期只对[收尾清单](../04-Agent与Soul/README.md#tail)中的原步骤有效，各项资格取最早截止。接收修订变化逐步核原来各项依据的连续性，无关撤回不误停，混合材料失去来源时隔离或重建。退役、紧急撤销和原路径失效时不再重启受限计算，按独立资格核单或清理。
+
+- **等待与接管。** 长期等待保存责任方、原任务、等待号与修订、必需条件、有效期和超时处置。等待期间释放不需要的算力。确认、取消、回调、授权返回及接管按同一等待修订竞争，只消费一次。旧执行者无权继续提交。仅有待补记结果时不启动模型或沙箱。
+- **外部补件。** A2A 新委托与对原任务补件明确区分。补件核原主体、连接、原任务、等待号、修订、输入类型和消息号，不能仅靠会话关联。对端无法支持时只允许核对或人工接手。补错任务、重复或过期消息不能创建第二份任务。
+- **父子关系。** 保存历史委托和每次实际运行之间的关联。恢复仅创建当前尝试的有效父子关系，不把旧实例挂入新尝试。父任务受理不等于子委托已受理。按子委托自己的受理点、原号及收尾清单决定是否可继续。已完成部分按现权复用，未决只查。原委托号与 G 业务原号不可互换。
+- **容量与补偿。** 预留记录关联原申请、持有者、供应方、期限、认领和归还。跨供应方部分成功要逐项核清与释放。可选协作缺容量时跳过或保存等待并释放父实例。未知创建或释放不视作已归还。失联后的清理使用独立受限资格。
+- **能力降级。** 身份不明暂停相关受权动作。知识、模型、G 或沙箱不可用时，仅暂停依赖该项的动作。可按权查看历史、核原单、清理资源。通知失败保留待投递事实，重投前再核接收人和内容。
+
+任务执行、企业处理和交付分别推进。原单已完成、助手汇总失败、结果未披露可以同时成立。恢复时先读[原单与时限](../../平台演进方案.md#business-validity)，后判是否仍需计算。撤销与请求交错时未发即停，可能已发先核原号，已确认的动作不再执行。
 
 ```text
 session -> entry A + local collaboration bindings by path
@@ -251,6 +267,10 @@ SSE 与快照保持一致。`end` 仅结束本次观察，`seq` 跨尝试延续�
 
 **同名事件号。** [数字员工](../13-数字员工/README.md)的 `eventId` 是调用方在岗位规则下提交的业务事件号。与来源流的 `eventId`、任务事件的复合 `id` 和 SSE 的数字 `id` 分开存取。即便字面值相同也不能跨类型去重。
 
+**模型流与任务流。** Java 的 Spring AI 和 Hono 的 Vercel AI SDK 仅向模型适配层提供片段、结构化结果、工具提议、用量和结束原因。受控端先裁剪和核交付模式，整段核验模式不提前发正文。Mira 持久记录任务事件及获准的正文快照后才开放订阅，工具提议不作为执行结果。模型流结束、等待审批、企业受理、业务完成和任务终态分别呈现。
+
+[Vue 自定义传输](../03-前端架构/README.md#transport)只消费获准投影。断线重连不触发模型重试，关闭流不取消任务。显式取消需提交独立命令并核企业原号。恢复先读原业务、用量与交付事实，不能将 SDK 保存的会话、远端响应号或缓存当作重新授权。
+
 ### 能否承诺完整回放
 
 宣称支持补拉的通道须明确有序日志的写入时点、保留期、确认位置和销毁边界。控制端按来源流同时保存去重记录、业务投影和连续进度，按需生成公开任务事件，提交后才确认和推送。同号同内容读回原结果，同号异文拒绝并告警。跨流同号分别处理。缺序时不跨缺口推进确认，先向原流补拉。
@@ -270,10 +290,10 @@ SSE 与快照保持一致。`end` 仅结束本次观察，`seq` 跨尝试延续�
 - [运行写入](../../../../apps/api/src/modules/jobs/execute.ts)　`apps/api/src/modules/jobs/execute.ts`
 - [临时上下文](../../../../apps/api/src/modules/runtime/runtime.ts)　`apps/api/src/modules/runtime/runtime.ts`
 - [事件持久化](../../../../apps/api/src/modules/jobs/job-events.ts)　`apps/api/src/modules/jobs/job-events.ts`
-- [SSE 与分页](../../../../apps/api/src/protocols/job-events.ts)　`apps/api/src/protocols/job-events.ts`
-- [订阅帧解析](../../../../apps/web/src/features/tasks/job-stream.ts)　`apps/web/src/features/tasks/job-stream.ts`
+- [Java 会话与任务接口](../../../../apps/api-java/src/main/java/io/mira/platform/Conversations.java)　`apps/api-java/src/main/java/io/mira/platform/Conversations.java`（原 `apps/api/src/protocols/job-events.ts` 已移除）
+- [订阅帧解析](../../../../apps/web/src/modules/workbench/tasks/job-stream.ts)　`apps/web/src/modules/workbench/tasks/job-stream.ts`
 - [执行节点交付凭证](../../../../apps/executor/src/journal/worker-log.ts)　`apps/executor/src/journal/worker-log.ts`
-- [断线恢复](../../../../apps/web/src/features/tasks/composables/useJobFeed.ts)　`apps/web/src/features/tasks/composables/useJobFeed.ts`
+- [断线恢复](../../../../apps/web/src/modules/workbench/tasks/composables/useJobFeed.ts)　`apps/web/src/modules/workbench/tasks/composables/useJobFeed.ts`
 - [终态通知](../../../../apps/api/src/modules/jobs/terminal-notices.ts)　`apps/api/src/modules/jobs/terminal-notices.ts`
 
 ---

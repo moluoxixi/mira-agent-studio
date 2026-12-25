@@ -12,7 +12,7 @@ import { check } from '@mira/runner/guards'
 // Never load .env, the live database, external model settings or company identities.
 // Every test uses throw-away users and data. Model weights and pinned images are reusable.
 const scope = process.argv[2] || 'all'
-check(['all', 'isolated', 'stack', 'full'].includes(scope), '支持 all、isolated、stack、full')
+check(['all', 'isolated', 'stack'].includes(scope), '支持 all、isolated、stack')
 const fileArg = process.argv.find((s) => s.startsWith('--report='))?.slice(9)
 const save = process.argv.includes('--save')
 const target =
@@ -118,11 +118,9 @@ if (env.MIRA_DIST) {
   serverFiles = serverManifest(env.MIRA_ACCEPTANCE_BUILD)
   uiFiles = buildManifest(env.MIRA_DIST)
 }
-await run(['scripts/model.ts'])
-if (scope === 'all' || scope === 'isolated') await run(['scripts/model.ts', '--4b'])
-if (scope !== 'isolated') {
-  check(existsSync(resolve(env.MIRA_DIST || 'apps/web/dist', 'index.html')), '请先运行 npm run build')
-  await run(['scripts/model.ts', '--embedding'])
+if (scope !== 'stack') {
+  await run(['scripts/model.ts'])
+  await run(['scripts/model.ts', '--4b'])
 }
 await run(['scripts/sandbox.ts', '--ensure'])
 if (scope === 'all') {
@@ -135,8 +133,7 @@ if (scope === 'all' || scope === 'isolated') {
   })
 }
 if (scope !== 'isolated') await run(['tests/stack/prepare.ts'])
-if (scope === 'full') await tests('完整业务流程', 'full')
-else if (scope !== 'isolated') await tests('外部组件与完整业务流程', 'stack')
+if (scope !== 'isolated') await tests('存储、密钥与执行环境', 'stack')
 check(sourceDigest() === sourceSha256, '验收过程中代码或测试有变动，请重跑以取得同一版本的结果。')
 if (env.MIRA_DIST && uiFiles)
   check(matchesBuild(uiFiles, buildManifest(env.MIRA_DIST)), '验收中构建文件有变化，请重新检查。')

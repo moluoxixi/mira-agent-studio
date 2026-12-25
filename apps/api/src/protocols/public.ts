@@ -1,2 +1,2 @@
-// Outbound coordination and message codecs. Incoming HTTP handlers stay private.
+// Outbound coordination and message codecs.
 export { CancelRemote, childSnapshot, delegate, messageRequest, readRequest, remoteCard } from './a2a.ts'

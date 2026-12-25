@@ -1,10 +1,10 @@
 # Mira 平台接口 v1
 
-**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/enterprise-acceptance.md)。
+**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/01-identity-and-space.md)。
 
-[启动与验证](../README.md) · [交付边界](../../task/platform-delivery.md) · [本批建表范围](schema.md) · [产品包](providers.md) · [组织和人员](directory.md) · [环境与 Agent](environments.md) · [会话](conversations.md) · [审批](approvals.md) · [节点](node.md) · [运维](operations.md) · [工作台库存接入](inventory.md) · [沙箱接口模拟](../tools/aliyun-sandbox/README.md)
+[启动与验证](../../docs/授权部署与联验.md) · [交付边界](../../task/01-identity-and-space.md) · [本批建表范围](schema.md) · [产品包](providers.md) · [组织和人员](directory.md) · [环境与 Agent](environments.md) · [会话](conversations.md) · [审批](approvals.md) · [节点](node.md) · [运维](operations.md) · [工作台库存接入](inventory.md) · [沙箱接口模拟](../tools/aliyun-sandbox/README.md)
 
-本页只描述当前 Java、NestJS 都提供的企业服务与节点协议。两端共用命名 SQL 和[迁移清单](migrations/manifest.json)。当前[原工作台](../README.md)由 NestJS 提供登录、正式任务和审批。`session` 验证已有成员凭据。v1 不能直接替代工作台接口。独立后端将按[职责清单](../../task/backend-acceptance.md#routes)接入同一前端。每个安装只有一个写入方。每家企业可暂不接入，首次绑定后只读访问一个核准的数据集。禁止换源、跨库查询、故障改投或跨栈自动接管。
+本页说明 Java 企业服务与节点协议。数据库使用命名 SQL 和[迁移清单](migrations/manifest.json)。`session` 验证已有成员凭据。工作台请求由 [Workbench](../../apps/api-java/src/main/java/io/mira/platform/Workbench.java) 处理。每个安装只有一个写入方。每家企业可暂不接入，首次绑定后只读访问一个核准的数据集。禁止换源、跨库查询、故障改投或跨栈自动接管。
 
 ## 部署和服务端授权
 
@@ -37,7 +37,7 @@
 
 ## 安装与启用
 
-- 从根目录运行 `npm run platform:nest` 或 `npm run platform:java`。数据库父目录必须已存在且由运行账号独占。企业服务仅提供 API。工作台的静态资源、登录和网关按[安装步骤](../README.md)配置。
+- 按 [Java 构建说明](../../apps/api-java/README.md)准备配置后，在根目录执行 `npm run platform:java`。数据库父目录必须已存在且由运行账号独占。带登录与网关的工作台按[安装步骤](../../docs/授权部署与联验.md)启动。
 - 安装空库使用三份有序 SQL。用迁移摘要、实际库结构、安装后端、内容密钥及相邻 `.writer` 目录检查写入权。现有库不自动补表或改写来源。异常留下的写锁须先核实原进程、数据库和未结资源。不要以删锁替代隔离。
 - `MIRA_KB_PACKAGES` 可按逗号列出 `ragflow`、`dify`、`fastgpt` 的子集，缺省全部开放。显式空值、重复、已退出的包名或拼错均拒绝启动。停用产品包不会删除绑定。遇到已退出的来源或未核销的旧索引副本时须离线核对，禁止按空租户重新绑定。
 - 安装时登记各包的契约、能力和实现摘要。重开时核对本机实现、相应 SQL 和能力记录。部署文件不能自行改写原摘要。版本不匹配时暂停受影响的能力，恢复原已核准的构建及配置后重核。升级需单独核验，禁止手改台账绕过检查。

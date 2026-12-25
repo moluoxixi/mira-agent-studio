@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { unzipSync, zipSync, strToU8 } from 'fflate'
-import { openSkillPackage, packageSkill } from '../../apps/web/src/features/skills/skillPackage.ts'
+import { openSkillPackage, packageSkill } from '../../apps/web/src/modules/resources/skills/skillPackage.ts'
 import { Store } from '../../apps/api/src/infrastructure/storage/store.ts'
 
 test('技能包导出后可再导入，保留文字附录，拒绝歧义清单并忽略程序文件', (t) => {

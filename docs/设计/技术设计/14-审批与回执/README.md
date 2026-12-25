@@ -4,6 +4,10 @@
 
 **企业办理目标（待实施）。** 平台发布、提交意图、企业审批和实际执行各有依据。只有企业正式结果能证明业务是否办成。不导入旧版业务规则、审批人名单或回执，不将历史结论作为新授权。
 
+**每次确认绑定的范围。** 记录实际自然人、代表关系、使用路径、Agent 版本、稳定业务步骤、目标、动作、完整参数摘要、接收方、费用约束与执行时限。送审、本人确认、企业批准和实际执行互不替代。需独立复核时按自然人排除自审，角色或账号切换不能绕过。资格变动或办理内容有实质变化时重核并重新确认。
+
+**在途边界。** [原操作号与时限](../../平台演进方案.md#business-validity)贯穿所有投递。撤权、时限或抢占发生在发送前则阻断。若可能已发，先按原号核对，不凭新版本、其他授权或重复批准再发。已完成的业务保留事实，后续汇总和每个交付目标重新核权。
+
 ## 01　谁能作出哪种决定
 
 ![谁能作出哪种决定](01-五种决定与对象.svg)
@@ -25,8 +29,10 @@
 ### 一个原操作号，分别查平台进度和企业事实
 
 1. U 用获准助手查询库存，仓储按 U 可访问的仓库返回数据。确认“绿茶 2 箱”前展示来源、接收方、库存单位和影响。改仓库、数量或附件需重新确认。
-2. Mira 核对动作、空间、资源、意图及委托，登记稳定步骤键。独立 G 绑定 `operationId` 和摘要，核对目标、交易证明与本次使用许可后代发。重复同键同文仅按权读原状态，异文冲突。换实例不新建业务单。
+2. Mira 核对动作、空间、资源、意图及委托，登记稳定步骤键。按企业认可的单据行与发生批次，或受信的首次业务意图，先核是否同一次办理。独立 G 在首次发件前唯一绑定 `operationId` 和摘要，核对目标、交易证明与本次使用许可后代发。重复同键同文仅按权读原状态，异文冲突。换实例、换版、换计划或改入口均不另办同一笔。申请号未回也查原号，同一发生异文先停。另一次同文采购必须有独立发生依据和新确认。
 3. 仓储受理后由企业决定免审或交 V 审批。G 验来源、受众、原号、摘要和顺序，回调或查单均按来源修订保存，向相应 Mira 安装可靠投递。批准不等于执行。
+
+   员工离职后，按企业对已受理动作的约定判定后续执行。离职人员不能查阅或领取结果，另获受限核对资格的主体才可查原号。只补事实不启动新动作。详见[交易确认和离职分支](../../../../task/02-mcp-gateway-and-reuse.md)。
 4. Mira 在 066 去重并登记进度，等待条件满足才消费一次。取消或失权仍核原单，不自动交付、重启或撤销。外部门户代表用户时，G 按稳定客户端和实际用户登记业务键、核参数意图，门户直接查单，不借用以上任务或平台确认。
 
 下游需要本人追加同意时，G 先冻结本次发送。已证实未发才释放预留，保留适用的原业务号。授权回调不得自动申请。A 委托 B 的步骤已释放后，只剩原提交则按[限定续办](../../MCP统一授权网关.md#dispatch)核本人继续、原委托、当前意图和发件代次。查单另核读权，可信终态可补交付时不再次请求企业。
@@ -53,7 +59,7 @@
 | 已出库，汇总中断 | 匹配原号与正式回执。无剩余步骤才可补记办结。仍需计算则恢复原会话，跳过已完成步骤 |
 | 取消与扣库竞争 | 平台取消和外部办理分别记录。撤销或冲正须由企业另行受理，关联原单并保留两份证据 |
 
-[原仓储联调记录](../../../../platform/v1/inventory.md)记载旧版路径。新验收要求 Java、NestJS 分别关闭另一端，在原工作台完成[独立验收](../../../../task/backend-acceptance.md)和[企业接入专项验收](../../../../task/enterprise-acceptance.md)。企业系统独立完成审批、扣减与查单，用企业库存变动笔数核验结果。
+[原仓储联调记录](../../../../platform/v1/inventory.md)记载旧版路径。新验收要求隔离本次申报安装，在原工作台完成[独立验收](../../../../task/01-identity-and-space.md)和[企业接入专项验收](../../../../task/01-identity-and-space.md)。企业系统独立完成审批、扣减与查单，用企业库存变动笔数核验结果。
 
 ### 过渡实现入口
 
@@ -66,8 +72,8 @@
 - [操作规则和限额](../../../../apps/api/src/modules/operations/business-policy.ts)　`apps/api/src/modules/operations/business-policy.ts`
 - [执行步骤](../../../../apps/api/src/modules/operations/program.ts)　`apps/api/src/modules/operations/program.ts`
 - [回执与核对](../../../../apps/api/src/modules/operations/operations.ts)　`apps/api/src/modules/operations/operations.ts`
-- [业务管理页面](../../../../apps/web/src/features/operations/pages/Business.vue)　`apps/web/src/features/operations/pages/Business.vue`
-- [审核页面](../../../../apps/web/src/features/quality/pages/Reviews.vue)　`apps/web/src/features/quality/pages/Reviews.vue`
+- [业务管理页面](../../../../apps/web/src/modules/management/business/index.vue)　`apps/web/src/modules/management/business/index.vue`
+- [审核页面](../../../../apps/web/src/modules/management/reviews/index.vue)　`apps/web/src/modules/management/reviews/index.vue`
 
 ---
 

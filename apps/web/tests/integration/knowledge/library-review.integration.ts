@@ -5,11 +5,11 @@ import { reactive } from 'vue'
 import * as bindings from '@mira/domain/mcp-bindings'
 import * as knowledge from '@mira/domain/knowledge'
 import * as execution from '@mira/domain/execution'
-import { useLatest } from '../../../src/shared/composables/useLatest.ts'
+import { useLatest } from '../../../src/composables/useLatest.ts'
 import { visit, deferred, type Row } from '../../helpers/studio.ts'
 import { compileView } from '../../helpers/vue.ts'
 
-const folder = 'features/knowledge/components/'
+const folder = 'modules/resources/knowledge/components/'
 function fixture(t: TestContext) {
   const ctx = visit(t, 'knowledge', {})
   const { imports } = ctx
@@ -25,8 +25,8 @@ function fixture(t: TestContext) {
   imports['@mira/domain/knowledge'] = knowledge
   imports['@mira/domain/mcp-bindings'] = bindings
   imports['@mira/domain/execution'] = execution
-  imports['shared/composables/useLatest'] = { useLatest }
-  imports['features/knowledge/api'] = api
+  imports['composables/useLatest'] = { useLatest }
+  imports['modules/resources/knowledge/client'] = api
   return { ...ctx, library, api }
 }
 test('企业知识库、同源维护、历史资料阅读和工具选择模板可以编译', () => {
@@ -42,10 +42,10 @@ test('企业知识库、同源维护、历史资料阅读和工具选择模板�
     'LibrarySettings',
     'PlatformLibrary',
   ])
-    compileView(folder + view + '.vue')
-  compileView('features/knowledge/pages/Knowledge.vue')
-  compileView('features/teams/components/EnterpriseDirectory.vue')
-  compileView('features/agents/components/ToolPicker.vue')
+    compileView(folder + view + '/index.vue')
+  compileView('modules/resources/knowledge/index.vue')
+  compileView('modules/settings/team/components/EnterpriseDirectory/index.vue')
+  compileView('modules/workbench/agent/pages/editor/components/ToolPicker/index.vue')
 })
 test('检索后只能按授权查看原文，问题变更、版本变化或撤权时不能回填旧片段', async (t) => {
   const { library, api, mount } = fixture(t)
@@ -53,7 +53,9 @@ test('检索后只能按授权查看原文，问题变更、版本变化或撤�
   const value = { text: '交接编号', origin: { doc: 'doc', version: 1 } }
   api.searchLibrary = () => late.promise
   const emitted: unknown[][] = []
-  const form = await mount(folder + 'LibrarySearch', { library }, (...args: unknown[]) => emitted.push(args))
+  const form = await mount(folder + 'LibrarySearch/index', { library }, (...args: unknown[]) =>
+    emitted.push(args),
+  )
   form.query.value = '交接'
   const first = form.search()
   form.query.value = '清点'
@@ -84,7 +86,7 @@ test('切换历史版本时清空上份正文，失败或乱序返回不泄露�
   api.readVersion = () => requests[index++].promise
   const doc = library.documents[0]
   const props = reactive({ library, target: { doc, version: 2 }, maintain: true, controlled: false })
-  const form = await mount(folder + 'DocumentReader', props)
+  const form = await mount(folder + 'DocumentReader/index', props)
   const reply = (v: number) => ({
     content: '正文 v' + v,
     parts: ['原文' + v],
@@ -126,7 +128,7 @@ test('工具选择按权限展示真实工具，名称可搜索，静态资源�
   const env = { ...execution.standardEnvironment, enforceAll: true }
   Object.assign(state.value.team, { services: [service, library], environments: [env] })
   const config = reactive({ services: [{ id: 's', caps: ['lookup'] }] })
-  const panel = await mount('features/agents/components/ToolPicker', { config })
+  const panel = await mount('modules/workbench/agent/pages/editor/components/ToolPicker/index', { config })
   assert.equal(panel.tab.value, '工具')
   panel.keyword.value = '核对'
   assert.equal(panel.visible.value.length, 1)

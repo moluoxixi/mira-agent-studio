@@ -20,6 +20,7 @@ test('所有套件递归发现，单次命令不重复执行，普通回归不�
   for (const key of [
     'web',
     'api',
+    'hono',
     'executor',
     'domain',
     'runner',
@@ -33,7 +34,7 @@ test('所有套件递归发现，单次命令不重复执行，普通回归不�
       key,
     )
   }
-  for (const key of ['local', 'isolated', 'stack', 'full', 'e2e']) {
+  for (const key of ['local', 'isolated', 'stack']) {
     assert.ok(
       files(key).every((file) => !regular.includes(file)),
       key,
@@ -51,7 +52,7 @@ test('所有套件递归发现，单次命令不重复执行，普通回归不�
     files('integration').filter((file) => files('isolated').includes(file)),
     files('process'),
   )
-  assert.ok(files('full').every((file) => files('stack').includes(file)))
+  assert.throws(() => files('full'), /未注册/)
   assert.throws(() => testArgs([]), /没有可执行/)
 })
 
@@ -62,7 +63,7 @@ test('空套件、未归属用例和重复辅助目录不能悄悄变成成功',
     mkdirSync(dirname(join(root, file)), { recursive: true })
     writeFileSync(join(root, file), '')
   }
-  const deep = 'apps/web/src/features/jobs/components/timeline/more/child.test.ts'
+  const deep = 'apps/web/src/modules/workbench/tasks/components/Timeline/more/child.test.ts'
   put(deep)
   put('packages/contracts/src/events.test.ts')
   put('tests/architecture/discovery.test.ts')

@@ -1,110 +1,125 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1060" viewBox="0 0 1520 1060" role="img" aria-labelledby="title desc">
-<title id="title">Mira 系统全景 · 从使用者到业务系统</title>
-<desc id="desc">团队网页、协作客户端与获准的外部应用通过不同入口进入 NestJS。平台约束可选资源与权限，持久化任务，调度隔离执行器。模型、知识及业务服务由平台代理访问。事件和回执分别记录。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1100" viewBox="0 0 1520 1100" role="img" aria-labelledby="title desc">
+<title id="title">Mira 系统全景 · 从统一身份到控制面、独立网关与隔离沙箱</title>
+<desc id="desc">前端工作台、协作与企业系统、获批外部应用分别经统一身份与门户、Java 正式控制面及独立 MCP 统一授权网关进入。控制面编排业务空间、多版本 Agent 与双租约任务，调度执行节点与阿里云极速版或 OpenSandbox Fast 沙箱。独立网关负责逐次验权、I6 业务 Token 适配与默认 C 复用，不向沙箱下发业务凭据。数据按 DB03 划分 Mira 库与网关独立库。</desc>
 <defs>
 <marker id="arrow" orient="auto-start-reverse" markerWidth="8" markerHeight="8" refX="6.5" refY="4"><path d="M1 1l6 3-6 3" stroke="#476180" stroke-width="1.5" fill="none"/></marker>
 <style>
 text{font-family:"PingFang SC","Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;fill:#162945}
 .box{fill:#fff;stroke:#cad6e7;stroke-width:1.7}
-.k{font-size:16px;font-weight:700;letter-spacing:1.5px;fill:#5244bb}
+.k{font-size:15px;font-weight:700;letter-spacing:1.2px;fill:#5244bb}
 .title{font-size:38px;font-weight:700}
-.h{font-size:24px;font-weight:700}
-.t{font-size:20px;fill:#314969}
-.small{font-size:17px;fill:#506380}
-.inv{fill:#fff}.ice{fill:#d2dff7}
-.tag{font-weight:600;fill:#117464;font-size:17px}
+.h{font-size:22px;font-weight:700}
+.t{font-size:18px;fill:#314969}
+.small{font-size:16px;fill:#506380}
+.inv{fill:#fff}.ice{fill:#d2dff7}.muted{fill:#9fb7dc;font-size:15px}
+.tag{font-weight:600;fill:#117464;font-size:16px}
 .path{marker-end:url(#arrow);stroke:#476180;stroke-width:2.2;fill:none}
 .two{marker-start:url(#arrow)}
+.dash{stroke-dasharray:7 5}
 .line{stroke:#dce4ee;stroke-width:1.5}
 </style></defs>
-<rect width="1520" height="1060" fill="#f6f8fc"/>
+<rect width="1520" height="1100" fill="#f6f8fc"/>
 <path d="M0 0H1520V7H0Z" fill="#584ace"/>
 <text x="48" y="46" class="k">MIRA   /   ARCHITECTURE      00.01</text>
 <text x="48" y="96" class="title">系统全景</text>
-<text x="244" y="94" class="t">谁能调用什么，在哪里运行，结果如何回来</text>
-<path d="M1056 85h45" class="path two"/><text x="1118" y="91" class="small">请求与回传</text>
-<path d="M1265 85h46" class="path"/><text x="1326" y="91" class="small">依赖或授权</text>
-<g transform="translate(48 137)">
-<rect width="440" height="101" rx="14" class="box"/>
-<text x="24" y="41" class="h">团队工作台 · Vue 3</text>
-<text x="24" y="74" class="t">成员对话，编辑者配置，发布人复核</text>
+<text x="236" y="94" class="t">统一身份 · Java 正式控制面 · 独立 MCP 网关 · 双沙箱路径</text>
+<path d="M1056 85h45" class="path two"/><text x="1114" y="91" class="small">请求与回传</text>
+<path d="M1248 85h46" class="path"/><text x="1308" y="91" class="small">依赖 / 授权</text>
+
+<g transform="translate(48 134)">
+<rect width="440" height="102" rx="14" class="box"/>
+<text x="22" y="40" class="h">前端工作台 · apps/web</text>
+<text x="22" y="72" class="t">Vue 3：工作台 · 资源 · 管理 · 配置入口</text>
 </g>
-<g transform="translate(540 137)">
-<rect width="440" height="101" rx="14" class="box"/>
-<text x="24" y="41" class="h">协作请求方 · A2A</text>
-<text x="24" y="74" class="t">按当前身份访问已开放的 Agent</text>
+<g transform="translate(540 134)">
+<rect width="440" height="102" rx="14" class="box"/>
+<text x="22" y="40" class="h">协作与企业系统 · A2A / OA</text>
+<text x="22" y="72" class="t">跨助手委托 · 空间事件 · 业务审批与回执</text>
 </g>
-<g transform="translate(1032 137)">
-<rect width="440" height="101" rx="14" class="box"/>
-<text x="24" y="41" class="h">获批外部应用 · MCP</text>
-<text x="24" y="74" class="t">指定客户端、业务身份、用途与工具</text>
+<g transform="translate(1032 134)">
+<rect width="440" height="102" rx="14" class="box"/>
+<text x="22" y="40" class="h">获批外部应用 · MCP 入口</text>
+<text x="22" y="72" class="t">应用自身只读 · 代表用户代办写入</text>
 </g>
-<path class="path two" d="M268 246V302"/><path class="path two" d="M760 246V302"/><path class="path two" d="M1252 246V302"/>
-<text x="285" y="279" class="small">会话 · HTTP / SSE</text>
-<text x="777" y="279" class="small">任务与事件</text>
-<text x="1269" y="279" class="small">独立应用凭证</text>
-<rect x="48" y="310" width="1424" height="124" rx="16" fill="#192f50"/>
-<text x="72" y="353" class="h inv">NestJS + Fastify</text>
-<text x="72" y="395" class="t ice">登录会话、团队范围、请求与访问审计</text>
-<path stroke="#48617f" stroke-width="1.5" d="M514 335v74M1006 335v74"/>
-<text x="564" y="353" class="h inv">任务与授权检查</text>
-<text x="564" y="395" class="t ice">成员或工号、版本、额度、审批与撤权</text>
-<text x="1056" y="353" class="h inv">MCP 网关</text>
-<text x="1056" y="395" class="t ice">独立授权 · 仅开放获准的托管查询</text>
-<path class="path two" d="M268 443V502"/><path class="path two" d="M760 443V502"/><path class="path two" d="M1252 443V502"/>
-<text x="285" y="478" class="small">配置与发布</text>
-<text x="777" y="478" class="small">提交与进度</text>
-<text x="1269" y="478" class="small">核验与换票</text>
-<g transform="translate(48 510)">
-<rect width="440" height="260" rx="14" class="box"/>
-<text x="23" y="38" class="k">01　团队资源</text>
-<text x="23" y="83" class="h">Agent 发布版本</text>
-<path d="M23 105H417" class="line"/>
-<text x="23" y="143" class="t">一份 Soul · 固定 Skill 版本</text>
-<text x="23" y="183" class="t">MCP 工具子集 · 协作者 · 运行环境</text>
-<text x="23" y="223" class="t">数字员工另有岗位、记忆与委托范围</text>
+
+<path class="path two" d="M268 244V296"/><path class="path two" d="M760 244V296"/><path class="path two" d="M1252 244V296"/>
+<text x="284" y="276" class="small">OIDC / HTTP / SSE</text>
+<text x="776" y="276" class="small">任务、事件与回执</text>
+<text x="1268" y="276" class="small">MCP 入口票（免登录 Mira）</text>
+
+<rect x="48" y="304" width="1424" height="148" rx="16" fill="#192f50"/>
+<text x="70" y="348" class="h inv">统一身份与门户 · services/</text>
+<text x="70" y="384" class="t ice">identity · portal：OIDC 登录 / I2 / I3 / I5</text>
+<text x="70" y="418" class="muted">接企业身份源或独立权限产品，不复制组织树</text>
+<path stroke="#48617f" stroke-width="1.5" d="M514 330v96M1006 330v96"/>
+<text x="538" y="348" class="h inv">正式控制面 · apps/api-java</text>
+<text x="538" y="384" class="t ice">默认 :58150 · 空间 · 多版本 · 任务 · 双租约</text>
+<text x="538" y="418" class="muted">api-hono (:4311) 仅骨架 · apps/api 留 TS 业务库</text>
+<text x="1030" y="348" class="h inv">MCP 统一授权网关 · gateway</text>
+<text x="1030" y="384" class="t ice">逐次验权 · I6 适配包 · 读默认 C 复用</text>
+<text x="1030" y="418" class="muted">独立部署建库 · Mira 停机外部照常办理</text>
+
+<path class="path two" d="M268 460V516"/><path class="path two" d="M760 460V516"/><path class="path two" d="M1252 460V516"/>
+<text x="284" y="494" class="small">空间与资源授权</text>
+<text x="776" y="494" class="small">受理、调度与回验</text>
+<text x="1268" y="494" class="small">受控取票与代发</text>
+
+<g transform="translate(48 524)">
+<rect width="440" height="256" rx="14" class="box"/>
+<text x="22" y="36" class="k">01　业务空间与多版本资源</text>
+<text x="22" y="78" class="h">来源授权与本地接收分离</text>
+<path d="M22 98H418" class="line"/>
+<text x="22" y="136" class="t">同一助手并行多正式版（如 v1/v2/试点）</text>
+<text x="22" y="174" class="t">Soul · Skill · 知识库 · MCP 跨空间共享</text>
+<text x="22" y="212" class="t">数字员工另核工号、岗位派工与委托范围</text>
 </g>
-<g transform="translate(540 510)">
-<rect width="440" height="260" rx="14" fill="#eeedff" stroke="#c9c4f5" stroke-width="1.7"/>
-<text x="23" y="38" class="k">02　任务编排</text>
-<text x="23" y="83" class="h">平台保留执行决策权</text>
-<path d="M23 105H417" stroke="#cdcaf3"/>
-<text x="23" y="143" class="t">锁定输入与版本，逐次核验实际权限</text>
-<text x="23" y="183" class="t">等待审批或补充时释放工作区</text>
-<text x="23" y="223" class="t">取证与复核后，流式或整段交付</text>
+<g transform="translate(540 524)">
+<rect width="440" height="256" rx="14" fill="#eeedff" stroke="#c9c4f5" stroke-width="1.7"/>
+<text x="22" y="36" class="k">02　授权四层与任务编排</text>
+<text x="22" y="78" class="h">逐笔判权，按策略降压取票</text>
+<path d="M22 98H418" stroke="#cdcaf3"/>
+<text x="22" y="136" class="t">登录、准入、工具开放与 Token 复用分开</text>
+<text x="22" y="174" class="t">读默认 C 按业务系统复用，写默认逐笔独占</text>
+<text x="22" y="212" class="t">等待审批释放工作区，结果不明只核原号</text>
 </g>
-<g transform="translate(1032 510)">
-<rect width="440" height="260" rx="14" class="box"/>
-<text x="23" y="38" class="k">03　模型与外部访问</text>
-<text x="23" y="83" class="h">按调用目的分别授权</text>
-<path d="M23 105H417" class="line"/>
-<text x="23" y="143" class="t">模型推理 · 全平台一个有效知识源</text>
-<text x="23" y="183" class="t">接入远程 MCP 或调用单个业务接口</text>
-<text x="23" y="223" class="t">核对接收方、参数、短期身份与回执</text>
+<g transform="translate(1032 524)">
+<rect width="440" height="256" rx="14" class="box"/>
+<text x="22" y="36" class="k">03　双沙箱路径与受控出站</text>
+<text x="22" y="78" class="h">算力按需回收，数据跨节点恢复</text>
+<path d="M22 98H418" class="line"/>
+<text x="22" y="136" class="t">阿里云极速版：自动浅休眠 · AgenticFS</text>
+<text x="22" y="174" class="t">OpenSandbox Fast：微虚拟机 · 持久副本</text>
+<text x="22" y="212" class="t">外部只走网关 G，原号、进度与回执分账</text>
 </g>
-<path d="M495 640H532" class="path"/><path d="M988 640H1024" class="path two"/>
-<path d="M268 778V846" class="path two"/><path d="M760 778V846" class="path two"/><path d="M1252 778V846" class="path two"/>
-<text x="285" y="812" class="small">版本与记录</text>
-<text x="777" y="812" class="small">指令、事件与回收</text>
-<text x="1269" y="812" class="small">受控出站</text>
-<path d="M568 779V815Q568 831 552 831H428Q412 831 412 847" class="path two"/>
-<g transform="translate(48 854)">
-<rect width="440" height="147" rx="14" class="box"/>
-<text x="22" y="40" class="h">业务数据与审计</text>
-<text x="22" y="81" class="t">单机 SQLite 或中心 PostgreSQL</text>
-<text x="22" y="118" class="small">中心模式单写入者 · Redis 可选唤醒</text>
+
+<path d="M495 652H532" class="path"/><path d="M988 652H1024" class="path two"/>
+<path d="M268 788V852" class="path two"/><path d="M760 788V852" class="path two"/><path d="M1252 788V852" class="path two"/>
+<text x="284" y="826" class="small">版本与审计落库</text>
+<text x="776" y="826" class="small">指令、工作区与回收</text>
+<text x="1268" y="826" class="small">模型、检索与业务调用</text>
+<path d="M568 788V822Q568 836 552 836H428Q412 836 412 852" class="path two"/>
+
+<g transform="translate(48 860)">
+<rect width="440" height="156" rx="14" class="box"/>
+<text x="22" y="38" class="h">DB03 数据模型与审计</text>
+<text x="22" y="76" class="t">逻辑 185 项：Mira 171 + 网关独立库 14</text>
+<text x="22" y="112" class="small">常规 153 + 条件 14（未开放不建表）+ 见证/节点 4</text>
+<text x="22" y="140" class="small">物理表按职责合并，空库首装不带旧 team_id</text>
 </g>
-<g transform="translate(540 854)">
-<rect width="440" height="147" rx="14" fill="#e6f5f2" stroke="#a6d8d1" stroke-width="1.7"/>
-<text x="22" y="40" class="h">执行器 → 隔离工作区</text>
-<text x="22" y="81" class="t">OpenSandbox / Docker 内运行 Harness</text>
-<text x="22" y="118" class="tag">断网执行 · 不向沙箱分发业务凭据</text>
+<g transform="translate(540 860)">
+<rect width="440" height="156" rx="14" fill="#e6f5f2" stroke="#a6d8d1" stroke-width="1.7"/>
+<text x="22" y="38" class="h">执行节点与沙箱 · apps/executor</text>
+<text x="22" y="76" class="t">Codex / DSH 运行在沙箱，依赖 @mira/runner</text>
+<text x="22" y="112" class="tag">固定目录只存文件与历史，零业务 Token</text>
+<text x="22" y="140" class="small">沙箱仅持受限调用引用，不可直连企业换票端</text>
 </g>
-<g transform="translate(1032 854)">
-<rect width="440" height="147" rx="14" class="box"/>
-<text x="22" y="40" class="h">受接入方控制的服务</text>
-<text x="22" y="81" class="t">模型服务、RAGFlow、身份与业务系统</text>
-<text x="22" y="118" class="small">企业联验须核对实际身份、数据与回执</text>
+<g transform="translate(1032 860)">
+<rect width="440" height="156" rx="14" class="box"/>
+<text x="22" y="38" class="h">外部能力与企业业务系统</text>
+<text x="22" y="76" class="t">模型（云端 / llama.cpp）· 知识（RAGFlow/Dify/FastGPT）</text>
+<text x="22" y="112" class="small">企业仓储 / ERP / OA 始终保有最终业务裁决权</text>
+<text x="22" y="140" class="small">共享包 @mira/contracts 与 @mira/domain 多端复用</text>
 </g>
-<text x="49" y="1038" class="small">阅读提示　图中展示可配置的执行路径。对外 MCP 查询独立核验，可以直接走右侧路径，无需启动对话或沙箱。</text>
+
+<text x="48" y="1062" class="small">阅读提示　单次任务调用多次 MCP 时，逐笔决策、内部最终回验与业务端鉴权不可省略；I6 取票（默认 C）与低风险读核权证据可按策略独立降压。</text>
 </svg>

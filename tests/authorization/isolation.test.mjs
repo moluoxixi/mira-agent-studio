@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { stack, lookup, portalClient, continueCall, confirmed } from './stack.mjs'
@@ -73,7 +74,7 @@ test('AC26 每次 MCP 请求重新验票，错租户、用途、时钟和过时�
   assert.equal((await p.rpc('ping')).status, 200)
 })
 
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' · AC55/56 网关离线两端均关闭业务入口，原工作台正常，重新上线不自动补发', async (t) => {
     const { s, b, base, post, login } = await workspace(t, backend)
     assert.equal((await b.go(await login())).status, 303)

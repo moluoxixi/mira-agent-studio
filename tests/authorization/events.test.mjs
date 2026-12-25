@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
@@ -267,7 +268,7 @@ test('AC79 已发回执查询返回旧进度时，先到的正式终态优先，
   assert.equal(s.gdb.prepare("SELECT count(*) n FROM dispatches WHERE outcome='received'").get().n, 2)
 })
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC78 新策略停用原工具且撤销门户，断工作台和数据库后仅受限服务核单', async (t) => {
     const { reviewWorkspace } = await import('./workbench.mjs')
     const { renameSync } = await import('node:fs')

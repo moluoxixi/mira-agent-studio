@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reviewWorkspace } from './workbench.mjs'
@@ -6,7 +7,7 @@ import { join } from 'node:path'
 import { portalClient } from './stack.mjs'
 import { random, sha } from './support.mjs'
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC13/61/65/66 管理端试连不取票，政策独立复核并绑定待审内容', async (t) => {
     const { s, author, reviewer } = await reviewWorkspace(t, backend)
     const before = (await author({ op: 'status' })).data

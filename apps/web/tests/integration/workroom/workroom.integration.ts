@@ -20,7 +20,7 @@ test('工作台实时回答压过旧快照，重试同一任务会续订，旧�
     conversations: [{ id: 'chat1', agent: 'first' }],
   }
   const { mount, streams } = visit(t, 'chat/first/A/chat1', list)
-  const page = await mount('features/workroom/pages/Workroom')
+  const page = await mount('modules/workbench/chat/index')
   const original = streams[0]
   original.receive.answer({ attempt: 1, updated: 3, offset: 1, text: '乙' })
   original.receive.answer({ attempt: 1, updated: 2, offset: 0, text: '迟到' })
@@ -67,7 +67,7 @@ for (const restart of [true, false])
         conversations: [] as Row[],
       }
       const { mount, studio, current } = visit(t, 'chat/first/A', list)
-      const page = await mount('features/workroom/pages/Workroom')
+      const page = await mount('modules/workbench/chat/index')
       const sent: Row[] = []
       const first = deferred<Row>()
       Object.assign(studio, {
@@ -108,6 +108,20 @@ for (const restart of [true, false])
     },
   )
 
+test('新会话回执缺少标识时保留输入，提醒先核对已提交的任务', async (t) => {
+  const list = { jobs: [], items: [], approvals: [], conversations: [] }
+  const { mount, studio, current } = visit(t, 'chat/first/A', list)
+  const page = await mount('modules/workbench/chat/index')
+  const toast = t.mock.method(studio, 'toast')
+  page.prompt.value = '交接清单'
+  await vue.nextTick()
+  await page.send()
+  assert.equal(current.value, 'chat/first/A')
+  assert.equal(page.prompt.value, '交接清单')
+  assert.equal(studio.ui.dirty, true)
+  assert.match(toast.mock.calls[0].arguments[0], /任务中心核对/)
+})
+
 test('新草稿不显示上一次已取消的附件错误，当前附件失败仍给出提示', async (t) => {
   const { mount, imports } = visit(t, 'chat/first/A', {
     jobs: [],
@@ -115,14 +129,14 @@ test('新草稿不显示上一次已取消的附件错误，当前附件失败�
     approvals: [],
     conversations: [],
   })
-  const page = await mount('features/workroom/pages/Workroom')
+  const page = await mount('modules/workbench/chat/index')
   const first = deferred<never>()
-  imports['app/web'].extractFile = () => first.promise
+  imports['utils/files/extract'].extractFile = () => first.promise
   const pending = page.draft.addFiles([{ name: 'old.txt' }])
   page.start()
   first.reject(new Error('旧文件读取失败'))
   await pending
-  imports['app/web'].extractFile = async () => {
+  imports['utils/files/extract'].extractFile = async () => {
     throw new Error('新文件读取失败')
   }
   await assert.rejects(page.draft.addFiles([{ name: 'new.txt' }]), /新文件读取失败/)
@@ -137,8 +151,8 @@ test('读取附件时新建对话，不把迟到的提取结果加入下一份�
     conversations: [],
   })
   const extraction = deferred<Row>()
-  imports['app/web'].extractFile = () => extraction.promise
-  const page = await mount('features/workroom/pages/Workroom')
+  imports['utils/files/extract'].extractFile = () => extraction.promise
+  const page = await mount('modules/workbench/chat/index')
   const pending = page.draft.addFiles([{ name: 'first.txt' }])
   assert.equal(page.reading.value, true)
   page.reset()
@@ -171,7 +185,7 @@ test('对话工作台在任务内容撤权、对话消失或助手下线时收�
     releases: [{ v: 1, audience: 'team', config: { services: [] } }],
   }
   state.value.team.agents = [agent]
-  const page = await mount('features/workroom/pages/Workroom')
+  const page = await mount('modules/workbench/chat/index')
   page.detail(item)
   await vue.nextTick()
   assert.equal(page.currentJob.value.id, item.id)

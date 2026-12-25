@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="828" viewBox="0 0 1440 828" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">双沙箱生命周期与目录边界</title><desc id="desc">算力可限时复用或用完即毁，工作区版本可跨节点恢复；业务凭据与权限永不进入沙箱。对比维度 / 阿里云极速版（E1 / E2 · Codex / DSH） / OpenSandbox Fast（E3 / E4 · Codex / DSH）。计算与空闲策略 → 云端自动浅休眠、超时销毁、禁用深休眠；普通成功轮可短留 → 预热 Fastlet 池按运行建微虚拟机，保存后立即释放。关键时间参数 → timeoutSeconds + idleDestroySeconds + saveReserveSeconds → 有限 timeout + saveReserveSeconds，不设 idlePolicy。持久化与恢复 → AgenticFS 独立接入点挂载；销毁后新建沙箱挂隔离副本 → 受信持久库经 execd 导入/导出候选，跨节点按版本重建。沙箱内固定目录 → /mnt/mira/{workspace,artifacts,harness} 与私有 Home → 相同绝对路径与权限，私有 Home 按清单重建不整体打包。禁止入沙箱内容 → 零业务 Token、零长期存储密钥、不可直连企业换票端点 → 零业务 Token、零桶凭据，未提交残余不提升为正式版本。阿里云当前仅限本地接口模拟，OpenSandbox 现行 Docker 控制器不代表 Fast；两类实联验收后方开放正式绑定。</desc>
+<rect x="0" y="0" width="1440" height="828" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    运行环境</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    11.11</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">双沙箱生命周期与目录边界</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">算力可限时复用或用完即毁，工作区版本可跨节点恢复；业务凭据与权限永不进入沙箱。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="745" x2="1390" y2="745" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="773" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="792" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">阿里云当前仅限本地接口模拟，OpenSandbox 现行 Docker 控制器不代表 Fast；两类实联验收后方开放正式绑定。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">对比维度</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">阿里云极速版（E1 / E2 · Codex / DSH）</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">OpenSandbox Fast（E3 / E4 · Codex / DSH）</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">计算与空闲策略</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="314" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">云端自动浅休眠、超时销毁、禁用深休眠；普通成</text>
+<text x="365" y="345" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">功轮可短留</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">预热 Fastlet 池按运行建微虚拟机，保存后立即释放</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">关键时间参数</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="406" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">timeoutSeconds + idleDestroySeconds +</text>
+<text x="365" y="437" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">saveReserveSeconds</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="406" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">有限 timeout + saveReserveSeconds，不设</text>
+<text x="877" y="437" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">idlePolicy</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">持久化与恢复</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="498" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">AgenticFS 独立接入点挂载；销毁后新建沙箱挂</text>
+<text x="365" y="529" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">隔离副本</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="498" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">受信持久库经 execd 导入/导出候选，跨节点按版本</text>
+<text x="877" y="529" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">重建</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">沙箱内固定目录</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="590" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">/mnt/mira/{workspace,artifacts,harness</text>
+<text x="365" y="621" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">} 与私有 Home</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="590" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">相同绝对路径与权限，私有 Home 按清单重建不整体</text>
+<text x="877" y="621" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">打包</text>
+<rect x="50" y="650" width="278" height="80" rx="10" fill="#f9eefe"></rect>
+<text x="73" y="698" fill="#7b4584" font-size="21" font-weight="bold" text-anchor="start">禁止入沙箱内容</text>
+<rect x="344" y="650" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="682" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">零业务 Token、零长期存储密钥、不可直连企业</text>
+<text x="365" y="713" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">换票端点</text>
+<rect x="856" y="650" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="682" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">零业务 Token、零桶凭据，未提交残余不提升为正式</text>
+<text x="877" y="713" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">版本</text>
+</svg>

@@ -1,6 +1,5 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -834,73 +833,4 @@ test('复核期限到达时记忆停用，重新确认不复活已派单的旧�
   assert.equal(f.board(f.reader).memories[0].rev, 2)
   assert.doesNotMatch(JSON.stringify(f.board(f.reader)), new RegExp(derived))
   assert.throws(() => jobs.staff.context(j), /记忆/)
-})
-
-test('本机 HTTP 按会话身份鉴权，禁止代批、越权定位和撤权后的原文导出', async (t) => {
-  const { application } = await import('../../../src/bootstrap/http.ts')
-  const f = setup(t)
-  const doc = f.save('受控制度', '上海住宿上限每日500元。')
-  f.submit(doc)
-  const server = await application(f.db, {
-    generate: async () => {
-      throw Error('不调用模型')
-    },
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  try {
-    const addr = server.address()
-    assert.ok(addr && typeof addr === 'object')
-    const base = 'http://127.0.0.1:' + addr.port
-    const request = (x: Action, as?: string, endpoint = 'policyDoc') =>
-      fetch(base + '/api/' + endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: base,
-          ...(as ? { Cookie: 'mira_session=' + f.db.issue(as).token, 'X-Mira-User': as } : {}),
-        },
-        body: JSON.stringify({ team: f.team, id: f.id, ...x }),
-      })
-    assert.equal((await request({ op: 'board' })).status, 401)
-    const r = await request({ op: 'board' }, f.approver)
-    assert.equal(r.status, 200)
-    const board = (await r.json()) as PolicyBoard
-    const approve = {
-      op: 'approve',
-      ...f.stamped(doc),
-      submitted: board.policies[0].editions[0].submitted,
-      confirmed: true,
-      user: f.approver,
-    }
-    assert.equal((await request(approve, f.reader)).status, 403)
-    assert.equal((await request(approve, f.approver)).status, 200)
-    const verified = await request({ op: 'verify', question: '上海住宿每日上限', answer: '500元' }, f.reader)
-    assert.equal(verified.status, 200)
-    assert.equal((await verified.json()).status, 'verified')
-    const read = { op: 'passage', doc, v: 1, part: 1 }
-    assert.equal((await request(read, f.reader)).status, 403)
-    const preview = await request(read, f.approver)
-    assert.equal(preview.status, 200)
-    assert.match((await preview.json()).quote, /500元/)
-    const access = await (await request({ op: 'access' }, f.approver)).json()
-    f.act({
-      op: 'kb.policy',
-      id: f.id,
-      at: f.lib().at,
-      revision: f.lib().policy!.revision,
-      scope: 'selected',
-      grants: [{ id: f.user, level: 'read' }],
-    })
-    assert.notEqual((await (await request({ op: 'access' }, f.approver)).json()).epoch, access.epoch)
-    for (const res of [
-      await request(read, f.approver),
-      await request({ ...read, op: 'read' }, f.approver, 'knowledge'),
-    ]) {
-      assert.equal(res.status, 403)
-      assert.doesNotMatch(await res.text(), /上海|500元|受控制度/)
-    }
-  } finally {
-    await server.dispose()
-  }
 })

@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { workspace } from './workbench.mjs'
 import { browser, random } from './support.mjs'
 import { configureEnvironments, createAgent, createEnvironment } from '../platform/environments-fixture.mjs'
-import { user } from '../platform/fixture.mjs'
+import { backends, user } from '../platform/fixture.mjs'
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' 执行审批和企业业务审批各自生效，无审批授权的空间管理员不能代签', async (t) => {
     const password = random()
     const { post, b, base, login, s } = await workspace(t, backend, {

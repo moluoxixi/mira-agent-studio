@@ -3,13 +3,17 @@ import test from 'node:test'
 import { compileView } from '../../helpers/vue.ts'
 
 const root = new URL('../../../src/', import.meta.url)
-const components = ['billing', 'logs'].flatMap((feature) => {
-  const prefix = 'features/' + feature + '/components/'
+const components = ['usage', 'logs'].flatMap((feature) => {
+  const prefix = 'modules/management/' + feature + '/components/'
   return readdirSync(new URL(prefix, root))
-    .filter((name) => /^(Billing|Log).*\.vue$/.test(name))
-    .map((name) => prefix + name)
+    .filter((name) => /^(Billing|Log)/.test(name))
+    .map((name) => prefix + name + '/index.vue')
 })
-for (const filename of ['features/billing/pages/Usage.vue', 'features/logs/pages/Logs.vue', ...components]) {
+for (const filename of [
+  'modules/management/usage/index.vue',
+  'modules/management/logs/index.vue',
+  ...components,
+]) {
   test('生产模板编译 · ' + filename, () => {
     compileView(filename)
   })

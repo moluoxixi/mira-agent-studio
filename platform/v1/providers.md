@@ -1,6 +1,6 @@
 # 企业知识库适配
 
-**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/enterprise-acceptance.md)。
+**v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/01-identity-and-space.md)。
 
 一个企业可不接入知识库。首次绑定时从该企业已核准的连接中选定一个数据集。启用后只允许停用、同源修复和原范围内的凭据轮换。文档上传、版本、索引与删除由上游产品管理。工作台只展示已获准的文档、片段和引用。浏览器不能指定上游地址、数据集或密钥。
 
@@ -10,7 +10,7 @@
 | Dify 知识库 (`dify`) | 支持内部数据集 | 核准后可开通 |
 | FastGPT 知识库 (`fastgpt`) | 支持 | 未开放 |
 
-产品包清单表示实现能力。真实产品版本与联验范围见[验收记录](../../task/platform-acceptance.md)。自建库与通用接口已退出新安装的接入目录。历史记录只供审计，不会被认领为外部来源。
+产品包清单表示实现能力。真实产品版本与联验范围见[验收记录](../../task/01-identity-and-space.md)。自建库与通用接口已退出新安装的接入目录。历史记录只供审计，不会被认领为外部来源。
 
 ## 工作台的权限检查
 
@@ -39,4 +39,4 @@
 
 ## 复核入口
 
-[NestJS 适配](../../apps/api/src/modules/tenant-knowledge/providers/index.ts) · [Java 适配](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java) · [双端分页](../../tests/platform/documents.test.mjs) · [整库授权与引用](../../tests/platform/knowledge.test.mjs) · [工作台会话和审批](../../tests/platform-ui/enterprise.test.mjs)
+[TS 业务库适配](../../apps/api/src/modules/tenant-knowledge/providers/index.ts) · [Java 适配](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java) · [双端分页](../../tests/platform/documents.test.mjs) · [整库授权与引用](../../tests/platform/knowledge.test.mjs)（原 `tests/platform-ui/enterprise.test.mjs` 已移除）

@@ -44,8 +44,11 @@ test('交办时切换委托范围清空附件、操作、接收人和材料，�
     }
   }
   const delayed = deferred<ResourceFile>()
-  imports['app/web'].extractFile = () => delayed.promise
-  const page = await mount('features/staff/components/EmployeeAssignment', { employee, contacts: [] })
+  imports['utils/files/extract'].extractFile = () => delayed.promise
+  const page = await mount('modules/workbench/staff/components/EmployeeAssignment/index', {
+    employee,
+    contacts: [],
+  })
   page.title.value = '值班'
   page.text.value = '核对出勤'
   page.receivers.value = [{ id: 'manager', level: 'progress' }]
@@ -90,8 +93,8 @@ test('交办时切换委托范围清空附件、操作、接收人和材料，�
 })
 test('续办保留原事项身份与版本，切换执行 Agent 后不再引用上轮结果或复用操作', async (t) => {
   const { mount, imports, calls } = visit(t, 'staff', { id: 'case' })
-  imports['app/web'].extractFile = async (f: File) => ({ name: f.name, text: await f.text() })
-  const page = await mount('features/staff/components/ContinueCase', { employee, item })
+  imports['utils/files/extract'].extractFile = async (f: File) => ({ name: f.name, text: await f.text() })
+  const page = await mount('modules/workbench/staff/components/ContinueCase/index', { employee, item })
   page.text.value = '复核新清单'
   page.usePrevious.value = true
   page.draft.change(operation)
@@ -130,7 +133,7 @@ test('续办引用只限同一事项刚完成的可见结果，换版、易人�
     [{ agent: 'other' }, undefined],
   ] as const) {
     const { mount, calls } = visit(t, 'staff', { id: item.id })
-    const page = await mount('features/staff/components/ContinueCase', {
+    const page = await mount('modules/workbench/staff/components/ContinueCase/index', {
       employee,
       item: { ...item, outputs: [{ ...item.outputs[0], ...patch }] },
     })
@@ -145,7 +148,7 @@ test('续办引用只限同一事项刚完成的可见结果，换版、易人�
 test('事件型计划仅按岗位授权提交，不夹带临时附件和一次性操作', async (t) => {
   const { mount, calls, studio } = visit(t, 'staff', { id: 'p' })
   studio.admin.value = true
-  const page = await mount('features/staff/components/EmployeeAssignment', {
+  const page = await mount('modules/workbench/staff/components/EmployeeAssignment/index', {
     employee,
     contacts: [],
     recurring: true,

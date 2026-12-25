@@ -10,7 +10,7 @@
     "typecheck": "vue-tsc -p tsconfig.json --noEmit",
     "build": "node ../../scripts/build.ts --project apps/web",
     "test": "npm --prefix ../.. run test:web",
-    "dev": "npm --prefix ../.. run dev"
+    "dev": "vite --host 127.0.0.1"
   },
   "dependencies": {
     "@lucide/vue": "1.90.0",

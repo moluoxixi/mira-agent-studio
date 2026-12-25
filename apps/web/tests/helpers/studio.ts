@@ -10,8 +10,9 @@ import * as types from '@mira/domain/types'
 import * as gateway from '@mira/domain/gateway'
 import * as quality from '@mira/domain/quality-report'
 import * as web from '@mira/domain/web'
-import * as presentation from '../../src/features/tasks/presentation.ts'
-import * as choices from '../../src/features/operations/operation-choices.ts'
+import * as time from '../../src/utils/time.ts'
+import * as presentation from '../../src/modules/workbench/tasks/presentation.ts'
+import * as choices from '../../src/modules/management/business/operation-choices.ts'
 import * as jobEvents from '@mira/domain/job-events'
 
 // Mount the real page setup, watchers and lifecycle hooks in memory. The
@@ -20,19 +21,22 @@ const noop = () => {}
 
 import { mountSetup } from './setup.ts'
 const compiled = new Map<string, string>()
-function source(filename: string) {
-  const old = compiled.get(filename)
+function source(filename: string, withTemplate: boolean) {
+  const key = withTemplate ? filename + '?render' : filename
+  const old = compiled.get(key)
   if (old) return old
-  const text = filename.endsWith('.vue')
-    ? compileScript(compileView(filename).descriptor, { id: filename }).content
-    : readFileSync(new URL('../../src/' + filename, import.meta.url), 'utf8')
+  let text: string
+  if (filename.endsWith('.vue')) {
+    const view = compileView(filename)
+    text = withTemplate ? view.content : compileScript(view.descriptor, { id: filename }).content
+  } else text = readFileSync(new URL('../../src/' + filename, import.meta.url), 'utf8')
   const js = ts.transpileModule(text, {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
       target: ts.ScriptTarget.ESNext,
     },
   }).outputText
-  compiled.set(filename, js)
+  compiled.set(key, js)
   return js
 }
 export type Row = Record<string, any>
@@ -72,7 +76,7 @@ export function visit(t: TestContext, path: string, reply: Row | Row[], reviews:
     edit: vue.ref(true),
     clone: (v: unknown) => JSON.parse(JSON.stringify(v)),
     refresh: async () => {},
-    toast: noop,
+    toast: (_message: string, _error?: boolean) => {},
     act: async (input: Row) => {
       calls.push({ name: 'action', ...input })
       return true
@@ -90,7 +94,7 @@ export function visit(t: TestContext, path: string, reply: Row | Row[], reviews:
       return structuredClone(reply)
     },
   }
-  type Follow = typeof import('../../src/features/tasks/job-stream.ts').followJob
+  type Follow = typeof import('../../src/modules/workbench/tasks/job-stream.ts').followJob
   const streams: {
     id: string
     signal: AbortSignal
@@ -101,20 +105,31 @@ export function visit(t: TestContext, path: string, reply: Row | Row[], reviews:
   }
   const imports: Row = {
     vue,
-    'app/studio': studio,
+    'composables/useSession': studio,
+    'permissions/access': studio,
+    'router/navigation': studio,
+    'composables/useUi': studio,
+    'utils/request/session': {
+      endpoint: (name: string) => (input: Row) => studio.api(name, input),
+      api: studio.api,
+    },
+    'composables/useWorkspace': studio,
+    'utils/time': time,
+    'utils/clone': studio,
+    'utils/files/extract': {},
     '@mira/domain/types': types,
     '@mira/domain/web': web,
     '@mira/domain/job-events': jobEvents,
     '@mira/domain/gateway': gateway,
     '@mira/domain/quality-report': quality,
-    'features/tasks/presentation': presentation,
-    'features/operations/public': choices,
-    'features/tasks/public': { ...presentation },
-    'features/tasks/job-stream': { followJob },
-    'features/staff/presentation': { pending: () => '', canAssign: () => '' },
+    'modules/workbench/tasks/presentation': presentation,
+    'modules/management/business/public': choices,
+    'modules/workbench/tasks/public': { ...presentation },
+    'modules/workbench/tasks/job-stream': { followJob },
+    'modules/workbench/staff/presentation': { pending: () => '', canAssign: () => '' },
   }
   const browser = Object.assign(new EventTarget(), { setTimeout: noop, setInterval: noop })
-  function read(filename: string) {
+  function read(filename: string, withTemplate = false) {
     const exports: Row = {}
     const load = new Function(
       'exports',
@@ -123,13 +138,15 @@ export function visit(t: TestContext, path: string, reply: Row | Row[], reviews:
       'window',
       'confirm',
       'location',
-      source(filename),
+      source(filename, withTemplate),
     )
     load(
       exports,
       (id: string) => {
         const resolved = id.startsWith('.') ? posix.join(posix.dirname(filename), id) : id
-        return imports[resolved.replace(/\.ts$/, '')] || {}
+        const key = resolved.replace(/\.ts$/, '')
+        if (key.startsWith('modules/') && key.endsWith('/api')) imports[key] ??= read(key + '.ts')
+        return imports[key] || {}
       },
       new EventTarget(),
       browser,
@@ -138,21 +155,25 @@ export function visit(t: TestContext, path: string, reply: Row | Row[], reviews:
     )
     return exports
   }
-  imports['features/inbox/ui'] = read('features/inbox/components/InboxTarget.vue')
+  imports['modules/workbench/inbox/public'] = read('modules/workbench/inbox/composables/useInboxTarget.ts')
+  imports['modules/workbench/agent/public'] = read('modules/workbench/agent/permission.ts')
   for (const key of [
-    'shared/composables/useAttachments',
-    'features/staff/api',
-    'features/staff/composables/useRoster',
-    'app/web',
-    'features/staff/composables/useAssignment',
-    'features/tasks/composables/useJobFeed',
-    'features/tasks/composables/useWork',
-    'features/tasks/composables/useTaskDetail',
-    'features/workroom/composables/useDraft',
+    'composables/useAttachments',
+    'modules/workbench/staff/client',
+    'modules/workbench/staff/actions',
+    'modules/workbench/staff/composables/useRoster',
+    'modules/workbench/directory/client',
+    'modules/workbench/staff/composables/useAssignment',
+    'modules/workbench/tasks/composables/useJobFeed',
+    'modules/workbench/tasks/composables/useWork',
+    'modules/workbench/tasks/composables/useTaskDetail',
+    'modules/workbench/chat/composables/useDraft',
   ]) {
     imports[key] = { ...read(key + '.ts') }
-    if (key === 'features/tasks/composables/useWork')
-      Object.assign(imports['features/tasks/public'], imports[key])
+    if (key === 'modules/workbench/directory/client')
+      imports['modules/workbench/directory/public'] = imports[key]
+    if (key === 'modules/workbench/tasks/composables/useWork')
+      Object.assign(imports['modules/workbench/tasks/public'], imports[key])
   }
   async function mount<Args extends unknown[] = []>(
     file: string,

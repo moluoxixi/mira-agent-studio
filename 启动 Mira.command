@@ -20,8 +20,15 @@ if ! node scripts/installation.ts; then
   npm ci
 fi
 if [[ "${1:-}" == '--verify' ]]; then
-  print '开始完整验收。首次运行需要下载多项服务镜像，请保留此窗口。'
+  print '开始现有模块验收。首次运行需要下载多项服务镜像，请保留此窗口。'
   exec npm run verify -- --save
+fi
+if [[ ! -f "${MIRA_ACCESS_HOME:-.data/authorization}/java/workbench.json" ]]; then
+  print '工作台需要 Java 部署。请先按 docs/授权部署与联验.md 完成初始化。'
+  exit 1
+fi
+if [[ ! -s apps/api-java/target/mira-api-java.jar ]]; then
+  npm run platform:build:java
 fi
 page=apps/web/dist/index.html
 for source in apps/web/{src,public}/**/*(.N) packages/{contracts,domain}/src/**/*(.N) examples/**/*(.N) apps/web/{index.html,vite.config.ts,package.json} package-lock.json tsconfig*.json; do
@@ -31,10 +38,5 @@ for source in apps/web/{src,public}/**/*(.N) packages/{contracts,domain}/src/**/
     break
   fi
 done
-if [[ ! -s .data/models/qwen-local.gguf && ! -e .env && -z "${MIRA_MODEL_FILE:-}" ]]; then
-  print '首次使用将下载本地模型，约 1.28 GB。'
-  npm run model
-fi
-npm run sandbox:check
-print '服务就绪后，请访问下方地址。使用期间请保留这个窗口，按 Control + C 停止。'
-exec node --env-file-if-exists=.env apps/api/src/bootstrap/main.ts
+print '正在启动 Java 工作台。使用期间请保留这个窗口，按 Control + C 停止。'
+exec node scripts/authorization.mjs java

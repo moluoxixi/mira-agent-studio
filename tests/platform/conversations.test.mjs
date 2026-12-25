@@ -132,17 +132,22 @@ async function matrix(t, backend) {
   )
   assert.equal(all('SELECT count(*) AS n FROM m_session_binding')[0].n, 2)
   assert.equal(f.requests.length, 0)
-  return {
-    rows,
-    summary: all(
-      'SELECT round_no,state,current_attempt,next_seq FROM m_job JOIN m_job_attempt USING(tenant_id,team_id,job_id) ORDER BY round_no',
-    ),
-    events: all('SELECT seq,event_type FROM m_task_event ORDER BY seq,event_type'),
-  }
+  assert.deepEqual(
+    all('SELECT round_no,state,current_attempt,next_seq FROM m_job JOIN m_job_attempt USING(tenant_id,team_id,job_id) ORDER BY round_no'),
+    [
+      { round_no: 1, state: 'cancelled', current_attempt: 1, next_seq: 3 },
+      { round_no: 2, state: 'queued', current_attempt: 1, next_seq: 2 },
+    ],
+  )
+  assert.deepEqual(all('SELECT seq,event_type FROM m_task_event ORDER BY seq,event_type'), [
+    { seq: 1, event_type: 'submitted' },
+    { seq: 1, event_type: 'submitted' },
+    { seq: 2, event_type: 'closed' },
+  ])
 }
 
-test('PF11A | 提交幂等、协作路径、跨主体不可见、并发追问、旧版继续、新问按新版，两端逐项对照', async (t) => {
-  assert.deepEqual(await matrix(t, 'nest'), await matrix(t, 'java'))
+test('PF11A | Java 提交幂等、协作路径、跨主体不可见、并发追问、旧版继续、新问按新版', async (t) => {
+  await matrix(t, 'java')
 })
 
 for (const backend of backends) {

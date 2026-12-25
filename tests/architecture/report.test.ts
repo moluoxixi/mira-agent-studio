@@ -4,10 +4,11 @@ import { buildManifest, matchesBuild } from '../../scripts/fingerprint.ts'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { discover } from '../../scripts/test-suites.ts'
 import { renderReport, type Report } from '../../scripts/report.ts'
 
 const sample = (): Report => ({
-  scope: 'full',
+  scope: 'stack',
   started: '2026-12-01T01:00:00Z',
   finished: '2026-12-01T01:01:03Z',
   node: 'v24',
@@ -22,8 +23,8 @@ const sample = (): Report => ({
   stages: [
     {
       name: '流程',
-      suite: 'full',
-      files: ['tests/stack/full.integration.ts'],
+      suite: 'stack',
+      files: discover()('stack'),
       tests: 1,
       pass: 1,
       fail: 0,
@@ -32,30 +33,7 @@ const sample = (): Report => ({
       todo: 0,
       ms: 50000,
       cases: ['测试 </li><script>unsafe()</script> & <返回>'],
-      evidence: [
-        {
-          test: 'combined',
-          submitterVerified: true,
-          enterpriseUsers: 3,
-          services: { application: 8, knowledge: 6, observability: 7 },
-          verifiedValues: ['47', '61'],
-          records: ['ticket-a', 'ticket-b', 'ticket-c', 'ticket-d'].map((workspace) => ({
-            workspace,
-            dsh: true,
-            policy: true,
-            release: 'released',
-            tokens: 100,
-          })),
-          queueDeliveries: 1,
-          observations: 2,
-          tracesSent: 4,
-          tracesDropped: 0,
-          workersStillActive: 0,
-          pendingCleanup: 0,
-          stockCallsAfterRestart: 1,
-          restoredAttachments: 1,
-        },
-      ],
+      evidence: [{ test: 'remote-takeover', nodes: 2, modelCalls: 1, ack: [1, 2], recovered: true }],
     },
   ],
 })
@@ -65,11 +43,8 @@ test('离线验收报告按实际运行数据呈现，检查名称作为纯文�
   const html = renderReport(data)
   for (const literal of [
     '1 / 1 项通过',
-    '21 个服务容器',
-    '47 瓶',
-    '61 瓶',
+    '独立节点故障接管',
     '1 分 3 秒',
-    'ticket-c',
     '&lt;script&gt;',
     '&amp; &lt;返回&gt;',
   ])
@@ -91,15 +66,14 @@ test('跳过、失败、取消、计数不符、缺失证据时不能生成通�
   assert.throws(() => renderReport(data))
   const inconsistent = sample()
   const row = inconsistent.stages[0].evidence[0]
-  assert.ok(row.test === 'combined')
-  row.submitterVerified = false
-  assert.throws(() => renderReport(inconsistent), /验收证据/)
-  row.submitterVerified = true
-  row.records[0].workspace = row.records[1].workspace
+  assert.ok(row.test === 'remote-takeover')
+  row.recovered = false
   assert.throws(() => renderReport(inconsistent), /验收证据/)
   const incomplete = sample()
+  incomplete.stages[0].cases = ['ARCH-05 至 09']
   incomplete.stages[0].evidence = []
-  assert.throws(() => renderReport(incomplete))
+  assert.throws(() => renderReport(incomplete), /缺少或重复验收证据/)
+  assert.throws(() => renderReport({ ...sample(), scope: 'full' }))
 })
 
 test('验收核对入口和所有页面资源，保留旧标签页仍使用的历史资源', (t) => {
@@ -189,31 +163,32 @@ test('错套件、漏文件、重复匹配和工具文件假通过均不能出�
   for (const changes of [
     { suite: 'test' },
     { files: [] },
-    { files: ['tests/stack/full.integration.ts', 'tests/stack/full.integration.ts'] },
-    { cases: ['tests/stack/full.integration.ts'] },
+    { files: ['tests/stack/recovery.integration.ts', 'tests/stack/recovery.integration.ts'] },
+    { cases: ['tests/stack/recovery.integration.ts'] },
   ]) {
     const data = sample()
     Object.assign(data.stages[0], changes)
     assert.throws(() => renderReport(data), /发现文件/)
   }
 })
-test('服务清单接纳 Nest 模块文件，拒绝遗漏入口、越界文件和误编译的测试', () => {
+test('构建清单包含业务库和 Hono，拒绝遗漏入口、越界文件和误编译的测试', () => {
   const data = sample()
   const built = (data.serverFiles = Object.fromEntries(
     [
-      'apps/api/dist/bootstrap/main.js',
+      'apps/api/dist/infrastructure/storage/store.js',
+      'apps/api-hono/dist/bootstrap/main.js',
       'apps/executor/dist/main.js',
-      'apps/api/dist/http/http.module.js',
-      'apps/api/dist/modules/jobs/jobs.controller.js',
+      'apps/api/dist/modules/jobs/jobs.js',
       'packages/contracts/dist/jobs/events.js',
       'packages/runner/dist/ports.js',
       'packages/domain/dist/types.js',
     ].map((file) => [file, 'a'.repeat(64)]),
   ))
-  assert.match(renderReport(data), /jobs\.controller\.js/)
+  assert.match(renderReport(data), /jobs\.js/)
   for (const path of [
     'apps/api/dist/../main.js',
     'apps/api/dist/file.test.js',
+    'apps/api-hono/dist/http/app.test.js',
     'apps/api/dist/file.integration.js',
     'apps/api/dist/file.e2e.js',
   ]) {
@@ -221,6 +196,13 @@ test('服务清单接纳 Nest 模块文件，拒绝遗漏入口、越界文件�
     assert.throws(() => renderReport(data), /构建清单/)
     delete built[path]
   }
-  delete built['apps/api/dist/bootstrap/main.js']
-  assert.throws(() => renderReport(data), /构建清单/)
+  for (const entry of [
+    'apps/api/dist/infrastructure/storage/store.js',
+    'apps/api-hono/dist/bootstrap/main.js',
+  ]) {
+    const digest = built[entry]
+    delete built[entry]
+    assert.throws(() => renderReport(data), /构建清单/)
+    built[entry] = digest
+  }
 })

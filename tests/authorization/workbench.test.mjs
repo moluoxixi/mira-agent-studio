@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -5,7 +6,7 @@ import { workspace } from './workbench.mjs'
 import { approve, startConsent } from './stack.mjs'
 import { random, browser, data } from './support.mjs'
 import { join } from 'node:path'
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' 独立工作台登录、补授权、仓储审批、查单、退出', async (t) => {
     const { s, f, b, post, login, base } = await workspace(t, backend)
     const html = await b.go(base + '/')
@@ -108,7 +109,7 @@ for (const backend of ['nest', 'java']) {
 }
 
 import { eventually } from './support.mjs'
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC49/79/81 企业终态和撤权经独立事件送达原安装', async (t) => {
     const path = join(data(t), 'vault.sqlite')
     const { s, f, b, login, post } = await workspace(t, backend, {
@@ -196,7 +197,7 @@ for (const backend of ['nest', 'java'])
     assert.equal((await post('business', { op: 'list' })).status, 401)
   })
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC40/76 过期后同一原号重新确认，旧等待和旧命令均不能继续', async (t) => {
     const path = join(data(t), 'vault.sqlite')
     const { s, f, b, login, post } = await workspace(t, backend, {
@@ -249,7 +250,7 @@ for (const backend of ['nest', 'java'])
     assert.equal(recovered.result.status, 'pending')
     assert.equal(s.count('dispatch'), 1)
   })
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC12/51 网关停机时工作台先退出，重启后补投本次会话撤销，门户不受影响', async (t) => {
     const { serveGateway } = await import('../../services/gateway/src/main.ts')
     const { portalClient, lookup } = await import('./stack.mjs')
@@ -285,7 +286,7 @@ for (const backend of ['nest', 'java'])
     assert.equal(vault.prepare('SELECT id FROM pending').get().id, other.elicitationId)
     assert.equal(s.count('dispatch'), 0)
   })
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC10/47 刚登录即轮换签名密钥，新旧公钥过渡和停用旧键', async (t) => {
     const { s, login, b } = await workspace(t, backend)
     const keys = async () => (await b.go(s.issuer + '/jwks')).data.keys
@@ -311,7 +312,7 @@ for (const backend of ['nest', 'java'])
     assert.equal(s.count('dispatch'), 0)
   })
 
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   test(backend + ' AC12 上游注销实际超时前已拒旧会话，重试注销幂等，独立门户授权仍可用', async (t) => {
     const { createServer } = await import('node:http')
     const { once } = await import('node:events')

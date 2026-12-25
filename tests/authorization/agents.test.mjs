@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -99,7 +100,7 @@ async function setup(t, backend, options = {}) {
   }
   return { request, job, s, f, b, post, ok, ctrl, db, count, release, controller, login }
 }
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' AC21/74/75 协作 Agent 按各自环境交接，早到授权、伪造租约、双击继续', async (t) => {
     const { request, s, f, b, post, ok, ctrl, db, count, release, job } = await setup(t, backend)
     assert.notEqual((await ctrl(request, random())).status, 200)
@@ -172,7 +173,7 @@ for (const backend of ['nest', 'java']) {
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
   })
 }
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   for (const end of ['cancel', 'logout'])
     test(backend + ' AC75 ' + end + ' 后允许原控制端完成交接，但不能继续发件', async (t) => {
       const { request, post, ok, ctrl, db, release, job, s } = await setup(t, backend)
@@ -206,7 +207,7 @@ async function execute({ ok, b, s }, id) {
   assert.equal(ready.state, 'ready')
   return ok('business', { op: 'continue', id, revision: ready.revision })
 }
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   for (const sandbox of ['aliyun', 'opensandbox']) {
     test(
       backend + ' ' + sandbox + ' · AC24/BA49 保存正式回执后重启，原人只补办结，无新运行、取票和出库',
@@ -318,7 +319,7 @@ async function checkpointFixture(t, sandbox, f, job) {
     }
   }
 }
-for (const backend of ['nest', 'java'])
+for (const backend of backends)
   for (const sandbox of ['aliyun', 'opensandbox']) {
     test(
       backend + ' ' + sandbox + ' · AC24 原绑定恢复后用新租约再查，恢复零取票，旧证明不能发件',

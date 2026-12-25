@@ -3,28 +3,23 @@ import test, { type TestContext } from 'node:test'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { ResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { Action } from '@mira/domain/types'
 import type { Role } from '@mira/contracts/identity'
-import type { Endpoint } from '@mira/domain/web'
 import type { GatewayCap, Principal } from '@mira/domain/gateway'
 import { Store } from '../../../src/infrastructure/storage/store.ts'
-import { discover, fetchContext } from '../../../src/modules/mcp/mcp.ts'
-import { application } from '../../../src/bootstrap/http.ts'
+import { gatewayMessage, gatewayFailure } from '../../../src/modules/gateway/gateway-mcp.ts'
 import { gatewayApi, issueGatewayDemo, initGateway } from '../../../src/modules/gateway/gateway.ts'
 import { gatewayLab, receiveGatewayErp } from '../../../src/modules/gateway/gateway-business.ts'
 import { day } from '../../../src/modules/gateway/gateway-data.ts'
 
 type Credentials = ReturnType<typeof issueGatewayDemo>
-async function lab(t: TestContext) {
+function lab(t: TestContext, file = ':memory:') {
   const original = process.env
   process.env = { PATH: original.PATH }
   t.after(() => {
     process.env = original
   })
-  const store = new Store(':memory:', () => [])
+  const store = new Store(file, () => [])
   initGateway(store.db)
   const owner = store.onboard().user
   const team = store.profile(owner).teams[0].id
@@ -37,13 +32,8 @@ async function lab(t: TestContext) {
   const editor = join('editor'),
     publisher = join('publisher'),
     member = join('member')
-  const server = await application(store)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
-  t.after(async () => {
-    await server.dispose()
-    store.db.close()
+  t.after(() => {
+    if (store.db.isOpen) store.db.close()
   })
   const api = (x: Action, user = owner) => gatewayApi(store, user, { team, ...x })
   const setup = (overrides: Record<string, unknown> = {}) =>
@@ -92,13 +82,13 @@ async function lab(t: TestContext) {
   }
   const issue = (id: string, version?: number) => issueGatewayDemo(store, team, id, version)
   const rpc = async (c: Pick<Credentials, 'path' | 'headers'>, method: string, params: object = {}) => {
-    const res = await fetch(base + c.path, {
-      method: 'POST',
-      headers: { ...c.headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-    })
-    const body = await res.json()
-    return { status: res.status, call: res.headers.get('x-mira-call'), ...body }
+    const packet = { jsonrpc: '2.0', id: 1, method, params }
+    const reply = await gatewayMessage(store, c.path, c.headers, packet).catch(gatewayFailure)
+    return {
+      status: reply.status,
+      call: 'call' in reply ? reply.call : undefined,
+      ...(reply.body as { result: any; error: any }),
+    }
   }
   const tool = (
     c: Pick<Credentials, 'path' | 'headers'>,
@@ -112,7 +102,6 @@ async function lab(t: TestContext) {
     publisher,
     member,
     team,
-    base,
     api,
     setup,
     apply,
@@ -126,7 +115,7 @@ async function lab(t: TestContext) {
 }
 
 test('SEC-07/15 默认关闭，独立审批只批准申请子集，管理与业务数据隔离', async (t) => {
-  const { api, setup, apply, approve, editor, publisher, member, issue, tool, store, team } = await lab(t)
+  const { api, setup, apply, approve, editor, publisher, member, issue, tool, store, team } = lab(t)
   assert.equal((await api({ op: 'list' })).space.enabled, false)
   await assert.rejects(api({ op: 'list' }, member), /编辑者/)
   await assert.rejects(api({ op: 'configure' }, publisher), /管理员/)
@@ -165,8 +154,8 @@ test('SEC-07/15 默认关闭，独立审批只批准申请子集，管理与业�
   assert.equal(store.db.prepare('SELECT count(*) AS n FROM gatewaySpaces WHERE team=?').get(team)?.n, 1)
 })
 
-test('SEC-09/10 真实 SDK 与 Mira 客户端分别直连，资源、模板、Skill 和业务工具独立过滤', async (t) => {
-  const { request, setup, issue, base, team, rpc, api, store, tool } = await lab(t)
+test('SEC-09/10 资源、模板、Skill 和业务工具独立过滤', async (t) => {
+  const { request, setup, issue, rpc, api, store, tool } = lab(t)
   await setup()
   const supplier = await request('supplier', ['lookup_stock'])
   const internal = await request(
@@ -176,23 +165,12 @@ test('SEC-09/10 真实 SDK 与 Mira 客户端分别直连，资源、模板、Sk
   )
   const external = issue(supplier.id),
     trusted = issue(internal.id)
-  const c = new Client(
-    { name: '独立应用', version: '1.0.0' },
-    { capabilities: { extensions: { 'io.modelcontextprotocol/skills': {} } } },
-  )
-  await c.connect(
-    new StreamableHTTPClientTransport(new URL(base + external.path), {
-      requestInit: { headers: external.headers },
-    }),
-  )
-  t.after(() => c.close())
   assert.deepEqual(
-    (await c.listTools()).tools.map((t) => t.name),
+    (await rpc(external, 'tools/list')).result.tools.map((t: { name: string }) => t.name),
     ['lookup_stock'],
   )
-  assert.deepEqual((await c.listResources()).resources, [])
-  const stock = await c.callTool({ name: 'lookup_stock', arguments: { code: 'A01' } })
-  assert.deepEqual(stock.structuredContent, { code: 'A01', status: '已入库' })
+  assert.deepEqual((await rpc(external, 'resources/list')).result.resources, [])
+  assert.deepEqual((await tool(external)).result.structuredContent, { code: 'A01', status: '已入库' })
   assert.ok((await tool(external, 'lookup_stock', { code: 'A02' })).error)
   assert.deepEqual((await rpc(external, 'prompts/list')).result.prompts, [])
   assert.deepEqual((await rpc(external, 'skills/list')).result.skills, [])
@@ -202,42 +180,22 @@ test('SEC-09/10 真实 SDK 与 Mira 客户端分别直连，资源、模板、Sk
     assert.ok((await rpc(trusted, 'resources/read', { uri: target })).result.contents.length)
   }
   assert.ok((await rpc(trusted, 'prompts/get', { name: 'stock_prompt' })).result.messages.length)
-  await assert.rejects(c.callTool({ name: 'adjust_price', arguments: {} }))
-  const endpoint: Endpoint = {
-    id: 'mcp-test',
-    name: '受控库存',
-    team,
-    url: base + trusted.path,
-    kind: 'mcp',
-    description: '',
-    key: trusted.headers.authorization.slice(7),
-    keySet: true,
-    at: 1,
-    enabled: true,
-  }
-  const service = await discover(team, endpoint.id, endpoint)
-  const cap = service.capabilities.find((item) => item.name === 'lookup_stock')!
-  service.allowed = [cap.id]
-  const hits = await fetchContext(
-    team,
-    service,
-    [cap],
-    { service: service.id, cap: cap.id, args: { code: 'A01' } },
-    AbortSignal.timeout(5000),
-    () => {},
-    { endpoint },
-  )
-  assert.deepEqual(JSON.parse(hits[0].text), { code: 'A01', stock: 16, status: '已入库' })
+  assert.ok((await tool(external, 'adjust_price', {})).error)
+  assert.deepEqual((await tool(trusted)).result.structuredContent, {
+    code: 'A01',
+    stock: 16,
+    status: '已入库',
+  })
   assert.equal(store.db.prepare('SELECT count(*) AS n FROM gatewayReceipts').get()?.n, 0)
   await api({ op: 'application', app: supplier.app, disabled: true })
-  await assert.rejects(c.listTools())
+  assert.ok((await rpc(external, 'tools/list')).error)
   assert.ok((await tool(trusted)).result)
   await api({ op: 'application', app: supplier.app, disabled: false })
-  await assert.rejects(c.request({ method: 'skills/list' }, ResultSchema))
+  assert.ok((await rpc(external, 'skills/list')).error)
 })
 
 test('SEC-01/02/11 网关与业务两段分离，个人委托、岗位、交付身份和同步用途不可冒用', async (t) => {
-  const { store, team, setup, request, issue, tool, rpc, api } = await lab(t)
+  const { store, team, setup, request, issue, tool, rpc, api } = lab(t)
   await setup()
   const calls: Record<string, unknown>[] = []
   gatewayLab(store, { received: (e) => calls.push(e) })
@@ -261,8 +219,6 @@ test('SEC-01/02/11 网关与业务两段分离，个人委托、岗位、交付�
     ).status,
     401,
   )
-  assert.equal((await read({ ...token.headers, cookie: 'mira_session=fixture' })).status, 403)
-  assert.equal((await read({ ...token.headers, 'mcp-session-id': 'local' })).status, 403)
   assert.equal((await tool({ ...token, path: token.path.replace('inventory', 'finance') })).status, 401)
   assert.ok((await tool(token, 'lookup_cost')).error)
   assert.ok((await tool(issue(own.id), 'lookup_cost', { code: 'A01', employee: 'P01' })).error)
@@ -309,7 +265,7 @@ function barrier() {
   }
 }
 test('SEC-05/13 并发、滑动窗口、应用和企业独立计量，超限未触达下游', async (t) => {
-  const { store, api, setup, request, issue, tool, owner, publisher } = await lab(t)
+  const { store, api, setup, request, issue, tool, owner, publisher } = lab(t)
   await setup()
   const a = await request('wang', ['lookup_stock']),
     b = await request('lin', ['lookup_stock'])
@@ -361,7 +317,7 @@ test('SEC-05/13 并发、滑动窗口、应用和企业独立计量，超限未�
 })
 
 test('SEC-05 应用、成员和授权到期即时拦截在途回传，恢复不会复活旧票', async (t) => {
-  const { store, team, api, setup, request, issue, tool, editor } = await lab(t)
+  const { store, team, api, setup, request, issue, tool, editor } = lab(t)
   await setup()
   const a = await request('finance', ['lookup_cost']),
     b = await request('wang', ['lookup_stock'])
@@ -404,7 +360,7 @@ test('SEC-05 应用、成员和授权到期即时拦截在途回传，恢复不�
 })
 
 test('SEC-16 独立迁移、写入双人审批、幂等回执、旧版下线和授权修订', async (t) => {
-  const { store, team, api, setup, request, issue, tool, publisher, owner, editor, rpc } = await lab(t)
+  const { store, team, api, setup, request, issue, tool, publisher, owner, editor, rpc } = lab(t)
   await setup({ approvers: [publisher, editor] })
   const a = await request('finance', ['lookup_stock', 'lookup_cost'])
   const b = await request('wang', ['lookup_stock'])
@@ -475,12 +431,12 @@ test('SEC-16 独立迁移、写入双人审批、幂等回执、旧版下线和�
 })
 
 test('受信适配 · 本机模拟身份、换票与独立 ERP 验证分段授权、最少字段、回传撤权和环境隔离', async (t) => {
-  const { store, team, base, api, setup, request, issue, tool, rpc } = await lab(t)
+  const { store, team, api, setup, request, issue, tool, rpc } = lab(t)
   await setup()
   const demo = issue((await request('wang', ['lookup_stock'])).id)
   const issuer = 'https://identity.example.test'
   const endpoint = 'https://erp.example.test/inventory'
-  const origin = base.replace('http:', 'https:')
+  const origin = 'https://gateway.example.test'
   const binding = {
     id: 'buyer-grant',
     client: 'warehouse-app',
@@ -627,7 +583,6 @@ test('受信适配 · 本机模拟身份、换票与独立 ERP 验证分段授�
   const local = 'http://127.0.0.1:' + (peer.address() as AddressInfo).port
   const original = globalThis.fetch
   globalThis.fetch = async (url, init) => {
-    if (String(url).startsWith(base + '/')) return original(url, init)
     assert.ok([cfg.introspect, cfg.exchange, endpoint].includes(String(url)))
     return original(local + new URL(String(url)).pathname, init)
   }
@@ -717,7 +672,7 @@ test('受信适配 · 本机模拟身份、换票与独立 ERP 验证分段授�
   delete process.env.MIRA_GATEWAY_SECRET_TEST
   assert.equal((await tool(client, 'lookup_cost')).status, 503)
   process.env.MIRA_GATEWAY_MODE = 'off'
-  assert.equal((await tool(demo)).status, 404)
+  assert.equal((await tool(demo)).status, 403)
   assert.equal(records.length, size)
   process.env.MIRA_GATEWAY_MODE = 'demo'
   assert.equal((await api({ op: 'list' })).space.apps.length, 1)
@@ -726,7 +681,7 @@ test('受信适配 · 本机模拟身份、换票与独立 ERP 验证分段授�
 })
 
 test('SEC-01/09/13 同号商品的企业与团队隔离，企业限额跨团队共享，其他企业仍正常', async (t) => {
-  const { store, owner, team, setup, request, issue, tool, api, join } = await lab(t)
+  const { store, owner, team, setup, request, issue, tool, api, join } = lab(t)
   await setup()
   const a = await request('wang', ['lookup_stock'])
   async function another(enterprise: string) {
@@ -777,7 +732,7 @@ test('SEC-01/09/13 同号商品的企业与团队隔离，企业限额跨团队�
 })
 
 test('SEC-07/16 未决续期不能越过撤权，版本回切不能复活依赖旧定义的操作', async (t) => {
-  const { owner, setup, request, apply, approve, api, issue, tool } = await lab(t)
+  const { owner, setup, request, apply, approve, api, issue, tool } = lab(t)
   await assert.rejects(setup({ approvers: [owner] }), /不能为自己/)
   await setup()
   const old = await request('finance', ['lookup_stock'])
@@ -807,103 +762,29 @@ test('SEC-07/16 未决续期不能越过撤权，版本回切不能复活依赖�
   }
 })
 
-test('SEC-07/09 HTTP 正式路由与 SQLite 重开，批准范围与调用证据持久化，短期凭证不落库', async (t) => {
-  const original = process.env
-  process.env = { PATH: original.PATH }
-  t.after(() => {
-    process.env = original
-  })
-  const { application } = await import('../../../src/bootstrap/http.ts')
+test('SEC-07/09 SQLite 重开，批准范围与调用证据持久化，短期凭证不落库', async (t) => {
   const { join } = await import('node:path')
   const { tmpdir } = await import('node:os')
   const { mkdtempSync, readdirSync, rmSync, readFileSync } = await import('node:fs')
   const dir = mkdtempSync(join(tmpdir(), 'mira-gateway-test-'))
   t.diagnostic('本次临时联测目录 ' + dir)
   const path = join(dir, 'gateway.sqlite')
-  const db = new Store(path, () => [])
-  const server = await application(db)
-  let closed = false
-  async function close() {
-    await server.dispose()
-    db.db.close()
-    closed = true
-  }
-  t.after(async () => {
-    if (!closed) await close()
-    assert.ok(readdirSync(dir).every((filename) => /^gateway\.sqlite(-wal|-shm)?$/.test(filename)))
+  t.after(() => {
+    assert.ok(readdirSync(dir).every((filename) => /^gateway[.]sqlite(-wal|-shm)?$/.test(filename)))
     rmSync(dir, { recursive: true })
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
-  const owner = db.onboard(),
-    editor = db.onboard()
-  const team = db.profile(owner.user).teams[0].id
-  db.execute(editor.user, {
-    op: 'team.join',
-    code: db.execute(owner.user, { op: 'invite', team, role: 'editor' }),
-  })
-  const http = (body: Action, token = owner.token) =>
-    fetch(base + '/api/gateway', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: base,
-        Cookie: 'mira_session=' + token,
-      },
-      body: JSON.stringify({ ...body, team }),
-    })
-  assert.equal((await http({ op: 'list' }, 'missing')).status, 401)
-  assert.equal(
-    (
-      await http({
-        op: 'configure',
-        owner: owner.user,
-        enabled: true,
-        enterprise: 'east',
-        department: '模拟业务',
-      })
-    ).status,
-    200,
-  )
-  const args = {
-    op: 'apply',
-    name: '模拟客户端',
-    receiver: 'self',
-    service: 'inventory',
-    principal: 'finance',
-    transport: 'direct',
-    audience: 'internal',
-    requested: ['lookup_cost'],
-    expires: Date.now() + day,
-  }
-  const grant = (await (await http(args, editor.token)).json()).space.grants[0]
-  assert.equal(
-    (await http({ op: 'review', id: grant.id, approve: true, approved: grant.requested })).status,
-    200,
-  )
-  const credential = issueGatewayDemo(db, team, grant.id)
-  const httpTool = async (headers: Record<string, string>) =>
-    fetch(base + credential.path, {
-      method: 'POST',
-      headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name: 'lookup_cost', arguments: { code: 'A01' } },
-      }),
-    })
-  assert.equal((await httpTool({ authorization: 'Bearer ' + owner.token })).status, 401)
-  assert.equal((await httpTool({ cookie: 'mira_session=' + owner.token })).status, 403)
-  const result = await httpTool(credential.headers)
-  assert.equal((await result.json()).result.structuredContent.cost, 3600)
-  const trace = result.headers.get('x-mira-call')
-  await close()
+  const { store, owner, team, setup, request, issue, tool } = lab(t, path)
+  await setup()
+  const grant = await request('finance', ['lookup_cost'], { audience: 'internal' })
+  const credential = issue(grant.id)
+  const result = await tool(credential, 'lookup_cost')
+  assert.equal(result.result.structuredContent.cost, 3600)
+  const trace = result.call
+  store.db.close()
   assert.equal(readFileSync(path).includes(credential.headers.authorization.slice(7)), false)
   const restored = new Store(path, () => [])
   try {
-    const state = await gatewayApi(restored, owner.user, { op: 'list', team, call: trace })
+    const state = await gatewayApi(restored, owner, { op: 'list', team, call: trace })
     assert.equal(state.previews[0].status, '生效中')
     assert.ok(state.events.some((e) => e.call === trace && e.decision === '允许'))
     assert.equal(state.usage.enterprise?.total, 1)
@@ -917,7 +798,7 @@ test('SEC-07/09 HTTP 正式路由与 SQLite 重开，批准范围与调用证据
 })
 
 test('本机管理页联测复用服务端校验，只返回获批字段名和回执编号，调价审批后可核对', async (t) => {
-  const { api, setup, request, editor, publisher, store, team } = await lab(t)
+  const { api, setup, request, editor, publisher, store, team } = lab(t)
   await setup()
   await api({ op: 'publish', retire: Date.now() + day })
   const grant = await request('finance', ['lookup_cost', 'adjust_price', 'receipt_status'])
@@ -951,7 +832,7 @@ test('本机管理页联测复用服务端校验，只返回获批字段名和�
 })
 
 test('问题 10 · 参数错误、业务拒绝和服务不可用分开处理，受理断线只按原编号查证', async (t) => {
-  const { store, setup, api, request, issue, tool } = await lab(t)
+  const { store, setup, api, request, issue, tool } = lab(t)
   await setup()
   await api({ op: 'publish', retire: Date.now() + day })
   const g = await request('finance', ['adjust_price', 'receipt_status'])
@@ -986,7 +867,7 @@ test('问题 10 · 参数错误、业务拒绝和服务不可用分开处理，�
 })
 
 test('SEC-09/13 同一财务身份跨应用、同一应用跨身份、服务额度与原样刷新互相独立', async (t) => {
-  const { setup, api, request, issue, tool, store, apply } = await lab(t)
+  const { setup, api, request, issue, tool, store, apply } = lab(t)
   await setup()
   let received = 0
   gatewayLab(store, { received: () => received++ })
@@ -1020,8 +901,8 @@ test('SEC-09/13 同一财务身份跨应用、同一应用跨身份、服务额�
 })
 
 test('受信直连 · 按已核验的委托人、工号、事项、接收人取交集，换票途中撤权不触达业务系统', async (t) => {
-  const { team, base, setup, request, api, tool } = await lab(t)
-  const origin = base.replace('http:', 'https:'),
+  const { team, setup, request, api, tool } = lab(t)
+  const origin = 'https://gateway.example.test',
     issuer = 'https://authority.example.test'
   const target = 'https://business.example.test/stock'
   const policy = {
@@ -1085,7 +966,6 @@ test('受信直连 · 按已核验的委托人、工号、事项、接收人取�
     changed = ''
   const exp = Math.floor(Date.now() / 1000) + 100
   globalThis.fetch = async (url, init) => {
-    if (String(url).startsWith(base + '/')) return original(url, init)
     const body = JSON.parse(String(init?.body))
     const authorization = new Headers(init?.headers).get('authorization')
     if (url === target) {

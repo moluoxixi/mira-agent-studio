@@ -4,6 +4,7 @@ import { join } from 'node:path'
 const projects = {
   web: 'apps/web',
   api: 'apps/api',
+  hono: 'apps/api-hono',
   executor: 'apps/executor',
   contracts: 'packages/contracts',
   domain: 'packages/domain',
@@ -14,14 +15,12 @@ const groups: Record<string, string[]> = {
   test: regular,
   integration: ['loopback', 'process'],
   isolated: ['local', 'isolation', 'process'],
-  stack: ['services', 'full'],
 }
-export const suiteNames = [...regular, 'test', 'integration', 'local', 'isolated', 'stack', 'full', 'e2e']
+export const suiteNames = [...regular, 'test', 'integration', 'local', 'isolated', 'stack']
 export const acceptanceSuites: Record<string, string[]> = {
   all: ['test', 'local', 'isolated', 'stack'],
   isolated: ['isolated'],
   stack: ['stack'],
-  full: ['full'],
 }
 const ignored = new Set([
   'node_modules',
@@ -41,11 +40,10 @@ function owner(file: string): string | undefined {
     if (file.startsWith(dir + '/tests/integration/') && file.endsWith('.integration.ts')) return name
   }
   if (file.startsWith('tests/architecture/') && file.endsWith('.test.ts')) return 'architecture'
-  if (file.startsWith('tests/e2e/') && file.endsWith('.e2e.ts')) return 'e2e'
   if (!file.endsWith('.integration.ts')) return
   if (file.startsWith('tests/integration/loopback/')) return 'loopback'
   if (file.startsWith('tests/integration/')) return 'process'
-  if (file.startsWith('tests/stack/')) return file === 'tests/stack/full.integration.ts' ? 'full' : 'services'
+  if (file.startsWith('tests/stack/')) return 'stack'
   for (const name of ['contract', 'isolation', 'local']) {
     if (file.startsWith('tests/' + name + '/')) return name
   }

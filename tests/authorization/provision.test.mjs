@@ -5,17 +5,17 @@ import { join } from 'node:path'
 import { readFileSync, statSync } from 'node:fs'
 import { data } from './support.mjs'
 
-test('AZ10 Java 和 NestJS 验收安装隔离，重复初始化不得覆盖配置或账号', (t) => {
+test('AZ10 两套 Java 验收安装隔离，重复初始化不得覆盖配置或账号', (t) => {
   const root = data(t)
-  const seed = (...args) =>
+  const seed = (home, port, ...args) =>
     spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', ...args], {
-      env: { ...process.env, MIRA_ACCESS_HOME: root, MIRA_AUTH_PORT: '58300' },
+      env: { ...process.env, MIRA_ACCESS_HOME: home, MIRA_AUTH_PORT: port },
       encoding: 'utf-8',
     })
-  const first = seed()
-  assert.equal(first.status, 0, first.stderr)
-  const configs = ['nest', 'java'].map((name) => {
-    const folder = join(root, name)
+  const configs = [data(t), root].map((home, i) => {
+    const first = seed(home, i ? '58300' : '58290')
+    assert.equal(first.status, 0, first.stderr)
+    const folder = join(home, 'java')
     const read = (file) => {
       const path = join(folder, file + '.json')
       assert.equal(statSync(path).mode & 0o077, 0)
@@ -54,23 +54,23 @@ test('AZ10 Java 和 NestJS 验收安装隔离，重复初始化不得覆盖配�
     }
     assert.equal(new Set(iam.custody.map((c) => c.id)).size, 24)
   }
-  assert.notEqual(seed('java').status, 0)
+  assert.notEqual(seed(root, '58300', 'java').status, 0)
   assert.deepEqual(JSON.parse(readFileSync(join(root, 'java/login.json'), 'utf8')), j.login)
 })
 
 test('AC30 仅显式登记时创建受管 MCP 单独配置，两个服务分开保管权限', (t) => {
   const root = data(t)
-  const first = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', 'nest'], {
+  const first = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', 'java'], {
     env: { ...process.env, MIRA_ACCESS_HOME: root, MIRA_AUTH_PORT: '58300', MIRA_REMOTE_STOCK_MCP: '1' },
     encoding: 'utf8',
   })
   assert.equal(first.status, 0, first.stderr)
-  const read = (name) => JSON.parse(readFileSync(join(root, 'nest', name + '.json'), 'utf8'))
+  const read = (name) => JSON.parse(readFileSync(join(root, 'java', name + '.json'), 'utf8'))
   const gateway = read('gateway'),
     tool = read('stock-mcp'),
     iam = read('identity')
-  assert.equal(tool.origin, 'http://127.0.0.1:58305')
-  assert.equal(statSync(join(root, 'nest', 'stock-mcp.json')).mode & 0o077, 0)
+  assert.equal(tool.origin, 'http://127.0.0.1:58315')
+  assert.equal(statSync(join(root, 'java', 'stock-mcp.json')).mode & 0o077, 0)
   assert.equal(tool.gateway, gateway.origin)
   assert.equal(tool.callbackKey, gateway.remoteStock.callbackKey)
   const caller = iam.clients.find((c) => c.id === tool.caller)
@@ -92,12 +92,12 @@ test('AC30 仅显式登记时创建受管 MCP 单独配置，两个服务分开�
 for (const mode of ['dpop', 'rotation', 'assigned']) {
   test('独立安装 ' + mode + ' 只生成所选能力且默认不授权', (t) => {
     const root = data(t)
-    const seed = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', 'nest'], {
+    const seed = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', 'java'], {
       env: { ...process.env, MIRA_ACCESS_HOME: root, MIRA_AUTH_PORT: '58300', MIRA_STOCK_PROFILE: mode },
       encoding: 'utf-8',
     })
     assert.equal(seed.status, 0, seed.stderr)
-    const read = (name) => JSON.parse(readFileSync(join(root, 'nest', name + '.json'), 'utf8'))
+    const read = (name) => JSON.parse(readFileSync(join(root, 'java', name + '.json'), 'utf8'))
     const iam = read('identity'),
       g = read('gateway'),
       w = read('warehouse'),

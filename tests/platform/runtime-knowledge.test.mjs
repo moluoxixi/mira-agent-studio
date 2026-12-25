@@ -61,24 +61,18 @@ async function retrieval(t, backend, provider) {
     f.sql((db) => db.prepare('PRAGMA foreign_key_check').all()),
     [],
   )
-  return {
-    text,
-    provider,
-    stored: second.checkpointVersion,
-    requests: f.requests.length,
-    jobs: f.sql((db) =>
-      db
-        .prepare(
-          'SELECT current_attempt,state,round_no FROM m_job JOIN m_job_attempt USING(tenant_id,team_id,job_id) ORDER BY round_no',
-        )
-        .all(),
-    ),
-  }
+  const jobs = f.sql((db) => db.prepare(
+    'SELECT current_attempt,state,round_no FROM m_job JOIN m_job_attempt USING(tenant_id,team_id,job_id) ORDER BY round_no',
+  ).all())
+  assert.deepEqual(jobs.map((job) => ({ ...job })), [
+    { current_attempt: 1, state: 'done', round_no: 1 },
+    { current_attempt: 1, state: 'done', round_no: 2 },
+  ])
 }
 
 for (const p of products) {
-  test('PF11B | ' + p + ' 跨进程恢复、原文交付、重核和撤回，基于同一运行号核对两种后端', async (t) => {
-    assert.deepEqual(await retrieval(t, 'nest', p), await retrieval(t, 'java', p))
+  test('PF11B | Java ' + p + ' 跨进程恢复、原文交付、重核和撤回', async (t) => {
+    await retrieval(t, 'java', p)
   })
 }
 

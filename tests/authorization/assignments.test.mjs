@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { workspace } from './workbench.mjs'
-import { user } from '../platform/fixture.mjs'
+import { backends, user } from '../platform/fixture.mjs'
 import { basic, browser, random, sha, eventually } from './support.mjs'
 import { validate, rules, packageHash } from '../../services/gateway/src/config.ts'
 
@@ -84,7 +84,7 @@ async function schedule(t, backend, options = {}) {
   }
   return { run, check, approve, s, b, login, f, base, post, auth }
 }
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' · 岗位派工、本人限时委托分别核权，撤销不回落，重派不复活旧委托', async (t) => {
     const { run, check, approve, s, b, login, f, post, auth } = await schedule(t, backend)
     await check('count', 1, 'awaiting_authorization')
@@ -171,7 +171,7 @@ for (const backend of ['nest', 'java']) {
   })
 }
 
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' · AC17/65 同一发布版本分别使用本人、岗位、外部代办、应用自身和岗位限时委托', async (t) => {
     const { approve: consent, s, b, post, check, login } = await schedule(t, backend)
     const { portalClient, continueCall, lookup, approve } = await import('./stack.mjs')
@@ -230,7 +230,7 @@ for (const backend of ['nest', 'java']) {
 
 test('AC22/51 · 重派期间暂时离线的个人委托不能被新派工继承，删除岗位登记拒启', async (t) => {
   const { serveIdentity } = await import('../../services/identity/src/main.ts')
-  const { s, approve, check } = await schedule(t, 'nest')
+  const { s, approve, check } = await schedule(t, 'java')
   // Replacing the issuer on the same port can leave a socket from the old
   // server in the HTTP pool. Wait on public discovery, never retry consent.
   const waitForIssuer = () =>

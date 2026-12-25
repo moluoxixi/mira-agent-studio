@@ -4,17 +4,17 @@ import { reactive } from 'vue'
 import * as skillLinks from '@mira/domain/skill-links'
 import * as skillFiles from '@mira/domain/skill-files'
 import * as manifest from '@mira/domain/skill'
-import * as encoding from '../../../src/features/skills/documentBytes.ts'
-import * as inspectProposal from '../../../src/features/skills/inspectProposal.ts'
-import * as tree from '../../../src/features/skills/skillTree.ts'
+import * as encoding from '../../../src/modules/resources/skills/documentBytes.ts'
+import * as inspectProposal from '../../../src/modules/resources/skills/inspectProposal.ts'
+import * as tree from '../../../src/modules/resources/skills/skillTree.ts'
 import * as access from '@mira/domain/skill-access'
-import * as documents from '../../../src/features/skills/skillDocuments.ts'
+import * as documents from '../../../src/modules/resources/skills/skillDocuments.ts'
 import type { ResourceFile } from '@mira/contracts/files'
-import { useLatest } from '../../../src/shared/composables/useLatest.ts'
+import { useLatest } from '../../../src/composables/useLatest.ts'
 import { deferred, visit, type Row } from '../../helpers/studio.ts'
 import { compileView } from '../../helpers/vue.ts'
 
-const parts = 'features/skills/components/'
+const parts = 'modules/resources/skills/components/'
 const file = { name: 'references/流程.md', text: '复核清单' }
 const skill = { slug: 'handoff', name: 'handoff', description: '核对交接', content: '交接步骤' }
 function workspace(t: TestContext, right: 'owner' | 'read' | 'bind' = 'owner') {
@@ -42,25 +42,25 @@ function workspace(t: TestContext, right: 'owner' | 'read' | 'bind' = 'owner') {
     ],
   })
   imports['@mira/domain/skill-access'] = access
-  imports['features/skills/skillAccess'] = read('features/skills/skillAccess.ts')
-  imports['features/skills/skillDocuments'] = documents
-  imports['shared/composables/useLatest'] = { useLatest }
-  imports['shared/composables/useVisibleCheck'] = read('shared/composables/useVisibleCheck.ts')
+  imports['modules/resources/skills/skillAccess'] = read('modules/resources/skills/skillAccess.ts')
+  imports['modules/resources/skills/skillDocuments'] = documents
+  imports['composables/useLatest'] = { useLatest }
+  imports['composables/useVisibleCheck'] = read('composables/useVisibleCheck.ts')
   imports['@mira/domain/skill-files'] = skillFiles
   imports['@mira/domain/skill-links'] = skillLinks
   imports['@mira/domain/skill'] = manifest
-  imports['features/skills/documentBytes'] = encoding
-  imports['features/skills/skillTree'] = tree
-  imports['features/skills/inspectProposal'] = inspectProposal
-  imports['features/skills/api'] = read('features/skills/api.ts')
-  imports['features/skills/composables/useSkillDocuments'] = read(
-    'features/skills/composables/useSkillDocuments.ts',
+  imports['modules/resources/skills/documentBytes'] = encoding
+  imports['modules/resources/skills/skillTree'] = tree
+  imports['modules/resources/skills/inspectProposal'] = inspectProposal
+  imports['modules/resources/skills/client'] = read('modules/resources/skills/client.ts')
+  imports['modules/resources/skills/composables/useSkillDocuments'] = read(
+    'modules/resources/skills/composables/useSkillDocuments.ts',
   )
-  imports['features/skills/composables/useSkillAuthor'] = read(
-    'features/skills/composables/useSkillAuthor.ts',
+  imports['modules/resources/skills/composables/useSkillAuthor'] = read(
+    'modules/resources/skills/composables/useSkillAuthor.ts',
   )
-  imports['features/skills/composables/useSkillAudience'] = read(
-    'features/skills/composables/useSkillAudience.ts',
+  imports['modules/resources/skills/composables/useSkillAudience'] = read(
+    'modules/resources/skills/composables/useSkillAudience.ts',
   )
   return ctx
 }
@@ -75,15 +75,15 @@ test('Skill 表单、文件和卡片生产模板可编译', () => {
     'SkillFileAdd',
     'SkillCard',
   ])
-    compileView(parts + name + '.vue')
+    compileView(parts + name + '/index.vue')
 })
 
 test('更新已有 Skill 只导入正文，穿过实际导入组件和表单后原配套文件仍随版本提交', async (t) => {
   const { mount, calls } = workspace(t)
-  const form = await mount(parts + 'SkillForm')
+  const form = await mount(parts + 'SkillForm/index')
   const imported = (_name: string, value: documents.SkillImport, files: ResourceFile[]) =>
     form.populate(value, files)
-  const source = await mount(parts + 'SkillImports', draft(), imported)
+  const source = await mount(parts + 'SkillImports/index', draft(), imported)
   source.prepare({ skill: { ...skill, content: '第二版交接步骤' } })
   assert.equal(source.pending.value, undefined)
   assert.equal(form.why.value, '')
@@ -98,7 +98,7 @@ test('更新已有 Skill 只导入正文，穿过实际导入组件和表单后�
 test('导入整包必须先确认移除，取消、异名和不合规文件不会触发草稿替换', async (t) => {
   const { mount } = workspace(t)
   const events: unknown[][] = []
-  const source = await mount(parts + 'SkillImports', draft(), (...args: unknown[]) => {
+  const source = await mount(parts + 'SkillImports/index', draft(), (...args: unknown[]) => {
     events.push(args)
   })
   assert.throws(() => source.prepare({ skill: { ...skill, slug: 'different' } }), /handoff/)
@@ -118,7 +118,7 @@ test('导入整包必须先确认移除，取消、异名和不合规文件不�
 test('原团队 → 新团队 → 原团队、导入中继续输入和切换来源，不回填过期的技能包', async (t) => {
   const { mount, state } = workspace(t)
   const props = draft()
-  const source = await mount(parts + 'SkillImports', props)
+  const source = await mount(parts + 'SkillImports/index', props)
   for (const change of [
     () => {
       state.value.team.id = 'B'
@@ -142,7 +142,7 @@ test('原团队 → 新团队 → 原团队、导入中继续输入和切换来�
 test('只读用户能在版本间切换但不能导出或提交，只绑定的用户不接收正文和文件', async (t) => {
   for (const right of ['read', 'bind'] as const) {
     const { mount, calls } = workspace(t, right)
-    const form = await mount(parts + 'SkillForm')
+    const form = await mount(parts + 'SkillForm/index')
     assert.equal(form.readable, right === 'read')
     assert.equal(form.downloadable, false)
     assert.equal(form.edit, false)
@@ -174,7 +174,7 @@ test('AI 文件格式检查复用 CSV 解析器，支持引号、换行和手动
     revision: 0,
   })
   const emitted: unknown[][] = []
-  const panel = await mount(parts + 'SkillComposer', props, (...args: unknown[]) => {
+  const panel = await mount(parts + 'SkillComposer/index', props, (...args: unknown[]) => {
     emitted.push(args)
   })
   panel.review({ ...skill, files: [{ ...input }] })
@@ -226,7 +226,7 @@ test('Skill 窗口轮询不读文件，短暂断网保留草稿，撤回阅读�
       return { access: { edit: true, grant: true, export: false }, packageFiles: [] }
     },
   })
-  const form = await mount(parts + 'SkillForm')
+  const form = await mount(parts + 'SkillForm/index')
   form.content.value = '尚未提交'
   await tick()
   assert.equal(closed, 0)
@@ -256,7 +256,7 @@ test('旧 Skill 窗口的权限响应不能关闭后续打开的弹窗', async (
     },
     api: () => pending.promise,
   })
-  const form = await mount(parts + 'SkillForm')
+  const form = await mount(parts + 'SkillForm/index')
   const waiting = form.checkAccess()
   Object.assign(studio.ui, { payload: { id: 'another' } })
   pending.reject(Object.assign(Error('无权阅读'), { status: 403 }))
@@ -277,7 +277,7 @@ test('历史版本请求乱序返回时，文件树、正文与当前版本保�
   }
   const revisions = versions.map((v: Row) => ({ ...v, content: '版本' + v.v }))
   for (const v of versions) Object.assign(v, { content: '', files: undefined, deferred: { inputTokens: 20 } })
-  const form = await mount(parts + 'SkillForm')
+  const form = await mount(parts + 'SkillForm/index')
   form.version.value = 1
   assert.equal(form.loading.value, true)
   requests[1].resolve({ version: revisions[0], packageFiles: [] })
@@ -300,7 +300,7 @@ test('编辑、移除只产生新草稿，当前已保存的文件和无编辑�
   const files = [{ ...file }]
   const props = reactive({ files, edit: true, downloadAllowed: false })
   const events: Row[] = []
-  const panel = await mount(parts + 'SkillFiles', props, (event: string, files: ResourceFile[]) => {
+  const panel = await mount(parts + 'SkillFiles/index', props, (event: string, files: ResourceFile[]) => {
     events.push({ event, files })
   })
   panel.update(file.name, { target: { value: '本次修改' } })
@@ -327,7 +327,7 @@ test('无效源码可作草稿不可发布，重开后修复 YAML 再提交同�
       files: [file],
     },
   }
-  const editor = await mount(parts + 'SkillForm')
+  const editor = await mount(parts + 'SkillForm/index')
   assert.ok(editor.rawIssue.value)
   await editor.save()
   assert.equal(calls.length, 0)
@@ -357,7 +357,7 @@ test('已有草稿的旧底稿不会覆盖最新版本，手动核对后以新�
       files: [],
     },
   }
-  const editor = await mount(parts + 'SkillForm')
+  const editor = await mount(parts + 'SkillForm/index')
   assert.equal(editor.stale.value, true)
   assert.deepEqual(editor.changes.value, ['修改 SKILL.md', '移除 ' + file.name])
   await editor.save()

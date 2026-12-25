@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createLocalJWKSet, jwtVerify } from 'jose'
@@ -61,7 +62,7 @@ async function federation(t) {
   }
   return { identity, handoff, disable, password, upstream, secret, external, change }
 }
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' · AC44 联合登录只信新签发者，未映射、换浏览器、重放、停用均阻断', async (t) => {
     const x = await federation(t)
     const { s, b, post } = await workspace(t, backend, { identity: x.identity })

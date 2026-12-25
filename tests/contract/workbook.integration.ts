@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate'
-import { workbook, sheetText } from '../../apps/web/src/shared/files/sheet.ts'
+import { workbook, sheetText } from '../../apps/web/src/utils/files/sheet.ts'
 import { prepareVerification } from '../../apps/api/src/modules/verification/verification-plan.ts'
 import { verifyAnswer } from '../../apps/api/src/modules/verification/verification-answer.ts'
 import type { ResourceFile } from '@mira/contracts/files'

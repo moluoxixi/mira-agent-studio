@@ -15,32 +15,17 @@ const inventory = resolve(process.env.MIRA_INVENTORY_ROOT || join(root, '..', 'm
 const key = () => randomBytes(32).toString('base64url')
 const password = () => randomBytes(16).toString('base64url')
 const [arg, selection, ...extra] = process.argv.slice(2)
-const profiles = ['nest', 'java']
-const modes = ['java', 'nest', 'services', 'java-only', 'nest-only']
 if (
   extra.length ||
-  !['init', ...modes].includes(arg) ||
-  (selection && (!profiles.includes(selection) || !['init', 'services'].includes(arg)))
+  !['init', 'java', 'services', 'java-only'].includes(arg) ||
+  (selection !== undefined && (selection !== 'java' || !['init', 'services'].includes(arg)))
 ) {
-  throw Error('请选择 init [java|nest]、java、nest、services [java|nest]、java-only 或 nest-only')
+  throw Error('请选择 init [java]、java、services [java] 或 java-only')
 }
-const selected =
-  arg === 'init' && !selection ? profiles : [selection || (arg.startsWith('java') ? 'java' : 'nest')]
 const stockProfile = process.env.MIRA_STOCK_PROFILE ?? 'standard'
-if (arg === 'init') {
-  if (!['standard', 'dpop', 'rotation', 'assigned'].includes(stockProfile)) throw Error('未知仓储授权配置')
-  const base = Number(process.env.MIRA_AUTH_PORT || 58140)
-  for (const profile of selected) {
-    const port = base + (profile === 'java' ? 10 : 0)
-    if (!Number.isInteger(port) || port < 1024 || port > 65530)
-      throw Error('请选择有效的连续端口，每套安装需要 5 个。Java 起始端口额外加 10。')
-    if (existsSync(join(parent, profile)))
-      throw Error('拒绝覆盖已有安装 ' + profile + '。请直接启动或指定新的 MIRA_ACCESS_HOME。')
-  }
-}
-for (const profile of selected) await installation(profile)
-async function installation(profile) {
-  const home = join(parent, profile)
+await installation()
+async function installation() {
+  const home = join(parent, 'java')
   const file = (name) => join(home, name + '.json')
   const put = (name, data) =>
     writeFileSync(file(name), JSON.stringify(data, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
@@ -51,7 +36,11 @@ async function installation(profile) {
   }
   const allowed = ['stock.read', 'stock.submit', 'stock.receipt', 'stock.cancel']
   async function init() {
-    const port = Number(process.env.MIRA_AUTH_PORT || 58140) + (profile === 'java' ? 10 : 0)
+    if (!['standard', 'dpop', 'rotation', 'assigned'].includes(stockProfile)) throw Error('未知仓储授权配置')
+    // Keep the existing Java installation's port offset.
+    const port = Number(process.env.MIRA_AUTH_PORT || 58140) + 10
+    if (!Number.isInteger(port) || port < 1024 || port > 65530)
+      throw Error('请选择有效的连续端口。Java 起始端口为 MIRA_AUTH_PORT 加 10。')
     const at = (n) => 'http://127.0.0.1:' + (port + n)
     const origin = at(0),
       issuer = at(1),
@@ -475,11 +464,7 @@ async function installation(profile) {
         console.log('授权中心、网关、仓储和外部门户已就绪。采购门户 ' + get('portal').origin)
       }
       if (mode !== 'services') {
-        const backend = mode.split('-')[0]
-        const java = backend === 'java'
-        const app = java
-          ? 'apps/api-java/target/mira-api-java.jar'
-          : 'apps/api/src/bootstrap/tenant-platform.ts'
+        const app = 'apps/api-java/target/mira-api-java.jar'
         if (!existsSync(join(root, app)) || !existsSync(join(root, 'apps/web/dist/index.html')))
           throw Error('请先构建所选后端和原工作台')
         const optional = Object.fromEntries(
@@ -493,14 +478,14 @@ async function installation(profile) {
           : existsSync(localJre)
             ? localJre
             : 'java'
-        run(java ? javaExe : process.execPath, java ? ['-jar', app] : [app], {
+        run(javaExe, ['-jar', app], {
           ...get('private'),
           ...optional,
           MIRA_PLATFORM_ROOT: root,
           MIRA_PLATFORM_CONFIG: file('platform'),
           MIRA_AUTHORIZATION_CONFIG: file('workbench'),
           MIRA_PLATFORM_PORT: new URL(origin).port,
-          MIRA_PLATFORM_DB: join(home, backend + '.sqlite'),
+          MIRA_PLATFORM_DB: join(home, 'java.sqlite'),
         })
         await waitFor(origin + '/')
         console.log('原工作台已启动 ' + origin + '，账号见 ' + file('login'))

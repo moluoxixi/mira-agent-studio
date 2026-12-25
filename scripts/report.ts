@@ -49,23 +49,6 @@ export type Evidence =
       distinctNetworkNamespaces: number
       limits: WorkerLimit[]
     }
-  | { test: 'langfuse'; childSpans: number; observations: number; usage: number; direct: string }
-  | {
-      test: 'combined'
-      services: { application: number; knowledge: number; observability: number }
-      submitterVerified: boolean
-      enterpriseUsers: number
-      verifiedValues: string[]
-      records: (Workspace & { dsh: boolean; policy: boolean })[]
-      queueDeliveries: number
-      observations: number
-      tracesSent: number
-      tracesDropped: number
-      workersStillActive: number
-      pendingCleanup: number
-      stockCallsAfterRestart: number
-      restoredAttachments: number
-    }
 export type Stage = {
   suite: string
   files: string[]
@@ -122,7 +105,7 @@ const stamp = (s: string) =>
 export function validateReport(report: Report) {
   const { stages, scope, total, passed } = report
   if (
-    !['all', 'full', 'stack', 'isolated'].includes(scope) ||
+    !['all', 'stack', 'isolated'].includes(scope) ||
     stages.length !== (scope === 'all' ? 4 : 1) ||
     total !== passed ||
     total !== stages.reduce((n, s) => n + s.tests, 0) ||
@@ -161,14 +144,15 @@ export function validateReport(report: Report) {
   if (built || scope === 'all') {
     if (
       !built ||
-      !built['apps/api/dist/bootstrap/main.js'] ||
+      !built['apps/api/dist/infrastructure/storage/store.js'] ||
+      !built['apps/api-hono/dist/bootstrap/main.js'] ||
       !built['apps/executor/dist/main.js'] ||
       !['contracts', 'domain', 'runner'].every((pkg) =>
         Object.keys(built).some((f) => f.startsWith('packages/' + pkg + '/dist/')),
       ) ||
       !Object.entries(built).every(
         ([file, hash]) =>
-          /^(?:apps\/(?:api|executor)|packages\/(?:contracts|runner|domain))\/dist\/(?:[\w-]+\/)*(?![\w.-]*\.(?:test|integration|e2e)\.js$)[\w-]+(?:\.[\w-]+)*\.js$/.test(
+          /^(?:apps\/(?:api|api-hono|executor)|packages\/(?:contracts|runner|domain))\/dist\/(?:[\w-]+\/)*(?![\w.-]*\.(?:test|integration|e2e)\.js$)[\w-]+(?:\.[\w-]+)*\.js$/.test(
             file,
           ) && /^[a-f0-9]{64}$/.test(hash),
       )
@@ -179,8 +163,6 @@ export function validateReport(report: Report) {
     ...(scope === 'all' || scope === 'isolated'
       ? ['concurrent-opensandbox', 'concurrent-docker', 'two-teams']
       : []),
-    ...(scope === 'all' || scope === 'stack' ? ['langfuse'] : []),
-    ...(scope === 'isolated' ? [] : ['combined']),
   ]
   if (
     (scope === 'isolated' || scope === 'all') &&
@@ -245,25 +227,6 @@ export function validateReport(report: Report) {
         if (ok) for (const w of row.workers) purchaseWorkspaces.add(w.workspace)
         break
       }
-      case 'combined':
-        ok =
-          row.submitterVerified === true &&
-          row.enterpriseUsers === 3 &&
-          row.services.application === 8 &&
-          row.services.knowledge === 6 &&
-          row.services.observability === 7 &&
-          workspaces(row.records, 4) &&
-          row.records.every((r) => r.dsh === true && r.policy === true) &&
-          row.verifiedValues.join(',') === '47,61' &&
-          row.queueDeliveries === 1 &&
-          row.observations === 2 &&
-          row.tracesSent === 4 &&
-          row.tracesDropped === 0 &&
-          row.pendingCleanup === 0 &&
-          row.workersStillActive === 0 &&
-          row.stockCallsAfterRestart === 1 &&
-          row.restoredAttachments === 1
-        break
       case 'employee':
         ok =
           workspaces(row.workers, 2) &&
@@ -291,8 +254,6 @@ export function validateReport(report: Report) {
               l.bytes === 512 * 1024 ** 2,
           )
         break
-      case 'langfuse':
-        ok = row.direct === 'ERROR' && row.childSpans === 1 && row.usage > 0 && row.observations === 2
     }
     if (!ok) throw Error('验收证据不完整或与检查目标不符 ' + row.test)
   }
@@ -334,17 +295,6 @@ function proof(row: Evidence) {
       return `<article><h3>数字员工与协作 Agent</h3><p>主 Agent 从岗位记忆中核对出测试批次 <b>${esc(row.matched)}</b>。主 Agent 和协作 Agent 使用独立工作区，均通过策略检查、完成 DSH 并已回收。事项通过人工核验流程结案。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> 已回收`).join('　')}</p></article>`
     case 'two-teams':
       return `<article><h3>两个团队同时提问</h3><p>同一知识库按团队授权到不同文档，回答分别命中自己的编号 <b>${row.matchedReferences.map(esc).join('、')}</b>。跨团队访问和读取他人会话均被拦截。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> ${w.release === 'released' ? '已回收' : '待核对'}`).join('　')}</p></article>`
-    case 'combined': {
-      const { services: s, records } = row
-      const count = s.application + s.knowledge + s.observability
-      return `<article class="wide"><h3>从员工登录到服务重启</h3>
-      <p>同时运行 <b>${esc(count)} 个服务容器</b>，应用与网关 ${esc(s.application)} 个、知识检索 ${esc(s.knowledge)} 个、追踪分析 ${esc(s.observability)} 个。共 ${esc(row.enterpriseUsers)} 个企业测试账号，分别负责编写、审核和使用。</p>
-      <p>库存系统已校验本次操作使用提交人的短期凭据。回答同时包含制度中的补货线 <b>${esc(row.verifiedValues[0])} 瓶</b>和样例库存 <b>${esc(row.verifiedValues[1])} 瓶</b>。重启后读回 ${esc(row.restoredAttachments)} 份附件，库存查询累计 ${esc(row.stockCallsAfterRestart)} 次。下架后再次调用被拦截。</p>
-      <p>共 ${esc(records.length)} 个工作区，${records.filter((w) => w.release === 'released' && w.dsh && w.policy).length} 个通过策略与 DSH 校验并回收。剩余活动工作区 ${esc(row.workersStillActive)} 个，待清理 ${esc(row.pendingCleanup)} 个。追踪发出 ${esc(row.tracesSent)} 条，丢失 ${esc(row.tracesDropped)} 条。</p>
-      <p class="codes">${records.map((w) => `<code>${esc(w.workspace)}</code>`).join(' ')}</p></article>`
-    }
-    case 'langfuse':
-      return `<article><h3>从追踪系统读回记录</h3><p>Langfuse 返回 ${esc(row.observations)} 条观测记录，其中有 ${esc(row.childSpans)} 条子调用，合计 ${esc(row.usage)} Token。另行模拟上游报错，实际读到 <b>${esc(row.direct)}</b>，原始报错内容未出现在追踪中。</p></article>`
     default: {
       const limit = row.limits[0]
       return `<article><h3>${row.test === 'concurrent-opensandbox' ? 'OpenSandbox 默认模式' : 'Docker 直接模式'}</h3><p>${esc(row.containers)} 个并发容器，${esc(row.distinctPids)} 个独立进程，${esc(row.distinctNetworkNamespaces)} 个独立网络空间。分别写入同名临时文件并核对了内容。</p><p>${limit.network === 'none' ? '无外部网络' : '网络待核对'} · ${limit.readOnly ? '根目录只读' : '权限待核对'} · 用户 ${esc(limit.user)}<br>${esc(limit.cpus)} 核 · ${esc(limit.bytes / 1048576)} MiB · 最多 ${esc(limit.processes)} 个进程</p></article>`
@@ -356,10 +306,7 @@ export function renderReport(report: Report) {
   validateReport(report)
   const { scope, started, finished, stages } = report
   const name = (
-    { all: '完整方案', isolated: '运行隔离', full: '完整业务流程', stack: '外部组件' } as Record<
-      string,
-      string
-    >
+    { all: '现有模块', isolated: '运行隔离', stack: '存储、密钥与执行环境' } as Record<string, string>
   )[scope]
   const hashes = [
     ['源码和练习材料', report.sourceSha256],
@@ -395,13 +342,7 @@ footer{margin-top:28px;color:#66657b;font-size:13px}
 <section class="summary"><div class="row"><strong>${esc(report.passed)} / ${esc(report.total)} 项通过</strong><span>用时 ${duration(Date.parse(finished) - Date.parse(started))}</span></div>
 <p>失败 0 项　跳过 0 项　取消 0 项　待办 0 项</p>
 <p class="meta">本次使用独立账号和样例数据，结果只代表本轮验收。${scope === 'all' ? '本机推理样例分别在直接调用和独立工作区内各执行一次。' : ''}当前服务状态请在「平台管理」查看。</p></section>
-<h2>关键结果</h2><section class="grid">${evidence
-    .filter((r) => r.test === 'combined')
-    .map(proof)
-    .join('')}${evidence
-    .filter((r) => r.test !== 'combined')
-    .map(proof)
-    .join('')}</section>
+${evidence.length ? '<h2>关键结果</h2><section class="grid">' + evidence.map(proof).join('') + '</section>' : ''}
 <h2>逐项核对</h2>
 <p class="meta">展开各项可查看检查内容。阶段耗时另加构建和环境准备时间，即为本次总用时。</p>
 ${stages.map((s) => `<details><summary>${esc(s.name)}<span>${esc(s.pass)} / ${esc(s.tests)} 通过 · ${duration(s.ms)}</span></summary><details><summary>执行文件 · ${esc(s.suite)} · ${s.files.length} 份</summary><ul>${s.files.map((f) => '<li>' + esc(f) + '</li>').join('')}</ul></details><ol>${s.cases.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></details>`).join('')}

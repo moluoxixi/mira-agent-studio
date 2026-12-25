@@ -13,7 +13,7 @@
 
 | 数据 | 持有人及读取点 | 更新规则 |
 | --- | --- | --- |
-| 入口、页面与对象 | `studio.ts` 把 `location.hash` 存为 `current`，计算 `page`、`routeTeam` 和 `active` | 地址片段只定位页面和对象。对象从当前团队的可见投影中查找 |
+| 入口、页面与对象 | `router/navigation.ts` 把 `location.hash` 存为 `current`，计算 `page`、`routeTeam` 和 `active` | 地址片段只定位页面和对象。对象从当前团队的可见投影中查找 |
 | 工作区 | `init()` 与 `refresh()` 负责 `start`、`state` 和初始团队选择 | 每次请求递增 `seq`，只允许最新响应替换工作区。以当前团队和当前用户为准 |
 | 权限派生 | `state`、`team`、`admin`、`edit` 和 `publish` | 根据当前投影计算。真正调用动作时，服务端再次核对身份和团队 |
 | 资源编辑 | 各功能页面的表单、组合函数和修订记录 | 允许编辑器保留独立草稿。高影响提交必须核对变更对象和最新修订 |
@@ -37,20 +37,42 @@
 
 ### 依赖方向与按需加载
 
-`apps/web/src/app` 装配页面、覆盖层和全局状态。具体业务放在 `features`，跨业务能力从公开入口引入。控件、HTTP、文件处理和可复用组合函数在 `shared`。共享包提供格式、类型和规则，运行时凭据、模型连接与数据库驱动留在服务端。
+`apps/web/src/main.ts` 收集各模块的 `route.ts`。`router/routes.ts` 按授权模式和地址选页，菜单和页面共用访问条件。`App.vue` 选择登录、全屏编辑或工作台布局。业务代码按 `modules/<业务组>/<模块>/` 归属，通过 `public.ts` 或 `ui.ts` 跨模块复用。公共控件、请求和组合函数分别放在 `components/`、`utils/request/` 和 `composables/`。共享包提供格式、类型和规则，运行时凭据、模型连接与数据库驱动留在服务端。
 
 页面和弹层使用异步组件。当前加载占位延迟 300 毫秒，20 秒超时后使用失败视图。构建入口跟随 `apps/web/vite.config.ts`。构建资源的缓存策略与入口页区分，已有标签页可能还在按需载入先前构建中的文件。
 ## 02　提交时的作用域检查
 
 ![提交时的作用域检查](02-提交时的作用域检查.svg)
 
-### 一个带业务空间范围的写请求
+### 带有效使用范围的请求
+
+预览只需提出意向。正式发送携带确认过的业务依据、确切版、投放和条件修订、用途、处理与接收方、预算、原文及有序材料和稳定提交号。服务端独立核实。卡片、选择器、预览、缓存、流式片段和续读按租户、会话主体、使用关系、实际版本和授权修订隔离。个人直授不伪造空间。相同提交号回查不按版号或使用空间另建分区。
+
+版本、范围、费用或接收条件变更时，先停止旧请求和流的展示，拒绝迟到内容，清除不再可读的数据及失效的确认。保留仍可见的输入，重新呈现差异。旧会话不随选择器改变。提交未知先查原号，禁止按新默认重发。仅隐藏按钮不能代替各入口的现权判断。
+
+### 历史交互契约的对照
 
 `createClient` 在调用开始时保存身份上下文。普通成员请求使用 JSON POST，带 `X-Mira-User` 核对预期用户，同时依赖实际会话。登录、注册、启动和 OIDC 入口有各自的处理条件。启动与工作区查询携带 `skillView: 'index'`，需要文件时再取详情。
 
 - 原件功能启用时，`submitFiles` 将受支持的文件先提交到上传接口，再把引用放入业务请求。业务动作还需要认领对应文件，上传成功不直接改变知识文档或任务。
 - 服务端返回 `409` 且含 `impactPreview` 时，客户端在确认影响后带 `impactLock` 重新提交。每次重发前要重新比对账号与业务空间。普通修订冲突交给该功能的恢复逻辑处理。
 - 对含写入的请求，网络失败时先读取当前记录。正式提交用 `nonce` 识别同一次申请。外部操作要依赖操作号和下游回执，不能仅靠重复 HTTP 请求解决。
+<a id="transport"></a>
+
+## Vue 与 Mira 的任务事件
+
+Vue 3 使用 Vercel AI SDK 的 `@ai-sdk/vue` 管理交互中的消息投影，通过自定义 Transport 对接 Mira。Java 和 Hono 输出同一版 Mira 契约。SDK 消息只在工作台内转换，不要求服务端使用 SDK 的默认消息流。浏览器不安装服务端提供商适配器，不接收模型密钥，不把完整聊天记录、内部工具参数和本地编辑的角色当作可信输入。
+
+| 用户操作或事件 | 工作台适配规则 |
+| --- | --- |
+| 发送 | 交已确认的本轮内容与原提交号，等待平台返回会话、任务、实际版及路径。超时先查原号，重连、重试渲染和恢复标签页均不新建任务 |
+| 收到状态或正文 | 按任务、尝试和可见消息身份关联。只有完整且允许交付的片段才能进入界面。整段模式等审核结果。工具提议展示为待核，须本人确认时走平台等待号及修订，不能直接从浏览器调用工具 |
+| 断流或缺段 | 只保存完整的任务事件序号。优先使用 Last-Event-ID，缺口从获准快照补读。正文按尝试和 UTF-16 偏移校准，零偏移替换，连续追加，跳段或新尝试先校准。晚到旧片段不覆盖新尝试 |
+| 停止、切换和失权 | 停止订阅与取消任务分开，后者需平台独立命令。主体、路径切换或撤权时废弃旧订阅和缓存，丢弃迟到响应及未交付片段。失效不能借 SDK 恢复上下文 |
+| 完成或失败 | SDK 流结束不推导企业成功或失败。任务、审批、交付和查单按各自权威事实呈现。格式或能力不兼容时给出恢复条件，不能换端重发 |
+
+以[任务事件和恢复](../10-对话与任务/README.md)为准。参考 [AI SDK UI](https://ai-sdk.dev/docs/ai-sdk-ui/overview) 和 [自定义 Transport](https://ai-sdk.dev/docs/ai-sdk-ui/transport)。
+
 ## 03　实时正文的合并条件
 
 ![实时正文的合并条件](03-实时正文的合并条件.svg)
@@ -69,7 +91,7 @@
 
 两套独立环境使用同一次构建的 HTML、脚本、样式和资源清单。站点地址和路由由部署提供。正式页面没有另一份前端、体验身份入口或按技术栈选择的业务分支。登录、状态、文件、流式任务、发布审核、提交确认和回执请求始终到当前部署。浏览器既不保管上游凭据，也不直接领取节点工作。
 
-工作台按契约版本和当前身份可见的能力渲染表单。NestJS 与 Java 使用相同的业务文案和错误处理。版本不兼容时保留说明并阻止相关操作。界面不提供运行中切换后端的入口。
+工作台按契约版本和当前身份可见的能力渲染表单。各申报安装使用相同的业务文案和错误处理。版本不兼容时保留说明并阻止相关操作。界面不提供运行中切换后端的入口。
 
 工作区状态按部署、企业主体、租户、来源代次和授权修订区分。切换前处理未保存内容，切换后取消旧订阅、作废旧下载和候选列表，重新取权。即使两个租户有同名空间，也不能合并缓存。迟到的响应必须匹配发起时的作用域和本次页面请求，旧事件不得写入新视图。
 
@@ -79,13 +101,16 @@
 
 ### 实现入口
 
-- [工作区与路由](../../../../apps/web/src/app/studio.ts)　`apps/web/src/app/studio.ts`
-- [Vue 应用壳](../../../../apps/web/src/app/App.vue)　`apps/web/src/app/App.vue`
-- [HTTP 封装](../../../../apps/web/src/shared/http/client.ts)　`apps/web/src/shared/http/client.ts`
-- [按需加载](../../../../apps/web/src/shared/ui/lazy-view.ts)　`apps/web/src/shared/ui/lazy-view.ts`
-- [文件提交](../../../../apps/web/src/shared/files/file-transfer.ts)　`apps/web/src/shared/files/file-transfer.ts`
-- [任务订阅](../../../../apps/web/src/features/tasks/composables/useJobFeed.ts)　`apps/web/src/features/tasks/composables/useJobFeed.ts`
-- [事件解码](../../../../apps/web/src/features/tasks/job-stream.ts)　`apps/web/src/features/tasks/job-stream.ts`
+- [地址与离开保护](../../../../apps/web/src/router/navigation.ts)　`apps/web/src/router/navigation.ts`
+- [路由和菜单](../../../../apps/web/src/router/routes.ts)　`apps/web/src/router/routes.ts`
+- [工作台布局](../../../../apps/web/src/layouts/Workbench/index.vue)　`apps/web/src/layouts/Workbench/index.vue`
+- [工作区加载与切换](../../../../apps/web/src/composables/useWorkspace.ts)　`apps/web/src/composables/useWorkspace.ts`
+- [Vue 应用壳](../../../../apps/web/src/App.vue)　`apps/web/src/App.vue`
+- [HTTP 封装](../../../../apps/web/src/utils/request/client.ts)　`apps/web/src/utils/request/client.ts`
+- [按需加载](../../../../apps/web/src/router/lazyView.ts)　`apps/web/src/router/lazyView.ts`
+- [文件提交](../../../../apps/web/src/utils/files/file-transfer.ts)　`apps/web/src/utils/files/file-transfer.ts`
+- [任务订阅](../../../../apps/web/src/modules/workbench/tasks/composables/useJobFeed.ts)　`apps/web/src/modules/workbench/tasks/composables/useJobFeed.ts`
+- [事件解码](../../../../apps/web/src/modules/workbench/tasks/job-stream.ts)　`apps/web/src/modules/workbench/tasks/job-stream.ts`
 - [模块边界](../../../../tests/architecture/module-boundaries.test.ts)　`tests/architecture/module-boundaries.test.ts`
 
 ---

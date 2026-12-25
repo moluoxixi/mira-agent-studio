@@ -1,8 +1,7 @@
 // Integration points for the MCP provider (local lab or opt-in trusted acceptance).
 // Store: initGateway(db). Mirror gatewayTables in infrastructure/storage/tables.ts.
-// The independent protocol endpoint lives in http/mcp.ts. Browser console
-// management is registered with the authenticated governance routes.
-// Navigation: #gateway, apps/web/src/features/gateway/pages/Gateway.vue, editor / publisher / owner.
+// Gateway message processing lives in gateway-mcp.ts.
+// Navigation: #gateway, apps/web/src/modules/management/gateway/index.vue, editor / publisher / owner.
 import type { DatabaseSync } from 'node:sqlite'
 
 export function initGateway(db: DatabaseSync) {

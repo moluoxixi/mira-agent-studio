@@ -1,3 +1,4 @@
+import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -138,7 +139,7 @@ async function fixture(t, backend) {
   }
   return { s, state, key, signing, other, start, post, callback, success, hit, reject, count }
 }
-for (const backend of ['nest', 'java']) {
+for (const backend of backends) {
   test(backend + ' AC08/09/10/11 逐项核对受信端点、登录票、UserInfo、准入及会话数量', async (t) => {
     const { s, state, key, signing, other, start, post, callback, success, hit, reject, count } =
       await fixture(t, backend)

@@ -1,11 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
-import type { AddressInfo } from 'node:net'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { Store } from '../../../src/infrastructure/storage/store.ts'
 import { Runtime } from '../../../src/modules/runtime/runtime.ts'
-import { application } from '../../../src/bootstrap/http.ts'
 import { importFromSource } from '../../../src/modules/skills/skills.ts'
 import { discover } from '../../../src/modules/mcp/mcp.ts'
 import { Suspension } from '../../../src/modules/operations/program.ts'
@@ -483,82 +480,6 @@ test('企业 OIDC 使用 PKCE、一次性状态与新成员邀请，后续以 is
   assert.equal(db.identity(result.user, team).subject, 'subject-A')
 })
 
-test('HTTP 贯通工作台、会话、审批、A2A 名片和密码轮换', async (t) => {
-  const { db, session, team, user, member } = fixture(t)
-  const server = await application(db, {
-    generate: async (g) => {
-      g.emit('已回复')
-      return { text: '已回复', tokens: 3 }
-    },
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
-  const headers = (token: string) => ({
-    'Content-Type': 'application/json',
-    Cookie: 'mira_session=' + token,
-    Origin: base,
-  })
-  const post = async (path: string, data: any, token = session.token) =>
-    fetch(base + '/api/' + path, {
-      method: 'POST',
-      headers: headers(token),
-      body: JSON.stringify({ team, ...data }),
-    })
-  try {
-    const a = db.state(user).team.agents[0]
-    const lookup = db.state(user).team.agents.find((a) => a.draft.name === '商品资料助手')!
-    const service = lookup.draft.services[0]
-    const quick = {
-      mode: 'live',
-      id: lookup.id,
-      rev: lookup.live,
-      text: '查询商品',
-      operation: { service: service.id, cap: service.caps[0], args: { code: 'A01' } },
-    }
-    assert.equal((await post('run', quick)).status, 400)
-    assert.match(await (await post('run', { ...quick, confirmed: true })).text(), /"type":"done"/)
-    const path = 'a2a/' + team + '/' + a.id
-    const url = base + '/api/' + path + '/.well-known/agent-card.json'
-    assert.equal((await fetch(url)).status, 403)
-    const card = await (await fetch(url, { headers: headers(session.token) })).json()
-    assert.equal(card.name, a.draft.name)
-    assert.doesNotMatch(JSON.stringify(card), /prompt|交接整理/)
-    const result = await (
-      await post(path, {
-        jsonrpc: '2.0',
-        id: 'msg',
-        method: 'SendMessage',
-        params: messageRequest('安排盘点'),
-      })
-    ).json()
-    assert.equal(result.result.task.status.state, 'TASK_STATE_COMPLETED')
-    const reader = db.issue(member())
-    const work = await (
-      await post('jobs', { op: 'send', agent: a.id, v: 1, text: '我的记录', approval: true }, reader.token)
-    ).json()
-    const approvals = await (await post('jobs', { op: 'list' })).json()
-    assert.equal(approvals.approvals[0].id, work.id)
-    assert.doesNotMatch(JSON.stringify(approvals), /我的记录/)
-    assert.equal((await post('jobs', { op: 'approve', id: work.id })).status, 200)
-    assert.equal((await post('connections', { op: 'list' }, reader.token)).status, 403)
-    assert.equal((await post('metrics', { days: 7 })).status, 200)
-    const credentials = { name: '测试用户', login: 'sample-web', password: 'demo-pass-1234' }
-    await post('profile', credentials)
-    const another = db.issue(user)
-    await post('revoke', {})
-    assert.equal(db.session(another.token), undefined)
-    const changed = await post('password', { current: credentials.password, password: 'updated-demo-123' })
-    assert.equal(changed.status, 200)
-    assert.equal(db.session(session.token), undefined)
-    assert.ok(changed.headers.get('set-cookie')?.includes('HttpOnly'))
-    await assert.rejects(db.login({ op: 'login', ...credentials }))
-    assert.equal((await db.login({ op: 'login', ...credentials, password: 'updated-demo-123' })).user, user)
-  } finally {
-    await server.dispose()
-  }
-})
-
 test('身份代理可按接入地址绑定受众，登记、轮换和实际调用都必须满足路由', async (t) => {
   env(t, {
     MIRA_BROKER_URL: 'https://sso.example.test/exchange',
@@ -668,64 +589,4 @@ test('邀请登录默认限时，部署者能调整本机登录有效期', (t) =
   assert.equal(next.db.session(next.session.token), next.user)
   process.env.MIRA_SESSION_HOURS = '0'
   assert.throws(() => new Store(':memory:'), /MIRA_SESSION_HOURS/)
-})
-
-test('本机退出后可直接登录或受邀注册，页面同步受团队和当前登录账号约束', async (t) => {
-  const { db, session, team, user, act, other } = fixture(t)
-  const server = await application(db)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
-  const post = async (path: string, data: object, cookie = '', identity = '') =>
-    fetch(base + '/api/' + path, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: base,
-        Cookie: cookie,
-        ...(identity ? { 'X-Mira-User': identity } : {}),
-      },
-      body: JSON.stringify(data),
-    })
-  try {
-    const owner = 'mira_session=' + session.token
-    const stamp = db.state(user, team).stamp
-    const unchanged = () => post('sync', { team, stamp }, owner, user).then((r) => r.json())
-    assert.deepEqual(await unchanged(), { changed: false })
-    act({ op: 'agent.save', config: { ...emptyConfig('local'), name: '别的团队' } }, other)
-    assert.deepEqual(await unchanged(), { changed: false })
-    const code = act({ op: 'invite', role: 'editor' })
-    const auth = { login: 'test-invited', password: 'sample-password-only', code, name: '测试编辑' }
-    assert.equal((await post('register', auth, owner)).status, 403)
-    const signup = await post('register', auth)
-    assert.equal(signup.status, 200)
-    const editor = signup.headers.get('set-cookie')!.split(';')[0]
-    const next = await signup.json()
-    assert.equal(next.role, 'editor')
-    assert.deepEqual(await unchanged(), { changed: true })
-    assert.equal((await post('sync', { team: other, stamp }, editor, next.me.id)).status, 403)
-    assert.equal((await post('sync', { team, stamp }, editor, user)).status, 409)
-    assert.equal((await post('state', { team }, editor, user)).status, 409)
-    assert.equal(
-      (
-        await post(
-          'action',
-          { team, op: 'agent.save', config: { ...emptyConfig('local'), name: '不应创建' } },
-          editor,
-          user,
-        )
-      ).status,
-      409,
-    )
-    assert.equal((await post('logout', {}, editor, next.me.id)).status, 200)
-    const signedOut = await post('start', { signIn: true }, editor)
-    assert.deepEqual(await signedOut.json(), { gate: 'login', local: true })
-    assert.equal(signedOut.headers.has('set-cookie'), false)
-    assert.equal(db.db.prepare('SELECT count(*) AS n FROM accounts').get()?.n, 2)
-    const restored = await post('login', auth)
-    assert.equal((await restored.json()).me.id, next.me.id)
-    assert.equal(db.session(session.token), user)
-  } finally {
-    await server.dispose()
-  }
 })

@@ -3,11 +3,11 @@ import test, { type TestContext } from 'node:test'
 import { nextTick, reactive } from 'vue'
 import * as spec from '@mira/domain/tool-spec'
 import * as knowledge from '@mira/domain/knowledge'
-import * as resources from '../../../src/shared/composables/useResources.ts'
+import * as resources from '../../../src/composables/useResources.ts'
 import { visit, type Row } from '../../helpers/studio.ts'
 import { compileView } from '../../helpers/vue.ts'
 
-const folder = 'features/mcp/'
+const folder = 'modules/resources/mcp/'
 const conn = {
   id: 'warehouse',
   name: '仓库',
@@ -25,7 +25,7 @@ function fixture(t: TestContext) {
   Object.assign(state.value.team, { agents: [] })
   imports['@mira/domain/knowledge'] = knowledge
   imports['@mira/domain/tool-spec'] = spec
-  imports['shared/composables/useResources'] = resources
+  imports['composables/useResources'] = resources
   for (const name of ['useServices', 'useToolBuilder']) {
     const id = folder + 'composables/' + name
     imports[id] = read(id + '.ts')
@@ -36,7 +36,7 @@ test('连接管理指定来源，接入已有服务、打开已有工具或新�
   const { studio, dialogs, mount, state } = fixture(t)
   async function open(id: string, team = 'A') {
     Object.assign(studio.ui, { connectionHint: { id, team } })
-    const result = await mount(folder + 'pages/Services')
+    const result = await mount(folder + 'index')
     assert.equal((studio.ui as Row).connectionHint, undefined)
     return result
   }
@@ -53,7 +53,7 @@ test('连接管理指定来源，接入已有服务、打开已有工具或新�
     spec: fields,
     confirmed,
     fill,
-  } = await mount(folder + 'components/ToolBuilder', form.builder.value)
+  } = await mount(folder + 'components/ToolBuilder/index', form.builder.value)
   assert.equal(source.value, conn.id)
   assert.equal(fields.value.path, conn.operation.path)
   assert.equal(studio.ui.dirty, false)
@@ -87,7 +87,7 @@ test('连接管理指定来源，接入已有服务、打开已有工具或新�
 test('接口提取后先核对，修改原文撤销结果，来源与方法或路径不一致时提示', async (t) => {
   const { mount } = fixture(t)
   const events: unknown[][] = []
-  const form = await mount(folder + 'components/SpecImport', { endpoint: conn }, (...args: unknown[]) =>
+  const form = await mount(folder + 'components/SpecImport/index', { endpoint: conn }, (...args: unknown[]) =>
     events.push(args),
   )
   form.raw.value = '测试业务查询'
@@ -107,7 +107,7 @@ test('接口提取后先核对，修改原文撤销结果，来源与方法或�
     ['POST', '/stock', true],
     ['GET', '/other', true],
   ]) {
-    const panel = await mount(folder + 'components/SpecReview', {
+    const panel = await mount(folder + 'components/SpecReview/index', {
       spec: { ...value, method, path },
       origin: 'AI',
       endpoint: conn,
@@ -115,12 +115,12 @@ test('接口提取后先核对，修改原文撤销结果，来源与方法或�
     assert.equal(panel.mismatch.value, mismatch)
   }
   for (const name of ['Connect', 'ToolDetails', 'AdvicePanel', 'FieldRows'])
-    compileView(folder + 'components/' + name + '.vue')
+    compileView(folder + 'components/' + name + '/index.vue')
 })
 
 test('新连接不默认选中第一项，已指定的连接失效后也不改选其他来源', async (t) => {
   const { state, studio, mount } = fixture(t)
-  const dialog = folder + 'components/Connect'
+  const dialog = folder + 'components/Connect/index'
   const add = await mount(dialog)
   assert.equal(add.source.value, '')
   assert.match(add.why.value, /选择要连接/)
@@ -135,7 +135,7 @@ test('新连接不默认选中第一项，已指定的连接失效后也不改�
 
 test('多项或写操作须手选，切换和定义替换清空参数，布尔否与未填分开', async (t) => {
   const { mount } = fixture(t)
-  const dialog = 'features/operations/components/Operation'
+  const dialog = 'modules/management/business/components/Operation/index'
   const make = (id: string, readOnly: boolean) => ({
     service: { id: 'erp', name: '库存' },
     cap: {

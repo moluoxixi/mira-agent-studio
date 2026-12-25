@@ -12,14 +12,14 @@ test('发布审核使用刷新后的指派人，转交后收起，申请人可�
     user: 'author',
   }
   const { state, mount } = visit(t, 'reviews/R', {}, [request])
-  const page = await mount('features/quality/pages/Reviews')
+  const page = await mount('modules/management/reviews/index')
   assert.equal(page.chosen.value.id, 'R')
   state.value.team.reviews[0].assigned = 'new'
   await vue.nextTick()
   assert.equal(page.missing.value, true)
   assert.equal(page.chosen.value, undefined)
   const own = await visit(t, 'reviews/R', {}, [{ ...request, user: 'me', status: 'approved' }]).mount(
-    'features/quality/pages/Reviews',
+    'modules/management/reviews/index',
   )
   assert.equal(own.tab.value, '我的申请')
   assert.equal(own.chosen.value.status, 'approved')
@@ -34,14 +34,14 @@ test('共享申请仅可定位本团队待审项，失去权限后不能沿用�
     kind: 'skill',
   }
   const { state, mount } = visit(t, 'catalog/review/C', [row])
-  const page = await mount('features/catalog/pages/Catalog')
+  const page = await mount('modules/resources/catalog/index')
   assert.equal(page.picked.value.id, 'C')
   state.value.role = 'member'
   await setImmediate()
   assert.equal(page.missing.value, true)
   assert.equal(page.picked.value, undefined)
   const cross = await visit(t, 'catalog/review/C', [{ ...row, team: 'B' }]).mount(
-    'features/catalog/pages/Catalog',
+    'modules/resources/catalog/index',
   )
   assert.equal(cross.missing.value, true)
 })
@@ -60,7 +60,7 @@ test('数字员工区分内部事项、计划和交付，收件人无需员工�
     ['case/T', 'trial'],
     ['plan/P', 'plan'],
   ]) {
-    const page = await visit(t, 'staff/E/A/' + route, board).mount('features/staff/pages/Employees')
+    const page = await visit(t, 'staff/E/A/' + route, board).mount('modules/workbench/staff/index')
     assert.equal(page.modal.value, mode)
     assert.equal(page.detail.value || page.plan.value.id, route.split('/')[1])
     page.close()
@@ -72,7 +72,7 @@ test('数字员工区分内部事项、计划和交付，收件人无需员工�
     current: '',
     roster: [],
   })
-  const received = await recipient.mount('features/staff/pages/Employees')
+  const received = await recipient.mount('modules/workbench/staff/index')
   assert.deepEqual(
     received.deliveries.value.map((d: Row) => d.id),
     ['D'],
@@ -83,7 +83,7 @@ test('数字员工区分内部事项、计划和交付，收件人无需员工�
     ['board'],
   )
   for (const path of ['staff//A/delivery/C', 'staff/E/B/case/C', 'staff/E/A/plan/C']) {
-    const page = await visit(t, path, board).mount('features/staff/pages/Employees')
+    const page = await visit(t, path, board).mount('modules/workbench/staff/index')
     assert.equal(page.missing.value, true, path)
     assert.equal(page.modal.value, '')
   }
@@ -102,15 +102,15 @@ test('反馈可单独展示已读通知，抽查按样本选择助手，副本�
     issues: [{ id: 'I', manage: true }],
     reviews: [review],
   }
-  const notice = await visit(t, 'quality/feedback/N', board).mount('features/quality/pages/Quality')
+  const notice = await visit(t, 'quality/feedback/N', board).mount('modules/management/quality/index')
   assert.deepEqual(
     notice.notices.value.map((n: Row) => n.id),
     ['N'],
   )
-  const feedback = await visit(t, 'quality/feedback/I', board).mount('features/quality/pages/Quality')
+  const feedback = await visit(t, 'quality/feedback/I', board).mount('modules/management/quality/index')
   assert.equal(feedback.focusIssue.value, 'I')
   const { calls, mount } = visit(t, 'quality/review/S', board)
-  const page = await mount('features/quality/pages/Quality')
+  const page = await mount('modules/management/quality/index')
   assert.equal(page.agent.value, 'second')
   assert.deepEqual(
     calls.map((c) => c.agent),
@@ -122,7 +122,7 @@ test('反馈可单独展示已读通知，抽查按样本选择助手，副本�
     policy: {},
     agent: { id: 'second' },
   })
-  const child = await mount('features/quality/components/QualityReviews', props, page.deny)
+  const child = await mount('modules/management/quality/components/QualityReviews/index', props, page.deny)
   assert.equal(child.source.value.answer, '获准回答')
   props.reviews = [{ ...review, accessStamp: 'new' }]
   await vue.nextTick()
@@ -149,7 +149,7 @@ test('接入授权、迁移和独立调价审批各自锁定所选业务记录',
     },
     previews: [{ id: 'G', status: '待审批' }],
   }
-  const page = await visit(t, 'gateway/grants/G', view).mount('features/gateway/pages/Gateway')
+  const page = await visit(t, 'gateway/grants/G', view).mount('modules/management/gateway/index')
   assert.equal(page.panel.value.mode, 'review')
   assert.equal(page.panel.value.grant.id, 'G')
   page.closePanel()
@@ -158,19 +158,19 @@ test('接入授权、迁移和独立调价审批各自锁定所选业务记录',
   view.space.apps[0].owner = 'me'
   grant.state = 'active'
   view.previews[0].status = '生效中'
-  const migration = await visit(t, 'gateway/versions/G', view).mount('features/gateway/pages/Gateway')
+  const migration = await visit(t, 'gateway/versions/G', view).mount('modules/management/gateway/index')
   assert.equal(migration.tab.value, 'versions')
   assert.equal(migration.migrations.value[0].id, 'G')
   const order = await visit(t, 'gateway/orders/R', {
     ...view,
     space: { grants: [], apps: [] },
-  }).mount('features/gateway/pages/Gateway')
+  }).mount('modules/management/gateway/index')
   assert.equal(order.tab.value, 'orders')
   assert.deepEqual(
     order.receipts.value.map((r: Row) => r.id),
     ['R'],
   )
-  const gone = await visit(t, 'gateway/orders/G', view).mount('features/gateway/pages/Gateway')
+  const gone = await visit(t, 'gateway/orders/G', view).mount('modules/management/gateway/index')
   assert.equal(gone.missing.value, true)
 })
 
@@ -184,7 +184,7 @@ test('处理动作沿用链接所指记录，关闭后不会再次执行或修�
     jobs: [],
     items: [],
   })
-  const page = await tasks.mount('features/tasks/pages/Tasks')
+  const page = await tasks.mount('modules/workbench/tasks/index')
   await page.detail.update('approve')
   await page.detail.update('approve')
   await page.load()
@@ -201,7 +201,7 @@ test('处理动作沿用链接所指记录，关闭后不会再次执行或修�
     {},
     rows.map((r) => ({ ...r, assigned: 'me', status: 'pending' })),
   )
-  const release = await reviews.mount('features/quality/pages/Reviews')
+  const release = await reviews.mount('modules/management/reviews/index')
   release.note.value = '请再试跑'
   await release.decide('rejected')
   assert.equal(reviews.calls[0].op, 'review.decide')
@@ -213,7 +213,7 @@ test('处理动作沿用链接所指记录，关闭后不会再次执行或修�
     'catalog/review/requested',
     rows.map((r) => ({ ...r, team: 'A', status: 'pending' })),
   )
-  const sharing = await catalog.mount('features/catalog/pages/Catalog')
+  const sharing = await catalog.mount('modules/resources/catalog/index')
   sharing.reason.value = '请核实共享范围'
   await sharing.decide('rejected')
   assert.equal(catalog.calls.find((call) => call.op === 'catalog.decide')?.id, 'requested')
@@ -228,7 +228,7 @@ test('请求途中切换账号、团队或后退，迟到的原记录不会重�
       done = resolve
     })
     visitPage.studio.api = async () => response
-    const page = await visitPage.mount('features/catalog/pages/Catalog')
+    const page = await visitPage.mount('modules/resources/catalog/index')
     if (change === 'account') visitPage.state.value.me.id = 'new-user'
     if (change === 'team') visitPage.state.value.team.id = 'B'
     if (change === 'back') visitPage.current.value = 'home'
@@ -246,7 +246,7 @@ test('质量反馈转交后，原主管的旧链接不再展示内容', async (t
     notices: [],
   }
   const link = visit(t, 'quality/feedback/old', board)
-  const page = await link.mount('features/quality/pages/Quality')
+  const page = await link.mount('modules/management/quality/index')
   assert.equal(page.focusIssue.value, 'old')
   board.issues[0].assignee = 'new'
   link.state.value.stamp = 'v2'
@@ -275,7 +275,7 @@ test('离开单条评审或脱敏副本授权改变后，迟到的依据不会�
       complete = resolve
     })
     link.studio.api = async () => response
-    const page = await link.mount('features/quality/components/QualityReviews', props)
+    const page = await link.mount('modules/management/quality/components/QualityReviews/index', props)
     if (reason === 'leave') props.initial = ''
     else props.reviews = [{ ...item, accessStamp: 'new' }]
     complete({ runId: 'S', accessStamp: 'old', answer: '原授权内容' })
@@ -298,10 +298,10 @@ test('知识文档只留历史记录，不能出现在广场上架、审核入�
     historyOnly: true,
   }
   const inbox = await visit(t, 'catalog/review/old', [{ ...legacy, status: 'pending' }]).mount(
-    'features/catalog/pages/Catalog',
+    'modules/resources/catalog/index',
   )
   assert.equal(inbox.missing.value, true)
-  const page = await visit(t, 'catalog', [legacy]).mount('features/catalog/pages/Catalog')
+  const page = await visit(t, 'catalog', [legacy]).mount('modules/resources/catalog/index')
   assert.equal(page.results.value.length, 0)
   assert.ok(!Object.hasOwn(page.activeTypes, 'knowledge'))
   page.choose('团队记录')

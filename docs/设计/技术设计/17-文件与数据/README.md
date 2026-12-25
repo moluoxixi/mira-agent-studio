@@ -8,6 +8,8 @@
 
 **业务库决定一项内容归谁、和哪一版任务有关、现在能否读取。文件存储保存与这些记录对应的字节。** 同一份文件可能有提取正文、原件、文档版本、运行引用和导出副本。它们的用途和删除时间不同。
 
+**来源与交付。** 原件、片段、向量、摘要、记忆、附件、图表、预览、会话历史及导出各自保留必要的来源版本和用途关系，关联实际消费版、授权路径与接收方。后续换版、跨空间转送、存入共享盘、生成网页与回放均是新的使用或交付。共享助手的运行权不含这些权利。按[资料边界](../09-模型与连接/README.md#data-policy)逐项处理，来源被撤回时可证分离才重建，不可分离则整体隔离。 选取历史材料时先核可否转作本次输入，再按新派工、目标版、用途、模型和接收方过滤，最后才截取。可读原件不授予转用途或独立复制权。受限文件名、哈希对应关系与推导值也按来源限制。
+
 ## 01　任务记录的关联关系
 
 ![任务记录的关联关系](01-任务记录的关联关系.svg)
@@ -61,6 +63,8 @@
 ![数据到期与清理](04-数据到期与清理.svg)
 
 ### 保留周期和关联清理
+
+停用、退役、撤权、删除和保全分开操作。先反查未结原单、固定引用和法定或约定保留义务，再按目标分别记录处置时限、动作、责任人、结果与未确认副本。保全仅限指定目的。清理包括工作盘、缓存、索引、受控导出与以后恢复时的再删除。合法交出的独立副本按约召回及取证，不能据本地清理宣称外部已删。
 
 | 资料类别 | 页面建议天数 | 起算点和处理提醒 |
 | --- | --- | --- |
@@ -199,7 +203,7 @@ AI 可以写 HTML、CSS 和 JavaScript。自由代码一旦读到库存，就可
 - [业务数据库](../../../../apps/api/src/infrastructure/storage/store.ts)　`apps/api/src/infrastructure/storage/store.ts`
 - [中心存储](../../../../apps/api/src/infrastructure/storage/postgres.ts)　`apps/api/src/infrastructure/storage/postgres.ts`
 - [对象读取](../../../../apps/api/src/infrastructure/objects/objects.ts)　`apps/api/src/infrastructure/objects/objects.ts`
-- [浏览器提取](../../../../apps/web/src/shared/files/extract.ts)　`apps/web/src/shared/files/extract.ts`
+- [浏览器提取](../../../../apps/web/src/utils/files/extract.ts)　`apps/web/src/utils/files/extract.ts`
 - [上传与绑定](../../../../apps/api/src/modules/files/file-assets.ts)　`apps/api/src/modules/files/file-assets.ts`
 - [任务资源包](../../../../apps/api/src/modules/files/resource-bundle.ts)　`apps/api/src/modules/files/resource-bundle.ts`
 - [文件交付](../../../../apps/api/src/modules/files/file-delivery.ts)　`apps/api/src/modules/files/file-delivery.ts`

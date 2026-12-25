@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="736" viewBox="0 0 1440 736" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">单次任务多次调用的鉴权与取票账本</title><desc id="desc">以一次 Agent 连续调用 N 次（如 500 次）同系统 MCP 为例，区分不可省的决策关与可降压的远程调用。计数维度 / 低风险读（300 秒内 · 同委托） / 写操作（提交 / 撤单）。1. 网关决策与内部回验 → N 次（不可省） → N 次（不可省）。2. 企业业务端真实鉴权 → N 次（逐笔判接口与行权） → N 次（另核审批与防重）。3. I6 业务 Token 取票 → 默认 C 最少 1 次；A 按工具数 → 默认 N 次（逐笔独占不复用）。4. 在线核权与自省 → 默认 N 次；开证据窗口可降压 → N 次（高敏/写须新鲜在线证据）。默认 reuseMode=C（按业务系统）降低读换票风暴；高敏或绑工具切 A。四笔账独立统计，禁止缓存最终允许结论。</desc>
+<rect x="0" y="0" width="1440" height="736" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    MCP网关</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">对照    /    07.05</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">单次任务多次调用的鉴权与取票账本</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">以一次 Agent 连续调用 N 次（如 500 次）同系统 MCP 为例，区分不可省的决策关与可降压的远程调用。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="653" x2="1390" y2="653" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="681" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="700" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">默认 reuseMode=C（按业务系统）降低读换票风暴；高敏或绑工具切 A。四笔账独立统计，禁止缓存最终允许结论。</text>
+<rect x="50" y="208" width="278" height="59" rx="11" fill="#192f50"></rect>
+<text x="72" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">计数维度</text>
+<rect x="344" y="208" width="496" height="59" rx="11" fill="#192f50"></rect>
+<text x="366" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">低风险读（300 秒内 · 同委托）</text>
+<rect x="856" y="208" width="534" height="59" rx="11" fill="#192f50"></rect>
+<text x="878" y="246" fill="#ffffff" font-size="21" font-weight="bold" text-anchor="start">写操作（提交 / 撤单）</text>
+<rect x="50" y="282" width="278" height="80" rx="10" fill="#eeedff"></rect>
+<text x="73" y="330" fill="#5142bd" font-size="21" font-weight="bold" text-anchor="start">1. 网关决策与内部回验</text>
+<rect x="344" y="282" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">N 次（不可省）</text>
+<rect x="856" y="282" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="330" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">N 次（不可省）</text>
+<rect x="50" y="374" width="278" height="80" rx="10" fill="#e7f3fa"></rect>
+<text x="73" y="422" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">2. 企业业务端真实鉴权</text>
+<rect x="344" y="374" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">N 次（逐笔判接口与行权）</text>
+<rect x="856" y="374" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="422" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">N 次（另核审批与防重）</text>
+<rect x="50" y="466" width="278" height="80" rx="10" fill="#e0f5ee"></rect>
+<text x="73" y="514" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">3. I6 业务 Token 取票</text>
+<rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">默认 C 最少 1 次；A 按工具数</text>
+<rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">默认 N 次（逐笔独占不复用）</text>
+<rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
+<text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">4. 在线核权与自省</text>
+<rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="365" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">默认 N 次；开证据窗口可降压</text>
+<rect x="856" y="558" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
+<text x="877" y="606" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">N 次（高敏/写须新鲜在线证据）</text>
+</svg>
