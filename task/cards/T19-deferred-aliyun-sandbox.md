@@ -1,46 +1,48 @@
-# T19 · 【延后】阿里云 Agent Sandbox 极速版（浅休眠短留、超时销毁与 AgenticFS）
+# T19 · 阿里云 E1、E2 分别实联、销毁恢复与放行
 
-> **状态：已按用户要求延后（DEFERRED）** — 本卡不阻塞 `T01–T18` 主线交付与上线验收；待阿里云正式账号、地域、VPC、RAM 角色、AgenticFS 接入点及实联放行通知就绪后，直接将本文件交给 AI 编码代理执行即可。
+在获准的真实账号和地域，用 Codex、DSH 分别证明创建、挂载、运行、销毁重建和费用归属。
 
-| 字段 | 内容 |
+| 交付范围 | 受信适配器 · 节点 · Java · Web |
 | --- | --- |
-| 编号 / 阶段 | `T19` · 延后批次（可随时独立启动，不影响 `T17` OpenSandbox Fast 主线） |
-| 目标端 | `packages/runner/` · `apps/executor/` · `apps/api-java` · `apps/web` (`settings/environments`) · `platform/tools/aliyun-sandbox/` |
-| 前置业务依赖 | `T04`, `T09`, `T17`（复用统一沙箱套件与固定目录契约） |
-| 外部阻塞条件 | 需人工提供阿里云账号、地域、VPC、`vSwitchIds`、安全组、RAM 执行角色 ARN、AgenticFS 独立接入点与实联放行通知 |
+| 前置业务依赖 | `T38`、`T42` |
+| 准入条件 | 须收到另行实联通知并具备获准现场。仅阅读卡片或通过本地模拟都不授权调用云资源。 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [沙箱生命周期与会话恢复](../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference) · [沙箱生命周期与会话恢复](../../docs/设计/沙箱生命周期与会话恢复.md#agenticfs) · [沙箱生命周期与会话恢复](../../docs/设计/沙箱生命周期与会话恢复.md#evidence) · [全平台数据库设计](../../docs/设计/评审稿/全平台数据库设计.md#sandbox-data) · [工程规范](../../AGENTS.md)
 
-在 `packages/runner`、`apps/executor` 与控制面实联交付 **阿里云 Agent Sandbox 极速版（E1 Codex / E2 DSH）**：支持三项时间参数（`timeoutSeconds` / `idleDestroySeconds` / `saveReserveSeconds`）、云端自动浅休眠与超时显式 `kill`（禁用深休眠）、普通成功轮限时短留算力复用、AgenticFS 独立接入点动态挂载与双侧随机探针验证，以及销毁后新建沙箱挂隔离副本恢复原生会话。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+- 沿用[参考项目](../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference)先记绑定、区分新建与复用的顺序。拒绝持久化通道票和仅凭端口监听判定就绪。[回环适配器](../../packages/runner/src/aliyun.ts)核对原申请，[执行节点](../../apps/executor/src/transport/aliyun-runtime.ts)联合[独立存储端](../../platform/tools/aliyun-sandbox/sidecar.mjs)核挂载、版本与清场。
+- [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)和 [Hono](../../apps/api-hono/src/modules/runtime/service.ts)限制可发布组合，[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)展示禁用原因。[E1、E2 回环用例](../../tests/platform/aliyun-custody.test.mjs)核对短留、销毁与恢复。[旧命名卷回归](../../tests/platform/aliyun-recovery.test.mjs)仅供历史对照。
 
-- 沙箱生命周期与阿里云规范：[docs/设计/沙箱生命周期与会话恢复.md](../../docs/设计/沙箱生命周期与会话恢复.md)（第 1–3、5 节）
-- 保管到期竞争与双沙箱图：[docs/设计/技术设计/11-运行环境/README.md](../../docs/设计/技术设计/11-运行环境/README.md)（`10-保管到期与追问竞争.svg`、`11-双沙箱生命周期与目录边界.svg`）
-- 现有本地模拟工具：[platform/tools/aliyun-sandbox/README.md](../../platform/tools/aliyun-sandbox/README.md) · [tests/platform/aliyun-sandbox.test.mjs](../../tests/platform/aliyun-sandbox.test.mjs) · [tests/platform/aliyun-recovery.test.mjs](../../tests/platform/aliyun-recovery.test.mjs)
+本机只允许合成任务，E1、E2 均未实联，禁止正式绑定。收到另行通知并取得授权后，按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 A、C、SA31/32 逐组合留证。
 
-## 3. 精确代码落点与边界红线
+## 存储、接口与约束
 
-- **适配器与节点**：`packages/runner/src/sandbox.ts`（阿里云极速版实联适配器）、`apps/executor/src/`、`apps/api-java/.../Environments*.java`、`NodeService.java`
-- **红线**：
-  1. **三项时间与动作**：`timeoutSeconds` 必填且超时显式 `kill`（**禁用 `onTimeout=pause` 与深休眠**）；`idleDestroySeconds`（0 表示不保留）从成功交还且停写开始计时，读历史/探活/刷新不重置计时且不做保活续期；`saveReserveSeconds` 为正且小于可用窗口，时间不足立即封写；无云端浅休眠信号时只展示「已保留，云端状态未确认」，严禁伪造休眠状态或节省金额；
-  2. **短留仅复用物理算力，绝不复用旧运行**：仅限交互式入口成功问答、子运行已清、业务核清、保存完整且可证清场；终止 Harness 及全部后代、撤销写权与旧代理后才封旧实例为 `detached` 并移交保管；追问排他认领时必须开新 `jobId/runId/instanceId` 与双租约；审批等待、撤权、失败、试跑、定时与协作子运行一律销毁；
-  3. **AgenticFS 动态挂载与双侧探针**：按受限接入点、RAM 角色、VPC 与子目录动态挂载到 `/mnt/mira`（路径 ≤128 字符，自动 TLS，不发送未定义字段）；启动 Harness 前必须完成**存储端预写→沙箱回读**与**沙箱写随机探针→存储端独立读回**双侧校验，并验证父目录、其他工作区与版本库不可达；
-  4. **到期与追问竞争**：保管态仅允许一次原子条件更新转为「已认领」或「正在销毁」，已发销毁请求禁止认领；本地模拟结果标为「模拟通过，未实联」，实联前禁止开放正式环境绑定。
+- 部署方先核账号、地域、云侧 Team、受信 API 地址与域名、模板、受限凭据保管、角色、VPC、交换机、安全组、AgenticSpace 接入点和清理权。先登记试验额度、并发上界、通过线与清场责任。没有隔离或清理能力不创建。
+- 用受信适配器串联 T40–T42 和 T36–T38。按 `040` 逐格绑定构建、模板、网络、数据通道、存储、引擎与恢复格式，真实凭证只在受控端使用。`041` 仅依据有效实证单独发布。短留需额外证明清场、旧写权失效和到期竞争。
+- 先以禁短留模式验证销毁重建，再验短留。单项不通过只关闭对应能力。已发布配置失效时不得换路径。计算、挂载访问、活动副本、持久存储、预算与清理回执各自核销。
 
-## 4. 必测用例（实联验收）
+## 必测正反例
 
-1. E1（Codex）与 E2（DSH）基础五项 + AgenticFS 双侧探针 + 越界访问父目录/其他工作区拒绝；
-2. 短留命中：普通成功问答保存文件 → 窗口内追问排他认领同一物理资源（新 `runId`/`instanceId`）直接续办；
-3. 超时销毁与重建：超过 `idleDestroySeconds` 或触发审批等待/撤权后物理销毁 → 次日追问新建沙箱重新挂载隔离副本，完整恢复确认文件与 Codex/DSH 原生会话；
-4. 到期与追问并发竞争、创建回执丢失「核对原申请」三分支回归。
+关联验收　[SA05–08](../04-sandbox-and-recovery.md#sa05) · [SA24–36](../04-sandbox-and-recovery.md#sa24) · [SA50–56](../04-sandbox-and-recovery.md#sa50) · [DA09](../../docs/设计/评审稿/数据库验收场景.md#da09)
 
-## 5. 验收命令与完成定义（DoD）
+1. 阻断执行节点调用旧 Docker 控制器，E1 与 E2 分别核五项和双向探针，修改工作簿、销毁、隔日新建、原号继续。记录真实模型输入的合成标记、Java 重读答案、底层终止、旧写入失效及无跨工作区读取的证据。
+2. 丢创建、连接或删除响应、存储单向、错权限、换区域、旧挂载可写、短留追问碰到销毁。另核连接前后 `endAt` 和旧通道拒绝证据。旧节点仍能发令或读写时禁用短留。未决时保留占用。没有云端信号时不能认定为浅休眠。跨账期以资源和时间段去重。
+3. T24、T13 就绪后另跑审批后仅查单及跨组合委托，等待和子运行无保管。未做这些用例时不得宣称对应业务链已通过。
+
+## 完成定义
 
 ```sh
-npm run platform:probe:aliyun
-node --test tests/platform/aliyun-sandbox.test.mjs tests/platform/aliyun-recovery.test.mjs
+set -e
+mvn -f apps/api-java/pom.xml test
 npm run platform:verify
+node --test tests/platform/aliyun-sandbox.test.mjs tests/platform/aliyun-custody.test.mjs tests/platform/aliyun-recovery.test.mjs tests/platform/harness-resume.test.mjs
+npm run test:runner && npm run test:executor
+npm run test:integration
+npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
+npm run test:architecture
 ```
 
-- 实联通过后在环境管理页解除「模拟通过，未实联」限制，允许正式绑定 E1/E2。
+上列命令只验本地回归。另按 SA 矩阵逐格记录请求号与次数、到期变化、配额、清理与账单，只留脱敏凭证。未验显示“未实联”，只有本地样本已通过时才显示“模拟通过，未实联”。
+
+**范围外与回退**　不要求先完成 Fast，也不阻塞 Java 主线。回退先停新领与短留，核清旧资源、账单及版本后再撤接入点，保全材料不删。

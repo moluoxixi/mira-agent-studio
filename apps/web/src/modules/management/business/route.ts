@@ -1,4 +1,4 @@
-import type { Route } from '../../../router/routes'
+import type { Route, PlatformRoute } from '../../../router/routes'
 import { House, ListChecks, ShieldCheck } from '@lucide/vue'
 
 export default [
@@ -31,3 +31,16 @@ export default [
     menu: { section: '工作空间', order: 5, label: '业务回执', icon: ShieldCheck },
   },
 ] satisfies Route[]
+
+export const platform = [
+  {
+    key: 'business',
+    group: '工作台',
+    label: '业务回执',
+    icon: ShieldCheck,
+    order: 40,
+    any: ['enterprise.receipt'],
+    requiresSpace: true,
+    load: () => import('./pages/platform/index.vue'),
+  },
+] satisfies PlatformRoute[]

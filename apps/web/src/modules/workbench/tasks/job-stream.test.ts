@@ -42,3 +42,22 @@ test('ARCH-03 · 前端接收器跨 UTF-8 分段去重，跳号后以最后确�
   assert.deepEqual(seen, [11, 12])
   assert.equal(text, '中文🎉')
 })
+
+import { isReviewReport } from '@mira/contracts/jobs/platform'
+
+test('协作记录按实例分列费用，不能将未释放的结果或自由文本作为复核结论', () => {
+  const parent = { amountE8: 130, released: true }
+  const step = { ...parent, agentId: 'stock', version: 2, step: 'review-1', state: 'done', result: '通过' }
+  assert.ok(isReviewReport({ parent, items: [step] }))
+  assert.ok(isReviewReport({ parent, items: [{ ...step, state: 'waiting', result: undefined }] }))
+  for (const change of [
+    { result: '仓储账号' },
+    { state: 'waiting' },
+    { released: false },
+    { amountE8: 2.5 },
+    { version: 0 },
+  ]) {
+    assert.ok(!isReviewReport({ parent, items: [{ ...step, ...change }] }))
+  }
+  assert.ok(!isReviewReport({ parent, items: [step, step] }))
+})

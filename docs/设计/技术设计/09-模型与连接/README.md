@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [08 知识库](../08-知识库/README.md)　/　下一章 [10 对话与任务](../10-对话与任务/README.md)　/　交互对应 [11 企业接入与资源配置](../../交互设计/11-团队与平台设置/README.md)
 
-**企业接入目标（待实施）。** 模型和环境维护、连接及凭据管理各自授权。平台控制外发上限，不能通过连接配置授予业务权限。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**企业接入规则。** 模型和环境维护、连接及凭据管理各自授权。平台控制外发上限，不能通过连接配置授予业务权限。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
 
 Mira 的系统连接保存企业批准的模型目标及受控凭据引用。内部模型调用由控制端统一组织，独立 G 负责 MCP 工具的业务路由、目标凭据和实际发件。二者独立鉴权、独立计量，不能互换令牌。旧连接类型用于说明各自职责。
 
@@ -19,7 +19,7 @@ Mira 的系统连接保存企业批准的模型目标及受控凭据引用。内
 | 端 | 采用的能力 | 必须保留的限制 |
 | --- | --- | --- |
 | Java | Spring Boot 装配 Spring AI 模型适配。按实际连接创建或取得匹配的客户端，支持经验证的普通及流式生成、结构化输出、工具提议解析与用量 | 禁止全局默认实例代替企业选择。禁用框架自动工具执行、自动补历史和未受控重试。结构化结果按本次约定再校验 |
-| Hono | Vercel AI SDK Core。首批目标包为 `ai`、`@ai-sdk/openai`、`@ai-sdk/openai-compatible`。提供商注册仅用于解析已准入的适配 | Hono 仍处于骨架阶段。未单独验证不开放。不得把外部传入的模型字符串交给默认提供商或中转服务解析 |
+| Hono | Vercel AI SDK Core。本地通过 `ai` 与 `@ai-sdk/provider` 对接受控的 Chat Completions 文本适配。其他提供商包按协议另验 | 每种协议和模型须独立验证后开放。不得把外部传入的模型字符串交给默认提供商或中转服务解析 |
 | Vue 3 | `@ai-sdk/vue` 及[自定义 Transport](../03-前端架构/README.md#transport) 组织消息展示、输入与订阅 | 使用 Mira 任务协议。浏览器只拿可见目录和必要状态，不能填写运行时目标、直连提供商、拼装完整历史或代执行工具 |
 
 | 模型类型 | 接入决定 | 不能推断的能力 |
@@ -29,7 +29,7 @@ Mira 的系统连接保存企业批准的模型目标及受控凭据引用。内
 | OpenAI 兼容服务 | 私有部署或其他供应商按实际声明选协议、目标与兼容适配，单独验流、工具参数、结构、用量和错误 | 声称兼容不等于具备全部特性，内网地址不免除授权 |
 | 厂商原生或企业自定义 | DeepSeek、百炼、Anthropic、Google 等按需求单独准入适配包。企业非标准协议走相同能力与验收登记 | 安装包不产生模型许可。管理员只能选安装方审核过的适配，不能上传执行逻辑 |
 
-当前 Java 申报安装默认直连企业批准的提供方或指定私有端点。Hono 获准后按同一边界独立验证。两者均不默认经过 Vercel AI Gateway。若企业以后引入中转，须作为新增处理方核准地域、留存、训练、分包及删除条件。向量化按知识源授权另验，不能因聊天模型可用而启用第二个知识源。参考 [Spring AI 模型接口](https://docs.spring.io/spring-ai/reference/api/chatmodel.html)、[工具控制](https://docs.spring.io/spring-ai/reference/tools/index.html)、[AI SDK Core](https://ai-sdk.dev/docs/ai-sdk-core/overview)、[提供商管理](https://ai-sdk.dev/docs/ai-sdk-core/provider-management)、[OpenAI](https://ai-sdk.dev/providers/ai-sdk-providers/openai) 和 [兼容服务](https://ai-sdk.dev/providers/openai-compatible-providers)。
+Java 和 Hono 按同一边界独立验证，默认直连企业批准的提供方或指定私有端点。两者均不默认经过 Vercel AI Gateway。若企业以后引入中转，须作为新增处理方核准地域、留存、训练、分包及删除条件。向量化按知识源授权另验，不能因聊天模型可用而启用第二个知识源。参考 [Spring AI 模型接口](https://docs.spring.io/spring-ai/reference/api/chatmodel.html)、[工具控制](https://docs.spring.io/spring-ai/reference/tools/index.html)、[AI SDK Core](https://ai-sdk.dev/docs/ai-sdk-core/overview)、[提供商管理](https://ai-sdk.dev/docs/ai-sdk-core/provider-management)、[OpenAI](https://ai-sdk.dev/providers/ai-sdk-providers/openai) 和 [兼容服务](https://ai-sdk.dev/providers/openai-compatible-providers)。
 
 ### 从登记到停用
 

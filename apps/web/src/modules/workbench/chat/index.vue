@@ -3,7 +3,7 @@ import { operationConfirmation } from '../../management/business/public'
 import type { JobSubmission } from '@mira/contracts/jobs'
 type Submission = Omit<JobSubmission, 'team' | 'op'> & { op: 'send' | 'a2a' }
 
-import { useWork, scheduleReason } from '../tasks/public'
+import { scheduleReason } from '../tasks/public'
 import { computed, nextTick, ref, watch, onBeforeUnmount } from 'vue'
 import {
   Plus,
@@ -29,7 +29,7 @@ import { requestJobs } from './api'
 import { online } from '../agent/public'
 import { download, downloadFile } from '../../../utils/files/download'
 import Composer from './components/Composer/index.vue'
-import { JobTimeline, JobStatus } from '../tasks/ui'
+import { JobTimeline, JobStatus, useWork } from '../tasks/ui'
 import Modal from '../../../components/Modal/index.vue'
 import Empty from '../../../components/Empty/index.vue'
 import Avatar from '../../../components/Avatar/index.vue'

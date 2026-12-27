@@ -15,7 +15,7 @@ import {
 } from '../../shared/src/authority.ts'
 import { type Interaction } from './journal.ts'
 import { Credentials } from './credentials.ts'
-import { tools, stockReadGroup } from './config.ts'
+import { tools } from './config.ts'
 
 type Transaction = {
   kind: 'identity' | 'oauth'
@@ -76,6 +76,7 @@ export class Interactions {
   }
   private live(i: Interaction) {
     const { journal } = this.credentials
+    journal.checkBinding(i.call)
     ensure(i.state === 'waiting' && i.expires > seconds(), 409, 'closed_interaction')
     ensure(
       !journal.db
@@ -85,9 +86,7 @@ export class Interactions {
       'revoked',
     )
     ensure(
-      journal.db
-        .prepare("SELECT 1 FROM calls WHERE id=? AND policy=? AND state='waiting'")
-        .get(i.call, journal.active().version),
+      journal.db.prepare("SELECT 1 FROM calls WHERE id=? AND state='waiting'").get(i.call),
       409,
       'changed_policy',
     )
@@ -124,6 +123,7 @@ export class Interactions {
         setCookie(res, cfg.origin, 'gw_person', session, 300)
         return redirect(res, start(i.id))
       }
+      journal.measure('resolution')
       const grant = await adapters.oauth(authority, params.code, t.verifier)
       const expires = await this.credentials.verify(grant.access_token, i.actor, 'user', i.action)
       this.live(journal.interaction(i.id))
@@ -166,7 +166,7 @@ export class Interactions {
         res,
         '确认应用授权',
         `<p><b>${escape(i.display)}</b> 希望代表你访问仓储系统。</p>
-     <p>操作范围为「${escape(i.kind === stockReadGroup ? '库存查询、商品可用量查询，共用库存读授权' : tools.find((t) => t.action === i.action)?.label)}」。${i.action === 'stock.submit' ? '出库申请仍需企业审批。' : ''}</p>
+     <p>操作范围为「${escape(tools.find((t) => t.name === i.kind)?.label)}」。${i.action === 'stock.submit' ? '出库申请仍需企业审批。' : ''}</p>
      ${duration ? '<p>允许在本次同意范围内按需续签库存读授权，最长 ' + duration + ' 秒。过期须重新同意。</p>' : ''}
      <small>原应用地址<br>${escape(i.redirect)}<br>业务资源<br>${escape(cfg.resource)}</small>
      <form method="post"><input type="hidden" name="csrf" value="${csrf}">

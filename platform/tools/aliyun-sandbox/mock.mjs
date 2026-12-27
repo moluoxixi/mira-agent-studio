@@ -3,7 +3,18 @@
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { ApiError, requireThat, newTeam, create, list, manage, expire, dataPlane } from './state.mjs'
+import { createSidecar } from './sidecar.mjs'
+import {
+  ApiError,
+  requireThat,
+  newTeam,
+  create,
+  list,
+  manage,
+  expire,
+  dataPlane,
+  provision,
+} from './state.mjs'
 
 async function read(req, limit) {
   const parts = []
@@ -60,7 +71,7 @@ function send(res, [status, payload, headers = {}]) {
   })
   res.end(body)
 }
-export async function startSandboxMock({ port = 0, now = Date.now, teams = 1 } = {}) {
+export async function startSandboxMock({ port = 0, now = Date.now, teams = 1, drop } = {}) {
   requireThat(Number.isInteger(teams) && teams >= 1 && teams <= 8)
   requireThat(Number.isInteger(port) && port >= 0 && port <= 65535)
   const keys = Array.from({ length: teams }, () => 'mira-mock-' + randomUUID())
@@ -113,7 +124,9 @@ export async function startSandboxMock({ port = 0, now = Date.now, teams = 1 } =
   }
   const server = createServer({ headersTimeout: 10000, requestTimeout: 15000 }, async (req, res) => {
     try {
-      send(res, await route(req))
+      const result = await route(req)
+      if (drop?.(req.method, req.url, result[0])) return res.destroy()
+      send(res, result)
     } catch (e) {
       const { code, message } = e instanceof ApiError ? e : new ApiError(500, 'Local sandbox mock failed')
       send(res, [code, { code, message }])
@@ -125,6 +138,9 @@ export async function startSandboxMock({ port = 0, now = Date.now, teams = 1 } =
   return {
     apiUrl,
     keys,
+    clients: scopes.map((scope) => scope.id),
+    sidecar: (team) => createSidecar(scopes[team], apiUrl, keys[team], now),
+    provision: (team, metadata, binding, version) => provision(scopes[team], metadata, binding, version),
     close: () =>
       new Promise((ok, fail) => {
         server.close((e) => (e ? fail(e) : ok()))

@@ -1,4 +1,5 @@
 import { upstreamLive } from './federation.ts'
+import { createDirectory, directory, entitlements, populateDirectory } from './entitlements.ts'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
 import { generateKeyPairSync, scrypt, timingSafeEqual } from 'node:crypto'
@@ -34,9 +35,22 @@ const client = z
     refresh: z.boolean().optional(),
     inspect: z.array(url).optional(),
     scopes: z.array(z.string().regex(/^[a-z_.:-]+$/)),
+    actionCatalog: z
+      .array(
+        z
+          .string()
+          .regex(/^[A-Za-z0-9._:-]{1,120}$/)
+          .refine((x) => x !== 'iam.admin'),
+      )
+      .optional(),
     logout: url.optional(),
     events: url.optional(),
   })
+  .refine(
+    (c) =>
+      !c.actionCatalog ||
+      !!(c.redirect && !c.resource && new Set(c.actionCatalog).size === c.actionCatalog.length),
+  )
   .refine((c) => !c.dpopJkt || (c.secret && c.resource && c.redirect && !c.machine && !c.refresh))
   .refine((c) =>
     c.machine
@@ -87,6 +101,7 @@ export const settings = z
     key,
     cookie: key,
     tenant: id,
+    directory: directory.optional(),
     subjects: z.array(z.strictObject({ sub: id, actor: id })).optional(),
     custody: z.array(custody).default([]),
     federation: z
@@ -99,7 +114,15 @@ export const settings = z
       .optional(),
     clients: z.array(client).min(1),
     events: z
-      .array(z.strictObject({ client: id, target: url, key, all: z.boolean().default(false) }))
+      .array(
+        z.strictObject({
+          client: id,
+          target: url,
+          key,
+          all: z.boolean().default(false),
+          authorityEpoch: z.int().positive().optional(),
+        }),
+      )
       .default([]),
   })
   .refine((c) => {
@@ -117,7 +140,21 @@ export const settings = z
       (!c.subjects || new Set(c.subjects.map((x) => x.sub)).size === c.subjects.length) &&
       new Set(c.clients.map((x) => x.id)).size === c.clients.length &&
       new Set(c.events.map((x) => x.client)).size === c.events.length &&
-      c.events.every((e) => c.clients.some((c) => c.id === e.client)),
+      c.events.every((e) => {
+        const app = c.clients.find((a) => a.id === e.client)
+        if (!app || !e.authorityEpoch) return !!app
+        return (
+          !e.all &&
+          !!app.redirect &&
+          !!app.secret &&
+          app.scopes.includes('openid') &&
+          e.target === new URL(app.redirect).origin + '/api/enterprise/events' &&
+          e.key !== c.key &&
+          e.key !== c.cookie &&
+          !c.clients.some((a) => a.secret === e.key) &&
+          !c.events.some((other) => other !== e && other.key === e.key)
+        )
+      }),
   )
   .refine(
     (c) =>
@@ -193,18 +230,22 @@ export class Directory extends FencedDatabase {
     // Removing an assignment must never turn a service position into a
     // password-login account. Reserve the position identities at installation.
     const positions = [...new Set(cfg.custody.flatMap((c) => (c.duty ? [c.duty.position] : [])))].sort()
-    const registration = (app: App) =>
-      sha(
-        JSON.stringify(
-          positions.length
-            ? [app, cfg.issuer, cfg.tenant, cfg.subjects, { positions }]
-            : cfg.federation
-              ? [app, cfg.issuer, cfg.tenant, cfg.subjects, cfg.federation]
-              : cfg.subjects
-                ? [app, cfg.issuer, cfg.tenant, cfg.subjects]
-                : app,
-        ),
+    const registration = (app: App) => {
+      // Keep pending deliveries bound to the original protocol and authority epoch.
+      const authorityEpoch = cfg.events.find((e) => e.client === app.id)?.authorityEpoch
+      const bound = authorityEpoch ? { ...app, authorityEpoch } : app
+      return sha(
+        JSON.stringify([
+          bound,
+          cfg.issuer,
+          cfg.tenant,
+          cfg.subjects,
+          cfg.federation,
+          positions,
+          cfg.directory,
+        ]),
       )
+    }
     if (create)
       this.write(() => {
         this.db
@@ -226,6 +267,7 @@ export class Directory extends FencedDatabase {
     CREATE TABLE used(id TEXT PRIMARY KEY,expiry INTEGER NOT NULL) STRICT;`)
         for (const c of cfg.clients)
           this.db.prepare('INSERT INTO registrations VALUES(?,?,1)').run(c.id, registration(c))
+        createDirectory(this.db, cfg)
         this.newKey()
       })
     const registered = this.db.prepare('SELECT 1 FROM registrations WHERE client=? AND definition=?')
@@ -265,11 +307,32 @@ export class Directory extends FencedDatabase {
     }
   }
   enabled(client: string) {
-    return !!this.db.prepare('SELECT 1 FROM registrations WHERE client=? AND enabled=1').get(client)
+    return !!this.db
+      .prepare(
+        `SELECT 1 FROM registrations r JOIN iam_app a ON a.app=r.client
+        JOIN iam_org o ON o.org=a.org WHERE a.org=? AND r.client=? AND r.enabled=1 AND o.enabled=1`,
+      )
+      .get(this.cfg.tenant, client)
   }
   admitted(account: string, client: string) {
     const person = this.get(account)
-    return person?.active && person.clients.includes(client) && this.enabled(client) ? person : undefined
+    if (!person?.active || !person.clients.includes(client) || !this.enabled(client)) return
+    const grant = entitlements(this.db, this.cfg.tenant, client, account)
+    return { ...person, actions: grant.allow, deny: grant.deny, expiresAt: grant.expiresAt }
+  }
+  scopeAllowed(subject: string, client: string, scope: string) {
+    const app = this.cfg.clients.find((item) => item.id === client)
+    const p = this.admitted(subject, client)
+    if (!app?.resource || !p) return false
+    // Legacy MCP consent is resource-specific. Explicit directories always
+    // require the exact application action, including for mcp.read/write.
+    return scope
+      .split(' ')
+      .every(
+        (action) =>
+          app.scopes.includes(action) &&
+          ((!this.cfg.directory && ['mcp.read', 'mcp.write'].includes(action)) || p.actions.includes(action)),
+      )
   }
   isCurrent(subject: string, client: string, sid: string) {
     const sessions = this.db
@@ -304,6 +367,15 @@ export class Directory extends FencedDatabase {
         value.clientId &&
         (!this.enabled(value.clientId) ||
           (value.accountId && !this.admitted(value.accountId, value.clientId)))
+      )
+        return
+      if (
+        value.accountId &&
+        value.clientId &&
+        typeof value.scope === 'string' &&
+        ['AccessToken', 'AuthorizationCode', 'RefreshToken'].includes(kind) &&
+        this.cfg.clients.some((c) => c.id === value.clientId && c.resource) &&
+        !this.scopeAllowed(value.accountId, value.clientId, value.scope)
       )
         return
       if (kind === 'AccessToken' && value.extra?.custody_id) {
@@ -474,6 +546,7 @@ export async function initialize(raw: unknown, accounts: unknown) {
             JSON.stringify(p.actions),
           )
       }
+      populateDirectory(directory.db, cfg, users)
     })
   } finally {
     directory.db.close()

@@ -1,8 +1,7 @@
 import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DatabaseSync } from 'node:sqlite'
-import { workspace } from './workbench.mjs'
+import { authorizationProbe, workspace } from './workbench.mjs'
 import { approve, lookup } from './stack.mjs'
 import { basic, random } from './support.mjs'
 
@@ -13,8 +12,7 @@ for (const backend of backends)
       async (t) => {
         const { s, f, b, post, login, base } = await workspace(t, backend)
         assert.equal((await b.go(await login())).status, 303)
-        const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
-        t.after(() => db.close())
+        const db = authorizationProbe(t, f)
         const id = random(),
           args = { ...lookup, quantity: 1 }
         const business = async (op, extra = {}) => {

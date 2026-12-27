@@ -1,64 +1,39 @@
-# T11 · 跨空间资源授权、本地接收、百人试点与多版本选版路由
+# T11 · 来源授权与目标空间接收分开生效
 
-> **用法**：直接交给 AI 编码代理执行。严禁本地 `git push`。
+来源空间能把指定版助手交给另一空间，接收管理员可再收紧范围，撤一条依据不误伤另一条。
 
-| 字段 | 内容 |
+| 交付范围 | Java · Web |
 | --- | --- |
-| 编号 / 阶段 | `T11` · 第四批（依赖 `T07`, `T10`） |
-| 目标端 | `platform/v1/` · `apps/api-java` · `apps/web` (`resources/catalog`, `workbench/agent`, `workbench/chat`) |
-| 前置业务依赖 | `T07`, `T10` |
-| 共用文件写锁 | `apps/api-java/.../agents/`、`apps/web/src/modules/workbench/agent/`、`chat/` |
+| 前置业务依赖 | `T10` |
+| 准入条件 | 依赖未齐只做隔离样例 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [16-资源广场与分发](../../docs/设计/技术设计/16-资源广场与分发/README.md) · [企业接入数据库设计](../../docs/设计/评审稿/企业接入数据库设计.md#cross-space-schema) · [10-资源广场与授权](../../docs/设计/交互设计/10-资源广场与授权/README.md) · [业务空间与成员消息](../../docs/设计/业务空间与成员消息.md) · [工程规范](../../AGENTS.md)
 
-落地**来源授权上限（`026/197`）与目标空间本地接收（`055/060/062/037`）分离**的跨空间共享体系、**单组 ≤100 名自然人的试点投放**、**运行时多版本选版路由（含多范围冲突暂停与主动换版另开会话）**，以及**精准撤权与收尾截止窗口**。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+- [Java 授权接收](../../apps/api-java/src/main/java/io/mira/platform/Db03Bindings.java)与 [Hono 授权接收](../../apps/api-hono/src/modules/release/bindings.ts)按依据收窄和撤回。代付方在[授权面板](../../apps/web/src/modules/workbench/agent/components/SharingBoard/index.vue)独立同意或终止代付。[Java 计费](../../apps/api-java/src/main/java/io/mira/platform/Db03Funding.java)和 [Hono 计费](../../apps/api-hono/src/modules/budget/funding.ts)分别核对付费依据。用[接收用例](../../tests/platform/db03-release.test.mjs)、[代付计量](../../tests/platform/db03-sponsor.test.mjs)和[代付交互](../../apps/web/tests/integration/agents/db03-sponsorship.integration.ts)核对费用、撤回和阅读权。
+- [Java 独立交付](../../apps/api-java/src/main/java/io/mira/platform/Db03JobRecipients.java)与 [Hono 独立交付](../../apps/api-hono/src/modules/jobs/recipients.ts)逐次核对原授权和接收人。[收件箱](../../apps/web/src/modules/workbench/tasks/components/ReceivedAnswers/index.vue)只展示获准的首轮纯文本整答。用[交付隔离](../../tests/platform/db03-recipients.test.mjs)和[收件交互](../../apps/web/tests/integration/tasks/db03-delivery.integration.ts)核对改收件人、旧链接失效和原会话隔离。
 
-- 授权路径与主体语义：[docs/设计/业务空间与成员消息.md](../../docs/设计/业务空间与成员消息.md)（`#subjects`、`#decision`）
-- 选版与试点规则：[docs/设计/技术设计/04-Agent与Soul/README.md](../../docs/设计/技术设计/04-Agent与Soul/README.md)（`#routing`、`#tail`）
-- 跨空间数据落表：[docs/设计/评审稿/企业接入数据库设计.md](../../docs/设计/评审稿/企业接入数据库设计.md#cross-space-schema)
-- 交互走查：[docs/设计/交互设计/10-资源广场与授权/README.md](../../docs/设计/交互设计/10-资源广场与授权/README.md) · [docs/设计/交互设计/06-对话与任务/README.md](../../docs/设计/交互设计/06-对话与任务/README.md)
+## 存储、接口与约束
 
-## 3. 精确代码落点与边界红线
+- `026/197` 给出来源上限与逐条受众。`055/060/062/037` 在各自本地关系保留可追溯接收依据。使用关系区分空间接收、个人直授与受托执行，直授不虚构空间。
+- `/api/v1/grants/` 支持授予、影响预览、撤回，`/api/v1/bindings/` 支持接收、收窄、按依据撤回。核版本、用途、接收方、计费、期限、成员代次和独立审批。生效范围取交集，禁止拼接多条许可扩大范围。
 
-- **SQL 迁移**：DB03 `m_access_policy(026)`、`m_resource_grantee(197)`、`m_asset_access(055)`、`m_release_scope(062)`（含独立接收依据子关系 `basis_id` 回指 `197`）
-- **Java 控制面**：新增/扩展 `io.mira.platform.sharing`（`Grants.java`、`LocalBindings.java`、`VersionRouter.java`、`SharingStore.java`）并接入 `Main.java`
-- **前端**：
-  - 「空间与资源权限 / 与我共享」：分列「来源授权上限」「本地接收与收窄」「影响预览」；支持分别操作「撤一条接收依据」「禁止某范围」「撤整版」
-  - 「首页 / 对话工作台」：唯一有效用法直接进入对话；存在多个不同使用关系/费用/数据范围时先呈现选版与使用范围确认，主动换版引导另开新会话
-- **红线**：
-  1. **不跨授权拼接**：每笔办理只在一条核准的使用关系内执行，严禁把来源 A 的字段权限与来源 B 的动作/预算/接收人拼在一起；
-  2. **只能收窄不能放大**：目标空间接收只能在来源授权上限内缩小成员、动作、字段、文档范围或期限；个人与企业直授绝不虚构虚拟空间成员关系；
-  3. **试点硬边界**：同一租户同一助手同时至多一组有效试点，最多 **100 名**按自然人去重的指定人员，**严禁加入岗位**；必须固定同一使用关系下的正式基线投放与修订；基线失效整组试点暂停，绝不自动替选另一基线；
-  4. **选版确定性**：有明确有效选择优先；仅在完全等价且获准自动选择的组内按 `试点 → 默认 → 唯一正式版` 解析；多默认冲突或失效选择必须暂停请人确认，机器/定时入口禁止按最新版本号猜选；
-  5. **切默认与收尾**：切默认不影响在途会话、岗位、计划、外部应用与协作链接；版本停止新增或试点正常到期时，仅预先核准的原事项在收尾截止内续办，实际每步取所有适用截止（收尾、来源、接收、撤权）的最早者。
+## 必测正反例
 
-## 4. HTTP 接口契约
+关联验收　[X01–04](../03-agent-versions-and-sharing.md#x01) · [X10–16](../03-agent-versions-and-sharing.md#x10) · [DA03](../../docs/设计/评审稿/数据库验收场景.md#da03)
 
-- `POST /api/v1/grants/create | revoke | previewImpact`（操作 `026/197`，支持精确单版 / 不可变集合 / 含未来版持续拒绝）
-- `POST /api/v1/bindings/receive | narrow | revokeBasis`（操作 `055/062`，按 `(tenant, recipient, resource_ver, target_agent_ver, purpose, delivery_mode)` 活动唯一）
-- `POST /api/v1/deployments/create | setDefault | startPilot | endPilot | promotePilot | stopNew`
-- `POST /api/v1/agents/resolveRoute`：输入主体、Agent ID、可选显式路径/版本，返回唯一合法解析结果（含使用关系、版号、费用提示、需复核修订）或冲突候选列表（无发现权者不返回隐藏候选名称与数量）
+1. 同一版本对两空间以不同字段开放，再给一人直授。撤一个 `basis_id` 仅移除该依据，既有任务按原路径重核，禁止自动换到更宽权限。
+2. 来源收紧即时阻断受影响路径，扩大时不自动放宽接收。目标管理员转授、自审、改来源或成员重入复活旧权均拒。
 
-## 5. 必测用例（正例 + 反例）
-
-1. **并行多空间投放**：商品中心向门店投 v1 默认、向区域投 v2 默认、向仓储投 v3 默认、在区域对 3 人试点 v4（基线 v2）；分别用各空间成员调 `resolveRoute` 验证精确命中与各自字段/预算隔离；
-2. **个人直授 + 空间接收共存**：同一用户既有区域 v2 空间接收又有个人直授 v2（数据/费用不同），确认系统要求显式选择本次使用关系而不静默合并；
-3. **试点与收尾反例**：试点加第 101 人或加岗位返回 `400`；小周失区域 v2 后仅小周失试点资格（不影响他人），整份基线 v2 失效整组试点暂停；试点 10:00 结束 + 收尾至 11:00 + 仓储授权 10:15 到期 → 10:05 可续办原事项，10:15 阻断仓储，10:03 撤权立即阻断；
-4. **切默认与换版**：切门店默认至新版后，旧会话追问仍固定 v1；主动换版建立新会话，不携带旧工作盘、原生会话、待发步骤或凭据；
-5. **跨空间撤权**：撤单一 `basis_id` 不影响同接收下另一有效依据；撤整版阻断所有新调用与未发步骤，已发业务按原号只读核查。
-
-## 6. 验收命令与完成定义（DoD）
+## 完成定义
 
 ```sh
+set -e
 mvn -f apps/api-java/pom.xml test
 npm run platform:verify
-npm run typecheck -w @mira/web && npm run test:web && npm run test:architecture
+npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
+npm run test:architecture
 ```
 
-- 全部通过，且在浏览器可演示「同助手 v1/v2/v3/v4 试点 + 多范围选版 + 撤权即时拦截」。
-
-## 7. 范围外约束
-
-- 对话 SSE 执行与双租约任务流归 `T12`；协作 Agent 双版本边与 A2A 归 `T13`。
+**范围外与回退**　不把一次委托做成永久授权。回退以更高修订收紧，已发业务仍按原号查。

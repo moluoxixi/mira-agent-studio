@@ -19,7 +19,9 @@ async function setup(t, cache = 0) {
     configure(c) {
       c.sharedVault = { path, key: random(), rotateReads: true }
       c.policy = rules(c).map((r) =>
-        r.mode === 'portal' && r.action === 'stock.read' ? { ...r, cache, refreshSeconds: 180 } : r,
+        r.mode === 'portal' && r.action === 'stock.read'
+          ? { ...r, readReuseSeconds: cache, refreshSeconds: 180 }
+          : r,
       )
     },
   })
@@ -147,7 +149,8 @@ for (const fault of ['lost', 'scope', 'replay', 'late']) {
     }
     await p.call(tool, lookup)
     const fresh = await p.call(tool, lookup)
-    assert.equal(fresh.error?.code, -32042)
+    if (fault === 'lost') assert.equal(fresh.result?.structuredContent?.code, 'refresh_unknown')
+    else assert.equal(fresh.error?.code, -32042)
     assert.equal(used.length, 1)
     assert.equal(s.count('dispatch'), 1)
     assertPrivate()
@@ -226,3 +229,38 @@ test('AC36/38 仓储客户端可续签库存读时，申请出库仍只签发一
   assert.equal(s.count('applications'), 1)
   assert.equal(s.stock(), 120)
 })
+
+for (const cache of [0, 60])
+  test('AC121 同一代二十笔并发刷新只有一次换票，无额外补授权，窗口 ' + cache, async (t) => {
+    const { eventually } = await import('./support.mjs')
+    const { s, p, used, change } = await setup(t, cache)
+    await s.gateway.close()
+    const restarted = await serveGateway(s.cfg)
+    t.after(restarted.close)
+    let release
+    const barrier = new Promise((ok) => {
+      release = ok
+    })
+    t.after(release)
+    change(async (value) => {
+      await barrier
+      return Response.json(value)
+    })
+    const batch = Promise.all(Array.from({ length: 20 }, () => p.call(tool, lookup)))
+    await eventually(
+      () =>
+        used.length === 1 &&
+        s.gdb.prepare("SELECT count(*) n FROM calls WHERE state='processing'").get().n === 20,
+    )
+    release()
+    const results = await batch
+    assert.equal(used.length, 1)
+    const expected = cache ? 20 : 1
+    assert.equal(results.filter((x) => x.result?.structuredContent?.available === 120).length, expected)
+    assert.equal(
+      results.filter((x) => x.result?.structuredContent?.code === 'refresh_busy').length,
+      20 - expected,
+    )
+    assert.equal(s.count('dispatch'), expected + 1)
+    assert.equal(s.gdb.prepare('SELECT count(*) n FROM interactions').get().n, 1)
+  })

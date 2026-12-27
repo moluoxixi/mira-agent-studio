@@ -23,7 +23,10 @@ for (const fault of ['missing', 'plain', 'different'])
     assert.equal(checks.mcp, false)
     assert.equal(checks.warehouse, true)
     const b = browser()
-    assert.equal((await b.go(s.g + '/.well-known/oauth-protected-resource/mcp')).status, 503)
+    assert.equal(
+      (await b.go(s.g + '/.well-known/oauth-protected-resource' + new URL(s.mcp).pathname)).status,
+      503,
+    )
     const entry = await b.go(s.mcp)
     assert.equal(entry.status, 503)
     assert.equal(entry.headers.get('www-authenticate'), null)

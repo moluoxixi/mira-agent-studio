@@ -1,3 +1,4 @@
+import { packages, packageHash, resourcePath } from '../services/gateway/src/config.ts'
 // Provision private loopback instances for operator acceptance. Services can also
 // be started individually with their documented configuration file.
 import { createHash, randomBytes, generateKeyPairSync } from 'node:crypto'
@@ -79,7 +80,7 @@ async function installation() {
       intent = generateKeyPairSync('ed25519')
     const spki = (k) => k.publicKey.export({ type: 'spki', format: 'pem' }).toString()
     const signing = (k) => k.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
-    const mcp = gateway + '/mcp',
+    const mcp = gateway + resourcePath(tenant),
       resource = warehouse + '/api/v2'
     const service = (id) => ({ id, secret: key() })
     const downstream = service('gateway'),
@@ -105,6 +106,17 @@ async function installation() {
         redirect: origin + '/api/oidc/callback',
         logout: origin + '/api/backchannel/logout',
         scopes: ['openid'],
+        actionCatalog: [
+          'stock.read',
+          'stock.receipt',
+          'stock.submit',
+          'stock.cancel',
+          'platform.approve',
+          'platform.read',
+          'platform.edit',
+          'platform.run',
+          'gateway.admin',
+        ],
       },
       {
         id: 'portal',
@@ -251,6 +263,15 @@ async function installation() {
     await initialize(cfg, accounts)
     put('identity', cfg)
     const gc = {
+      compatibility: {
+        tenant: tenant,
+        resource,
+        client: 'gateway',
+        scopes: allowed,
+        authority: 'warehouse',
+        adapters: packages.map((name) => ({ name, digest: packageHash(name) })),
+        lowRiskEvidenceSeconds: 5,
+      },
       eventsKey,
       receiptKey,
       reconcileKey: key(),
@@ -457,7 +478,7 @@ async function installation() {
           await waitFor(remote.origin + '/.well-known/oauth-protected-resource/mcp')
         }
         run(process.execPath, ['services/gateway/src/main.ts'], { GATEWAY_CONFIG: file('gateway') })
-        await waitFor(gateway + '/.well-known/oauth-protected-resource/mcp')
+        await waitFor(gateway + '/.well-known/oauth-protected-resource' + resourcePath(get('gateway').tenant))
         await waitFor('http://127.0.0.1:' + get('warehouse').port + '/')
         run(process.execPath, ['services/portal/src/main.ts'], { PORTAL_CONFIG: file('portal') })
         await waitFor(get('portal').origin + '/')

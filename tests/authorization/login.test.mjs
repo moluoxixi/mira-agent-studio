@@ -1,18 +1,16 @@
 import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DatabaseSync } from 'node:sqlite'
 import { createPrivateKey } from 'node:crypto'
 import { SignJWT } from 'jose'
 import { Directory, settings } from '../../services/identity/src/store.ts'
-import { workspace } from './workbench.mjs'
+import { authorizationProbe, workspace } from './workbench.mjs'
 import { browser, random } from './support.mjs'
 
 for (const backend of backends) {
   test(backend + ' AC09 登录回调绑定浏览器、状态、签发者，双窗口只能建立一个会话', async (t) => {
     const { s, f, b, base, post, login } = await workspace(t, backend)
-    const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
-    t.after(() => db.close())
+    const db = authorizationProbe(t, f)
     const count = () => db.prepare('SELECT count(*) n FROM web_session').get().n
     const callback = await login()
     assert.notEqual((await browser().go(callback)).location, base + '/#home')
@@ -36,8 +34,7 @@ for (const backend of backends) {
     backend + ' AC83 登出通知按设备、事件和受众隔离，错误事件、仅主体、空 nonce 和改写重放均拒绝',
     async (t) => {
       const { s, f, b, base, login } = await workspace(t, backend)
-      const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
-      t.after(() => db.close())
+      const db = authorizationProbe(t, f)
       const active = () =>
         db
           .prepare('SELECT sid FROM web_session WHERE revoked IS NULL ORDER BY rowid')
@@ -94,8 +91,7 @@ for (const backend of backends) {
     await f.stop()
     writeFileSync(f.env.MIRA_AUTHORIZATION_CONFIG, JSON.stringify({ ...cfg, revision: 2 }), { mode: 0o600 })
     await f.start()
-    const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
-    t.after(() => db.close())
+    const db = authorizationProbe(t, f)
     for (let i = 0; i < 2; i++) assert.notEqual((await b.go(pending)).location, base + '/#home')
     assert.equal(db.prepare('SELECT COUNT(*) n FROM web_session').get().n, 0)
     assert.equal((await b.go(await login())).location, base + '/#home')

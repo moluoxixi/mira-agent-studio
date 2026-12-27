@@ -1,6 +1,6 @@
 # 阿里云 Agent Sandbox 本地接口模拟
 
-**适用范围。** 下列暂停和命名卷案例是已有模拟样例。按[新目标](../../../docs/设计/沙箱生命周期与会话恢复.md#aliyun)，采用自动浅休眠、到期销毁和 AgenticFS 动态挂载，主动暂停仅作拒绝测试。新增模拟场景见 [SB02、SB06](../../../task/04-sandbox-and-recovery.md)，尚未实现。实联仍等用户通知。
+**适用范围。** [DB03 挂载、交接和恢复](#db03-custody)验证创建丢响应后只读核对、AgenticFS 动态挂载和短留到期竞争。创建时指定到期销毁，禁止自动恢复。下方命名卷和主动暂停仅用于历史兼容检查。见[接入设计](../../../docs/设计/沙箱生命周期与会话恢复.md#aliyun)、[参考项目取舍](../../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference)和 [T40–T42 分工](../../../task/04-sandbox-and-recovery.md#sb)。实联仍等用户通知。
 
 当前只模拟**极速版中与创建、连接、挂载和恢复有关的接口**。用于在没有云账号的情况下检查 HTTP 请求、SDK 序列和会话副本恢复。服务仅监听 IPv4 回环地址，返回 `X-Mira-Mock: aliyun-sandbox`。不读取云密钥，不转发到公网，不启动容器或执行命令，不写入产品的环境验证记录。
 
@@ -33,6 +33,34 @@ node platform/tools/aliyun-sandbox/sdk-check.mjs "$sdk_dir"
 
 验完核对 `sdk_dir` 只含本次安装的包和 npm 清单，再清理该临时目录。项目运行依赖中无需安装 E2B。
 
+**证据范围。** 这个 SDK 样例使用 `onTimeout: 'pause'`、主动暂停与命名卷来验证兼容接口。目标套件要求 `kill` 和受信生成的动态挂载参数。本机服务拒绝空配置，校验动态挂载的卷、路径、申请号和读写约束。参见[回环故障实验](../../../docs/设计/方案多维度审核报告.md#sandbox-baseline)，以及 [T40 的只读核对](../../../task/cards/T40-aliyun-reconcile.md)和 [T41 的双向验证](../../../task/cards/T41-aliyun-agenticfs.md)。
+
+<a id="db03-custody"></a>
+
+### DB03 挂载、交接和恢复
+
+在仓库根目录构建两端后，先核对请求和挂载参数，再分别运行同组本机演练。测试用独立的控制库、节点、存储见证和模拟服务。
+
+```sh
+set -e
+npm run build
+npm run platform:build:java
+node --test packages/runner/src/aliyun.test.ts tests/platform/aliyun-sandbox.test.mjs
+for backend in java hono; do
+  MIRA_TEST_DB03_BACKEND="$backend" node --test --test-concurrency=1 \
+    tests/platform/aliyun-custody.test.mjs tests/platform/node-executor.test.mjs \
+    tests/platform/harness-resume.test.mjs
+done
+```
+
+活动区只从已确认版本重建。检查新持有人看不到上一轮遗留文件、已封存内容或未提交候选。封存回执中断后，旧版仍可追溯，工作区标记 `gap`。后续执行遇 `WORKSPACE_RECOVERY_REQUIRED` 时先核对原候选，不能新建空盘或自行回退。
+
+执行器 `--db03-once` 使用本地演练安装与模拟实例。E1、E2 只能演练，结果不能用作现场准入证据。
+
+交还或释放的回包丢失时，重启节点只用本地回执中的运行号和实例号查询终态，不重放生成。清理短留资源时，控制面按资源号、持有人代次和修订先登记销毁意图，独立执行器再确认当前清理人和原请求号。平台登记可能已发后，同一清理只允许再次核验终止证据。删除响应、列表查空或超时本身都不能退回额度。演练使用独立的主机侧存储见证，另验原分配号、接入点和副本版本。
+
+清理人断电后，按原清理意图建立时间或最近一次接手记录计满 90 秒，另一节点才能争取同一笔清理。两个节点同时扫描只能有一个获准。获准者不能重开业务执行。尚未派发可以沿用原意图派发一次，已经派发则只核对终止证明。该等待时间用于本地接手判断，不能用于推断云端已终止。
+
 ## 接口范围和依据
 
 依据[阿里云 SDK 指南](https://help.aliyun.com/zh/agent-sandbox/using-the-cloud-sandbox-via-the-sdk)、[极速版兼容性说明](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)与 [E2B OpenAPI](https://github.com/e2b-dev/E2B/blob/main/spec/openapi.yml)核对请求。阿里云差异优先。下面记录的是[本机服务](mock.mjs)实现的子集。错误码、容量和示例模板不能代替现场的产品配置。
@@ -53,6 +81,6 @@ node platform/tools/aliyun-sandbox/sdk-check.mjs "$sdk_dir"
 
 ## 与任务、审批和会话的关系
 
-- [试验客户端](trial.mjs)只接受本机地址、临时模拟密钥和模拟响应头。用[元数据](https://help.aliyun.com/zh/agent-sandbox/metadata)标记运行、实例申请与工作区。响应丢失后查完所有页，只接管唯一且模板、卷、网络声明、状态均符合的实例。零个、多个或查不全都停止。进程重启后，未决申请必须调用 `recover`。同一客户端禁止从恢复查空转为重发。多进程去重仍需控制库中的持久申请和互斥。
-- [双端用例](../../../tests/platform/aliyun-recovery.test.mjs)用 Java、NestJS 两个 v1 服务分别验证 Codex 与 DSH 绑定。第一轮保存加密副本，再终止实例、清空暂存目录并重启控制服务。第二轮沿用同一个 session，等待审批时没有实例。审批后新实例从卷读取并核对首版摘要，生成第二版。运行号、实例号和业务操作号分开。[业务回执](../../v1/inventory.md)只按原业务编号核对。
-- 模拟卷不保证多写入者互斥、真实存储一致性、权限隔离或故障恢复。演练只走[参考节点](../../v1/reference-node.md)的副本协议，未向云实例注入原生 Codex 或 DSH 会话。挂载、内存状态、命令执行、真实线程恢复和账单均未通过实机验收。**等待其他系统完成阿里云对接并另行通知后才启动云端联调**。届时按[环境准入](../../v1/environments.md)逐个核实账号、地域、模板、数据通道、持久卷、执行器和清理凭证。
+- [试验客户端](trial.mjs)只接受本机地址、临时模拟密钥和模拟响应头。用[元数据](https://help.aliyun.com/zh/agent-sandbox/metadata)标记运行、实例申请与工作区。响应丢失后查完所有页，只接管唯一且模板、卷、网络声明、状态均符合的实例。零个、多个或查不全都停止。模拟客户端重启后调用 `recover` 会在唯一匹配后连接。连接可能恢复实例，生产核对阶段只允许列表和详情，取得执行通道另核当前持有人与租约。同一客户端禁止从恢复查空转为重发。多进程去重仍需控制库中的持久申请和互斥。
+- [恢复用例](../../../tests/platform/aliyun-recovery.test.mjs)按[现有夹具](../../../tests/platform/fixture.mjs)仅在 Java v1 上演练标为 Codex、DSH 的两种绑定。本段不计入 Hono 证据。第一轮保存加密副本，再终止实例、清空暂存目录并重启控制服务。第二轮沿用同一个 session，等待审批时没有实例。审批后新实例从卷读取并核对首版摘要，生成第二版。运行号、实例号和业务操作号分开。[业务回执](../../v1/inventory.md)只按原业务编号核对。
+- 模拟卷不保证多写入者互斥、真实存储一致性、权限隔离或故障恢复。命名卷演练沿用[参考节点](../../v1/reference-node.md)的副本协议，DB03 回环另用独立执行器。两者均未向云实例注入原生 Codex 或 DSH 会话。挂载、内存状态、命令执行、真实线程恢复和账单均未通过云端实机验收。**等待其他系统完成阿里云对接并另行通知后才启动云端联调**。届时按[环境准入](../../v1/environments.md)逐个核实账号、地域、模板、数据通道、AgenticFS 接入点、执行器和清理权限。

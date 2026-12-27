@@ -28,23 +28,32 @@ export function sourceDigest(root = process.cwd()) {
   function collect(dir: string) {
     for (const entry of readdirSync(resolve(root, dir), { withFileTypes: true })) {
       if (
-        ['node_modules', 'dist', 'coverage', 'reports', '.data', '.runtime', '.git', '__pycache__'].includes(
-          entry.name,
-        )
+        [
+          'node_modules',
+          'dist',
+          'target',
+          'coverage',
+          'reports',
+          '.data',
+          '.runtime',
+          '.git',
+          '__pycache__',
+        ].includes(entry.name)
       )
         continue
       const path = dir + '/' + entry.name
       if (entry.isDirectory()) collect(path)
       else if (
         entry.isFile() &&
-        /(?:\.(?:ts|mts|js|mjs|vue|css|html|svg|png|woff2|json|py|txt|md|csv|template|toml|ya?ml|dockerignore)|^Dockerfile)$/.test(
+        /(?:\.(?:ts|mts|js|mjs|java|xml|sql|vue|css|html|svg|png|woff2|json|py|txt|md|csv|template|toml|ya?ml|dockerignore)|^Dockerfile)$/.test(
           entry.name,
         )
       )
         files.push(path)
     }
   }
-  for (const dir of ['apps', 'packages', 'deploy', 'examples', 'scripts', 'tests']) collect(dir)
+  for (const dir of ['apps', 'packages', 'deploy', 'examples', 'scripts', 'tests', 'services', 'platform'])
+    collect(dir)
   const digest = createHash('sha256')
   for (const path of files.sort()) digest.update(JSON.stringify([path, hash(resolve(root, path))]) + '\n')
   return digest.digest('hex')

@@ -19,6 +19,7 @@ export async function serveGateway(raw: unknown, listenPort?: number) {
   const authority = new Authority(cfg, await discover(cfg.issuer))
   await authority.validateBinding()
   const journal = new Journal(cfg)
+  authority.measure = (kind) => journal.measure(kind)
   let credentials: Credentials
   try {
     credentials = new Credentials(journal, authority)
@@ -46,10 +47,11 @@ export async function serveGateway(raw: unknown, listenPort?: number) {
         ].includes(u.pathname)
       )
         return await serviceRoute(req, res, u, dispatcher)
-      if (u.pathname === '/mcp' || u.pathname.startsWith('/.well-known/'))
+      if (u.pathname.startsWith('/api/mcp/') || u.pathname.startsWith('/.well-known/'))
         return await mcp(req, res, u, dispatcher)
       if (req.method === 'POST' && u.pathname.startsWith('/gateway/v1/') && !u.pathname.endsWith('/start'))
         return await installationRoute(req, res, u, dispatcher, remote)
+      ensure(u.pathname !== '/mcp', 404, 'not_found')
       return await interactions.handle(req, res, u)
     } catch (error) {
       failure(res, error)

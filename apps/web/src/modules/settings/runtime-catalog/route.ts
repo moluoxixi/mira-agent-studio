@@ -1,4 +1,4 @@
-import type { Route } from '../../../router/routes'
+import type { PlatformRoute, Route } from '../../../router/routes'
 import { Bot, Server } from '@lucide/vue'
 import { canConfigure } from './permission.ts'
 
@@ -18,3 +18,16 @@ export default [
     menu: { section: '管理', order: 2, label: '运行环境', icon: Server },
   },
 ] satisfies Route[]
+
+export const platform = [
+  {
+    key: 'environment-library',
+    group: '资源',
+    label: '环境目录',
+    icon: Server,
+    order: 50,
+    any: ['runtime.catalog'],
+    requiresSpace: true,
+    load: () => import('./pages/platform/index.vue'),
+  },
+] satisfies PlatformRoute[]

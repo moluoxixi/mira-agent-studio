@@ -42,7 +42,7 @@ test('AZ10 两套 Java 验收安装隔离，重复初始化不得覆盖配置或
   for (const { app, portal, gw, iam } of configs) {
     assert.equal(app.issuer, iam.issuer)
     assert.equal(app.gateway, gw.origin)
-    assert.equal(portal.mcp, gw.origin + '/mcp')
+    assert.equal(portal.mcp, gw.origin + '/api/mcp/t/' + gw.tenant + '/svc-stock/v1')
     assert.equal(gw.installations[0].origin, app.origin)
     for (const adapter of ['existing', 'exchange', 'enterprise']) {
       assert.equal(new URL(gw[adapter].url).origin, iam.issuer)

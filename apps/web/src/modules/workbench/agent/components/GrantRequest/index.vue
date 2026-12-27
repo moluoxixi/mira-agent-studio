@@ -1,0 +1,143 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { agentFields, type AgentField, type AgentPath } from '@mira/contracts/platform'
+import type { AgentVersion } from '@mira/contracts/agent-studio'
+import { principal, requestId } from '../../../../../utils/request/platform'
+import { useOperation } from '../../../../../composables/useOperation'
+import { current } from '../../../../../router/navigation'
+import { issueGrant } from '../../client'
+import { fieldLabels, purposes, sponsorIssue, targetId, untilIssue } from '../../sharing'
+
+const props = defineProps<{ versions: AgentVersion[] }>()
+const emit = defineEmits<{ sent: []; cancel: [] }>()
+const { busy, run, error } = useOperation()
+const [, , agentId, number] = current.value.split('/')
+const review = ref(
+  props.versions.find((v) => v.agentId === agentId && String(v.version) === number)?.reviewId ?? '',
+)
+const selected = computed(() => props.versions.find((row) => row.reviewId === review.value))
+const kind = ref<AgentPath['targetKind']>('space'),
+  target = ref(''),
+  expires = ref('')
+const purpose = ref<AgentPath['purpose']>('chat'),
+  payer = ref<AgentPath['payer']>()
+const sponsorSpace = ref('')
+const canDeliver = computed(() => purpose.value === 'chat' && kind.value === 'space')
+const fields = ref<AgentField[]>(['text'])
+let key = requestId()
+watch([review, kind, target, expires, purpose, payer, sponsorSpace, fields], () => {
+  key = requestId()
+})
+watch(canDeliver, (allowed) => {
+  if (!allowed) fields.value = fields.value.filter((field) => field !== 'deliver')
+})
+watch(payer, (method) => {
+  if (method !== 'sponsor') sponsorSpace.value = ''
+})
+const reason = computed(() => {
+  if (busy.value) return '正在提交，请稍候'
+  if (!selected.value) return '请选择要授权的发布版本'
+  if (!targetId(target.value)) return '请填写有效的接收方编号，可用字母、数字、短线和下划线'
+  if (!payer.value) return '请核对费用归属，选择付款方'
+  if (payer.value === 'sponsor') {
+    const issue = sponsorIssue(sponsorSpace.value, principal.value?.space, kind.value, target.value)
+    if (issue) return issue
+  }
+  return untilIssue(Date.parse(expires.value))
+})
+function submit() {
+  if (reason.value) return
+  return run(async () => {
+    const version = selected.value
+    if (!version || !payer.value) return
+    await issueGrant(
+      {
+        agentId: version.agentId,
+        version: version.version,
+        targetKind: kind.value,
+        target: target.value,
+        purpose: purpose.value,
+        payer: payer.value,
+        ...(payer.value === 'sponsor' ? { sponsorSpace: sponsorSpace.value } : {}),
+        fields: fields.value,
+        expiresMs: Date.parse(expires.value),
+      },
+      key,
+    )
+    emit('sent')
+  })
+}
+</script>
+<template>
+  <article class="p-panel p-stack">
+    <h2>发起授权</h2>
+    <p class="p-muted">一份授权只用于一个版本和一种用途。独立审批后，由接收方确认范围并投放。</p>
+    <label class="p-field"
+      >发布版本
+      <select v-model="review">
+        <option value="">请选择</option>
+        <option v-for="item in versions" :key="item.reviewId" :value="item.reviewId">
+          {{ item.title }} · v{{ item.version }} · {{ item.agentId }}
+        </option>
+      </select>
+    </label>
+    <div class="p-form">
+      <label class="p-field"
+        >接收对象
+        <select v-model="kind" @change="target = ''">
+          <option value="space">业务空间</option>
+          <option value="member">个人直授</option>
+        </select>
+      </label>
+      <label class="p-field"
+        >{{ kind === 'space' ? '空间编号' : '成员编号' }}
+        <input v-model.trim="target" maxlength="96" autocomplete="off" placeholder="输入接收方编号" />
+      </label>
+      <label class="p-field"
+        >用途
+        <select v-model="purpose">
+          <option v-for="(name, value) in purposes" :key="value" :value="value">{{ name }}</option>
+        </select>
+      </label>
+      <label class="p-field"
+        >费用归属
+        <select v-model="payer">
+          <option :value="undefined">请选择付款方</option>
+          <option value="source">提供方付费</option>
+          <option value="consumer">使用方付费</option>
+          <option value="sponsor">其他空间代付</option>
+        </select>
+      </label>
+      <label v-if="payer === 'sponsor'" class="p-field"
+        >代付空间编号
+        <input
+          v-model.trim="sponsorSpace"
+          maxlength="96"
+          autocomplete="off"
+          placeholder="填写第三方空间编号"
+        />
+      </label>
+      <label class="p-field">有效期至<input v-model="expires" type="datetime-local" /></label>
+    </div>
+    <p v-if="payer === 'sponsor'" class="p-muted">
+      独立审核通过后，代付空间负责人还需同意承担费用，接收方才能接收。代付不会授予办理或查看内容的权限。
+    </p>
+    <div class="p-row" role="group" aria-label="授权范围">
+      <strong>文字为必选</strong>
+      <label
+        v-for="field in agentFields.filter((key) => key !== 'text' && (key !== 'deliver' || canDeliver))"
+        :key="field"
+      >
+        <input v-model="fields" type="checkbox" :value="field" /> {{ fieldLabels[field] }}
+      </label>
+    </div>
+    <p v-if="fields.includes('deliver')" class="p-muted">
+      允许发起人在本次空间对话中指定收件人。每次发送还要核对收件资格。
+    </p>
+    <p v-if="error" class="p-error" role="alert">{{ error }}</p>
+    <div class="p-actions">
+      <Btn class="secondary" :why="busy && '正在提交，收到结果后可关闭'" @click="emit('cancel')">取消</Btn>
+      <Btn class="primary" :why="reason" @click="submit">提交独立审批</Btn>
+    </div>
+  </article>
+</template>

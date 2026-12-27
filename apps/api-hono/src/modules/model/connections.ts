@@ -1,0 +1,208 @@
+import type { Db03Access } from '../access/public.ts'
+import {
+  Failure,
+  amount,
+  asObject,
+  changed,
+  choice,
+  conflict,
+  envName,
+  found,
+  hash,
+  id,
+  positive,
+  revision,
+  shape,
+  string,
+  write,
+  type Database,
+  type Db03Actor,
+  type Json,
+  type Routes,
+} from '../core/public.ts'
+
+export type ModelTarget = Readonly<{
+  kind: string
+  baseUrl: string
+  token: string
+  timeoutMs: number
+  unitE8: number
+}>
+export type ConnectionGrant = { target: ModelTarget; revision: number }
+
+function endpoint(raw: string, rehearsal: boolean) {
+  // Match a configured origin exactly. URL alone normalizes paths, ports and
+  // alternate spellings of loopback, none of which are accepted from config.
+  if (!/^(?:https?):\/\/(?:[a-zA-Z0-9.-]+|\[[a-fA-F0-9:]+\])(?::\d{1,5})?$/.test(raw)) throw Failure.invalid()
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    throw Failure.invalid()
+  }
+  if (!url.hostname || url.port === '0' || raw.endsWith(':0')) throw Failure.invalid()
+  if (rehearsal ? !/^http:\/\/127\.0\.0\.1(?::\d+)?$/.test(raw) : url.protocol !== 'https:')
+    throw Failure.invalid()
+  return raw
+}
+
+function targetOf(access: Db03Access, input: Json): ModelTarget {
+  shape(input, 'ref', 'kind', 'url', 'keyEnv', 'timeoutMs', 'unitE8')
+  const kind = choice(input, 'kind', 'local', 'openai', 'ragflow', 'dify', 'fastgpt', 'a2a')
+  const token = access.config.environment[envName(input, 'keyEnv')]
+  const timeoutMs = positive(input, 'timeoutMs'),
+    unitE8 = amount(input, 'unitE8')
+  if (
+    !token ||
+    !/^[!-~]{1,8192}$/.test(token) ||
+    timeoutMs < 100 ||
+    timeoutMs > 30000 ||
+    unitE8 > 1_000_000_000
+  )
+    throw Failure.invalid()
+  return Object.freeze({
+    kind,
+    token,
+    baseUrl: endpoint(string(input, 'url'), access.rehearsal()),
+    timeoutMs,
+    unitE8,
+  })
+}
+
+function fingerprint(target: ModelTarget) {
+  return hash(target.kind, target.baseUrl, target.token, String(target.timeoutMs), String(target.unitE8))
+}
+
+export class Db03Connections {
+  static readonly ROUTES: Routes = {
+    connections: ['register', 'rotate', 'grant', 'revoke', 'list', 'disable', 'impact'],
+  }
+  private readonly db: Database
+  private readonly access: Db03Access
+  private readonly targets = new Map<string, Map<string, ModelTarget>>()
+  constructor(db: Database, access: Db03Access) {
+    this.db = db
+    this.access = access
+    for (const tenant of access.config.tenants) {
+      const name = id(tenant, 'tenant')
+      const targets = new Map<string, ModelTarget>()
+      const configured = 'targets' in tenant ? tenant.targets : []
+      if (!Array.isArray(configured) || this.targets.has(name)) throw Failure.invalid()
+      for (const candidate of configured) {
+        const input = asObject(candidate),
+          ref = id(input, 'ref')
+        if (targets.has(ref)) throw Failure.invalid()
+        targets.set(ref, targetOf(access, input))
+      }
+      this.targets.set(name, targets)
+    }
+  }
+
+  private installed(tenant: string, ref: string) {
+    const target = this.targets.get(tenant)?.get(ref)
+    if (!target) throw new Failure(409, 'CONNECTION_UNAVAILABLE')
+    return target
+  }
+
+  version(a: Db03Actor, key: string, version: number): ModelTarget {
+    const row = found(this.db.one('conn.version', a.tenant, key, version))
+    const target = this.installed(a.tenant, row.text('target_ref'))
+    if (row.text('state') !== 'active' || fingerprint(target) !== row.text('fingerprint'))
+      throw new Failure(409, 'CONNECTION_UNAVAILABLE')
+    return target
+  }
+
+  grant(
+    a: Db03Actor,
+    key: string,
+    version: number,
+    source: string,
+    purpose: string,
+    agent: string,
+  ): ConnectionGrant {
+    const target = this.version(a, key, version)
+    return { target, revision: this.grantRevision(a, key, version, source, purpose, agent) }
+  }
+
+  grantRevision(a: Db03Actor, key: string, version: number, source: string, purpose: string, agent: string) {
+    const find = (who: string) => this.db.one('conn.grant', a.tenant, key, version, source, purpose, who)
+    // An explicit, revoked grant masks a space-wide one.
+    const row = find(agent) ?? (agent ? find('') : null)
+    if (!row || row.text('state') !== 'active' || Date.now() >= row.number('expires_ms'))
+      throw Failure.forbidden()
+    return row.number('revision')
+  }
+
+  private impact(a: Db03Actor, key: string) {
+    return this.db.all('conn.impact', a.tenant, key).map((row) => row.fields)
+  }
+
+  handle(a: Db03Actor, operation: string, input: Json): object {
+    const { db, access } = this
+    if (operation === 'connections.impact' || operation === 'connections.list')
+      return db.transaction(() => {
+        access.require(a, operation)
+        if (operation === 'connections.impact') {
+          shape(input, 'id')
+          return { items: this.impact(a, id(input, 'id')) }
+        }
+        shape(input)
+        const permissions = access.permissions(a)
+        const available = permissions.has('connections.register') || permissions.has('connections.rotate')
+        const targets = available
+          ? Array.from(this.targets.get(a.tenant) ?? [], ([ref, target]) => ({ ref, kind: target.kind }))
+          : []
+        return {
+          items: db.all('conn.list', a.tenant).map((row) => row.fields),
+          grants: db.all('conn.grants', a.tenant).map((row) => row.fields),
+          targets,
+        }
+      })
+    return access.command(a, operation, input, () => {
+      const key = id(input, 'id')
+      if (operation === 'connections.grant' || operation === 'connections.revoke')
+        return this.changeGrant(a, input, key, operation === 'connections.revoke')
+      const current = db.one('conn.head', a.tenant, key)
+      const next = revision(input, current?.number('revision') ?? 0)
+      const disabled = operation === 'connections.disable'
+      if (disabled) write(input, 'id')
+      else write(input, 'id', 'ref')
+      if (operation === 'connections.register') {
+        if (current) throw conflict()
+        changed(db.update('conn.start', a.tenant, key))
+      } else if (disabled || operation === 'connections.rotate') {
+        changed(db.update('conn.change', disabled ? 'disabled' : 'active', a.tenant, key, next - 1))
+      } else throw Failure.invisible()
+      if (disabled) db.update('conn.clear', a.tenant, key)
+      else {
+        const ref = id(input, 'ref'),
+          target = this.installed(a.tenant, ref)
+        changed(
+          db.update('conn.save', a.tenant, key, next, target.kind, ref, fingerprint(target), Date.now()),
+        )
+      }
+      return { id: key, revision: next, affected: this.impact(a, key) }
+    })
+  }
+
+  private changeGrant(a: Db03Actor, input: Json, key: string, revoke: boolean) {
+    write(input, 'id', 'version', 'purpose', 'agentId', 'target', 'expiresMs')
+    const purpose = choice(input, 'purpose', 'probe', 'knowledge', 'trial', 'chat', 'quality', 'edit', 'a2a')
+    const agent = 'agentId' in input ? id(input, 'agentId') : '',
+      target = id(input, 'target'),
+      version = positive(input, 'version')
+    this.access.member(a, target)
+    const old = this.db.one('conn.grant', a.tenant, key, version, target, purpose, agent)
+    const next = revision(input, old?.number('revision') ?? 0)
+    if (revoke && old?.text('state') !== 'active') throw conflict()
+    if (!revoke && (this.version(a, key, version).kind === 'a2a') !== (purpose === 'a2a'))
+      throw Failure.invalid()
+    const expires = revoke ? found(old).number('expires_ms') : positive(input, 'expiresMs')
+    if (!revoke && expires <= Date.now()) throw Failure.invalid()
+    const state = revoke ? 'revoked' : 'active'
+    changed(
+      this.db.update('conn.issue', a.tenant, key, version, target, purpose, agent, next, state, expires),
+    )
+    return { id: key, revision: next, state }
+  }
+}

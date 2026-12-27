@@ -47,6 +47,9 @@ export function deliverProgress(j: Journal) {
             for (const row of rows) {
               if (delayed.has(String(row.operation))) continue
               j.check()
+              const receiptId = app.receiptIds
+                ? db.prepare('SELECT receipt FROM outbox_ticket WHERE event=?').get(row.id)?.receipt
+                : undefined
               const event = {
                 eventId: String(row.id),
                 tenantRef: cfg.tenant,
@@ -57,6 +60,7 @@ export function deliverProgress(j: Journal) {
                 operationRevision: row.revision,
                 kind: row.kind,
                 occurredAt: row.at,
+                ...(receiptId ? { receiptId } : {}),
               }
               const payloadHash = sha(
                 JSON.stringify([
@@ -69,6 +73,7 @@ export function deliverProgress(j: Journal) {
                   event.operationRevision,
                   event.kind,
                   event.occurredAt,
+                  ...(receiptId ? [receiptId] : []),
                 ]),
               )
               if (

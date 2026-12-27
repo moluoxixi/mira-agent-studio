@@ -280,7 +280,7 @@ for (const backend of backends)
     const write = before.rules.find((x) => x.mode === 'portal' && x.action === 'stock.submit')
     const read = before.rules.find((x) => x.mode === 'reconcile' && x.action === 'stock.receipt')
     write.enabled = false
-    read.cache = 0
+    read.readReuseSeconds = 0
     const draft = await author({ op: 'propose', rules: before.rules, version: before.version })
     assert.equal(draft.status, 200)
     const { version, digest } = draft.data.pending

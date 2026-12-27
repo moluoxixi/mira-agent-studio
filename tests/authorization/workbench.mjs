@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { fixture, user } from '../platform/fixture.mjs'
 import { approve, stack } from './stack.mjs'
 import { origin, browser, random } from './support.mjs'
+
+// The independent Java process can still be committing a delivery or logout
+// when the test reads its evidence. Wait only for that writer, never re-send.
+export function authorizationProbe(t, f) {
+  const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
+  t.after(() => db.close())
+  db.exec('PRAGMA busy_timeout=5000')
+  return db
+}
 
 export async function workspace(t, backend, options = {}) {
   const base = await origin(),
@@ -22,6 +32,17 @@ export async function workspace(t, backend, options = {}) {
         redirect: base + '/api/oidc/callback',
         logout: base + '/api/backchannel/logout',
         scopes: ['openid'],
+        actionCatalog: [
+          'stock.read',
+          'stock.receipt',
+          'stock.submit',
+          'stock.cancel',
+          'platform.approve',
+          'platform.read',
+          'platform.edit',
+          'platform.run',
+          'gateway.admin',
+        ],
       },
     ],
     logins: ['workbench', ...(options.logins ?? [])],
@@ -70,9 +91,10 @@ export async function workspace(t, backend, options = {}) {
   return { s, f, b, base, post, login, cfg }
 }
 
-export async function reviewWorkspace(t, backend) {
+export async function reviewWorkspace(t, backend, { push = false } = {}) {
   const password = random()
   const context = await workspace(t, backend, {
+    push,
     subjects: [{ sub: 'reviewer', actor: 'reviewer' }],
     accounts: [
       { id: 'reviewer', name: '接入复核员', password, clients: ['workbench'], actions: ['gateway.admin'] },

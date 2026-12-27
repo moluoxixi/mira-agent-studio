@@ -1,64 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate'
-import { workbook, sheetText } from '../../apps/web/src/utils/files/sheet.ts'
+import { workbook } from '../../apps/web/src/utils/files/sheet.ts'
+import { extract } from '../helpers/workbook.ts'
 import { prepareVerification } from '../../apps/api/src/modules/verification/verification-plan.ts'
 import { verifyAnswer } from '../../apps/api/src/modules/verification/verification-answer.ts'
 import type { ResourceFile } from '@mira/contracts/files'
 
-// Node has no browser DOM. This adapter implements only the DOM reads used on
-// our own generated workbook fixtures. The archive, paths, cell extraction,
-// bounds checks, strings and all downstream parsing are production code.
-class FixtureElement {
-  name: string
-  attrs: string
-  textContent = ''
-  children: FixtureElement[] = []
-  constructor(name: string, attrs = '') {
-    this.name = name
-    this.attrs = attrs
-  }
-  getAttribute(key: string) {
-    return this.attrs.match(new RegExp('(?:^|\\s)' + key + '="([^"]*)"'))?.[1] ?? null
-  }
-  getAttributeNS(_: string, key: string) {
-    return this.getAttribute('r:' + key)
-  }
-  getElementsByTagName(key: string): FixtureElement[] {
-    return this.children.flatMap((c) => [...(c.name === key ? [c] : []), ...c.getElementsByTagName(key)])
-  }
-  getElementsByTagNameNS(_: string, key: string) {
-    return this.getElementsByTagName(key)
-  }
-}
-class FixtureDOM {
-  parseFromString(xml: string) {
-    const root = new FixtureElement('document'),
-      stack = [root]
-    for (const m of xml.matchAll(/<([^>]+)>|([^<]+)/g)) {
-      const top = stack.at(-1)!
-      if (m[2])
-        top.textContent += m[2].replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')
-      else if (m[1].startsWith('?')) continue
-      else if (m[1].startsWith('/')) stack.pop()
-      else {
-        const child = new FixtureElement(m[1].split(/[\s/]/)[0], m[1])
-        top.children.push(child)
-        if (!m[1].endsWith('/')) stack.push(child)
-      }
-    }
-    return root
-  }
-}
-function extract(bytes: Uint8Array) {
-  const old = globalThis.DOMParser
-  try {
-    globalThis.DOMParser = FixtureDOM as unknown as typeof DOMParser
-    return sheetText(bytes)
-  } finally {
-    globalThis.DOMParser = old
-  }
-}
 function inventory(n = 1000, negative = 253) {
   return [
     ['商品ID', '名称', '库存', '单位'],

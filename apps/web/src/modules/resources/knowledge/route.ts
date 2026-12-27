@@ -1,4 +1,4 @@
-import type { Route } from '../../../router/routes'
+import type { PlatformRoute, Route } from '../../../router/routes'
 import { BookOpenText } from '@lucide/vue'
 import { canRead } from '../../../permissions/pages.ts'
 import { showInWorkspace } from './permission.ts'
@@ -23,3 +23,16 @@ export default [
     menu: { section: '工作空间', order: 6, label: '知识库', icon: BookOpenText },
   },
 ] satisfies Route[]
+
+export const platform = [
+  {
+    key: 'knowledge',
+    group: '资源',
+    label: '企业知识库',
+    icon: BookOpenText,
+    order: 40,
+    any: ['knowledge.status'],
+    requiresSpace: true,
+    load: () => import('./pages/platform/index.vue'),
+  },
+] satisfies PlatformRoute[]

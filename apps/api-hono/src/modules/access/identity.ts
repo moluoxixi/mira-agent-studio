@@ -1,0 +1,442 @@
+import { randomBytes } from 'node:crypto'
+import { decodeJwt } from 'jose'
+import {
+  Database,
+  Failure,
+  bool,
+  hash,
+  id,
+  only,
+  parseObject,
+  stable,
+  string,
+  type Db03Actor,
+  type Json,
+} from '../core/public.ts'
+import type { Db03Access } from './access.ts'
+import { receive } from './authority.ts'
+import { Issuer, allow } from './issuer.ts'
+import { readBytes } from './delivery.ts'
+import type { Spaces } from './spaces.ts'
+
+function cookie(headers: Headers, name: string) {
+  const values = (headers.get('cookie') ?? '')
+    .split(';')
+    .map((x) => x.trim())
+    .filter((x) => x.startsWith(name + '='))
+  if (values.length > 1) throw Failure.unauthorized()
+  return values.length === 1 ? values[0].slice(name.length + 1) : null
+}
+export function sessionCookie(headers: Headers, rehearsal: boolean) {
+  const secure = cookie(headers, '__Host-mira')
+  const local = cookie(headers, 'mira_db03')
+  if (local !== null && (secure !== null || !rehearsal)) throw Failure.unauthorized()
+  return secure ?? local
+}
+function sessionName(issuer: Issuer) {
+  return issuer.origin.startsWith('https:') ? '__Host-mira' : 'mira_db03'
+}
+function set(headers: Headers, issuer: Issuer, name: string, value: string, ttl: number) {
+  headers.append(
+    'Set-Cookie',
+    name +
+      '=' +
+      value +
+      '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
+      ttl +
+      (issuer.origin.startsWith('https:') ? '; Secure' : ''),
+  )
+}
+function decode(query: string) {
+  if (query.length > 16384) throw Failure.invalid()
+  const params = new Map<string, string>()
+  const value = (encoded: string) => decodeURIComponent(encoded.replaceAll('+', ' '))
+  try {
+    for (const field of query.split('&')) {
+      const split = field.indexOf('=')
+      if (split < 0) throw Failure.invalid()
+      const key = value(field.slice(0, split))
+      if (params.has(key)) throw Failure.invalid()
+      params.set(key, value(field.slice(split + 1)))
+    }
+  } catch {
+    throw Failure.invalid()
+  }
+  return params
+}
+function token() {
+  return randomBytes(32).toString('base64url')
+}
+
+export class Identity {
+  private readonly providers = new Map<string, Issuer>()
+  private readonly db: Database
+  private readonly access: Db03Access
+  private readonly spaces: Spaces
+  constructor(db: Database, access: Db03Access, spaces: Spaces) {
+    this.db = db
+    this.access = access
+    this.spaces = spaces
+    for (const company of db.config.tenants) {
+      if (company.oidc !== undefined)
+        this.providers.set(id(company, 'tenant'), new Issuer(db.config, company))
+    }
+  }
+  private provider(tenant: string) {
+    const found = this.providers.get(tenant)
+    if (!found) throw Failure.unavailable()
+    return found
+  }
+  async handle(request: Request, input?: Json): Promise<Response | undefined> {
+    const url = new URL(request.url)
+    const path = url.pathname
+    if (request.method === 'GET' && path === '/api/oidc/callback') {
+      const html = (request.headers.get('accept') ?? '')
+        .split(',')
+        .some((type) => type.split(';', 1)[0].trim().toLowerCase() === 'text/html')
+      const headers = new Headers({ 'referrer-policy': 'no-referrer' })
+      try {
+        return await this.callback(request, url.search.slice(1), headers, html)
+      } catch (error) {
+        if (!html || !(error instanceof Failure)) throw error
+        headers.set('location', '/#login-failed')
+        return new Response(null, { status: 303, headers })
+      }
+    }
+    if (
+      this.db.enabled('sp1') &&
+      ((request.method === 'GET' && path.startsWith('/api/enterprise/space-events/')) ||
+        (request.method === 'POST' &&
+          ['/api/enterprise/space-events', '/api/v1/directory/events'].includes(path)))
+    )
+      return this.spaces.directoryRequest(request, await this.access.delivery(request, 'space'))
+    if (request.method !== 'POST') return undefined
+    if (path === '/api/enterprise/events') {
+      const proof = await this.access.delivery(request, 'identity')
+      return Response.json(receive(this.db, this.access, proof))
+    }
+    const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+    if (path === '/api/backchannel/logout') {
+      if (type !== 'application/x-www-form-urlencoded') throw Failure.invalid()
+      return Response.json(await this.backchannel((await readBytes(request.body, 16384)).toString('utf8')))
+    }
+    if (path !== '/api/oidc' && path !== '/api/logout') return undefined
+    if (type !== 'application/json') throw Failure.invalid()
+    const data = input ?? parseObject(await readBytes(request.body, 8388608))
+    return path === '/api/oidc' ? this.begin(request, data) : this.logout(request, data)
+  }
+  tenantChoice(actor: Db03Actor, action: string) {
+    if (!action.startsWith('tenant.switch.') || actor.node || actor.sessionId.startsWith('w-')) return false
+    const target = action.slice('tenant.switch.'.length)
+    const from = this.providers.get(actor.tenant),
+      to = this.providers.get(target)
+    if (!from || !to || actor.tenant === target || from.origin !== to.origin) return false
+    const binding = this.db.one('identity.binding', target)
+    return binding?.number('gap') === 0 && binding.text('binding_id') === to.binding
+  }
+
+  private async begin(request: Request, input: Json) {
+    const available = [...this.providers].filter(
+      ([, issuer]) => issuer.origin === request.headers.get('origin'),
+    )
+    if (Object.hasOwn(input, 'discover')) {
+      only(input, 'discover')
+      if (!bool(input, 'discover')) throw Failure.invalid()
+      allow(available.length > 0)
+      return Response.json({ requiresTenant: available.length > 1 })
+    }
+    only(input, 'tenant', 'returnTo', 'switch')
+    const tenant = Object.hasOwn(input, 'tenant')
+      ? id(input, 'tenant')
+      : available.length === 1
+        ? available[0][0]
+        : ''
+    let switching: Db03Actor | undefined
+    const action = 'tenant.switch.' + tenant
+    const source = Object.hasOwn(input, 'switch')
+      ? sessionCookie(request.headers, this.access.rehearsal())
+      : null
+    if (Object.hasOwn(input, 'switch')) {
+      await this.refresh(request)
+      switching = this.db.transaction(() => this.access.authenticate(request.headers))
+      if (!bool(input, 'switch') || !Object.hasOwn(input, 'tenant')) throw Failure.invalid()
+      allow(source && this.tenantChoice(switching, action))
+      this.access.require(switching, action)
+    }
+    const issuer = this.provider(tenant)
+    allow(request.headers.get('origin') === issuer.origin)
+    const returnTo = Object.hasOwn(input, 'returnTo') ? id(input, 'returnTo') : 'home'
+    if (!['home', 'chat', 'tasks', 'knowledge', 'gateway', 'business'].includes(returnTo))
+      throw Failure.invalid()
+    const state = token(),
+      browser = token(),
+      nonce = token(),
+      verifier = token()
+    const url = await issuer.authorize(state, nonce, Buffer.from(hash(verifier), 'hex').toString('base64url'))
+    const { db, access } = this
+    db.transaction(() => {
+      const now = Date.now()
+      const binding = db.one('identity.binding', tenant)
+      allow(binding && binding.number('gap') === 0 && binding.text('binding_id') === issuer.binding)
+      if (switching && source) {
+        access.require(switching, action)
+        allow(db.update('identity.logout', now, switching.tenant, hash(source)) === 1)
+      }
+      db.update('identity.sweepContent', tenant, tenant, now)
+      db.update('identity.sweep', tenant, now)
+      db.update('identity.purge', tenant)
+      const content = access.store(tenant, 'oidc.attempt', { verifier, returnTo })
+      db.update(
+        'identity.open',
+        tenant,
+        issuer.binding,
+        hash(state),
+        hash(browser),
+        hash(nonce),
+        content,
+        now + 300000,
+      )
+    })
+    const headers = new Headers()
+    if (switching) set(headers, issuer, sessionName(issuer), '', 0)
+    set(headers, issuer, 'mira_attempt_' + hash(state), browser, 300)
+    return Response.json({ url }, { headers })
+  }
+  private async callback(request: Request, query: string, headers: Headers, html: boolean) {
+    const { db, access } = this
+    const params = decode(query)
+    const state = params.get('state') ?? ''
+    allow(/^[A-Za-z0-9_-]{43}$/.test(state))
+    const key = hash(state)
+    const browser = cookie(request.headers, 'mira_attempt_' + key)
+    allow(browser)
+    const attempt = db.transaction(() => {
+      const now = Date.now()
+      const row = db.one('identity.attempt', key, hash(browser), now)
+      allow(row)
+      const tenant = row.text('tenant_id')
+      allow(
+        row.text('binding_id') === this.provider(tenant).binding &&
+          db.update('identity.claim', now, tenant, key, now) === 1,
+      )
+      const ref = row.text('content_id')
+      const data = access.load(tenant, 'oidc.attempt', ref)
+      db.update('identity.clearClaim', tenant, key)
+      db.update('identity.erase', tenant, ref)
+      return {
+        tenant,
+        nonce: row.text('nonce_hash'),
+        destination: id(data, 'returnTo'),
+        verifier: string(data, 'verifier'),
+      }
+    })
+    const { tenant } = attempt
+    const issuer = this.provider(tenant)
+    set(headers, issuer, 'mira_attempt_' + key, '', 0)
+    const code = params.get('code')
+    allow((params.get('iss') ?? issuer.issuer) === issuer.issuer)
+    if (html && !params.has('code') && params.get('error') === 'access_denied') {
+      headers.set('location', '/#login-denied')
+      return new Response(null, { status: 303, headers })
+    }
+    allow(code && code.trim() && !params.has('error'))
+    const { sub, sid } = await issuer.redeem(code, attempt.verifier, attempt.nonce)
+    const before = db.transaction(() => db.one('identity.subject', tenant, issuer.issuer, sub))
+    allow(before && before.number('active') === 1)
+    const rights = await issuer.rights(sub, sid, 0)
+    const value = token(),
+      old = sessionCookie(request.headers, access.rehearsal())
+    db.transaction(() => {
+      db.requireRecovery()
+      const now = Date.now()
+      const member = db.one('identity.subject', tenant, issuer.issuer, sub)
+      const binding = db.one('identity.binding', tenant)
+      allow(
+        member &&
+          member.number('active') === 1 &&
+          stable(member.fields) === stable(before.fields) &&
+          db.one('access.current', tenant, member.text('member_id')) &&
+          binding &&
+          binding.number('gap') === 0 &&
+          binding.text('binding_id') === issuer.binding &&
+          rights.until > now,
+      )
+      if (old !== null) {
+        const previous = db.one('identity.session', hash(old), now)
+        if (previous) {
+          const prior = previous.text('tenant_id')
+          allow(this.provider(prior).origin === issuer.origin)
+          db.update('identity.logout', now, prior, hash(old))
+        }
+      }
+      const content = access.store(tenant, 'oidc.sid', { sid })
+      db.update(
+        'identity.login',
+        tenant,
+        member.text('member_id'),
+        Database.id(),
+        issuer.binding,
+        member.number('identity_epoch'),
+        hash(value),
+        hash(sid),
+        now + 28800000,
+        content,
+        rights.grants,
+        rights.until,
+        rights.revision,
+      )
+    })
+    set(headers, issuer, sessionName(issuer), value, 28800)
+    headers.set('Location', '/#' + attempt.destination)
+    return new Response(null, { status: 303, headers })
+  }
+  async refresh(request: Request) {
+    const token = sessionCookie(request.headers, this.access.rehearsal())
+    if (token === null) return
+    const row = this.db.transaction(() => this.db.one('identity.session', hash(token), Date.now()))
+    if (!row) throw Failure.unauthorized()
+    const tenant = row.text('tenant_id')
+    if (request.method === 'POST') allow(this.provider(tenant).origin === request.headers.get('origin'))
+    await this.refreshPrincipal({
+      tenant,
+      actor: row.text('member_id'),
+      space: null,
+      sessionId: row.text('session_id'),
+      identityEpoch: row.number('identity_epoch'),
+      node: false,
+    })
+  }
+  private live(actor: Db03Actor, issuer: Issuer) {
+    const row = this.db.one(
+      'identity.principal',
+      actor.tenant,
+      actor.actor,
+      actor.sessionId,
+      actor.identityEpoch,
+      Date.now(),
+    )
+    if (!row || issuer.binding !== row.text('binding_id')) throw Failure.unauthorized()
+    const sid = string(this.access.load(actor.tenant, 'oidc.sid', row.text('sid_ref')), 'sid')
+    if (hash(sid) !== row.text('sid_hash')) throw Failure.unauthorized()
+    return { key: row.text('subject_key'), sid, revision: row.number('rights_rev') }
+  }
+  async refreshPrincipal(actor: Db03Actor) {
+    const { db } = this
+    if (actor.node || db.inTransaction()) throw Failure.forbidden()
+    const issuer = this.provider(actor.tenant)
+    const before = db.transaction(() => this.live(actor, issuer))
+    const grant = await issuer.rights(before.key, before.sid, before.revision)
+    db.transaction(() => {
+      const after = this.live(actor, issuer)
+      const now = Date.now()
+      if (
+        before.key !== after.key ||
+        before.sid !== after.sid ||
+        grant.until <= now ||
+        after.revision > grant.revision ||
+        db.update(
+          'identity.refresh',
+          grant.grants,
+          grant.until,
+          grant.revision,
+          actor.tenant,
+          actor.sessionId,
+          grant.revision,
+          now,
+        ) !== 1
+      )
+        throw Failure.unauthorized()
+    })
+  }
+  assignment(tenant: string, space: string, assignment: string) {
+    return this.provider(tenant).assignment(space, assignment)
+  }
+  private async logout(request: Request, input: Json) {
+    only(input, 'enterprise')
+    const enterprise = Object.hasOwn(input, 'enterprise') && bool(input, 'enterprise')
+    const value = sessionCookie(request.headers, this.access.rehearsal())
+    const done = { local: true, enterprise: false }
+    if (value === null) return Response.json(done)
+    const key = hash(value)
+    const { db } = this
+    const row = db.deny(() => {
+      const now = Date.now()
+      const current = db.one('identity.session', key, now)
+      if (!current) return null
+      const tenant = current.text('tenant_id')
+      allow(this.provider(tenant).origin === request.headers.get('origin'))
+      db.update('identity.logout', now, tenant, key)
+      return current
+    })
+    if (!row) {
+      const known = [...this.providers.values()].find(
+        (issuer) => issuer.origin === request.headers.get('origin'),
+      )
+      if (!known) throw Failure.forbidden()
+      const headers = new Headers()
+      set(headers, known, sessionName(known), '', 0)
+      return Response.json(done, { headers })
+    }
+    const tenant = row.text('tenant_id')
+    const issuer = this.provider(tenant)
+    const headers = new Headers()
+    set(headers, issuer, sessionName(issuer), '', 0)
+    if (enterprise) {
+      try {
+        const sid = string(this.access.load(tenant, 'oidc.sid', row.text('sid_ref')), 'sid')
+        const endSessionUrl = await issuer.logout(row.text('subject_key'), sid)
+        return Response.json(
+          { local: true, enterprise, scope: 'application_device', endSessionUrl },
+          { headers },
+        )
+      } catch (error) {
+        if (!(error instanceof Failure)) throw error
+        return Response.json({ code: error.code }, { status: error.status, headers })
+      }
+    }
+    return Response.json({ local: true, enterprise }, { headers })
+  }
+  private async backchannel(body: string) {
+    const params = decode(body)
+    const raw = params.get('logout_token')
+    if (!raw || params.size !== 1) throw Failure.invalid()
+    let claims
+    try {
+      claims = decodeJwt(raw)
+    } catch {
+      throw Failure.forbidden()
+    }
+    const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
+    const providers = [...this.providers.values()].filter(
+      (p) => p.issuer === claims.iss && audience.length === 1 && audience[0] === p.client,
+    )
+    allow(providers.length === 1)
+    const issuer = providers[0],
+      tenant = issuer.tenant
+    const jwt = await issuer.backchannel(raw)
+    const { db } = this
+    return db.deny(() => {
+      const subject = db.one('identity.subject', tenant, issuer.issuer, jwt.sub)
+      allow(subject)
+      const old = db.one('identity.previous', tenant, 'logout', jwt.jti)
+      if (old) allow(hash(raw) === old.text('digest'))
+      else {
+        const member = subject.text('member_id')
+        db.update('identity.device', Date.now(), tenant, issuer.binding, member, hash(jwt.sid))
+        const revision = db.one('identity.revision', tenant, 'logout', member)
+        allow(revision)
+        db.update(
+          'identity.receive',
+          tenant,
+          member,
+          'logout',
+          revision.number('rev') + 1,
+          jwt.jti,
+          hash(raw),
+          null,
+        )
+      }
+      return { ended: true }
+    })
+  }
+}

@@ -17,7 +17,7 @@ const binding = z.strictObject({
 })
 const custody = z.object({ binding, expires: z.int() })
 
-type Input = { authority: Authority; p: Principal; r: Policy }
+type Input = { authority: Authority; p: Principal; r: Policy; live?: () => boolean }
 async function source({ authority, p, r }: Input, kind: 'existing' | 'exchange' | 'enterprise') {
   const cfg = authority.cfg,
     endpoint = cfg[kind]
@@ -33,6 +33,7 @@ async function source({ authority, p, r }: Input, kind: 'existing' | 'exchange' 
     audience: cfg.downstream.id,
     authority: p.authority,
   }
+  authority.measure?.('custody_http')
   const data = await request(endpoint.url, {
     method: 'POST',
     headers: {
@@ -78,6 +79,7 @@ export const adapters = {
     const { authority, r } = input
     const { cfg } = authority
     const { data, deadline } = await source(input, 'exchange')
+    ensure(!input.live || input.live(), 409, 'cancelled')
     const assertion = z
       .object({ subject_token: z.string().min(8), subject_token_type: z.literal(accessToken) })
       .safeParse(data)

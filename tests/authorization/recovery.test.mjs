@@ -56,7 +56,12 @@ test('AC41/77/82 仓储接单后丢响应，第二进程不补写，原应用仅
   const receipt = back.result.result.structuredContent
   assert.equal(receipt.status, 'done')
   assert.equal(receipt.after, 119)
-  assert.equal((await other(q, read, query)).result.structuredContent.receipt, receipt.receipt)
+  assert.deepEqual((await other(q, read, query)).result.structuredContent, {
+    operationId,
+    status: 'done',
+    revision: receipt.revision,
+  })
+  assert.equal((await other(q, read, { operationId })).result.structuredContent.receipt, receipt.receipt)
   assert.equal(s.count('dispatch'), 2)
   assert.equal(s.count('applications'), 1)
   assert.equal(s.gdb.prepare('SELECT count(*) n FROM orders').get().n, 1)
@@ -380,7 +385,11 @@ test('AC77 门户未收到原号，意图过期后仅读找回，同人异应用
   const back = await continueCall(s, q, read, { operationId })
   const fact = back.result.result.structuredContent
   assert.equal(fact.status, 'done')
-  assert.equal((await q.call(read, query)).result.structuredContent.receipt, fact.receipt)
+  assert.deepEqual((await q.call(read, query)).result.structuredContent, {
+    operationId,
+    status: 'done',
+    revision: fact.revision,
+  })
   assert.equal((await q.call(read, { operationId })).result.structuredContent.receipt, fact.receipt)
   assert.equal(s.count('dispatch'), 2)
   assert.deepEqual(

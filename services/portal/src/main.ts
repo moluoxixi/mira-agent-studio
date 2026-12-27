@@ -20,7 +20,17 @@ import {
   sha,
   unique,
 } from '../../shared/src/authority.ts'
-import { authorize, definitions, discover, settings, start, writing, type Task, type Tool } from './client.ts'
+import {
+  authorize,
+  definitions,
+  digest,
+  discover,
+  settings,
+  start,
+  writing,
+  type Task,
+  type Tool,
+} from './client.ts'
 
 const names: Record<string, string> = {
   done: '已出库',
@@ -40,7 +50,9 @@ const go = (res: ServerResponse, location = '/') => {
 }
 const sku = z.string().regex(/^[A-Z0-9][A-Z0-9_-]{1,31}$/)
 function draft(form: Record<string, string>): Task {
-  const type = z.enum(['stock_lookup', 'submit_outbound', 'get_outbound', 'cancel_outbound']).parse(form.type)
+  const type = z
+    .enum(['stock_lookup', 'stock_availability', 'submit_outbound', 'get_outbound', 'cancel_outbound'])
+    .parse(form.type)
   const args: Record<string, string | number> = {}
   if (type === 'get_outbound') args.operationId = id.parse(form.operationId)
   else if (type === 'cancel_outbound') args.original = id.parse(form.operationId)
@@ -123,9 +135,8 @@ function cards(tasks: Task[], form: string) {
             return (
               title +
               '<p>' +
-              escape(record.warehouse) +
-              ' · ' +
-              escape(record.name) +
+              (record.warehouse ? escape(record.warehouse) + ' · ' : '') +
+              escape(record.name ?? record.sku) +
               ' · 可用 ' +
               escape(record.available) +
               ' ' +
@@ -167,7 +178,7 @@ export async function servePortal(raw: unknown) {
     meta = await discover(c)
   const db = new DatabaseSync(join(c.folder, 'portal.sqlite'))
   db.exec(
-    'PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,app TEXT NOT NULL,actor TEXT NOT NULL,tool TEXT NOT NULL,args TEXT NOT NULL,created INTEGER NOT NULL) STRICT',
+    'PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,app TEXT NOT NULL,actor TEXT NOT NULL,tool TEXT NOT NULL,args TEXT NOT NULL,digest TEXT NOT NULL,created INTEGER NOT NULL) STRICT',
   )
   const flows = new Map<string, { browser: string; verifier: string; expires: number }>(),
     sessions = new Map<string, Session>()
@@ -194,13 +205,15 @@ export async function servePortal(raw: unknown) {
           )
           .all(c.tenant, c.application, login.actor)
           .reverse()) {
-          tasks.set(String(row.id), {
+          const task: Task = {
             id: String(row.id),
             type: row.tool as Tool,
             phase: 'uncertain',
             args: JSON.parse(String(row.args)),
             revision: 0,
-          })
+          }
+          ensure(writing(task) && row.digest === digest(task), 503, 'request_mismatch')
+          tasks.set(task.id, task)
         }
         const session = secret()
         sessions.delete(token)
@@ -281,13 +294,14 @@ export async function servePortal(raw: unknown) {
         if (form.action === 'discard' && ['draft', 'expired'].includes(t.phase)) t.phase = 'cancelled'
         else {
           if (form.action === 'confirm' && writing(t) && t.phase === 'draft') {
-            db.prepare('INSERT INTO requests VALUES(?,?,?,?,?,?,?)').run(
+            db.prepare('INSERT INTO requests VALUES(?,?,?,?,?,?,?,?)').run(
               t.id,
               c.tenant,
               c.application,
               s.actor,
               t.type,
               JSON.stringify(t.args),
+              digest(t),
               Date.now(),
             )
           }

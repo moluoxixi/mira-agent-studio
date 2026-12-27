@@ -1,10 +1,11 @@
+import { resourcePath } from './config.ts'
 import { checkTarget } from './capabilities.ts'
 import { sign } from 'node:crypto'
 import { importSPKI, jwtVerify } from 'jose'
 import { z } from 'zod'
 import { Denied, ensure, id, secret, sha, seconds } from '../../shared/src/authority.ts'
 import { Credentials, authorityError } from './credentials.ts'
-import { type Principal, type Action, type Arguments, domain, writes, businessHash } from './config.ts'
+import { type Principal, type Action, type Arguments, writes, businessHash } from './config.ts'
 import { type Order, type Reference, terminal } from './journal.ts'
 
 const response = z.object({
@@ -65,14 +66,14 @@ export class Dispatch {
     const { principal: p, business, intent } = input
     ensure(business && intent, 403, 'confirmed_intent_required')
     if (p.channel === 'internal' && input.approved)
-      return { ...input.approved, proof: p.client + ':' + intent }
+      return { ...input.approved, proof: p.client + ':' + intent, occurrence: undefined }
     const { cfg } = this.credentials.journal
     const key = cfg.applications.find((x) => x.id === p.client)?.intentKey
     ensure(p.channel === 'external' && key, 403, 'unsupported_intent')
     try {
       const { payload } = await jwtVerify(intent, await importSPKI(key, 'EdDSA'), {
         algorithms: ['EdDSA'],
-        audience: cfg.origin + '/mcp',
+        audience: cfg.origin + resourcePath(cfg.tenant),
         issuer: p.client,
         subject: p.actor,
         typ: 'mira-intent+jwt',
@@ -91,6 +92,7 @@ export class Dispatch {
         expires: payload.exp!,
         revision: z.int().nonnegative().parse(payload.revision),
         proof: p.client + ':' + id.parse(payload.jti),
+        occurrence: payload.occurrence === undefined ? business : id.parse(payload.occurrence),
       }
     } catch {
       throw new Denied(403, 'invalid_intent')
@@ -101,16 +103,29 @@ export class Dispatch {
     const { journal: j } = this.credentials
     const { cfg } = j
     const { version, rule } = j.rule(p, action)
-    const scope = domain(cfg, p, rule, version)
+    const tool = j.requireTool(p, action, input.projection)
+    p.boundAction = action
+    const scope = j.scope(p, rule, tool.name)
     j.valid(p, version)
     const write = writes(action)
-    if (input.projection)
-      ensure(action === 'stock.read' && p.mode === 'portal' && rule.readGroup, 403, 'not_authorized')
     const digest = write
       ? businessHash(action, args)
       : sha(JSON.stringify([input.projection ?? action, args]))
+    const readKey = action === 'stock.read' && p.channel === 'external' && !ref ? input.requestId : undefined
+    const replay = async (key: string) => {
+      await p.check()
+      j.valid(p, version)
+      j.requireTool(p, action, tool.name)
+      return j.readStatus(p, key, digest)
+    }
+    if (readKey && j.readStatus(p, readKey, digest)) return (await replay(readKey))!
     let order: Order | undefined, confirmation: string | undefined
+    const visibleReceipt = (facts: Record<string, unknown>) => {
+      const allowed = j.receiptFields(p)
+      return Object.fromEntries(Object.entries(facts).filter(([key]) => allowed.includes(key)))
+    }
     if (action === 'stock.receipt') {
+      if (args.operationId) j.receiptFields(p)
       order = args.operationId
         ? j.getOrder(String(args.operationId), p.channel === 'reconcile' ? undefined : p)
         : j.find(p, String(args.businessKey), String(args.businessHash))
@@ -127,12 +142,15 @@ export class Dispatch {
         if (ref) throw new Denied(409, 'closed_interaction')
         // The read was authorized for this exact owner and original digest.
         // Recovering a known receipt must not issue a second warehouse request.
-        return { ...(order.fact ? JSON.parse(order.fact) : {}), ...summary(order) }
+        if (!args.operationId)
+          return { operationId: order.operation, status: order.status, revision: order.revision }
+        return visibleReceipt({ ...(order.fact ? JSON.parse(order.fact) : {}), ...summary(order) })
       }
     }
     // A local replay may return its original status even if the receiver is
     // offline. New work must prove the exact receiver and caller before booking.
     const qualify = async () => {
+      j.measure('target_capabilities_http')
       const target = await checkTarget(cfg, p).catch(() => undefined)
       ensure(target?.warehouse, 503, 'target_unverified')
       if (rule.writeReuse) ensure(target.writeReuse, 503, 'transaction_unverified')
@@ -158,17 +176,47 @@ export class Dispatch {
         ensure(order && order.status === 'unsent', 409, 'stale_interaction')
         confirmation = proof.proof
       } else {
-        order = j.order(p, business, digest, action, proof.proof, proof.expires, proof.revision)
+        order = j.order(
+          p,
+          business,
+          digest,
+          action,
+          proof.proof,
+          proof.expires,
+          proof.revision,
+          proof.occurrence,
+        )
         if (order.status !== 'unsent') return summary(order)
       }
     } else await qualify()
-    const call = ref
-      ? j.claim(ref, scope, digest, order?.operation, confirmation, input.requestId)
-      : j.record(p, scope, digest, action, version, order?.operation, input.requestId, input.renew)
+    const generation = secret()
+    let call: string
     try {
-      if (rule.readGroup) j.write(() => j.audit('read_member', call, input.projection ?? 'stock_lookup'))
+      call = ref
+        ? j.claim(ref, scope, digest, order?.operation, confirmation, input.requestId, p, generation)
+        : j.record(
+            p,
+            scope,
+            digest,
+            action,
+            version,
+            order?.operation,
+            input.requestId,
+            input.renew,
+            tool.name,
+            generation,
+          )
+    } catch (error) {
+      if (readKey && error instanceof Denied && error.message === 'request_replay') {
+        const prior = await replay(readKey)
+        if (prior) return prior
+      }
+      throw error
+    }
+    try {
+      j.write(() => j.audit('tool_decision', call, tool.name))
       const ticket = await this.credentials
-        .resolve(p, rule, scope, version, ref?.interactionId)
+        .resolve(p, rule, scope, version, ref?.interactionId, input.aborted, call, generation)
         .catch((e) => {
           // Keep only fixed reason codes in the private audit. Neither a
           // credential nor an upstream error body may reach the caller.
@@ -194,7 +242,7 @@ export class Dispatch {
         })
       if (!ticket) {
         ensure(p.interactive, 403, 'user_authorization_required')
-        const i = j.wait(call, p, scope, action, digest, order?.operation)
+        const i = j.wait(call, p, scope, action, digest, order?.operation, generation)
         return {
           status: 'interaction_required',
           interactionId: i.id,
@@ -215,7 +263,10 @@ export class Dispatch {
       const token = ticket.token
       const before = Date.now()
       const expires = await this.credentials
-        .verify(token, p.actor, p.mode, action, p.application, rule.writeReuse, p.duty)
+        .verify(token, p.actor, p.mode, action, p.application, rule.writeReuse, p.duty, {
+          scope,
+          seconds: rule.evidenceReuseSeconds,
+        })
         .catch((e) => {
           // A failed introspection request does not prove that the credential was revoked.
           // Still refuse dispatch until an authoritative decision is available.
@@ -229,6 +280,7 @@ export class Dispatch {
         permit,
         before + cfg.maxPropagationSeconds * 1000,
         ticket.expires * 1000,
+        ticket.source === 'hit' ? ticket.until * 1000 : Infinity,
         expires * 1000,
       )
       const now = seconds()
@@ -250,7 +302,7 @@ export class Dispatch {
           ...(p.duty ? { duty: p.duty } : {}),
           ...(rule.writeReuse
             ? {
-                reuseSeconds: rule.cache,
+                reuseSeconds: rule.writeReuseSeconds,
                 epoch,
                 intentRevision: order?.intent,
                 transaction: order?.operation,
@@ -267,6 +319,7 @@ export class Dispatch {
       ensure(!input.aborted?.(), 409, 'cancelled')
       j.send({
         call,
+        generation,
         epoch,
         proof: jti,
         order,
@@ -280,6 +333,7 @@ export class Dispatch {
       })
       let data: Record<string, unknown>
       try {
+        j.measure('warehouse_http')
         const target = await fetch(endpoint, {
           method: 'POST',
           headers: {
@@ -348,18 +402,17 @@ export class Dispatch {
       })
       await p.check()
       j.valid(p, version)
+      j.checkBinding(call)
       if (ticket.renewal) this.credentials.rotation?.enable(scope, token, ticket.renewal, p, version)
       if (order) {
         const final = j.getOrder(order.operation)
         if (write) return { ...summary(final), application: data.application }
-        return { ...(final.fact ? JSON.parse(final.fact) : data), ...summary(final) }
+        return visibleReceipt({ ...(final.fact ? JSON.parse(final.fact) : data), ...summary(final) })
       }
+      if (input.projection) return { sku: data.sku, available: data.available, unit: data.unit }
       return data
     } catch (error) {
-      j.write(() => {
-        j.db.prepare("UPDATE calls SET state='failed' WHERE id=? AND state='processing'").run(call)
-        j.audit('rejected', call, error instanceof Denied ? error.message : 'unavailable')
-      })
+      j.fail(call, generation, error instanceof Denied ? error.message : 'unavailable')
       throw error
     }
   }

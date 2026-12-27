@@ -1,11 +1,55 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildManifest, matchesBuild } from '../../scripts/fingerprint.ts'
+import { buildManifest, matchesBuild, sourceDigest } from '../../scripts/fingerprint.ts'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { discover } from '../../scripts/test-suites.ts'
 import { renderReport, type Report } from '../../scripts/report.ts'
+
+test('验收摘要绑定 Java、独立服务与 DB03 迁移，排除测试产生的报告和临时库', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mira-inputs-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (const dir of [
+    'apps/api-java/target',
+    'packages',
+    'deploy',
+    'examples',
+    'scripts',
+    'tests',
+    'services',
+    'platform/v1',
+    'platform/tools',
+  ])
+    mkdirSync(join(root, dir), { recursive: true })
+  const put = (file: string) => writeFileSync(join(root, file), 'sample')
+  for (const file of [
+    'package.json',
+    'package-lock.json',
+    'tsconfig.json',
+    'tsconfig.base.json',
+    'tsconfig.build.json',
+    '启动 Mira.command',
+    '验收完整方案.command',
+  ])
+    put(file)
+  let before = sourceDigest(root)
+  put('apps/api-java/target/report.txt')
+  put('platform/v1/temporary.sqlite')
+  assert.equal(sourceDigest(root), before)
+  for (const file of [
+    'apps/api-java/Main.java',
+    'apps/api-java/pom.xml',
+    'services/gateway.ts',
+    'platform/v1/001.sql',
+    'platform/tools/backup.mjs',
+  ]) {
+    put(file)
+    const changed = sourceDigest(root)
+    assert.notEqual(changed, before, file)
+    before = changed
+  }
+})
 
 const sample = (): Report => ({
   scope: 'stack',

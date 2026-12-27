@@ -7,15 +7,20 @@ import {
   rejectStatus,
   scoped,
   valid,
-} from './contract.ts'
-import { filteredRagflow, ragflow } from './ragflow.ts'
-import { dify } from './dify.ts'
-import { fastgpt } from './fastgpt.ts'
+} from '@mira/domain/knowledge-providers/contract'
+import { filteredRagflow, ragflow } from '@mira/domain/knowledge-providers/ragflow'
+import { dify } from '@mira/domain/knowledge-providers/dify'
+import { fastgpt } from '@mira/domain/knowledge-providers/fastgpt'
 import { knowledgeApi } from './knowledge-api.ts'
-import { pagePath, readPage } from './pages.ts'
+import { pagePath, readPage } from '@mira/domain/knowledge-providers/pages'
 import { parseStrict } from './strict-json.ts'
 
-export { type Connection, type Hit, type ProviderId, ProviderError } from './contract.ts'
+export {
+  type Connection,
+  type Hit,
+  type ProviderId,
+  ProviderError,
+} from '@mira/domain/knowledge-providers/contract'
 
 const installed: Record<ProviderId, Adapter> = { ragflow, dify, fastgpt, 'knowledge-api': knowledgeApi }
 const maxBytes = 1024 * 1024

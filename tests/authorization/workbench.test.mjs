@@ -2,7 +2,7 @@ import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { workspace } from './workbench.mjs'
+import { authorizationProbe, workspace } from './workbench.mjs'
 import { approve, startConsent } from './stack.mjs'
 import { random, browser, data } from './support.mjs'
 import { join } from 'node:path'
@@ -94,9 +94,8 @@ for (const backend of backends) {
       s.gdb.prepare("SELECT count(*) n FROM calls WHERE origin='internal' AND state='finished'").get().n,
       3,
     )
-    const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
+    const db = authorizationProbe(t, f)
     assert.equal(db.prepare('SELECT count(*) n FROM dispatch_permit WHERE consumed IS NOT NULL').get().n, 3)
-    db.close()
     const old = [...b.cookies.get(base)].map(([k, v]) => k + '=' + v).join('; ')
     await f.stop()
     await f.start()
@@ -191,8 +190,7 @@ for (const backend of backends)
       const csrf = (await admin.go(s.issuer + '/admin')).body.match(/name="csrf" value="([^"]+)"/)[1]
       assert.equal((await admin.go(s.issuer + '/admin', { csrf, ...input })).status, 303)
     }
-    const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
-    t.after(() => db.close())
+    const db = authorizationProbe(t, f)
     await eventually(() => db.prepare('SELECT revoked FROM web_session').get().revoked)
     assert.equal((await post('business', { op: 'list' })).status, 401)
   })
@@ -241,9 +239,13 @@ for (const backend of backends)
     assert.equal(s.gdb.prepare('SELECT count(*) n FROM intents').get().n, 2)
     assert.equal(s.gdb.prepare('SELECT count(*) n FROM orders').get().n, 1)
     const local = new DatabaseSync(f.database + '.authorization')
-    local.prepare("UPDATE business_task SET state='sending',result=NULL WHERE id=?").run(id)
-    local.exec('UPDATE dispatch_permit SET expires=1')
-    local.close()
+    try {
+      local.exec('PRAGMA busy_timeout=5000')
+      local.prepare("UPDATE business_task SET state='sending',result=NULL WHERE id=?").run(id)
+      local.exec('UPDATE dispatch_permit SET expires=1')
+    } finally {
+      local.close()
+    }
     const interrupted = (await business({ op: 'list' })).items.find((t) => t.id === id)
     assert.equal(interrupted.state, 'unknown')
     const recovered = await business({ op: 'recover', id, revision: interrupted.revision })

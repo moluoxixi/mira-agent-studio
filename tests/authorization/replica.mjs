@@ -19,6 +19,7 @@ export async function replica(t, s) {
     await stopped
   })
   function send(path, body, headers = {}) {
+    headers = Object.fromEntries(Object.entries(headers).filter(([, value]) => value !== null))
     return new Promise((resolve, reject) => {
       const req = request(
         other + path,
@@ -39,14 +40,14 @@ export async function replica(t, s) {
   }
   await eventually(async () => {
     assert.equal(proc.exitCode, null)
-    return await send('/.well-known/oauth-protected-resource/mcp').then(
+    return await send('/.well-known/oauth-protected-resource' + new URL(s.mcp).pathname).then(
       (r) => r.status === 200,
       () => false,
     )
   })
   return async (p, name, args, headers) => {
     const r = await send(
-      '/mcp',
+      new URL(s.mcp).pathname,
       { id: 99, jsonrpc: '2.0', method: 'tools/call', params: { name, arguments: args } },
       { ...p.auth, ...headers },
     )

@@ -1,4 +1,11 @@
-import { type Adapter, hit, rejectStatus, rows, scoped, valid } from './contract.ts'
+import {
+  type Adapter,
+  hit,
+  rejectStatus,
+  rows,
+  scoped,
+  valid,
+} from '@mira/domain/knowledge-providers/contract'
 
 export const knowledgeApi: Adapter = {
   // This protocol uses the exact connector URL, including its trailing slash.

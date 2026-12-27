@@ -10,16 +10,18 @@ export function packageReceipts(root: string) {
   requireThat(new Set(selected).size === selected.length && selected.every((name) => names.includes(name)))
   const suffix = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
   const source = (name: string) => readFileSync(new URL(name + suffix, import.meta.url), 'utf8')
+  const adapter = (name: string) =>
+    readFileSync(new URL(import.meta.resolve('@mira/domain/knowledge-providers/' + name)), 'utf8')
   const common = readFileSync(join(root, 'statements.sql'), 'utf8')
   const result = new Map<string, { build: string; configured: boolean }>()
   for (const id of names) {
     const code = [
       source('./knowledge'),
       source('./providers/index'),
-      source('./providers/pages'),
+      adapter('pages'),
       source('./providers/strict-json'),
-      source('./providers/contract'),
-      source('./providers/' + id),
+      adapter('contract'),
+      adapter(id),
     ]
     const build = hash(
       'nest-package-v1',

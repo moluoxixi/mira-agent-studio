@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { useOperation } from '../../../src/composables/useOperation.ts'
+import * as platform from '../../../src/utils/request/platform.ts'
+import * as logout from '../../../src/modules/settings/access/logout.ts'
+import { deferred, visit } from '../../helpers/studio.ts'
+
+const account = { tenant: 'north', actor: 'reader', space: 'sales', identityEpoch: 1, node: false }
+
+test('EA13 | 仅多企业显示标识，未能核实接入范围时禁止继续', async (t) => {
+  const { imports, read, mount } = visit(t, 'home', {})
+  let value: unknown = 'false'
+  const calls: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    calls.push(JSON.parse(String(init.body)))
+    return Response.json({ requiresTenant: value })
+  })
+  imports['utils/request/platform'] = platform
+  imports['composables/useOperation'] = { useOperation }
+  imports['modules/settings/access/logout'] = logout
+  imports['modules/settings/access/client'] = read('modules/settings/access/client.ts')
+  const page = await mount('modules/settings/access/components/EnterpriseLogin/index')
+  assert.equal(page.requiresTenant.value, undefined)
+  assert.match(page.error.value, /登录|企业|响应/)
+  await page.signIn()
+  assert.equal(calls.length, 1)
+  for (value of [true, false]) {
+    await page.discover()
+    assert.equal(page.requiresTenant.value, value)
+    if (value) await page.signIn()
+  }
+  assert.deepEqual(
+    calls,
+    Array.from({ length: 3 }, () => ({ discover: true })),
+  )
+})
+
+test('EA13 | 取消切换保留草稿，确认立即停旧请求，按原账号发起目标企业登录', async (t) => {
+  const { browser, imports, mount, read, studio } = visit(t, 'agents/edit/one', {})
+  const auth = deferred<Response>(),
+    late = deferred<Response>()
+  const target = 'https://login.example.test/authorize'
+  const redirects: string[] = []
+  const changes: object[] = []
+  const permissions = ['jobs.read', 'tenant.switch.south']
+  t.after(() => platform.clearPrincipal())
+  let previous: AbortSignal | null = null
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/v1/session') return Response.json({ ...account, permissions })
+    if (path === '/api/v1/jobs/list') {
+      previous = init.signal!
+      return late.promise
+    }
+    assert.equal(path, '/api/oidc')
+    assert.equal(new Headers(init.headers).get('X-Mira-Tenant'), account.tenant)
+    changes.push(JSON.parse(String(init.body)))
+    return auth.promise
+  })
+  Object.assign(browser, { clearInterval() {}, location: { assign: (href: string) => redirects.push(href) } })
+  let approve = false
+  Object.assign(studio, { leave: () => approve, go() {} })
+  imports['utils/request/platform'] = platform
+  imports['modules/settings/access/logout'] = logout
+  imports['modules/settings/access/public'] = read('modules/settings/access/client.ts')
+  imports['router/routes'] = { platformRoutes: () => ({ resolve() {}, navigation: () => [] }) }
+  const page = await mount('layouts/Workbench/Platform', { routes: [] })
+  assert.deepEqual(page.companies.value, ['south'])
+  studio.ui.dirty = true
+  const earlier = platform.post('/api/v1/jobs/list')
+  await page.changeCompany('south')
+  assert.ok(studio.ui.dirty)
+  assert.equal(platform.principal.value?.tenant, 'north')
+  assert.ok(!(previous as AbortSignal | null)?.aborted)
+  approve = true
+  await page.changeCompany('elsewhere')
+  assert.deepEqual(changes, [])
+  const entering = page.changeCompany('south')
+  assert.equal(platform.principal.value, null)
+  assert.ok((previous as AbortSignal | null)?.aborted)
+  assert.equal(studio.ui.dirty, false)
+  assert.deepEqual(changes, [{ tenant: 'south', returnTo: 'home', switch: true }])
+  late.resolve(Response.json({ text: '旧范围' }))
+  await assert.rejects(earlier, { code: 'STALE_SCOPE' })
+  auth.resolve(Response.json({ url: target }))
+  await entering
+  assert.deepEqual(redirects, [target])
+  assert.deepEqual(page.companies.value, [])
+})
+
+test('窄屏导航在首尾循环，关闭先解除主区隔离，切回桌面不遗留遮罩', async (t) => {
+  const { browser, imports, mount } = visit(t, 'home', {})
+  Object.assign(browser, { clearInterval() {} })
+  imports['utils/request/platform'] = { ...platform, refreshPrincipal: async () => {} }
+  imports['modules/settings/access/public'] = { enterpriseChoices: () => [] }
+  imports['router/routes'] = { platformRoutes: () => ({ resolve() {}, navigation: () => [] }) }
+  const page = await mount('layouts/Workbench/Platform', { routes: [] })
+  const focus: string[] = []
+  let width = 40
+  page.search.value = { focus: () => focus.push('search') }
+  page.menuTrigger.value = {
+    focus: () => focus.push(page.drawer.value ? 'inert' : 'trigger'),
+    getBoundingClientRect: () => ({ width }),
+  }
+  await page.openMenu()
+  await page.closeMenu()
+  assert.deepEqual(focus, ['search', 'trigger'])
+  page.brand.value = { focus: () => focus.push('first') }
+  const last = { focus: () => focus.push('last') }
+  page.account.value = { open: false, querySelector: () => last }
+  await page.openMenu()
+  const preventDefault = () => focus.push('cycle')
+  page.cycleMenu({ target: last, preventDefault })
+  page.cycleMenu({ target: page.brand.value, shiftKey: true, preventDefault })
+  assert.deepEqual(focus.slice(3), ['cycle', 'first', 'cycle', 'last'])
+  browser.dispatchEvent(new Event('resize'))
+  assert.equal(page.drawer.value, true)
+  width = 0
+  browser.dispatchEvent(new Event('resize'))
+  assert.equal(page.drawer.value, false)
+})

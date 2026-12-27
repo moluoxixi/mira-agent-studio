@@ -12,16 +12,29 @@ import { serveGateway } from '../../services/gateway/src/main.ts'
 async function custody(
   t,
   adapter,
-  { merge = false, cache = 0, action = 'stock.read', writeReuse = false } = {},
+  {
+    merge = false,
+    cache = 0,
+    action = 'stock.read',
+    writeReuse = false,
+    reuseMode = 'C',
+    narrow = false,
+    hold = merge,
+    quota = 1000,
+    evidence = 0,
+    events = false,
+    maxWaiters = 64,
+  } = {},
 ) {
   // Keep the first real custody response pending until all twenty calls are registered.
-  let blocked = merge
+  let blocked = hold
   let release
   const barrier = new Promise((ok) => {
     release = ok
   })
   t.after(release)
   const s = await stack(t, {
+    events,
     writeReuse,
     identity(cfg, { resource }) {
       cfg.custody = [
@@ -46,7 +59,7 @@ async function custody(
         url: cfg.issuer + '/iam/v1/' + (adapter === 'enterprise' ? 'delegations' : 'custody/' + adapter),
         client: cfg.downstream,
       }
-      if (merge) {
+      if (hold) {
         const actual = cfg[adapter].url
         const transport = createServer(async (req, res) => {
           const parts = []
@@ -67,7 +80,23 @@ async function custody(
         })
         cfg[adapter].url = 'http://127.0.0.1:' + transport.address().port + '/existing'
       }
-      Object.assign(r, { adapter, cache, merge, digest: packageHash(adapter), writeReuse })
+      Object.assign(r, {
+        adapter,
+        reuseMode,
+        readReuseSeconds: writeReuse ? 0 : cache,
+        writeReuseSeconds: writeReuse ? cache : 0,
+        coalesceReads: merge,
+        digest: packageHash(adapter),
+        writeReuse,
+      })
+      r.evidenceReuseSeconds = evidence
+      cfg.maxWaiters = maxWaiters
+      cfg.quota = quota
+      if (narrow) {
+        const { toolRules } = await import('../../services/gateway/src/config.ts')
+        cfg.tools = toolRules(config(cfg))
+        cfg.tools.find((x) => x.mode === 'portal' && x.tool === 'stock_availability').enabled = true
+      }
       cfg.policy = selected
     },
   })
@@ -373,8 +402,8 @@ test('AC05/18 自省证据缺失、超范围、错主体、错受托人及持钥
   assert.equal(s.count('dispatch'), 1)
 })
 
-for (const group of ['single', 'abort', 'replicas'])
-  test('AC35 合并期间每个调用单独计量和取消 ' + group, async (t) => {
+for (const group of ['single', 'abort', 'late-abort', 'replicas'])
+  test('AC35/98 合并期间每个调用单独计量和取消 ' + group, async (t) => {
     const { replica } = await import('./replica.mjs')
     const { Dispatch } = await import('../../services/gateway/src/dispatch.ts')
     const { p, s, activate, count, unblock } = await custody(t, 'existing', { merge: true, cache: 60 })
@@ -388,8 +417,9 @@ for (const group of ['single', 'abort', 'replicas'])
     })
     const controller = new AbortController()
     const item = 'stock_lookup'
-    const pending = Array.from({ length: 20 }, (_, index) => {
-      if (group === 'abort' && index === 0)
+    const cancelAt = group === 'abort' ? 0 : group === 'late-abort' ? 19 : -1
+    const start = (index) => {
+      if (cancelAt === index)
         return fetch(s.mcp, {
           method: 'POST',
           headers: { ...p.auth, 'content-type': 'application/json' },
@@ -402,17 +432,20 @@ for (const group of ['single', 'abort', 'replicas'])
           }),
         }).catch((e) => e.name)
       return second && index % 2 ? second(p, item, lookup) : p.call(item, lookup)
-    })
+    }
+    const pending = [start(0)]
+    if (cancelAt >= 0) await eventually(() => count('resolve') === 1)
+    for (let i = 1; i < 20; i++) pending.push(start(i))
     const rows = (clause) => s.gdb.prepare('SELECT count(*) n FROM calls WHERE ' + clause).get().n
     await eventually(() => rows("state='processing'") === 20)
-    if (group === 'abort') {
+    if (cancelAt >= 0) {
       controller.abort()
-      assert.equal(await pending[0], 'AbortError')
+      assert.equal(await pending[cancelAt], 'AbortError')
       await eventually(() => cancelled?.())
     }
     unblock()
     const replies = await Promise.all(pending)
-    const expected = group === 'abort' ? 19 : 20
+    const expected = cancelAt >= 0 ? 19 : 20
     const acquired = second ? 2 : 1
     assert.equal(replies.filter((r) => r.result?.structuredContent?.available === 120).length, expected)
     assert.equal(count('resolve'), acquired)
@@ -425,16 +458,20 @@ for (const group of ['single', 'abort', 'replicas'])
     )
     assert.equal(rows("state='failed'"), 20 - expected)
     assert.equal(s.gdb.prepare('SELECT count(DISTINCT call) n FROM dispatches').get().n, expected)
+    assert.equal(s.gdb.prepare('SELECT count(*) n FROM external_usage').get().n, expected)
     assert.equal(count('issue'), 1)
   })
 
 test('AC34 业务票寿命不延长委托，10:02 可命中，10:02:55 重新获取；超期入口票拒绝', async (t) => {
   const { p, s, activate, count } = await custody(t, 'existing', { cache: 300 })
   await activate('allow')
-  const base = Math.floor(Date.now() / 1000)
+  // The application grant already has a millisecond valid_from. Freeze at the
+  // actual instant to avoid moving the test clock before its own grant.
+  const baseMs = Date.now()
+  const base = Math.floor(baseMs / 1000)
   let elapsed = 0,
     entryLong = false
-  t.mock.method(Date, 'now', () => 1000 * (base + elapsed))
+  t.mock.method(Date, 'now', () => baseMs + 1000 * elapsed)
   const send = globalThis.fetch
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const res = await send(url, init)
@@ -449,8 +486,11 @@ test('AC34 业务票寿命不延长委托，10:02 可命中，10:02:55 重新获
     }
     return res
   })
-  const read = async () =>
-    assert.equal((await p.call('stock_lookup', lookup)).result.structuredContent.available, 120)
+  const read = async () => {
+    const result = await p.call('stock_lookup', lookup)
+    assert.equal(result.error?.code, undefined)
+    assert.equal(result.result.structuredContent.available, 120)
+  }
   await read()
   elapsed = 120
   await read()
@@ -521,6 +561,13 @@ test('AC52 取票无权、限流、超时或签发结果未知不换包、不盲
     assert.ok(r.result?.isError)
     assert.equal(seen, n + 1)
     assert.equal(s.count('dispatch'), 0)
+    if (failure === 429) {
+      const blocked = await p.call('stock_lookup', lookup)
+      assert.equal(blocked.result.structuredContent.code, 'resolution_throttled')
+      assert.equal(seen, n + 1)
+      // Without a Retry-After header the acquisition domain backs off for one second.
+      await new Promise((resolve) => setTimeout(resolve, 1050))
+    }
   }
   assert.equal(count('issue'), 1)
   mode = undefined
@@ -776,4 +823,256 @@ test('AC15/67 采购门户遇到保管绑定缺失提示排查目标授权，不
   assert.match(r.body, /接入管理员/)
   assert.doesNotMatch(r.body, /请检查填写内容|subject_token|Bearer |binding/)
   assert.equal(s.count('dispatch'), 0)
+})
+
+for (const [reuseMode, cache, acquired] of [
+  ['A', 300, 2],
+  ['C', 300, 1],
+  ['C', 0, 3],
+]) {
+  test('AC93 独立开放两个工具，串行窗口 ' + reuseMode + ' ' + cache, async (t) => {
+    const { s, p, activate, count } = await custody(t, 'existing', { narrow: true, reuseMode, cache })
+    await activate('allow')
+    for (const name of ['stock_lookup', 'stock_availability', 'stock_lookup']) {
+      const result = (await p.call(name, lookup)).result.structuredContent
+      assert.equal(result.available, 120)
+      if (name === 'stock_availability')
+        assert.deepEqual(Object.keys(result).sort(), ['available', 'sku', 'unit'])
+    }
+    assert.equal(count('resolve'), acquired)
+    assert.equal(s.count('dispatch'), 3)
+    assert.equal(s.gdb.prepare("SELECT count(*) n FROM calls WHERE source='hit'").get().n, 3 - acquired)
+  })
+}
+for (const [reuseMode, merge, acquired] of [
+  ['A', true, 2],
+  ['A', false, 20],
+  ['C', true, 1],
+  ['C', false, 20],
+]) {
+  for (const cache of [0, 60])
+    test('AC97 两种工具并发冷读 ' + reuseMode + ' 合并=' + merge + ' 窗口=' + cache, async (t) => {
+      const { s, p, activate, count } = await custody(t, 'exchange', {
+        narrow: true,
+        reuseMode,
+        cache,
+        merge,
+        hold: false,
+      })
+      await activate('allow')
+      // Keep all cold readers at the adapter entry. The test barrier must
+      // not consume the operational timeout of a real HTTP request.
+      const { adapters } = await import('../../services/gateway/src/adapters.ts')
+      const exchange = adapters.exchange
+      const { promise: cold, resolve: release } = Promise.withResolvers()
+      let started = 0
+      t.mock.method(adapters, 'exchange', async (input) => {
+        started++
+        await cold
+        return exchange(input)
+      })
+      const calls = Array.from({ length: 20 }, (_, i) =>
+        p.call(i % 2 ? 'stock_lookup' : 'stock_availability', lookup),
+      )
+      const responses = Promise.allSettled(calls)
+      try {
+        await eventually(
+          () =>
+            s.gdb.prepare("SELECT count(*) n FROM calls WHERE state='processing'").get().n === 20 &&
+            started === acquired,
+        )
+        assert.equal(count('resolve'), 0)
+      } finally {
+        release()
+      }
+      for (const response of await responses) {
+        if (response.status === 'rejected') throw response.reason
+        const result = response.value
+        assert.equal(
+          result.result?.structuredContent?.available,
+          120,
+          result.result?.structuredContent?.code ?? result.error?.code?.toString(),
+        )
+      }
+      assert.equal(count('resolve'), acquired)
+      assert.equal(count('issue'), acquired)
+      assert.equal(s.count('dispatch'), 20)
+      assert.equal(s.gdb.prepare("SELECT count(*) n FROM calls WHERE source='merged'").get().n, 20 - acquired)
+      assert.equal(s.gdb.prepare("SELECT count(*) n FROM calls WHERE source='hit'").get().n, 0)
+      assert.equal(s.gdb.prepare('SELECT count(*) n FROM external_usage WHERE sent IS NOT NULL').get().n, 20)
+      assert.equal(
+        s.gdb
+          .prepare("SELECT count(*) n FROM audit WHERE kind='measurement' AND correlation='decision'")
+          .get().n,
+        20,
+      )
+      assert.equal((await p.call('stock_lookup', lookup)).result.structuredContent.available, 120)
+      assert.equal(s.count('dispatch'), 21)
+      assert.equal(count('resolve'), acquired + Number(cache === 0))
+      assert.equal(count('issue'), acquired + Number(cache === 0))
+      assert.equal(
+        s.gdb.prepare("SELECT count(*) n FROM calls WHERE source='hit'").get().n,
+        Number(cache > 0),
+      )
+    })
+}
+test('AC134 获取首票前先占外部额度，未发送时释放，已发送不退回', async (t) => {
+  const { s, p, activate, count, unblock } = await custody(t, 'existing', { hold: true, quota: 1 })
+  await activate('allow')
+  const first = p.call('stock_lookup', lookup)
+  await eventually(() => count('resolve') === 1)
+  assert.equal((await p.call('stock_lookup', lookup)).result.structuredContent.code, 'quota_exhausted')
+  assert.equal(count('resolve'), 1)
+  unblock()
+  assert.equal((await first).result.structuredContent.available, 120)
+  assert.equal((await p.call('stock_lookup', lookup)).result.structuredContent.code, 'quota_exhausted')
+  assert.equal(s.count('dispatch'), 1)
+})
+
+for (const events of [true, false])
+  test('AC105/127 低风险证据复用仅限 I8 有效预算，逐笔仍访问仓储，撤权投递=' + events, async (t) => {
+    const { p, s, activate } = await custody(t, 'existing', { cache: 300, evidence: 5, events })
+    await activate('allow')
+    for (let i = 0; i < 3; i++)
+      assert.equal((await p.call('stock_lookup', lookup)).result.structuredContent.available, 120)
+    const metrics = Object.fromEntries(
+      s.gdb
+        .prepare("SELECT correlation,count(*) n FROM audit WHERE kind='measurement' GROUP BY correlation")
+        .all()
+        .map((x) => [x.correlation, x.n]),
+    )
+    assert.equal(s.count('dispatch'), 3)
+    assert.equal(metrics.decision, 3)
+    assert.equal(metrics.resolution, 1)
+    assert.equal(metrics.hit, 2)
+    assert.equal(metrics.evidence_hit ?? 0, events ? 2 : 0)
+    assert.equal(metrics.downstream_introspection, events ? 2 : 4)
+    assert.ok(metrics.external_introspection >= 3)
+  })
+
+for (const overlapping of [false, true])
+  test('AC98 全部等待者退出，迟到的旧材料不能供下一笔复用，跨轮在途=' + overlapping, async (t) => {
+    const { Dispatch } = await import('../../services/gateway/src/dispatch.ts')
+    const { p, s, activate, count, unblock } = await custody(t, 'exchange', { cache: 300, merge: true })
+    await activate('allow')
+    const active = []
+    const actual = Dispatch.prototype.invoke
+    t.mock.method(Dispatch.prototype, 'invoke', function (input) {
+      active.push(input.aborted)
+      return actual.call(this, input)
+    })
+    const controller = new AbortController()
+    const calls = Array.from({ length: 20 }, (_, index) =>
+      fetch(s.mcp, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { ...p.auth, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          id: index + 1,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: { name: 'stock_lookup', arguments: lookup },
+        }),
+      }).catch((e) => e.name),
+    )
+    await eventually(() => active.length === 20 && count('resolve') === 1)
+    controller.abort()
+    assert.ok((await Promise.all(calls)).every((v) => v === 'AbortError'))
+    await eventually(() => active.every((cancelled) => cancelled()))
+    const failed = () => s.gdb.prepare("SELECT COUNT(*) n FROM calls WHERE state='failed'").get().n
+    if (!overlapping) {
+      unblock()
+      await eventually(() => failed() === 20)
+      assert.equal(count('issue'), 0)
+      assert.equal(s.count('dispatch'), 0)
+      assert.equal(s.gdb.prepare('SELECT COUNT(*) n FROM external_usage').get().n, 0)
+    }
+    const next = p.call('stock_lookup', lookup)
+    await eventually(() => count('resolve') === 2)
+    unblock()
+    assert.equal((await next).result.structuredContent.available, 120)
+    await eventually(() => failed() === 20)
+    assert.equal(s.count('dispatch'), 1)
+    assert.equal(count('issue'), 1)
+    assert.equal(s.gdb.prepare("SELECT count(*) n FROM calls WHERE source='hit'").get().n, 0)
+    assert.equal(s.gdb.prepare('SELECT COUNT(*) n FROM external_usage').get().n, 1)
+  })
+test('AC99 单键等待名额有界，超限不另取票，正常请求继续', async (t) => {
+  const { s, p, activate, count, unblock } = await custody(t, 'existing', { merge: true, maxWaiters: 1 })
+  await activate('allow')
+  const first = p.call('stock_lookup', lookup)
+  await eventually(() => count('resolve') === 1)
+  const second = await p.call('stock_lookup', lookup)
+  assert.equal(second.result.structuredContent.code, 'resolution_busy')
+  unblock()
+  assert.equal((await first).result.structuredContent.available, 120)
+  assert.equal(count('resolve'), 1)
+  assert.equal(s.count('dispatch'), 1)
+})
+
+test('AC134 在途预留跨 UTC 日界，两实例争当日最后一次发送', async (t) => {
+  const { replica } = await import('./replica.mjs')
+  const { s, p, activate, count, unblock } = await custody(t, 'existing', { hold: true, quota: 1 })
+  const other = await replica(t, s)
+  await activate('allow')
+  const before = p.call('stock_lookup', lookup)
+  await eventually(() => count('resolve') === 1)
+  const db = new DatabaseSync(join(s.cfg.folder, 'gateway.sqlite'))
+  try {
+    // Only the previous day's pending reservation changes. The send transaction
+    // has to use the actual UTC day even while the other process holds its slot.
+    assert.equal(db.prepare('UPDATE external_usage SET day=day-1 WHERE sent IS NULL').run().changes, 1)
+  } finally {
+    db.close()
+  }
+  const today = other(p, 'stock_lookup', lookup)
+  await eventually(() => count('resolve') === 2)
+  unblock()
+  assert.equal((await before).result.structuredContent.code, 'quota_exhausted')
+  assert.equal((await today).result.structuredContent.available, 120)
+  const used = s.gdb.prepare('SELECT day,sent FROM external_usage').all()
+  assert.equal(used.length, 1)
+  assert.equal(used[0].day, Math.floor(used[0].sent / 86400000))
+  assert.equal(s.count('dispatch'), 1)
+})
+
+test('AC124 限流按获取域退避，恢复后只试探一笔且每位调用方独立发送', async (t) => {
+  const { s, p, activate, count } = await custody(t, 'existing', { merge: true, hold: false })
+  await activate('allow')
+  const send = globalThis.fetch
+  let requests = 0
+  let release
+  let barrier = new Promise((ok) => {
+    release = ok
+  })
+  t.after(() => release())
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url === s.cfg.existing.url) {
+      requests++
+      await barrier
+      if (requests === 1) return new Response(null, { status: 429, headers: { 'retry-after': '2' } })
+    }
+    return send(url, init)
+  })
+  const batch = () => Promise.all(Array.from({ length: 20 }, () => p.call('stock_lookup', lookup)))
+  const full = () => s.gdb.prepare("SELECT count(*) n FROM calls WHERE state='processing'").get().n === 20
+  const throttled = batch()
+  await eventually(full)
+  release()
+  assert.ok((await throttled).every((x) => x.result.structuredContent.code === 'resolution_throttled'))
+  assert.ok((await batch()).every((x) => x.result.structuredContent.code === 'resolution_throttled'))
+  assert.equal(requests, 1)
+  assert.equal(s.count('dispatch'), 0)
+  assert.equal(s.gdb.prepare('SELECT count(*) n FROM external_usage').get().n, 0)
+  await new Promise((ok) => setTimeout(ok, 2100))
+  barrier = new Promise((ok) => {
+    release = ok
+  })
+  const recovered = batch()
+  await eventually(full)
+  release()
+  assert.ok((await recovered).every((x) => x.result.structuredContent.available === 120))
+  assert.equal(requests, 2)
+  assert.equal(count('resolve'), 1)
+  assert.equal(s.count('dispatch'), 20)
 })

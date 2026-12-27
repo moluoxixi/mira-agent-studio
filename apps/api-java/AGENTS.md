@@ -1,25 +1,32 @@
-# Mira Java 后端目录与开发规范
+# Mira Java 后端目录与工程规范
 
-开发或评审时同时遵循 [Java 服务通用规范](../../.agents/rules/common/java.md)。本应用使用 Java 21、Maven 和 JUnit。构建与启动见 [README](README.md)，工作台接入见[授权联验](../../docs/授权部署与联验.md)。
+开发与评审同时遵循 [外部工程基准与覆写](../../.agents/rules/standards.md) 和 [Mira 跨端红线](../../.agents/rules/invariants.md)。本应用为当前正式控制面入口（JDK 21 / Maven 3.9 / JUnit），启动与联验见 [README](README.md) 与 [授权部署与联验](../../docs/授权部署与联验.md)。
 
-## 目录与职责
+## 目录与职责分层
 
-采用 [Maven 标准布局](https://maven.apache.org/guides/introduction/introduction-to-the-standard-directory-layout.html)。生产包根为 [src/main/java/io/mira/platform/](src/main/java/io/mira/platform/)，下表中的 Java 文件均相对该目录。
+采用 Maven 标准布局，生产包根为 [src/main/java/io/mira/platform/](src/main/java/io/mira/platform/)，新功能按领域拆独立小写子包（如 `knowledge/`、`model/`、`agents/`、`sharing/`、`staff/`、`governance/`、`sites/`）：
 
-| 新增或修改的内容 | 位置与职责 |
+| 层次 | 位置与强约束 |
 | --- | --- |
-| 启动、HTTP 路由、请求与响应 | [Main.java](src/main/java/io/mira/platform/Main.java) 组装依赖并分发请求。复用 [Json.java](src/main/java/io/mira/platform/Json.java) 和 [Fields.java](src/main/java/io/mira/platform/Fields.java) 解析并校验输入，预期错误用 [Failure.java](src/main/java/io/mira/platform/Failure.java) 表达状态码和业务码 |
-| 业务行为、权限和状态变化 | 先找所属业务类，如 [Knowledge.java](src/main/java/io/mira/platform/Knowledge.java)、[Conversations.java](src/main/java/io/mira/platform/Conversations.java)。依赖从构造器传入。新能力有独立的协作对象和边界时，按业务建小写子包 |
-| 数据访问与事务 | 领域查询和写入就近维护，需要独立存储类时沿用 [KnowledgeStore.java](src/main/java/io/mira/platform/KnowledgeStore.java) 的组织方式。连接、安装和事务复用 [Database.java](src/main/java/io/mira/platform/Database.java) |
-| 外部供应商协议 | 在所属业务子包内实现请求构造与响应解析。知识库适配器实现 [knowledge/Provider.java](src/main/java/io/mira/platform/knowledge/Provider.java)，由 [knowledge/Products.java](src/main/java/io/mira/platform/knowledge/Products.java) 注册和管理传输 |
-| 平台 v1 协议与迁移 | 共享说明和 SQL 放在仓库的 [platform/v1/](../../platform/v1/README.md)。变更数据库结构时同步核对[有序迁移与清单](../../platform/v1/migrations/manifest.json)和安装测试 |
-| 测试 | [src/test/java/io/mira/platform/](src/test/java/io/mira/platform/) 镜像被测包路径，测试类以 `Test` 结尾。跨进程接口样例放仓库的 [tests/platform/](../../tests/platform/) |
+| HTTP 装配与协议层 | [Main.java](src/main/java/io/mira/platform/Main.java) 与各入口处理器只负责解析输入（复用 [Json.java](src/main/java/io/mira/platform/Json.java)、[Fields.java](src/main/java/io/mira/platform/Fields.java)）、鉴权上下文提取、错误转换（[Failure.java](src/main/java/io/mira/platform/Failure.java)）与响应序列化，不写 SQL 或供应商协议细节 |
+| 领域服务与权限层 | 按领域归属组织（如 [Knowledge.java](src/main/java/io/mira/platform/Knowledge.java)、[Conversations.java](src/main/java/io/mira/platform/Conversations.java)），全部依赖经构造器显式注入。每个入口先验身份、租户、资源范围与撤权水位，再执行业务状态机 |
+| 存储与事务层 | 领域仓储沿用 [KnowledgeStore.java](src/main/java/io/mira/platform/KnowledgeStore.java) 组织，连接与事务统一复用 [Database.java](src/main/java/io/mira/platform/Database.java)。所有 SQL 参数化绑定且强制带 `tenant_id` 隔离条件 |
+| 外部协议适配层 | 独立放在所属业务子包（如 `knowledge/Provider.java`、`Products.java`），供应商专有字段绝不透传至 HTTP 入口或数据库主表 |
+| 共享契约与迁移 | 平台 v1 协议与 DB03 有序迁移维护在 [platform/v1/](../../platform/v1/README.md) 及 [manifest.json](../../platform/v1/migrations/manifest.json)，空库安装与重开测试必过 |
+| 自动化测试 | [src/test/java/io/mira/platform/](src/test/java/io/mira/platform/) 镜像生产包路径以 `*Test.java` 命名；跨进程接口样例归 [tests/platform/](../../tests/platform/) |
 
-例如接入新的知识库供应商，参照 [Dify.java](src/main/java/io/mira/platform/knowledge/Dify.java) 在 `knowledge/` 下添加适配器，在 `Products` 注册并补 [ProductsTest](src/test/java/io/mira/platform/knowledge/ProductsTest.java)。成员授权和交付前复核留在 `Knowledge`，供应商字段不进入 HTTP 入口。
+## 工程强约束
 
-## 项目约束与验证
+- **编码纪律**：四空格缩进、每文件一个同名顶级类型、显式导入、不可变传输对象优先使用 `record`、默认包内可见、跨包只公开必要契约。`pom.xml` 已开启 `-Xlint` 与 `failOnWarning=true`，零编译警告通过才算完成。
+- **事务与远程解耦**：状态更新、幂等键、发件意图与回执必须在 `Database.transaction` 内原子提交并核验条件更新影响行数；所有 HTTP/OIDC/模型/知识库/网关远程调用一律放在事务外并设显式超时。
+- **多租户与 DB03 纪律**：统一使用 `tenant_id` + 平级 `space_id` 与 UTC 毫秒时间戳，严禁引入 `team_id` / `m_team` 或读取旧 DB01 草稿；后续演进引入 Spring Boot / Spring AI 时保持同一业务契约、事务与权限边界不变，严禁把 SDK 运行对象持久化进数据库。
+- **脱敏与测试隔离**：日志和 `Failure` 响应严禁写入密钥、Token、SQL 参数或上游原始异常正文。单测使用 `@TempDir` 与本机受控桩服务，覆盖越权拒绝、跨租户隔离、事务回滚、同键幂等/异文 `409`、撤权即停与重启重开。
 
-- 新文件使用四空格缩进，一个同名顶级类型，显式导入。默认包内可见，跨包只公开调用方需要的类型和方法。不可变数据优先使用 `record`。
-- 读取与写入分别核对身份与资源范围，交付外部结果前复查撤权和修订变化。相关状态、幂等记录和回执在 `Database.transaction` 内原子提交，远程调用在事务外执行。
-- 用 `@TempDir` 和本机受控服务隔离测试。涉及持久化时验证回滚、重复提交与重开，涉及授权时验证跨租户和撤权拒绝。
-- 在仓库根目录运行 `mvn -f apps/api-java/pom.xml test`。当前[编译配置](pom.xml)对原始泛型、未检查操作、意外穿透、`finally` 和资源使用开启警告，警告会使构建失败。优先修正原因。平台接口变更另跑 `npm run platform:verify`，并核对新增接口样例。
+## 验证
+
+```sh
+mvn -f apps/api-java/pom.xml test
+npm run platform:verify
+```
+
+涉及架构边界或公共契约变更时，另在根目录运行 `npm run test:architecture`。

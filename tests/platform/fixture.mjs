@@ -32,10 +32,11 @@ export function mapping(tenant, provider, base, overrides = {}) {
     ...overrides,
   }
 }
-function startup(backend, extra, directory) {
-  assert.equal(backend, 'java')
+export function startup(backend, extra, directory) {
+  assert.ok(['java', 'hono'].includes(backend), '未知后端')
+  const hono = backend === 'hono'
   const jar = join(directory, 'mira-api-java.jar')
-  if (!existsSync(jar)) {
+  if (!hono && !existsSync(jar)) {
     const built = join(root, 'apps/api-java/target/mira-api-java.jar')
     assert.ok(existsSync(built), '先执行 npm run platform:build:java')
     // Maven rewrites its output in place. Pin a private copy for this service and its restarts.
@@ -48,12 +49,15 @@ function startup(backend, extra, directory) {
       .filter((k) => process.env[k] !== undefined)
       .map((k) => [k, process.env[k]]),
   )
+  const honoEntry = process.env.MIRA_TEST_DB03_RUN
+    ? ['--conditions=mira-built', join(root, 'apps/api-hono/dist/bootstrap/main.js')]
+    : [join(root, 'apps/api-hono/src/bootstrap/main.ts')]
   const child = spawn(
-    existsSync(localJava) && !process.env.JAVA_HOME ? localJava : 'java',
-    ['-jar', jar],
+    hono ? process.execPath : existsSync(localJava) && !process.env.JAVA_HOME ? localJava : 'java',
+    hono ? honoEntry : ['-jar', jar],
     {
-      cwd: root,
-      env: { ...runtime, ...extra },
+      cwd: extra.MIRA_PLATFORM_ROOT ? directory : root,
+      env: { ...runtime, ...extra, ...(hono ? { MIRA_HONO_PORT: extra.MIRA_PLATFORM_PORT ?? '0' } : {}) },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   )
@@ -78,7 +82,9 @@ function startup(backend, extra, directory) {
     let banner = ''
     child.stdout.on('data', (b) => {
       banner += b
-      const url = banner.match(/MIRA_PLATFORM_READY (http:\/\/127\.0\.0\.1:\d+)\r?\n/)
+      const url = hono
+        ? banner.match(/MIRA_HONO_LISTENING (http:\/\/127\.0\.0\.1:\d+)\r?\n/)
+        : banner.match(/MIRA_PLATFORM_READY (http:\/\/127\.0\.0\.1:\d+)\r?\n/)
       if (url) {
         clearTimeout(timer)
         resolve(url[1])
@@ -86,6 +92,7 @@ function startup(backend, extra, directory) {
     })
   })
   return {
+    pid: child.pid,
     ready,
     async close() {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
@@ -99,13 +106,9 @@ function startup(backend, extra, directory) {
   }
 }
 
-export async function fixture(t, backend) {
-  assert.ok(backends.includes(backend), '当前只支持 Java')
-  const dir = mkdtempSync(join(tmpdir(), 'mira-platform-'))
-  const database = join(dir, 'control.db'),
-    configFile = join(dir, 'config.json')
+export async function knowledgeEndpoint(t) {
   const requests = []
-  let service, base, provider
+  let provider
   const server = createServer(async (req, res) => {
     let body = ''
     for await (const part of req) body += part
@@ -122,18 +125,36 @@ export async function fixture(t, backend) {
       res.end()
     }
   })
-  t.after(async () => {
-    try {
-      await service?.close()
-    } finally {
-      server.closeAllConnections()
-      server.close()
-      rmSync(dir, { recursive: true, force: true })
-    }
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   const upstream = 'http://127.0.0.1:' + server.address().port
+  return {
+    requests,
+    upstream,
+    setProvider(fn) {
+      provider = fn
+    },
+  }
+}
+
+export async function fixture(t, backend) {
+  assert.ok(backends.includes(backend), '当前只支持 Java')
+  const dir = mkdtempSync(join(tmpdir(), 'mira-platform-'))
+  const database = join(dir, 'control.db'),
+    configFile = join(dir, 'config.json')
+  let service, base
+  const { requests, upstream, setProvider } = await knowledgeEndpoint(t)
+  t.after(async () => {
+    try {
+      await service?.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
   const config = {
     version: 1,
     keyEnv: 'MIRA_TEST_DATA_KEY',
@@ -205,9 +226,7 @@ export async function fixture(t, backend) {
     call,
     ok,
     reject,
-    setProvider(fn) {
-      provider = fn
-    },
+    setProvider,
     async refuseStart(target = backend, patch = {}) {
       const next = startup(target, { ...env, ...patch }, dir)
       try {

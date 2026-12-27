@@ -14,16 +14,20 @@ import {
 } from '../../shared/src/authority.ts'
 import {
   businessHash,
+  managementRights,
   actions,
   owner,
   packages,
   packageHash,
+  toolRules,
   tools,
   validate,
+  validateTools,
   writes,
   type Principal,
   type Config,
 } from './config.ts'
+import { fulfillment, purchasingTools } from './procurement.ts'
 import { closeWaiting } from './first-use.ts'
 import { reference, type Journal } from './journal.ts'
 import { probe, checkTarget } from './capabilities.ts'
@@ -31,7 +35,13 @@ import { request } from './provider.ts'
 import type { Dispatch, Invocation } from './dispatch.ts'
 import type { RemoteStock } from './remote.ts'
 
-const context = z.strictObject({ actor: id, tenant: id, session: key, team: id })
+const context = z.strictObject({
+  actor: id,
+  tenant: id,
+  session: key,
+  team: id.optional(),
+  space: id.optional(),
+})
 const invocation = context.extend({
   callId: id,
   execution: id,
@@ -41,6 +51,7 @@ const invocation = context.extend({
   chain: id,
   mode: z.enum(['user', 'position', 'delegated']),
   action: z.enum(actions),
+  tool: id.optional(),
   args: z.record(z.string(), z.unknown()),
   intentRef: id,
   intentRevision: z.int().nonnegative(),
@@ -57,8 +68,21 @@ const decision = z.object({
   dispatchEpoch: id,
   expiresAt: z.int(),
 })
-const management = context.extend({
-  op: z.enum(['status', 'probe', 'propose', 'approve', 'withdraw', 'reject']),
+const managementInput = context.extend({
+  op: z.enum([
+    'status',
+    'probe',
+    'propose',
+    'approve',
+    'withdraw',
+    'reject',
+    'proposeTools',
+    'approveTools',
+    'withdrawTools',
+    'rejectTools',
+  ]),
+  requestId: id.optional(),
+  tools: z.unknown().optional(),
   rules: z.unknown().optional(),
   version: z.int().optional(),
   digest: key.optional(),
@@ -66,51 +90,111 @@ const management = context.extend({
 type Installation = Config['installations'][number]
 
 async function administer(j: Journal, installation: Installation, input: unknown) {
-  const p = management.parse(input)
+  const p = managementInput.parse(input)
   ensure(installation.admins.includes(p.actor), 403, 'administrator_required')
+  const management: readonly string[] = installation.administration
+    ? (installation.administration.find((record) => record.actor === p.actor)?.rights ?? [])
+    : managementRights
+  const isTool = p.op.endsWith('Tools')
+  const op = isTool ? p.op.slice(0, -5) : p.op
+  const scope = isTool ? 'tools' : 'policy'
+  const duty = op === 'approve' || op === 'reject' ? 'review' : 'manage'
+  ensure(
+    management.length && (op === 'status' || management.includes(scope + '.' + duty)),
+    403,
+    'administrator_required',
+  )
+  ensure(!('tools' in p && p.op !== 'proposeTools') && !('rules' in p && p.op !== 'propose'))
   const checks = p.op === 'probe' ? await probe(j.cfg) : undefined
-  const needsEvidence = p.op === 'approve' || p.op === 'propose'
+  const table = isTool ? 'tool_revisions' : 'policies'
+  const needsEvidence = op === 'approve' || op === 'propose'
   const target = needsEvidence ? await checkTarget(j.cfg).catch(() => undefined) : undefined
   const verify = (raw: unknown) => {
+    if (isTool) {
+      const entries = validateTools(j.cfg, raw)
+      if (entries.some((r) => r.enabled)) ensure(target?.warehouse, 409, 'target_unverified')
+      return entries
+    }
     const parsed = validate(j.cfg, raw)
     if (parsed.some((r) => r.enabled)) ensure(target?.warehouse, 409, 'target_unverified')
     if (parsed.some((r) => r.enabled && r.writeReuse))
       ensure(target?.writeReuse, 409, 'transaction_unverified')
     return parsed
   }
-  if (p.op !== 'status' && p.op !== 'probe')
+  if (op !== 'status' && op !== 'probe')
     j.write(() => {
-      const current = j.published()
-      const next = current.version + 1
-      if (p.op === 'propose') {
-        const rules = JSON.stringify(verify(p.rules))
-        ensure(p.version === current.version, 409, 'revision_conflict')
+      if (p.requestId) {
+        const digest = sha(JSON.stringify([p.op, p.version, p.digest, p.rules, p.tools]))
+        const prior = j.db
+          .prepare('SELECT digest FROM admin_commands WHERE installation=? AND actor=? AND request=?')
+          .get(installation.id, p.actor, p.requestId)
+        ensure(!prior || prior.digest === digest, 409, 'command_conflict')
+        if (prior) return
+        j.db
+          .prepare('INSERT INTO admin_commands VALUES(?,?,?,?)')
+          .run(installation.id, p.actor, p.requestId, digest)
+      }
+      const current = isTool ? j.openings().toolVersion : j.published().version
+      const next = current + 1
+      if (op === 'propose') {
+        ensure(!p.digest && (isTool ? !p.rules : !p.tools))
+        const rules = JSON.stringify(verify(isTool ? p.tools : p.rules))
+        ensure(p.version === current, 409, 'revision_conflict')
         ensure(
           j.db
-            .prepare('INSERT OR IGNORE INTO policies VALUES(?,?,?,?,NULL,?)')
+            .prepare('INSERT OR IGNORE INTO ' + table + ' VALUES(?,?,?,?,NULL,?)')
             .run(next, rules, sha(rules), p.actor, seconds()).changes,
           409,
           'pending_review',
         )
       } else {
+        ensure(!p.tools && !p.rules)
         ensure(p.version === next, 409, 'revision_conflict')
-        const row = j.db.prepare('SELECT * FROM policies WHERE version=? AND approver IS NULL').get(next)
+        const row = j.db.prepare('SELECT * FROM ' + table + ' WHERE version=? AND approver IS NULL').get(next)
         ensure(row && p.digest === row.digest && sha(String(row.rules)) === row.digest, 409, 'stale_review')
         ensure(
-          p.op === 'withdraw' ? row.author === p.actor : row.author !== p.actor,
+          op === 'withdraw' ? row.author === p.actor : row.author !== p.actor,
           403,
           'independent_reviewer_required',
         )
-        if (p.op === 'approve') {
+        if (op === 'approve') {
           verify(JSON.parse(String(row.rules)))
-          j.db.prepare('UPDATE policies SET approver=? WHERE version=?').run(p.actor, next)
-        } else j.db.prepare('DELETE FROM policies WHERE version=? AND approver IS NULL').run(next)
+          ensure(
+            j.db
+              .prepare('UPDATE ' + table + ' SET approver=? WHERE version=? AND approver IS NULL')
+              .run(p.actor, next).changes,
+            409,
+          )
+        } else
+          ensure(
+            j.db.prepare('DELETE FROM ' + table + ' WHERE version=? AND approver IS NULL').run(next).changes,
+            409,
+          )
       }
       j.audit(p.op, p.actor, String(next))
     })
+  const answer: Record<string, unknown> = { management }
+  if (management.some((right) => right.startsWith('tools.'))) {
+    const candidate = j.db.prepare('SELECT * FROM tool_revisions WHERE approver IS NULL').get()
+    ensure(!candidate || candidate.digest === sha(String(candidate.rules)), 503, 'tools_unavailable')
+    Object.assign(answer, {
+      ...j.openings(),
+      eligible: toolRules(j.cfg).map(({ mode, tool, clients, fields }) => ({ mode, tool, clients, fields })),
+      pendingTools: candidate
+        ? {
+            digest: candidate.digest,
+            version: candidate.version,
+            author: candidate.author,
+            tools: JSON.parse(String(candidate.rules)),
+          }
+        : null,
+    })
+  }
+  if (!management.some((right) => right.startsWith('policy.'))) return answer
   const pending = j.db.prepare('SELECT * FROM policies WHERE approver IS NULL').get()
   ensure(!pending || pending.digest === sha(String(pending.rules)), 503, 'policy_unavailable')
   return {
+    ...answer,
     ...j.published(),
     checks,
     allowWriteReuse: j.cfg.allowWriteReuse,
@@ -143,6 +227,11 @@ async function administer(j: Journal, installation: Installation, input: unknown
     GROUP BY c.origin ORDER BY c.origin`,
       )
       .all(Date.now() - 86400000),
+    measurements: j.db
+      .prepare(
+        "SELECT correlation AS kind,count(*) AS count FROM audit WHERE kind='measurement' AND at>=? GROUP BY correlation ORDER BY correlation",
+      )
+      .all(Date.now() - 86400000),
     counts: j.db.prepare('SELECT state,count(*) AS count FROM calls GROUP BY state').all(),
   }
 }
@@ -171,9 +260,12 @@ export async function installationRoute(
   const base = context.parse({
     tenant: data.tenant,
     team: data.team,
+    space: data.space,
     actor: data.actor,
     session: data.session,
   })
+  ensure(!!base.space !== !!base.team)
+  const space = base.space ?? base.team!
   ensure(
     base.tenant === cfg.tenant && cfg.subjects.some((a) => a.actor === base.actor),
     403,
@@ -187,12 +279,19 @@ export async function installationRoute(
     application: install.id,
     client: install.id,
     authority: sha(JSON.stringify([cfg.tenant, install.id, base.actor, base.session])),
-    chain: base.team,
+    chain: space,
     actions: install.actions,
     display: 'Mira 工作台',
     redirect: install.origin,
     interactive: true,
     check: async () => j.valid(p, j.active().version),
+  }
+  if (u.pathname === '/gateway/v1/operations/disclosure') {
+    const { operationId } = context.extend({ operationId: id }).parse(data)
+    const fields = j.receiptFields(p)
+    const order = j.getOrder(operationId, p)
+    j.write(() => j.audit('receipt_disclosure', order.operation, sha(p.authority)))
+    return reply(res, 200, { operationId, fields, revision: order.revision })
   }
   if (u.pathname === '/gateway/v1/sessions/revoke') {
     context.parse(data)
@@ -222,9 +321,37 @@ export async function installationRoute(
         row.enabled &&
         (!row.writeReuse || target.writeReuse),
     )
-    return reply(res, 200, { state: 'ready', actions: allowed.map((row) => row.action) })
+    const openings = j.openings()
+    const available = openings.tools
+      .filter(
+        (x) =>
+          x.mode === 'user' &&
+          x.enabled &&
+          x.clients.includes(install.id) &&
+          allowed.some((row) => tools.some((t) => t.action === row.action && t.name === x.tool)),
+      )
+      .map(({ mode, tool, enabled, fields, version }) => ({ mode, tool, enabled, fields, version }))
+    return reply(res, 200, {
+      state: 'ready',
+      actions: allowed
+        .map((r) => r.action)
+        .filter((action) =>
+          available.some((x) => tools.some((t) => t.action === action && t.name === x.tool)),
+        ),
+      ...(base.space
+        ? {
+            tools: [...available, ...purchasingTools(cfg, openings.tools, install.id, space)],
+            toolVersion: openings.toolVersion,
+            policyVersion: current.version,
+          }
+        : {}),
+    })
   }
   j.valid(p, j.active().version)
+  if (data.tool === 'purchase_fulfillment') {
+    ensure(u.pathname === (data.probe ? '/gateway/v1/operations/resolve' : '/gateway/v1/invocations'))
+    return reply(res, 200, await fulfillment(j, install, p, raw, data))
+  }
   if (u.pathname === '/gateway/v1/interactions/resolve' || u.pathname === '/gateway/v1/interactions/cancel') {
     const info = context
       .extend({
@@ -274,12 +401,14 @@ export async function installationRoute(
     403,
     'expired_or_disallowed',
   )
-  const tool = tools.find((t) => t.action === input.action)!
+  const tool = tools.find((t) => t.action === input.action && (!input.tool || input.tool === t.name))
+  ensure(tool, 403, 'not_authorized')
   const args = tool.schema.parse(input.args)
   const business = sha(JSON.stringify([install.id, input.execution, input.step, input.occurrence]))
   const hash = sha(raw)
   p.mode = input.mode
-  p.chain = sha(JSON.stringify([base.team, input.chain]))
+  p.chain = sha(JSON.stringify([space, input.chain]))
+  j.requireTool(p, input.action, tool.name)
   p.interactive = input.mode === 'user'
   if (input.mode !== 'user') {
     ensure(
@@ -295,7 +424,7 @@ export async function installationRoute(
     p.duty = {
       assignment: input.chain,
       position: input.step,
-      team: base.team,
+      team: space,
       mode: input.mode,
       sku: tools[0].schema.parse(args).sku,
     }
@@ -314,10 +443,11 @@ export async function installationRoute(
       intentRevision,
       interactionId: input.ref?.interactionId ?? '',
     }
+    j.measure(op === 'consume' ? 'internal_consume' : 'internal_check')
     const result = decision.parse(
       await request(
         install.origin +
-          (p.duty ? '/api/gateway/assignments/' : '/api/gateway/dispatch-authorizations/') +
+          (p.duty && input.team ? '/api/gateway/assignments/' : '/api/gateway/dispatch-authorizations/') +
           op,
         {
           method: 'POST',
@@ -348,7 +478,7 @@ export async function installationRoute(
   await p.check()
   if (u.pathname === '/gateway/v1/operations/resolve') {
     ensure(writes(input.action), 403)
-    const order = j.find(p, business, businessHash(input.action, args))
+    const order = j.resolveOrder(p, input.callId, business, businessHash(input.action, args))
     if (!order) return reply(res, 200, { status: 'unsent', intentRevision: 0 })
     ensure(order.action === input.action, 403)
     return reply(res, 200, {
@@ -356,10 +486,12 @@ export async function installationRoute(
       status: order.status,
       revision: order.revision,
       intentRevision: order.intent,
+      receiptId: j.receiptId(install.id, order),
     })
   }
   ensure(u.pathname === '/gateway/v1/invocations', 404)
   const operation: Invocation = {
+    projection: tool.name === 'stock_availability' ? tool.name : undefined,
     action: input.action,
     args,
     principal: p,

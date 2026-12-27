@@ -1,13 +1,21 @@
 import { ZodError } from 'zod'
 import { Denied, ensure, seconds, sha } from '../../shared/src/authority.ts'
-import { type Policy, type Principal, writes } from './config.ts'
+import { type Policy, type Principal, writes, windowSeconds } from './config.ts'
 import { Journal } from './journal.ts'
-import { Authority } from './provider.ts'
+import { Authority, Deferred } from './provider.ts'
 import { ReadRotation } from './rotation.ts'
 import { adapters } from './adapters.ts'
 import { FirstUse, type Ticket, type Pending } from './first-use.ts'
 export type Material = Pending & { source: string }
 
+type Group = {
+  actor: string
+  client: string
+  authority: string
+  members: Set<() => boolean>
+  invalid: boolean
+  result?: Promise<Ticket | undefined>
+}
 export class Credentials {
   readonly journal: Journal
   readonly authority: Authority
@@ -17,7 +25,9 @@ export class Credentials {
     string,
     Pick<Principal, 'actor' | 'client' | 'authority'> & { ticket: Ticket }
   >()
-  private readonly inflight = new Map<string, Promise<Ticket>>()
+  private readonly inflight = new Map<string, Group>()
+  private readonly backoff = new Map<string, number>()
+  private active = 0
   constructor(journal: Journal, authority: Authority) {
     this.journal = journal
     this.authority = authority
@@ -26,9 +36,18 @@ export class Credentials {
   }
   reject(token: string) {
     this.journal.block(token)
+    this.authority.invalidateEvidence()
     for (const [k, item] of this.cache) if (item.ticket.token === token) this.cache.delete(k)
   }
   invalidate(actor: string, client?: string, authority?: string) {
+    this.authority.invalidateEvidence()
+    for (const group of this.inflight.values())
+      if (
+        group.actor === actor &&
+        (!client || group.client === client) &&
+        (!authority || group.authority === authority)
+      )
+        group.invalid = true
     for (const [key, entry] of this.cache) {
       if (
         entry.actor === actor &&
@@ -46,11 +65,19 @@ export class Credentials {
     app?: string,
     reuse = false,
     duty?: Principal['duty'],
+    evidence?: { scope: string; seconds: number },
   ) {
     const cfg = this.journal.cfg
     const client = mode === 'machine' ? cfg.screen! : mode === 'reconcile' ? cfg.reconciler! : cfg.downstream
     const machine = mode === 'machine' || mode === 'reconcile'
-    const claims = await this.authority.inspect(token, cfg.resource)
+    const { claims, deadline } = evidence?.seconds
+      ? await this.authority.forDispatch(
+          token,
+          evidence.scope,
+          evidence.seconds,
+          Number(this.journal.db.prepare('SELECT coalesce(max(sequence),0) n FROM authority').get()?.n),
+        )
+      : { claims: await this.authority.inspect(token, cfg.resource), deadline: Infinity }
     // A supplied stable number does not replace the subject binding.
     // Pairwise identifiers must have an approved mapping in this installation.
     const mapped = machine
@@ -85,19 +112,21 @@ export class Credentials {
     )
     if (reuse)
       ensure(claims.transaction_reuse === true && claims.origin_client === app, 403, 'reuse_not_permitted')
-    return claims.exp - 5
+    return Math.min(claims.exp - 5, deadline / 1000)
   }
-  private async obtain(p: Principal, r: Policy, domain: string) {
+  private async obtain(p: Principal, r: Policy, domain: string, live: () => boolean) {
     ensure(r.adapter !== 'oauth')
-    const { token, deadline } = await adapters[r.adapter]({ authority: this.authority, p, r })
+    this.journal.measure('resolution')
+    const { token, deadline } = await adapters[r.adapter]({ authority: this.authority, p, r, live })
+    ensure(live(), 409, 'cancelled')
     const expires = Math.min(
       deadline,
       await this.verify(token, p.actor, p.mode, r.action, p.application, r.writeReuse, p.duty),
     )
-    return { token, domain, expires, until: Math.min(expires, seconds() + r.cache) }
+    return { token, domain, expires, until: Math.min(expires, seconds() + windowSeconds(r)) }
   }
   private remember(ticket: Ticket, r: Policy, p: Principal) {
-    if ((!writes(r.action) || r.writeReuse) && r.cache > 0 && ticket.until > seconds()) {
+    if ((!writes(r.action) || r.writeReuse) && windowSeconds(r) > 0 && ticket.until > seconds()) {
       if (this.cache.size >= 2048) this.cache.delete(this.cache.keys().next().value!)
       this.cache.set(ticket.domain, { ticket, actor: p.actor, client: p.client, authority: p.authority })
     }
@@ -108,11 +137,15 @@ export class Credentials {
     domain: string,
     version: number,
     first?: string,
+    aborted?: () => boolean,
+    call?: string,
+    generation?: string,
   ): Promise<Material | undefined> {
+    ensure(!aborted?.(), 409, 'cancelled')
     this.journal.valid(p, version)
     const ready = first ? this.first.take(first) : undefined
     const cached = this.cache.get(domain)?.ticket
-    if (!first && r.cache && cached && cached.until > seconds()) {
+    if (!first && windowSeconds(r) && cached && cached.until > seconds()) {
       try {
         this.journal.valid(p, version, cached.token)
         return { ...cached, source: 'hit' }
@@ -123,59 +156,111 @@ export class Credentials {
     }
     if (ready) {
       ensure(ready.domain === domain && ready.expires > seconds(), 409, 'credential_mismatch')
-      ready.until = Math.min(ready.expires, seconds() + r.cache)
+      ready.until = Math.min(ready.expires, seconds() + windowSeconds(r))
       this.journal.valid(p, version, ready.token)
       if (ready.renewal)
         ensure(!!r.refreshSeconds && ready.renewal.expires > seconds(), 403, 'rotation_expired')
       this.remember({ token: ready.token, domain, expires: ready.expires, until: ready.until }, r, p)
       return { ...ready, source: 'first' }
     }
-    if (r.adapter === 'oauth') {
-      if (first || !r.refreshSeconds || !this.rotation) return
-      const fresh = await this.rotation.rotate(p, version, domain, async (refresh_token) => {
-        const cfg = this.journal.cfg
-        const response = await this.authority.token(cfg.downstream, {
-          grant_type: 'refresh_token',
-          refresh_token,
-          resource: cfg.resource,
-          scope: r.action,
-        })
-        ensure(
-          response.refresh_token &&
-            response.refresh_token !== refresh_token &&
-            (!('scope' in response) || response.scope === r.action),
-          403,
-          'rotation_mismatch',
-        )
-        const expires = await this.verify(response.access_token, p.actor, p.mode, r.action, p.application)
-        return { token: response.access_token, expires, next: response.refresh_token }
-      })
-      if (!fresh) return
-      this.journal.valid(p, version, fresh.token)
-      const ticket = { ...fresh, domain, until: Math.min(fresh.expires, seconds() + r.cache) }
-      this.remember(ticket, r, p)
-      return { ...ticket, source: 'refresh' }
+    const rotating = r.adapter === 'oauth'
+    if (rotating && (first || !r.refreshSeconds || !this.rotation)) return
+    // Refresh generations are serialized even when ordinary cache coalescing
+    // is off. A zero-window follower must get a retry status, never consent.
+    const combine = rotating || (r.coalesceReads && p.channel !== 'reconcile' && !writes(r.action))
+    const prior = combine ? this.inflight.get(domain) : undefined
+    const liveGroup = (group: Group) => !group.invalid && [...group.members].some((active) => active())
+    const other = prior && liveGroup(prior) ? prior : undefined
+    const cfg = this.journal.cfg
+    const until = this.backoff.get(domain)
+    if (until) {
+      ensure(Date.now() >= until, 429, 'resolution_throttled')
+      this.backoff.delete(domain)
     }
-    const other = r.merge ? this.inflight.get(domain) : undefined
-    const work = other ?? this.obtain(p, r, domain)
-    if (!other && r.merge) this.inflight.set(domain, work)
+    if (other) ensure(other.members.size < cfg.maxWaiters, 429, 'resolution_busy')
+    else ensure(this.active < cfg.maxResolutions, 429, 'resolution_busy')
+    const group: Group = other ?? {
+      actor: p.actor,
+      client: p.client,
+      authority: p.authority,
+      members: new Set(),
+      invalid: false,
+    }
+    const member = () => !aborted?.()
+    group.members.add(member)
+    if (!other) {
+      if (combine) this.inflight.set(domain, group)
+      this.active++
+      const live = () => liveGroup(group)
+      group.result = Promise.resolve()
+        .then(async () => {
+          ensure(live(), 409, 'cancelled')
+          if (!rotating) return this.obtain(p, r, domain, live)
+          const fresh = await this.rotation!.rotate(p, version, domain, async (refresh_token) => {
+            const cfg = this.journal.cfg
+            this.journal.measure('resolution')
+            const response = await this.authority.token(cfg.downstream, {
+              grant_type: 'refresh_token',
+              refresh_token,
+              resource: cfg.resource,
+              scope: r.action,
+            })
+            ensure(
+              response.refresh_token &&
+                response.refresh_token !== refresh_token &&
+                (!('scope' in response) || response.scope === r.action),
+              403,
+              'rotation_mismatch',
+            )
+            const expires = await this.verify(response.access_token, p.actor, p.mode, r.action, p.application)
+            return { token: response.access_token, expires, next: response.refresh_token }
+          })
+          if (!fresh) return
+          this.journal.valid(p, version, fresh.token)
+          return { ...fresh, domain, until: Math.min(fresh.expires, seconds() + windowSeconds(r)) }
+        })
+        .catch((error) => {
+          if (error instanceof Deferred) {
+            if (this.backoff.size >= 2048) this.backoff.delete(this.backoff.keys().next().value!)
+            this.backoff.set(domain, error.until)
+          }
+          throw error
+        })
+        .finally(() => {
+          this.active--
+          if (this.inflight.get(domain) === group) this.inflight.delete(domain)
+        })
+    }
     try {
-      const t = await work
+      const t = await group.result!
+      ensure(member() && !group.invalid, 409, 'cancelled')
+      if (!t) return
+      if (other && rotating) ensure(t.until > seconds(), 409, 'refresh_busy')
       this.journal.valid(p, version, t.token)
+      if (call) this.journal.checkBinding(call, generation)
       this.remember(t, r, p)
-      return { ...t, source: other ? 'merged' : r.adapter }
+      return { ...t, source: other ? 'merged' : rotating ? 'refresh' : r.adapter }
     } finally {
-      if (!other && r.merge) this.inflight.delete(domain)
+      group.members.delete(member)
     }
   }
   close() {
     this.cache.clear()
+    for (const group of this.inflight.values()) group.invalid = true
+    this.backoff.clear()
     this.first.close()
   }
 }
 export function authorityError(e: unknown) {
   // Only called around credential resolution and verification. Invalid upstream
   // data is a tool failure, not an instruction to edit valid business inputs.
+  if (
+    e instanceof Denied &&
+    ['refresh_unknown', 'refresh_busy', 'resolution_busy', 'resolution_throttled', 'cancelled'].includes(
+      e.message,
+    )
+  )
+    return e
   if (e instanceof ZodError) return new Denied(502, 'target_authorization_unavailable')
   return e instanceof Denied
     ? new Denied(e.status === 401 ? 403 : e.status, 'target_authorization_unavailable')

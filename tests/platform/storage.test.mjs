@@ -3,13 +3,13 @@ import test from 'node:test'
 import { readFileSync, readdirSync, cpSync, appendFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { backends, fixture, user, hit, mapping, key, root } from './fixture.mjs'
+import { backends, fixture, user, hit, mapping, key, root, startup } from './fixture.mjs'
 
 const read = (file) => readFileSync(join(root, file), 'utf8')
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 
 // Compare actual DDL, not just names or the two implementations' agreement with one another.
-test('PF07 | DB01 每个迁移片段、索引、触发器与获批表定义一致，按清单顺序交付', () => {
+test('PF07 | DB01 归档链每个迁移片段、索引、触发器与获批表定义一致，按清单顺序交付', () => {
   const design = read('docs/设计/评审稿/修订定义/控制库-SQLite.md')
   const plan = read('docs/设计/评审稿/DB01-分阶段实施清单.md')
   const names = [...plan.matchAll(/<a id="plan-m_(\w+)"/g)].map((match) => match[1])
@@ -207,4 +207,47 @@ test('DB03 | 三批现行责任、独立网关与退役编号逐项守恒', () =
       .sort((a, b) => a - b),
     [52, 53, 54, 56, 70, 84, 160, 161, 162, 200, 201, 202, 203, 204],
   )
+})
+
+test('PF07 DB03 | neither implementation can adopt the other installation or its live writer', async (t) => {
+  const { db03Fixture } = await import('./db03-fixture.mjs')
+  const f = await db03Fixture(t)
+  f.save()
+  const jar = join(f.dir, 'mira-api-java.jar')
+  if (process.env.MIRA_TEST_JAVA_JAR && !existsSync(jar)) cpSync(process.env.MIRA_TEST_JAVA_JAR, jar)
+  const refuse = async (backend, env) => {
+    const other = startup(backend, env, f.dir)
+    try {
+      await assert.rejects(other.ready, /MIRA_PLATFORM_START_FAILED/)
+    } finally {
+      await other.close()
+    }
+  }
+  for (const backend of ['java', 'hono']) {
+    const foreign = backend === 'java' ? 'hono' : 'java'
+    const database = join(f.dir, backend + '.sqlite')
+    const env = { ...f.env, MIRA_PLATFORM_DB: database }
+    const service = startup(backend, env, f.dir)
+    try {
+      const base = await service.ready
+      await refuse(foreign, env)
+      assert.deepEqual(await (await fetch(base + '/api/v1/profile')).json(), {
+        backend,
+        schemaVersion: 'DB03',
+      })
+    } finally {
+      await service.close()
+    }
+    const files = [database, database + '.witness']
+    const fingerprints = () => files.map((file) => digest(readFileSync(file)))
+    const original = fingerprints()
+    await refuse(foreign, env)
+    assert.deepEqual(fingerprints(), original)
+    const reopened = startup(backend, env, f.dir)
+    try {
+      await reopened.ready
+    } finally {
+      await reopened.close()
+    }
+  }
 })

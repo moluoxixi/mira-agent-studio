@@ -1,5 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { readFileSync, existsSync, mkdirSync } from 'node:fs'
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import type { RuntimeGrant } from '@mira/contracts/execution'
+import { fastRequest, openFast, type FastResource } from './fast.ts'
 import { resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -141,4 +144,64 @@ export function makeRunner(
     controller(opts, dataDir)
   }
   return new Sandboxes(opts)
+}
+
+// Explicitly selected local rehearsal. This path has no Docker, KVM, cluster or remote credentials.
+export async function rehearsalFast(plan: RuntimeGrant, directory: string) {
+  check(plan.provider === 'fast' && (plan.suiteId === 'E3' || plan.suiteId === 'E4') && !plan.reuse)
+  const request = fastRequest({
+    version: '1.3.0',
+    requestId: plan.allocationId,
+    timeoutSeconds: plan.timeoutSeconds,
+    saveReserveSeconds: plan.saveReserveSeconds,
+    idleDestroySeconds: plan.idleDestroySeconds,
+    templateId: 'mira-' + plan.engine,
+    network: 'deny',
+  })
+  const intent = {
+    request,
+    epoch: plan.ticket.instanceEpoch,
+    origin: 'local',
+    deadline: plan.deadline,
+    saveReserveSeconds: plan.saveReserveSeconds,
+  }
+  let item: FastResource | undefined
+  let root = ''
+  const fast = openFast({
+    origin: 'local',
+    async create(req) {
+      check(!item && req.metadata['mira-request'] === plan.allocationId)
+      const id = randomUUID()
+      root = mkdtempSync(resolve(directory, 'guest-'))
+      item = {
+        id,
+        requestId: plan.allocationId,
+        uid: randomUUID(),
+        epoch: intent.epoch,
+        allocatedAt: Date.now(),
+        expiresAt: intent.deadline,
+        runtimeReady: true,
+        dataPlaneReady: true,
+        endpoint: intent.origin + '/' + id,
+        stopped: false,
+      }
+    },
+    async list(requestId) {
+      return item && requestId === item.requestId ? [item] : []
+    },
+    async delete(id, uid) {
+      check(item && item.id === id && item.uid === uid && root)
+      rmSync(root, { recursive: true })
+      check(!existsSync(root))
+      item = { ...item, runtimeReady: false, dataPlaneReady: false, stopped: true }
+    },
+  })
+  const current = await fast.allocate(intent)
+  check(current, '资源待核对', 409)
+  return {
+    root,
+    providerReceipt: current.uid,
+    expiresAt: current.expiresAt,
+    stop: () => fast.stop(intent, current),
+  }
 }

@@ -172,9 +172,8 @@ export function visit(t: TestContext, path: string, reply: Row | Row[], reviews:
     imports[key] = { ...read(key + '.ts') }
     if (key === 'modules/workbench/directory/client')
       imports['modules/workbench/directory/public'] = imports[key]
-    if (key === 'modules/workbench/tasks/composables/useWork')
-      Object.assign(imports['modules/workbench/tasks/public'], imports[key])
   }
+  imports['modules/workbench/tasks/ui'] = read('modules/workbench/tasks/ui.ts')
   async function mount<Args extends unknown[] = []>(
     file: string,
     props: Row = {},

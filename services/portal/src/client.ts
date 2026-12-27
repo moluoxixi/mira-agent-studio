@@ -67,6 +67,7 @@ export function start(c: Config, m: Discovery, state: string, verifier: string) 
 }
 export const definitions = {
   stock_lookup: { label: '查询库存', scope: 'stock.read' },
+  stock_availability: { label: '查询商品可用量', scope: 'stock.read' },
   submit_outbound: { label: '申请出库', scope: 'stock.submit' },
   get_outbound: { label: '查询回执', scope: 'stock.receipt' },
   cancel_outbound: { label: '撤销申请', scope: 'stock.cancel' },
@@ -264,6 +265,29 @@ export async function authorize(c: Config, m: Discovery, code: string, verifier:
       throw new Denied(503, 'target_authorization_unavailable')
     ensure(msg.result && !msg.result.isError, 403, 'business_unavailable')
     t.result = z.record(z.string(), z.unknown()).parse(msg.result.structuredContent)
+    // A business-key lookup is a locator. Request any final receipt by
+    // its original number, under a second independent read authorization.
+    if (recover) {
+      const location = z
+        .strictObject({ operationId: id, status: id, revision: z.int().positive() })
+        .parse(t.result)
+      if (['done', 'denied', 'rejected', 'cancelled'].includes(location.status)) {
+        const detail = await rpc('tools/call', {
+          name: 'get_outbound',
+          arguments: { operationId: location.operationId },
+        })
+        ensure(detail.result && !detail.result.isError, 403, 'receipt_unavailable')
+        const fact = z.record(z.string(), z.unknown()).parse(detail.result.structuredContent)
+        ensure(
+          fact.operationId === location.operationId &&
+            fact.status === location.status &&
+            fact.revision === location.revision,
+          409,
+          'receipt_changed',
+        )
+        t.result = fact
+      }
+    }
     t.intent = undefined
     t.revision = Number(t.result.intentRevision ?? 0)
     t.phase = t.result.status === 'unknown' ? 'uncertain' : t.result.status === 'unsent' ? 'expired' : 'done'
