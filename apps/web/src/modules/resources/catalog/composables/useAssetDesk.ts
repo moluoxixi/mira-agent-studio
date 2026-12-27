@@ -1,4 +1,5 @@
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useLatest } from '../../../../composables/useLatest'
 import { can, principal } from '../../../../utils/request/platform'
 import { current } from '../../../../router/navigation'
 import { useResourceAction } from '../../authoring/public'
@@ -21,6 +22,15 @@ export function useAssetDesk(kind: Kind, editor: Editor) {
   )
   const diff = ref<Compare>()
   const before = ref<number>()
+  const comparison = useLatest(() => String(before.value))
+  watch(
+    [principal, selected],
+    () => {
+      comparison.cancel()
+      diff.value = undefined
+    },
+    { flush: 'sync' },
+  )
   const shelf = computed(() => assetShelf(items.value))
   const versions = computed(() =>
     items.value
@@ -40,13 +50,22 @@ export function useAssetDesk(kind: Kind, editor: Editor) {
       (!can(kind + 's.save') && !(kind === 'soul' && can('souls.import'))),
   )
   const eligible = computed(() => owner.value && !!selected.value && can(kind + 's.read'))
+  const canCompare = computed(() => eligible.value && can(kind + 's.diff'))
   const changed = computed(
     () => op.unsaved || (active.value && title.value !== (selected.value?.title ?? '')),
   )
+  function setTitle(value: string) {
+    if (!readonly.value && !op.reason) title.value = value
+  }
+  function setBefore(revision: number | undefined) {
+    if (!previous.value.some((row) => row.revision === revision)) return
+    before.value = revision
+    diff.value = undefined
+  }
   function reset() {
     editor.reset()
     active.value = false
-    diff.value = undefined
+    before.value = undefined
     selected.value = undefined
     title.value = ''
   }
@@ -87,18 +106,25 @@ export function useAssetDesk(kind: Kind, editor: Editor) {
     const row = selected.value
     if (!row || changed.value || row.state !== 'draft' || op.reason) return
     if (!window.confirm('将「' + row.title + '」修订 ' + row.revision + ' 发布为不可变版本吗？')) return
-    return op.submit(async (key) => {
-      await publishAsset(key, kind, row)
+    return op.submit(async (command) => {
+      await publishAsset(command, kind, row)
       await reload(row.id)
     }, '已发布。后续修改仅生成新草稿。')
   }
   function compare() {
     const row = selected.value,
       from = before.value
-    if (!row || !from || row.state !== 'published') return
-    diff.value = undefined
+    if (!row || !from || row.state !== 'published' || !canCompare.value || changed.value || op.reason) return
     return op.run(async () => {
-      diff.value = await compareAssets(kind, row.id, from, row.revision)
+      op.guard()
+      const keep = comparison.begin()
+      diff.value = undefined
+      try {
+        const result = await compareAssets(kind, row.id, from, row.revision)
+        if (keep()) diff.value = result
+      } catch (error) {
+        if (keep()) throw error
+      }
     })
   }
   function exportVersion() {
@@ -121,9 +147,12 @@ export function useAssetDesk(kind: Kind, editor: Editor) {
     owner,
     readonly,
     eligible,
+    canCompare,
     changed,
     before,
     diff,
+    setTitle,
+    setBefore,
     open,
     refresh,
     reload,

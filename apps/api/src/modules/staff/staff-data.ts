@@ -1,26 +1,29 @@
+import { privateScope } from '../../domain/core.ts'
+import { staffQueries } from './repository.generated.ts'
 import { exportCheck } from '../governance/public.ts'
 import { assetFor } from '../files/public.ts'
 import { publicProgress } from '../operations/public.ts'
 import {
-  jobOrigins,
-  jobSourcesCurrent,
-  jobSourcesVisible,
-  sourcesAvailable,
   confirmWording,
   recallableMemories,
   reviewDate,
   reviewReason,
   storedMemories,
-  policyText,
 } from '../knowledge/public.ts'
+import {
+  jobOrigins,
+  jobSourcesCurrent,
+  jobSourcesVisible,
+  sourcesAvailable,
+  policyText,
+} from '../library-access/public.ts'
 import type { ReviewMemory } from '@mira/domain/policy-doc'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { liveOf, type Space, type Action } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { Model } from '@mira/contracts/models'
 import {
   finalCase,
-  type StaffCase,
   type Employee,
   type StaffPlan,
   type EmployeeView,
@@ -28,22 +31,20 @@ import {
   type CaseDetail,
   type CaseOutput,
 } from '@mira/domain/staff'
+import type { CaseFile, StoredPlan } from '../../domain/staff-records.ts'
 import type { StaffMemory, Lane } from '@mira/contracts/staff'
 import { pendingJob, type WorkItem } from '@mira/domain/web'
 import { allow, check, required, text, uid } from '@mira/runner/guards'
+import { badge, staffCounts, capability } from './staff-policy.ts'
 import {
-  badge,
-  staffCounts,
   manages,
   visible,
-  privateScope,
   laneFor,
-  capability,
   version,
   staffOf,
   current,
   permitTool,
-} from './staff-policy.ts'
+} from '../../domain/staff-access.ts'
 
 const parse = <T>(row: Record<string, unknown>) => JSON.parse(String(row.body)) as T
 export const day = 86400000
@@ -64,11 +65,9 @@ export function nextShift(plan: Pick<StaffPlan, 'time' | 'day' | 'repeat'>, now:
   throw Error('班次配置无效')
 }
 
-export type StoredPlan = StaffPlan & { access: string; eventKey?: string; epoch?: string }
-export type CaseFile = StaffCase & { team: string; scope: string; nonce: string; requestHash?: string }
 export class StaffData {
-  store: Store
-  constructor(store: Store) {
+  store: Workspace
+  constructor(store: Workspace) {
     this.store = store
   }
   get db() {
@@ -76,10 +75,7 @@ export class StaffData {
   }
   caseFile(team: string, id: string) {
     return parse<CaseFile>(
-      required(
-        this.db.prepare('SELECT body FROM staffCases WHERE team=? AND id=?').get(team, text(id)),
-        '工作事项不存在',
-      ),
+      required(staffQueries(this.db).getStaffCasesBodyByTeamId({ team, id: text(id) }), '工作事项不存在'),
     )
   }
   read(team: Space, me: Member, x: Action) {
@@ -94,26 +90,26 @@ export class StaffData {
     c.events.push({ at: c.updated, by, action, note, job })
     let alarm: number | null = finalCase(c.status) || !!c.escalated || c.takenBy ? null : c.deadline
     if (!finalCase(c.status) && c.remindAt) alarm = Math.min(alarm ?? Infinity, c.remindAt)
-    this.db
-      .prepare(
-        'INSERT INTO staffCases VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET alarm=excluded.alarm,updated=excluded.updated,body=excluded.body',
-      )
-      .run(c.id, c.team, c.staff, c.scope, c.nonce, alarm, c.updated, JSON.stringify(c))
+    staffQueries(this.db).saveStaffCases({
+      id: c.id,
+      team: c.team,
+      employee: c.staff,
+      lane: c.scope,
+      nonce: c.nonce,
+      alarm,
+      updated: c.updated,
+      body: JSON.stringify(c),
+    })
     this.store.touch(c.team)
   }
   open(team: string, id: string) {
-    return this.db
-      .prepare(
-        "SELECT body FROM staffCases WHERE team=? AND employee=? AND json_extract(body,'$.status') NOT IN ('closed','cancelled')",
-      )
-      .all(team, id)
+    return staffQueries(this.db)
+      .listStaffCasesBodyByTeamEmployee({ team, employee: id })
       .map(parse<CaseFile>)
   }
   job(c: CaseFile, id: string) {
     const j = parse<WorkItem>(
-      required(
-        this.db.prepare('SELECT body FROM jobs WHERE team=? AND user=? AND id=?').get(c.team, c.staff, id),
-      ),
+      required(staffQueries(this.db).getJobsBodyByTeamUserId({ team: c.team, user: c.staff, id })),
     )
     allow(j.assignment?.caseId === c.id && j.assignment.lane === c.lane)
     return j
@@ -159,11 +155,12 @@ export class StaffData {
   }
   private isolation(j: WorkItem, operator: boolean): CaseOutput['isolation'] {
     if (!j.runId) return
-    const row = this.db
-      .prepare(
-        "SELECT json_extract(body,'$.isolation') AS body FROM runs WHERE team=? AND id=? AND json_extract(body,'$.user')=? AND json_extract(body,'$.staffCase')=?",
-      )
-      .get(j.team, j.runId, j.owner, j.assignment!.caseId)
+    const row = staffQueries(this.db).getRunsBodyByTeamId({
+      team: j.team,
+      id: j.runId,
+      owner: j.owner,
+      caseId: j.assignment!.caseId,
+    })
     if (!row?.body) return
     const { provider, state, policyChecked, harnessCompleted, engine, rounds, environment } =
       parse<NonNullable<CaseOutput['isolation']>>(row)
@@ -260,9 +257,12 @@ export class StaffData {
     if (prev) version(prev.rev, x)
     if (x.op === 'forget') {
       const id = required(prev).id
-      this.db
-        .prepare('DELETE FROM staffMemories WHERE team=? AND employee=? AND lane=? AND id=?')
-        .run(team.id, e.id, scope, id)
+      staffQueries(this.db).removeStaffMemoriesByTeamEmployeeLane({
+        team: team.id,
+        employee: e.id,
+        lane: scope,
+        id,
+      })
       return id
     }
     allow(current(e), '请先恢复数字员工的在岗状态')
@@ -318,23 +318,28 @@ export class StaffData {
     confirmWording(this.store, team, m.origins || [], m.text)
     check(!all.some((a) => a.id !== m.id && a.text === m.text), '该记忆已存在')
     check(!m.pinned || all.filter((a) => a.pinned && a.id !== m.id).length < 3, '最多置顶三条记忆')
-    this.db
-      .prepare('INSERT INTO staffMemories VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
-      .run(m.id, team.id, e.id, scope, JSON.stringify(m))
+    staffQueries(this.db).saveStaffMemories({
+      id: m.id,
+      team: team.id,
+      employee: e.id,
+      lane: scope,
+      body: JSON.stringify(m),
+    })
     return m.id
   }
   plans(t: string, employee: string) {
-    return this.db
-      .prepare('SELECT body FROM staffPlans WHERE team=? AND employee=? ORDER BY rowid DESC')
-      .all(t, employee)
+    return staffQueries(this.db)
+      .listStaffPlansBodyByTeamEmployee({ team: t, employee })
       .map(parse<StoredPlan>)
   }
   savePlan(team: string, staff: string, p: StoredPlan) {
-    this.db
-      .prepare(
-        'INSERT INTO staffPlans VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET due=excluded.due,body=excluded.body',
-      )
-      .run(p.id, team, staff, p.active && p.repeat !== 'event' ? p.next : null, JSON.stringify(p))
+    staffQueries(this.db).saveStaffPlans({
+      id: p.id,
+      team,
+      employee: staff,
+      due: p.active && p.repeat !== 'event' ? p.next : null,
+      body: JSON.stringify(p),
+    })
     this.store.touch(team)
   }
   private summary(
@@ -438,11 +443,13 @@ export class StaffData {
         updated,
         origins,
       }))
-    result.cases = this.db
-      .prepare(
-        "SELECT json_remove(body,'$.team','$.scope','$.events','$.nonce','$.requestHash','$.instruction') AS body FROM staffCases WHERE team=? AND employee=? AND lane IN (?,?) ORDER BY updated DESC",
-      )
-      .all(team.id, e.id, scopes[0], scopes[1] ?? '')
+    result.cases = staffQueries(this.db)
+      .listStaffCasesBodyByTeamEmployeeLane({
+        team: team.id,
+        employee: e.id,
+        lane: scopes[0],
+        laneAlternative: scopes[1] ?? '',
+      })
       .map(parse<StaffBoard['cases'][number]>)
     return result
   }

@@ -7,7 +7,7 @@ import { readSuite, compareInstallations } from './platform-evidence.mjs'
 
 const scope = process.argv[2]
 assert.ok(process.argv.length === 3 && ['platform', 'authorization'].includes(scope))
-const { groups, legacy } = platformSuites(scope)
+const { groups, independent } = platformSuites(scope)
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 function inputs() {
   const web = buildManifest('apps/web/dist'),
@@ -24,7 +24,10 @@ function inputs() {
     built: digest(servers),
     gateway: digest(buildManifest('services/gateway/src')),
     inventory: digest([buildManifest('../mira-inventory/src'), hash('../mira-inventory/package-lock.json')]),
-    suites: digest(groups.map(({ group, path, minimum }) => [group, hash(path), minimum])),
+    suites: digest({
+      groups: groups.map(({ group, path, minimum }) => [group, hash(path), minimum]),
+      independent: scope === 'platform' ? independent.map((path) => [path, hash(path)]) : [],
+    }),
   }
 }
 function check(files, extra = {}) {
@@ -45,11 +48,11 @@ const pin = inputs(),
   baseline = digest(pin)
 console.log('DB03 ' + scope + ' 验收基线', JSON.stringify(pin))
 if (scope === 'platform') {
-  const historical = check(legacy)
-  assert.match(historical, /^# tests [1-9]\d*$/m)
+  const standalone = check(independent)
+  assert.match(standalone, /^# tests [1-9]\d*$/m)
   for (const key of ['skipped', 'cancelled', 'todo'])
-    assert.match(historical, new RegExp('^# ' + key + ' 0$', 'm'))
-  console.log('独立历史兼容回归', historical.slice(historical.lastIndexOf('\n1..')).trim())
+    assert.match(standalone, new RegExp('^# ' + key + ' 0$', 'm'))
+  console.log('独立协议、归档与安装回归', standalone.slice(standalone.lastIndexOf('\n1..')).trim())
 }
 const sides = []
 for (const backend of ['java', 'hono']) {

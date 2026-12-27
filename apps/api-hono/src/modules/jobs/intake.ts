@@ -1,5 +1,8 @@
+import type { Views } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import {
+  space,
+  requiredColumn,
   Database,
   Failure,
   changed,
@@ -12,7 +15,6 @@ import {
   string,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { JobEvents } from './events.ts'
 import type { JobFiles } from './files.ts'
@@ -58,43 +60,54 @@ export class IntakeReport {
   private readonly files: JobFiles
   private readonly events: JobEvents
   private readonly a: Db03Actor
-  private readonly row: Row
+  private readonly row: Views['JobGetView']
   private readonly job: string
-  private readonly head: Row
+  private readonly head: Views['JobStepInfoView']
   private readonly phase: string
-  private readonly uses: Row[]
-  constructor(db: Database, access: Db03Access, files: JobFiles, events: JobEvents, a: Db03Actor, row: Row) {
-    if (row.text('channel') !== 'intake') throw Failure.invisible()
+  private readonly uses: Views['JobFilesView'][]
+  constructor(
+    db: Database,
+    access: Db03Access,
+    files: JobFiles,
+    events: JobEvents,
+    a: Db03Actor,
+    row: Views['JobGetView'],
+  ) {
+    if (row.channel !== 'intake') throw Failure.invisible()
     this.db = db
     this.access = access
     this.files = files
     this.events = events
     this.a = a
     this.row = row
-    this.job = row.text('job_id')
-    this.head = found(db.one('job.stepInfo', a.tenant, this.job, 'intake'))
-    this.phase = this.head.text('state')
-    this.uses = db.all('job.files', a.tenant, this.job)
-    sufficient(this.uses.length === 13 && this.uses.every((f, i) => f.number('ordinal') === i + 1))
+    this.job = row.job_id
+    this.head = found(db.jobs.jobStepInfo({ tenantId: a.tenant, jobId: this.job, stepId: 'intake' }))
+    this.phase = this.head.state
+    this.uses = db.jobs.jobFiles({ tenantId: a.tenant, jobId: this.job })
+    sufficient(this.uses.length === 13 && this.uses.every((f, i) => f.ordinal === i + 1))
   }
   private receipt(step: string) {
-    const row = this.db.one('job.stepInfo', this.a.tenant, this.job, step)
+    const row = this.db.jobs.jobStepInfo({ tenantId: this.a.tenant, jobId: this.job, stepId: step })
     if (!row) return null
-    const call = row.text('call_id')
-    const delivery = found(this.db.one('model.delivery', this.a.tenant, call))
-    const answer = string(this.access.content(this.a, 'generation', delivery.text('response_id')), 'answer')
-    if (delivery.text('state') !== 'done' || hash(answer) !== row.text('operation_id'))
-      throw Failure.unavailable()
+    const call = requiredColumn(row.call_id)
+    const delivery = found(this.db.model.modelDelivery({ tenantId: this.a.tenant, origin: call }))
+    const answer = string(
+      this.access.content(this.a, 'generation', requiredColumn(delivery.response_id)),
+      'answer',
+    )
+    if (delivery.state !== 'done' || hash(answer) !== row.operation_id) throw Failure.unavailable()
     return { call, answer }
   }
   private evidence() {
     const { phase, job, uses, a, db } = this
-    const manifest = found(db.one('intake.confirmed', a.tenant, a.space, a.actor, job))
-    const intakeId = manifest.text('intake_id')
-    const original = db.all('intake.lines', a.tenant, a.space, intakeId)
+    const manifest = found(
+      db.intake.intakeConfirmed({ tenantId: a.tenant, spaceId: space(a), actor: a.actor, jobId: job }),
+    )
+    const intakeId = manifest.intake_id
+    const original = db.intake.intakeLines({ tenantId: a.tenant, spaceId: space(a), intakeId })
     const first = this.receipt('intake-first'),
       last = this.receipt('intake-last')
-    const proof = [manifest.text('manifest_digest')]
+    const proof = [requiredColumn(manifest.manifest_digest)]
     const texts = uses.map((f) => this.files.source(a, f).text)
     const excerpts = new Map<number, string>()
     for (const [batch, receipt] of [first, last].entries()) {
@@ -121,10 +134,10 @@ export class IntakeReport {
       if (!excerpt || (included && !included.has(position))) missing.push(position)
       return {
         position,
-        fileId: file.text('file_id'),
+        fileId: file.file_id,
         batch: position === 13 ? 2 : 1,
-        batchRevision: original[i].number('batch_revision'),
-        digest: file.text('digest'),
+        batchRevision: original[i].batch_revision,
+        digest: file.digest,
         ...(excerpt ? { excerpt } : {}),
         ...(phase === 'done' && included?.has(position)
           ? { result: labels[i] + included.get(position) }
@@ -132,13 +145,13 @@ export class IntakeReport {
       }
     })
     if (['approved', 'report', 'done'].includes(phase))
-      sufficient(!missing.length && this.head.fields.operation_id === evidenceDigest)
+      sufficient(!missing.length && this.head.operation_id === evidenceDigest)
     return {
       intakeId,
       jobId: job,
       phase,
-      state: this.row.text('state'),
-      revision: this.row.number('revision'),
+      state: this.row.state,
+      revision: this.row.revision,
       items,
       evidenceDigest,
       missing,
@@ -161,63 +174,78 @@ export class IntakeReport {
       batch
         .map((line) => {
           const { name, text } = this.files.source(this.a, line)
-          return '\n\n' + labels[line.number('ordinal') - 1] + name + '\n' + text
+          return '\n\n' + labels[line.ordinal - 1] + name + '\n' + text
         })
         .join('')
     )
   }
   private change(state: string, digest: string | null = null) {
     changed(
-      this.db.update(
-        'job.changeStep',
-        null,
-        digest,
+      this.db.jobs.jobChangeStep({
+        callId: null,
+        operationId: digest,
         state,
-        this.a.tenant,
-        this.job,
-        'intake',
-        this.head.number('revision'),
-        null,
-      ),
+        tenantId: this.a.tenant,
+        jobId: this.job,
+        stepId: 'intake',
+        revision: this.head.revision,
+        previousCallId: null,
+      }),
     )
   }
   private queue(enqueue: (next: string) => void) {
     const { db, row, job } = this,
       tenant = this.a.tenant,
-      attempt = row.text('attempt_id')
-    const previous = found(db.one('job.execution', tenant, job, attempt))
-    changed(db.update('job.attemptState', 'succeeded', 0, tenant, job, attempt))
+      attempt = row.attempt_id
+    const previous = found(db.jobs.jobExecution({ tenantId: tenant, jobId: job, attemptId: attempt }))
+    changed(
+      db.jobs.jobAttemptState({
+        state: 'succeeded',
+        retryable: 0,
+        tenantId: tenant,
+        jobId: job,
+        attemptId: attempt,
+      }),
+    )
     const next = Database.id()
-    changed(db.update('job.attempt', tenant, job, next, previous.number('attempt_no') + 1, next, 'queued'))
+    changed(
+      db.jobs.jobAttempt({
+        tenantId: tenant,
+        jobId: job,
+        attemptId: next,
+        attemptNo: previous.attempt_no + 1,
+        executionId: next,
+        state: 'queued',
+      }),
+    )
     enqueue(next)
     return this.events.transition(row, next, 'queued')
   }
   act(input: Json, enqueue: (next: string) => void) {
     shape(input, 'jobId', 'expectedRevision', 'requestId', 'operation', 'evidenceDigest')
     const { row, phase, a, job, db } = this
-    revision(input, row.number('revision'))
+    revision(input, row.revision)
     this.access.require(a, 'jobs.submit')
     this.access.require(a, 'models.use')
     const op = choice(input, 'operation', 'approve', 'generate', 'rebuild')
     const { evidenceDigest, missing } = this.view()
     if (id(input, 'evidenceDigest') !== evidenceDigest) throw new Failure(409, 'INTAKE_SOURCE_CHANGED')
-    sufficient(row.text('state') === 'waiting')
+    sufficient(row.state === 'waiting')
     changed(
-      db.update(
-        'job.command',
-        a.tenant,
-        job,
-        id(input, 'requestId'),
-        'intake.' + op,
-        a.actor,
-        row.number('revision'),
-        Date.now(),
-      ),
+      db.jobs.jobCommand({
+        tenantId: a.tenant,
+        jobId: job,
+        requestId: id(input, 'requestId'),
+        action: 'intake.' + op,
+        actor: a.actor,
+        expectedRevision: row.revision,
+        createdMs: Date.now(),
+      }),
     )
     if (op === 'approve') {
       sufficient(phase === 'review' && !missing.length)
       this.change('approved', evidenceDigest)
-      return this.events.transition(row, row.text('attempt_id'), 'waiting')
+      return this.events.transition(row, row.attempt_id, 'waiting')
     }
     if (op === 'generate') {
       sufficient(phase === 'approved' && !missing.length)
@@ -226,28 +254,28 @@ export class IntakeReport {
       sufficient((phase === 'review' || phase === 'incomplete') && missing.length)
       this.change(!missing.includes(13) ? 'first' : missing.length === 1 ? 'last' : 'both')
     }
-    changed(db.update('job.endWait', Date.now(), a.tenant, job))
+    changed(db.jobs.jobEndWait({ closedMs: Date.now(), tenantId: a.tenant, jobId: job }))
     return this.queue(enqueue)
   }
   complete(answer: string, enqueue: (next: string) => void) {
     const { row, a, job, phase, db, events } = this
     const step = phase === 'report' ? 'intake-report' : phase === 'last' ? 'intake-last' : 'intake-first'
-    const attempt = row.text('attempt_id'),
+    const attempt = row.attempt_id,
       tenant = a.tenant
-    const saved = db.one('job.stepInfo', tenant, job, step)
-    if (!saved) changed(db.update('job.step', tenant, job, step, 'intake', 'open'))
+    const saved = db.jobs.jobStepInfo({ tenantId: tenant, jobId: job, stepId: step })
+    if (!saved)
+      changed(db.jobs.jobStep({ tenantId: tenant, jobId: job, stepId: step, kind: 'intake', state: 'open' }))
     changed(
-      db.update(
-        'job.changeStep',
-        'job-' + attempt,
-        hash(answer),
-        'saved',
-        tenant,
-        job,
-        step,
-        saved?.number('revision') ?? 1,
-        saved?.text('call_id') ?? null,
-      ),
+      db.jobs.jobChangeStep({
+        callId: 'job-' + attempt,
+        operationId: hash(answer),
+        state: 'saved',
+        tenantId: tenant,
+        jobId: job,
+        stepId: step,
+        revision: saved?.revision ?? 1,
+        previousCallId: saved?.call_id ?? null,
+      }),
     )
     if (phase === 'report') {
       const proof = this.evidence()
@@ -265,7 +293,14 @@ export class IntakeReport {
         return
       }
     }
-    changed(db.update('job.receipt', tenant, attempt, hash(answer), Date.now()))
+    changed(
+      db.jobs.jobReceipt({
+        tenantId: tenant,
+        attemptId: attempt,
+        answerDigest: hash(answer),
+        receivedMs: Date.now(),
+      }),
+    )
     if (phase === 'both') {
       this.change('last')
       this.queue(enqueue)
@@ -273,8 +308,18 @@ export class IntakeReport {
     }
     const status = phase === 'report' ? 'incomplete' : 'review'
     this.change(status)
-    changed(db.update('job.step', tenant, job, attempt, 'intake', 'waiting'))
-    changed(db.update('job.wait', tenant, job, attempt, Date.now(), status))
+    changed(
+      db.jobs.jobStep({ tenantId: tenant, jobId: job, stepId: attempt, kind: 'intake', state: 'waiting' }),
+    )
+    changed(
+      db.jobs.jobWait({
+        tenantId: tenant,
+        jobId: job,
+        stepId: attempt,
+        enteredMs: Date.now(),
+        reason: status,
+      }),
+    )
     events.transition(row, attempt, 'waiting')
   }
 }

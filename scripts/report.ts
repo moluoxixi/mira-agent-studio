@@ -15,7 +15,7 @@ type WorkerLimit = {
   bytes: number
   cpus: number
 }
-export type Evidence =
+type Evidence =
   | {
       test: keyof typeof purchaseChecks
       engine: 'codex' | 'dsh'
@@ -348,7 +348,7 @@ ${evidence.length ? '<h2>关键结果</h2><section class="grid">' + evidence.map
 ${stages.map((s) => `<details><summary>${esc(s.name)}<span>${esc(s.pass)} / ${esc(s.tests)} 通过 · ${duration(s.ms)}</span></summary><details><summary>执行文件 · ${esc(s.suite)} · ${s.files.length} 份</summary><ul>${s.files.map((f) => '<li>' + esc(f) + '</li>').join('')}</ul></details><ol>${s.cases.map((c) => `<li>${esc(c)}</li>`).join('')}</ol></details>`).join('')}
 <details><summary>环境与文件校验值</summary><dl><dt>运行环境</dt><dd>${esc(report.platform)} · Node.js ${esc(report.node)}</dd><dt>开始时间</dt><dd>${stamp(started)}（北京时间）</dd>${hashes
     .filter(([, h]) => h)
-    .map(([label, h]) => `<dt>${esc(label!)}</dt><dd><code>${esc(h!)}</code></dd>`)
+    .map(([label, h]) => `<dt>${esc(label)}</dt><dd><code>${esc(h)}</code></dd>`)
     .join('')}</dl></details>
 <footer>本报告由 Mira 验收程序从检查结果生成。企业真实数据、生产环境容量和多机容灾需另行验证。</footer>
 </main></body></html>\n`

@@ -1,10 +1,10 @@
 import { routeServer } from '@mira/domain/mcp-servers'
 import { isLibrary, libraryGrant } from '@mira/domain/knowledge'
-import { projectedLibrary } from '../knowledge/public.ts'
+import { projectedLibrary } from '../library-access/public.ts'
 import { canPublish, isEditor, serving, type TestProof, type Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { canUse } from '../../domain/core.ts'
-import { visible as employeeVisible } from '../staff/public.ts'
+import { visible as employeeVisible } from '../../domain/staff-access.ts'
 import { projectSkills } from '../skills/public.ts'
 
 export function projectSpace(space: Space, me: Member, operator = false, skillIndexOnly = false) {

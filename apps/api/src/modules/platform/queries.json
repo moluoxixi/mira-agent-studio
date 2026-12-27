@@ -1,0 +1,39 @@
+{
+  "listSpacesBody": {
+    "mode": "all",
+    "params": {},
+    "select": ["body"],
+    "from": "spaces",
+    "order": ["rowid"]
+  },
+  "getAccountsN": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "accounts",
+    "types": {"n": "int"}
+  },
+  "getJobsNByStatus": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "jobs",
+    "where": ["in", "status", {"value": "approval"}, {"value": "scheduled"}, {"value": "queued"}],
+    "types": {"n": "int"}
+  },
+  "getJobsNByStatusForPlatform": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "jobs",
+    "where": ["=", "status", {"value": "running"}],
+    "types": {"n": "int"}
+  },
+  "getSpacesBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "spaces",
+    "where": ["=", "id", ":id"]
+  }
+}

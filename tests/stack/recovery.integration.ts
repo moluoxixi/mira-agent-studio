@@ -5,10 +5,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { Lab, secret } from './engine.ts'
 import { central } from './storage.ts'
-import { PostgresControl } from '../../apps/api/src/infrastructure/storage/postgres.ts'
 import { archiveCentral, restoreCentral } from '../../apps/api/src/infrastructure/storage/central-backup.ts'
 import { backupData } from '../../apps/api/src/infrastructure/storage/backup.ts'
-import { closeStorage } from '../../apps/api/src/infrastructure/storage/storage.ts'
+import { closeStorage, openCentral } from '../../apps/api/src/infrastructure/storage/storage.ts'
 import { Store } from '../../apps/api/src/infrastructure/storage/store.ts'
 import { Runtime } from '../../apps/api/src/modules/runtime/runtime.ts'
 import { Jobs } from '../../apps/api/src/modules/jobs/jobs.ts'
@@ -75,7 +74,7 @@ test(
     await assert.rejects(restoreCentral(broken), /不完整/)
     const copy = await restoreCentral(archive.file)
     assert.ok(copy.count > 0)
-    const check = await PostgresControl.open()
+    const check = await openCentral()
     try {
       assert.equal(check.session(admin.token), undefined)
       assert.equal(check.db.prepare('SELECT count(*) AS n FROM invites').get()!.n, 0)
@@ -100,7 +99,7 @@ test(
       await closeStorage(check)
     }
     cfg.MIRA_STORAGE_ID = env.MIRA_STORAGE_ID
-    const original = await PostgresControl.open()
+    const original = await openCentral()
     try {
       const login = await original.login({ op: 'login', login: 'restore-user', password })
       await blobs.remove()
@@ -116,6 +115,6 @@ test(
     } finally {
       await closeStorage(original)
     }
-    await assert.rejects(PostgresControl.open(), /无法读取中心存储/)
+    await assert.rejects(openCentral(), /无法读取中心存储/)
   },
 )

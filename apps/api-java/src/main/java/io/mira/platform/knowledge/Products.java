@@ -1,9 +1,10 @@
 package io.mira.platform.knowledge;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.mira.platform.BoundedJson;
-import io.mira.platform.Failure;
-import io.mira.platform.Json;
+
+import io.mira.platform.protocol.BoundedJson;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Json;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -36,10 +37,6 @@ public final class Products implements AutoCloseable {
 
     public List<String> installed() {
         return providers.keySet().stream().filter(id -> !id.equals("knowledge-api")).toList();
-    }
-
-    public boolean available(String id) {
-        return providers.containsKey(id);
     }
 
     public List<Class<?>> components(String id) {

@@ -1,25 +1,13 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { MessagesSquare } from '@lucide/vue'
-import { canRead } from '../../../permissions/pages.ts'
-
-export default [
-  {
-    key: 'chat',
-    load: () => import('./index.vue'),
-    menu: { section: '工作空间', order: 4, label: '对话工作台', icon: MessagesSquare },
-  },
-  {
-    key: 'chat',
-    load: () => import('./pages/platform/index.vue'),
-    authorized: true,
-    allow: canRead,
-    menu: { section: '工作空间', order: 2, label: '对话工作台', icon: MessagesSquare },
-  },
-] satisfies Route[]
 
 export const platform = [
   {
     key: 'chat',
+    detail: (parts, can) =>
+      parts[0] === 'job'
+        ? parts.length === 2 && can('jobs.read')
+        : parts.length >= 2 && can('jobs.submit') && can('agents.available'),
     group: '工作台',
     label: '对话工作台',
     order: 20,

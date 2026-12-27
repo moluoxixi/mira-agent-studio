@@ -1,15 +1,16 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { knowledgeQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { Service } from '@mira/contracts/mcp'
 import { allow, check, required, text, fingerprint, uid } from '../../domain/core.ts'
-import { updateGrants } from '../agents/public.ts'
+import { updateGrants } from '../../domain/capability-grants.ts'
 import { library } from './knowledge.ts'
 import { referenceCounts, requireLibraryAdmin } from './platform-library.ts'
-import type { SourceLink } from './policy-doc-source.ts'
+import type { SourceLink } from '../library-access/public.ts'
 import type { SourceReview } from '@mira/contracts/knowledge'
 
-export function externalLibrary(store: Store, team: Space, me: Member, x: Action) {
+export function externalLibrary(store: Workspace, team: Space, me: Member, x: Action) {
   allow(me.role === 'owner' && !me.digital, '请选择管理团队')
   const ep = required(store.registry.get(team.id, text(x.source)), '连接不可用，请重新登记')
   check(
@@ -28,17 +29,16 @@ export function externalLibrary(store: Store, team: Space, me: Member, x: Action
 
 // Nothing is written during impact review. Names and counts are restricted to
 // the operator. Never return documents, personal grants or upstream settings.
-export function reviewSource(store: Store, team: Space, user: string, id: string): SourceReview {
+export function reviewSource(store: Workspace, team: Space, user: string, id: string): SourceReview {
   const s = requireLibraryAdmin(store, team, user, id)
-  const links = store.db
-    .prepare('SELECT body FROM policyLinks WHERE team=? ORDER BY id')
-    .all(team.id)
+  const links = knowledgeQueries(store.db)
+    .listPolicyLinksBodyByTeam({ team: team.id })
     .map((row) => JSON.parse(String(row.body)) as SourceLink)
     .filter((l) => l.library === id && !l.revoked)
   const affected: SourceReview['affected'] = []
   const revisions: unknown[] = []
   const shares = s.policy?.shares || []
-  for (const row of store.db.prepare('SELECT body FROM spaces ORDER BY id').iterate()) {
+  for (const row of knowledgeQueries(store.db).scanSpacesBody({})) {
     const space = JSON.parse(String(row.body)) as Space
     const ref = referenceCounts(space, id)
     const hits = new Set(ref.agents.map((a) => a.id))
@@ -107,7 +107,7 @@ function retire(s: Service) {
 // With a new authority, retire the old identity and start with no inherited
 // grants. Returning to a managed archive keeps the original files, but no
 // previous users, releases or upstream index are silently re-enabled.
-export function replaceLibrary(store: Store, team: Space, me: Member, x: Action) {
+export function replaceLibrary(store: Workspace, team: Space, me: Member, x: Action) {
   const prior = requireLibraryAdmin(store, team, me.id, x.id)
   const impact = reviewSource(store, team, me.id, x.id)
   check(x.confirmed === true && x.stamp === impact.stamp, '内容、人员或引用已变化，请重新核对全平台影响', 409)

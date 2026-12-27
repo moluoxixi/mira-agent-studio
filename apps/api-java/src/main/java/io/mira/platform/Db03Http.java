@@ -1,6 +1,10 @@
 package io.mira.platform;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.Headers;
+
+import io.mira.platform.protocol.Failure;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -20,6 +24,18 @@ final class Db03Http {
         for (String name : Collections.list(request.getHeaderNames())) {
             headers.put(name, Collections.list(request.getHeaders(name)));
         }
+    }
+
+    @FunctionalInterface
+    interface Handler {
+        Object handle(Db03Actor actor, String operation, JsonNode input);
+    }
+
+    static String single(Headers headers, String name) {
+        var values = headers.get(name);
+        if (values == null) return null;
+        if (values.size() != 1) throw Failure.invalid();
+        return values.getFirst();
     }
 
     String target() {

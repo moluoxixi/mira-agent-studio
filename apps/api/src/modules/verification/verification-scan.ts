@@ -141,9 +141,7 @@ export function scanTables(
             ? '同一字段有多列，请明确表头后重新上传'
             : target && !idCols.length
               ? '缺少可按编号查找的列'
-              : !fields.some(
-                    (f) => f !== '单位' && f !== '币种' && (lookup || !identifiers.includes(f as Field)),
-                  )
+              : !fields.some((f) => f !== '单位' && f !== '币种' && (lookup || !identifiers.includes(f)))
                 ? '找不到可核对的库存、数量、金额或业务字段'
                 : undefined)
     if (problem) {

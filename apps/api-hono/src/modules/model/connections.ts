@@ -105,9 +105,9 @@ export class Db03Connections {
   }
 
   version(a: Db03Actor, key: string, version: number): ModelTarget {
-    const row = found(this.db.one('conn.version', a.tenant, key, version))
-    const target = this.installed(a.tenant, row.text('target_ref'))
-    if (row.text('state') !== 'active' || fingerprint(target) !== row.text('fingerprint'))
+    const row = found(this.db.model.connVersion({ tenantId: a.tenant, connectionId: key, connRev: version }))
+    const target = this.installed(a.tenant, row.target_ref)
+    if (row.state !== 'active' || fingerprint(target) !== row.fingerprint)
       throw new Failure(409, 'CONNECTION_UNAVAILABLE')
     return target
   }
@@ -125,16 +125,23 @@ export class Db03Connections {
   }
 
   grantRevision(a: Db03Actor, key: string, version: number, source: string, purpose: string, agent: string) {
-    const find = (who: string) => this.db.one('conn.grant', a.tenant, key, version, source, purpose, who)
+    const find = (who: string) =>
+      this.db.model.connGrant({
+        tenantId: a.tenant,
+        connectionId: key,
+        connRev: version,
+        spaceId: source,
+        purpose,
+        agentId: who,
+      })
     // An explicit, revoked grant masks a space-wide one.
     const row = find(agent) ?? (agent ? find('') : null)
-    if (!row || row.text('state') !== 'active' || Date.now() >= row.number('expires_ms'))
-      throw Failure.forbidden()
-    return row.number('revision')
+    if (!row || row.state !== 'active' || Date.now() >= row.expires_ms) throw Failure.forbidden()
+    return row.revision
   }
 
   private impact(a: Db03Actor, key: string) {
-    return this.db.all('conn.impact', a.tenant, key).map((row) => row.fields)
+    return this.db.model.connImpact({ tenantId: a.tenant, connectionId: key })
   }
 
   handle(a: Db03Actor, operation: string, input: Json): object {
@@ -153,8 +160,8 @@ export class Db03Connections {
           ? Array.from(this.targets.get(a.tenant) ?? [], ([ref, target]) => ({ ref, kind: target.kind }))
           : []
         return {
-          items: db.all('conn.list', a.tenant).map((row) => row.fields),
-          grants: db.all('conn.grants', a.tenant).map((row) => row.fields),
+          items: db.model.connList({ tenantId: a.tenant }),
+          grants: db.model.connGrants({ tenantId: a.tenant }),
           targets,
         }
       })
@@ -162,23 +169,38 @@ export class Db03Connections {
       const key = id(input, 'id')
       if (operation === 'connections.grant' || operation === 'connections.revoke')
         return this.changeGrant(a, input, key, operation === 'connections.revoke')
-      const current = db.one('conn.head', a.tenant, key)
-      const next = revision(input, current?.number('revision') ?? 0)
+      const current = db.model.connHead({ tenantId: a.tenant, connectionId: key })
+      const next = revision(input, current?.revision ?? 0)
       const disabled = operation === 'connections.disable'
       if (disabled) write(input, 'id')
       else write(input, 'id', 'ref')
       if (operation === 'connections.register') {
         if (current) throw conflict()
-        changed(db.update('conn.start', a.tenant, key))
+        changed(db.model.connStart({ tenantId: a.tenant, connectionId: key }))
       } else if (disabled || operation === 'connections.rotate') {
-        changed(db.update('conn.change', disabled ? 'disabled' : 'active', a.tenant, key, next - 1))
+        changed(
+          db.model.connChange({
+            state: disabled ? 'disabled' : 'active',
+            tenantId: a.tenant,
+            connectionId: key,
+            revision: next - 1,
+          }),
+        )
       } else throw Failure.invisible()
-      if (disabled) db.update('conn.clear', a.tenant, key)
+      if (disabled) db.model.connClear({ tenantId: a.tenant, connectionId: key })
       else {
         const ref = id(input, 'ref'),
           target = this.installed(a.tenant, ref)
         changed(
-          db.update('conn.save', a.tenant, key, next, target.kind, ref, fingerprint(target), Date.now()),
+          db.model.connSave({
+            tenantId: a.tenant,
+            connectionId: key,
+            connRev: next,
+            kind: target.kind,
+            targetRef: ref,
+            fingerprint: fingerprint(target),
+            createdMs: Date.now(),
+          }),
         )
       }
       return { id: key, revision: next, affected: this.impact(a, key) }
@@ -187,21 +209,49 @@ export class Db03Connections {
 
   private changeGrant(a: Db03Actor, input: Json, key: string, revoke: boolean) {
     write(input, 'id', 'version', 'purpose', 'agentId', 'target', 'expiresMs')
-    const purpose = choice(input, 'purpose', 'probe', 'knowledge', 'trial', 'chat', 'quality', 'edit', 'a2a')
+    const purpose = choice(
+      input,
+      'purpose',
+      'probe',
+      'knowledge',
+      'trial',
+      'chat',
+      'quality',
+      'edit',
+      'creation',
+      'a2a',
+    )
     const agent = 'agentId' in input ? id(input, 'agentId') : '',
       target = id(input, 'target'),
       version = positive(input, 'version')
     this.access.member(a, target)
-    const old = this.db.one('conn.grant', a.tenant, key, version, target, purpose, agent)
-    const next = revision(input, old?.number('revision') ?? 0)
-    if (revoke && old?.text('state') !== 'active') throw conflict()
+    const old = this.db.model.connGrant({
+      tenantId: a.tenant,
+      connectionId: key,
+      connRev: version,
+      spaceId: target,
+      purpose,
+      agentId: agent,
+    })
+    const next = revision(input, old?.revision ?? 0)
+    if (revoke && old?.state !== 'active') throw conflict()
     if (!revoke && (this.version(a, key, version).kind === 'a2a') !== (purpose === 'a2a'))
       throw Failure.invalid()
-    const expires = revoke ? found(old).number('expires_ms') : positive(input, 'expiresMs')
+    const expires = revoke ? found(old).expires_ms : positive(input, 'expiresMs')
     if (!revoke && expires <= Date.now()) throw Failure.invalid()
     const state = revoke ? 'revoked' : 'active'
     changed(
-      this.db.update('conn.issue', a.tenant, key, version, target, purpose, agent, next, state, expires),
+      this.db.model.connIssue({
+        tenantId: a.tenant,
+        connectionId: key,
+        connRev: version,
+        spaceId: target,
+        purpose,
+        agentId: agent,
+        revision: next,
+        state,
+        expiresMs: expires,
+      }),
     )
     return { id: key, revision: next, state }
   }

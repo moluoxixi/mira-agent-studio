@@ -1,21 +1,22 @@
+import { jobsQueries } from './repository.generated.ts'
 import { routeServer } from '@mira/domain/mcp-servers'
-import { recordChange } from './job-events.ts'
+import { recordChange } from '../job-events/public.ts'
 import type { ActionSummary } from '@mira/contracts/execution'
 import { environment } from '../execution/public.ts'
-import { expireApprovals, businessRule, eligibleForTool } from '../operations/public.ts'
+import { expireApprovals } from '../operations/public.ts'
+import { businessRule, eligibleForTool } from '../operation-policy/public.ts'
 import { queueTerminal } from './terminal-notices.ts'
-import { jobSourcesVisible, jobSourcesCurrent, sourcesAvailable } from '../knowledge/public.ts'
-import { approvalRequestId, assignReviewer, mayProcess } from './approvals.ts'
-import type { ApprovalLedger } from './approval-commands.ts'
+import { jobSourcesVisible, jobSourcesCurrent, sourcesAvailable } from '../library-access/public.ts'
+import { approvalRequestId, assignReviewer, mayProcess } from '../job-review/public.ts'
 import type { Staff } from '../staff/public.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { ChatRequest } from '@mira/contracts/sessions'
 import type { Member } from '@mira/contracts/identity'
 import { pendingJob, type WorkItem } from '@mira/domain/web'
-import type { Conversation } from '@mira/contracts/jobs'
+import type { ApprovalReceipt, Conversation } from '@mira/contracts/jobs'
 import { allow, check, fingerprint, bindingStamp, required, text, canUse } from '../../domain/core.ts'
 import type { Runtime } from '../runtime/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 // Manual operations are approved before a sandbox is allocated. Keep the request
 // out of overview lists, and bind the decision to this exact immutable submission.
@@ -60,7 +61,20 @@ function manualReview(team: Space, j: WorkItem): ActionSummary {
 }
 export type Grant = { caller: string; valid: () => void; context?: { traceId: string; parentSpan: string } }
 export const parse = <T>(r: Record<string, unknown>) => JSON.parse(r.body as string) as T
-export type StoredJob = WorkItem & ApprovalLedger & { submissionStamp?: string }
+// Keep the smallest replay record in the same durable job write as the decision.
+// No command body, raw command ID, tool arguments or attachment text is retained.
+export type ApprovalDecision = {
+  request: string
+  reviewer: string
+  stepId?: string
+  operation?: { service: string; cap: string }
+  receipt: ApprovalReceipt
+}
+export type StoredJob = WorkItem & {
+  submissionStamp?: string
+  legacyReview?: string
+  approvalCommands?: Record<string, ApprovalDecision>
+}
 export type StoredConversation = Conversation & { access: string; owner: string; team: string }
 export const stamp = (m: Member) => fingerprint([m.id, m.access, m.role])
 export function request(j: WorkItem): ChatRequest {
@@ -70,7 +84,7 @@ export function request(j: WorkItem): ChatRequest {
 // The only write path for a job and its conversation, event log and terminal notice.
 // Request handlers and the scheduler share these checks and transaction boundaries.
 export class JobRepository {
-  readonly store: Store
+  readonly store: Workspace
   readonly runtime: Runtime
   readonly staff: Staff
   constructor(runtime: Runtime, staff: Staff) {
@@ -90,9 +104,11 @@ export class JobRepository {
       !item.requiresLogin ||
       !!(
         login &&
-        this.store.db
-          .prepare('SELECT 1 FROM sessions WHERE digest=? AND user=? AND expires>?')
-          .get(login, identity, Date.now())
+        jobsQueries(this.store.db).hasSessionsByDigestUser({
+          digest: login,
+          user: identity,
+          expires: Date.now(),
+        })
       )
     )
   }
@@ -104,27 +120,30 @@ export class JobRepository {
   }
   record(id: string) {
     return parse<StoredJob>(
-      required(this.store.db.prepare('SELECT body FROM jobs WHERE id=?').get(text(id)), '任务已删除或不存在'),
+      required(jobsQueries(this.store.db).getJobsBodyById({ id: text(id) }), '任务已删除或不存在'),
     )
   }
   session(id: string) {
     const row = required(
-      this.store.db.prepare('SELECT scope,body FROM conversations WHERE id=?').get(text(id)),
+      jobsQueries(this.store.db).getConversationsScopeBodyById({ id: text(id) }),
       '对话不存在或已删除',
     )
     return { scope: String(row.scope), value: parse<StoredConversation>(row) }
   }
   setSession(c: StoredConversation, scope: string) {
-    this.store.db
-      .prepare(
-        'INSERT INTO conversations VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated=excluded.updated,body=excluded.body',
-      )
-      .run(c.id, c.team, c.owner, c.agent, scope, c.updated, JSON.stringify(c))
+    jobsQueries(this.store.db).saveConversations({
+      id: c.id,
+      team: c.team,
+      user: c.owner,
+      agent: c.agent,
+      scope,
+      updated: c.updated,
+      body: JSON.stringify(c),
+    })
   }
   items(session: string) {
-    return this.store.db
-      .prepare('SELECT body FROM jobs WHERE session=? ORDER BY rowid')
-      .all(session)
+    return jobsQueries(this.store.db)
+      .listJobsBodyBySession({ session })
       .map((r) => parse<StoredJob>(r))
   }
   canRead(team: Space, me: Member, c: StoredConversation) {
@@ -143,9 +162,7 @@ export class JobRepository {
   }
   read(user: string, teamId: string, id: string) {
     const { team, me } = this.store.space(user, teamId)
-    const row = this.store.db
-      .prepare('SELECT body FROM jobs WHERE team=? AND user=? AND id=?')
-      .get(team.id, user, text(id))
+    const row = jobsQueries(this.store.db).getJobsBodyByTeamUserId({ team: team.id, user, id: text(id) })
     allow(row, '该任务已删除或不在你的授权范围')
     const j = parse<WorkItem>(row)
     allow(j.team === team.id && j.owner === user)
@@ -204,41 +221,28 @@ export class JobRepository {
     const c = s.value
     if (fresh) c.count++
     const latest =
-      fresh ||
-      this.store.db
-        .prepare('SELECT id FROM jobs WHERE session=? ORDER BY rowid DESC LIMIT 1')
-        .get(item.session)?.id === item.id
+      fresh || jobsQueries(this.store.db).getJobsIdBySession({ session: item.session })?.id === item.id
     if (latest) {
       c.status = item.status
       c.updated = item.updated
     }
-    this.store.db
-      .prepare(
-        'INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,due=excluded.due,updated=excluded.updated,body=excluded.body',
-      )
-      .run(
-        item.id,
-        item.team,
-        item.owner,
-        item.session,
-        item.status,
-        item.due,
-        item.updated,
-        JSON.stringify(item),
-      )
+    jobsQueries(this.store.db).saveJobs({
+      id: item.id,
+      team: item.team,
+      user: item.owner,
+      session: item.session,
+      status: item.status,
+      due: item.due,
+      updated: item.updated,
+      body: JSON.stringify(item),
+    })
     recordChange(this.store.db, item, previous)
     queueTerminal(this.store, item, previous)
     if (latest) this.setSession(c, s.scope)
     if (latest && item.assignment && !fresh && item.status !== 'cancelled' && event) this.staff.changed(item)
   }
   checkPendingLimit(user: string) {
-    const count = Number(
-      this.store.db
-        .prepare(
-          "SELECT count(*) AS n FROM jobs WHERE user=? AND status IN ('scheduled','approval','running','queued')",
-        )
-        .get(user)?.n,
-    )
+    const count = Number(jobsQueries(this.store.db).getJobsNByUserStatus({ user })?.n)
     check(count < 50, '当前已有 50 项未完成任务，请先处理', 429)
   }
   authorized(item: WorkItem, team: Space, required: boolean) {

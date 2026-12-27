@@ -192,13 +192,19 @@ export class Db03Staff {
     } else if (op.startsWith('staff.memories.')) {
       const employee = staff.profile(a, id(input, 'staffId'))
       const note = found(
-        staff.db.one('staff.memory', a.tenant, employee.text('staff_id'), id(input, 'memoryId')),
+        staff.db.staff.staffMemory({
+          tenantId: a.tenant,
+          staffId: employee.staff_id,
+          memoryId: id(input, 'memoryId'),
+        }),
       )
       requireOwner(staff, a, employee, note)
     } else if (op === 'staff.plans.toggle') {
-      const plan = found(staff.db.one('staff.plan', a.tenant, a.space, id(input, 'planId')))
-      const role = staff.assignment(a, plan.text('assignment_id'))
-      staff.authorize(a, staff.profile(a, plan.text('staff_id')), role)
+      const plan = found(
+        staff.db.staff.staffPlan({ tenantId: a.tenant, spaceId: space(a), planId: id(input, 'planId') }),
+      )
+      const role = staff.assignment(a, plan.assignment_id)
+      staff.authorize(a, staff.profile(a, plan.staff_id), role)
       staff.executor(role, false)
     } else if (op === 'staff.assignments.bind') {
       const employee = staff.profile(a, id(input, 'staffId'))
@@ -217,9 +223,9 @@ export class Db03Staff {
     const canConfirm = ['enterprise.write', 'enterprise.confirm', 'enterprise.receipt'].every((p) =>
       permissions.has(p),
     )
-    for (const row of db.all('staff.list', a.tenant, a.space)) {
+    for (const row of db.staff.staffList({ tenantId: a.tenant, spaceId: space(a) })) {
       let supervisor = false
-      if (a.actor === row.text('supervisor')) {
+      if (a.actor === row.supervisor) {
         try {
           staff.requireSupervisor(a, row)
           supervisor = true
@@ -227,7 +233,7 @@ export class Db03Staff {
           if (!(error instanceof Failure) || error.status >= 500) throw error
         }
       }
-      const active = row.text('state') === 'active'
+      const active = row.state === 'active'
       if (!supervisor && !manager && !active) continue
       const assignments: Json[] = [],
         cases: Json[] = []
@@ -238,15 +244,19 @@ export class Db03Staff {
         plans: pending ? [] : this.plans.visible(a, row, supervisor),
       }
       if (!pending)
-        for (const role of db.all('staff.assignments', a.tenant, row.text('staff_id'), Date.now())) {
-          const position = role.text('mode') === 'position'
-          if (position ? supervisor || manager : a.actor === role.text('principal_id')) {
+        for (const role of db.staff.staffAssignments({
+          tenantId: a.tenant,
+          staffId: row.staff_id,
+          expiresMs: Date.now(),
+        })) {
+          const position = role.mode === 'position'
+          if (position ? supervisor || manager : a.actor === role.principal_id) {
             const grant: Json = {
-              assignmentId: role.text('assignment_id'),
-              agentId: role.text('agent_id'),
-              version: role.number('version'),
-              mode: role.text('mode'),
-              expiresMs: role.number('expires_ms'),
+              assignmentId: role.assignment_id,
+              agentId: role.agent_id,
+              version: role.version,
+              mode: role.mode,
+              expiresMs: role.expires_ms,
             }
             if (position && supervisor && active && canConfirm && staff.canPurchase(role))
               grant.purchase = true
@@ -254,23 +264,26 @@ export class Db03Staff {
             assignments.push(grant)
           }
         }
-      for (const entry of db.all('staff.cases', a.tenant, row.text('staff_id'), a.actor)) {
+      for (const entry of db.staff.staffCases({
+        tenantId: a.tenant,
+        staffId: row.staff_id,
+        privateOwner: a.actor,
+      })) {
         if (
           manager &&
-          row.text('state') === 'trial' &&
-          entry.number('trial') === 1 &&
-          entry.text('state') === 'closed' &&
-          entry.fields.verified_digest != null &&
-          row.text('supervisor') === entry.fields.verified_by &&
+          row.state === 'trial' &&
+          entry.trial === 1 &&
+          entry.state === 'closed' &&
+          entry.verified_digest != null &&
+          row.supervisor === entry.verified_by &&
           !('verifiedCaseId' in item)
         )
-          item.verifiedCaseId = entry.text('case_id')
-        if (entry.fields.private_owner == null && !supervisor) continue
-        if (pending && ['closed', 'cancelled'].includes(entry.text('state'))) continue
+          item.verifiedCaseId = entry.case_id
+        if (entry.private_owner == null && !supervisor) continue
+        if (pending && ['closed', 'cancelled'].includes(entry.state)) continue
         let state: string
         try {
-          if (entry.fields.private_owner != null)
-            staff.executor(staff.assignment(a, entry.text('assignment_id')), false)
+          if (entry.private_owner != null) staff.executor(staff.assignment(a, entry.assignment_id), false)
           state = this.cases.projected(a, entry)
         } catch (error) {
           if (!(error instanceof Failure) || error.status >= 500) throw error
@@ -281,18 +294,18 @@ export class Db03Staff {
           if (['waiting', 'confirm', 'ready', 'interaction_required'].includes(state) && !canConfirm) continue
           if (state === 'receipt' && !permissions.has('jobs.resume')) continue
           items.push({
-            staffId: row.text('staff_id'),
-            caseId: entry.text('case_id'),
+            staffId: row.staff_id,
+            caseId: entry.case_id,
             state,
-            ...(state === 'human' ? {} : { dueMs: entry.number('due_ms') }),
+            ...(state === 'human' ? {} : { dueMs: entry.due_ms }),
           })
           continue
         }
         cases.push({
-          caseId: entry.text('case_id'),
+          caseId: entry.case_id,
           state,
-          trial: entry.number('trial') === 1,
-          revision: entry.number('revision'),
+          trial: entry.trial === 1,
+          revision: entry.revision,
         })
       }
       if (!pending) items.push(item)

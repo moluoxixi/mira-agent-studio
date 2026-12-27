@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import {
-  agentTools,
-  requiresTwoReviews,
-  type AgentConfiguration,
-  type EditorOptions,
-} from '@mira/contracts/agent-studio'
+import { requiresTwoReviews, type AgentConfiguration, type EditorOptions } from '@mira/contracts/agent-studio'
 import type { AgentPath } from '@mira/contracts/platform'
-import { can } from '../../../../../utils/request/platform'
-import { listAssets, type Asset } from '../../../../resources/catalog/public'
+import type { CapabilityDescription } from '@mira/contracts/capabilities'
+import { bindingKey, fromService, isToolSet, type ToolBinding } from '@mira/contracts/tool-binding'
+import { activeService, visibleServices, visibleTools } from '../../../../resources/mcp/public'
+import { can, principal, PlatformError } from '../../../../../utils/request/platform'
+import { CapabilityPreview, CapabilitySearch } from '../../../../resources/catalog/ui'
+import { listAssets, resolveAsset, type Asset } from '../../../../resources/catalog/public'
 import { libraryStatus } from '../../../../resources/knowledge/public'
 import { toolLabel } from '../../../tasks/public'
 import { availableAgents } from '../../client'
 import { payerLabel } from '../../sharing'
 
-const props = defineProps<{ options: EditorOptions }>()
+const props = defineProps<{ options: EditorOptions; agentId: string }>()
 const config = defineModel<AgentConfiguration>({ required: true })
 const localSouls = ref<Asset[]>([]),
   localSkills = ref<Asset[]>([]),
@@ -28,10 +27,37 @@ function received(kind: 'soul' | 'skill') {
       title: row.title + ' · ' + (row.mode === 'reference' ? '受控引用' : '共享原版'),
     }))
 }
-const souls = computed(() => [...localSouls.value, ...received('soul')])
-const skills = computed(() => [...localSkills.value, ...received('skill')])
-const knowledge = ref<{ revision: number; label: string }>()
+type Picked = Pick<Asset, 'id' | 'revision' | 'title'>
+const picked = ref<Record<'skill' | 'soul', Picked[]>>({ skill: [], soul: [] })
+function choices(kind: 'skill' | 'soul', local: Asset[]) {
+  const items = [...local, ...received(kind)]
+  return [
+    ...items,
+    ...picked.value[kind].filter((pin) => !items.some((a) => a.id === pin.id && a.revision === pin.revision)),
+  ]
+}
+const souls = computed(() => choices('soul', localSouls.value))
+const skills = computed(() => choices('skill', localSkills.value))
+const knowledge = ref<{ revision: number; label: string; bindingId: string }>()
 const failed = ref<string[]>([])
+const warehouse = ref<ToolBinding[]>([])
+const services = ref<ToolBinding[]>([])
+const candidates = computed(() => [...warehouse.value, ...services.value])
+const chosen = (b: ToolBinding) => config.value.tools.some((t) => bindingKey(t) === bindingKey(b))
+function prohibited(tool: ToolBinding) {
+  return !!config.value.brief?.restrictions.includes(tool.policy.action)
+}
+function toggle(binding: ToolBinding) {
+  if (!chosen(binding) && prohibited(binding)) return
+  config.value.tools = chosen(binding)
+    ? config.value.tools.filter((t) => bindingKey(t) !== bindingKey(binding))
+    : [...config.value.tools, JSON.parse(JSON.stringify(binding))]
+}
+const terms = [
+  { action: 'stock.submit', label: '禁止出库' },
+  { action: 'stock.cancel', label: '禁止撤销' },
+  { action: 'procurement.fulfill', label: '禁止采购' },
+] as const
 const role = ref(config.value.soul ? 'soul' : 'prompt')
 async function load(name: string, permission: string, work: () => Promise<void>) {
   if (!can(permission)) return
@@ -42,6 +68,16 @@ async function load(name: string, permission: string, work: () => Promise<void>)
   }
 }
 onMounted(() => {
+  void load('仓储工具', 'enterprise.read', async () => {
+    warehouse.value = ((await visibleTools()).tools ?? []).map((t) => t.binding)
+  })
+  void load('接入服务', 'onboarding.readResult', async () => {
+    const space = principal.value?.space
+    if (!space || !can('enterprise.read')) return
+    services.value = (await visibleServices())
+      .filter((s) => s.canBind)
+      .flatMap((s) => s.tools.map((t) => fromService(s, t, space)))
+  })
   void load('Soul 角色', 'souls.list', async () => {
     localSouls.value = (await listAssets('soul')).filter((row) => row.state === 'published')
   })
@@ -54,7 +90,11 @@ onMounted(() => {
   void load('知识库', 'knowledge.status', async () => {
     const status = await libraryStatus()
     if (can('knowledge.search') && status.state === 'ready' && status.canSearch !== false)
-      knowledge.value = { revision: status.revision, label: status.title || status.sourceId }
+      knowledge.value = {
+        revision: status.revision,
+        label: status.title || status.sourceId,
+        bindingId: status.bindingId,
+      }
   })
 })
 function setRole() {
@@ -70,8 +110,8 @@ function toggleSkill(asset: Pick<Asset, 'id' | 'revision'>) {
 function canReviewInventory(basis: string) {
   const child = helpers.value.find((item) => item.basisId === basis)
   return (
-    config.value.tools?.includes('stock_lookup') &&
-    child?.tools?.includes('stock_lookup') &&
+    config.value.tools?.some((t) => bindingKey(t) === 'stock_lookup') &&
+    child?.tools?.some((t) => bindingKey(t) === 'stock_lookup') &&
     child.fields.includes('inventory')
   )
 }
@@ -84,6 +124,104 @@ function delegate(basis: string) {
     { agentId: row.agentId, version: row.version, basisId: basis, required: true },
   ]
 }
+async function pickCapability(item: CapabilityDescription, keep: () => boolean) {
+  const { ref: pin, definition } = item
+  const space = principal.value?.space
+  const before = JSON.stringify(config.value)
+  const denied = () => new PlatformError(404, 'NOT_VISIBLE')
+  function guard() {
+    if (!keep() || principal.value?.space !== space || !can('agents.save')) throw denied()
+    if (JSON.stringify(config.value) !== before) throw Error('草稿已修改，请重新核对后选用。')
+  }
+  if (!space || !item.access.bind || !can('agents.save')) throw denied()
+  if (pin.kind === 'skill' || pin.kind === 'soul') {
+    if (!can('catalog.resolve') || ('itemId' in pin && !can('catalog.list'))) throw denied()
+    const resolved = await resolveAsset(item, space)
+    guard()
+    const { id, version } = resolved
+    if (pin.kind === 'skill') {
+      const list = config.value.skills ?? []
+      const old = list.find((a) => a.id === id)
+      if (old?.version === version) return '本草稿已选用该技能版本。'
+      if (!old && list.length >= 32) throw Error('最多绑定 32 个技能，请先移除一个。')
+      if (old && !window.confirm('将已绑定的技能从第 ' + old.version + ' 版改为第 ' + version + ' 版？'))
+        return '已保留原技能版本。'
+      config.value.skills = old ? list.map((a) => (a.id === id ? resolved : a)) : [...list, resolved]
+    } else {
+      const old = config.value.soul
+      if (old?.id === id && old.version === version) return '本草稿已选用该角色。'
+      if ((old || config.value.prompt) && !window.confirm('选用此角色会替换现有角色或手写指令，确定继续吗？'))
+        return '已保留原角色和指令。'
+      role.value = 'soul'
+      delete config.value.prompt
+      config.value.soul = resolved
+    }
+    const options = pin.kind === 'skill' ? skills.value : souls.value
+    if (!options.some((a) => a.id === id && a.revision === version))
+      picked.value[pin.kind].push({ id, revision: version, title: definition.title })
+  } else if (pin.kind === 'tool') {
+    if (!can('enterprise.read') || !can('onboarding.readResult')) throw denied()
+    const service = await activeService(pin.serviceId, pin.serviceVersion)
+    guard()
+    const tool = service.tools.find((t) => t.name === pin.id && t.toolVersion === pin.version)
+    if (
+      !service.canBind ||
+      !tool ||
+      tool.definitionDigest !== definition.digest ||
+      tool.policy.action !== definition.action ||
+      tool.policy.effect !== definition.effect ||
+      JSON.stringify(tool.fields.map((f) => f.name)) !== JSON.stringify(definition.fields)
+    )
+      throw denied()
+    const binding = fromService(service, tool, space)
+    if (prohibited(binding)) throw Error('此工具与保留的禁令冲突，请另选只读能力。')
+    if (chosen(binding)) return '该工具已在草稿中，原有使用目的和限制均已保留。'
+    if (!isToolSet([...config.value.tools, binding])) throw Error('请先核对 32 项工具上限及已设定的禁令。')
+    services.value = [...services.value.filter((b) => bindingKey(b) !== bindingKey(binding)), binding]
+    toggle(binding)
+  } else if (pin.kind === 'knowledge') {
+    if (!can('knowledge.status') || !can('knowledge.search')) throw denied()
+    const status = await libraryStatus()
+    guard()
+    if (
+      status.state !== 'ready' ||
+      status.canSearch === false ||
+      status.bindingId !== pin.id ||
+      status.revision !== pin.version
+    )
+      throw denied()
+    if (
+      config.value.knowledgeRevision &&
+      config.value.knowledgeRevision !== pin.version &&
+      !window.confirm('确定更换草稿里的知识来源修订吗？')
+    )
+      return '已保留原修订。'
+    knowledge.value = { revision: pin.version, bindingId: pin.id, label: status.title || status.sourceId }
+    config.value.knowledgeRevision = pin.version
+  } else if (pin.kind === 'agent' && pin.basisId) {
+    if (!can('agents.collab.list')) throw denied()
+    const list = await availableAgents(true)
+    guard()
+    if (
+      !list.some(
+        (a) =>
+          a.agentId === pin.id &&
+          a.version === pin.version &&
+          a.basisId === pin.basisId &&
+          a.purpose === 'delegate',
+      )
+    )
+      throw denied()
+    const old = config.value.collaborators ?? []
+    if (pin.id === props.agentId) throw Error('助手不能添加自己，请选择其他助手。')
+    if (old.length >= 2 || old.some((a) => a.agentId === pin.id))
+      throw Error('最多绑定两位不同助手，请先移除原绑定。')
+    helpers.value = list
+    delegate(pin.basisId)
+  } else throw denied()
+  return '已加入当前草稿，请核对后保存。'
+}
+defineExpose({ pickCapability })
 </script>
 
 <template>
@@ -158,11 +296,16 @@ function delegate(basis: string) {
         </option>
       </select>
     </label>
+    <CapabilityPreview
+      v-if="role === 'soul' && config.soul"
+      :target="{ kind: 'soul', id: config.soul.id, version: config.soul.version }"
+    />
     <p v-if="role === 'soul' && !souls.length" class="p-muted">当前没有已发布且可读取的角色。</p>
     <p v-if="failed.length" class="p-error" role="alert">
       {{ failed.join('、') }}暂时无法读取，原有绑定仍保留。
     </p>
   </section>
+  <CapabilitySearch v-if="can('agents.save')" purpose="author" :select="pickCapability" />
   <section class="p-panel p-stack">
     <h2>知识与能力</h2>
     <label v-if="knowledge || config.knowledgeRevision" class="p-field"
@@ -180,6 +323,11 @@ function delegate(basis: string) {
         </option>
       </select>
     </label>
+    <CapabilityPreview
+      v-if="knowledge && knowledge.revision === config.knowledgeRevision"
+      :target="{ kind: 'knowledge', id: knowledge.bindingId, version: knowledge.revision }"
+      :label="knowledge.label"
+    />
     <div v-if="skills.length" class="p-row">
       <strong>技能</strong>
       <label v-for="asset in skills" :key="asset.id + asset.revision">
@@ -191,6 +339,12 @@ function delegate(basis: string) {
         {{ asset.title }} · v{{ asset.revision }}
       </label>
     </div>
+    <CapabilityPreview
+      v-for="skill in config.skills"
+      :key="skill.id + '/' + skill.version"
+      :target="{ kind: 'skill', id: skill.id, version: skill.version }"
+      :label="skills.find((row) => row.id === skill.id && row.revision === skill.version)?.title ?? skill.id"
+    />
     <div
       v-for="item in config.skills?.filter(
         (skill) => !skills.some((asset) => asset.id === skill.id && asset.revision === skill.version),
@@ -204,19 +358,45 @@ function delegate(basis: string) {
       >
     </div>
     <strong>业务工具</strong>
+    <p v-if="!config.tools.length" class="p-muted">当前未选工具。只改写文字时可留空。</p>
     <div class="p-row">
-      <label v-for="tool in agentTools" :key="tool">
-        <input
-          type="checkbox"
-          :checked="config.tools?.includes(tool)"
-          @change="
-            config.tools = config.tools?.includes(tool)
-              ? config.tools.filter((item) => item !== tool)
-              : [...(config.tools ?? []), tool]
-          "
-        />
-        {{ toolLabel(tool) }}
+      <label v-for="tool in candidates" :key="bindingKey(tool)">
+        <span v-if="prohibited(tool) && !chosen(tool)" class="p-muted">原稿已禁止</span>
+        <input v-else type="checkbox" :checked="chosen(tool)" @change="toggle(tool)" />
+        {{ toolLabel(tool.name) }} · {{ tool.serviceId }} v{{ tool.version }}
       </label>
+    </div>
+    <div v-for="item in config.tools" :key="bindingKey(item)" class="p-stack">
+      <div class="p-between">
+        <strong
+          >{{ toolLabel(item.name) }} · {{ item.serviceId }} v{{ item.version }} · 工具第
+          {{ item.toolVersion }} 版</strong
+        >
+        <Btn class="secondary" @click="toggle(item)">移除绑定</Btn>
+      </div>
+      <p class="p-muted">
+        范围 {{ item.scope }} · {{ item.policy.effect === 'read' ? '只读' : '写入' }} · 依据
+        {{ item.required.join('、') }} · 返回 {{ item.fields.join('、') }}
+      </p>
+      <p
+        v-if="
+          !candidates.some(
+            (t) =>
+              bindingKey(t) === bindingKey(item) &&
+              t.grantRevision === item.grantRevision &&
+              t.policy.revision === item.policy.revision,
+          )
+        "
+        class="p-error"
+      >
+        当前版本或授权尚未核实。请核对后重新选择。
+      </p>
+      <label>使用目的<input v-model.trim="item.purpose" maxlength="200" /></label>
+      <div class="p-row">
+        <label v-for="term in terms" :key="term.action">
+          <input type="checkbox" v-model="item.forbidden" :value="term.action" />{{ term.label }}
+        </label>
+      </div>
     </div>
     <p class="p-muted">
       试跑不会向业务系统提交单据。{{

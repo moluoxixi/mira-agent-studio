@@ -171,6 +171,11 @@ export function revision(input: Json, actual: number) {
 export function changed(affected: number) {
   if (affected !== 1) throw conflict()
 }
+export function requiredColumn<T>(value: T | null): T {
+  if (value == null) throw Failure.unavailable()
+  return value
+}
+
 export function found<T>(value: T | null | undefined): T {
   if (value == null) throw Failure.invisible()
   return value

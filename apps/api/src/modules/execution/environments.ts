@@ -2,7 +2,7 @@ import { beginImpact } from '../governance/public.ts'
 import { allowedAtResume, businessEngines, environmentsOf, harnessNames } from '@mira/domain/execution'
 import type { Environment, Harness } from '@mira/contracts/execution'
 import type { Space, Action } from '@mira/domain/types'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Runner } from '@mira/runner/sandbox'
 import { AppError, allow, check, required, text, uid, number } from '../../domain/core.ts'
 
@@ -21,7 +21,7 @@ export function environment(team: Space, id = 'standard', pinned?: Environment[]
   return saved
 }
 export async function configureEnvironment(
-  store: Store,
+  store: Workspace,
   pool: Runner,
   user: string,
   x: Action,

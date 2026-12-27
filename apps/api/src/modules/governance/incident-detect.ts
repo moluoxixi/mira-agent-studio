@@ -1,7 +1,8 @@
+import { governanceQueries } from './repository.generated.ts'
 import type { LogEvent } from '@mira/domain/logs'
 import type { Space } from '@mira/domain/types'
 import type { IncidentRoute, IncidentRule, IncidentSettings } from '@mira/domain/incident'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { digest, fingerprint, required, uid } from '@mira/runner/guards'
 import { activeGateway, safeEvent, logGap, syncLogs } from '../logs/public.ts'
 import {
@@ -21,9 +22,6 @@ import {
   type Incident,
 } from './incident-data.ts'
 
-const eventSql = `SELECT l.rowid AS seq,l.id,l.hash,coalesce(l.body,a.body) AS body
-  FROM logEvents l LEFT JOIN logArchive a ON l.team=a.team AND l.batch=a.batch AND l.id=a.id
-  WHERE l.team=? `
 function verified(team: string, row?: Record<string, unknown>) {
   if (!row || typeof row.body !== 'string' || digest(row.body) !== row.hash) return
   try {
@@ -34,8 +32,8 @@ function verified(team: string, row?: Record<string, unknown>) {
     // Never display an unchecked source, including a damaged archive.
   }
 }
-export function originalEvent(store: Store, team: string, id: string) {
-  return verified(team, store.db.prepare(eventSql + ' AND l.id=?').get(team, id))
+export function originalEvent(store: Workspace, team: string, id: string) {
+  return verified(team, governanceQueries(store.db).getLogEventsByTeamId({ team, id }))
 }
 const isDenial = (e: LogEvent) => e.status === 'denied' || e.status === 'rejected' || e.status === 'limited'
 function direction(e: LogEvent, download: boolean): IncidentRoute {
@@ -108,17 +106,8 @@ function observe(e: LogEvent, demo?: number): Fact | undefined {
   }
 }
 
-export function recount(store: Store, team: string, c: Incident) {
-  const counts = store.db
-    .prepare(
-      `SELECT min(at) AS first,max(at) AS last,
-    sum(json_extract(body,'$.route')='delivered') AS delivered,
-    sum(json_extract(body,'$.route')='blocked') AS blocked,
-    sum(json_extract(body,'$.route')='unknown') AS unknown,
-    sum(json_extract(body,'$.copy') IN ('pending','contacted')) AS pending
-    FROM incidentFacts WHERE team=? AND incident=?`,
-    )
-    .get(team, c.id)!
+export function recount(store: Workspace, team: string, c: Incident) {
+  const counts = governanceQueries(store.db).getIncidentFactsByTeamIncident({ team, incident: c.id })!
   c.from = Number(counts.first)
   c.to = Number(counts.last)
   c.totals = {
@@ -166,27 +155,17 @@ function updateCopy(f: Fact) {
 
 // Event-time windows, not the worker's polling interval. Never let projections
 // of the same call create separate claims or increment a threshold twice.
-function batch(store: Store, t: Space, now: number, policy: IncidentSettings) {
+function batch(store: Workspace, t: Space, now: number, policy: IncidentSettings) {
   const { db } = store
   const team = t.id
   const touched = new Map<string, Incident>()
-  const byId = db.prepare('SELECT incident,body FROM incidentFacts WHERE team=? AND id=?')
-  const corrected = db.prepare(
-    'SELECT incident,body FROM incidentFacts WHERE team=? AND (event=? OR latest=?)',
-  )
+  const byId = governanceQueries(db).getIncidentFactsIncidentBodyByTeamId
+  const corrected = governanceQueries(db).getIncidentFactsIncidentBodyByTeamEventLatest
   // A permission error can be projected again as a run and job failure. Only
   // suppress those summaries when the same run has its own verified denial.
-  const blocked = db.prepare(
-    eventSql +
-      ` AND l.kind='audit' AND l.at BETWEEN ? AND ?
-    AND json_valid(coalesce(l.body,a.body))
-    AND json_extract(coalesce(l.body,a.body),'$.run')=?
-    AND json_extract(coalesce(l.body,a.body),'$.code')='OUTBOUND_BLOCKED'`,
-  )
-  const unclaimed = db.prepare(`SELECT body FROM incidentFacts WHERE team=? AND scope=? AND incident IS NULL
-    AND at BETWEEN ? AND ? ORDER BY at DESC,rowid DESC`)
-  const recent = db.prepare(`SELECT body FROM incidentCases WHERE team=? AND scope=? AND stage!='closed'
-    AND json_extract(body,'$.to')>=? AND json_extract(body,'$.from')<=? ORDER BY updated DESC,rowid DESC LIMIT 1`)
+  const blocked = governanceQueries(db).getLogEventsByTeamKind
+  const unclaimed = governanceQueries(db).listIncidentFactsBodyByTeamScopeIncident
+  const recent = governanceQueries(db).getIncidentCasesBodyByTeamScope
   const span = policy.minutes * 60000
   function remember(c: Incident) {
     if (!touched.has(c.id) && c.rev) {
@@ -207,10 +186,10 @@ function batch(store: Store, t: Space, now: number, policy: IncidentSettings) {
     ) {
       // Some persisted summaries use the start time of the run. A run is
       // bounded to two minutes, regardless of worker polling or archive lag.
-      const raw = verified(team, blocked.get(team, e.at - 120000, e.at + 120000, e.run))
+      const raw = verified(team, blocked({ team, fromAt: e.at - 120000, toAt: e.at + 120000, run: e.run }))
       if (raw?.source === 'egress' && raw.delivery === 'blocked' && raw.owner === e.owner) return
     }
-    const existing = byId.get(team, f.id) || (e.corrects && corrected.get(team, e.corrects, e.corrects))
+    const existing = byId({ team, id: f.id }) || (e.corrects && corrected({ team, event: e.corrects }))
     let fact = f
     if (existing) {
       const old = decodeFact(existing)
@@ -261,17 +240,13 @@ function batch(store: Store, t: Space, now: number, policy: IncidentSettings) {
     const from = fact.at - span
     if (!existing && !fact.denial && !fact.outbound && !fact.rows) {
       if (fact.reset)
-        db.prepare(
-          `DELETE FROM incidentFacts WHERE team=? AND scope=? AND incident IS NULL
-        AND at<=? AND json_extract(body,'$.denial') AND NOT json_extract(body,'$.outbound')
-        AND NOT json_extract(body,'$.rows')`,
-        ).run(team, fact.scope, fact.at)
+        governanceQueries(db).removeIncidentFactsByTeamScopeIncident({ team, scope: fact.scope, at: fact.at })
       return
     }
     saveFact(store, team, fact)
-    const row = recent.get(team, fact.scope, from, fact.at + span)
+    const row = recent({ team, scope: fact.scope, from, untilAt: fact.at + span })
     let c = row ? decodeIncident(row) : undefined
-    const window = unclaimed.all(team, fact.scope, from, fact.at).map(decodeFact)
+    const window = unclaimed({ team, scope: fact.scope, from, at: fact.at }).map(decodeFact)
     const rules: IncidentRule[] = []
     if (fact.rows && window.reduce((n, item) => n + item.rows, 0) >= policy.bulk) rules.push('bulk')
     if (fact.denial) {
@@ -311,16 +286,16 @@ function batch(store: Store, t: Space, now: number, policy: IncidentSettings) {
   return { ingest, finish }
 }
 
-export function scanTeam(store: Store, t: Space, now: number) {
+export function scanTeam(store: Workspace, t: Space, now: number) {
   if (!currentOwner(t)) return false
   const changed = reconcileAssignments(store, t, now)
   syncLogs(store, t)
   const state = scanState(store, t.id)
-  const query = store.db.prepare(eventSql + ` AND l.rowid>? ORDER BY l.rowid LIMIT 256`)
+  const query = governanceQueries(store.db).listLogEventsByTeam
   const work = batch(store, t, now, state.settings)
   let dirty = false
   for (;;) {
-    const entries = query.all(t.id, state.position)
+    const entries = query({ team: t.id, rowid: state.position })
     for (const row of entries) {
       state.position = Number(row.seq)
       dirty = true
@@ -333,19 +308,17 @@ export function scanTeam(store: Store, t: Space, now: number) {
   }
   if (dirty) saveScan(store, t.id, state)
   work.finish()
-  const purge = store.db
-    .prepare(
-      `DELETE FROM incidentFacts WHERE team=? AND incident IS NULL
-    AND at<?`,
-    )
-    .run(t.id, now - 3600000)
+  const purge = governanceQueries(store.db).removeIncidentFactsByTeamIncident({
+    team: t.id,
+    at: now - 3600000,
+  })
   return dirty || changed || !!purge.changes
 }
-export function tickIncident(store: Store, now = Date.now()) {
+export function tickIncident(store: Workspace, now = Date.now()) {
   let dirty = false
-  for (const row of store.db.prepare('SELECT id FROM spaces').all()) {
+  for (const row of governanceQueries(store.db).listSpacesId({})) {
     const run = () => {
-      const current = store.db.prepare('SELECT body FROM spaces WHERE id=?').get(row.id)
+      const current = governanceQueries(store.db).getSpacesBodyById({ id: row.id })
       return current && scanTeam(store, JSON.parse(String(current.body)), now)
     }
     if (store.db.isTransaction ? run() : store.atomic(run)) dirty = true
@@ -353,9 +326,12 @@ export function tickIncident(store: Store, now = Date.now()) {
   return dirty
 }
 
-export function exercise(store: Store, t: Space, nonce: string, now: number) {
+export function exercise(store: Workspace, t: Space, nonce: string, now: number) {
   const id = fingerprint([t.id, 'incident-drill', nonce])
-  const existing = store.db.prepare('SELECT body FROM incidentCases WHERE team=? AND scope=?').get(t.id, id)
+  const existing = governanceQueries(store.db).getIncidentCasesBodyByTeamScopeForExercise({
+    team: t.id,
+    scope: id,
+  })
   if (existing) return decodeIncident(existing)
   const policy = scanState(store, t.id).settings
   const work = batch(store, t, now, policy)

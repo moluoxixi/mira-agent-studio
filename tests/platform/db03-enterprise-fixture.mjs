@@ -22,7 +22,7 @@ export async function startEnterprise(t, f, options = {}) {
     oidc = false,
     ...optionsForStack
   } = options
-  const siteAdapter = siteInventory === 'exchange' ? 'exchange' : 'existing'
+  const siteAdapter = siteInventory === true ? 'existing' : siteInventory
   const visitors = [{ id: 'site', subject: options.operator ?? 'admin' }]
   if (options.secondSite) visitors.push({ id: 'site2', subject: options.secondSite.operator })
   const s = await stack(t, {
@@ -81,7 +81,11 @@ export async function startEnterprise(t, f, options = {}) {
       await configure?.(cfg, env)
       if (!siteInventory) return
       const parsed = config(cfg)
-      cfg[siteAdapter] = { url: cfg.issuer + '/iam/v1/custody/' + siteAdapter, client: cfg.downstream }
+      cfg[siteAdapter] = {
+        url:
+          cfg.issuer + '/iam/v1/' + (siteAdapter === 'enterprise' ? 'delegations' : 'custody/' + siteAdapter),
+        client: cfg.downstream,
+      }
       cfg.tools = (cfg.tools ?? toolRules(parsed)).map((t) =>
         t.mode === 'user' && t.tool === 'stock_availability' ? { ...t, enabled: true } : t,
       )
@@ -91,7 +95,7 @@ export async function startEnterprise(t, f, options = {}) {
               ...r,
               adapter: siteAdapter,
               digest: packageHash(siteAdapter),
-              readReuseSeconds: siteAdapter === 'exchange' ? 300 : 0,
+              readReuseSeconds: siteInventory === true ? 0 : 300,
             }
           : r,
       )

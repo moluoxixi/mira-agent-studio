@@ -123,9 +123,8 @@ export function rehearsalHost(compute: string, key: string, plan: Plan, create: 
       markStopped(marker)
     },
     opened(root: string, uid: string) {
-      check(create && validReceipt(uid))
-      if (prepared) bind(uid, root)
-      else record(path, root, uid)
+      check(create && prepared && validReceipt(uid))
+      bind(uid, root)
     },
     reconcile(uid: string) {
       check(!create && validReceipt(uid))

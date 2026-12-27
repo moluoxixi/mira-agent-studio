@@ -1,9 +1,11 @@
+import { recordCapability, knowledgeFact, withdrawCapabilities } from '../capabilities/public.ts'
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   type Db03Actor,
   type Json,
-  type Row,
   type Routes,
   asObject,
   bool,
@@ -66,12 +68,12 @@ function searchOrigin(a: Db03Actor, input: Json) {
     id(input, 'requestId'),
   )
 }
-function current(row: Row, plan: Check) {
+function current(row: Views['KbCiteView'] | Views['KbReadView'], plan: Check) {
   if (
-    row.text('source_id') !== plan.source.id ||
-    row.text('source_digest') !== plan.digest ||
-    row.number('membership_epoch') !== plan.membership ||
-    row.number('grant_rev') !== plan.grant
+    row.source_id !== plan.source.id ||
+    row.source_digest !== plan.digest ||
+    row.membership_epoch !== plan.membership ||
+    row.grant_rev !== plan.grant
   )
     throw reconfirm()
 }
@@ -151,7 +153,8 @@ export class Db03Knowledge {
       this.sources.set(id(tenant, 'tenant'), sources)
     }
     db.transaction(() => {
-      for (const [name, revision] of this.packages) db.update('kb.package', name, revision, Date.now())
+      for (const [name, revision] of this.packages)
+        db.knowledge.kbPackage({ provider: name, digest: revision, installedMs: Date.now() })
     })
   }
 
@@ -159,22 +162,51 @@ export class Db03Knowledge {
     if (['knowledge.probe', 'knowledge.search', 'knowledge.documents', 'knowledge.chunks'].includes(op))
       return this.request(a, op, input)
     if (['knowledge.bind', 'knowledge.repair', 'knowledge.disable'].includes(op))
-      return this.access.command(a, op, input, () => this.change(a, op, input))
+      return this.access.resourceCommand(
+        a,
+        op,
+        input,
+        () => this.change(a, op, input),
+        op,
+        (receipt) => {
+          if (digest(this.status(a)) !== digest(receipt)) throw reconfirm()
+        },
+      )
     if (op === 'knowledge.issue' || op === 'knowledge.withdraw')
-      return this.access.command(a, op, input, () => {
-        write(input, 'documentId', 'documentVersion')
-        const plan = this.ready(a, expected(input), 'browse')
-        const doc = hash(found(plan.binding), id(input, 'documentId')),
-          version = id(input, 'documentVersion')
-        found(this.db.one('kb.version', a.tenant, doc, version))
-        const active = op === 'knowledge.issue'
-        changed(
-          active
-            ? this.db.update('kb.issue', a.tenant, doc, version, a.space, a.actor, Date.now())
-            : this.db.update('kb.unissue', Date.now(), a.tenant, doc, version, a.space),
-        )
-        return { documentVersion: version, active }
-      })
+      return this.access.resourceCommand(
+        a,
+        op,
+        input,
+        () => {
+          write(input, 'documentId', 'documentVersion')
+          const plan = this.ready(a, expected(input), 'browse')
+          const doc = hash(found(plan.binding), id(input, 'documentId')),
+            version = id(input, 'documentVersion')
+          found(this.db.knowledge.kbVersion({ tenantId: a.tenant, docId: doc, docVer: version }))
+          const active = op === 'knowledge.issue'
+          changed(
+            active
+              ? this.db.knowledge.kbIssue({
+                  tenantId: a.tenant,
+                  docId: doc,
+                  docVer: version,
+                  spaceId: space(a),
+                  actor: a.actor,
+                  issuedMs: Date.now(),
+                })
+              : this.db.knowledge.kbUnissue({
+                  revokedMs: Date.now(),
+                  tenantId: a.tenant,
+                  docId: doc,
+                  docVer: version,
+                  spaceId: space(a),
+                }),
+          )
+          return { documentVersion: version, active }
+        },
+        op,
+        () => this.ready(a, expected(input), 'browse'),
+      )
     return this.db.transaction(() => {
       this.access.require(a, op)
       if (op === 'knowledge.citation') {
@@ -191,9 +223,11 @@ export class Db03Knowledge {
         const sources = []
         for (const source of found(this.sources.get(a.tenant)).values()) {
           if (!source.spaces.includes(space(a))) continue
-          const provider = this.db
-            .one('conn.version', a.tenant, source.connection, source.version)
-            ?.text('kind')
+          const provider = this.db.model.connVersion({
+            tenantId: a.tenant,
+            connectionId: source.connection,
+            connRev: source.version,
+          })?.kind
           if (provider && this.packages.has(provider))
             sources.push({ sourceId: source.id, title: source.title, provider })
         }
@@ -204,24 +238,28 @@ export class Db03Knowledge {
   }
 
   private status(a: Db03Actor) {
-    const row = this.db.one('kb.binding', a.tenant)
+    const row = this.db.knowledge.kbBinding({ tenantId: a.tenant })
     if (!row) return { state: 'unbound', revision: 0 }
-    const source = this.sources.get(a.tenant)?.get(row.text('source_id'))
+    const source = this.sources.get(a.tenant)?.get(row.source_id)
     if (!source?.spaces.includes(space(a))) throw Failure.forbidden()
     const version = found(
-      this.db.one('conn.version', a.tenant, row.text('connection_id'), row.number('conn_rev')),
+      this.db.model.connVersion({
+        tenantId: a.tenant,
+        connectionId: row.connection_id,
+        connRev: row.conn_rev,
+      }),
     )
     const value: Json = {
-      bindingId: row.text('binding_id'),
-      revision: row.number('revision'),
-      state: row.text('state'),
+      bindingId: row.binding_id,
+      revision: row.revision,
+      state: row.state,
       sourceId: source.id,
-      provider: version.text('kind'),
+      provider: version.kind,
       title: source.title,
     }
     if (value.state === 'ready') {
       try {
-        const plan = this.ready(a, row.number('revision'), 'search')
+        const plan = this.ready(a, row.revision, 'search')
         const rights = this.access.permissions(a)
         if (plan.browse && rights.has('knowledge.documents')) value.canBrowse = true
         if (!rights.has('knowledge.search')) value.canSearch = false
@@ -234,7 +272,7 @@ export class Db03Knowledge {
     return value
   }
 
-  private check(a: Db03Actor, name: string, rev: number, binding: Row | null): Check {
+  private check(a: Db03Actor, name: string, rev: number, binding: Views['KbBindingView'] | null): Check {
     const source = this.sources.get(a.tenant)?.get(name)
     if (!source || !source.spaces.includes(space(a)) || source.expires <= Date.now())
       throw Failure.forbidden()
@@ -243,7 +281,7 @@ export class Db03Knowledge {
       installed = this.packages.get(target.kind)
     if (!installed) throw Failure.unavailable()
     const identity = hash(target.kind, target.baseUrl, source.namespace, source.dataset)
-    if (binding && binding.text('source_identity') !== identity) throw Failure.mismatch()
+    if (binding && binding.source_identity !== identity) throw Failure.mismatch()
     return {
       source,
       target,
@@ -253,25 +291,33 @@ export class Db03Knowledge {
       membership: this.access.member(a, space(a)),
       grant: grant.revision,
       revision: rev,
-      binding: binding?.text('binding_id') ?? null,
+      binding: binding?.binding_id ?? null,
       browse: source.browse && target.kind !== 'fastgpt',
     }
   }
 
   private candidate(a: Db03Actor, input: Json) {
-    const binding = this.db.one('kb.binding', a.tenant)
-    revision(input, binding?.number('revision') ?? 0)
+    const binding = this.db.knowledge.kbBinding({ tenantId: a.tenant })
+    revision(input, binding?.revision ?? 0)
     return this.check(a, id(input, 'sourceId'), expected(input), binding)
   }
 
   ready(a: Db03Actor, expectedRevision: number, purpose: 'search' | 'browse') {
-    const row = this.db.one('kb.binding', a.tenant)
-    if (!row || row.number('revision') !== expectedRevision || row.text('state') !== 'ready')
-      throw reconfirm()
-    const plan = this.check(a, row.text('source_id'), expectedRevision, row)
-    if (plan.digest !== row.text('source_digest')) throw reconfirm()
+    const row = this.db.knowledge.kbBinding({ tenantId: a.tenant })
+    if (!row || row.revision !== expectedRevision || row.state !== 'ready') throw reconfirm()
+    const plan = this.check(a, row.source_id, expectedRevision, row)
+    if (plan.digest !== row.source_digest) throw reconfirm()
     if (purpose === 'browse' && !plan.browse) throw new Failure(409, 'BROWSE_UNAVAILABLE')
-    if (!this.db.one('kb.allow', a.tenant, plan.binding, expectedRevision, a.space, purpose, Date.now()))
+    if (
+      !this.db.knowledge.kbAllow({
+        tenantId: a.tenant,
+        bindingId: plan.binding,
+        revision: expectedRevision,
+        spaceId: space(a),
+        action: purpose,
+        expiresMs: Date.now(),
+      })
+    )
       throw Failure.forbidden()
     return plan
   }
@@ -281,80 +327,139 @@ export class Db03Knowledge {
       t = a.tenant,
       previous = expected(input),
       now = Date.now()
-    const row = db.one('kb.binding', t),
-      key = row?.text('binding_id') ?? Database.id()
+    const row = db.knowledge.kbBinding({ tenantId: t }),
+      key = row?.binding_id ?? Database.id()
     if (op === 'knowledge.disable') {
       write(input)
       if (!row) throw conflict()
-      if (!db.one('kb.allow', t, key, previous, space(a), 'search', now)) throw Failure.forbidden()
-      changed(db.update('kb.disable', t, previous))
+      if (
+        !db.knowledge.kbAllow({
+          tenantId: t,
+          bindingId: key,
+          revision: previous,
+          spaceId: space(a),
+          action: 'search',
+          expiresMs: now,
+        })
+      )
+        throw Failure.forbidden()
+      changed(db.knowledge.kbDisable({ tenantId: t, revision: previous }))
     } else {
       write(input, 'sourceId', 'confirmation')
       if ((op === 'knowledge.bind') !== !row) throw conflict()
       const plan = this.candidate(a, input),
         source = plan.source,
         test = id(input, 'confirmation')
-      const proof = db.one('kb.proof', t, test, a.actor, a.space, previous, now)
+      const proof = db.knowledge.kbProof({
+        tenantId: t,
+        runId: test,
+        actor: a.actor,
+        spaceId: space(a),
+        expectedRevision: previous,
+        expiresMs: now,
+      })
       if (
         !proof ||
-        plan.digest !== proof.text('source_digest') ||
-        plan.membership !== proof.number('membership_epoch') ||
-        plan.grant !== proof.number('grant_rev')
+        plan.digest !== proof.source_digest ||
+        plan.membership !== proof.membership_epoch ||
+        plan.grant !== proof.grant_rev
       )
         throw reconfirm()
-      changed(db.update('kb.consume', now, t, test))
+      changed(db.knowledge.kbConsume({ usedMs: now, tenantId: t, runId: test }))
       changed(
         !row
-          ? db.update(
-              'kb.create',
-              t,
-              key,
-              source.id,
-              plan.identity,
-              plan.digest,
-              source.connection,
-              source.version,
-              test,
-            )
-          : db.update(
-              'kb.repair',
-              source.id,
-              plan.digest,
-              source.connection,
-              source.version,
-              test,
-              t,
-              plan.identity,
-              previous,
-            ),
+          ? db.knowledge.kbCreate({
+              tenantId: t,
+              bindingId: key,
+              sourceId: source.id,
+              sourceIdentity: plan.identity,
+              sourceDigest: plan.digest,
+              connectionId: source.connection,
+              connRev: source.version,
+              verificationId: test,
+            })
+          : db.knowledge.kbRepair({
+              sourceId: source.id,
+              sourceDigest: plan.digest,
+              connectionId: source.connection,
+              connRev: source.version,
+              verificationId: test,
+              tenantId: t,
+              sourceIdentity: plan.identity,
+              revision: previous,
+            }),
       )
       for (const target of source.spaces) {
-        changed(db.update('kb.scope', t, key, previous + 1, target, source.expires))
-        changed(db.update('kb.authorize', t, key, previous + 1, target, 'search'))
-        if (plan.browse) changed(db.update('kb.authorize', t, key, previous + 1, target, 'browse'))
+        if (db.enabled('capabilities'))
+          recordCapability(db, knowledgeFact(db, a, key, previous + 1, target, plan), true, false, now)
+        changed(
+          db.knowledge.kbScope({
+            tenantId: t,
+            bindingId: key,
+            revision: previous + 1,
+            spaceId: target,
+            expiresMs: source.expires,
+          }),
+        )
+        changed(
+          db.knowledge.kbAuthorize({
+            tenantId: t,
+            bindingId: key,
+            revision: previous + 1,
+            spaceId: target,
+            action: 'search',
+          }),
+        )
+        if (plan.browse)
+          changed(
+            db.knowledge.kbAuthorize({
+              tenantId: t,
+              bindingId: key,
+              revision: previous + 1,
+              spaceId: target,
+              action: 'browse',
+            }),
+          )
       }
-      db.update('kb.folder', t, key, key)
+      db.knowledge.kbFolder({ tenantId: t, bindingId: key, folderId: key })
     }
-    changed(db.update('kb.event', t, key, previous + 1, a.actor, op, now))
+    withdrawCapabilities(db, a, '@tenant', 'knowledge', key, previous)
+    changed(
+      db.knowledge.kbEvent({
+        tenantId: t,
+        bindingId: key,
+        revision: previous + 1,
+        actor: a.actor,
+        action: op,
+        occurredMs: now,
+      }),
+    )
     return this.status(a)
   }
 
   citation(a: Db03Actor, citation: string, basis?: string) {
     this.access.require(a, 'knowledge.citation')
-    const row = found(this.db.one('kb.cite', a.tenant, citation, a.actor, space(a)))
-    current(row, this.ready(a, row.number('revision'), 'search'))
-    const original = this.db.one('kb.chatBasis', a.tenant, citation)
+    const row = found(
+      this.db.knowledge.kbCite({
+        tenantId: a.tenant,
+        citationId: citation,
+        actor: a.actor,
+        spaceId: space(a),
+      }),
+    )
+    current(row, this.ready(a, row.revision, 'search'))
+    const original = this.db.knowledge.kbChatBasis({ tenantId: a.tenant, citationId: citation })
     if (original) {
-      const bound = original.text('subject_id')
+      const bound = original.subject_id
       if (basis !== undefined && basis !== bound) throw Failure.forbidden()
       basis = bound
     }
-    if (basis !== undefined) this.requireChat(a, basis, row.number('revision'))
-    return this.access.content(a, 'citation', row.text('content_id'))
+    if (basis !== undefined) this.requireChat(a, basis, row.revision)
+    return this.access.content(a, 'citation', row.content_id)
   }
 
   private async request(a: Db03Actor, op: string, input: Json) {
-    if (op === 'knowledge.probe') write(input, 'sourceId')
+    if (op === 'knowledge.probe') write(input, 'sourceId', 'lookupOnly')
     else if (op === 'knowledge.search') {
       if ('lookupOnly' in input) {
         only(input, 'requestId', 'lookupOnly', 'basisId')
@@ -366,9 +471,9 @@ export class Db03Knowledge {
       if (!query || Array.from(query).length > 5000) throw Failure.invalid()
     } else {
       if (positive(input, 'page') > 10000) throw Failure.invalid()
-      if (op === 'knowledge.documents') write(input, 'page')
+      if (op === 'knowledge.documents') write(input, 'page', 'lookupOnly')
       else {
-        write(input, 'page', 'documentPage', 'documentId')
+        write(input, 'page', 'documentPage', 'documentId', 'lookupOnly')
         const key = id(input, 'documentId'),
           page = positive(input, 'documentPage')
         if (page > 10000) throw Failure.invalid()
@@ -377,6 +482,7 @@ export class Db03Knowledge {
           requestId: hash('page', id(input, 'requestId')),
           expectedRevision: expected(input),
           page,
+          ...('lookupOnly' in input ? { lookupOnly: input.lookupOnly } : {}),
         })
         if (
           !list(docs, 'items', 12).some((value) => {
@@ -402,24 +508,23 @@ export class Db03Knowledge {
     const { db, access, budget } = this,
       t = a.tenant
     let pending: Check | undefined
-    const { origin } = access.command(a, op, input, () => {
+    const { origin } = access.resourceCommand(a, op, input, () => {
       const plan = this.plan(a, op, input)
       const origin = op === 'knowledge.search' ? searchOrigin(a, input) : Database.id(),
         now = Date.now()
       if (op === 'knowledge.probe')
         changed(
-          db.update(
-            'test.start',
-            t,
-            origin,
-            'knowledge',
-            plan.source.id,
-            expected(input),
-            plan.digest,
-            a.actor,
-            a.space,
-            now,
-          ),
+          db.model.testStart({
+            tenantId: t,
+            runId: origin,
+            kind: 'knowledge',
+            targetId: plan.source.id,
+            targetRev: expected(input),
+            digest: plan.digest,
+            actor: a.actor,
+            spaceId: space(a),
+            createdMs: now,
+          }),
         )
       budget.reserve(
         a,
@@ -429,20 +534,19 @@ export class Db03Knowledge {
         'basisId' in input ? { basisId: id(input, 'basisId') } : undefined,
       )
       changed(
-        db.update(
-          'kb.use',
-          t,
-          origin,
-          a.actor,
-          a.space,
-          plan.membership,
-          op,
-          plan.source.id,
-          plan.digest,
-          expected(input),
-          plan.grant,
-          now,
-        ),
+        db.knowledge.kbUse({
+          tenantId: t,
+          useId: origin,
+          actor: a.actor,
+          spaceId: space(a),
+          membershipEpoch: plan.membership,
+          action: op,
+          sourceId: plan.source.id,
+          sourceDigest: plan.digest,
+          revision: expected(input),
+          grantRev: plan.grant,
+          createdMs: now,
+        }),
       )
       budget.sent(a, origin)
       pending = plan
@@ -456,12 +560,14 @@ export class Db03Knowledge {
     const { db, access } = this
     return db.transaction(() => {
       access.require(a, op)
-      const row = found(db.one('kb.read', a.tenant, origin, a.actor, a.space))
-      if (row.text('action') !== op) throw Failure.invisible()
-      current(row, this.plan(a, op, input, row.number('revision')))
-      switch (row.text('state')) {
+      const row = found(
+        db.knowledge.kbRead({ tenantId: a.tenant, useId: origin, actor: a.actor, spaceId: space(a) }),
+      )
+      if (row.action !== op) throw Failure.invisible()
+      current(row, this.plan(a, op, input, row.revision))
+      switch (row.state) {
         case 'done':
-          return access.content(a, 'kb-result', row.text('result_id'))
+          return access.content(a, 'kb-result', requiredColumn(row.result_id))
         case 'mismatch':
           throw Failure.mismatch()
         case 'rejected':
@@ -479,17 +585,16 @@ export class Db03Knowledge {
       probe = op === 'knowledge.probe'
     const finish = (state: string, reply?: Json) => {
       const result = reply ? access.putContent(a, 'kb-result', reply) : null
-      changed(db.update('kb.finish', state, result, t, origin))
+      changed(db.knowledge.kbFinish({ state, resultId: result, tenantId: t, useId: origin }))
       if (probe)
         changed(
-          db.update(
-            'test.finish',
-            state === 'done' ? 'verified' : state === 'mismatch' ? 'failed' : state,
-            Date.now(),
-            null,
-            t,
-            origin,
-          ),
+          db.model.testFinish({
+            state: state === 'done' ? 'verified' : state === 'mismatch' ? 'failed' : state,
+            finishedMs: Date.now(),
+            proofId: null,
+            tenantId: t,
+            runId: origin,
+          }),
         )
     }
     let response
@@ -535,21 +640,20 @@ export class Db03Knowledge {
       if (probe) {
         const expiresMs = Math.min(Date.now() + 300000, source.expires)
         changed(
-          db.update(
-            'kb.test',
-            t,
-            origin,
-            target.kind,
-            plan.packageDigest,
-            source.id,
-            plan.digest,
-            expected(input),
-            a.actor,
-            a.space,
-            plan.membership,
-            plan.grant,
+          db.knowledge.kbTest({
+            tenantId: t,
+            runId: origin,
+            provider: target.kind,
+            packageDigest: plan.packageDigest,
+            sourceId: source.id,
+            sourceDigest: plan.digest,
+            expectedRevision: expected(input),
+            actor: a.actor,
+            spaceId: space(a),
+            membershipEpoch: plan.membership,
+            grantRev: plan.grant,
             expiresMs,
-          ),
+          }),
         )
         finish('done', {
           sourceId: source.id,
@@ -564,10 +668,34 @@ export class Db03Knowledge {
             const citationId = Database.id(),
               snapshot = { citationId, ...hit }
             const ref = access.putContent(a, 'citation', snapshot)
-            changed(db.update('kb.snapshot', t, citationId, origin, ref, digest(snapshot)))
-            changed(db.update('kb.lineage', t, citationId, 'search', origin, Date.now()))
+            changed(
+              db.knowledge.kbSnapshot({
+                tenantId: t,
+                citationId,
+                useId: origin,
+                contentId: ref,
+                digest: digest(snapshot),
+              }),
+            )
+            changed(
+              db.knowledge.kbLineage({
+                tenantId: t,
+                citationId,
+                subjectKind: 'search',
+                subjectId: origin,
+                createdMs: Date.now(),
+              }),
+            )
             if ('basisId' in input)
-              changed(db.update('kb.lineage', t, citationId, 'chatBasis', id(input, 'basisId'), Date.now()))
+              changed(
+                db.knowledge.kbLineage({
+                  tenantId: t,
+                  citationId,
+                  subjectKind: 'chatBasis',
+                  subjectId: id(input, 'basisId'),
+                  createdMs: Date.now(),
+                }),
+              )
             return snapshot
           }),
         })
@@ -581,9 +709,22 @@ export class Db03Knowledge {
             if (op !== 'knowledge.documents' || !item.ready) return item
             const doc = hash(found(plan.binding), id(item, 'id')),
               version = digest(item)
-            db.update('kb.doc', t, doc, plan.binding, hash(id(item, 'id')))
-            if (!db.one('kb.version', t, doc, version))
-              changed(db.update('kb.page', t, doc, version, access.putContent(a, 'kb-doc', item), Date.now()))
+            db.knowledge.kbDoc({
+              tenantId: t,
+              docId: doc,
+              folderId: plan.binding,
+              remoteDigest: hash(id(item, 'id')),
+            })
+            if (!db.knowledge.kbVersion({ tenantId: t, docId: doc, docVer: version }))
+              changed(
+                db.knowledge.kbPage({
+                  tenantId: t,
+                  docId: doc,
+                  docVer: version,
+                  contentId: access.putContent(a, 'kb-doc', item),
+                  createdMs: Date.now(),
+                }),
+              )
             return { ...item, documentVersion: version }
           }),
         })

@@ -1,9 +1,10 @@
+import { inboxQueries } from './repository.generated.ts'
 import type { InboxBoard, InboxLink, InboxItem } from '@mira/domain/inbox'
 import { isEditor, liveOf, serving } from '@mira/domain/types'
 import type { AgentConfig } from '@mira/contracts/agents'
 import { canUse, credential } from '../../domain/core.ts'
 import { counts, type Feed } from './inbox-data.ts'
-import { visible } from '../staff/public.ts'
+import { visible } from '../../domain/staff-access.ts'
 
 const order: Record<InboxItem['status'], number> = { overdue: 0, todo: 1, notice: 2, progress: 3, done: 4 }
 function sortItems(a: InboxItem, b: InboxItem) {
@@ -61,11 +62,12 @@ export function home(feed: Feed): InboxBoard {
   if (me.role === 'owner') add('日志中心', 'logs', '按事件核对授权与处置记录')
   // Rank usable publications by the viewer's own conversations only.
   const used = new Map(
-    store.db
-      .prepare(
-        "SELECT agent,count(*) AS uses FROM conversations WHERE team=? AND user=? AND json_extract(body,'$.access')=? GROUP BY agent",
-      )
-      .all(team.id, me.id, feed.conversationAccess)
+    inboxQueries(store.db)
+      .listConversationsAgentUsesByTeamUser({
+        team: team.id,
+        user: me.id,
+        conversationAccess: feed.conversationAccess,
+      })
       .map((r) => [String(r.agent), Number(r.uses)]),
   )
   function requiresApproval(config: AgentConfig, seen = new Set<string>()): boolean {

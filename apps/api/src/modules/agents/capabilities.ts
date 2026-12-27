@@ -1,16 +1,11 @@
 import { routeFor, routeServer } from '@mira/domain/mcp-servers'
-import { beginEgress, type Identity } from '../connections/public.ts'
+import { type Identity } from '../connections/public.ts'
+import { beginEgress } from '../egress/public.ts'
 import { beginExternal, endExternal } from '../billing/public.ts'
 import { emitEvent } from '../logs/public.ts'
 import { assertPolicyCurrent, searchLibrary, excerpt } from '../knowledge/public.ts'
-import {
-  checkTool,
-  businessRule,
-  assertActive,
-  operationHooks,
-  type Offer,
-  type Program,
-} from '../operations/public.ts'
+import { operationHooks, type Offer, type Program } from '../operations/public.ts'
+import { checkTool, businessRule, assertActive } from '../operation-policy/public.ts'
 import type { Environment } from '@mira/contracts/execution'
 import { isLibrary } from '@mira/domain/knowledge'
 import type { ChatRequest } from '@mira/contracts/sessions'
@@ -27,11 +22,11 @@ import {
   type resolveConfig,
 } from '../../domain/core.ts'
 import { fetchContext, requiresPublicGrant, validateOperation } from '../mcp/public.ts'
-import { permitTool } from '../staff/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { permitTool } from '../../domain/staff-access.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 type Inputs = {
-  store: Store
+  store: Workspace
   team: Space
   actor: Identity
   program: Program

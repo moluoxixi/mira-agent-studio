@@ -1,0 +1,690 @@
+{
+  "sourceSha256": "320d0c00b62f6809246208e69d14ab24a6c0ffc99f907ef484074262db0d6183",
+  "directory": "本地工程检查-20261228",
+  "scope": "工作树本地构建与隔离样本。静态工具只识别候选，清理和保留按调用、类型、生命周期与测试复核。证据目录在仓库同级 Mira-验收 下。",
+  "versions": {
+    "@vue/compiler-sfc": "3.5.48",
+    "axe-core": "4.14.1",
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-vue": "10.14.0",
+    "jscpd": "4.3.0",
+    "knip": "6.58.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vue-eslint-parser": "10.5.1",
+    "networkx": "3.7",
+    "archunit": "1.5.1",
+    "pmd": "7.30.0",
+    "spotbugs": "4.9.8"
+  },
+  "dependencyCruiser": {
+    "imports": 4309,
+    "includingTypes": {
+      "cycles": [],
+      "edges": 4238,
+      "nodes": 900
+    },
+    "runtime": {
+      "cycles": [],
+      "edges": 3172,
+      "nodes": 900
+    },
+    "unresolved": [],
+    "vue": 86,
+    "vueEdges": 536,
+    "stages": [
+      {
+        "phase": "运行时依赖调整前",
+        "runtime": {
+          "nodes": 880,
+          "edges": 3132,
+          "componentCount": 1,
+          "participants": 133,
+          "largest": 133
+        },
+        "includingTypes": {
+          "nodes": 880,
+          "edges": 4164,
+          "componentCount": 12,
+          "participants": 209,
+          "largest": 159
+        }
+      },
+      {
+        "phase": "首次断开运行时环后复核类型",
+        "runtime": {
+          "nodes": 890,
+          "edges": 3145,
+          "componentCount": 0,
+          "participants": 0,
+          "largest": 0
+        },
+        "includingTypes": {
+          "nodes": 890,
+          "edges": 4191,
+          "componentCount": 12,
+          "participants": 203,
+          "largest": 153
+        }
+      },
+      {
+        "phase": "存储边界收窄前",
+        "runtime": {
+          "nodes": 898,
+          "edges": 3180,
+          "componentCount": 0,
+          "participants": 0,
+          "largest": 0
+        },
+        "includingTypes": {
+          "nodes": 898,
+          "edges": 4227,
+          "componentCount": 1,
+          "participants": 130,
+          "largest": 130
+        }
+      },
+      {
+        "phase": "本轮受测版本",
+        "runtime": {
+          "nodes": 900,
+          "edges": 3172,
+          "componentCount": 0,
+          "participants": 0,
+          "largest": 0
+        },
+        "includingTypes": {
+          "nodes": 900,
+          "edges": 4238,
+          "componentCount": 0,
+          "participants": 0,
+          "largest": 0
+        }
+      }
+    ],
+    "note": "前几轮为开发期间的采样，非 Git 基线。动态拼接路径和容器反射只靠依赖图不能判断。"
+  },
+  "java": {
+    "jdeps-classes": {
+      "cycles": [],
+      "edges": 1378,
+      "nodes": 157
+    },
+    "jdeps-packages": {
+      "cycles": [],
+      "edges": 17,
+      "nodes": 9
+    },
+    "jdeps-bytecode": {
+      "classes": 1351,
+      "componentsWithCycles": 90,
+      "edges": 5655,
+      "membersInCycles": 1284,
+      "multipleTopLevelOwners": [],
+      "reachableFromMain": 1351,
+      "unreached": []
+    },
+    "archunit": {
+      "classes": 1351,
+      "methodReferencesOnly": 329,
+      "methods": 2525,
+      "noDirectCall": 55,
+      "omitted": 9857,
+      "production": 2467,
+      "testOnly": 3
+    }
+  },
+  "typescript": {
+    "members": {
+      "files": 1108,
+      "methods": 1160,
+      "noDirectCall": 55,
+      "production": 1084,
+      "sources": 1022,
+      "testOnly": 21,
+      "ts": "5.9.3"
+    },
+    "checkJs": {
+      "before": 104,
+      "beforeFilesWithFindings": [
+        "tests/platform-ui/db03-workbench.test.mjs",
+        "tests/platform-ui/library.test.mjs"
+      ],
+      "extendedMatchingCheck": {
+        "file": "tests/platform/db03-matching.test.mjs",
+        "beforeChange": 24,
+        "withNewCases": 26,
+        "resolved": 26,
+        "cases": {
+          "2345": 1,
+          "2339": 23,
+          "2532": 2
+        },
+        "after": 0
+      },
+      "after": {},
+      "scope": "仅 scan.sh 点名的 mjs 夹具，额外加载 ES2024 Promise 类型声明。"
+    },
+    "lint": {
+      "files": 679,
+      "rules": {}
+    },
+    "emit": {
+      "compiler": "5.9.3",
+      "identical": 94,
+      "moved": 2,
+      "type": 3,
+      "new": 2,
+      "changed": 12
+    }
+  },
+  "knip": {
+    "default": {
+      "issues": [],
+      "suppressed": []
+    },
+    "includingEntries": [
+      [
+        "apps/web/vite.config.ts",
+        "default",
+        "exports"
+      ],
+      [
+        "packages/contracts/tests/types/wire.ts",
+        "WireChecks",
+        "types"
+      ],
+      [
+        "packages/runner/src/rehearsal-child.ts",
+        "(file)",
+        "files"
+      ],
+      [
+        "services/gateway/src/onboarding-schema.ts",
+        "onboardingSchema",
+        "exports"
+      ],
+      [
+        "services/gateway/src/schema.ts",
+        "schemas",
+        "exports"
+      ],
+      [
+        "services/gateway/src/vault-schema.ts",
+        "vaultSchema",
+        "exports"
+      ],
+      [
+        "services/identity/src/schema.ts",
+        "schemas",
+        "exports"
+      ],
+      [
+        "services/portal/src/schema.ts",
+        "schemas",
+        "exports"
+      ]
+    ],
+    "reviewed": 168,
+    "actions": {
+      "仅模块内": 46,
+      "保留": 8,
+      "改用联合类型": 13,
+      "移除定义": 40,
+      "移除类型转导": 61
+    },
+    "deleted": {
+      "无使用方的值或函数": 22,
+      "无使用方的类型": 18
+    },
+    "keptDeclarations": 262,
+    "literalValuesKept": 77
+  },
+  "methods": {
+    "removed": {
+      "Java": 12,
+      "TypeScript": 7
+    },
+    "reviewedKept": {
+      "Java": 58,
+      "TypeScript": 76
+    }
+  },
+  "optional": {
+    "pmd": {
+      "priority": {
+        "2": 17,
+        "3": 1525,
+        "4": 150
+      },
+      "rules": {
+        "AssignmentInOperand": 22,
+        "AvoidBranchingStatementAsLastInLoop": 6,
+        "AvoidCatchingGenericException": 18,
+        "AvoidDuplicateLiterals": 727,
+        "AvoidFieldNameMatchingMethodName": 29,
+        "AvoidInstanceofChecksInCatchClause": 2,
+        "AvoidLiteralsInIfCondition": 243,
+        "AvoidReassigningLoopVariables": 1,
+        "AvoidReassigningParameters": 5,
+        "AvoidStringBufferField": 1,
+        "AvoidUsingHardCodedIP": 4,
+        "CloseResource": 2,
+        "EmptyCatchBlock": 1,
+        "ImplicitFunctionalInterface": 2,
+        "LiteralsFirstInComparisons": 406,
+        "LooseCoupling": 9,
+        "MissingStaticMethodInNonInstantiatableClass": 1,
+        "NullAssignment": 10,
+        "OneDeclarationPerLine": 148,
+        "PreserveStackTrace": 49,
+        "SystemPrintln": 4,
+        "UseVarargs": 2
+      },
+      "suppressed": 0,
+      "version": "7.30.0"
+    },
+    "parameters": {
+      "priority": {
+        "3": 2
+      },
+      "rules": {
+        "UnusedFormalParameter": 2
+      },
+      "suppressed": 0,
+      "version": "7.30.0"
+    },
+    "spotbugs": {
+      "classes": 1351,
+      "rules": {
+        "IS2_INCONSISTENT_SYNC": 3,
+        "NM_CLASS_NOT_EXCEPTION": 1,
+        "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION": 4
+      },
+      "version": "4.9.8"
+    },
+    "checkedRows": {
+      "jscpd": 5,
+      "params": 2,
+      "pmd": 29,
+      "spotbugs": 8
+    },
+    "returns": {
+      "ts7030": 45,
+      "root": {
+        "TS7030": 43
+      },
+      "services": {
+        "TS7030": 2
+      }
+    },
+    "vue": {
+      "files": 86,
+      "rules": {
+        "vue/multi-word-component-names": 83
+      }
+    },
+    "duplicates": {
+      "clones": 5,
+      "duplicatedLines": 137,
+      "duplicatedTokens": 1726,
+      "lines": 158493,
+      "newClones": 0,
+      "newDuplicatedLines": 0,
+      "percentage": 0.09,
+      "percentageTokens": 0.09,
+      "sources": 934,
+      "tokens": 1897398
+    },
+    "note": "保留原始诊断和退出码。重点核对 PMD 优先级 1、2 及专项规则、SpotBugs、重复片段、TS7030 和 Vue 命名。未逐项签销其余风格建议。"
+  },
+  "reads": {
+    "identity": {
+      "before": [
+        {
+          "after": "",
+          "people": 100,
+          "shown": 100,
+          "calls": 401,
+          "rounds": 5,
+          "p50ms": 5.622,
+          "p95ms": 6.745,
+          "p99ms": 6.745
+        },
+        {
+          "after": "",
+          "people": 1000,
+          "shown": 1000,
+          "calls": 4001,
+          "rounds": 5,
+          "p50ms": 143.976,
+          "p95ms": 170.91,
+          "p99ms": 170.91
+        }
+      ],
+      "after": [
+        {
+          "after": "",
+          "people": 100,
+          "shown": 20,
+          "calls": 3,
+          "rounds": 250,
+          "p50ms": 0.097,
+          "p95ms": 0.215,
+          "p99ms": 0.277
+        },
+        {
+          "after": "u000080",
+          "people": 100,
+          "shown": 20,
+          "calls": 3,
+          "rounds": 250,
+          "p50ms": 0.091,
+          "p95ms": 0.161,
+          "p99ms": 0.235
+        },
+        {
+          "after": "",
+          "people": 1000,
+          "shown": 20,
+          "calls": 3,
+          "rounds": 250,
+          "p50ms": 0.091,
+          "p95ms": 0.161,
+          "p99ms": 0.343
+        },
+        {
+          "after": "u000980",
+          "people": 1000,
+          "shown": 20,
+          "calls": 3,
+          "rounds": 250,
+          "p50ms": 0.089,
+          "p95ms": 0.125,
+          "p99ms": 0.273
+        },
+        {
+          "after": "",
+          "people": 12000,
+          "shown": 20,
+          "calls": 3,
+          "rounds": 250,
+          "p50ms": 0.09,
+          "p95ms": 0.109,
+          "p99ms": 0.181
+        },
+        {
+          "after": "u011980",
+          "people": 12000,
+          "shown": 20,
+          "calls": 3,
+          "rounds": 250,
+          "p50ms": 0.086,
+          "p95ms": 0.097,
+          "p99ms": 0.163
+        }
+      ],
+      "unit": "同规模每次取数，原为全部人员，现为一页 20 人。"
+    },
+    "origins": {
+      "before1000": {
+        "enterprise": 1003,
+        "delegation": 1003,
+        "knowledge": 2003,
+        "exact": 2003,
+        "pending": 2002,
+        "sameOwner": 2008,
+        "ambiguous": 2010
+      },
+      "after1000": {
+        "enterprise": 2,
+        "delegation": 2,
+        "knowledge": 2,
+        "exact": 3,
+        "pending": 3,
+        "sameOwner": 3,
+        "ambiguous": 3,
+        "sharedAcrossPages": 5,
+        "atEndOfPage": 5,
+        "onNextPage": 5
+      },
+      "after12000": {
+        "enterprise": 2,
+        "delegation": 2,
+        "knowledge": 2,
+        "exact": 3,
+        "pending": 3,
+        "sameOwner": 3,
+        "ambiguous": 3,
+        "sharedAcrossPages": 5,
+        "atEndOfPage": 5,
+        "onNextPage": 5
+      },
+      "unit": "Hono 生产仓储和内存库的单次归属判定读库次数。Java 以独立安装核对行为。"
+    }
+  },
+  "browser": {
+    "checks": {
+      "sourceDigest": "320d0c00b62f6809246208e69d14ab24a6c0ffc99f907ef484074262db0d6183",
+      "build": "a931b801afc6e2f1528344f0c371b45416f069cc82ae16bb6a52de376f86670b",
+      "scope": "本轮默认工作台构建，在本机 Hono 独立安装上由管理与核题两个角色操作。仅在本地测试副本插入检查面板，检查时先移除面板。早先分场景与窄屏留图另列。",
+      "browser": "Codex 内置浏览器",
+      "viewport": "1600×900",
+      "axe": "4.14.1",
+      "checkedUtc": "2026-12-27T17:21:44.343Z/2026-12-27T17:23:37.795Z",
+      "states": [
+        {
+          "page": "工作首页",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "任务中心",
+          "role": "admin",
+          "passed": 45,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "业务回执",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "MCP 服务",
+          "role": "admin",
+          "passed": 41,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "授权与工具",
+          "role": "admin",
+          "passed": 42,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "模型",
+          "role": "admin",
+          "passed": 42,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "企业接入",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "Skills 中心",
+          "role": "admin",
+          "passed": 43,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "添加依赖",
+          "role": "admin",
+          "passed": 43,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "资源广场",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "门店现货检索",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "Agent 中心",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "新建助手",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "我的草稿",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "编辑助手",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "展开 AI 配置",
+          "role": "admin",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "核题人首页",
+          "role": "reviewer",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "独立核题未填编号",
+          "role": "reviewer",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "独立核题已载入",
+          "role": "reviewer",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        },
+        {
+          "page": "独立核题展开预期",
+          "role": "reviewer",
+          "passed": 40,
+          "violations": 0,
+          "incomplete": 1
+        }
+      ],
+      "incomplete": "每次有一条 color-contrast 未判定规则，涉及原生 select，数量按规则计。抽查技能依赖、新建助手、展开 AI 配置和独立核题的可见选择框，前景 rgb(32, 34, 47)，背景 rgb(255, 255, 255)。未核对各操作系统弹出菜单及读屏效果。",
+      "observed": [
+        "在 MCP 服务的能力补齐区，从子单号按 Tab 聚焦按原号找回。可聚焦外层 group 对应禁用按钮名称及描述，提示请填写完整子单号。按 Esc 隐藏提示，焦点仍在同一组。鼠标悬停也能看见提示。",
+        "资源广场输入门店现货，结果一项。按门店列出可用库存 v3 可绑定，业务工具 branches，只读 stock.read，字段 sku 和 available。",
+        "独立核题人通过助手编号 clerk 读取共用题集修订 1。展开保留题，三页三行的建议量依次为 HZ01/A001 11 件、NB02/A001 0 件、HZ01/A002 7 件。本次只读核验，未发起试跑或送审。"
+      ],
+      "cleanup": "两页均已关闭，本轮回环测试进程退出码 0。"
+    },
+    "earlierLocalExamples": {
+      "验收-T63-T66": {
+        "jpg": 13,
+        "notes": 1
+      },
+      "验收-T67-T69": {
+        "jpg": 18,
+        "notes": 1
+      },
+      "验收-T68": {
+        "jpg": 14,
+        "notes": 1
+      },
+      "验收-T70": {
+        "jpg": 15,
+        "notes": 1
+      }
+    }
+  },
+  "filesSha256": {
+    "db03/check.py": "da23bc3a87010591ea37e60eabd285fb128841be090eb7509e3fe161342203c0",
+    "db03/uses.mjs": "920153af9eac41e0b26d415452a82fddf00617d19bf7ab43c7682d8157f01773",
+    "仓储/page.mjs": "8e198c347b4202171efa376401009d35f8922eb1901375c45ee18959c2a558c4",
+    "仓储/review.py": "62205c46cc5968d7827203bdd6be163772ad64cd4ad94dcd29063b59b09db96a",
+    "仓储/复查分类.csv": "acb86780c75aa8690a1c05c1a661f12cccc399bcd336dc73cab4a194410a4af7",
+    "仓储/改前取样.jsonl": "04bf4a89efdf7f5ab57f507d17d2aa47b8563e36a4b130c2b108f1b6893b86e6",
+    "仓储/本地取样.jsonl": "b8e77c1284b9278397339e3c8e12f63375bd7f8e7377e1f99e1cceece05dbd27",
+    "仓储/隔离取样.jsonl": "6f4cc885998e7157b2baa0bc8a438722b5087ee5f25eff3df2591976c7e98c05",
+    "工具/MethodReview.java": "77ac2990b43df0c0b143aac6ac3817c74b33c0a2e8a3a8baf33750331e2ce0d5",
+    "工具/a11y.mjs": "7411dc3c272ec6ddc2ef3591e1eb746094f5195629190ab73b2f7627711b5729",
+    "工具/check-ui.mjs": "f66c91d3949556e38b93937cd0511f0d706667da0debd72b9e2d9efc03a236c9",
+    "工具/cruise.cjs": "7c3e52c09e49ef8dce301648077df5fa9eb0a3d586c40bd33e200b6e5cf2690a",
+    "工具/eslint.config.mjs": "e2900852dd4b902c8e47b763a9da5b30adddec58d119a2e31415cc74a7fc9ba1",
+    "工具/knip.json": "c441e2b66e8cae7060dbac959e7f2b081f968c19229ff22ab800981e4fb0b08a",
+    "工具/local-audit.js": "d03353145618dcb599ca6fb3d4e937ab7e663d3bca2a260c84ad99398fb16de2",
+    "工具/package-lock.json": "85310eac0222bfa96310aa6bf7d85c6c94898ca3b99af8bdfb0d7e9022d13315",
+    "工具/package.json": "31e88dddddbc494350e0d9265704ef3991dca4f800a26ffbcf0455081f2f223b",
+    "工具/params.xml": "c8644ad08d99ff514509487df25b96855d2a5351a35c7fd99a1d7483b77e86a0",
+    "工具/pom.xml": "eeedba86b36436231cc0f55321f81d68a18923c8ecebf00664f9151b625d91e8",
+    "工具/report.py": "b7caa7f4c776e40d73d49091c01e83311d1669ca7c56367d07f7fddc80e6cd10",
+    "工具/scan.sh": "c1901e569ba07742426bee9dc1acb38524b4b5b98820e8f4470a4993533009da",
+    "工具/spot/pom.xml": "5ea8485df4ab985ec0fdedacced7fbe08570dfa32df0e9edf286a7fb2b8bc727",
+    "工具/ts-members.mjs": "bb7615f00589c5315075c9370ff69b00cbabcfd6235b2d08404a151080b539c8",
+    "工具/verify-emit.mjs": "c66749ebcdcbb3b048c41e017352248f53d8c400349841165c6f5f6c26a231ff",
+    "工具/vue.config.mjs": "3d52d505a934e5217a752919d3dc2c77f58bc020968adecb5b9571f682f34df1",
+    "工具/复核清单.py": "2f12325f73aa416c61619a7063a0ed28fa5c4469c4afd5bac17521fdb4c66e2f",
+    "工具/验启动.py": "7f9b4afd8e2d3b13de60db4185b1b0ca0bc742cfe56c72fab4c3ab89f8bd6663",
+    "检查/findings.csv": "035df2bbefb6215db1abb6b8608e4eb890b5d3b47230d265113ae5d1db14038a",
+    "检查/results.json": "4fbff7c298c6ccc4b1b415b94afb312b708a30ebc66aa73b9429dc9f51e074a1",
+    "检查/status.txt": "6949df2057bec5ad88f937b63f8cbc0571226c0b8eedd02e6a75f88fcfb54664",
+    "检查/依赖变更.json": "ff1d1a7ff9d6fcf7b06bc33eaa0572c9fccff8199961de11f9c4898d0e23173b",
+    "检查/入口变更.json": "a09683deee87ac9e6110ef5372d9480431185fd76b817f5ea553c666c2bb7528",
+    "检查/入口核对.csv": "ed4c704c571333c16207c2a467c4465f7605997b14885a8b46aafc20301cf9a2",
+    "检查/工作台.json": "67752bc939a49301fd717ec4275edbffdd557d9ad0a306192046c419e91571d0",
+    "检查/已移除方法.csv": "7fcecdffca4ac83aad153ee02c1c58feac863ff03a5760669cb4312d443ef445",
+    "检查/提示复查.csv": "e2bdfe62de0737377e20be7bc704f8ca799507eeedc3add3478151a3867b976b",
+    "检查/方法核对.csv": "80a9e9f7968b0618b520c7de48c3d6d0556cad75e721c0916eb5adf622a5ed7a",
+    "检查/编译对比.json": "3e50b20c39f622b28da0e823b0b1ec79cf8d0e18d9f575b67d62ded4073a5b91",
+    "检查/返回路径.csv": "0e4e797229ba452f42f33dd4539b4727bd159dceff83b45d480df0ff929abcb8",
+    "追溯/README.md": "69e862569b6e575320f8cce90f2dfd87f4c1d7a057f109089823168ac0810e8d",
+    "追溯/bench.mjs": "7e325e9ebf75170da14fce39d8c75fee75fcc75d7aad3f35aaad655cc3f2c72b",
+    "追溯/改前.json": "d665e1fbd438777e236789b3a989537c120d65d864fd64a1915d5c25e394ad35",
+    "追溯/改后.json": "7d12a34a78736550a064ea686786d087a1e9079c50f5f165411146504891187b"
+  }
+}

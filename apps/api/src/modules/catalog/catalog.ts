@@ -1,5 +1,6 @@
+import { catalogQueries } from './repository.generated.ts'
 import { skillRight } from '@mira/domain/skill-access'
-import { availableForReview } from '../agents/public.ts'
+import { availableForReview } from '../../domain/agent-releases.ts'
 import {
   approveNamedCopies,
   installNamedCopy,
@@ -29,7 +30,7 @@ import {
   canUse,
   validateSkillText,
 } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { ApplyChange } from '../../domain/change.ts'
 import { teamSources } from '../mcp/public.ts'
 
@@ -124,10 +125,9 @@ function historicalListing(c: Contribution): Contribution {
     note: '',
   }
 }
-export function catalogRows(store: Store, team: Space, me: Member) {
-  const list = store.db
-    .prepare("SELECT body FROM catalog WHERE team=? OR status='approved' ORDER BY rowid DESC")
-    .all(team.id)
+export function catalogRows(store: Workspace, team: Space, me: Member) {
+  const list = catalogQueries(store.db)
+    .listCatalogBodyByTeamStatus({ team: team.id })
     .map((r) => JSON.parse(String(r.body)) as Contribution)
   return list
     .filter((c) => c.kind !== 'skill' || (!me.digital && isEditor(me.role)))
@@ -156,22 +156,16 @@ export function catalogRows(store: Store, team: Space, me: Member) {
       return { ...view, targets: [], note: '', reason: undefined, user: '', source: '' }
     })
 }
-function entry(store: Store, id: string) {
-  const row = required(store.db.prepare('SELECT body FROM catalog WHERE id=?').get(text(id)))
+function entry(store: Workspace, id: string) {
+  const row = required(catalogQueries(store.db).getCatalogBodyById({ id: text(id) }))
   return JSON.parse(String(row.body)) as Contribution
 }
-const write = (store: Store, c: Contribution) =>
-  store.db
-    .prepare(
-      'INSERT INTO catalog VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,body=excluded.body',
-    )
-    .run(c.id, c.team, c.status, JSON.stringify(c))
+const write = (store: Workspace, c: Contribution) =>
+  catalogQueries(store.db).saveCatalog({ id: c.id, team: c.team, status: c.status, body: JSON.stringify(c) })
 // In the same transaction as narrowing access, retire every install link and
 // pending request. Sharing with the team later cannot revive external access.
-export function withdrawSkill(store: Store, team: Space, id: string, by: string) {
-  const rows = store.db
-    .prepare("SELECT body FROM catalog WHERE team=? AND status IN ('pending','approved')")
-    .all(team.id)
+export function withdrawSkill(store: Workspace, team: Space, id: string, by: string) {
+  const rows = catalogQueries(store.db).listCatalogBodyByTeamStatusForWithdrawSkill({ team: team.id })
   for (const row of rows) {
     const c = JSON.parse(String(row.body)) as Contribution
     if (c.kind !== 'skill' || c.source !== id) continue
@@ -183,7 +177,7 @@ export function withdrawSkill(store: Store, team: Space, id: string, by: string)
     write(store, c)
   }
 }
-function eligible(store: Store, c: Contribution) {
+function eligible(store: Workspace, c: Contribution) {
   if (c.status !== 'approved') return false
   try {
     if (c.kind === 'skill' && c.audience !== 'team') {
@@ -211,7 +205,7 @@ function eligible(store: Store, c: Contribution) {
     return false
   }
 }
-export function sourceForInstall(store: Store, team: Space, me: Member, id: string) {
+export function sourceForInstall(store: Workspace, team: Space, me: Member, id: string) {
   const c = entry(store, id)
   allow(visible(c, team.id) && eligible(store, c))
   if (c.kind === 'skill' && c.team !== team.id) namedCopyGrant(store, team, me, c)
@@ -230,7 +224,7 @@ export function sourceForInstall(store: Store, team: Space, me: Member, id: stri
   return required(registered, '尚未为本团队登记这个来源，请平台管理员先分配连接').id
 }
 export function editCatalog(
-  store: Store,
+  store: Workspace,
   team: Space,
   me: Member,
   x: Action,
@@ -255,9 +249,8 @@ export function editCatalog(
     const snapshot = sourceData(team, me, x)
     check(snapshot.version === x.version, '来源版本已变化，请重新预览', 409)
     const family = fingerprint([team.id, kind, source])
-    const versions = store.db
-      .prepare('SELECT body FROM catalog WHERE team=?')
-      .all(team.id)
+    const versions = catalogQueries(store.db)
+      .listCatalogBodyByTeam({ team: team.id })
       .map((r) => JSON.parse(String(r.body)) as Contribution)
       .filter((c) => c.family === family)
     check(!versions.some((c) => c.status === 'pending'), '此资源已有待审核申请')
@@ -266,7 +259,7 @@ export function editCatalog(
     if (x.audience === 'selected')
       check(
         targets.length &&
-          targets.every((t) => t !== team.id && store.db.prepare('SELECT 1 FROM spaces WHERE id=?').get(t)),
+          targets.every((t) => t !== team.id && catalogQueries(store.db).hasSpacesById({ id: t })),
         '请填写有效的其他团队 ID',
       )
     const c: Listing = {
@@ -375,7 +368,7 @@ export function editCatalog(
     )
     if (c.kind === 'skill' && c.audience !== 'team') portableSource(team, c)
     else check(current.body === c.body, '来源已变化，请驳回后重新提交')
-    const old = store.db.prepare("SELECT body FROM catalog WHERE team=? AND status='approved'").all(team.id)
+    const old = catalogQueries(store.db).listCatalogBodyByTeamStatusForEditCatalog({ team: team.id })
     for (const row of old) {
       const prior = JSON.parse(String(row.body)) as Contribution
       if (prior.family === c.family) {

@@ -1,1 +1,1 @@
-export { visibleTools } from './client.ts'
+export { activeService, visibleServices, visibleTools } from './client.ts'

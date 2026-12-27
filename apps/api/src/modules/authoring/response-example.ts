@@ -8,7 +8,7 @@ function responseObject(text: string) {
   ]
   const last = markers.at(-1)
   if (!last || /请求|入参|request/i.test(last[0])) return
-  const rest = text.slice(last.index! + last[0].length)
+  const rest = text.slice(last.index + last[0].length)
   const start = rest.indexOf('{')
   if (start < 0 || start > 400 || rest.slice(0, start).includes('[')) return
   try {

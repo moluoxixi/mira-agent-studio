@@ -1,5 +1,6 @@
+import { smallJson } from '../upstream.ts'
 import { readFileSync, statSync } from 'node:fs'
-import { safeUrl, smallJson } from '../../modules/connections/public.ts'
+import { safeUrl } from '../../modules/connections/public.ts'
 import { AppError, check } from '@mira/runner/guards'
 
 // KV entries are constrained to secrets. A secret cannot select a host, change the

@@ -2,6 +2,10 @@ package io.mira.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -47,11 +51,11 @@ final class Db03Events {
     }
 
     static Object serve(Db03Http exchange, String jobId, Supplier<Db03Actor> authentication,
-            Db03Server.Handler handler) throws IOException {
+            Db03Http.Handler handler) throws IOException {
         if (handler == null || !jobId.matches("[A-Za-z0-9_-]{1,96}")) throw Failure.invisible();
         var headers = exchange.headers;
-        long after = cursor(exchange.request.getQueryString(), Db03Server.single(headers, "Last-Event-ID"));
-        String accept = Db03Server.single(headers, "Accept");
+        long after = cursor(exchange.request.getQueryString(), Db03Http.single(headers, "Last-Event-ID"));
+        String accept = Db03Http.single(headers, "Accept");
         boolean stream = accept != null && Arrays.stream(accept.split(","))
                 .anyMatch(value -> value.split(";", 2)[0].trim().equalsIgnoreCase("text/event-stream"));
         var input = DomainInput.object().put("jobId", jobId);

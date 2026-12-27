@@ -1,4 +1,4 @@
-import { backends } from '../platform/fixture.mjs'
+import { backends } from './workbench.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPrivateKey } from 'node:crypto'
@@ -11,7 +11,7 @@ for (const backend of backends) {
   test(backend + ' AC09 登录回调绑定浏览器、状态、签发者，双窗口只能建立一个会话', async (t) => {
     const { s, f, b, base, post, login } = await workspace(t, backend)
     const db = authorizationProbe(t, f)
-    const count = () => db.prepare('SELECT count(*) n FROM web_session').get().n
+    const count = () => db.prepare('SELECT count(*) n FROM m_login_session').get().n
     const callback = await login()
     assert.notEqual((await browser().go(callback)).location, base + '/#home')
     const bad = new URL(callback)
@@ -21,7 +21,7 @@ for (const backend of backends) {
     const twice = await Promise.all([b.go(callback), b.go(callback)])
     assert.equal(twice.filter((r) => r.location === base + '/#home').length, 1)
     assert.equal(count(), 1)
-    assert.equal((await post('start')).data.me.id, 'operator')
+    assert.equal((await post('v1/session')).data.actor, 'operator')
     const next = await login()
     const wrong = new URL(next)
     wrong.searchParams.set('iss', 'https://invalid.example')
@@ -37,24 +37,31 @@ for (const backend of backends) {
       const db = authorizationProbe(t, f)
       const active = () =>
         db
-          .prepare('SELECT sid FROM web_session WHERE revoked IS NULL ORDER BY rowid')
+          .prepare('SELECT sid_hash FROM m_login_session WHERE revoked_ms IS NULL ORDER BY rowid')
           .all()
-          .map((x) => x.sid)
+          .map((x) => x.sid_hash)
       assert.equal((await b.go(await login())).status, 303)
       const other = browser()
       const auth = await other.go(base + '/api/oidc', {}, {}, true)
       const second = await other.login(auth.data.url, 'operator', s.pw)
       assert.equal((await other.go(second.href)).status, 303)
-      const [sid, otherSid] = active()
-      assert.ok(otherSid && sid !== otherSid)
+      const [firstHash, otherHash] = active()
+      assert.ok(otherHash && firstHash !== otherHash)
       const dir = new Directory(settings.parse(s.config))
       const [jwk] = dir.keys()
+      const { open } = await import('../../services/shared/src/authority.ts')
+      const [sid, otherSid] = dir.db
+        .prepare(
+          "SELECT locator, data FROM sessions WHERE kind='Session' AND account='operator' ORDER BY rowid",
+        )
+        .all()
+        .map((row) => open(s.config.key, 'Session:' + row.locator, row.data).authorizations.workbench.sid)
       dir.db.close()
       const key = createPrivateKey({ key: jwk, format: 'jwk' })
       const event = 'http://schemas.openid.net/event/backchannel-logout'
-      const sign = (changes) =>
+      const sign = (changes, typ = 'logout+jwt') =>
         new SignJWT({ sid, events: { [event]: {} }, aud: 'workbench', jti: random(), ...changes })
-          .setProtectedHeader({ alg: 'RS256', kid: jwk.kid, typ: 'logout+jwt' })
+          .setProtectedHeader({ alg: 'RS256', kid: jwk.kid, typ })
           .setIssuer(s.issuer)
           .setSubject('operator')
           .setIssuedAt()
@@ -62,6 +69,7 @@ for (const backend of backends) {
           .sign(key)
       const logout = async (value) =>
         (await b.go(base + '/api/backchannel/logout', { logout_token: value }, { origin: null })).status
+      assert.notEqual(await logout(await sign({}, 'at+jwt')), 200)
       for (const changes of [
         { aud: 'portal' },
         { sid: undefined },
@@ -76,28 +84,30 @@ for (const backend of backends) {
         token = await sign({ jti })
       assert.equal(await logout(token), 200)
       assert.equal(await logout(token), 200)
-      assert.deepEqual(active(), [otherSid])
+      assert.deepEqual(active(), [otherHash])
       assert.notEqual(await logout(await sign({ jti, sid: otherSid })), 200)
-      assert.deepEqual(active(), [otherSid])
+      assert.deepEqual(active(), [otherHash])
     },
   )
 }
 
 for (const backend of backends) {
   test(backend + ' · AC09 浏览器回调不能越过安装切版，失败事务不复用，重新登录使用新代次', async (t) => {
-    const { writeFileSync } = await import('node:fs')
-    const { f, b, base, login, cfg } = await workspace(t, backend)
+    const { f, b, base, login } = await workspace(t, backend)
     const pending = await login()
     await f.stop()
-    writeFileSync(f.env.MIRA_AUTHORIZATION_CONFIG, JSON.stringify({ ...cfg, revision: 2 }), { mode: 0o600 })
+    f.config.tenants[0].oidc.epoch = 2
+    f.config.tenants[0].identityEvents.epoch = 2
     await f.start()
     const db = authorizationProbe(t, f)
     for (let i = 0; i < 2; i++) assert.notEqual((await b.go(pending)).location, base + '/#home')
-    assert.equal(db.prepare('SELECT COUNT(*) n FROM web_session').get().n, 0)
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM m_login_session').get().n, 0)
     assert.equal((await b.go(await login())).location, base + '/#home')
     assert.deepEqual(
       db
-        .prepare('SELECT revision FROM web_session')
+        .prepare(
+          'SELECT b.epoch AS revision FROM m_login_session s JOIN m_iam_binding b USING(tenant_id,binding_id)',
+        )
         .all()
         .map((r) => r.revision),
       [2],

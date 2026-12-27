@@ -1,4 +1,4 @@
-import type { PolicyEdition, PolicyDocument, PolicyVerdict, PolicyFinding } from '@mira/contracts/policies'
+import type { PolicyEdition, PolicyDocument, PolicyVerdict } from '@mira/contracts/policies'
 export type {
   PolicyEdition,
   PolicyDocument,
@@ -7,7 +7,7 @@ export type {
   PolicyFinding,
   PolicyVerification,
 } from '@mira/contracts/policies'
-import type { Origin, DocumentMeta } from '@mira/contracts/knowledge'
+import type { Origin } from '@mira/contracts/knowledge'
 import type { StaffMemory, Lane } from '@mira/contracts/staff'
 
 // A newer effective edition supersedes all earlier editions permanently. Expiration
@@ -32,11 +32,6 @@ export const verdicts = {
   error: '发现错误',
   unknown: '无法核验',
 } as const satisfies Record<PolicyVerdict, string>
-export const factKinds = {
-  quote: '直接引用',
-  calculation: '计算',
-  inference: '推断',
-} as const satisfies Record<PolicyFinding['kind'], string>
 export type PolicyCheckOptions = { libraries?: string[]; question?: string; operation?: boolean }
 export const issueLabels = {
   missing: '缺少依据',
@@ -119,15 +114,4 @@ export type PolicyBoard = {
   links: PolicyLinkView[]
   tasks: { id: string; name: string; origins: Origin[] }[]
   todos: PolicyTodo[]
-}
-export type PolicyPassage = {
-  meta: DocumentMeta & { status?: string }
-  lines: string[]
-  part: number
-  quote: string
-}
-export type PolicyMutation = (input: import('./types.ts').Action, success: string) => Promise<boolean>
-export const policyMinute = (time: number) => {
-  const date = new Date(time)
-  return new Date(time - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }

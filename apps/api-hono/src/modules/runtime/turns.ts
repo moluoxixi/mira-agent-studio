@@ -1,4 +1,7 @@
+import type { Views } from '../core/public.ts'
 import {
+  space,
+  requiredColumn,
   Database,
   Failure,
   changed,
@@ -10,19 +13,14 @@ import {
   text,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import { RuntimePart, state, type RuntimeService } from './service.ts'
 import type { Leases } from './leases.ts'
 
 type Input = { job: string; question: string; prompt: string; synthetic: boolean }
 
-function available(r: Row) {
-  state(
-    r.text('state') === 'active' &&
-      Date.now() + 1000 * r.number('reserve_seconds') <
-        Math.min(r.number('expires_ms'), r.number('deadline_ms')),
-  )
+function available(r: Views['RuntimeActiveView']) {
+  state(r.state === 'active' && Date.now() + 1000 * r.reserve_seconds < Math.min(r.expires_ms, r.deadline_ms))
 }
 function inventory(prompt: string) {
   const label = '\n获准私稿\nstock='
@@ -46,39 +44,47 @@ export class Turns extends RuntimePart {
     const note = 'privateNote' in input ? text(input, 'privateNote', 2048) : 'stock=0'
     if (!/^stock=[0-9]{1,9}$/.test(note)) throw Failure.invalid()
     const ref = this.access.putContent(a, 'runtime.sample', { question, note })
-    changed(this.db.update('runtime.sample', a.tenant, a.space, job, ref))
+    changed(
+      this.db.runtime.runtimeSample({ tenantId: a.tenant, spaceId: space(a), jobId: job, contentId: ref }),
+    )
   }
 
   inspect(a: Db03Actor, input: Json) {
     shape(input, 'jobId')
-    const r = found(this.db.one('runtime.inspect', a.tenant, a.space, a.actor, id(input, 'jobId')))
+    const r = found(
+      this.db.runtime.runtimeInspect({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        ownerId: a.actor,
+        jobId: id(input, 'jobId'),
+      }),
+    )
     this.leases.owner(r)
-    const body = this.access.content(a, 'runtime.answer', r.text('result_id'))
+    const body = this.access.content(a, 'runtime.answer', requiredColumn(r.result_id))
     return {
-      jobId: r.text('job_id'),
+      jobId: r.job_id,
       input: string(body, 'input'),
       answer: string(body, 'answer'),
       simulated: true,
     }
   }
 
-  private prepare(a: Db03Actor, r: Row): Input {
-    const job = r.text('job_id'),
-      synthetic = r.number('synthetic') === 1
+  private prepare(a: Db03Actor, r: Views['RuntimeActiveView']): Input {
+    const job = r.job_id,
+      synthetic = r.synthetic === 1
     if (!synthetic && !this.jobs) throw Failure.unavailable()
-    const history = this.db.all(
-      'runtime.history',
-      a.tenant,
-      a.space,
-      r.text('workspace_id'),
-      r.number('base_version'),
-    )
-    state(history.length === r.number('base_version'))
+    const history = this.db.runtime.runtimeHistory({
+      tenantId: a.tenant,
+      spaceId: space(a),
+      workspaceId: r.workspace_id,
+      version: r.base_version,
+    })
+    state(history.length === r.base_version)
     let prompt = ''
     for (const item of history) {
-      const turn = this.access.content(a, 'runtime.answer', item.text('result_id'))
+      const turn = this.access.content(a, 'runtime.answer', requiredColumn(item.result_id))
       const question = string(turn, 'question')
-      if (!synthetic && this.jobs!.historyPrompt(a.tenant, job, item.text('job_id')) !== question)
+      if (!synthetic && this.jobs!.historyPrompt(a.tenant, job, item.job_id) !== question)
         throw Failure.forbidden()
       prompt += '用户\n' + question + '\n助手\n' + string(turn, 'answer') + '\n'
       if (prompt.length > 262144) throw new Failure(409, 'CONTEXT_TOO_LARGE')
@@ -86,8 +92,10 @@ export class Turns extends RuntimePart {
     if (history.length) prompt += '用户\n'
     let question: string
     if (synthetic) {
-      const sample = found(this.db.one('runtime.example', a.tenant, a.space, job))
-      const data = this.access.content(a, 'runtime.sample', sample.text('content_id'))
+      const sample = found(
+        this.db.runtime.runtimeExample({ tenantId: a.tenant, spaceId: space(a), jobId: job }),
+      )
+      const data = this.access.content(a, 'runtime.sample', sample.content_id)
       question = string(data, 'question')
       prompt += question + '\n获准私稿\n' + string(data, 'note')
     } else {
@@ -97,7 +105,7 @@ export class Turns extends RuntimePart {
     return { job, question, prompt, synthetic }
   }
 
-  context(a: Db03Actor, r: Row) {
+  context(a: Db03Actor, r: Views['RuntimeActiveView']) {
     available(r)
     const { prompt } = this.prepare(a, r)
     return { prompt, digest: hash(prompt) }
@@ -107,14 +115,22 @@ export class Turns extends RuntimePart {
     shape(input, 'requestId', 'ticket', 'digest')
     const digest = id(input, 'digest'),
       t = a.tenant,
-      s = a.space
+      s = space(a)
     const request: { send?: Input } = {}
     this.access.command(a, 'runtime.generate', input, () => {
       const r = this.leases.ticket(a, input, false, false)
       available(r)
       const data = this.prepare(a, r)
       state(digest === hash(data.prompt))
-      changed(this.db.update('runtime.turn', t, s, r.text('run_id'), Database.id(), digest))
+      changed(
+        this.db.runtime.runtimeTurn({
+          tenantId: t,
+          spaceId: s,
+          runId: r.run_id,
+          origin: Database.id(),
+          requestHash: digest,
+        }),
+      )
       this.leases.transition(r, 'generating')
       request.send = data
       return { dispatched: true }
@@ -129,17 +145,17 @@ export class Turns extends RuntimePart {
     return this.db.transaction(() => {
       this.access.require(a, 'runtime.generate')
       const r = this.leases.ticket(a, input, false, false),
-        run = r.text('run_id')
+        run = r.run_id
       const current = this.prepare(a, r)
       state(hash(current.prompt) === digest)
       let answer: string
       if (!source) {
-        const result = found(this.db.one('runtime.result', t, s, run))
-        state(r.text('state') === 'answered' && result.fields.result_id != null)
-        answer = string(this.access.content(a, 'runtime.answer', result.text('result_id')), 'answer')
+        const result = found(this.db.runtime.runtimeResult({ tenantId: t, spaceId: s, runId: run }))
+        state(r.state === 'answered' && result.result_id != null)
+        answer = string(this.access.content(a, 'runtime.answer', result.result_id), 'answer')
       } else {
         state(
-          r.text('state') === 'generating' &&
+          r.state === 'generating' &&
             source.job === current.job &&
             source.prompt === current.prompt &&
             source.question === current.question &&
@@ -154,50 +170,78 @@ export class Turns extends RuntimePart {
           ...(source.synthetic ? { input: source.prompt } : {}),
         }
         const ref = this.access.putContent(a, 'runtime.answer', body)
-        changed(this.db.update('runtime.answer', ref, hash(answer), t, s, run, digest))
+        changed(
+          this.db.runtime.runtimeAnswer({
+            resultId: ref,
+            resultHash: hash(answer),
+            tenantId: t,
+            spaceId: s,
+            runId: run,
+            requestHash: digest,
+          }),
+        )
         this.leases.transition(r, 'answered')
       }
       return { answer, digest: hash(answer) }
     })
   }
 
-  freeze(a: Db03Actor, r: Row, input: Json) {
+  freeze(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'answerDigest')
-    state(r.text('state') === 'answered')
-    const run = r.text('run_id')
-    const result = found(this.db.one('runtime.result', a.tenant, a.space, run))
-    state(id(input, 'answerDigest') === result.text('result_hash'))
-    changed(this.db.update('runtime.finish', a.tenant, a.space, run, 'complete', Date.now()))
+    state(r.state === 'answered')
+    const run = r.run_id
+    const result = found(this.db.runtime.runtimeResult({ tenantId: a.tenant, spaceId: space(a), runId: run }))
+    state(id(input, 'answerDigest') === result.result_hash)
+    changed(
+      this.db.runtime.runtimeFinish({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        runId: run,
+        kind: 'complete',
+        createdMs: Date.now(),
+      }),
+    )
     this.leases.transition(r, 'finalizing')
     return { state: 'finalizing' }
   }
 
-  complete(a: Db03Actor, r: Row) {
+  complete(a: Db03Actor, r: Views['RuntimeActiveView']) {
     this.leases.owner(r)
-    state(r.fields.finish_kind === 'complete' && r.number('version') === r.number('base_version'))
+    state(r.finish_kind === 'complete' && r.version === r.base_version)
     const t = a.tenant,
-      s = a.space,
-      run = r.text('run_id')
-    const result = found(this.db.one('runtime.result', t, s, run))
-    state(result.text('request_hash') === hash(this.prepare(a, r).prompt))
-    const saved = found(this.db.one('runtime.candidate', t, s, r.text('candidate_id'), run))
-    changed(
-      this.db.update(
-        'runtime.checkpoint',
-        t,
-        s,
-        r.text('workspace_id'),
-        r.number('base_version') + 1,
-        run,
-        r.text('candidate_id'),
-        saved.text('thread_id'),
-        saved.number('native_offset'),
-      ),
+      s = space(a),
+      run = r.run_id
+    const result = found(this.db.runtime.runtimeResult({ tenantId: t, spaceId: s, runId: run }))
+    state(result.request_hash === hash(this.prepare(a, r).prompt))
+    const saved = found(
+      this.db.runtime.runtimeCandidate({ tenantId: t, spaceId: s, copyId: r.candidate_id, runId: run }),
     )
-    changed(this.db.update('runtime.publish', t, s, r.text('workspace_id'), r.number('base_version') + 1))
-    if (r.number('synthetic') === 0) {
-      const answer = string(this.access.content(a, 'runtime.answer', result.text('result_id')), 'answer')
-      this.jobs!.complete(t, r.text('job_id'), answer)
+    changed(
+      this.db.runtime.runtimeCheckpoint({
+        tenantId: t,
+        spaceId: s,
+        workspaceId: r.workspace_id,
+        version: r.base_version + 1,
+        runId: run,
+        copyId: r.candidate_id,
+        threadId: saved.thread_id,
+        nativeOffset: saved.native_offset,
+      }),
+    )
+    changed(
+      this.db.runtime.runtimePublish({
+        tenantId: t,
+        spaceId: s,
+        workspaceId: r.workspace_id,
+        version: r.base_version + 1,
+      }),
+    )
+    if (r.synthetic === 0) {
+      const answer = string(
+        this.access.content(a, 'runtime.answer', requiredColumn(result.result_id)),
+        'answer',
+      )
+      this.jobs!.complete(t, r.job_id, answer)
     }
   }
 }

@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Database,
   Failure,
@@ -18,10 +19,9 @@ import {
   text,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
-import type { GovernanceJobs } from './governance.ts'
+import type { GovernanceJobs } from './services.ts'
 import { VerificationTable } from './table.ts'
 import { synthetic } from './retest.ts'
 
@@ -80,7 +80,7 @@ export class Quality {
       const after = Object.hasOwn(input, 'after') ? amount(input, 'after') : 0
       return {
         ...this.status(batch, table),
-        items: db.all('verification.rows', tenant, batch.text('batch_id'), after).map((row) => row.fields),
+        items: db.governance.verificationRows({ tenantId: tenant, batchId: batch.batch_id, dataRow: after }),
       }
     }
     if (op === 'verification.batches' && Object.hasOwn(input, 'view')) {
@@ -99,7 +99,7 @@ export class Quality {
     const job = id(input, 'jobId')
     const current = jobs.requireJob(actor, job)
     if (op === 'quality.list')
-      return { items: db.all('quality.list', tenant, job, actor.actor).map((row) => row.fields) }
+      return { items: db.governance.qualityList({ tenantId: tenant, jobId: job, actor: actor.actor }) }
     const material = jobs.material(actor, job)
     const files = list(material, 'files', 10000)
       .map(asObject)
@@ -112,22 +112,27 @@ export class Quality {
     return {
       tables: VerificationTable.tables(string(material, 'text')),
       files,
-      items: db
-        .all('verification.batches', tenant, job, actor.actor, current.fields.attempt_id)
+      items: db.governance
+        .verificationBatches({
+          tenantId: tenant,
+          jobId: job,
+          actor: actor.actor,
+          attemptId: current.attempt_id,
+        })
         .map((row) => ({
-          batchId: row.text('batchId'),
-          table: row.text('sheet'),
-          fileId: row.fields.fileId,
-          totalRows: row.number('totalRows'),
-          nextRow: row.number('nextRow'),
-          lastRow: row.number('lastRow'),
-          createdMs: row.number('createdMs'),
+          batchId: row.batchId,
+          table: row.sheet,
+          fileId: row.fileId,
+          totalRows: row.totalRows,
+          nextRow: row.nextRow,
+          lastRow: row.lastRow,
+          createdMs: row.createdMs,
         })),
     }
   }
   private verifyAttempt(actor: Db03Actor, job: string, attempt: string) {
     const row = this.jobs.requireJob(actor, job)
-    if (row.fields.attempt_id !== attempt || row.text('state') !== 'succeeded') throw Failure.mismatch()
+    if (row.attempt_id !== attempt || row.state !== 'succeeded') throw Failure.mismatch()
     return row
   }
   private submit(actor: Db03Actor, input: Json) {
@@ -142,40 +147,38 @@ export class Quality {
     const feedback = Database.id(),
       caseId = Database.id()
     changed(
-      this.db.update(
-        'quality.feedback',
-        actor.tenant,
-        feedback,
-        job,
-        attempt,
-        actor.actor,
+      this.db.governance.qualityFeedback({
+        tenantId: actor.tenant,
+        feedbackId: feedback,
+        jobId: job,
+        attemptId: attempt,
+        actor: actor.actor,
         category,
-        ref,
-        Date.now(),
-      ),
+        contentId: ref,
+        createdMs: Date.now(),
+      }),
     )
     changed(
-      this.db.update(
-        'quality.open',
-        actor.tenant,
+      this.db.governance.qualityOpen({
+        tenantId: actor.tenant,
         caseId,
-        feedback,
-        row.text('agent_id'),
-        row.number('version'),
-        row.text('basis_id'),
-      ),
+        feedbackId: feedback,
+        agentId: row.agent_id,
+        version: row.version,
+        basisId: row.basis_id,
+      }),
     )
     return { caseId, state: 'open', revision: 1 }
   }
   private readCase(actor: Db03Actor, input: Json) {
-    const row = found(this.db.one('quality.case', actor.tenant, id(input, 'caseId')))
-    this.verifyAttempt(actor, row.text('job_id'), row.text('attempt_id'))
+    const row = found(this.db.governance.qualityCase({ tenantId: actor.tenant, caseId: id(input, 'caseId') }))
+    this.verifyAttempt(actor, row.job_id, row.attempt_id)
     return row
   }
   private assess(actor: Db03Actor, op: string, input: Json) {
     const row = this.readCase(actor, input)
-    const caseId = row.text('case_id'),
-      revision = row.number('revision')
+    const caseId = row.case_id,
+      revision = row.revision
     if (revision !== positive(input, 'expectedRevision')) throw conflict()
     const retest = op === 'quality.retest'
     let decision: string,
@@ -183,30 +186,29 @@ export class Quality {
       sample: string | null = null
     if (retest) {
       only(input, 'requestId', 'caseId', 'expectedRevision', 'rule')
-      if (row.text('state') !== 'confirmed') throw conflict()
+      if (row.state !== 'confirmed') throw conflict()
       decision = 'sample_created'
-      const evidence = synthetic(input, row.text('category'))
+      const evidence = synthetic(input, row.category)
       sample = this.access.putContent(actor, 'quality.synthetic', evidence)
     } else {
       shape(input, 'requestId', 'caseId', 'expectedRevision', 'decision', 'score')
-      if (row.text('state') !== 'open') throw conflict()
+      if (row.state !== 'open') throw conflict()
       decision = choice(input, 'decision', 'confirmed', 'disputed', 'insufficient')
       score = amount(input, 'score')
       if (score > 100) throw Failure.invalid()
     }
-    changed(this.db.update('quality.revise', decision, actor.tenant, caseId, revision))
+    changed(this.db.governance.qualityRevise({ state: decision, tenantId: actor.tenant, caseId, revision }))
     changed(
-      this.db.update(
-        'quality.assess',
-        actor.tenant,
+      this.db.governance.qualityAssess({
+        tenantId: actor.tenant,
         caseId,
-        revision + 1,
-        actor.actor,
+        revision: revision + 1,
+        operator: actor.actor,
         decision,
         score,
-        sample,
-        Date.now(),
-      ),
+        sampleRef: sample,
+        createdMs: Date.now(),
+      }),
     )
     const result: Json = { caseId, revision: revision + 1, state: decision }
     if (retest) Object.assign(result, { scope: 'synthetic', sampleId: sample, modelAuthorized: false })
@@ -233,19 +235,13 @@ export class Quality {
       answer: digest(answer),
     }
   }
-  private current(actor: Db03Actor, batch: Row) {
-    const file = batch.fields.file_id === null ? null : batch.text('file_id')
-    const evidence = this.evidence(
-      actor,
-      batch.text('job_id'),
-      batch.text('attempt_id'),
-      file,
-      batch.text('sheet'),
-    )
+  private current(actor: Db03Actor, batch: Views['VerificationGetView']) {
+    const file = batch.file_id === null ? null : batch.file_id
+    const evidence = this.evidence(actor, batch.job_id, batch.attempt_id, file, batch.sheet)
     if (
-      evidence.source !== batch.text('source_digest') ||
-      evidence.answer !== batch.text('answer_digest') ||
-      batch.text('rule_version') !== 'rows-v1'
+      evidence.source !== batch.source_digest ||
+      evidence.answer !== batch.answer_digest ||
+      batch.rule_version !== 'rows-v1'
     )
       throw Failure.mismatch()
     return evidence
@@ -274,35 +270,42 @@ export class Quality {
     if (first > last || last > evidence.table.size) throw Failure.invalid()
     const key = Database.id()
     changed(
-      this.db.update(
-        'verification.start',
-        actor.tenant,
-        key,
-        job,
-        attempt,
-        actor.actor,
-        file,
-        evidence.source,
-        evidence.answer,
+      this.db.governance.verificationStart({
+        tenantId: actor.tenant,
+        batchId: key,
+        jobId: job,
+        attemptId: attempt,
+        actor: actor.actor,
+        fileId: file,
+        sourceDigest: evidence.source,
+        answerDigest: evidence.answer,
         sheet,
-        rule,
-        first,
-        last,
-        first,
-        evidence.table.size,
-        Date.now(),
-      ),
+        ruleVersion: rule,
+        firstRow: first,
+        lastRow: last,
+        nextRow: first,
+        totalRows: evidence.table.size,
+        createdMs: Date.now(),
+      }),
     )
-    const batch = found(this.db.one('verification.get', actor.tenant, key, actor.actor))
+    const batch = found(
+      this.db.governance.verificationGet({ tenantId: actor.tenant, batchId: key, actor: actor.actor }),
+    )
     return this.run(actor, input, batch, evidence.table)
   }
   private batch(actor: Db03Actor, input: Json) {
-    return found(this.db.one('verification.get', actor.tenant, id(input, 'batchId'), actor.actor))
+    return found(
+      this.db.governance.verificationGet({
+        tenantId: actor.tenant,
+        batchId: id(input, 'batchId'),
+        actor: actor.actor,
+      }),
+    )
   }
   private resume(actor: Db03Actor, op: string, input: Json) {
     const batch = this.batch(actor, input)
     const { table } = this.current(actor, batch)
-    const revision = batch.number('revision')
+    const revision = batch.revision
     if (revision !== positive(input, 'expectedRevision')) throw conflict()
     if (op === 'verification.resume') {
       only(input, 'requestId', 'batchId', 'expectedRevision', 'batchSize')
@@ -310,87 +313,90 @@ export class Quality {
     }
     shape(input, 'requestId', 'batchId', 'expectedRevision', 'dataRow')
     const dataRow = positive(input, 'dataRow')
-    if (dataRow < batch.number('first_row') || dataRow >= batch.number('next_row')) throw conflict()
+    if (dataRow < batch.first_row || dataRow >= batch.next_row) throw conflict()
     const fields = table.correction(dataRow)
     const ref = this.access.putContent(actor, 'verification.correction', fields)
     changed(
-      this.db.update(
-        'verification.fact',
-        actor.tenant,
-        batch.text('batch_id'),
+      this.db.governance.verificationFact({
+        tenantId: actor.tenant,
+        batchId: batch.batch_id,
         dataRow,
-        table.check(dataRow).sourceRow,
-        2,
-        'corrected',
-        'authorized_correction',
-        ref,
-        Date.now(),
-      ),
+        sourceRow: table.check(dataRow).sourceRow,
+        revision: 2,
+        state: 'corrected',
+        reason: 'authorized_correction',
+        contentId: ref,
+        createdMs: Date.now(),
+      }),
     )
-    this.advance(batch, batch.number('next_row'))
+    this.advance(batch, batch.next_row)
     return { dataRow, revision: revision + 1, fields }
   }
-  private run(actor: Db03Actor, input: Json, batch: Row, table: VerificationTable) {
+  private run(actor: Db03Actor, input: Json, batch: Views['VerificationGetView'], table: VerificationTable) {
     const size = Object.hasOwn(input, 'batchSize') ? positive(input, 'batchSize') : 20
     if (size > 1000) throw Failure.invalid()
-    const first = batch.number('next_row'),
-      last = Math.min(first + size - 1, batch.number('last_row'))
+    const first = batch.next_row,
+      last = Math.min(first + size - 1, batch.last_row)
     if (first > last) throw conflict()
     for (let row = first; row <= last; row++) {
       const fact = table.check(row)
       changed(
-        this.db.update(
-          'verification.fact',
-          actor.tenant,
-          batch.text('batch_id'),
-          row,
-          fact.sourceRow,
-          1,
-          fact.state,
-          fact.reason,
-          null,
-          Date.now(),
-        ),
+        this.db.governance.verificationFact({
+          tenantId: actor.tenant,
+          batchId: batch.batch_id,
+          dataRow: row,
+          sourceRow: fact.sourceRow,
+          revision: 1,
+          state: fact.state,
+          reason: fact.reason,
+          contentId: null,
+          createdMs: Date.now(),
+        }),
       )
     }
     this.advance(batch, last + 1)
     return this.status(
-      found(this.db.one('verification.get', actor.tenant, batch.text('batch_id'), actor.actor)),
+      found(
+        this.db.governance.verificationGet({
+          tenantId: actor.tenant,
+          batchId: batch.batch_id,
+          actor: actor.actor,
+        }),
+      ),
       table,
     )
   }
-  private advance(batch: Row, next: number) {
+  private advance(batch: Views['VerificationGetView'], next: number) {
     changed(
-      this.db.update(
-        'verification.advance',
-        next,
-        batch.text('tenant_id'),
-        batch.text('batch_id'),
-        batch.number('revision'),
-        batch.number('next_row'),
-      ),
+      this.db.governance.verificationAdvance({
+        nextRow: next,
+        tenantId: batch.tenant_id,
+        batchId: batch.batch_id,
+        revision: batch.revision,
+        previousNextRow: batch.next_row,
+      }),
     )
   }
-  private status(batch: Row, table: VerificationTable) {
-    const batchId = batch.text('batch_id'),
-      first = batch.number('first_row'),
-      next = batch.number('next_row')
-    const last = batch.number('last_row'),
-      totalRows = batch.number('total_rows'),
+  private status(batch: Views['VerificationGetView'], table: VerificationTable) {
+    const batchId = batch.batch_id,
+      first = batch.first_row,
+      next = batch.next_row
+    const last = batch.last_row,
+      totalRows = batch.total_rows,
       remaining = last - next + 1
     const counts = Object.fromEntries(
-      this.db
-        .all('verification.counts', batch.text('tenant_id'), batchId)
-        .map((row) => [row.text('state'), row.number('total')]),
+      this.db.governance
+        .verificationCounts({ tenantId: batch.tenant_id, batchId })
+        .map((row) => [row.state, row.total]),
     )
     const whole = first === 1 && last === totalRows && remaining === 0
     const extraAnswerRows = whole ? table.extraAnswerRows : 0
     const result: Json = {
       batchId,
-      table: batch.text('sheet'),
+      table: batch.sheet,
       firstRow: first,
       lastRow: last,
-      revision: batch.number('revision'),
+      revision: batch.revision,
       processed: next - first,
       remaining,
       totalRows,
@@ -399,7 +405,7 @@ export class Quality {
       ...(whole ? { extraAnswerRows } : {}),
       passed: whole && extraAnswerRows === 0 && counts.confirmed === totalRows,
     }
-    if (batch.fields.file_id != null) result.fileId = batch.text('file_id')
+    if (batch.file_id != null) result.fileId = batch.file_id
     if (remaining > 0) result.pending = { first: next, last }
     return result
   }

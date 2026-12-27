@@ -5,7 +5,7 @@ import type { Capability } from '@mira/contracts/mcp'
 
 // A planning estimate, not a tokenizer. Keep the exact local model check at
 // dispatch. Reserve room for the user's question, framing and the model reply.
-export function estimatedTokens(text: string) {
+function estimatedTokens(text: string) {
   let units = 0
   for (const c of text) units += c.charCodeAt(0) < 128 ? 1 : 3
   return Math.ceil(units / 3)

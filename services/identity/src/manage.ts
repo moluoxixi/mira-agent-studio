@@ -1,3 +1,4 @@
+import { identityQueries } from './repository.generated.ts'
 import { z } from 'zod'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
@@ -17,7 +18,7 @@ import {
   unique,
 } from '../../shared/src/authority.ts'
 import { upstreamLive } from './federation.ts'
-import { Directory, passwordHash, user } from './store.ts'
+import { Directory, passwordHash, user, type User } from './store.ts'
 import { authenticated, SignIn } from './protocol.ts'
 
 const request = z.strictObject({
@@ -38,7 +39,7 @@ export async function enterprise(req: IncomingMessage, res: ServerResponse, dir:
       // No authorization, user profile, token or client secret is returned.
       const registered = dir.cfg.events.some((e) => e.client === c.id && e.all)
       const issuedMs = Date.now()
-      const last = dir.db.prepare('SELECT coalesce(max(sequence),0) n FROM delivery WHERE client=?').get(c.id)
+      const last = identityQueries(dir.db).getDeliveryNByClient({ client: c.id })
       return reply(res, 200, {
         issuer: dir.cfg.issuer,
         tenant: dir.cfg.tenant,
@@ -78,9 +79,13 @@ export async function enterprise(req: IncomingMessage, res: ServerResponse, dir:
     const sid = r.sid
     dir.write(() => {
       dir.invalidate(r.subject, c.id, sid)
-      dir.db
-        .prepare('INSERT INTO history VALUES(?,?,?,?,?,?)')
-        .run(secret(), r.subject, c.id, 'logout', seconds(), r.subject)
+      identityQueries(dir.db).addHistory({
+        event: secret(),
+        subject: r.subject,
+        client: c.id,
+        kind: 'logout',
+        at: seconds(),
+      })
     })
     return reply(res, 200, { ended: 'application_device' })
   }
@@ -107,21 +112,37 @@ export async function enterprise(req: IncomingMessage, res: ServerResponse, dir:
   })
 }
 
-function restorable(dir: Directory, subject: string, current: string[]) {
-  const revoked = new Set(
-    dir.db
-      .prepare("SELECT DISTINCT client FROM history WHERE subject=? AND kind='revoke'")
-      .all(subject)
-      .map((row) => row.client),
-  )
-  return dir.cfg.clients.filter(
-    (c) => c.redirect && revoked.has(c.id) && !current.includes(c.id) && dir.enabled(c.id),
+function restorable(dir: Directory, people: Pick<User, 'id' | 'clients'>[]) {
+  const revoked = identityQueries(dir.db).listRevokedApplications({
+    org: dir.cfg.tenant,
+    subjects: JSON.stringify(people.map((p) => p.id)),
+  })
+  return new Map(
+    people.map((p) => [
+      p.id,
+      dir.cfg.clients.filter(
+        (c) =>
+          c.redirect &&
+          !p.clients.includes(c.id) &&
+          revoked.some((r) => r.subject === p.id && r.client === c.id),
+      ),
+    ]),
   )
 }
 
+const pagination = z.strictObject({ after: id.optional() })
+
 export class Administration {
   private sessions = new Map<string, { person: string; revision: number; until: number }>()
-  async handle(req: IncomingMessage, res: ServerResponse, dir: Directory, auth: SignIn, rotate: () => void) {
+  async handle(
+    req: IncomingMessage,
+    res: ServerResponse,
+    dir: Directory,
+    auth: SignIn,
+    params: URLSearchParams,
+    rotate: () => void,
+  ) {
+    const { after } = pagination.parse(unique(params))
     const cfg = dir.cfg
     for (const [k, v] of this.sessions) if (v.until <= seconds()) this.sessions.delete(k)
     const session = sha(cookie(req, 'iam_manager'))
@@ -146,7 +167,7 @@ export class Administration {
             button('login', '登录') +
             '</form>',
         )
-      const pending = dir.db.prepare('SELECT count(*) n FROM delivery WHERE confirmed IS NULL').get()?.n
+      const pending = identityQueries(dir.db).getDeliveryNByConfirmed({})?.n
       let html =
         '<p>' +
         escape(cfg.tenant) +
@@ -157,9 +178,7 @@ export class Administration {
         button('exit', '退出管理') +
         button('rotate', '轮换签名密钥') +
         '</form>'
-      for (const key of dir.db
-        .prepare("SELECT kid,end_at FROM signing WHERE state='retiring' AND end_at>?")
-        .all(seconds())) {
+      for (const key of identityQueries(dir.db).listSigningKidEndAtByState({ endAt: seconds() })) {
         const kid = escape(key.kid)
         html +=
           start +
@@ -173,8 +192,26 @@ export class Administration {
           button('retire', '立即停用这把旧键') +
           '</form>'
       }
-      for (const entry of dir.db.prepare('SELECT id FROM people ORDER BY id').all()) {
-        const p = dir.get(String(entry.id))!
+      const { items, next } = dir.people(after ?? '')
+      const links = [
+        after && '<a href="/admin">返回首页</a>',
+        next && '<a href="/admin?after=' + encodeURIComponent(next) + '">下一页</a>',
+      ]
+        .filter(Boolean)
+        .join('　')
+      const navigation = links ? '<nav aria-label="人员分页">' + links + '</nav>' : ''
+      html += navigation
+      const others = items.filter((p) => p.id !== admin)
+      const grants = identityQueries(dir.db).listActiveAssignments({
+        org: cfg.tenant,
+        subjects: JSON.stringify(others.map((p) => p.id)),
+        ends: seconds(),
+      })
+      const choices = restorable(
+        dir,
+        others.filter((p) => p.active),
+      )
+      for (const p of items) {
         html +=
           '<hr><b>' +
           escape(p.name) +
@@ -188,12 +225,8 @@ export class Administration {
           escape(p.actions.join('、') || '无') +
           '</p>'
         if (p.id === admin) continue
-        for (const grant of dir.db
-          .prepare(
-            `SELECT app,role,grant_id FROM iam_assignment
-          WHERE org=? AND subject=? AND revoked IS NULL AND ends>? ORDER BY app,role`,
-          )
-          .all(cfg.tenant, p.id, seconds())) {
+        for (const grant of grants) {
+          if (grant.subject !== p.id) continue
           html +=
             start +
             '<input type="hidden" name="subject" value="' +
@@ -218,30 +251,31 @@ export class Administration {
           '">' +
           button(p.active ? 'disable' : 'enable', p.active ? '停用' : '激活') +
           button('logout', '全部设备退出') +
-          '<label>选择应用<select name="client">' +
-          p.clients.map((c) => '<option>' + escape(c) + '</option>').join('') +
-          '</select></label>' +
-          (p.clients.length ? button('revoke', '撤销应用授权') : '') +
+          (p.clients.length
+            ? '<label>选择应用<select name="client">' +
+              p.clients.map((c) => '<option>' + escape(c) + '</option>').join('') +
+              '</select></label>' +
+              button('revoke', '撤销应用授权')
+            : '') +
           (dir.isPosition(p.id) || cfg.federation?.mappings.some((x) => x.account === p.id)
             ? ''
             : '<label>核实身份后重置密码<input name="replacement" type="password" autocomplete="new-password" minlength="14"></label>' +
               button('recover', '重置并结束会话')) +
           '</form>'
-        if (p.active)
-          for (const app of restorable(dir, p.id, p.clients)) {
-            html +=
-              start +
-              '<input type="hidden" name="subject" value="' +
-              escape(p.id) +
-              '"><input type="hidden" name="client" value="' +
-              escape(app.id) +
-              '">' +
-              '<p>恢复后须重新申请授权，原凭据保持失效。</p>' +
-              button('restore', '恢复 ' + escape(app.name) + ' 准入') +
-              '</form>'
-          }
+        for (const app of choices.get(p.id) ?? []) {
+          html +=
+            start +
+            '<input type="hidden" name="subject" value="' +
+            escape(p.id) +
+            '"><input type="hidden" name="client" value="' +
+            escape(app.id) +
+            '">' +
+            '<p>恢复后须重新申请授权，原凭据保持失效。</p>' +
+            button('restore', '恢复 ' + escape(app.name) + ' 准入') +
+            '</form>'
+        }
       }
-      return page(res, '权限中心', html)
+      return page(res, '权限中心', html + (items.length ? navigation : '<p>没有更多人员。</p>'))
     }
     ensure(req.method === 'POST' && req.headers.origin === cfg.issuer, 403)
     const form = unique(new URLSearchParams(await body(req)))
@@ -278,22 +312,29 @@ export class Administration {
       } else if (action === 'retire') {
         dir.write(() => {
           ensure(
-            dir.db.prepare("DELETE FROM signing WHERE state='retiring' AND kid=?").run(id.parse(form.kid))
-              .changes === 1,
+            identityQueries(dir.db).removeSigningByStateKid({ kid: id.parse(form.kid) }).changes === 1,
             409,
             'stale_key',
           )
-          dir.db
-            .prepare('INSERT INTO history VALUES(?,?,?,?,?,?)')
-            .run(secret(), admin, null, 'retire', seconds(), admin)
+          identityQueries(dir.db).addHistoryForHandle({
+            event: secret(),
+            subject: admin,
+            client: null,
+            kind: 'retire',
+            at: seconds(),
+          })
         })
         rotate()
       } else if (action === 'rotate') {
         dir.write(() => {
           dir.newKey()
-          dir.db
-            .prepare('INSERT INTO history VALUES(?,?,?,?,?,?)')
-            .run(secret(), admin, null, 'rotate', seconds(), admin)
+          identityQueries(dir.db).addHistoryForHandle({
+            event: secret(),
+            subject: admin,
+            client: null,
+            kind: 'rotate',
+            at: seconds(),
+          })
         })
         rotate()
       } else {
@@ -322,50 +363,51 @@ export class Administration {
               'stale_grant',
             )
             ensure(
-              dir.db
-                .prepare(
-                  `UPDATE iam_assignment SET revoked=? WHERE org=? AND app=? AND subject=?
-              AND grant_id=? AND revoked IS NULL AND ends>?`,
-                )
-                .run(p.revision + 1, cfg.tenant, target, sub, id.parse(form.grant), seconds()).changes === 1,
+              identityQueries(dir.db).updateIamAssignmentRevokedByOrgAppSubject({
+                revoked: p.revision + 1,
+                org: cfg.tenant,
+                app: target,
+                subject: sub,
+                grantId: id.parse(form.grant),
+                ends: seconds(),
+              }).changes === 1,
               409,
               'stale_grant',
             )
           } else if (action === 'restore')
             ensure(
-              p.active && restorable(dir, sub, p.clients).some((c) => c.id === target),
+              p.active &&
+                restorable(dir, [p])
+                  .get(sub)
+                  ?.some((c) => c.id === target),
               409,
               'not_restorable',
             )
           else if (target) ensure(p.clients.includes(target))
           dir.invalidate(sub, target)
-          dir.db.prepare('UPDATE iam_org SET revision=revision+1 WHERE org=?').run(cfg.tenant)
+          identityQueries(dir.db).updateIamOrgRevisionByOrg({ org: cfg.tenant })
           const active = action === 'disable' ? false : action === 'enable' ? true : p.active
-          dir.db
-            .prepare('UPDATE people SET active=?,revision=revision+1,hash=?,clients=? WHERE id=?')
-            .run(
-              Number(active),
-              hash ?? p.hash,
-              JSON.stringify(
-                action === 'restore'
-                  ? [...p.clients, target]
-                  : action === 'revoke'
-                    ? p.clients.filter((c) => c !== target)
-                    : p.clients,
-              ),
-              sub,
-            )
+          identityQueries(dir.db).updatePeopleActiveRevisionById({
+            active: Number(active),
+            hash: hash ?? p.hash,
+            clients: JSON.stringify(
+              action === 'restore'
+                ? [...p.clients, target]
+                : action === 'revoke'
+                  ? p.clients.filter((c) => c !== target)
+                  : p.clients,
+            ),
+            id: sub,
+          })
           const event = secret()
-          dir.db
-            .prepare('INSERT INTO history VALUES(?,?,?,?,?,?)')
-            .run(
-              event,
-              sub,
-              target ?? null,
-              action === 'restore' ? 'enable' : action === 'withdrawGrant' ? 'revoke' : action,
-              seconds(),
-              admin,
-            )
+          identityQueries(dir.db).addHistoryForHandleFromManage({
+            event,
+            subject: sub,
+            client: target ?? null,
+            kind: action === 'restore' ? 'enable' : action === 'withdrawGrant' ? 'revoke' : action,
+            at: seconds(),
+            actor: admin,
+          })
           for (const c of cfg.events.filter((c) => c.all || !target || target === c.client)) {
             if (c.authorityEpoch) {
               // Session invalidation and changes to individual grants are checked online.
@@ -373,22 +415,17 @@ export class Administration {
               if (
                 !target &&
                 !p.clients.includes(c.client) &&
-                !dir.db
-                  .prepare("SELECT 1 FROM history WHERE subject=? AND client=? AND kind='revoke'")
-                  .get(sub, c.client)
+                !identityQueries(dir.db).hasHistoryBySubjectClientKind({ subject: sub, client: c.client })
               )
                 continue
             }
-            dir.db
-              .prepare(
-                'INSERT INTO delivery SELECT ?,?,?,NULL,coalesce(max(sequence),0)+1 FROM delivery WHERE client=?',
-              )
-              .run(event, c.client, p.revision + 1, c.client)
+            identityQueries(dir.db).addDelivery({ event, client: c.client, revision: p.revision + 1 })
           }
         })
       }
     }
-    res.writeHead(303, { location: '/admin' })
+    const keepPage = after && form.action !== 'exit' && form.action !== 'login'
+    res.writeHead(303, { location: keepPage ? '/admin?after=' + encodeURIComponent(after) : '/admin' })
     res.end()
   }
 }

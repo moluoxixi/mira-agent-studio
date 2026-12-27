@@ -1,0 +1,211 @@
+{
+  "sp1.receive": {
+    "mode": "write",
+    "params": {"tenantId": "text", "source": "text", "modeEpoch": "int", "eventId": "text", "eventType": "text", "externalId": "text", "revision": "int", "part": "int", "digest": "text", "factDigest": "text", "contentId": "text", "status": "text", "receivedMs": "int"},
+    "insert": "m_inbox_record",
+    "values": {"tenant_id": ":tenantId", "source": ":source", "mode_epoch": ":modeEpoch", "event_id": ":eventId", "event_type": ":eventType", "external_id": ":externalId", "revision": ":revision", "part": ":part", "digest": ":digest", "fact_digest": ":factDigest", "content_id": ":contentId", "status": ":status", "received_ms": ":receivedMs"}
+  },
+  "sp1.receipt": {
+    "mode": "one",
+    "params": {"tenantId": "text", "source": "text", "modeEpoch": "int", "eventId": "text"},
+    "select": ["tenant_id", "source", "mode_epoch", "event_id", "event_type", "external_id", "revision", "part", "digest", "fact_digest", "content_id", "status", "reason", "received_ms", "applied_ms", "notify_pending"],
+    "from": "m_inbox_record",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "source", ":source"], ["=", "mode_epoch", ":modeEpoch"], ["=", "event_id", ":eventId"]]
+  },
+  "sp1.slot": {
+    "mode": "one",
+    "params": {"tenantId": "text", "source": "text", "modeEpoch": "int", "externalId": "text", "revision": "int", "part": "int"},
+    "select": ["tenant_id", "source", "mode_epoch", "event_id", "event_type", "external_id", "revision", "part", "digest", "fact_digest", "content_id", "status", "reason", "received_ms", "applied_ms", "notify_pending"],
+    "from": "m_inbox_record",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "source", ":source"],
+      ["=", "mode_epoch", ":modeEpoch"],
+      ["=", "external_id", ":externalId"],
+      ["=", "revision", ":revision"],
+      ["=", "part", ":part"]
+    ],
+    "order": ["received_ms", "event_id"],
+    "limit": 1
+  },
+  "sp1.conflict": {
+    "mode": "write",
+    "params": {"tenantId": "text", "source": "text", "modeEpoch": "int", "eventId": "text"},
+    "update": "m_inbox_record",
+    "set": {"status": {"value": "conflict"}, "reason": {"value": "conflict"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "source", ":source"], ["=", "mode_epoch", ":modeEpoch"], ["=", "event_id", ":eventId"]]
+  },
+  "sp1.inbox": {
+    "mode": "all",
+    "params": {"tenantId": "text", "source": "text", "modeEpoch": "int"},
+    "select": ["tenant_id", "source", "mode_epoch", "event_id", "event_type", "external_id", "revision", "part", "digest", "fact_digest", "content_id", "status", "reason", "received_ms", "applied_ms", "notify_pending"],
+    "from": "m_inbox_record",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "source", ":source"],
+      ["=", "mode_epoch", ":modeEpoch"],
+      ["<>", "status", {"value": "applied"}]
+    ],
+    "order": ["external_id", "revision", "part", "event_id"]
+  },
+  "sp1.latest": {
+    "mode": "one",
+    "params": {"tenantId": "text", "source": "text", "modeEpoch": "int"},
+    "select": ["tenant_id", "source", "mode_epoch", "event_id", "event_type", "external_id", "revision", "part", "digest", "fact_digest", "content_id", "status", "reason", "received_ms", "applied_ms", "notify_pending"],
+    "from": "m_inbox_record",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "source", ":source"],
+      ["=", "mode_epoch", ":modeEpoch"],
+      ["=", "external_id", {"value": ""}],
+      ["=", "status", {"value": "applied"}]
+    ],
+    "order": ["-revision"],
+    "limit": 1
+  },
+  "sp1.finish": {
+    "mode": "write",
+    "params": {"appliedMs": "int?", "tenantId": "text", "source": "text", "modeEpoch": "int", "externalId": "text", "revision": "int"},
+    "update": "m_inbox_record",
+    "set": {"status": {"value": "applied"}, "applied_ms": ":appliedMs", "reason": null, "notify_pending": 1},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "source", ":source"],
+      ["=", "mode_epoch", ":modeEpoch"],
+      ["=", "external_id", ":externalId"],
+      ["=", "revision", ":revision"],
+      ["in", "status", {"value": "pending"}, {"value": "blocked"}]
+    ]
+  },
+  "sp1.block": {
+    "mode": "write",
+    "params": {"reason": "text?", "tenantId": "text", "source": "text", "modeEpoch": "int", "externalId": "text", "revision": "int"},
+    "update": "m_inbox_record",
+    "set": {"status": {"value": "blocked"}, "reason": ":reason"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "source", ":source"],
+      ["=", "mode_epoch", ":modeEpoch"],
+      ["=", "external_id", ":externalId"],
+      ["=", "revision", ":revision"],
+      ["=", "status", {"value": "pending"}]
+    ]
+  },
+  "sp1.spaces": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": ["s.tenant_id", "s.space_id", "s.name", "s.state", "s.revision", "s.external_id", "s.source_rev", "s.source_gap", {"as": "owner", "expr": "sm.member_id"}],
+    "from": {"table": "m_space", "as": "s"},
+    "joins": [
+      {"from": {"table": "m_space_member", "as": "sm"}, "left": true, "on": ["and", ["=", "s.tenant_id", "sm.tenant_id"], ["=", "s.space_id", "sm.space_id"], ["=", "sm.active", 1], ["=", "sm.role", {"value": "owner"}]]}
+    ],
+    "where": ["=", "s.tenant_id", ":tenantId"],
+    "order": ["s.space_id"]
+  },
+  "sp1.people": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": ["sm.member_id", "m.issuer_key", "m.subject_key", "sm.role", "sm.membership_epoch", "m.identity_epoch"],
+    "from": {"table": "m_space_member", "as": "sm"},
+    "joins": [{"from": {"table": "m_member", "as": "m"}, "using": ["tenant_id", "member_id"]}],
+    "where": ["and",
+      ["=", "sm.tenant_id", ":tenantId"],
+      ["=", "sm.space_id", ":spaceId"],
+      ["=", "m.node", 0],
+      ["<>", "m.issuer_key", {"value": "staff"}],
+      ["=", "sm.active", 1],
+      ["=", "m.active", 1]
+    ],
+    "order": ["m.issuer_key", "m.subject_key"]
+  },
+  "sp1.byExternal": {
+    "mode": "one",
+    "params": {"tenantId": "text", "externalId": "text"},
+    "select": ["tenant_id", "space_id", "name", "state", "revision", "external_id", "source_rev", "source_gap"],
+    "from": "m_space",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "external_id", ":externalId"]]
+  },
+  "sp1.mark": {
+    "mode": "write",
+    "params": {"sourceGap": "text?", "tenantId": "text", "externalId": "text"},
+    "update": "m_space",
+    "set": {"source_gap": ":sourceGap"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "external_id", ":externalId"], ["is not", "source_gap", ":sourceGap"]]
+  },
+  "sp1.freeze": {
+    "mode": "write",
+    "params": {"gap": "text?", "tenantId": "text"},
+    "update": "m_tenant_settings",
+    "set": {"gap": ":gap"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["is not", "gap", ":gap"]]
+  },
+  "sp1.create": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "name": "text", "externalId": "text?"},
+    "insert": "m_space",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "name": ":name", "state": {"value": "unclaimed"}, "external_id": ":externalId", "source_rev": 1}
+  },
+  "sp1.advance": {
+    "mode": "write",
+    "params": {"name": "text", "state": "text", "sourceRev": "int", "tenantId": "text", "spaceId": "text", "previousSourceRev": "int"},
+    "update": "m_space",
+    "set": {"name": ":name", "state": ":state", "source_rev": ":sourceRev", "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "source_rev", ":previousSourceRev"]]
+  },
+  "sp1.assign": {
+    "mode": "write",
+    "params": {"name": "text", "state": "text", "sourceRev": "int", "externalId": "text?", "tenantId": "text", "spaceId": "text", "revision": "int"},
+    "update": "m_space",
+    "set": {"name": ":name", "state": ":state", "source_rev": ":sourceRev", "revision": ["+", "revision", 1], "external_id": ":externalId", "source_gap": null},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "revision", ":revision"]]
+  },
+  "sp1.detach": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "update": "m_space",
+    "set": {"source_rev": 0, "source_gap": null},
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "sp1.preview": {
+    "mode": "write",
+    "params": {"manifestRef": "text?", "pendingEpoch": "int?", "lastCandidate": "int", "tenantId": "text", "settingsRev": "int", "previousPendingEpoch": "int"},
+    "update": "m_tenant_settings",
+    "set": {"manifest_ref": ":manifestRef", "pending_epoch": ":pendingEpoch", "last_candidate": ":lastCandidate"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "settings_rev", ":settingsRev"],
+      ["or", ["is", "pending_epoch", null], ["=", "pending_epoch", ":previousPendingEpoch"]]
+    ]
+  },
+  "sp1.cancel": {
+    "mode": "write",
+    "params": {"tenantId": "text", "settingsRev": "int", "pendingEpoch": "int", "manifestRef": "text"},
+    "update": "m_tenant_settings",
+    "set": {"pending_epoch": null, "manifest_ref": null},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "settings_rev", ":settingsRev"],
+      ["=", "pending_epoch", ":pendingEpoch"],
+      ["=", "manifest_ref", ":manifestRef"]
+    ]
+  },
+  "sp1.commit": {
+    "mode": "write",
+    "params": {"spaceMode": "text", "modeEpoch": "int", "checkpointSeq": "int", "validUntil": "int", "tenantId": "text", "settingsRev": "int", "pendingEpoch": "int", "manifestRef": "text"},
+    "update": "m_tenant_settings",
+    "set": {"space_mode": ":spaceMode", "mode_epoch": ":modeEpoch", "settings_rev": ["+", "settings_rev", 1], "manifest_ref": null, "pending_epoch": null, "checkpoint_seq": ":checkpointSeq", "valid_until": ":validUntil", "gap": null},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "settings_rev", ":settingsRev"],
+      ["=", "pending_epoch", ":pendingEpoch"],
+      ["=", "manifest_ref", ":manifestRef"]
+    ]
+  },
+  "sp1.checkpoint": {
+    "mode": "write",
+    "params": {"validUntil": "int", "checkpointSeq": "int", "tenantId": "text", "modeEpoch": "int", "previousCheckpointSeq": "int"},
+    "update": "m_tenant_settings",
+    "set": {"valid_until": ":validUntil", "checkpoint_seq": ":checkpointSeq", "gap": null},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "mode_epoch", ":modeEpoch"], ["<", "checkpoint_seq", ":previousCheckpointSeq"]]
+  }
+}

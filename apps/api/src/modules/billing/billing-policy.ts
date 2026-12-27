@@ -1,6 +1,7 @@
+import { billingQueries } from './repository.generated.ts'
 import { logSignals } from '../logs/public.ts'
 import { logComponents, type LogSignal } from '@mira/domain/logs'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Run, Space } from '@mira/domain/types'
 import {
   type Charge,
@@ -29,16 +30,12 @@ import {
 } from './billing-data.ts'
 import { fingerprint } from '@mira/runner/guards'
 
-export const emptyVolume = (): Volume => ({ cost: 0, tokens: 0, calls: 0 })
+const emptyVolume = (): Volume => ({ cost: 0, tokens: 0, calls: 0 })
 export const limitKey = (x: Target, period: Limit['period']) => [period, x.scope, x.target].join('/')
-export function limits(s: Store, t: Space) {
+export function limits(s: Workspace, t: Space) {
   // A caller may have been queued during a settings change. Read the current
   // daily allocation and quotas in the same transaction as the reservation.
-  const stored = s.db
-    .prepare(
-      "SELECT json_extract(body,'$.budget') AS budget,json_extract(body,'$.ceiling') AS ceiling,json_extract(body,'$.quotas') AS quotas FROM spaces WHERE id=?",
-    )
-    .get(t.id)
+  const stored = billingQueries(s.db).getSpacesById({ id: t.id })
   const daily = stored ? Number(stored.budget) : t.budget
   const ceiling = stored ? Number(stored.ceiling) : t.ceiling
   const quotas: Space['quotas'] = stored ? JSON.parse(String(stored.quotas || '[]')) : t.quotas
@@ -91,7 +88,7 @@ export function chains(t: Space, q: Target, runs: Run[]) {
   return new Set(runs.filter((r) => applies(q, runTarget(t, r))).map((r) => r.trace || r.id))
 }
 export const issued = (c: Charge) => c.status !== 'void' && c.status !== 'reserved'
-export const unsettled = (c: Charge) => c.status === 'reserved' || c.status === 'running' || !!c.pending
+const unsettled = (c: Charge) => c.status === 'reserved' || c.status === 'running' || !!c.pending
 export function volumes(rows: Charge[], now = Date.now()) {
   const used = emptyVolume(),
     held = emptyVolume()
@@ -109,7 +106,7 @@ export function volumes(rows: Charge[], now = Date.now()) {
   }
   return { used, held }
 }
-export const startOf = (period: Limit['period'], now = Date.now()) =>
+const startOf = (period: Limit['period'], now = Date.now()) =>
   period === 'task' ? 0 : period === 'month' ? monthStart(now) : todayStart(new Date(now))
 export function resetOf(period: Limit['period'], now = Date.now()) {
   const d = new Date(now)
@@ -119,12 +116,8 @@ export function resetOf(period: Limit['period'], now = Date.now()) {
       ? new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime()
       : new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()
 }
-export function expireGrants(s: Store, t: Space, now: number) {
-  const expired = s.db
-    .prepare(
-      "SELECT id FROM billingEntries WHERE team=? AND kind='grant' AND json_extract(body,'$.state') IN ('pending','approved') AND json_extract(body,'$.until')<=?",
-    )
-    .all(t.id, now)
+export function expireGrants(s: Workspace, t: Space, now: number) {
+  const expired = billingQueries(s.db).listBillingEntriesIdByTeamKind({ team: t.id, now })
   for (const row of expired) {
     const g = entry<Grant>(s, t.id, 'grant', String(row.id))!
     const after = { ...g, state: 'expired' as const }
@@ -173,7 +166,7 @@ export function balances(
     }
   })
 }
-export function snapshot(s: Store, t: Space, now: number, root?: string) {
+export function snapshot(s: Workspace, t: Space, now: number, root?: string) {
   const policies = limits(s, t)
   const rules = entries<Rule>(s, t.id, 'rule')
   const from = Math.min(
@@ -208,7 +201,7 @@ export function blocked(b: Balance, c: Charge, rows: Charge[], now: number) {
     return label + '费用额度不足以预留本次请求'
   return ''
 }
-function notice(s: Store, t: Space, a: Alert) {
+function notice(s: Workspace, t: Space, a: Alert) {
   const old = entry<Alert>(s, t.id, 'alert', a.id)
   if (old && !old.recovered) {
     // A polling refresh changes the observation, never a live handover.
@@ -255,13 +248,13 @@ function notice(s: Store, t: Space, a: Alert) {
   })
   return a
 }
-export function recoverAlert(s: Store, t: Space, a: Alert, reason: string, at = Date.now()) {
+export function recoverAlert(s: Workspace, t: Space, a: Alert, reason: string, at = Date.now()) {
   if (a.recovered) return
   const after = { ...a, recovered: at, reason }
   put(s, t.id, 'alert', after)
   audit(s, t.id, { action: '恢复运营告警', by: '系统', target: a.id, reason, before: a, after, root: a.root })
 }
-export function budgetRefused(s: Store, t: Space, b: Balance, reason: string, now: number) {
+export function budgetRefused(s: Workspace, t: Space, b: Balance, reason: string, now: number) {
   const owner = t.members.find((m) => m.role === 'owner')!.id
   const id = fingerprint(['hard', b.id, b.root, b.reset, reason])
   notice(s, t, {
@@ -302,7 +295,7 @@ function serviceObservations(rule: Rule, rows: LogSignal[]) {
   return [...result.values()]
 }
 export function evaluate(
-  s: Store,
+  s: Workspace,
   t: Space,
   rows: Charge[],
   balances: Balance[],
@@ -412,7 +405,7 @@ export function evaluate(
 
 // Collection gaps are raised once per incident, even if several log batches were lost.
 // Log-based service rules are opt-in, separate from request-ledger rules.
-export function collectGaps(s: Store, t: Space) {
+export function collectGaps(s: Workspace, t: Space) {
   const now = Date.now()
   const open = entries<Alert>(s, t.id, 'alert').filter((a) => a.rule === 'collection' && !a.recovered)
   const from = Math.min(now - 86400000, ...open.map((a) => a.at))

@@ -1,85 +1,87 @@
+import { stockBinding } from '../platform/db03-tool-samples.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { workspace } from './workbench.mjs'
+import { backends, workspace } from './workbench.mjs'
 import { browser, random } from './support.mjs'
-import { configureEnvironments, createAgent, createEnvironment } from '../platform/environments-fixture.mjs'
-import { backends, user } from '../platform/fixture.mjs'
+import { candidate } from '../platform/db03-journey.mjs'
 
 for (const backend of backends)
-  test(backend + ' 执行审批和企业业务审批各自生效，无审批授权的空间管理员不能代签', async (t) => {
+  test(backend + ' 发布复核、网关管理与仓储业务审批分别核权，复核重放不触发执行', async (t) => {
     const password = random()
-    const { post, b, base, login, s } = await workspace(t, backend, {
+    const { s, post, b, base, login, f } = await workspace(t, backend, {
+      tools: [stockBinding('stock_lookup')],
       accounts: [
         {
           id: 'reviewer',
-          name: '复核人',
+          name: '发布复核员',
           password,
           clients: ['workbench'],
-          actions: ['platform.read', 'platform.approve'],
+          actions: ['app.enter', 'agents.decide'],
         },
       ],
-      setup(f, c) {
-        c.subjects.push({ sub: 'reviewer', actor: 'reviewer' })
-        f.config.actors.push(user('org', 'REVIEWER', 'reviewer'))
-        configureEnvironments(f, backend)
-        f.env.MIRA_APPROVAL_POLICY = join(f.dir, 'policy.json')
-        writeFileSync(
-          f.env.MIRA_APPROVAL_POLICY,
-          JSON.stringify({
-            version: 1,
-            rules: [{ tenant: 'org', team: 'sales', agentId: 'A', assignee: 'reviewer', ttlSeconds: 3600 }],
-          }),
-          { mode: 0o600 },
-        )
-      },
     })
-    await b.go(await login())
-    const ok = async (path, input) => {
-      const r = await post(path.slice('/api/'.length), input)
-      assert.equal(r.status, 200)
-      return r.data
-    }
-    await createEnvironment({ ok }, 'first', 'opensandbox', 'codex')
-    await createAgent({ ok }, 'A', 'first')
-    const catalog = (await post('v1/environments/catalog')).data
-    assert.equal(catalog.agents[0].releases[0].environmentId, 'first')
-    assert.equal(catalog.environments[0].harness, 'codex')
-    const submit = await post('v1/conversations/submit', {
-      agentId: 'A',
-      agentVersion: 1,
-      text: '请查库存',
-      submissionId: random(),
-    })
-    assert.equal(submit.data.state, 'approval')
-    assert.equal((await post('v1/approvals/pending')).status, 403)
-    const other = browser()
-    const api = (path, input = {}) => other.go(base + '/api/' + path, input, {}, true)
-    const cb = await other.login((await api('oidc')).data.url, 'reviewer', password)
-    assert.equal((await other.go(cb.href)).status, 303)
-    const gates = (await api('start')).data.authorization
-    assert.equal(gates.approve, true)
-    assert.equal(gates.configure, false)
-    assert.equal((await api('gateway-admin', { op: 'status' })).status, 403)
-    assert.equal((await api('v1/environments/catalog')).status, 403)
-    const [row] = (await api('v1/approvals/pending')).data.items
-    const decision = {
-      jobId: row.jobId,
-      expectedRevision: row.revision,
-      approvalRequestId: row.approvalRequestId,
-      commandId: random(),
-      decision: 'approve',
-    }
-    assert.equal((await post('v1/approvals/decide', decision)).status, 403)
-    assert.equal((await api('v1/approvals/decide', decision)).data.state, 'queued')
-    assert.equal((await api('v1/approvals/decide', decision)).data.state, 'queued')
-    assert.equal((await api('v1/approvals/pending')).data.items.length, 0)
+    const { reviewId, digest } = await candidate(f, { agentId: 'other', draftId: 'another' })
+    const decision = { requestId: random(), reviewId, digest, expectedRevision: 1, decision: 'approved' }
+    assert.equal((await b.go(await login())).status, 303)
+    assert.equal((await post('v1/agents/decide', decision)).status, 403)
+    const reviewer = browser()
+    const api = (path, body = {}) => reviewer.go(base + '/api/' + path, body, {}, true)
+    const callback = await reviewer.login((await api('oidc')).data.url, 'reviewer', password)
+    assert.equal((await reviewer.go(callback.href)).status, 303)
+    assert.equal((await api('v1/enterprise/policy', { op: 'probe', requestId: random() })).status, 403)
+    assert.equal((await api('v1/enterprise/catalog')).status, 403)
+    const first = await api('v1/agents/decide', decision)
+    assert.equal(first.status, 200, JSON.stringify(first.data))
+    assert.deepEqual((await api('v1/agents/decide', decision)).data, first.data)
     assert.equal(
-      (await api('business', { op: 'prepare', action: 'stock.read', id: random(), args: { sku: 'MILK-01' } }))
-        .status,
+      (
+        await api('v1/agents/publish', {
+          reviewId,
+          digest,
+          expectedRevision: first.data.revision,
+          requestId: random(),
+        })
+      ).status,
       403,
     )
     assert.equal(s.count('dispatch'), 0)
     assert.equal(s.count('applications'), 0)
   })
+
+import { orderFlow, outboundForm } from './onboarding.mjs'
+test('T58 中性写工具必须绑定两名独立审批人、最终数量、当前范围与路由', async (t) => {
+  const { s, order, ok, vote, invoke, service } = await orderFlow(t, { backend: 'hono' })
+  const tool = service.tools[0]
+  assert.equal(tool.action, 'stock.submit')
+  assert.equal(tool.title, '查看库存')
+  assert.equal(tool.annotations.readOnlyHint, false)
+  assert.equal(tool.policy.reviews, 2)
+  const disguised = await ok('verifyTools', { ...outboundForm({ effect: 'read' }), expectedRevision: 1 })
+  assert.equal(disguised.state, 'blocked')
+  assert.equal((await vote('admin', 0)).status, 403)
+  assert.equal((await invoke()).status, 403)
+  const requestId = random()
+  const accepted = await vote('reader', 0, order, 'approved', requestId)
+  assert.equal(accepted.status, 200, JSON.stringify(accepted.body))
+  assert.deepEqual(await vote('reader', 0, order, 'approved', requestId), accepted)
+  assert.equal((await vote('reader', 1)).status, 403)
+  assert.equal((await invoke()).status, 403)
+  assert.equal((await vote('reviewer', 1, { ...order, args: { ...order.args, quantity: 2 } })).status, 409)
+  assert.equal((await vote('reviewer', 1)).body.votes, 2)
+  for (const change of [
+    { scope: 'other' },
+    { routeRevision: 9 },
+    { grantRevision: 2 },
+    { routeDigest: random() },
+    { fields: ['sku'] },
+    { policy: { ...order.registration.policy, effect: 'read', reviews: 1 } },
+    { forbidden: ['stock.submit'] },
+  ]) {
+    assert.ok((await invoke({ registration: { ...order.registration, ...change } })).status >= 400)
+  }
+  assert.equal((await invoke({ args: { ...order.args, quantity: 2 } })).status, 409)
+  assert.equal((await invoke({ intentRef: random() })).status, 409)
+  assert.equal((await invoke({ intentExpires: 1 })).status, 403)
+  assert.equal(s.count('dispatch'), 0)
+  assert.equal(s.count('applications'), 0)
+})

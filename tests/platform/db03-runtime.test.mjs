@@ -280,17 +280,34 @@ test('T35 SA56 · a new Fast release of the same revision needs a fresh two-node
   const suite = { suiteId: 'E3', expectedRevision: 1 }
   const review = { ...suite, expectedSequence: 2, expectedCheck: 1 }
   const catalog = async () => (await f.ok(env + 'catalog')).suites[2]
-  await f.ok(env + 'configure', { ...fast, requestId: 'configure' })
-  await f.ok(env + 'publish', { ...suite, requestId: 'first' })
-  await f.ok(env + 'bind', { ...suite, requestId: 'bind', environmentId: 'before' })
+  const submit = async (op, input) => {
+    const url = env + op
+    const lookup = { ...input, lookupOnly: true }
+    await f.reject(409, 'DELIVERY_UNKNOWN', url, lookup)
+    const value = await f.ok(url, input)
+    assert.deepEqual(await f.ok(url, lookup), value)
+    return value
+  }
+  await submit('configure', { ...fast, requestId: 'configure' })
+  await submit('publish', { ...suite, requestId: 'first' })
+  await submit('bind', { ...suite, requestId: 'bind', environmentId: 'before' })
   const stale = await f.ok(runtime + 'enqueue', { ...suite, requestId: 'old', sessionId: 'before' })
-  await f.ok(env + 'withdraw', { ...suite, requestId: 'withdraw' })
+  await submit('withdraw', { ...suite, requestId: 'withdraw' })
   assert.equal((await catalog()).recheck, 'create')
   const first = { ...review, requestId: 'save', phase: 'create' }
   await f.reject(403, 'FORBIDDEN', env + 'check', first, 'reader')
   await f.reject(400, 'INVALID_REQUEST', env + 'check', { ...first, passed: true })
   await f.reject(409, 'UNVERIFIED_SUITE', env + 'publish', { ...review, requestId: 'too-early' })
+  const queues = () => f.sql((db) => db.prepare('SELECT COUNT(*) n FROM m_runtime_queue').get().n)
+  const before = queues()
+  await f.reject(400, 'INVALID_REQUEST', env + 'check', { ...first, lookupOnly: false })
+  await f.reject(403, 'FORBIDDEN', env + 'check', { ...first, lookupOnly: true }, 'reader')
+  await f.reject(409, 'DELIVERY_UNKNOWN', env + 'check', { ...first, lookupOnly: true })
+  assert.equal(queues(), before)
   const start = await f.ok(env + 'check', first)
+  assert.deepEqual(await f.ok(env + 'check', { ...first, lookupOnly: true }), start)
+  await f.reject(409, 'SUBMISSION_CONFLICT', env + 'check', { ...first, phase: 'restore', lookupOnly: true })
+  assert.equal(queues(), before + 1)
   assert.equal(start.checkNo, 2)
   assert.deepEqual(await f.ok(env + 'check', first), start)
   assert.equal((await catalog()).recheck, 'running')
@@ -406,4 +423,52 @@ test('T35 SA12/56 · a deployment profile change closes only that lane and E4 re
     f.sql((db) => db.prepare('SELECT COUNT(*) n FROM m_execution_run').get().n),
     2,
   )
+})
+
+test('AI10/T59 | retired service blocks a pending read after restart without discovering a replacement', async (t) => {
+  const { frozenScenario } = await import('./db03-tool-samples.mjs')
+  const { f, ok, tool, key, create, service, calls, observed, disconnect } = await frozenScenario(t)
+  const { basisId } = await create()
+  const { jobId } = await f.ok('/api/jobs', {
+    agentId: 'clerk',
+    submissionId: 'read',
+    text: '门店余量',
+    basisId,
+    tool,
+  })
+  const { id, revision } = await f.ok('/api/v1/enterprise/prepare', {
+    jobId,
+    requestId: 'branches',
+    step: 'read',
+    ordinal: 1,
+    tool: key,
+    args: { store: 'NB02' },
+  })
+  assert.equal(
+    (await f.ok('/api/v1/enterprise/dispatch', { requestId: 'dispatch', id, expectedRevision: revision }))
+      .status,
+    'succeeded',
+  )
+  const saved = await f.ok('/api/v1/jobs/read', { jobId })
+  assert.equal(saved.state, 'receipt')
+  assert.deepEqual(saved.registration, tool)
+  const { serviceId, version, digest } = service
+  await ok('retireService', { serviceId, version, digest, requestId: 'retire' })
+  disconnect()
+  await f.stop()
+  await f.start()
+  const n = calls.length
+  const read = await f.call('/api/v1/jobs/read', { jobId })
+  const resume = await f.call('/api/v1/jobs/resume', {
+    jobId,
+    requestId: 'resume',
+    expectedRevision: saved.revision,
+    receiptOnly: true,
+  })
+  for (const response of [read, resume]) {
+    assert.equal(response.status, 404, JSON.stringify(response.body))
+    assert.ok(!JSON.stringify(response.body).includes('MILK-01'))
+  }
+  assert.equal(calls.length, n)
+  assert.equal(observed.filter((o) => o.discovery).length, 0)
 })

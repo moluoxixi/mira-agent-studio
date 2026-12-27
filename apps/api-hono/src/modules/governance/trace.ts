@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  space,
   Database,
   Failure,
   changed,
@@ -12,10 +14,9 @@ import {
   shape,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
-import type { GovernanceJobs } from './governance.ts'
+import type { GovernanceJobs } from './services.ts'
 import { Origins } from './origins.ts'
 
 type Segment = { kind: string; status: string; items: Json[] }
@@ -42,15 +43,14 @@ export class Trace {
           const summary = this.trace(actor, job),
             exportId = Database.id()
           changed(
-            this.db.update(
-              'trace.export',
-              actor.tenant,
+            this.db.governance.traceExport({
+              tenantId: actor.tenant,
               exportId,
-              actor.actor,
-              job,
-              digest(summary),
-              Date.now(),
-            ),
+              actor: actor.actor,
+              jobId: job,
+              digest: digest(summary),
+              createdMs: Date.now(),
+            }),
           )
           return { exportId, summary }
         },
@@ -74,10 +74,15 @@ export class Trace {
     const { tenant, actor: user, space } = actor
     const after = Object.hasOwn(input, 'after') ? id(input, 'after') : ''
     const items: Json[] = []
-    let candidates: Row[]
+    let candidates: Views['TraceSearchView'][]
     if (pending) {
       only(input, 'after')
-      candidates = this.db.all('trace.pending', tenant, user, space, after)
+      candidates = this.db.governance.tracePending({
+        tenantId: tenant,
+        actor: user,
+        spaceId: space,
+        jobId: after,
+      })
     } else {
       only(input, 'kind', 'value', 'after')
       let kind = choice(
@@ -106,18 +111,25 @@ export class Trace {
         kind = 'job'
         value = job
       }
-      candidates = this.db.all('trace.search', tenant, user, space, kind, value, after)
+      candidates = this.db.governance.traceSearch({
+        tenantId: tenant,
+        actor: user,
+        space,
+        kind,
+        value,
+        after,
+      })
     }
     for (const row of candidates) {
       try {
-        const job = this.jobs.requireJob(actor, row.text('job_id'))
+        const job = this.jobs.requireJob(actor, row.job_id)
         if (items.length === 50) return { items, more: true }
         items.push({
-          jobId: job.text('job_id'),
-          agentId: job.text('agent_id'),
-          version: job.number('version'),
-          state: job.text('state'),
-          updatedMs: job.number('updated_ms'),
+          jobId: job.job_id,
+          agentId: job.agent_id,
+          version: job.version,
+          state: job.state,
+          updatedMs: job.updated_ms,
         })
       } catch (e) {
         if (!(e instanceof Failure) || e.status >= 500) throw e
@@ -127,10 +139,10 @@ export class Trace {
   }
 
   private incidentJob(actor: Db03Actor, trace: string, rights: ReadonlySet<string>, origins: Origins) {
-    const row = this.db.one('trace.source', actor.tenant, actor.actor, trace)
+    const row = this.db.governance.traceSource({ tenantId: actor.tenant, owner: actor.actor, traceId: trace })
     if (!row) return
-    const context = this.access.content(actor, 'incident.source', row.text('source_ref'))
-    const category = row.text('category')
+    const context = this.access.content(actor, 'incident.source', row.source_ref)
+    const category = row.category
     origins.link(category, context)
     if (Origins.allowed(rights, category, context)) return context.jobId
   }
@@ -139,7 +151,7 @@ export class Trace {
     const { db, access } = this,
       { tenant } = actor
     const row = this.jobs.requireJob(actor, job)
-    const basis = found(db.one('trace.basis', tenant, job))
+    const basis = found(db.governance.traceBasis({ tenantId: tenant, jobId: job }))
     const segments: Segment[] = []
     const section = (kind: string, allowed = true) => {
       const items: Json[] = []
@@ -153,54 +165,59 @@ export class Trace {
       runs = section('runtime'),
       models = section('model', perms.has('models.use')),
       deliveries = section('delivery')
-    for (const item of db.all('trace.attempts', tenant, job)) {
-      const attempt = item.text('attempt_id')
-      attempts.push({ id: attempt, state: item.text('state'), ordinal: item.number('attempt_no') })
+    for (const item of db.governance.traceAttempts({ tenantId: tenant, jobId: job })) {
+      const attempt = item.attempt_id
+      attempts.push({ id: attempt, state: item.state, ordinal: item.attempt_no })
       for (const category of ['job.unknown', 'job.enterprise_pending'])
         traces.add(hash('incident', tenant, category, job, attempt))
-      if (item.fields.run_id != null) {
+      if (item.run_id != null) {
         runs.push({
-          id: item.text('run_id'),
-          state: item.text('run_state'),
+          id: item.run_id,
+          state: item.run_state,
           related: attempt,
-          atMs: item.number('started_ms'),
+          atMs: item.started_ms,
         })
-        if (item.fields.resource_key != null) origins.add(item.text('resource_key'))
+        if (item.resource_key != null) origins.add(item.resource_key)
       }
-      if (perms.has('models.use') && item.fields.origin != null) {
-        const origin = item.text('origin')
+      if (perms.has('models.use') && item.origin != null) {
+        const origin = item.origin
         models.push({
           id: hash(tenant, origin),
-          state: item.text('model_state'),
+          state: item.model_state,
           related: attempt,
-          atMs: item.number('created_ms'),
-          ...(perms.has('models.list')
-            ? { kind: item.text('model_id'), version: item.number('model_ver') }
-            : {}),
+          atMs: item.created_ms,
+          ...(perms.has('models.list') ? { kind: item.model_id, version: item.model_ver } : {}),
         })
         origins.add(origin)
       }
-      if (item.fields.phase != null)
-        deliveries.push({ id: attempt, state: item.text('phase'), atMs: item.number('updated_ms') })
+      if (item.phase != null) deliveries.push({ id: attempt, state: item.phase, atMs: item.updated_ms })
     }
     const kb = db.enabled('knowledge'),
       citations = perms.has('knowledge.citation')
     const sources = section('knowledge', !kb || citations)
     if (kb && citations)
-      for (const citation of db.all('kb.chatSources', tenant, JSON.stringify([job]))) {
-        const id = citation.text('citation_id'),
-          use = db.one('kb.cite', tenant, id, actor.actor, actor.space)
+      for (const citation of db.knowledge.kbChatSources({
+        tenantId: tenant,
+        jobIds: JSON.stringify([job]),
+      })) {
+        const id = citation.citation_id,
+          use = db.knowledge.kbCite({
+            tenantId: tenant,
+            citationId: id,
+            actor: actor.actor,
+            spaceId: space(actor),
+          })
         if (!use) {
           sources.push({ id, state: 'unknown' })
           continue
         }
-        const key = use.text('use_id')
+        const key = use.use_id
         sources.push({
           id,
-          state: use.text('state'),
-          version: use.number('revision'),
+          state: use.state,
+          version: use.revision,
           related: hash(tenant, key),
-          atMs: use.number('created_ms'),
+          atMs: use.created_ms,
         })
         origins.add(key)
       }
@@ -208,19 +225,19 @@ export class Trace {
       receipts = perms.has('enterprise.receipt')
     const calls = section('mcp', !enterprise || receipts)
     if (enterprise && receipts)
-      for (const step of db.all('trace.steps', tenant, job)) {
-        if (step.fields.call_id == null) continue
-        const id = step.text('call_id')
-        if (db.one('enterprise.call', tenant, id)?.fields.job_id !== job) {
+      for (const step of db.governance.traceSteps({ tenantId: tenant, jobId: job })) {
+        if (step.call_id == null) continue
+        const id = step.call_id
+        if (db.enterprise.enterpriseCall({ tenantId: tenant, callId: id })?.job_id !== job) {
           calls.push({ id, state: 'unknown' })
           continue
         }
-        const line: Json = { id, state: step.text('state'), kind: step.text('step_id') }
-        if (step.fields.operation_id != null) line.related = step.text('operation_id')
-        const sent = db.one('enterprise.consumed', tenant, id)
+        const line: Json = { id, state: step.state, kind: step.step_id }
+        if (step.operation_id != null) line.related = step.operation_id
+        const sent = db.enterprise.enterpriseConsumed({ tenantId: tenant, callId: id })
         if (sent) {
-          line.atMs = sent.number('consumed_ms')
-          origins.add('enterprise/' + sent.text('outbox_id'))
+          line.atMs = sent.consumed_ms
+          origins.add('enterprise/' + sent.outbox_id)
         }
         calls.push(line)
       }
@@ -228,17 +245,17 @@ export class Trace {
       readChildren = perms.has('agents.collab.read')
     const children = section('collaboration', !collab || readChildren)
     if (collab && readChildren)
-      for (const child of db.all('collab.items', tenant, job)) {
-        const id = child.text('delegation_id')
+      for (const child of db.collaboration.collabItems({ tenantId: tenant, jobId: job })) {
+        const id = child.delegation_id
         children.push({
           id,
-          state: child.text('state'),
-          kind: child.text('step_id'),
-          version: child.number('version'),
-          atMs: child.number('created_ms'),
+          state: child.state,
+          kind: child.step_id,
+          version: child.version,
+          atMs: child.created_ms,
         })
         origins.add('delegate-' + id)
-        if (child.fields.child_run != null) origins.add(child.text('child_run'))
+        if (child.child_run != null) origins.add(child.child_run)
       }
     const ledger = perms.has('budget.ledger')
     const charges = section('billing', ledger)
@@ -248,78 +265,81 @@ export class Trace {
       references.push(reference)
       if (!ledger) continue
       traces.add(hash('incident', tenant, 'meter.pending', origin, origin))
-      const bill = db.one('budget.call', tenant, origin)
+      const bill = db.budget.budgetCall({ tenantId: tenant, originKey: origin })
       if (!bill) continue
       charges.push({
         id: reference,
-        state: bill.text('state'),
-        kind: bill.text('purpose'),
-        maximumE8: bill.number('max_e8'),
-        atMs: bill.number('reserved_ms'),
-        ...(bill.fields.amount_e8 == null ? {} : { actualE8: bill.number('amount_e8') }),
+        state: bill.state,
+        kind: bill.purpose,
+        maximumE8: bill.max_e8,
+        atMs: bill.reserved_ms,
+        ...(bill.amount_e8 == null ? {} : { actualE8: bill.amount_e8 }),
       })
     }
     if (perms.has('budget.alerts') && references.length)
-      for (const alert of db.all('trace.alerts', tenant, JSON.stringify(references)))
-        traces.add(
-          hash(
-            'incident',
-            tenant,
-            'budget.' + alert.text('kind'),
-            alert.text('alert_id'),
-            alert.text('origin_ref'),
-          ),
-        )
+      for (const alert of db.governance.traceAlerts({
+        tenantId: tenant,
+        originRefs: JSON.stringify(references),
+      }))
+        traces.add(hash('incident', tenant, 'budget.' + alert.kind, alert.alert_id, alert.origin_ref))
     const inspect = perms.has('governance.inspect'),
       list = inspect && perms.has('notices.list')
     const incidents = section('incident', inspect),
       notices = section('notice', list)
     const links = new Origins(db, tenant)
     if (inspect)
-      for (const item of db.all('trace.incidents', tenant, actor.actor, JSON.stringify([...traces]))) {
-        const category = item.text('category')
+      for (const item of db.governance.traceIncidents({
+        tenantId: tenant,
+        owner: actor.actor,
+        traceIds: JSON.stringify([...traces]),
+      })) {
+        const category = item.category
         if (
           (category.startsWith('budget.') || category === 'meter.pending') &&
-          this.incidentJob(actor, item.text('trace_id'), perms, links) !== job
+          this.incidentJob(actor, item.trace_id, perms, links) !== job
         )
           continue
-        const id = item.text('incident_id')
+        const id = item.incident_id
         incidents.push({
           id,
-          state: item.text('state'),
-          kind: item.text('category'),
-          related: item.text('trace_id'),
-          atMs: item.number('occurred_ms'),
+          state: item.state,
+          kind: item.category,
+          related: item.trace_id,
+          atMs: item.occurred_ms,
         })
         if (!list) continue
-        for (const notice of db.all('trace.notices', tenant, id, actor.actor)) {
-          const key = notice.text('notice_id')
+        for (const notice of db.governance.traceNotices({
+          tenantId: tenant,
+          incidentId: id,
+          recipient: actor.actor,
+        })) {
+          const key = notice.notice_id
           notices.push({
             id: key,
             related: id,
             kind: 'inbox',
-            state: notice.fields.seen_ms == null ? 'unread' : 'read',
-            atMs: notice.number('created_ms'),
+            state: notice.seen_ms == null ? 'unread' : 'read',
+            atMs: notice.created_ms,
           })
           if (perms.has('notices.receipt')) {
-            if (notice.fields.inbox_state != null)
-              notices.push({ id: key, related: id, kind: 'reminder', state: notice.text('inbox_state') })
-            if (notice.fields.external_state != null)
-              notices.push({ id: key, related: id, kind: 'enterprise', state: notice.text('external_state') })
+            if (notice.inbox_state != null)
+              notices.push({ id: key, related: id, kind: 'reminder', state: notice.inbox_state })
+            if (notice.external_state != null)
+              notices.push({ id: key, related: id, kind: 'enterprise', state: notice.external_state })
           }
         }
       }
     for (const group of segments) if (group.items.length) group.status = 'included'
     return {
       jobId: job,
-      state: row.text('state'),
-      agentId: row.text('agent_id'),
-      version: row.number('version'),
-      basisId: row.text('basis_id'),
-      submissionId: basis.text('submission_id'),
-      grantId: basis.text('grant_id'),
-      grantRevision: basis.number('grant_rev'),
-      attemptId: row.text('attempt_id'),
+      state: row.state,
+      agentId: row.agent_id,
+      version: row.version,
+      basisId: row.basis_id,
+      submissionId: basis.submission_id,
+      grantId: basis.grant_id,
+      grantRevision: basis.grant_rev,
+      attemptId: row.attempt_id,
       segments,
     }
   }

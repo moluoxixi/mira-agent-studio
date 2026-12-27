@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { shallowRef } from 'vue'
+import * as toolBindings from '@mira/contracts/tool-binding'
+import { isJob } from '@mira/contracts/platform'
 import { visit, type Row } from '../../helpers/studio.ts'
 import { compileView } from '../../helpers/vue.ts'
 import { platformRoutes } from '../../../src/router/routes.ts'
@@ -14,8 +16,10 @@ import { platform as models } from '../../../src/modules/settings/models/route.t
 import { PlatformError, explain } from '../../../src/utils/request/platform.ts'
 
 function workspace(t: TestContext, path: string, replies: Record<string, unknown>) {
-  const context = visit(t, path, {})
+  const context = visit(t, path)
   const { studio, imports, calls, read } = context
+  imports['@mira/contracts/tool-binding'] = toolBindings
+  imports['@mira/contracts/platform'] = { isJob }
   const targets: string[] = []
   Object.assign(studio, { leave: () => true, go: (key: string) => targets.push(key) })
   imports['utils/request/platform'] = {
@@ -85,6 +89,60 @@ test('DB03 业务、网关、岗位和配置的导航与深链逐项依权限和
   ]) {
     assert.doesNotMatch(compileView('modules/' + part + '/index.vue').source, /v-html|\sdisabled(?:=|\s)/)
   }
+})
+test('DB03 企业工具列表只展示通用名称和待发送状态，详情按原单读取可见绑定', async (t) => {
+  const registration = {
+    ...toolBindings.warehouseBinding('stock_lookup', 'sandbox', 'sales'),
+    serviceId: 'branches',
+    name: 'shop_inventory',
+    parameters: [{ name: 'store', choices: ['HZ01'] }],
+  }
+  const job = {
+    jobId: 'inventory',
+    sessionId: 'dialog',
+    attemptId: 'attempt',
+    agentId: 'clerk',
+    basisId: 'sales',
+    tool: toolBindings.bindingKey(registration),
+    state: 'ready',
+    callId: 'check',
+    round: 1,
+    revision: 2,
+    version: 1,
+    updatedMs: 1,
+    cancelReadyRead: true,
+  }
+  const replies: Row = {
+    'jobs/list': { items: [job] },
+    'jobs/read': { ...job, registration },
+    'enterprise/receipt': {
+      id: 'check',
+      jobId: 'inventory',
+      tool: job.tool,
+      status: 'ready',
+      revision: 1,
+      args: { store: 'HZ01' },
+    },
+  }
+  const { mount, calls, current } = workspace(t, 'business', replies)
+  const page = 'modules/management/business/pages/platform/index'
+  const list = await mount(page)
+  assert.deepEqual(list.jobs.value, [job])
+  assert.equal(list.jobStates[job.state], '待发送')
+  assert.equal(list.businessSummaryLabel(job.tool), '企业工具')
+  assert.deepEqual(
+    calls.map((call) => call.op),
+    ['jobs/list'],
+  )
+  current.value = 'business/inventory'
+  const detail = await mount(page)
+  assert.match(detail.title.value, /shop_inventory.*branches/)
+  assert.equal(detail.state.value.label, '待发送')
+  replies['jobs/read'] = job
+  await detail.reload()
+  assert.equal(detail.job.value, undefined)
+  assert.equal(detail.receipt.value, undefined)
+  assert.doesNotMatch(detail.title.value, /shop_inventory|branches/)
 })
 test('DB03 出库按同一原单确认，中断后只查单，回执办结和模型续办分开', async (t) => {
   const job = {
@@ -444,13 +502,13 @@ test('DB03 旧版策略不按 C 展示，复核员只能退回并请申请人重
     version: 2,
     tools: [],
     packages: [{ name: 'oauth', digest: 'bundle', installed: true }],
+    management: ['policy.review'],
     pending: { version: 3, digest: 'old', author: 'admin', rules: [invalid] },
   }
   const calls: Row[] = []
   const page = await mount('modules/management/gateway/components/PolicyEditor/index', {
-    admin: false,
+    rights: ['policy.review'],
     actor: 'reviewer',
-    review: true,
     load: async (body: Row) => {
       calls.push(body)
       if (body.op === 'reject') status.pending = null
@@ -470,9 +528,8 @@ test('AC92 按服务端核准的职责显示工具与接入设置，异类改动
   const { mount } = workspace(t, 'gateway-policy', {})
   const requested: string[] = []
   const page = await mount('modules/management/gateway/components/PolicyEditor/index', {
-    admin: true,
+    rights: ['tools.manage', 'tools.review', 'policy.manage', 'policy.review'],
     actor: 'admin',
-    review: true,
     load: async ({ op }: Row) => {
       requested.push(op)
       return {
@@ -507,6 +564,7 @@ test('DB03 待复核工具保留生效版本，撤回引用待审摘要，普通
   }
   const status: Row = {
     version: 4,
+    management: ['tools.manage', 'tools.review'],
     toolVersion: 7,
     tools: [live],
     rules: [],
@@ -522,7 +580,7 @@ test('DB03 待复核工具保留生效版本，撤回引用待审摘要，普通
     if (body.op === 'withdrawTools') status.pendingTools = null
     return status
   }
-  const props = { admin: true, review: false, actor: 'admin', load }
+  const props = { rights: ['tools.manage'], actor: 'admin', load }
   const page = await mount('modules/management/gateway/components/PolicyEditor/index', props)
   page.editTools()
   assert.ok(studio.ui.dirty)
@@ -540,8 +598,7 @@ test('DB03 待复核工具保留生效版本，撤回引用待审摘要，普通
   assert.equal(page.opening.value[0].enabled, false)
   const review = await mount('modules/management/gateway/components/PolicyEditor/index', {
     ...props,
-    admin: false,
-    review: true,
+    rights: ['tools.review'],
     actor: 'reviewer',
   })
   review.editTools()

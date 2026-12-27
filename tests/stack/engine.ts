@@ -1,15 +1,10 @@
-import { execFileSync } from 'node:child_process'
 import { docker } from '../../scripts/testing/docker.ts'
 export { docker } from '../../scripts/testing/docker.ts'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, chmodSync } from 'node:fs'
-import { once } from 'node:events'
-import type { Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, chmodSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
-import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import type { TestContext } from 'node:test'
 import { makeRunner } from '@mira/runner/controller'
 
@@ -21,7 +16,7 @@ const acceptance = process.env.MIRA_ACCEPTANCE_ID
 const runLabel =
   acceptance && /^[0-9a-f]{32}$/.test(acceptance) ? ['--label', 'io.mira.acceptance=' + acceptance] : []
 export const secret = () => randomBytes(24).toString('hex')
-export const nonce = () => secret().slice(0, 10)
+const nonce = () => secret().slice(0, 10)
 export async function until<T>(
   name: string,
   fn: () => Promise<T | undefined | false>,
@@ -50,18 +45,6 @@ export const live = (url: string, ms?: number, expect = (r: Response) => r.ok) =
     },
     ms,
   )
-export async function listen(server: Server, port = 0) {
-  server.listen(port, '127.0.0.1')
-  await once(server, 'listening')
-  return 'http://127.0.0.1:' + (server.address() as AddressInfo).port
-}
-export async function close(server: Server) {
-  if (!server.listening) return
-  await new Promise<void>((resolve) => {
-    server.close(() => resolve())
-    server.closeIdleConnections()
-  })
-}
 // Resolve missing dependencies outside timed scenarios. Every service is still pinned at launch.
 async function ensureImage(image: string, report: (msg: string) => void) {
   const ref = images[image]
@@ -83,20 +66,16 @@ export async function prepareComponents() {
   console.log('联调镜像已就绪。')
 }
 type Settings = {
-  alias?: string
   env?: Record<string, string>
   cmd?: string[]
-  flags?: string[]
   mem?: number
   ports?: number[]
   mounts?: [string, string][]
-  publish?: Record<number, number>
 }
-export type Service = {
+type Service = {
   id: string
   port: (internal: number) => number
   url: string
-  name: string
   remove: () => Promise<void>
 }
 export class Lab {
@@ -142,62 +121,13 @@ export class Lab {
     if (readable) chmodSync(path, 0o644)
     return path
   }
-  tls() {
-    const key = join(this.root, 'server.key'),
-      crt = join(this.root, 'server.crt')
-    const cfg = this.file(
-      'cert.cnf',
-      [
-        '[req]',
-        'prompt=no',
-        'distinguished_name=dn',
-        'x509_extensions=ext',
-        '[dn]',
-        'CN=localhost',
-        '[ext]',
-        'subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:host.docker.internal',
-        'basicConstraints=critical,CA:TRUE',
-        'keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign',
-        'extendedKeyUsage=serverAuth',
-      ].join('\n') + '\n',
-    )
-    const brew = '/opt/homebrew/opt/openssl@3/bin/openssl'
-    execFileSync(
-      existsSync(brew) ? brew : 'openssl',
-      [
-        'req',
-        '-x509',
-        '-newkey',
-        'rsa:2048',
-        '-nodes',
-        '-days',
-        '2',
-        '-config',
-        cfg,
-        '-keyout',
-        key,
-        '-out',
-        crt,
-      ],
-      { stdio: 'ignore' },
-    )
-    chmodSync(key, 0o644)
-    chmodSync(crt, 0o644)
-    const before = getCACertificates('default')
-    setDefaultCACertificates([...before, readFileSync(crt, 'utf8')])
-    this.after(() => setDefaultCACertificates(before))
-    return { key, crt }
-  }
   sandbox() {
     const s = makeRunner(this.root, 'opensandbox')!
     this.after(() => s.shutdown())
     return s
   }
-  async image(image: string) {
-    return ensureImage(image, (msg) => this.t.diagnostic(msg))
-  }
   async service(image: string, opts: Settings = {}): Promise<Service> {
-    const { ref, pin } = await this.image(image)
+    const { ref, pin } = await ensureImage(image, (msg) => this.t.diagnostic(msg))
     if (!this.network) {
       this.network = await docker(
         'network',
@@ -208,13 +138,12 @@ export class Lab {
         this.label,
       )
     }
-    const alias = opts.alias || image
-    const name = this.label + '-' + alias
+    const name = this.label + '-' + image
     const values = Object.entries(opts.env || {}).map(([k, v]) => {
       if (!/^[\w.]+$/.test(k) || /[\r\n\0]/.test(v)) throw Error('不支持的环境字段 ' + k)
       return k + '=' + v
     })
-    const envfile = this.file(alias + '.env', values.join('\n') + '\n')
+    const envfile = this.file(image + '.env', values.join('\n') + '\n')
     const ports = opts.ports || []
     const id = await docker(
       'run',
@@ -229,7 +158,7 @@ export class Lab {
       '--network',
       this.network,
       '--network-alias',
-      alias,
+      image,
       '--env-file',
       envfile,
       '--memory',
@@ -238,12 +167,11 @@ export class Lab {
       'max-size=4m',
       '--log-opt',
       'max-file=1',
-      ...ports.flatMap((p) => ['-p', '127.0.0.1:' + (opts.publish?.[p] || '') + ':' + p]),
+      ...ports.flatMap((p) => ['-p', '127.0.0.1::' + p]),
       ...(opts.mounts || []).flatMap(([src, target]) => [
         '--mount',
         'type=bind,source=' + src + ',target=' + target + ',readonly',
       ]),
-      ...(opts.flags || []),
       pin,
       ...(opts.cmd || []),
     )
@@ -273,7 +201,6 @@ export class Lab {
     console.log('启动 ' + ref.split('@')[0])
     return {
       id,
-      name,
       port: (n) => mapping.get(n)!,
       url: ports.length ? 'http://127.0.0.1:' + mapping.get(ports[0]) : '',
       remove,

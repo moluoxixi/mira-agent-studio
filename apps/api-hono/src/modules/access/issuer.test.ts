@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Database, Failure, hash, type Json } from '../core/public.ts'
-import { Db03Access } from './access.ts'
+import { Db03Access } from './public.ts'
 import { Issuer } from './issuer.ts'
 
 async function withIssuer(t: TestContext, profile: 'B' | 'C') {
@@ -130,24 +130,23 @@ test('T01 · a queued operation refreshes only its own live session and never re
   const { db, access, actions } = await withIssuer(t, 'C')
   const actor = db.transaction(() => {
     const id = Database.id()
-    const binding = db.one('identity.binding', 'north')!
-    const epoch = db.one('access.current', 'north', 'person')!.number('identity_epoch')
+    const binding = db.access.identityBinding({ tenantId: 'north' })!
+    const epoch = db.access.accessCurrent({ tenantId: 'north', memberId: 'person' })!.identity_epoch
     const ref = access.store('north', 'oidc.sid', { sid: 'same-device' })
-    db.update(
-      'identity.login',
-      'north',
-      'person',
-      id,
-      binding.text('binding_id'),
-      epoch,
-      hash('test'),
-      hash('same-device'),
-      Date.now() + 60000,
-      ref,
-      'spaces.members',
-      1,
-      1,
-    )
+    db.access.identityLogin({
+      tenantId: 'north',
+      memberId: 'person',
+      sessionId: id,
+      bindingId: binding.binding_id,
+      identityEpoch: epoch,
+      tokenHash: hash('test'),
+      sidHash: hash('same-device'),
+      expiresMs: Date.now() + 60000,
+      sidRef: ref,
+      granted: 'spaces.members',
+      rightsUntil: 1,
+      rightsRev: 1,
+    })
     return { tenant: 'north', actor: 'person', space: null, sessionId: id, identityEpoch: epoch, node: false }
   })
   const current = () => db.transaction(() => [...access.permissions(actor)])
@@ -155,7 +154,10 @@ test('T01 · a queued operation refreshes only its own live session and never re
   await access.refreshPrincipal(actor)
   assert.deepEqual(current(), ['spaces.list'])
   await assert.rejects(access.refreshPrincipal({ ...actor, sessionId: 'another-session' }), Failure)
-  actions.beforeReply = () => db.deny(() => db.update('identity.logout', Date.now(), 'north', hash('test')))
+  actions.beforeReply = () =>
+    db.deny(() =>
+      db.access.identityLogout({ revokedMs: Date.now(), tenantId: 'north', tokenHash: hash('test') }),
+    )
   await assert.rejects(access.refreshPrincipal(actor), Failure)
   actions.beforeReply = undefined
   await assert.rejects(access.refreshPrincipal(actor), Failure)

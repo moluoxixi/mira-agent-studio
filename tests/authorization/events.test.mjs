@@ -1,4 +1,4 @@
-import { backends } from '../platform/fixture.mjs'
+import { backends } from './workbench.mjs'
 import { test } from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'

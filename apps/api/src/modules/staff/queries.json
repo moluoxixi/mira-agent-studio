@@ -1,0 +1,255 @@
+{
+  "listStaffCasesByTeamLane": {
+    "mode": "all",
+    "params": {"team": "text", "lane": "text", "now": "int"},
+    "select": ["employee", "lane", {"as": "grantId", "expr": ["json_extract", "body", {"value": "$.postGrant"}]}, {"as": "status", "expr": ["json_extract", "body", {"value": "$.status"}]}, {"as": "escalated", "expr": ["is not", ["json_extract", "body", {"value": "$.escalated"}], null]}, {"as": "n", "expr": ["count"]}],
+    "from": "staffCases",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["or", ["=", "lane", {"value": "post"}], ["and", ["=", "lane", ":lane"], [">", ["coalesce", ["json_extract", "body", {"value": "$.delegatedUntil"}], ["json_extract", "body", {"value": "$.deadline"}]], ":now"]]],
+      ["not", ["in", ["json_extract", "body", {"value": "$.status"}], {"value": "closed"}, {"value": "cancelled"}]]
+    ],
+    "group": ["employee", "lane", "grantId", "status", "escalated"],
+    "types": {"grantId": "text?", "status": "text?", "escalated": "int", "n": "int"}
+  },
+  "getStaffCasesBodyByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["body"],
+    "from": "staffCases",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "saveStaffCases": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "employee": "text", "lane": "text", "nonce": "text", "alarm": "int?", "updated": "int", "body": "text"},
+    "insert": "staffCases",
+    "values": {"id": ":id", "team": ":team", "employee": ":employee", "lane": ":lane", "nonce": ":nonce", "alarm": ":alarm", "updated": ":updated", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"alarm": "excluded.alarm", "updated": "excluded.updated", "body": "excluded.body"}}
+  },
+  "listStaffCasesBodyByTeamEmployee": {
+    "mode": "all",
+    "params": {"team": "text", "employee": "text"},
+    "select": ["body"],
+    "from": "staffCases",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "employee", ":employee"],
+      ["not", ["in", ["json_extract", "body", {"value": "$.status"}], {"value": "closed"}, {"value": "cancelled"}]]
+    ]
+  },
+  "getJobsBodyByTeamUserId": {
+    "mode": "get",
+    "params": {"team": "text", "user": "text", "id": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"], ["=", "id", ":id"]]
+  },
+  "getRunsBodyByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text", "owner": "text", "caseId": "text"},
+    "select": [{"as": "body", "expr": ["json_extract", "body", {"value": "$.isolation"}]}],
+    "from": "runs",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "id", ":id"],
+      ["=", ["json_extract", "body", {"value": "$.user"}], ":owner"],
+      ["=", ["json_extract", "body", {"value": "$.staffCase"}], ":caseId"]
+    ],
+    "types": {"body": "text?"}
+  },
+  "removeStaffMemoriesByTeamEmployeeLane": {
+    "mode": "run",
+    "params": {"team": "text", "employee": "text", "lane": "text", "id": "text"},
+    "delete": "staffMemories",
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["=", "lane", ":lane"], ["=", "id", ":id"]]
+  },
+  "saveStaffMemories": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "employee": "text", "lane": "text", "body": "text"},
+    "insert": "staffMemories",
+    "values": {"id": ":id", "team": ":team", "employee": ":employee", "lane": ":lane", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"body": "excluded.body"}}
+  },
+  "listStaffPlansBodyByTeamEmployee": {
+    "mode": "all",
+    "params": {"team": "text", "employee": "text"},
+    "select": ["body"],
+    "from": "staffPlans",
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"]],
+    "order": ["-rowid"]
+  },
+  "saveStaffPlans": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "employee": "text", "due": "int?", "body": "text"},
+    "insert": "staffPlans",
+    "values": {"id": ":id", "team": ":team", "employee": ":employee", "due": ":due", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"due": "excluded.due", "body": "excluded.body"}}
+  },
+  "listStaffCasesBodyByTeamEmployeeLane": {
+    "mode": "all",
+    "params": {"team": "text", "employee": "text", "lane": "text", "laneAlternative": "text"},
+    "select": [{"as": "body", "expr": ["json_remove", "body", {"value": "$.team"}, {"value": "$.scope"}, {"value": "$.events"}, {"value": "$.nonce"}, {"value": "$.requestHash"}, {"value": "$.instruction"}]}],
+    "from": "staffCases",
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["in", "lane", ":lane", ":laneAlternative"]],
+    "order": ["-updated"],
+    "types": {"body": "text"}
+  },
+  "updateStaffCasesAlarmByTeamId": {
+    "mode": "run",
+    "params": {"delegatedUntil": "int", "team": "text", "id": "text"},
+    "update": "staffCases",
+    "set": {"alarm": ["min", ["coalesce", "alarm", ":delegatedUntil"], ":delegatedUntil"]},
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "listStaffCasesBodyByTeamLane": {
+    "mode": "all",
+    "params": {"team": "text", "id": "text"},
+    "select": ["body"],
+    "from": "staffCases",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "lane", {"value": "post"}],
+      ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"each": "staffCases.body", "path": {"value": "$.recipients"}}, "where": ["=", ["json_extract", "value", {"value": "$.id"}], ":id"]}]
+    ],
+    "order": ["-updated"]
+  },
+  "getStaffCasesIdByTeamEmployeeLane": {
+    "mode": "get",
+    "params": {"team": "text", "employee": "text", "lane": "text", "nonce": "text"},
+    "select": ["id"],
+    "from": "staffCases",
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["=", "lane", ":lane"], ["=", "nonce", ":nonce"]]
+  },
+  "updateStaffCasesLaneAlarmByTeamEmployeeLane": {
+    "mode": "run",
+    "params": {"prefix": "text", "team": "text", "employee": "text", "lane": "text"},
+    "update": "staffCases",
+    "set": {"lane": ["||", ":prefix", "lane"], "alarm": null, "body": ["json_set", "body", {"value": "$.scope"}, ["||", ":prefix", "lane"]]},
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["=", "lane", ":lane"]]
+  },
+  "updateStaffMemoriesLaneByTeamEmployeeLane": {
+    "mode": "run",
+    "params": {"prefix": "text", "team": "text", "employee": "text", "lane": "text"},
+    "update": "staffMemories",
+    "set": {"lane": ["||", ":prefix", "lane"]},
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["=", "lane", ":lane"]]
+  },
+  "updateStaffCasesLaneAlarmByTeamEmployee": {
+    "mode": "run",
+    "params": {"prefix": "text", "team": "text", "employee": "text"},
+    "update": "staffCases",
+    "set": {"lane": ["||", ":prefix", "lane"], "alarm": null, "body": ["json_set", "body", {"value": "$.scope"}, ["||", ":prefix", "lane"]]},
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "employee", ":employee"],
+      ["<>", "lane", {"value": "post"}],
+      ["not", ["like", "lane", {"value": "sealed:%"}]]
+    ]
+  },
+  "updateStaffMemoriesLaneByTeamEmployee": {
+    "mode": "run",
+    "params": {"prefix": "text", "team": "text", "employee": "text"},
+    "update": "staffMemories",
+    "set": {"lane": ["||", ":prefix", "lane"]},
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "employee", ":employee"],
+      ["<>", "lane", {"value": "post"}],
+      ["not", ["like", "lane", {"value": "sealed:%"}]]
+    ]
+  },
+  "updateStaffMemoriesLaneByTeamEmployeeLaneForTransfer": {
+    "mode": "run",
+    "params": {"lane": "text", "team": "text", "employee": "text", "id": "text"},
+    "update": "staffMemories",
+    "set": {"lane": ":lane"},
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["=", "lane", {"value": "post"}], ["=", "id", ":id"]]
+  },
+  "listStaffMemoriesIdByTeamEmployeeLane": {
+    "mode": "all",
+    "params": {"team": "text", "employee": "text"},
+    "select": ["id"],
+    "from": "staffMemories",
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["=", "lane", {"value": "post"}]]
+  },
+  "removeStaffPlansById": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "delete": "staffPlans",
+    "where": ["=", "id", ":id"]
+  },
+  "getStaffCasesIdByTeamEmployeeLaneForEvent": {
+    "mode": "get",
+    "params": {"team": "text", "employee": "text", "nonce": "text"},
+    "select": ["id"],
+    "from": "staffCases",
+    "where": ["and", ["=", "team", ":team"], ["=", "employee", ":employee"], ["=", "lane", {"value": "post"}], ["=", "nonce", ":nonce"]]
+  },
+  "listStaffPlans": {
+    "mode": "all",
+    "params": {},
+    "select": ["team", "employee", "body"],
+    "from": "staffPlans",
+    "where": ["and", ["is not", ["json_extract", "body", {"value": "$.gatewayGrant"}], null], ["=", ["json_extract", "body", {"value": "$.active"}], 1]],
+    "order": ["team", "employee"]
+  },
+  "listStaffCasesByTeamEmployeeLane": {
+    "mode": "all",
+    "params": {"team": "text", "id": "text", "lane": "text", "since": "int"},
+    "with": [
+      {"name": "charges", "query": {"union": [{"select": [{"as": "caseId", "expr": ["json_extract", "body", {"value": "$.staffCase"}]}, {"as": "amount", "expr": ["json_extract", "body", {"value": "$.amount"}]}, {"as": "estimated", "expr": ["and", ["json_extract", "body", {"value": "$.estimated"}], ["is", ["json_extract", "body", {"value": "$.receipt"}], null]]}, {"as": "pending", "expr": ["json_extract", "body", {"value": "$.pending"}]}], "from": "billingCalls", "where": ["and", ["=", "team", ":team"], ["=", ["json_extract", "body", {"value": "$.employee"}], ":id"], ["not", ["in", ["json_extract", "body", {"value": "$.status"}], {"value": "void"}, {"value": "reserved"}]]]}, {"select": [["json_extract", "body", {"value": "$.staffCase"}], ["json_extract", "body", {"value": "$.cost"}], ["json_extract", "body", {"value": "$.estimated"}], 0], "from": {"table": "runs", "as": "r"}, "where": ["and", ["=", "team", ":team"], ["=", ["json_extract", "body", {"value": "$.user"}], ":id"], ["is not", ["json_extract", "body", {"value": "$.staffCase"}], null], ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "billingCalls", "as": "b"}, "where": ["and", ["=", "b.team", "r.team"], ["=", "b.run", "r.id"]]}]]]}], "all": true}},
+      {"name": "expenses", "query": {"select": ["caseId", {"as": "cost", "expr": ["sum", ["coalesce", "amount", 0]]}, {"as": "estimated", "expr": ["max", "estimated"]}, {"as": "unpriced", "expr": ["max", ["or", ["is", "amount", null], ["coalesce", "pending", 0]]]}], "from": "charges", "group": ["caseId"]}}
+    ],
+    "select": ["c.body", "expenses.cost", "expenses.estimated", "expenses.unpriced"],
+    "from": {"table": "staffCases", "as": "c"},
+    "joins": [{"from": "expenses", "left": true, "on": ["=", "expenses.caseId", "c.id"]}],
+    "where": ["and",
+      ["=", "c.team", ":team"],
+      ["=", "c.employee", ":id"],
+      ["=", "c.lane", ":lane"],
+      [">=", ["json_extract", "c.body", {"value": "$.created"}], ":since"],
+      ["=", ["coalesce", ["json_extract", "c.body", {"value": "$.trial"}], 0], 0]
+    ],
+    "order": ["-c.updated"],
+    "types": {"cost": "real?", "estimated": "int?", "unpriced": "int?"}
+  },
+  "listSpacesId": {
+    "mode": "all",
+    "params": {"now": "int"},
+    "select": ["id"],
+    "from": "spaces",
+    "where": ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"each": "spaces.body", "path": {"value": "$.employees"}}, "where": ["and", ["<=", ["json_extract", "value", {"value": "$.until"}], ":now"], ["in", ["json_extract", "value", {"value": "$.status"}], {"value": "active"}, {"value": "trial"}]]}]
+  },
+  "getSpacesBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "spaces",
+    "where": ["=", "id", ":id"]
+  },
+  "listStaffCasesTeamId": {
+    "mode": "all",
+    "params": {"alarm": "int"},
+    "select": ["team", "id"],
+    "from": "staffCases",
+    "where": ["<=", "alarm", ":alarm"],
+    "order": ["alarm"],
+    "limit": 100
+  },
+  "updateStaffCasesLaneAlarmByTeamId": {
+    "mode": "run",
+    "params": {"lane": "text", "team": "text", "id": "text"},
+    "update": "staffCases",
+    "set": {"lane": ":lane", "alarm": null, "body": ["json_set", "body", {"value": "$.scope"}, ":lane"]},
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "listStaffPlansForTick": {
+    "mode": "all",
+    "params": {"due": "int"},
+    "select": ["team", "employee", "body"],
+    "from": "staffPlans",
+    "where": ["<=", "due", ":due"],
+    "order": ["due"],
+    "limit": 30
+  }
+}

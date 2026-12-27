@@ -2,7 +2,7 @@ package io.mira.platform.knowledge;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -21,11 +21,6 @@ public record DocumentPage(List<Map<String, Object>> items, long page, boolean m
         return (rag ? "/api/v1" : "/v1") + "/datasets/" + dataset + "/documents"
                 + (doc == null ? "" : "/" + doc + (rag ? "/chunks" : "/segments"))
                 + "?page=" + page + (rag ? "&page_size=" : "&limit=") + SIZE;
-    }
-
-    public boolean contains(String doc) {
-        return items.stream().anyMatch(item -> doc.equals(item.get("id"))
-                && Boolean.TRUE.equals(item.get("ready")));
     }
 
     private static String clip(String value, int limit) {

@@ -1,4 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { installSkillDistribution } from '../../infrastructure/storage/schema.ts'
+import { skillsQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import type { Program } from '../operations/public.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
@@ -11,10 +13,10 @@ import {
   type DistributionResult,
   type DistributionView,
 } from '@mira/domain/skill-distribution'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { allow, check, fingerprint, required, text, uid } from '@mira/runner/guards'
 import { changeSkill } from './skill-management.ts'
-import { availableForReview } from '../agents/public.ts'
+import { availableForReview } from '../../domain/agent-releases.ts'
 import {
   activeReference,
   currentListing,
@@ -34,15 +36,8 @@ import {
 } from './skill-distribution-data.ts'
 export { distributedSkillVersion } from '../../domain/skill-distribution-reference.ts'
 
-export function initSkillDistribution(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS skillDistributions(
-      id TEXT PRIMARY KEY, team TEXT NOT NULL, recipient TEXT NOT NULL,
-      family TEXT NOT NULL, state TEXT NOT NULL, body TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS skill_distribution_source ON skillDistributions(team,family);
-    CREATE INDEX IF NOT EXISTS skill_distribution_recipient ON skillDistributions(recipient,state);
-  `)
+export function initSkillDistribution(db: Connection) {
+  installSkillDistribution(db)
 }
 
 // runtime.ts: const controlled = protectDistributedSteps(program, team, deps.skills)
@@ -85,12 +80,10 @@ export function protectDistributedSteps(
   return true
 }
 
-export function bindDistributedSkills(store: Store, team: Space): Space {
+export function bindDistributedSkills(store: Workspace, team: Space): Space {
   const references = new Map<string, Skill>()
   team.skills = team.skills.filter((s) => s.distribution?.mode !== 'reference')
-  const rows = store.db
-    .prepare("SELECT body FROM skillDistributions WHERE recipient=? AND state='installed' ORDER BY rowid")
-    .all(team.id)
+  const rows = skillsQueries(store.db).listSkillDistributionsBodyByRecipientState({ recipient: team.id })
   for (const row of rows) {
     const d = JSON.parse(String(row.body)) as Delivery
     if (!d.local) continue
@@ -145,7 +138,7 @@ function metadata(d: Delivery, id = d.id): SkillDistribution {
   return { id, mode: d.mode, teamName: d.teamName, version: d.version, revision: d.revision }
 }
 
-function endGrant(store: Store, d: Delivery, actor?: Member, replacement = false) {
+function endGrant(store: Workspace, d: Delivery, actor?: Member, replacement = false) {
   if (d.state === 'installed' && d.mode === 'copy') {
     if (d.followUp) return
     d.followUp = 'needed'
@@ -158,7 +151,7 @@ function endGrant(store: Store, d: Delivery, actor?: Member, replacement = false
 
 // Replacing a listing expires outstanding offers. A narrower audience or a full
 // withdrawal also retires every installed reference, including pinned old versions.
-export function retireSkillListing(store: Store, c: Listing, actor?: Member, next?: Listing) {
+export function retireSkillListing(store: Workspace, c: Listing, actor?: Member, next?: Listing) {
   if (c.kind !== 'skill') return
   for (const d of deliveries(store, c.team, c.family)) {
     const retained = !!next && inAudience(next, d.recipient)
@@ -167,7 +160,7 @@ export function retireSkillListing(store: Store, c: Listing, actor?: Member, nex
   }
 }
 
-export function approveNamedCopies(store: Store, c: Listing, me: Member) {
+export function approveNamedCopies(store: Workspace, c: Listing, me: Member) {
   if (c.kind !== 'skill' || c.delivery !== 'direct' || c.audience !== 'selected') return
   const related = deliveries(store, c.team, c.family)
   for (const recipient of c.targets) {
@@ -183,7 +176,7 @@ function assertReviewer(source: Space, d: Delivery, me: Member) {
   if (source.requireReview) allow(me.id !== d.requester, '请由另一位来源团队发布人审核')
 }
 
-function request(store: Store, team: Space, me: Member, x: Action) {
+function request(store: Workspace, team: Space, me: Member, x: Action) {
   const c = listing(store, x.listing)
   const { source, related } = currentSource(store, c, team.id)
   check(c.version === x.version, '该版本已变化，请刷新后重新核对', 409)
@@ -222,7 +215,7 @@ function request(store: Store, team: Space, me: Member, x: Action) {
   return d
 }
 
-function decide(store: Store, team: Space, me: Member, d: Delivery, x: Action) {
+function decide(store: Workspace, team: Space, me: Member, d: Delivery, x: Action) {
   assertReviewer(team, d, me)
   check(d.state === 'pending', '申请已处理，请刷新', 409)
   if (x.op === 'reject') {
@@ -242,7 +235,7 @@ function decide(store: Store, team: Space, me: Member, d: Delivery, x: Action) {
   event(store, d, 'source', '批准团队分发', me)
 }
 
-function install(store: Store, team: Space, me: Member, d: Delivery, x: Action) {
+function install(store: Workspace, team: Space, me: Member, d: Delivery, x: Action) {
   allow(mayManage(me) && d.recipient === team.id && d.state === 'approved', '没有可用的团队批准')
   const c = listing(store, d.listing)
   const { version, related } = currentSource(store, c, team.id)
@@ -299,7 +292,7 @@ function install(store: Store, team: Space, me: Member, d: Delivery, x: Action) 
 
 // Compatibility with the original selected-team catalog action. An approved
 // per-team invitation is single use. A reference or request can never enter here.
-export function namedCopyGrant(store: Store, team: Space, me: Member, c: Listing) {
+export function namedCopyGrant(store: Workspace, team: Space, me: Member, c: Listing) {
   allow(c.delivery === 'direct' && mayManage(me), '请在企业 Skill 中心按团队申请和接收')
   const d = deliveries(store, c.team, c.family).find(
     (d) =>
@@ -313,7 +306,7 @@ export function namedCopyGrant(store: Store, team: Space, me: Member, c: Listing
   return d
 }
 
-export function installNamedCopy(store: Store, team: Space, me: Member, c: Listing, x: Action) {
+export function installNamedCopy(store: Workspace, team: Space, me: Member, c: Listing, x: Action) {
   allow(x.scope === 'team', '定向副本仅可接收到本团队')
   const d = namedCopyGrant(store, team, me, c)
   return install(store, team, me, d, {
@@ -325,7 +318,7 @@ export function installNamedCopy(store: Store, team: Space, me: Member, c: Listi
   })
 }
 
-function changeAccess(store: Store, team: Space, me: Member, d: Delivery, x: Action) {
+function changeAccess(store: Workspace, team: Space, me: Member, d: Delivery, x: Action) {
   allow(d.team === team.id)
   check(x.confirm === true, '请确认接收团队和影响范围')
   const recipients = deliveries(store, d.team, d.family).filter((item) => item.recipient === d.recipient)
@@ -347,7 +340,7 @@ function changeAccess(store: Store, team: Space, me: Member, d: Delivery, x: Act
   }
 }
 
-function transfer(store: Store, team: Space, me: Member, d: Delivery, x: Action) {
+function transfer(store: Workspace, team: Space, me: Member, d: Delivery, x: Action) {
   allow(team.id === d.recipient && ['installed', 'approved'].includes(d.state))
   allow(me.role === 'owner' || !d.owner || responsible(team, d)?.id === me.id, '请由管理员或当前责任人移交')
   check(!d.followUp || d.followUp === 'needed', '处置回执已提交，不能变更责任人')
@@ -372,7 +365,7 @@ function transfer(store: Store, team: Space, me: Member, d: Delivery, x: Action)
   bindDistributedSkills(store, team)
 }
 
-function followUp(store: Store, team: Space, me: Member, d: Delivery, x: Action) {
+function followUp(store: Workspace, team: Space, me: Member, d: Delivery, x: Action) {
   check(d.mode === 'copy' && d.state === 'installed' && d.local, '这不是已交付的独立副本')
   if (x.op === 'report') {
     allow(d.recipient === team.id && (me.role === 'owner' || responsible(team, d)?.id === me.id))
@@ -413,7 +406,7 @@ function followUp(store: Store, team: Space, me: Member, d: Delivery, x: Action)
   }
 }
 
-function board(store: Store, team: Space, me: Member): DistributionView[] {
+function board(store: Workspace, team: Space, me: Member): DistributionView[] {
   const all = deliveries(store, team.id)
   const latest = new Map<string, Listing | undefined>()
   const visible = new Map<string, boolean>()
@@ -492,7 +485,7 @@ function board(store: Store, team: Space, me: Member): DistributionView[] {
   })
 }
 
-export function skillDistributionApi(store: Store, user: string, x: Action): DistributionResult {
+export function skillDistributionApi(store: Workspace, user: string, x: Action): DistributionResult {
   return store.atomic(() => {
     const { team, me } = store.space(user, text(x.team))
     allow(mayManage(me), '仅真人管理员和发布人可管理团队分发')

@@ -1,3 +1,4 @@
+import { gatewayQueries } from './repository.generated.ts'
 import type { McpAccessPage, McpAccessView, McpAccessStatus, McpClientView } from '@mira/contracts/mcp-access'
 import type { McpServer } from '@mira/contracts/mcp'
 import type { Member } from '@mira/contracts/identity'
@@ -16,10 +17,10 @@ import {
   fingerprint,
   capabilityStamp,
 } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { permitted } from '../identity/public.ts'
 import { registeredRoute } from '../connections/public.ts'
-import { assertActive, businessRule, businessStamp } from '../operations/public.ts'
+import { assertActive, businessRule, businessStamp } from '../operation-policy/public.ts'
 import { directory, boundary, type Application, type Directory } from './server-trust.ts'
 
 type Signer = { id: string; name: string; stamp: string }
@@ -61,7 +62,13 @@ function canReview(team: Space, requester: Member, reviewer: Member) {
 }
 // Internal restrictions do not become public privileges. A rule requiring a specific
 // Mira agent or an employee cannot be met by an external client.
-export function destination(store: Store, team: Space, server: McpServer, app: Application, name: string) {
+export function destination(
+  store: Workspace,
+  team: Space,
+  server: McpServer,
+  app: Application,
+  name: string,
+) {
   const ref = server.tools.find((t) => t.name === name)
   const resolved = ref && matchingTool(team.services, ref)
   const route = app.tools.find((t) => t.name === name)
@@ -106,7 +113,7 @@ export function destination(store: Store, team: Space, server: McpServer, app: A
   }
   return { s, cap, api, ep, route }
 }
-function policy(store: Store, team: Space, s: McpServer, c: Directory, b: Application, tools: string[]) {
+function policy(store: Workspace, team: Space, s: McpServer, c: Directory, b: Application, tools: string[]) {
   if (!s.enabled) return
   const stamps = []
   const bindings = []
@@ -126,7 +133,13 @@ function policy(store: Store, team: Space, s: McpServer, c: Directory, b: Applic
     businessStamp(team, '', '', bindings),
   ])
 }
-function state(store: Store, team: Space, s: McpServer, c: Directory | undefined, g: Grant): McpAccessStatus {
+function state(
+  store: Workspace,
+  team: Space,
+  s: McpServer,
+  c: Directory | undefined,
+  g: Grant,
+): McpAccessStatus {
   if (g.status === 'rejected' || g.status === 'revoked') return g.status
   if (g.expires <= Date.now()) return 'expired'
   const app = c?.bindings.find((b) => b.id === g.client)
@@ -144,16 +157,18 @@ function state(store: Store, team: Space, s: McpServer, c: Directory | undefined
   if (g.status === 'approved' && (!reviewer || !canReview(team, applicant, reviewer))) return 'stale'
   return g.status
 }
-function write(store: Store, g: Grant) {
-  store.db
-    .prepare(
-      'INSERT INTO mcpAccess (id,team,server,at,body) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,body=excluded.body',
-    )
-    .run(g.id, g.team, g.server, g.at, JSON.stringify(g))
+function write(store: Workspace, g: Grant) {
+  gatewayQueries(store.db).saveMcpAccess({
+    id: g.id,
+    team: g.team,
+    server: g.server,
+    at: g.at,
+    body: JSON.stringify(g),
+  })
 }
 const day = () => new Date().toISOString().slice(0, 10)
 function visibleGrant(
-  store: Store,
+  store: Workspace,
   team: Space,
   s: McpServer,
   c: Directory | undefined,
@@ -187,7 +202,7 @@ function visibleGrant(
         permitted(me, team.id, 'workspace', 'administer')),
   }
 }
-export function manageAccess(store: Store, user: string, x: Action): McpAccessPage {
+export function manageAccess(store: Workspace, user: string, x: Action): McpAccessPage {
   return store.atomic(() => {
     const { team, me } = store.space(user, x.team)
     allow(!me.digital && permitted(me, team.id, 'workspace', 'edit'))
@@ -196,9 +211,8 @@ export function manageAccess(store: Store, user: string, x: Action): McpAccessPa
       'MCP 服务已变化，请刷新',
     )
     const c = directory(team.id)
-    const grants = store.db
-      .prepare('SELECT body FROM mcpAccess WHERE team=? AND server=? ORDER BY at DESC')
-      .all(team.id, s.id)
+    const grants = gatewayQueries(store.db)
+      .listMcpAccessBodyByTeamServer({ team: team.id, server: s.id })
       .map((r) => JSON.parse(String(r.body)) as Grant)
     const now = Date.now()
     const canRequest = team.members.some((m) => canReview(team, me, m))
@@ -337,7 +351,7 @@ export function manageAccess(store: Store, user: string, x: Action): McpAccessPa
 }
 
 export function checkAccess(
-  store: Store,
+  store: Workspace,
   teamId: string,
   serverId: string,
   version: number,
@@ -347,9 +361,11 @@ export function checkAccess(
   reserve = false,
 ) {
   store.control?.assertOnline()
-  const row = store.db
-    .prepare('SELECT body FROM mcpAccess WHERE id=? AND team=? AND server=?')
-    .get(grantId, teamId, serverId)
+  const row = gatewayQueries(store.db).getMcpAccessBodyByIdTeamServer({
+    id: grantId,
+    team: teamId,
+    server: serverId,
+  })
   allow(row, '授权不可用')
   const g = JSON.parse(String(row.body)) as Grant
   const { team } = store.space(g.requester.id, teamId)

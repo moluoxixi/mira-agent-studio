@@ -1,6 +1,7 @@
+import { logsQueries } from './repository.generated.ts'
 import { isEditor, canPublish, type Run, type Audit, type Action } from '@mira/domain/types'
 import { logStatuses } from '@mira/domain/logs'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { allow, number, text, check } from '../../domain/core.ts'
 import { logRef, outcome } from './logs-safe.ts'
 import { runVisibility } from './logs-access.ts'
@@ -87,35 +88,21 @@ export function projectRun(r: Run, operator: boolean): Run {
   return run
 }
 
-// The same projection is used by Store.state, pagination and the old CSV view.
-export function auditSource(operator: boolean) {
-  return `(SELECT rowid,team,mira_audit_view(body,${operator ? 1 : 0}) AS body FROM audit)`
-}
-
-export function records(store: Store, user: string, x: Action) {
+export function records(store: Workspace, user: string, x: Action) {
   const { team, me } = store.space(user, x.team)
   const runs = x.op === 'runs'
   check(runs || x.op === 'changes', '记录类型不正确')
   allow(!me.digital && (runs || isEditor(me.role)))
   const operator = store.registry.operator(user)
-  const table = runs ? 'runs' : auditSource(operator)
-  const parameters: (string | number)[] = [team.id]
-  const filters = ['team=?']
-  if (runs && !canPublish(me.role)) {
-    filters.push("json_extract(body,'$.user')=?")
-    parameters.push(user)
-  }
-  if (runs && x.status) {
-    check(['running', 'waiting', 'done', 'cancelled', 'error'].includes(x.status))
-    filters.push("json_extract(body,'$.status')=?")
-    parameters.push(x.status)
-  }
+  const byUser = runs && !canPublish(me.role) ? user : null
+  if (runs && x.status) check(['running', 'waiting', 'done', 'cancelled', 'error'].includes(x.status))
+  const status = runs && x.status ? String(x.status) : null
   const term = text(x.q || '', 120, 0).toLowerCase()
+  let since: number | null = null
   if (x.days) {
     const start = new Date()
     start.setDate(start.getDate() - number(x.days, 365) + 1)
-    filters.push((runs ? 'at' : "json_extract(body,'$.at')") + ' >= ?')
-    parameters.push(start.setHours(0, 0, 0, 0))
+    since = start.setHours(0, 0, 0, 0)
   }
   const offset = number(x.offset ?? 0, Number.MAX_SAFE_INTEGER, 0)
   const size = number(x.size ?? 50, 300)
@@ -123,16 +110,24 @@ export function records(store: Store, user: string, x: Action) {
     x.anchor !== undefined
       ? number(x.anchor, Number.MAX_SAFE_INTEGER, 0)
       : Number(
-          store.db.prepare('SELECT max(rowid) AS n FROM ' + table + ' WHERE team=?').get(team.id)?.n || 0,
+          (runs
+            ? logsQueries(store.db).getRunsNByTeam({ team: team.id })
+            : logsQueries(store.db).getAuditNByTeam({ team: team.id })
+          )?.n || 0,
         )
-  filters.push('rowid<=?')
-  parameters.push(anchor)
-  const where = ' FROM ' + table + ' WHERE ' + filters.join(' AND ')
-  const sql = 'SELECT body' + where + ' ORDER BY ' + (runs ? 'at DESC, ' : '') + 'rowid DESC'
+  const stream = runs
+    ? logsQueries(store.db).scanRunsBodyByTeam({ team: team.id, rowid: anchor, since, byUser, status })
+    : logsQueries(store.db).scanAuditBodyByTeam({
+        operator: Number(operator),
+        team: team.id,
+        rowid: anchor,
+        since,
+        operatorAlternative: Number(operator),
+      })
   const visible = runVisibility(store, team, me)
   const items: (Run | Audit)[] = []
   let total = 0
-  for (const row of store.db.prepare(sql).iterate(...parameters)) {
+  for (const row of stream) {
     let item: Run | Audit
     if (runs) {
       const run: Run = JSON.parse(String(row.body))
@@ -142,8 +137,7 @@ export function records(store: Store, user: string, x: Action) {
     if (term && !JSON.stringify(Object.values(item)).toLowerCase().includes(term)) continue
     if (total++ >= offset && items.length < size) items.push(item)
   }
-  // Records.vue requests 300 rows per export page. Audit once at the start
-  // and reauthorize each page, including callers using the explicit flag.
+  // Audit once per export and reauthorize each page.
   if (!offset && (x.export === true || size === 300))
     auditLog(store, team.id, user, { action: '导出日志', status: 'done', target: x.op, count: total })
   return { items, anchor, total, offset }

@@ -1,18 +1,21 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.conflict;
+import static io.mira.platform.DomainInput.found;
+import static io.mira.platform.DomainInput.text;
+import static io.mira.platform.protocol.Fields.choice;
+import static io.mira.platform.protocol.Fields.only;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.choice;
-import static io.mira.platform.DomainInput.conflict;
-import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.only;
-import static io.mira.platform.DomainInput.text;
 
 final class Db03Spaces {
     static final Map<String, Set<String>> ROUTES = Map.of("spaces",
@@ -31,10 +34,11 @@ final class Db03Spaces {
         return access.command(actor, operation, input, () -> write(actor, operation, input));
     }
 
-    private static Map<String, Object> page(List<Database.Row> rows, String id) {
+    private static <T> Map<String, Object> page(
+            List<T> rows, java.util.function.Function<T, String> id) {
         Map<String, Object> result = new HashMap<>();
-        result.put("items", rows.stream().limit(100).map(Database.Row::fields).toList());
-        if (rows.size() > 100) result.put("next", rows.get(99).text(id));
+        result.put("items", rows.stream().limit(100).toList());
+        if (rows.size() > 100) result.put("next", id.apply(rows.get(99)));
         return result;
     }
 
@@ -43,66 +47,80 @@ final class Db03Spaces {
         String tenant = actor.tenant();
         boolean admin = access.permissions(actor).contains("spaces.create");
         String after = input.has("after") ? Fields.id(input, "after") : "";
-        var settings = db.one("space.settings", tenant);
+        var settings = db.access.read(new AccessStore.SpaceSettings(tenant));
         if (op.equals("spaces.list")) {
             only(input, "after");
-            var result = page(db.all("space.list", actor.actor(), System.currentTimeMillis(), tenant, after,
-                    admin ? 1 : 0, actor.actor()), "spaceId");
-            result.put("mode", settings.text("space_mode"));
-            result.put("modeEpoch", settings.number("mode_epoch"));
-            result.put("settingsRevision", settings.number("settings_rev"));
-            result.put("validUntil", settings.number("valid_until"));
-            result.put("gap", settings.text("gap"));
+            var result =
+                    page(
+                            db.access.list(
+                                    new AccessStore.SpaceList(
+                                            actor.actor(),
+                                            System.currentTimeMillis(),
+                                            tenant,
+                                            after,
+                                            admin ? 1 : 0)),
+                            AccessStore.SpaceListView::spaceId);
+            result.put("mode", settings.space_mode());
+            result.put("modeEpoch", settings.mode_epoch());
+            result.put("settingsRevision", settings.settings_rev());
+            result.put("validUntil", settings.valid_until());
+            result.put("gap", settings.gap());
             var permissions = access.permissions(actor);
             boolean canReview = permissions.contains("spaces.mode") || permissions.contains("spaces.mode.review");
-            if (canReview && settings.text("space_mode").equals("push"))
-                result.put("repairFrom", "SP1-" + settings.number("mode_epoch") + "-" + settings.number("checkpoint_seq"));
-            if (canReview && settings.text("manifest_ref") != null) {
-                var pending = access.load(tenant, "space.preview", settings.text("manifest_ref"));
+            if (canReview && settings.space_mode().equals("push"))
+                result.put(
+                        "repairFrom",
+                        "SP1-" + settings.mode_epoch() + "-" + settings.checkpoint_seq());
+            if (canReview && settings.manifest_ref() != null) {
+                var pending = access.load(tenant, "space.preview", settings.manifest_ref());
                 pending.put("proposedByMe", access.person(tenant, actor.actor()).equals(pending.get("proposer").textValue()));
                 pending.remove(List.of("proposer", "actor", "identityEpoch"));
-                result.put("pending", pending.put("previewId", settings.text("manifest_ref")));
+                result.put("pending", pending.put("previewId", settings.manifest_ref()));
             }
             return result;
         }
         only(input, "spaceId", "after");
         String id = Fields.id(input, "spaceId");
-        found(db.one("space.get", tenant, id));
+        found(db.access.read(new AccessStore.SpaceGet(tenant, id)));
         if (!admin) access.member(actor, id);
-        return page(db.all("space.members", tenant, id, after), "actor");
+        return page(
+                db.access.list(new AccessStore.SpaceMembers(tenant, id, after)),
+                AccessStore.SpaceMembersView::actor);
     }
 
     private void eligible(String tenant, String actor) {
-        var member = db.one("access.current", tenant, actor);
-        if (member == null || member.number("node") != 0 || !access.knownHuman(tenant, actor))
+        var member = db.access.read(new AccessStore.AccessCurrent(tenant, actor));
+        if (member == null || member.node() != 0 || !access.knownHuman(tenant, actor))
             throw Failure.forbidden();
     }
 
     private Object write(Db03Actor actor, String op, JsonNode input) {
         String tenant = actor.tenant();
-        var settings = db.one("space.settings", tenant);
-        if (settings.text("space_mode").equals("push")
+        var settings = db.access.read(new AccessStore.SpaceSettings(tenant));
+        if (settings.space_mode().equals("push")
                 && (!Set.of("spaces.role", "spaces.transfer", "spaces.appoint").contains(op)
-                    || settings.number("valid_until") <= System.currentTimeMillis()
-                    || settings.text("gap") != null)) throw Failure.forbidden();
+                        || settings.valid_until() <= System.currentTimeMillis()
+                        || settings.gap() != null)) throw Failure.forbidden();
         if (op.equals("spaces.create")) {
             Fields.shape(input, "requestId", "name", "owner");
             String owner = Fields.id(input, "owner");
             eligible(tenant, owner);
             String id = Database.id();
-            changed(db.update("space.create", tenant, id, text(input, "name", 120)));
-            changed(db.update("space.add", tenant, id, owner));
-            changed(db.update("space.role", "owner", tenant, id, owner));
+            changed(
+                    db.access.write(
+                            new AccessStore.SpaceCreate(tenant, id, text(input, "name", 120))));
+            changed(db.access.write(new AccessStore.SpaceAdd(tenant, id, owner)));
+            changed(db.access.write(new AccessStore.SpaceRole("owner", tenant, id, owner)));
             return Map.of("spaceId", id, "revision", 1);
         }
         String id = Fields.id(input, "spaceId");
-        var space = found(db.one("space.get", tenant, id));
-        if (space.text("source_gap") != null) throw Failure.forbidden();
+        var space = found(db.access.read(new AccessStore.SpaceGet(tenant, id)));
+        if (space.source_gap() != null) throw Failure.forbidden();
         long revision = Fields.positive(input, "expectedRevision");
-        if (space.number("revision") != revision) throw conflict();
-        String state = space.text("state");
-        String name = space.text("name");
-        boolean owner = actor.actor().equals(space.text("owner"));
+        if (space.revision() != revision) throw conflict();
+        String state = space.state();
+        String name = space.name();
+        boolean owner = actor.actor().equals(space.owner());
         boolean pending = "unclaimed".equals(state);
         if ("disabled".equals(state) || pending && !Set.of("spaces.appoint", "spaces.add",
                 "spaces.remove").contains(op)) throw Failure.forbidden();
@@ -115,24 +133,26 @@ final class Db03Spaces {
                 Fields.shape(input, "requestId", "spaceId", "expectedRevision", "actor", "role");
             else Fields.shape(input, "requestId", "spaceId", "expectedRevision", "actor");
             if (!op.equals("spaces.remove")) eligible(tenant, target);
-            var relation = db.one("space.activeMember", tenant, id, target);
+            var relation = db.access.read(new AccessStore.SpaceActiveMember(tenant, id, target));
             if (!op.equals("spaces.add") && relation == null) throw Failure.invisible();
             switch (op) {
                 case "spaces.add" -> {
                     if (pending) access.require(actor, "spaces.appoint");
-                    changed(db.update("space.add", tenant, id, target));
+                    changed(db.access.write(new AccessStore.SpaceAdd(tenant, id, target)));
                 }
                 case "spaces.remove" -> {
-                    changed(db.update("space.remove", tenant, id, target));
-                    if (target.equals(space.text("owner"))) state = "unclaimed";
+                    changed(db.access.write(new AccessStore.SpaceRemove(tenant, id, target)));
+                    if (target.equals(space.owner())) state = "unclaimed";
                 }
                 case "spaces.role" -> {
                     String role = choice(input, "role", "manager", "developer", "member");
                     if (access.person(tenant, target).equals(access.person(tenant, actor.actor()))
-                            || target.equals(space.text("owner"))
-                            || !owner && ("manager".equals(role) || "manager".equals(relation.text("role"))))
+                            || target.equals(space.owner())
+                            || !owner
+                                    && ("manager".equals(role)
+                                            || "manager".equals(relation.role())))
                         throw Failure.forbidden();
-                    changed(db.update("space.role", role, tenant, id, target));
+                    changed(db.access.write(new AccessStore.SpaceRole(role, tenant, id, target)));
                 }
                 case "spaces.transfer", "spaces.appoint" -> {
                     boolean appoint = op.equals("spaces.appoint");
@@ -142,15 +162,20 @@ final class Db03Spaces {
                     if (!appoint) {
                         access.handover(actor, "space", id, actor.actor(), target, revision + 1,
                                 Fields.id(input, "requestId"));
-                        changed(db.update("space.role", "member", tenant, id, actor.actor()));
+                        changed(
+                                db.access.write(
+                                        new AccessStore.SpaceRole(
+                                                "member", tenant, id, actor.actor())));
                     }
-                    changed(db.update("space.role", "owner", tenant, id, target));
+                    changed(
+                            db.access.write(
+                                    new AccessStore.SpaceRole("owner", tenant, id, target)));
                     state = "active";
                 }
                 default -> throw Failure.invisible();
             }
         }
-        changed(db.update("space.revise", name, state, tenant, id, revision));
+        changed(db.access.write(new AccessStore.SpaceRevise(name, state, tenant, id, revision)));
         return Map.of("spaceId", id, "revision", revision + 1, "state", state);
     }
 }

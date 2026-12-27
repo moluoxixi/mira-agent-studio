@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Repositories } from './repositories.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { absolute, type Db03Config } from './config.ts'
 import { Failure, asObject, id, list, parseObject, sha256, shape, string } from './input.ts'
@@ -69,16 +70,21 @@ function schema(db: DatabaseSync) {
       .all(),
   )
 }
-export function install(db: DatabaseSync, plan: Plan, config: Db03Config, fresh: boolean) {
+export function install(
+  db: DatabaseSync,
+  plan: Plan,
+  config: Db03Config,
+  fresh: boolean,
+  core: Repositories['core'],
+) {
   const model = new DatabaseSync(':memory:')
-  const stmt = (key: string) => db.prepare(plan.statements.get(key)!)
   try {
     initialize(model)
     db.exec('BEGIN IMMEDIATE')
     const previous = new Set<string>()
     let epoch = 0
     if (!fresh) {
-      const current = stmt('installation').get()
+      const current = core.installation()
       check(
         current?.backend === 'hono' &&
           current.verifier_ref === config.verifier &&
@@ -117,10 +123,19 @@ export function install(db: DatabaseSync, plan: Plan, config: Db03Config, fresh:
     )
     const baseline = [...plan.scripts.keys()].join('\n')
     const capabilities = [...config.capabilities].sort().join(',')
+    const { installationId, verifier: verifierRef } = config
     if (fresh)
-      stmt('core.installHono').run(config.installationId, config.verifier, capabilities, baseline, Date.now())
-    else check(stmt('core.reopen').run(baseline, capabilities, config.installationId, epoch).changes === 1)
-    for (const tenant of config.tenants) stmt('core.tenant').run(id(tenant, 'tenant'))
+      check(
+        core.coreInstallHono({
+          installationId,
+          verifierRef,
+          capabilities,
+          baseline,
+          installedMs: Date.now(),
+        }) === 1,
+      )
+    else check(core.coreReopen({ baseline, capabilities, installationId, writerEpoch: epoch }) === 1)
+    for (const tenant of config.tenants) core.coreTenant({ tenantId: id(tenant, 'tenant') })
     db.exec('COMMIT')
     return epoch + 1
   } catch (error) {

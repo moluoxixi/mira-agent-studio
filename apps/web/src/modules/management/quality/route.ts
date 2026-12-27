@@ -1,17 +1,10 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { ClipboardCheck } from '@lucide/vue'
-
-export default [
-  {
-    key: 'quality',
-    load: () => import('./index.vue'),
-    menu: { section: '管理', order: 2, label: '回答质量', icon: ClipboardCheck },
-  },
-] satisfies Route[]
 
 export const platform = [
   {
     key: 'quality',
+    detail: (parts, can) => parts.length === 1 && can('jobs.read'),
     group: '运营分析',
     label: '回答质量',
     icon: ClipboardCheck,

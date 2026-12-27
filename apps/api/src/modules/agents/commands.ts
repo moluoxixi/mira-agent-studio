@@ -1,5 +1,5 @@
 import { routeFor } from '@mira/domain/mcp-servers'
-import { captureProof, validateProof, reviewers, availableForReview } from './releases.ts'
+import { captureProof, validateProof, reviewers, availableForReview } from '../../domain/agent-releases.ts'
 import { cleanQuestion } from '../quality/public.ts'
 import { isEditor, type TestProof, type Agent, type Action } from '@mira/domain/types'
 import {

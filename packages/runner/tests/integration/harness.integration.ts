@@ -16,7 +16,7 @@ const input: Parameters<Generate>[0] = {
   history: [],
   emit: () => {},
 }
-export const limits = { uid: 65532, cpu: 1, memory: 536870912, pids: 64, network: 'none' }
+const limits = { uid: 65532, cpu: 1, memory: 536870912, pids: 64, network: 'none' }
 test('ARCH-04 · 两种执行引擎显式协商能力，旧镜像兼容，未知协议和不完整声明拒绝运行', () => {
   for (const engine of ['dsh', 'codex'] as const) {
     const old = { type: 'ready', engine, version: runtimeVersion[engine], maxRounds: 9, ...limits }

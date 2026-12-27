@@ -697,7 +697,7 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 <header><a class="brand" href="#top"><span class="mark">M</span>Mira 系统设计</a>
 <nav class="switch" aria-label="阅读分卷"><a href="./技术设计/index.html">技术设计（23 章 + 5 附表）</a><a href="./交互设计/index.html">交互设计（14 章）</a></nav></header>
 <section id="tech"><div class="label">MIRA　/　系统设计总入口</div><h1>项目全景与阅读导引</h1>
-<p class="lead">Vue 3 工作台将请求交给 NestJS 与 Fastify 控制进程统一管理身份、权限、任务和持久化，隔离沙箱中的 Harness 推进分步执行，任务进度通过 SSE 回到页面。本设计库包含<strong>《技术设计》</strong>与<strong>《交互设计》</strong>两卷，支持按角色路线、实现状态或跨卷主题直接进入。</p>
+<p class="lead">Vue 3 工作台连接独立的 DB03 安装。Java 和 Hono 按同一契约核验权限、记录任务和回执。助手按已发布版本调用获准资源，执行进度通过 SSE 回到工作台。本设计库包含<strong>《技术设计》</strong>与<strong>《交互设计》</strong>两卷，支持按角色路线、实现状态或跨卷主题直接进入。</p>
 <div class="links"><a class="primary" href="./技术设计/index.html#tech">技术速览 →</a><a href="./技术设计/index.html">阅读技术设计</a><a class="ui-btn" href="./交互设计/index.html">阅读交互设计 →</a><a href="./交互设计/index.html#c13">5 个业务全流程 →</a><a href="./技术设计/Mira-技术设计.pdf">技术卷 PDF ↗</a><a href="./交互设计/Mira-交互设计.pdf">交互卷 PDF ↗</a></div>
 <figure>
 <button type="button" class="fig-trigger" popovertarget="lb-home-00" aria-label="点击放大查看：系统技术全景"><img width="1520" height="1060" alt="系统技术全景" src="./技术设计/00-项目全景/01-系统全景.svg"></button>
@@ -707,7 +707,7 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 <p class="sub-lead">初次打开无需从头通读 37 章，按你的角色先看核心入口章节：</p>
 <div class="role-grid">
 <div class="role-card"><h3><span>负责人 / 决策者</span><span class="role-tag">全局边界与待拍板项</span></h3>
-<p>先看系统与角色全景，再重点审阅本轮新增演进提案（个人网页、库存看板 AI 在线编辑、13 份原件分批报表）及待决策事项。</p>
+<p>从系统与角色全景进入，核对工具接入、辅助创建、试跑和正式版本之间的权限边界。</p>
 <div class="role-links"><a href="./技术设计/index.html#c00">技术 00 项目全景</a><a href="./交互设计/index.html#c00">交互 00 交互全景</a><a href="./交互设计/index.html#c06">交互 06 分批原件报表</a><a href="./交互设计/index.html#c10">交互 10 个人网页提案</a><a href="./技术设计/index.html#c17">技术 17 隔离与待拍板项</a></div></div>
 
 <div class="role-card ui-role"><h3><span>产品 / 业务运营</span><span class="role-tag">页面动线与反馈文案</span></h3>
@@ -719,19 +719,19 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 <div class="role-links"><a href="./技术设计/index.html#tech">技术速览</a><a href="./技术设计/index.html#c01">01 工程与模块</a><a href="./技术设计/index.html#c10">10 对话与任务</a><a href="./技术设计/index.html#c11">11 运行环境</a><a href="./技术设计/index.html#c21">21 跨模块调用链</a><a href="./技术设计/index.html#c22">22 工程索引与附表</a></div></div>
 
 <div class="role-card ui-role"><h3><span>测试 / 审核 / 运维</span><span class="role-tag">权限回执与灾备套件</span></h3>
-<p>核对发布审核、任务审批与未知业务回执防重发规则，验证取证门槛与逐行核验，查看部署参数、备份恢复与 测试入口。</p>
+<p>核对发布审核、任务审批与未知业务回执防重发规则，验证取证门槛与逐行核验，查看部署参数、备份恢复与测试入口。</p>
 <div class="role-links"><a href="./交互设计/index.html#c08">交互 08 审批与回执</a><a href="./技术设计/index.html#c14">技术 14 审批与回执</a><a href="./交互设计/index.html#c09">交互 09 质量核验</a><a href="./技术设计/index.html#c20">技术 20 部署与恢复</a><a href="./技术设计/index.html#a05">附表 05 测试入口</a></div></div>
 </div></section>
 
-<section id="status"><h2>二、现状实现 vs 演进设计提案</h2>
-<p class="sub-lead">网页版对标题或正文中的提案与待确认标记自动附加视觉徽章，方便区分仓库现行落地基线与规划方案：</p>
+<section id="status"><h2>二、现行实现与设计提案</h2>
+<p class="sub-lead">标题和正文中的标记说明哪些内容已在本地实现，哪些还需确认。</p>
 <div class="status-grid">
 <div class="status-card is-base"><strong>现行落地基线（默认无后缀章节）</strong>
-对应当前仓库已实现并由五份代码附表索引的能力：模块化单体控制端、单机 SQLite / 中心单写 PostgreSQL（可选 Redis 与 S3）、Agent/Soul/Skills/MCP/企业单源知识库、OpenSandbox/Docker 隔离执行与独立执行节点、SSE 游标恢复、数字员工、审批回执、质量核验、预算、日志与快照恢复。企业服务提供 Java 和 NestJS 两种实现，原工作台承接登录、对话、审批与独立仓储调用。阿里云沙箱只完成本地接口模拟。
+当前入口采用独立安装与单一工作台。技术卷可查类型化仓储、授权网关、能力目录、执行和恢复。交互卷可按角色复核从创建到发布的流程。阿里云沙箱、Fast 双节点与客户系统只做本地隔离验证。
 <div class="role-links"><a href="./技术设计/index.html#tech">看技术速览</a><a href="./技术设计/index.html#a02">工作台与企业服务接口</a><a href="./技术设计/index.html#a03">物理表与契约</a></div></div>
 
 <div class="status-card is-prop"><strong>演进设计提案 <span class="badge badge-proposal">（设计提案）</span> <span class="badge badge-proposal">（拟议）</span></strong>
-面向个人网页私有预览、匿名分享与空间发布，以及用 Mira AI 在云端重写已发布库存看板的架构与权限推演（文中注明“仅为设计，未开发或联调真实模型与 MCP”）；匿名分享开关、有效期、公共空间边界、审批归属与 MCP 写入等标注 <span class="badge badge-pending">（待定）</span>。
+提案标记指向尚需确认的产品范围和部署条件。各安装按已启用能力、授权和审核状态开放。对真实业务系统的写入与外发须另行核验。
 <div class="role-links"><a href="./交互设计/index.html#c10">交互 10.03–04 个人网页与看板</a><a href="./技术设计/index.html#c17">技术 17.05–06 隔离存储与并发编辑</a></div></div>
 
 <div class="status-card is-ux"><strong>专项交互规约 <span class="badge badge-ux">（交互设计）</span></strong>
@@ -767,7 +767,7 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 <tr><td>多级审批与未知业务回执</td><td><a class="ui-link" href="./交互设计/index.html#c08">08 审批与业务回执</a></td><td><a href="./技术设计/index.html#c14">14 审批与回执</a></td></tr>
 <tr><td>回答质量与逐行数据核验</td><td><a class="ui-link" href="./交互设计/index.html#c09">09 回答质量与核验</a></td><td><a href="./技术设计/index.html#c15">15 回答质量与数据核验</a></td></tr>
 <tr><td>资源广场与个人网页提案</td><td><a class="ui-link" href="./交互设计/index.html#c10">10 资源广场与授权</a> <span class="badge badge-proposal">含提案</span></td><td><a href="./技术设计/index.html#c16">16 资源广场与分发</a> · <a href="./技术设计/index.html#c17">17 文件与数据（05–06 拟议）</a></td></tr>
-<tr><td>身份、模型、连接与运行环境</td><td><a class="ui-link" href="./交互设计/index.html#c11">11 团队与平台设置</a></td><td><a href="./技术设计/index.html#c02">02 身份与团队</a> · <a href="./技术设计/index.html#c09">09 模型与连接</a> · <a href="./技术设计/index.html#c11">11 运行环境</a></td></tr>
+<tr><td>身份、模型、连接与运行环境</td><td><a class="ui-link" href="./交互设计/index.html#c11">11 企业接入与资源配置</a></td><td><a href="./技术设计/index.html#c02">02 企业身份与资源范围</a> · <a href="./技术设计/index.html#c09">09 模型与连接</a> · <a href="./技术设计/index.html#c11">11 运行环境</a></td></tr>
 <tr><td>文件保留、预算、日志与恢复</td><td><a class="ui-link" href="./交互设计/index.html#c12">12 用量日志与恢复</a></td><td><a href="./技术设计/index.html#c17">17 文件与数据（01–04）</a> · <a href="./技术设计/index.html#c18">18 用量与预算</a> · <a href="./技术设计/index.html#c19">19 日志与治理</a> · <a href="./技术设计/index.html#c20">20 部署与恢复</a></td></tr>
 <tr><td>端到端场景、调用链与代码索引</td><td><a class="ui-link" href="./交互设计/index.html#c13">13 业务全流程</a></td><td><a href="./技术设计/index.html#c21">21 跨模块调用链</a> · <a href="./技术设计/index.html#c22">22 工程索引</a>（<a href="./技术设计/index.html#a01">附表 01–05</a>）</td></tr>
 </tbody></table></div></section>"""

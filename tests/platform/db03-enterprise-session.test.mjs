@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agentId, allow, baseConfig, journey, readyRelease } from './db03-journey.mjs'
@@ -28,7 +29,7 @@ for (const withNumber of [true, false])
         },
       })
       const { basisId } = await readyRelease(f, {
-        config: { ...baseConfig, tools: ['submit_outbound'] },
+        config: { ...baseConfig, tools: ['submit_outbound'].map(stockBinding) },
         fields: ['text', 'tools'],
         second: 'reader',
       })
@@ -52,7 +53,7 @@ for (const withNumber of [true, false])
       const first = {
         agentId,
         basisId,
-        tool,
+        tool: stockBinding(tool),
         submissionId: 'one',
         text: '只出一盒',
       }

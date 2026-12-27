@@ -60,8 +60,8 @@ test('T44 · independent Hono installation, singleton writer, rollback, reopen a
   for (let epoch = 1; epoch <= 2; epoch++) {
     const db = Database.open(env)
     try {
-      assert.equal(db.one('installation')?.text('backend'), 'hono')
-      assert.equal(db.one('installation')?.number('writer_epoch'), epoch)
+      assert.equal(db.core.installation()?.backend, 'hono')
+      assert.equal(db.core.installation()?.writer_epoch, epoch)
       assert.throws(() => Database.open(env))
       const effects: number[] = []
       assert.throws(() => db.afterRollback(() => effects.push(0)), Failure)
@@ -71,12 +71,12 @@ test('T44 · independent Hono installation, singleton writer, rollback, reopen a
           db.transaction(() => {
             db.afterRollback(() => effects.push(2))
             db.afterRollback(() => effects.push(3))
-            db.update('access.settingsInit', 'north')
+            db.access.accessSettingsInit({ tenantId: 'north' })
             throw Failure.forbidden()
           }),
         Failure,
       )
-      assert.equal(db.one('space.settings', 'north'), null)
+      assert.equal(db.access.spaceSettings({ tenantId: 'north' }), null)
       assert.deepEqual(effects, [3, 2])
       db.requireRecovery()
     } finally {
@@ -129,7 +129,7 @@ test('T44 · an abnormal exit releases the writer without discarding a live lock
   }
   const db = Database.open(env)
   try {
-    assert.equal(db.one('installation')?.number('writer_epoch'), 2)
+    assert.equal(db.core.installation()?.writer_epoch, 2)
   } finally {
     db.close()
   }

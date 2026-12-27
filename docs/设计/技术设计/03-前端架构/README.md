@@ -2,9 +2,9 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [02 企业身份与资源范围](../02-身份与团队/README.md)　/　下一章 [04 Agent与Soul](../04-Agent与Soul/README.md)　/　交互对应 [01 工作台与导航](../../交互设计/01-工作台与导航/README.md)
 
-**企业接入规则。** 新状态以租户、主体和来源代次隔离。首页合并有权使用的资源，空间只参与筛选与授权。切换筛选不会重设身份。管理员入口由有效动作生成，企业审批只提供进度和受信跳转。切换企业后拒绝旧响应。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**工作台作用域。** `principal` 记录当前企业、主体、空间与权限。工作台按权限生成入口，页面用最新会话读取对象。企业操作的授权与审批仍由企业系统决定。
 
-本章以下按现行代码定位历史实现差异。Vue 工作台外壳目前持有身份和当前团队，功能页面持有本地草稿和临时选择，服务器保留最终生效的权限与版本。需要先知道某个状态属于哪一层，才能判断何时应当替换、保留或作废。
+**启动。** [根页](../../../../apps/web/src/App.vue)通过[配置探测](../../../../apps/web/src/utils/request/platform.ts)读取 `GET /api/v1/profile`。缺少配置、超时或响应无法识别时显示“无法连接工作台”，点击“重新连接”重新探测。配置有效后加载正式布局，调用 `POST /api/v1/session` 检查会话。未登录时进入当前部署的登录流程。
 ## 01　前端状态与依赖
 
 ![前端状态与依赖](01-前端状态与依赖.svg)
@@ -13,31 +13,31 @@
 
 | 数据 | 持有人及读取点 | 更新规则 |
 | --- | --- | --- |
-| 入口、页面与对象 | `router/navigation.ts` 把 `location.hash` 存为 `current`，计算 `page`、`routeTeam` 和 `active` | 地址片段只定位页面和对象。对象从当前团队的可见投影中查找 |
-| 工作区 | `init()` 与 `refresh()` 负责 `start`、`state` 和初始团队选择 | 每次请求递增 `seq`，只允许最新响应替换工作区。以当前团队和当前用户为准 |
-| 权限派生 | `state`、`team`、`admin`、`edit` 和 `publish` | 根据当前投影计算。真正调用动作时，服务端再次核对身份和团队 |
+| 入口、页面与对象 | `router/navigation.ts` 维护 `current`，`platformRoutes` 匹配页面与详情 | 地址片段只定位目标，页面按当前身份取数 |
+| 工作区 | `layouts/Workbench/Platform.vue` 同步会话并维护 `epoch` | 主体变化或路径切换后按 `epoch` 和 `current` 重新挂载页面 |
+| 权限 | `can` 查当前权限，路由配置限定空间与详情条件 | 菜单和深链分别检查，服务端对每次操作复验 |
 | 资源编辑 | 各功能页面的表单、组合函数和修订记录 | 允许编辑器保留独立草稿。高影响提交必须核对变更对象和最新修订 |
-| 任务与正文 | `useWork` 保存列表与交付数据，`useJobFeed` 合并当前订阅结果 | 以团队、任务、尝试和更新时间判断覆盖关系。新一轮不能接收旧轮的正文 |
-| 界面偏好 | 浏览器侧折叠、布局和空间筛选 | 只在本次受信身份仍有权访问时使用，不采纳旧团队缓存 |
+| 任务与正文 | 任务模块读取任务和事件，对话模块的 `jobTransport` 转成消息 | 只合并同一尝试、时间有效的回答快照 |
+| 导航与未保存内容 | 页面注册编辑状态，导航时检查离开条件 | 切换空间先处理未保存内容，成功后回到首页 |
 
-**目标启动规则。** 先验证当前企业和主体，再按有效授权取资源。空间筛选只能缩小列表。旧团队片段、缓存键或浏览器上次选择均不能变成空间号。深链目标无效时显示不可用，不跳到同名对象、不自动换空间、不触发操作。后台 `sync` 请求返回时须核对身份代次和视图修订。
+切换空间时重新取得权限并清理原导航范围。深链无效时显示不可用，不自动寻找同名对象或改选空间。请求层按会话代次作废旧请求，页面还要检查发起请求时的对象与修订，防止迟到响应替换新选择。
 
 ### 地址片段与功能模块
 
 | 当前位置 | 地址片段 | 进入后的主要操作 |
 | --- | --- | --- |
 | 工作首页、Agent 中心 | `#home`、`#agents` | 找待办、打开可用版本。编辑者可新建和进入草稿 |
-| 草稿与直接使用 | 编辑与使用入口按对象定位 | 分别核编辑权、已发布版本与使用权。历史 `#edit/对象/团队`、`#use/对象/团队` 不解析为正式地址，也不重定向 |
-| 数字员工、对话、任务 | `#staff`、`#chat`、`#tasks` | 委派工作，继续已有会话，处理定时任务和待确认操作 |
-| 资源入口 | `#catalog`、`#prompts`、`#skills`、`#mcp`、`#knowledge` | 查找资源，维护 Soul、文件包、工具服务，管理和阅读知识 |
-| 复核与治理 | `#reviews`、`#quality`、`#business` | 处理审核、分析反馈、核对业务权限和结果 |
-| 记录与费用 | `#runs`、`#changes`、`#logs`、`#usage` | 追踪运行、配置变更、事件和额度 |
-| 平台设置 | `#models`、`#connections`、`#environments`、`#platform`、`#spaces` | 分别维护模型、连接、执行方式、部署设置和业务空间成员。生产页面不提供旧团队入口，也不按团队继承权限 |
-| 空间与网关 | 旧 `#directory`、`#gateway` | 成员选择器只查获准人员。旧联测不进生产导航，独立网关管理经当前后端操作 |
+| 草稿与使用 | `#agents/new`、`#agents/edit/{agentId}/{draftId}`、`#agents/available` | 新建、读取指定草稿或选择有权使用的发布版本 |
+| 数字员工、对话、任务 | `#staff`、`#chat/job/{jobId}`、`#tasks/{jobId}`、`#notices` | 委派工作、续聊、核对办理进度和通知 |
+| 资源入口 | `#catalog`、`#souls`、`#skills`、`#mcp`、`#knowledge`、`#a2a` | 找能力，维护 Soul、文件包、工具服务、知识与协作关系 |
+| 复核与治理 | `#reviews`、`#quality`、`#verification`、`#business`、`#governance` | 审核、反馈、数据核验、业务办理与治理 |
+| 记录与费用 | `#runs`、`#job-trace`、`#audit`、`#logs`、`#quota`、`#usage`、`#my-usage` | 核对运行、变更、事件、额度与个人用量 |
+| 平台设置 | `#models`、`#connections`、`#environment-library`、`#environments`、`#recovery` | 维护模型、连接、环境与恢复任务 |
+| 企业接入与空间 | `#integration`、`#spaces`、`#gateway-policy` | 核实企业接入、管理空间与网关策略 |
 
 ### 依赖方向与按需加载
 
-`apps/web/src/main.ts` 收集各模块的 `route.ts`。`router/routes.ts` 按授权模式和地址选页，菜单和页面共用访问条件。`App.vue` 选择登录、全屏编辑或工作台布局。业务代码按 `modules/<业务组>/<模块>/` 归属，通过 `public.ts` 或 `ui.ts` 跨模块复用。公共控件、请求和组合函数分别放在 `components/`、`utils/request/` 和 `composables/`。共享包提供格式、类型和规则，运行时凭据、模型连接与数据库驱动留在服务端。
+`apps/web/src/main.ts` 收集各模块的 `route.ts`。`router/routes.ts` 按授权模式和地址选页，菜单和页面共用访问条件。`App.vue` 只加载当前部署的工作台。业务代码按 `modules/<业务组>/<模块>/` 归属，通过 `public.ts` 或 `ui.ts` 跨模块复用。公共控件、请求和组合函数分别放在 `components/`、`utils/request/` 和 `composables/`。共享包提供格式、类型和规则，运行时凭据、模型连接与数据库驱动留在服务端。
 
 页面和弹层使用异步组件。当前加载占位延迟 300 毫秒，20 秒超时后使用失败视图。构建入口跟随 `apps/web/vite.config.ts`。构建资源的缓存策略与入口页区分，已有标签页可能还在按需载入先前构建中的文件。
 ## 02　提交时的作用域检查
@@ -50,15 +50,11 @@
 
 版本、范围、费用或接收条件变更时，先停止旧请求和流的展示，拒绝迟到内容，清除不再可读的数据及失效的确认。保留仍可见的输入，重新呈现差异。旧会话不随选择器改变。提交未知先查原号，禁止按新默认重发。仅隐藏按钮不能代替各入口的现权判断。
 
-### 历史交互契约的对照
+### 业务请求与重试
 
-`createClient` 在调用开始时保存身份上下文。普通成员请求使用 JSON POST，带 `X-Mira-User` 核对预期用户，同时依赖实际会话。登录、注册、启动和 OIDC 入口有各自的处理条件。启动与工作区查询携带 `skillView: 'index'`，需要文件时再取详情。
+`utils/request/platform.ts` 在会话变化时中止旧请求。成员请求使用当前会话，服务端从会话确认身份。文件先通过上传接口传输，再按文件标识、摘要和用途关联到本次业务。上传成功不表示任务已经受理。
 
-- 原件功能启用时，`submitFiles` 将受支持的文件先提交到上传接口，再把引用放入业务请求。业务动作还需要认领对应文件，上传成功不直接改变知识文档或任务。
-- 服务端返回 `409` 且含 `impactPreview` 时，客户端在确认影响后带 `impactLock` 重新提交。每次重发前要重新比对账号与业务空间。普通修订冲突交给该功能的恢复逻辑处理。
-- 对含写入的请求，网络失败时先读取当前记录。正式提交用 `nonce` 识别同一次申请。外部操作要依赖操作号和下游回执，不能仅靠重复 HTTP 请求解决。
-<a id="transport"></a>
-
+正式对话用 `submissionId` 回查同一轮。保存草稿、取消任务等写操作用 `requestId` 标识本次动作，更新时带上 `expectedRevision`。响应未知时保留原号和原内容。修订冲突先读新状态、核对差异，确认新内容后再发起新操作。
 ## Vue 与 Mira 的任务事件
 
 Vue 3 使用 Vercel AI SDK 的 `@ai-sdk/vue` 管理交互中的消息投影，通过自定义 Transport 对接 Mira。Java 和 Hono 输出同一版 Mira 契约。SDK 消息只在工作台内转换，不要求服务端使用 SDK 的默认消息流。浏览器不安装服务端提供商适配器，不接收模型密钥，不把完整聊天记录、内部工具参数和本地编辑的角色当作可信输入。
@@ -67,7 +63,7 @@ Vue 3 使用 Vercel AI SDK 的 `@ai-sdk/vue` 管理交互中的消息投影，�
 | --- | --- |
 | 发送 | 交已确认的本轮内容与原提交号，等待平台返回会话、任务、实际版及路径。超时先查原号，重连、重试渲染和恢复标签页均不新建任务 |
 | 收到状态或正文 | 按任务、尝试和可见消息身份关联。只有完整且允许交付的片段才能进入界面。整段模式等审核结果。工具提议展示为待核，须本人确认时走平台等待号及修订，不能直接从浏览器调用工具 |
-| 断流或缺段 | 只保存完整的任务事件序号。优先使用 Last-Event-ID，缺口从获准快照补读。正文按尝试和 UTF-16 偏移校准，零偏移替换，连续追加，跳段或新尝试先校准。晚到旧片段不覆盖新尝试 |
+| 断流或缺段 | 用 `Last-Event-ID` 续读完整进度事件，遇到 `reset` 按当前任务校准。回答使用独立的零偏移快照，前缀一致时只向 SDK 追加新字，前缀修正时换段显示 |
 | 停止、切换和失权 | 停止订阅与取消任务分开，后者需平台独立命令。主体、路径切换或撤权时废弃旧订阅和缓存，丢弃迟到响应及未交付片段。失效不能借 SDK 恢复上下文 |
 | 完成或失败 | SDK 流结束不推导企业成功或失败。任务、审批、交付和查单按各自权威事实呈现。格式或能力不兼容时给出恢复条件，不能换端重发 |
 
@@ -79,11 +75,11 @@ Vue 3 使用 Vercel AI SDK 的 `@ai-sdk/vue` 管理交互中的消息投影，�
 
 ### 从实时数据恢复到权威记录
 
-正式对话使用 `fetch` 读取 SSE 文本帧。`job-stream.ts` 按空行分帧，支持分块和换行差异。跳过重复序号，发现不连续时转入补读。`useJobFeed` 对尝试、正文偏移量和更新时刻逐一核对，无法安全合并就重新读取任务。旧订阅失效时撤销监听。`revoked` 需要清理当前可见内容。
+任务模块的 `watchJob` 用 `fetch` 读取 SSE。对话的 `jobTransport` 按事件序号续读，按 `attemptId` 和 `updatedMs` 筛选回答。连接中断先回读任务，核对会话、轮次、使用依据和尝试。重连只恢复订阅，不能替用户再提交一轮。切换主体或失去读取权时丢弃旧内容。
 
-<a id="trial-transport"></a>
+### 试跑收件
 
-**试跑收件。** [编辑器](../../../../apps/web/src/modules/workbench/agent/trial.ts)请求 `POST /api/run`，指定 `Accept: text/event-stream`。客户端按 `started` 绑定运行号和交付模式。流式模式按 `snapshot` 替换累计正文，整段模式只在 `receipt` 收到完整正文。同一登录会话须在 8 秒内向 `POST /api/v1/agents/trialReceipt` 交回 `runId` 和 `receiptId`。只在最终 `result` 中读取判定。同号复读可以只有已保存结果。`error`、收件前断线、超时或停机均不能补签成功，已发生的模型用量仍按原号核对。接口还支持 NDJSON 和原有同步 JSON，工作台使用 SSE。
+[编辑器](../../../../apps/web/src/modules/workbench/agent/trial.ts)请求 `POST /api/run`，指定 `Accept: text/event-stream`。客户端按 `started` 绑定运行号和交付模式。流式模式按 `snapshot` 替换累计正文，整段模式只在 `receipt` 收到完整正文。同一登录会话须在 8 秒内向 `POST /api/v1/agents/trialReceipt` 交回 `runId` 和 `receiptId`。只在最终 `result` 中读取判定。同号复读可以只有已保存结果。`error`、收件前断线、超时或停机均不能补签成功，已发生的模型用量仍按原号核对。接口还支持 NDJSON 和原有同步 JSON，工作台使用 SSE。
 
 正式任务在控制端继续运行，关闭页面只会中止这次订阅。任务的真实取消通过单独的业务动作进入调度与执行模块。详细消息字段见 [技术速览](../00-项目全景/技术速览.md) 和 [任务事件](../10-对话与任务/README.md)。
 
@@ -91,7 +87,7 @@ Vue 3 使用 Vercel AI SDK 的 `@ai-sdk/vue` 管理交互中的消息投影，�
 
 单选字段使用稳定 ID 或明确的版本号，不能按数组下标恢复。复选集合要区分来源与具体绑定。上游范围变化时，重新计算下级选项，区分从未选择、原值失效和仍可保留的旧资源。草稿和发布配置中的历史引用需要可追溯，服务端按本次可用性和定义摘要做最终校验。
 
-### 切换租户与双端契约（待实现）
+### 切换租户与双端契约
 
 两套独立环境使用同一次构建的 HTML、脚本、样式和资源清单。站点地址和路由由部署提供。正式页面没有另一份前端、体验身份入口或按技术栈选择的业务分支。登录、状态、文件、流式任务、发布审核、提交确认和回执请求始终到当前部署。浏览器既不保管上游凭据，也不直接领取节点工作。
 
@@ -101,20 +97,18 @@ Vue 3 使用 Vercel AI SDK 的 `@ai-sdk/vue` 管理交互中的消息投影，�
 
 浏览器只保存当前作用域内已接收的完整任务事件序号，回答按尝试和 UTF-16 偏移独立合并。重置、断流或来源历史缺失时从获准快照校准，保留缺口提示。权限失效优先清除旧视图。禁用项的 Tooltip 说明原因和恢复条件，控件无法悬停时由可接收事件的外层承载。
 
-配置页可按权限筛选已发布的运行环境。对话只提交 Agent 和版本，不缓存可覆盖绑定的组合。接管或换尝试时保留原会话。已交付答案、工作文件恢复点、待核对业务分别显示。恢复失败保留最近已核验的范围与提示，不能让旧订阅覆盖新尝试。
+配置页可按权限筛选已发布的运行环境。对话提交已确认的使用依据与所选版本，不能覆盖发布时的环境绑定。接管或换尝试时保留原会话。已交付答案、工作文件恢复点、待核对业务分别显示。恢复失败保留最近已核验的范围与提示，不能让旧订阅覆盖新尝试。
 
 ### 实现入口
 
-- [地址与离开保护](../../../../apps/web/src/router/navigation.ts)　`apps/web/src/router/navigation.ts`
+- [Vue 应用根页](../../../../apps/web/src/App.vue)　`apps/web/src/App.vue`
+- [当前布局](../../../../apps/web/src/layouts/Workbench/Platform.vue)　`apps/web/src/layouts/Workbench/Platform.vue`
 - [路由和菜单](../../../../apps/web/src/router/routes.ts)　`apps/web/src/router/routes.ts`
-- [工作台布局](../../../../apps/web/src/layouts/Workbench/index.vue)　`apps/web/src/layouts/Workbench/index.vue`
-- [工作区加载与切换](../../../../apps/web/src/composables/useWorkspace.ts)　`apps/web/src/composables/useWorkspace.ts`
-- [Vue 应用壳](../../../../apps/web/src/App.vue)　`apps/web/src/App.vue`
-- [HTTP 封装](../../../../apps/web/src/utils/request/client.ts)　`apps/web/src/utils/request/client.ts`
-- [按需加载](../../../../apps/web/src/router/lazyView.ts)　`apps/web/src/router/lazyView.ts`
-- [文件提交](../../../../apps/web/src/utils/files/file-transfer.ts)　`apps/web/src/utils/files/file-transfer.ts`
-- [任务订阅](../../../../apps/web/src/modules/workbench/tasks/composables/useJobFeed.ts)　`apps/web/src/modules/workbench/tasks/composables/useJobFeed.ts`
-- [事件解码](../../../../apps/web/src/modules/workbench/tasks/job-stream.ts)　`apps/web/src/modules/workbench/tasks/job-stream.ts`
+- [导航与离开保护](../../../../apps/web/src/router/navigation.ts)　`apps/web/src/router/navigation.ts`
+- [会话与请求](../../../../apps/web/src/utils/request/platform.ts)　`apps/web/src/utils/request/platform.ts`
+- [草稿与版本](../../../../apps/web/src/modules/workbench/agent/client.ts)　`apps/web/src/modules/workbench/agent/client.ts`
+- [试跑接收](../../../../apps/web/src/modules/workbench/agent/trial.ts)　`apps/web/src/modules/workbench/agent/trial.ts`
+- [工作台联验](../../../../tests/platform-ui/db03-workbench.test.mjs)　`tests/platform-ui/db03-workbench.test.mjs`
 - [模块边界](../../../../tests/architecture/module-boundaries.test.ts)　`tests/architecture/module-boundaries.test.ts`
 
 ---

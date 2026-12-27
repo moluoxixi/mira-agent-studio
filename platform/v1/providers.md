@@ -39,4 +39,4 @@
 
 ## 复核入口
 
-[TS 业务库适配](../../apps/api/src/modules/tenant-knowledge/providers/index.ts) · [Java 适配](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java) · [双端分页](../../tests/platform/documents.test.mjs) · [整库授权与引用](../../tests/platform/knowledge.test.mjs)（原 `tests/platform-ui/enterprise.test.mjs` 已移除）
+[TS 业务库适配](../../apps/api/src/modules/tenant-knowledge/providers/index.ts) · [Java 适配](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java) · [双端分页](../../tests/platform/db03-knowledge.test.mjs) · [整库授权与引用](../../tests/platform/db03-knowledge.test.mjs)

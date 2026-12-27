@@ -1,8 +1,10 @@
-import { backends } from '../platform/fixture.mjs'
+import { stockBinding } from '../platform/db03-tool-samples.mjs'
+import { cpSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { stack, lookup, portalClient, continueCall, confirmed } from './stack.mjs'
-import { workspace } from './workbench.mjs'
+import { backends, workspace } from './workbench.mjs'
 import { browser, random } from './support.mjs'
 import { serveGateway } from '../../services/gateway/src/main.ts'
 
@@ -76,33 +78,86 @@ test('AC26 每次 MCP 请求重新验票，错租户、用途、时钟和过时�
 
 for (const backend of backends) {
   test(backend + ' · AC55/56 网关离线两端均关闭业务入口，原工作台正常，重新上线不自动补发', async (t) => {
-    const { s, b, base, post, login } = await workspace(t, backend)
+    const { s, b, f, base, post, login, prepareCall } = await workspace(t, backend, {
+      tools: [stockBinding('stock_lookup')],
+    })
+    cpSync('apps/web/dist/index.html', join(f.dir, 'apps/web/dist/index.html'))
     assert.equal((await b.go(await login())).status, 303)
-    const id = random()
+    const draft = await prepareCall()
     assert.equal(
-      (await post('business', { op: 'prepare', action: 'stock.read', id, args: lookup })).status,
-      200,
+      (await post('v1/enterprise/policy', { op: 'probe', requestId: random() })).data.checks.warehouse,
+      true,
     )
-    assert.equal((await post('gateway-admin', { op: 'probe' })).data.checks.warehouse, true)
     await s.gateway.close()
-    assert.equal((await post('start')).data.me.id, 'operator')
+    assert.equal((await post('v1/session')).data.actor, 'operator')
     assert.equal((await browser().go(base + '/')).status, 200)
     for (const [api, args] of [
-      ['business', { op: 'availability' }],
-      ['gateway-admin', { op: 'probe' }],
+      ['v1/enterprise/catalog', {}],
+      ['v1/enterprise/policy', { op: 'probe', requestId: random() }],
     ]) {
       const r = await post(api, args)
       assert.equal(r.status, 503, JSON.stringify([api, r.status, r.data?.code]))
       assert.ok(!r.data?.actions?.length)
     }
-    const r = await post('business', { op: 'confirm', id, revision: 1 })
-    assert.ok(r.status !== 200 || ['unknown', 'failed'].includes(r.data.state))
+    const r = await post('v1/enterprise/dispatch', draft)
+    assert.ok(r.status !== 200 || ['unknown', 'failed'].includes(r.data.status))
     assert.equal(s.count('dispatch'), 0)
     const next = await serveGateway(s.cfg)
     t.after(next.close)
-    assert.equal((await post('business', { op: 'availability' })).data.state, 'ready')
+    assert.equal((await post('v1/enterprise/catalog')).data.state, 'ready')
     assert.equal(s.count('dispatch'), 0)
     assert.equal(s.gdb.prepare('SELECT count(*) n FROM interactions').get().n, 0)
     assert.equal((await post('logout')).status, 200)
   })
 }
+
+import { approvedOrder } from '../platform/db03-tool-samples.mjs'
+for (const backend of backends)
+  test(
+    backend + ' AI10/T59 | registered order stays bound to its signed call, reviews and current grant',
+    async (t) => {
+      const { f, s, dispatch, vote, callId, tool, observed } = await approvedOrder(t, backend)
+      const path = '/api/v1/onboarding/'
+      await f.reject(403, 'FORBIDDEN', path + 'readResult', { callId })
+      const review = await f.ok(path + 'readResult', { callId }, 'reader')
+      const input = {
+        requestId: 'bad',
+        callId,
+        digest: review.digest,
+        decision: 'approved',
+        expectedRevision: 0,
+      }
+      await f.reject(
+        400,
+        'INVALID_REQUEST',
+        path + 'reviewOrder',
+        { ...input, order: { args: { quantity: 2 } } },
+        'reader',
+      )
+      assert.equal((await f.call(path + 'reviewOrder', { ...input, digest: random() }, 'reader')).status, 409)
+      assert.equal((await vote('reader')).answer.status, 200)
+      assert.equal((await dispatch()).status, 403)
+      assert.equal((await vote('reviewer')).answer.status, 200)
+      assert.equal(s.count('dispatch'), 0)
+      const submitted = await dispatch()
+      assert.equal(submitted.body.status, 'interaction_required', JSON.stringify(submitted))
+      // The observer only records signed server traffic. Interact with the gateway's own browser origin.
+      await s.authorize(s.g + new URL(submitted.body.url).pathname)
+      const confirmed = await f.ok('/api/v1/enterprise/continue', {
+        requestId: 'continue',
+        id: callId,
+        expectedRevision: submitted.body.revision,
+      })
+      assert.equal(confirmed.status, 'enterprise_pending')
+      assert.ok(!JSON.stringify(confirmed).includes('application'))
+      assert.equal(s.count('dispatch'), 1)
+      const reads = observed.filter((o) => o.path.endsWith('/invocations'))
+      assert.equal(reads.length, 2)
+      for (const call of reads) assert.deepEqual(call.registration, tool)
+      assert.equal(
+        (await f.ok('/api/v1/enterprise/receipt', { id: callId })).operationId,
+        confirmed.operationId,
+      )
+      assert.equal(s.count('dispatch'), 1)
+    },
+  )

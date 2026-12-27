@@ -64,7 +64,7 @@ test('T29 | separate signed channel, one inbound job per message, authorizations
 })
 
 async function remote(t, f) {
-  const state = { count: 0, mode: 'sync', changed: false }
+  const state = { count: 0, checks: 0, mode: 'sync', changed: false }
   f.env.REMOTE_A2A = key()
   const server = createServer(async (req, res) => {
     if (req.headers.authorization !== 'Bearer ' + f.env.REMOTE_A2A) return res.writeHead(403).end()
@@ -72,7 +72,8 @@ async function remote(t, f) {
       res.setHeader('Content-Type', 'application/json')
       res.end(JSON.stringify(value))
     }
-    if (req.url === '/.well-known/agent-card.json')
+    if (req.url === '/.well-known/agent-card.json') {
+      state.checks++
       return respond({
         name: 'partner',
         version: '1.0.0',
@@ -89,6 +90,7 @@ async function remote(t, f) {
         capabilities: { streaming: false, pushNotifications: false },
         skills: [],
       })
+    }
     if (req.url !== '/rpc' || req.headers['a2a-version'] !== '1.0') return res.writeHead(400).end()
     let text = ''
     for await (const chunk of req) text += chunk
@@ -154,14 +156,33 @@ async function bindPartner(t) {
     expectedRevision: 0,
   })
   const preview = await f.ok(path + 'inspect', link)
-  const { cardId } = await f.ok(path + 'bind', {
-    ...link,
-    requestId: 'bind',
-    expectedRevision: 0,
-    digest: preview.digest,
-  })
-  return { f, server, cardId }
+  const binding = { ...link, requestId: 'bind', expectedRevision: 0, digest: preview.digest }
+  const { cardId } = await f.ok(path + 'bind', binding)
+  return { f, server, cardId, binding }
 }
+
+test('T29 | 查名片绑定回执不查远端、不补绑，原授权失效后不再显示回执', async (t) => {
+  const { f, server, cardId, binding } = await bindPartner(t)
+  const original = { ...binding, lookupOnly: true }
+  const checks = server.checks
+  assert.equal(checks, 2)
+  await f.reject(409, 'DELIVERY_UNKNOWN', path + 'bind', { ...original, requestId: 'missing' })
+  await f.reject(400, 'INVALID_REQUEST', path + 'bind', { ...binding, lookupOnly: false })
+  await f.reject(409, 'SUBMISSION_CONFLICT', path + 'bind', { ...original, digest: 'e'.repeat(64) })
+  assert.deepEqual(await f.ok(path + 'bind', original), { cardId, digest: binding.digest })
+  assert.equal((await f.ok(path + 'cards')).remote.length, 1)
+  await f.ok('/api/v1/connections/revoke', {
+    id: binding.id,
+    version: binding.version,
+    purpose: 'a2a',
+    target: 'sales',
+    requestId: 'revoke',
+    expectedRevision: 1,
+  })
+  await f.reject(403, 'FORBIDDEN', path + 'bind', original)
+  assert.equal(server.checks, checks)
+  assert.equal(server.count, 0)
+})
 
 test('T29 | pending messages after the first 100 remain discoverable without another send', async (t) => {
   const { f, server, cardId } = await bindPartner(t)

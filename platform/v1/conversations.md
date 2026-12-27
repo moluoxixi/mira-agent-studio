@@ -33,4 +33,4 @@
 
 ## 验收入口
 
-[提交与追问](../../tests/platform/conversations.test.mjs) · [访问修订](../../tests/platform/knowledge-revisions.test.mjs) · [审批与重试](../../tests/platform/approvals.test.mjs) · [三种产品的检索及重建](../../tests/platform/runtime-knowledge.test.mjs)（原 `tests/platform-ui/enterprise.test.mjs` 已移除）
+现行验收见 [DB03 任务和追问](../../tests/platform/db03-jobs.test.mjs) · [访问修订与引用](../../tests/platform/db03-knowledge.test.mjs) · [发布复核](../../tests/authorization/approvals.test.mjs) · [重启与回执](../../tests/platform/db03-journey.test.mjs)。

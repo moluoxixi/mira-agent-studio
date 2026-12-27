@@ -1,6 +1,27 @@
 import type { Verification, FieldCheck, CheckRule } from '@mira/contracts/quality'
-export type { Verification, FieldCheck, CheckRule } from '@mira/contracts/quality'
-import type { Sample } from '@mira/contracts/agents'
+export type { Verification } from '@mira/contracts/quality'
+import type { Sample, Score } from '@mira/contracts/agents'
+export type TestProof = {
+  hash: string
+  rev: number
+  checkRev: number
+  ruleVersion?: string
+  runId?: string
+  score?: Score
+  checks: {
+    id: string
+    runId?: string
+    passed?: boolean
+    required: boolean
+    stamp: string
+    // Only non-batch questions lack a retained trial report. Never copy a model answer here.
+    question?: string
+    expected?: string
+    misses?: string[]
+    hits?: string[]
+  }[]
+}
+
 export type RuleResult = { passed: boolean; misses: string[]; hits: string[] }
 export type QualityRunFields = {
   qualityKind?: 'trial' | 'retest' | 'review'

@@ -2,7 +2,7 @@ import { check } from '@mira/runner/guards'
 import { generate, type Generate } from '../models/public.ts'
 import type { LocalQueue } from '../../infrastructure/queue/queue.ts'
 import { beginCall, endCall, reserveCall, dispatchCall, releaseReservation } from '../billing/public.ts'
-import { beginEgress } from '../connections/public.ts'
+import { beginEgress } from '../egress/public.ts'
 import type { DataField } from '@mira/domain/egress'
 import type { RunContext } from './context.ts'
 

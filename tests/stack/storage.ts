@@ -1,5 +1,5 @@
 import { type Lab, secret, docker, live, until } from './engine.ts'
-export async function silo(lab: Lab) {
+async function silo(lab: Lab) {
   const access = 'qa' + secret().slice(0, 12),
     password = secret()
   const instance = await lab.service('minio', {
@@ -15,7 +15,7 @@ export async function silo(lab: Lab) {
   await live(instance.url + '/minio/health/live', 45000)
   return { ...instance, password, access }
 }
-export async function postgres(lab: Lab) {
+async function postgres(lab: Lab) {
   const password = secret()
   const db = await lab.service('postgres', {
     ports: [5432],
@@ -37,7 +37,7 @@ export async function postgres(lab: Lab) {
   )
   return { ...db, password }
 }
-export async function redis(lab: Lab) {
+async function redis(lab: Lab) {
   const password = secret()
   const cfg = lab.file(
     'redis.conf',

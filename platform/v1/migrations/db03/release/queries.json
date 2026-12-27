@@ -1,0 +1,617 @@
+{
+  "agent.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "agentId": "text"},
+    "select": ["space_id", "next_version", "creator"],
+    "from": "m_agent",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "agent_id", ":agentId"]]
+  },
+  "agent.count": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "types": {"n": "int"},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "m_agent",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"]]
+  },
+  "agent.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "spaceId": "text", "creator": "text", "createdMs": "int"},
+    "insert": "m_agent",
+    "values": {"tenant_id": ":tenantId", "agent_id": ":agentId", "space_id": ":spaceId", "creator": ":creator", "next_version": 1, "created_ms": ":createdMs"}
+  },
+  "agent.number": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "agentId": "text", "nextVersion": "int"},
+    "update": "m_agent",
+    "set": {"next_version": ["+", "next_version", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "agent_id", ":agentId"],
+      ["=", "next_version", ":nextVersion"]
+    ]
+  },
+  "agent.save": {
+    "mode": "write",
+    "params": {"draftId": "text", "nextRevision": "int", "author": "text", "title": "text", "contentId": "text", "digest": "text", "sourceVersion": "int?", "changedMs": "int", "tenantId": "text", "spaceId": "text", "agentId": "text", "expectedRevision": "int"},
+    "insert": "m_agent_draft",
+    "fields": ["tenant_id", "draft_id", "draft_rev", "agent_id", "author", "title", "content_id", "digest", "source_version", "changed_ms"],
+    "query": {"select": ["a.tenant_id", ":draftId", ":nextRevision", "a.agent_id", ":author", ":title", ":contentId", ":digest", ":sourceVersion", ":changedMs"], "from": {"table": "m_agent", "as": "a"}, "where": ["and", ["=", "a.tenant_id", ":tenantId"], ["=", "a.space_id", ":spaceId"], ["=", "a.agent_id", ":agentId"], ["=", ":expectedRevision", ["coalesce", ["query", {"select": [["case", null, [[["and", ["=", "x.agent_id", "a.agent_id"], ["=", "x.author", ":author"], ["=", "x.archived", 0]], "x.draft_rev"]], -1]], "from": {"table": "m_agent_draft", "as": "x"}, "where": ["and", ["=", "x.tenant_id", "a.tenant_id"], ["=", "x.draft_id", ":draftId"]], "order": ["-x.draft_rev"], "limit": 1}], 0]]]}
+  },
+  "agent.draft": {
+    "mode": "one",
+    "params": {"tenantId": "text", "draftId": "text"},
+    "select": ["d.draft_id", "d.draft_rev", "d.agent_id", "d.author", "d.title", "d.content_id", "d.digest", "d.source_version", "d.archived", "a.space_id"],
+    "from": {"table": "m_agent_draft", "as": "d"},
+    "joins": [{"from": {"table": "m_agent", "as": "a"}, "using": ["tenant_id", "agent_id"]}],
+    "where": ["and", ["=", "d.tenant_id", ":tenantId"], ["=", "d.draft_id", ":draftId"]],
+    "order": ["-draft_rev"],
+    "limit": 1
+  },
+  "agent.archive": {
+    "mode": "write",
+    "params": {"tenantId": "text", "draftId": "text", "draftRev": "int", "author": "text", "spaceId": "text", "agentId": "text"},
+    "update": "m_agent_draft",
+    "set": {"archived": 1},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "draft_id", ":draftId"],
+      ["=", "draft_rev", ":draftRev"],
+      ["=", "author", ":author"],
+      ["=", "archived", 0],
+      ["in", "agent_id", ["query", {"select": ["a.agent_id"], "from": {"table": "m_agent", "as": "a"}, "where": ["and", ["=", "a.tenant_id", "m_agent_draft.tenant_id"], ["=", "a.space_id", ":spaceId"], ["=", "a.agent_id", ":agentId"]]}]],
+      ["=", "draft_rev", ["query", {"select": [["max", "x.draft_rev"]], "from": {"table": "m_agent_draft", "as": "x"}, "where": ["and", ["=", "x.tenant_id", "m_agent_draft.tenant_id"], ["=", "x.draft_id", "m_agent_draft.draft_id"]]}]]
+    ]
+  },
+  "agent.draftRevision": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "author": "text"},
+    "types": {"revision": "int"},
+    "select": [{"as": "revision", "expr": ["+", ["count"], ["coalesce", ["sum", "d.archived"], 0]]}],
+    "from": {"table": "m_agent_draft", "as": "d"},
+    "joins": [{"from": {"table": "m_agent", "as": "a"}, "using": ["tenant_id", "agent_id"]}],
+    "where": ["and", ["=", "d.tenant_id", ":tenantId"], ["=", "a.space_id", ":spaceId"], ["=", "d.author", ":author"]]
+  },
+  "agent.drafts": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "author": "text", "beforeMs": "int", "beforeDraftId": "text", "take": "int"},
+    "select": [{"as": "agentId", "expr": "d.agent_id"}, {"as": "draftId", "expr": "d.draft_id"}, {"as": "revision", "expr": "d.draft_rev"}, "d.title", {"as": "sourceVersion", "expr": "d.source_version"}, {"as": "changedMs", "expr": "d.changed_ms"}],
+    "from": {"table": "m_agent_draft", "as": "d"},
+    "joins": [{"from": {"table": "m_agent", "as": "a"}, "using": ["tenant_id", "agent_id"]}],
+    "where": ["and",
+      ["=", "d.tenant_id", ":tenantId"],
+      ["=", "a.space_id", ":spaceId"],
+      ["=", "d.author", ":author"],
+      ["=", "d.archived", 0],
+      ["=", "d.draft_rev", ["query", {"select": [["max", "x.draft_rev"]], "from": {"table": "m_agent_draft", "as": "x"}, "where": ["and", ["=", "x.tenant_id", "d.tenant_id"], ["=", "x.draft_id", "d.draft_id"]]}]],
+      ["<", ["tuple", "d.changed_ms", "d.draft_id"], ["tuple", ":beforeMs", ":beforeDraftId"]]
+    ],
+    "order": ["-d.changed_ms", "-d.draft_id"],
+    "limit": ":take"
+  },
+  "agent.versionRevision": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "types": {"revision": "int"},
+    "select": [{"as": "revision", "expr": ["+", ["count"], ["count", "v.withdrawn_ms"]]}],
+    "from": {"table": "m_agent_release", "as": "v"},
+    "joins": [{"from": {"table": "m_agent", "as": "a"}, "using": ["tenant_id", "agent_id"]}],
+    "where": ["and", ["=", "v.tenant_id", ":tenantId"], ["=", "a.space_id", ":spaceId"]]
+  },
+  "agent.versions": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "state": "text?", "beforeMs": "int", "beforeAgentId": "text", "beforeVersion": "int", "take": "int"},
+    "select": [{"as": "agentId", "expr": "v.agent_id"}, "v.version", "v.title", "v.state", {"as": "publishedMs", "expr": "v.published_ms"}, {"as": "reviewId", "expr": "v.review_id"}],
+    "from": {"table": "m_agent_release", "as": "v"},
+    "joins": [{"from": {"table": "m_agent", "as": "a"}, "using": ["tenant_id", "agent_id"]}],
+    "where": ["and",
+      ["=", "v.tenant_id", ":tenantId"],
+      ["=", "a.space_id", ":spaceId"],
+      ["=", "v.state", ["coalesce", ":state", "v.state"]],
+      ["<", ["tuple", "v.published_ms", "v.agent_id", "v.version"], ["tuple", ":beforeMs", ":beforeAgentId", ":beforeVersion"]]
+    ],
+    "order": ["-v.published_ms", "-v.agent_id", "-v.version"],
+    "limit": ":take"
+  },
+  "agent.release": {
+    "mode": "one",
+    "params": {"tenantId": "text", "agentId": "text", "version": "int"},
+    "select": ["v.tenant_id", "v.agent_id", "v.version", "v.review_id", "v.title", "v.content_id", "v.digest", "v.publisher", "v.member_epoch", "v.identity_epoch", "v.model_id", "v.model_ver", "v.environment_id", "v.environment_rev", "v.published_ms", "v.withdrawn_ms", "v.state", "a.space_id"],
+    "from": {"table": "m_agent_release", "as": "v"},
+    "joins": [{"from": {"table": "m_agent", "as": "a"}, "using": ["tenant_id", "agent_id"]}],
+    "where": ["and", ["=", "v.tenant_id", ":tenantId"], ["=", "v.agent_id", ":agentId"], ["=", "v.version", ":version"]]
+  },
+  "agent.sampleRev": {
+    "mode": "one",
+    "params": {"tenantId": "text", "agentId": "text"},
+    "types": {"revision": "int"},
+    "select": [{"as": "revision", "expr": ["coalesce", ["max", "revision"], 0]}],
+    "from": "m_test_sample",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "agent_id", ":agentId"]]
+  },
+  "agent.samples": {
+    "mode": "all",
+    "params": {"tenantId": "text", "agentId": "text", "revision": "int"},
+    "select": ["s.tenant_id", "s.agent_id", "s.revision", "s.sample_id", "s.position", "s.fingerprint", "s.content_id", "s.created_ms", "c.curator", "c.curator_epoch", "c.curator_membership"],
+    "from": {"table": "m_test_sample", "as": "s"},
+    "joins": [{"from": {"table": "m_test_curation", "as": "c"}, "left": true, "using": ["tenant_id", "agent_id", "content_id"]}],
+    "where": ["and", ["=", "s.tenant_id", ":tenantId"], ["=", "s.agent_id", ":agentId"], ["=", "s.revision", ":revision"]],
+    "order": ["s.position"]
+  },
+  "agent.sample": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "revision": "int", "sampleId": "text", "position": "int", "fingerprint": "text", "contentId": "text", "createdMs": "int"},
+    "insert": "m_test_sample",
+    "values": {"tenant_id": ":tenantId", "agent_id": ":agentId", "revision": ":revision", "sample_id": ":sampleId", "position": ":position", "fingerprint": ":fingerprint", "content_id": ":contentId", "created_ms": ":createdMs"}
+  },
+  "agent.curate": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "contentId": "text", "curator": "text", "curatorEpoch": "int", "curatorMembership": "int"},
+    "insert": "m_test_curation",
+    "values": {"tenant_id": ":tenantId", "agent_id": ":agentId", "content_id": ":contentId", "curator": ":curator", "curator_epoch": ":curatorEpoch", "curator_membership": ":curatorMembership"}
+  },
+  "agent.trial": {
+    "mode": "write",
+    "params": {"tenantId": "text", "runId": "text", "draftId": "text", "draftRev": "int", "sampleRev": "int", "sampleId": "text", "fingerprint": "text", "delivery": "text", "evidence": "text"},
+    "insert": "m_trial_result",
+    "values": {"tenant_id": ":tenantId", "run_id": ":runId", "draft_id": ":draftId", "draft_rev": ":draftRev", "sample_rev": ":sampleRev", "sample_id": ":sampleId", "fingerprint": ":fingerprint", "delivery": ":delivery", "evidence": ":evidence"}
+  },
+  "agent.result": {
+    "mode": "one",
+    "params": {"tenantId": "text", "runId": "text", "actor": "text", "spaceId": "text"},
+    "select": ["r.tenant_id", "r.run_id", "r.kind", "r.target_id", "r.target_rev", "r.digest", "r.actor", "r.space_id", "r.state", "r.created_ms", "r.finished_ms", "r.proof_id", "t.delivery"],
+    "from": {"table": "m_test_run", "as": "r"},
+    "joins": [{"from": {"table": "m_trial_result", "as": "t"}, "using": ["tenant_id", "run_id"]}],
+    "where": ["and",
+      ["=", "r.tenant_id", ":tenantId"],
+      ["=", "r.run_id", ":runId"],
+      ["=", "r.actor", ":actor"],
+      ["=", "r.space_id", ":spaceId"],
+      ["=", "r.kind", {"value": "candidate"}]
+    ]
+  },
+  "agent.interrupted": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": ["r.run_id", "r.actor", "r.space_id", "a.allocation_id"],
+    "from": {"table": "m_test_run", "as": "r"},
+    "joins": [{"from": {"table": "m_test_allocation", "as": "a"}, "using": ["tenant_id", "run_id"]}],
+    "where": ["and",
+      ["=", "r.tenant_id", ":tenantId"],
+      ["=", "r.kind", {"value": "candidate"}],
+      ["=", "r.state", {"value": "pending"}],
+      ["=", "a.state", {"value": "held"}]
+    ]
+  },
+  "agent.evidence": {
+    "mode": "all",
+    "params": {"tenantId": "text", "draftId": "text", "draftRev": "int", "sampleRev": "int", "delivery": "text", "evidence": "text", "spaceId": "text", "finishedMs": "int?"},
+    "select": ["t.sample_id", "t.fingerprint", "r.run_id", "r.proof_id"],
+    "from": {"table": "m_trial_result", "as": "t"},
+    "joins": [
+      {"from": {"table": "m_test_run", "as": "r"}, "using": ["tenant_id", "run_id"]},
+      {"from": {"table": "m_test_allocation", "as": "a"}, "using": ["tenant_id", "run_id"]}
+    ],
+    "where": ["and",
+      ["=", "t.tenant_id", ":tenantId"],
+      ["=", "t.draft_id", ":draftId"],
+      ["=", "t.draft_rev", ":draftRev"],
+      ["=", "t.sample_rev", ":sampleRev"],
+      ["=", "t.delivery", ":delivery"],
+      ["=", "t.evidence", ":evidence"],
+      ["=", "r.space_id", ":spaceId"],
+      ["=", "r.state", {"value": "verified"}],
+      ["is not", "r.proof_id", null],
+      ["=", "a.state", {"value": "released"}],
+      [">", "r.finished_ms", ":finishedMs"]
+    ]
+  },
+  "agent.submit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "reviewId": "text", "draftId": "text", "draftRev": "int", "agentId": "text", "reservedVersion": "int?", "sampleRev": "int", "evidence": "text", "verified": "int", "votes": "int"},
+    "insert": "m_agent_candidate",
+    "values": {"tenant_id": ":tenantId", "review_id": ":reviewId", "draft_id": ":draftId", "draft_rev": ":draftRev", "agent_id": ":agentId", "reserved_version": ":reservedVersion", "sample_rev": ":sampleRev", "evidence": ":evidence", "verified": ":verified", "votes": ":votes", "revision": 1}
+  },
+  "agent.reviewInProgress": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "author": "text", "draftId": "text", "draftRev": "int", "evidence": "text"},
+    "select": ["c.review_id"],
+    "from": {"table": "m_agent_candidate", "as": "c"},
+    "joins": [{"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]}],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "r.space_id", ":spaceId"],
+      ["=", "r.author", ":author"],
+      ["=", "c.draft_id", ":draftId"],
+      ["=", "c.draft_rev", ":draftRev"],
+      ["=", "c.evidence", ":evidence"],
+      ["in", "r.state", {"value": "pending"}, {"value": "approved"}]
+    ],
+    "order": ["-r.submitted_ms", "c.review_id"],
+    "limit": 1
+  },
+  "agent.candidate": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "reviewId": "text"},
+    "select": ["c.tenant_id", "c.review_id", "c.draft_id", "c.draft_rev", "c.agent_id", "c.reserved_version", "c.sample_rev", "c.evidence", "c.verified", "c.votes", "c.revision", "r.author", "r.space_id", "r.digest", "r.state", "r.submitted_ms", "r.reviewer", "d.title", "d.content_id", {"as": "draft_digest", "expr": "d.digest"}, "d.source_version", "d.archived", {"as": "published_version", "expr": "v.version"}],
+    "from": {"table": "m_agent_candidate", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_agent_draft", "as": "d"}, "on": ["and", ["=", "d.tenant_id", "c.tenant_id"], ["=", "d.draft_id", "c.draft_id"], ["=", "d.draft_rev", "c.draft_rev"]]},
+      {"from": {"table": "m_agent_release", "as": "v"}, "left": true, "on": ["and", ["=", "v.tenant_id", "c.tenant_id"], ["=", "v.review_id", "c.review_id"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "r.space_id", ":spaceId"], ["=", "c.review_id", ":reviewId"]]
+  },
+  "agent.candidates": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": ["c.tenant_id", "c.review_id", "c.draft_id", "c.draft_rev", "c.agent_id", "c.reserved_version", "c.sample_rev", "c.evidence", "c.verified", "c.votes", "c.revision", "r.author", "r.space_id", "r.digest", "r.state", "r.submitted_ms", "r.reviewer", "d.title", "d.content_id", {"as": "draft_digest", "expr": "d.digest"}, "d.source_version", "d.archived", {"as": "published_version", "expr": "v.version"}],
+    "from": {"table": "m_agent_candidate", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_agent_draft", "as": "d"}, "on": ["and", ["=", "d.tenant_id", "c.tenant_id"], ["=", "d.draft_id", "c.draft_id"], ["=", "d.draft_rev", "c.draft_rev"]]},
+      {"from": {"table": "m_agent_release", "as": "v"}, "left": true, "on": ["and", ["=", "v.tenant_id", "c.tenant_id"], ["=", "v.review_id", "c.review_id"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "r.space_id", ":spaceId"]],
+    "order": ["-r.submitted_ms"]
+  },
+  "agent.advance": {
+    "mode": "write",
+    "params": {"tenantId": "text", "reviewId": "text", "revision": "int"},
+    "update": "m_agent_candidate",
+    "set": {"revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "review_id", ":reviewId"], ["=", "revision", ":revision"]]
+  },
+  "agent.cancel": {
+    "mode": "write",
+    "params": {"decidedMs": "int?", "tenantId": "text", "reviewId": "text", "author": "text"},
+    "update": "m_review_request",
+    "set": {"state": {"value": "cancelled"}, "decided_ms": ":decidedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "review_id", ":reviewId"], ["=", "author", ":author"], ["=", "state", {"value": "pending"}]]
+  },
+  "agent.vote": {
+    "mode": "write",
+    "params": {"tenantId": "text", "reviewId": "text", "reviewer": "text", "personHash": "text", "membershipEpoch": "int", "decision": "text", "votedMs": "int"},
+    "insert": "m_review_vote",
+    "values": {"tenant_id": ":tenantId", "review_id": ":reviewId", "reviewer": ":reviewer", "person_hash": ":personHash", "membership_epoch": ":membershipEpoch", "decision": ":decision", "voted_ms": ":votedMs"}
+  },
+  "agent.votes": {
+    "mode": "all",
+    "params": {"tenantId": "text", "reviewId": "text"},
+    "select": ["tenant_id", "review_id", "reviewer", "person_hash", "membership_epoch", "decision", "voted_ms"],
+    "from": "m_review_vote",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "review_id", ":reviewId"]]
+  },
+  "agent.publish": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "version": "int", "reviewId": "text", "title": "text", "contentId": "text", "digest": "text", "publisher": "text", "memberEpoch": "int", "identityEpoch": "int", "modelId": "text", "modelVer": "int", "environmentId": "text", "environmentRev": "int", "publishedMs": "int"},
+    "insert": "m_agent_release",
+    "values": {"tenant_id": ":tenantId", "agent_id": ":agentId", "version": ":version", "review_id": ":reviewId", "title": ":title", "content_id": ":contentId", "digest": ":digest", "publisher": ":publisher", "member_epoch": ":memberEpoch", "identity_epoch": ":identityEpoch", "model_id": ":modelId", "model_ver": ":modelVer", "environment_id": ":environmentId", "environment_rev": ":environmentRev", "published_ms": ":publishedMs", "withdrawn_ms": null, "state": {"value": "active"}}
+  },
+  "agent.withdraw": {
+    "mode": "write",
+    "params": {"withdrawnMs": "int?", "tenantId": "text", "agentId": "text", "version": "int"},
+    "update": "m_agent_release",
+    "set": {"state": {"value": "withdrawn"}, "withdrawn_ms": ":withdrawnMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "agent_id", ":agentId"], ["=", "version", ":version"], ["=", "state", {"value": "active"}]]
+  },
+  "agent.dependency": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "version": "int", "kind": "text", "assetId": "text", "assetVer": "int", "digest": "text"},
+    "insert": "m_release_asset",
+    "values": {"tenant_id": ":tenantId", "agent_id": ":agentId", "version": ":version", "kind": ":kind", "asset_id": ":assetId", "asset_ver": ":assetVer", "digest": ":digest"}
+  },
+  "grant.issue": {
+    "mode": "write",
+    "params": {"tenantId": "text", "basisId": "text", "agentId": "text", "version": "int", "reviewId": "text", "grantId": "text", "targetKind": "text", "targetId": "text", "purpose": "text", "payer": "text", "allowedFields": "text", "sponsorSpace": "text?"},
+    "insert": "m_asset_access",
+    "values": {"tenant_id": ":tenantId", "basis_id": ":basisId", "agent_id": ":agentId", "version": ":version", "review_id": ":reviewId", "grant_id": ":grantId", "grant_rev": 1, "target_kind": ":targetKind", "target_id": ":targetId", "purpose": ":purpose", "payer": ":payer", "allowed_fields": ":allowedFields", "accepted_fields": null, "receiver": null, "receiver_epoch": null, "revision": 1, "state": {"value": "pending"}, "sponsor_space": ":sponsorSpace"}
+  },
+  "grant.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "basisId": "text"},
+    "select": ["b.tenant_id", "b.basis_id", "b.agent_id", "b.version", "b.review_id", "b.grant_id", "b.grant_rev", "b.target_kind", "b.target_id", "b.purpose", "b.payer", "b.allowed_fields", "b.accepted_fields", "b.receiver", "b.receiver_epoch", "b.revision", "b.state", "b.sponsor_space", "r.author", "r.digest", {"as": "review_state", "expr": "r.state"}, "g.valid_from", "g.expires_ms", {"as": "grant_state", "expr": "g.state"}, {"as": "policy_state", "expr": "p.state"}, "p.policy_id", "p.policy_rev", {"as": "source", "expr": "a.space_id"}, {"as": "release_state", "expr": "v.state"}, "v.title", "s.automatic", "s.stopped_ms", "s.finish_until", "r.reviewer", "v.publisher", {"as": "sponsor_member", "expr": "x.approver"}, {"as": "sponsor_epoch", "expr": "x.membership_epoch"}, {"as": "sponsor_identity", "expr": "x.identity_epoch"}, {"as": "sponsor_revoked", "expr": "x.revoked_ms"}],
+    "from": {"table": "m_asset_access", "as": "b"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_resource_grantee", "as": "g"}, "using": ["tenant_id", "grant_id", "grant_rev"]},
+      {"from": {"table": "m_access_policy", "as": "p"}, "using": ["tenant_id", "policy_id", "policy_rev"]},
+      {"from": {"table": "m_agent", "as": "a"}, "on": ["and", ["=", "a.tenant_id", "b.tenant_id"], ["=", "a.agent_id", "b.agent_id"]]},
+      {"from": {"table": "m_agent_release", "as": "v"}, "on": ["and", ["=", "v.tenant_id", "b.tenant_id"], ["=", "v.agent_id", "b.agent_id"], ["=", "v.version", "b.version"]]},
+      {"from": {"table": "m_release_scope", "as": "s"}, "left": true, "on": ["and", ["=", "s.tenant_id", "b.tenant_id"], ["=", "s.basis_id", "b.basis_id"]]},
+      {"from": {"table": "m_basis_sponsorship", "as": "x"}, "left": true, "on": ["and", ["=", "x.tenant_id", "b.tenant_id"], ["=", "x.basis_id", "b.basis_id"], ["=", "x.sponsor_space", "b.sponsor_space"]]}
+    ],
+    "where": ["and",
+      ["=", "b.tenant_id", ":tenantId"],
+      ["=", "g.target_kind", "b.target_kind"],
+      ["=", "g.target_id", "b.target_id"],
+      ["=", "p.resource_kind", {"value": "agent"}],
+      ["=", "p.resource_id", "b.basis_id"],
+      ["=", "p.action", "b.purpose"],
+      ["=", "b.basis_id", ":basisId"]
+    ]
+  },
+  "grant.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text?", "targetIdAlternative": "text"},
+    "select": ["b.tenant_id", "b.basis_id", "b.agent_id", "b.version", "b.review_id", "b.grant_id", "b.grant_rev", "b.target_kind", "b.target_id", "b.purpose", "b.payer", "b.allowed_fields", "b.accepted_fields", "b.receiver", "b.receiver_epoch", "b.revision", "b.state", "b.sponsor_space", "r.author", "r.digest", {"as": "review_state", "expr": "r.state"}, "g.valid_from", "g.expires_ms", {"as": "grant_state", "expr": "g.state"}, {"as": "policy_state", "expr": "p.state"}, "p.policy_id", "p.policy_rev", {"as": "source", "expr": "a.space_id"}, {"as": "release_state", "expr": "v.state"}, "v.title", "s.automatic", "s.activated_ms", "s.stopped_ms", "s.finish_until", "r.reviewer", "v.publisher", {"as": "sponsor_member", "expr": "x.approver"}, {"as": "sponsor_epoch", "expr": "x.membership_epoch"}, {"as": "sponsor_identity", "expr": "x.identity_epoch"}, {"as": "sponsor_revoked", "expr": "x.revoked_ms"}],
+    "from": {"table": "m_asset_access", "as": "b"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_resource_grantee", "as": "g"}, "using": ["tenant_id", "grant_id", "grant_rev"]},
+      {"from": {"table": "m_access_policy", "as": "p"}, "using": ["tenant_id", "policy_id", "policy_rev"]},
+      {"from": {"table": "m_agent", "as": "a"}, "on": ["and", ["=", "a.tenant_id", "b.tenant_id"], ["=", "a.agent_id", "b.agent_id"]]},
+      {"from": {"table": "m_agent_release", "as": "v"}, "on": ["and", ["=", "v.tenant_id", "b.tenant_id"], ["=", "v.agent_id", "b.agent_id"], ["=", "v.version", "b.version"]]},
+      {"from": {"table": "m_release_scope", "as": "s"}, "left": true, "on": ["and", ["=", "s.tenant_id", "b.tenant_id"], ["=", "s.basis_id", "b.basis_id"]]},
+      {"from": {"table": "m_basis_sponsorship", "as": "x"}, "left": true, "on": ["and", ["=", "x.tenant_id", "b.tenant_id"], ["=", "x.basis_id", "b.basis_id"], ["=", "x.sponsor_space", "b.sponsor_space"]]}
+    ],
+    "where": ["and",
+      ["=", "b.tenant_id", ":tenantId"],
+      ["=", "g.target_kind", "b.target_kind"],
+      ["=", "g.target_id", "b.target_id"],
+      ["=", "p.resource_kind", {"value": "agent"}],
+      ["=", "p.resource_id", "b.basis_id"],
+      ["=", "p.action", "b.purpose"],
+      ["or", ["=", "a.space_id", ":spaceId"], ["and", ["=", "b.target_kind", {"value": "space"}], ["=", "b.target_id", ":spaceId"]], ["and", ["=", "b.target_kind", {"value": "member"}], ["=", "b.target_id", ":targetIdAlternative"]]]
+    ],
+    "order": ["-r.submitted_ms"]
+  },
+  "grant.visible": {
+    "mode": "all",
+    "params": {"tenantId": "text", "purpose": "text", "targetId": "text?", "targetIdAlternative": "text"},
+    "select": ["b.tenant_id", "b.basis_id", "b.agent_id", "b.version", "b.review_id", "b.grant_id", "b.grant_rev", "b.target_kind", "b.target_id", "b.purpose", "b.payer", "b.allowed_fields", "b.accepted_fields", "b.receiver", "b.receiver_epoch", "b.revision", "b.state", "b.sponsor_space", "r.author", "r.digest", {"as": "review_state", "expr": "r.state"}, "g.valid_from", "g.expires_ms", {"as": "grant_state", "expr": "g.state"}, {"as": "policy_state", "expr": "p.state"}, "p.policy_id", "p.policy_rev", {"as": "source", "expr": "a.space_id"}, {"as": "release_state", "expr": "v.state"}, "v.title", "s.automatic", "s.stopped_ms", "s.finish_until", "r.reviewer", "v.publisher", {"as": "sponsor_member", "expr": "x.approver"}, {"as": "sponsor_epoch", "expr": "x.membership_epoch"}, {"as": "sponsor_identity", "expr": "x.identity_epoch"}, {"as": "sponsor_revoked", "expr": "x.revoked_ms"}],
+    "from": {"table": "m_asset_access", "as": "b"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_resource_grantee", "as": "g"}, "using": ["tenant_id", "grant_id", "grant_rev"]},
+      {"from": {"table": "m_access_policy", "as": "p"}, "using": ["tenant_id", "policy_id", "policy_rev"]},
+      {"from": {"table": "m_agent", "as": "a"}, "on": ["and", ["=", "a.tenant_id", "b.tenant_id"], ["=", "a.agent_id", "b.agent_id"]]},
+      {"from": {"table": "m_agent_release", "as": "v"}, "on": ["and", ["=", "v.tenant_id", "b.tenant_id"], ["=", "v.agent_id", "b.agent_id"], ["=", "v.version", "b.version"]]},
+      {"from": {"table": "m_release_scope", "as": "s"}, "left": true, "on": ["and", ["=", "s.tenant_id", "b.tenant_id"], ["=", "s.basis_id", "b.basis_id"]]},
+      {"from": {"table": "m_basis_sponsorship", "as": "x"}, "left": true, "on": ["and", ["=", "x.tenant_id", "b.tenant_id"], ["=", "x.basis_id", "b.basis_id"], ["=", "x.sponsor_space", "b.sponsor_space"]]}
+    ],
+    "where": ["and",
+      ["=", "b.tenant_id", ":tenantId"],
+      ["=", "g.target_kind", "b.target_kind"],
+      ["=", "g.target_id", "b.target_id"],
+      ["=", "p.resource_kind", {"value": "agent"}],
+      ["=", "p.resource_id", "b.basis_id"],
+      ["=", "p.action", "b.purpose"],
+      ["=", "b.state", {"value": "active"}],
+      ["=", "b.purpose", ":purpose"],
+      ["or", ["and", ["=", "b.target_kind", {"value": "space"}], ["=", "b.target_id", ":targetId"]], ["and", ["=", "b.target_kind", {"value": "member"}], ["=", "b.target_id", ":targetIdAlternative"]]]
+    ],
+    "order": ["b.agent_id", "b.version", "b.basis_id"]
+  },
+  "grant.change": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "basisId": "text", "revision": "int", "previousState": "text"},
+    "update": "m_asset_access",
+    "set": {"revision": ["+", "revision", 1], "state": ":state"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "basis_id", ":basisId"], ["=", "revision", ":revision"], ["=", "state", ":previousState"]]
+  },
+  "grant.accept": {
+    "mode": "write",
+    "params": {"receiver": "text?", "receiverEpoch": "int?", "acceptedFields": "text?", "tenantId": "text", "basisId": "text", "revision": "int"},
+    "update": "m_asset_access",
+    "set": {"state": {"value": "accepted"}, "receiver": ":receiver", "receiver_epoch": ":receiverEpoch", "accepted_fields": ":acceptedFields", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "basis_id", ":basisId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "approved"}]
+    ]
+  },
+  "grant.restrict": {
+    "mode": "write",
+    "params": {"allowedFields": "text", "acceptedFields": "text?", "tenantId": "text", "basisId": "text", "revision": "int"},
+    "update": "m_asset_access",
+    "set": {"allowed_fields": ":allowedFields", "accepted_fields": ":acceptedFields", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "basis_id", ":basisId"],
+      ["=", "revision", ":revision"],
+      ["in", "state", {"value": "approved"}, {"value": "accepted"}, {"value": "active"}, {"value": "stopped"}]
+    ]
+  },
+  "grant.narrow": {
+    "mode": "write",
+    "params": {"acceptedFields": "text?", "tenantId": "text", "basisId": "text", "revision": "int"},
+    "update": "m_asset_access",
+    "set": {"accepted_fields": ":acceptedFields", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "basis_id", ":basisId"],
+      ["=", "revision", ":revision"],
+      ["in", "state", {"value": "accepted"}, {"value": "active"}]
+    ]
+  },
+  "grant.scope": {
+    "mode": "write",
+    "params": {"tenantId": "text", "basisId": "text", "automatic": "int", "activatedMs": "int"},
+    "insert": "m_release_scope",
+    "values": {"tenant_id": ":tenantId", "basis_id": ":basisId", "automatic": ":automatic", "activated_ms": ":activatedMs", "stopped_ms": null, "finish_until": null}
+  },
+  "grant.stop": {
+    "mode": "write",
+    "params": {"stoppedMs": "int?", "finishUntil": "int?", "tenantId": "text", "basisId": "text"},
+    "update": "m_release_scope",
+    "set": {"stopped_ms": ":stoppedMs", "finish_until": ":finishUntil"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "basis_id", ":basisId"], ["is", "stopped_ms", null]]
+  },
+  "grant.selection": {
+    "mode": "one",
+    "params": {"tenantId": "text", "agentId": "text", "spaceId": "text?", "kind": "text"},
+    "select": ["tenant_id", "agent_id", "space_id", "kind", "revision", "basis_id", "baseline", "expires_ms", "changed_ms", "basis_rev", "baseline_rev"],
+    "from": "m_release_selection",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "agent_id", ":agentId"], ["=", "space_id", ":spaceId"], ["=", "kind", ":kind"]]
+  },
+  "grant.currentPilot": {
+    "mode": "one",
+    "params": {"tenantId": "text", "agentId": "text"},
+    "select": ["tenant_id", "agent_id", "space_id", "kind", "revision", "basis_id", "baseline", "expires_ms", "changed_ms", "basis_rev", "baseline_rev"],
+    "from": "m_release_selection",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "agent_id", ":agentId"], ["=", "kind", {"value": "pilot"}], ["is not", "baseline", null]]
+  },
+  "grant.clearPilot": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "expiresMs": "int"},
+    "update": "m_release_selection",
+    "set": {"baseline": null},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "agent_id", ":agentId"],
+      ["=", "kind", {"value": "pilot"}],
+      ["is not", "baseline", null],
+      ["<=", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "grant.select": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "spaceId": "text", "kind": "text", "revision": "int", "basisId": "text", "baseline": "text?", "expiresMs": "int?", "changedMs": "int", "basisRev": "int?", "baselineRev": "int?"},
+    "insert": "m_release_selection",
+    "values": {"tenant_id": ":tenantId", "agent_id": ":agentId", "space_id": ":spaceId", "kind": ":kind", "revision": ":revision", "basis_id": ":basisId", "baseline": ":baseline", "expires_ms": ":expiresMs", "changed_ms": ":changedMs", "basis_rev": ":basisRev", "baseline_rev": ":baselineRev"},
+    "conflict": {"keys": ["tenant_id", "agent_id", "space_id", "kind"], "set": {"revision": "excluded.revision", "basis_id": "excluded.basis_id", "baseline": "excluded.baseline", "expires_ms": "excluded.expires_ms", "changed_ms": "excluded.changed_ms", "basis_rev": "excluded.basis_rev", "baseline_rev": "excluded.baseline_rev"}, "where": ["=", ["+", "revision", 1], "excluded.revision"]}
+  },
+  "grant.pilot": {
+    "mode": "write",
+    "params": {"tenantId": "text", "basisId": "text", "revision": "int", "memberId": "text", "membershipEpoch": "int", "personHash": "text"},
+    "insert": "m_pilot_member",
+    "values": {"tenant_id": ":tenantId", "basis_id": ":basisId", "revision": ":revision", "member_id": ":memberId", "membership_epoch": ":membershipEpoch", "person_hash": ":personHash"}
+  },
+  "grant.isPilot": {
+    "mode": "one",
+    "params": {"tenantId": "text", "basisId": "text", "revision": "int", "memberId": "text", "membershipEpoch": "int", "personHash": "text"},
+    "types": {"present": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "m_pilot_member",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "basis_id", ":basisId"],
+      ["=", "revision", ":revision"],
+      ["=", "member_id", ":memberId"],
+      ["=", "membership_epoch", ":membershipEpoch"],
+      ["=", "person_hash", ":personHash"]
+    ]
+  },
+  "grant.member": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "memberId": "text"},
+    "select": ["sm.membership_epoch", "sm.role", "m.identity_epoch"],
+    "from": {"table": "m_space_member", "as": "sm"},
+    "joins": [
+      {"from": {"table": "m_member", "as": "m"}, "using": ["tenant_id", "member_id"]},
+      {"from": {"table": "m_space", "as": "s"}, "using": ["tenant_id", "space_id"]}
+    ],
+    "where": ["and",
+      ["=", "sm.tenant_id", ":tenantId"],
+      ["=", "sm.space_id", ":spaceId"],
+      ["=", "sm.member_id", ":memberId"],
+      ["=", "sm.active", 1],
+      ["=", "m.active", 1],
+      ["=", "m.node", 0],
+      ["=", "s.state", {"value": "active"}]
+    ]
+  },
+  "grant.direct": {
+    "mode": "one",
+    "params": {"tenantId": "text", "memberId": "text"},
+    "select": ["identity_epoch"],
+    "from": "m_member",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "member_id", ":memberId"], ["=", "active", 1], ["=", "node", 0]]
+  },
+  "agent.defaultEnvironment": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": ["environment_id"],
+    "from": "m_deployment_default",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"]]
+  },
+  "model.releaseImpact": {
+    "mode": "one",
+    "params": {"tenantId": "text", "modelId": "text", "modelVer": "int", "expiresMs": "int"},
+    "types": {"releases": "int", "deployments": "int", "pilots": "int"},
+    "with": [
+      {"name": "versions", "query": {"select": ["tenant_id", "agent_id", "version"], "from": "m_agent_release", "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "model_id", ":modelId"], ["=", "model_ver", ":modelVer"], ["=", "state", {"value": "active"}]]}},
+      {"name": "live", "query": {"select": ["a.tenant_id", "a.basis_id"], "from": "versions", "joins": [{"from": {"table": "m_asset_access", "as": "a"}, "using": ["tenant_id", "agent_id", "version"]}, {"from": {"table": "m_resource_grantee", "as": "g"}, "using": ["tenant_id", "grant_id", "grant_rev"]}], "where": ["and", ["=", "a.state", {"value": "active"}], ["=", "g.state", {"value": "active"}], [">", "g.expires_ms", ":expiresMs"]]}}
+    ],
+    "select": [{"as": "releases", "expr": ["query", {"select": [["count"]], "from": "versions"}]}, {"as": "deployments", "expr": ["query", {"select": [["count"]], "from": "live"}]}, {"as": "pilots", "expr": ["query", {"select": [["count"]], "from": "live", "joins": [{"from": {"table": "m_release_selection", "as": "s"}, "using": ["tenant_id", "basis_id"]}], "where": ["and", ["=", "s.kind", {"value": "pilot"}], ["is not", "s.baseline", null], [">", "s.expires_ms", ":expiresMs"]]}]}]
+  },
+  "model.candidateImpact": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": ["d.content_id"],
+    "from": {"table": "m_agent_candidate", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_agent_draft", "as": "d"}, "using": ["tenant_id", "draft_id", "draft_rev"]},
+      {"from": {"table": "m_agent_release", "as": "v"}, "left": true, "using": ["tenant_id", "review_id"]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["in", "r.state", {"value": "pending"}, {"value": "approved"}],
+      ["is", "v.review_id", null],
+      ["=", "d.archived", 0]
+    ]
+  },
+  "grant.sponsors": {
+    "mode": "all",
+    "params": {"tenantId": "text", "sponsorSpace": "text"},
+    "select": ["basis_id"],
+    "from": "m_asset_access",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "sponsor_space", ":sponsorSpace"],
+      ["not", ["in", "state", {"value": "pending"}, {"value": "revoked"}, {"value": "withdrawn"}]]
+    ],
+    "order": ["basis_id"]
+  },
+  "grant.sponsor": {
+    "mode": "write",
+    "params": {"tenantId": "text", "basisId": "text", "sponsorSpace": "text", "approver": "text", "identityEpoch": "int", "membershipEpoch": "int", "approvedMs": "int"},
+    "insert": "m_basis_sponsorship",
+    "values": {"tenant_id": ":tenantId", "basis_id": ":basisId", "sponsor_space": ":sponsorSpace", "approver": ":approver", "identity_epoch": ":identityEpoch", "membership_epoch": ":membershipEpoch", "approved_ms": ":approvedMs", "revoked_ms": null, "revoker": null}
+  },
+  "grant.unsponsor": {
+    "mode": "write",
+    "params": {"revokedMs": "int?", "revoker": "text?", "tenantId": "text", "basisId": "text"},
+    "update": "m_basis_sponsorship",
+    "set": {"revoked_ms": ":revokedMs", "revoker": ":revoker"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "basis_id", ":basisId"], ["is", "revoked_ms", null]]
+  },
+  "grant.fund": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "basisId": "text", "basisRevision": "int", "producerSpace": "text?"},
+    "insert": "m_charge_basis",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "basis_id": ":basisId", "basis_revision": ":basisRevision", "producer_space": ":producerSpace"}
+  },
+  "grant.funding": {
+    "mode": "one",
+    "params": {"tenantId": "text", "originKey": "text"},
+    "select": ["tenant_id", "origin_key", "basis_id", "basis_revision", "producer_space"],
+    "from": "m_charge_basis",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin_key", ":originKey"]]
+  },
+  "index.agents": {
+    "mode": "all",
+    "params": {"tenantId":"text","after":"int"},
+    "select": [{"as":"position","expr":"x.rowid"},"a.space_id","x.agent_id","x.version","x.title","x.digest"],
+    "from": {"table":"m_agent_release","as":"x"},
+    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","x.state",{"value":"active"}]],
+    "types": {"position":"int"},
+    "joins": [{"from":{"table":"m_agent","as":"a"},"using":["tenant_id","agent_id"]}],
+    "order": ["x.rowid"],
+    "limit": 100
+  },
+  "index.deployments": {
+    "mode": "all",
+    "params": {"tenantId":"text","after":"int"},
+    "select": [{"as":"position","expr":"x.rowid"},"basis_id"],
+    "from": {"table":"m_asset_access","as":"x"},
+    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","x.state",{"value":"active"}]],
+    "types": {"position":"int"},
+    "order": ["x.rowid"],
+    "limit": 100
+  }
+}

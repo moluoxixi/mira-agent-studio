@@ -10,6 +10,12 @@
 
 **临界点。** 取票、补权返回、待发领取、最终发送与结果交付分别判断，原号及回执独立留存。待发失权不得发送，可能已发只能先按原号核实。已确认业务不随版本退役重做。受限查单和保全资格不得用于重算或外发正文。
 
+### 首次接入和运行列表的区别
+
+服务发布的完成条件见[通用 MCP 接入](../06-MCP服务与工具/README.md#05-从已知接口到可接入服务)。接入方可以读取有权连接的确切版本。由已发布 Agent 发起时，工具列表必须再与该次已冻结的具体绑定求交。上游清单变化、同授权动作下的新工具、曾经成功的缓存结果均不能扩大集合。外部应用继续按独立开放版本逐次核验，不从 Agent 或搜索目录继承权限。
+
+发布确认、写意图、授权补办、企业回执、再次交付分别核对原服务、工具、路由、调用身份、行列和当前授权。配置不一致的未知结果留待原号核对。禁用旧工具不能开启新工具补跑。
+
 ## 01　一个服务版本的两个入口
 
 ![一个服务版本的两个入口](01-一个服务版本的两个入口.svg)
@@ -93,20 +99,22 @@ G 提供受保护资源元数据。门户按受信发现结果完成授权码和
 
 若合法工具请求在保管或交换环节收到不完整绑定，按[授权失败契约](../../MCP统一授权网关.md#exchange-failure)报告目标授权不可用。只有工具输入本身无效才要求调用方改参数。关闭交互后按[待领材料规则](../../OIDC与业务Token适配.md#first-use-cleanup)核对删除结果，回调响应和界面已关闭都不能单独证明清理完成。
 
-### 历史实现对照
+### 网关与目录的交接
 
-旧 NestJS 版本用 `MIRA_MCP_APPLICATIONS`、`MIRA_ORIGIN` 和团队路径 `/api/mcp/{团队ID}/svc-{服务ID}/v{版本}` 提供外部服务。该段只用于历史协议审计，不属于 DB03 当前入口、权限边界或兼容要求。内部另走连接授权。现有地址、团队管理员复核及自有身份核验均不足以证明新入口通过。当前 Java 申报安装先按[新增授权场景](../../../../task/02-mcp-gateway-and-reuse.md)与[专项验收](../../../../task/02-mcp-gateway-and-reuse.md)取证，Hono 在本地独立安装按同一契约复验。
+控制端用受信身份调用 `POST /gateway/v1/onboarding` 核验、发布和读取获准服务。网关独立提交发布或停用记录与来源事件。目录按 `sourceEpoch` 和 `after` 补读，每次最多 50 条。来源换代或中断时需核对原记录，不能用旧目录恢复权限。具体入口见[服务接入](../06-MCP服务与工具/README.md#05-从已知接口到可接入服务)。
 
 ### 实现入口
 
-- [可见应用与授权](../../../../packages/contracts/src/mcp-access.ts)　`packages/contracts/src/mcp-access.ts`
-- [独立网关 MCP 入口](../../../../services/gateway/src/mcp.ts)　`services/gateway/src/mcp.ts`（原 `apps/api/src/protocols/mcp.ts` 已移除）
-- [应用目录与身份交换](../../../../apps/api/src/modules/gateway/server-trust.ts)　`apps/api/src/modules/gateway/server-trust.ts`
-- [申请与实时判断](../../../../apps/api/src/modules/gateway/server-access.ts)　`apps/api/src/modules/gateway/server-access.ts`
-- [协议处理](../../../../apps/api/src/modules/gateway/server-protocol.ts)　`apps/api/src/modules/gateway/server-protocol.ts`
-- [外部授权面板](../../../../apps/web/src/modules/resources/mcp/components/ServerAccess/index.vue)　`apps/web/src/modules/resources/mcp/components/ServerAccess/index.vue`
-- [内部连接授权](../../../../apps/api/src/modules/connections/registry.ts)　`apps/api/src/modules/connections/registry.ts`
-- [按字段调用接口](../../../../apps/api/src/modules/mcp/business-tool.ts)　`apps/api/src/modules/mcp/business-tool.ts`
+- [独立进程](../../../../services/gateway/src/main.ts)　`services/gateway/src/main.ts`
+- [获准能力](../../../../services/gateway/src/capabilities.ts)　`services/gateway/src/capabilities.ts`
+- [内部请求](../../../../services/gateway/src/internal.ts)　`services/gateway/src/internal.ts`
+- [外部协议](../../../../services/gateway/src/mcp.ts)　`services/gateway/src/mcp.ts`
+- [服务事件](../../../../services/gateway/src/onboarding-events.ts)　`services/gateway/src/onboarding-events.ts`
+- [受控发送](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
+- [原单和回执](../../../../services/gateway/src/journal.ts)　`services/gateway/src/journal.ts`
+- [采购编排](../../../../services/gateway/src/procurement.ts)　`services/gateway/src/procurement.ts`
+- [撤销和事件](../../../../services/gateway/src/events.ts)　`services/gateway/src/events.ts`
+- [网关联验](../../../../tests/authorization/gateway.test.mjs)　`tests/authorization/gateway.test.mjs`
 
 ---
 

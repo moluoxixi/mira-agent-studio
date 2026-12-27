@@ -1,4 +1,4 @@
-import { backends } from '../platform/fixture.mjs'
+import { backends } from './workbench.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -74,7 +74,7 @@ async function fixture(t, backend) {
         nonce: challenge.nonce,
         ...state.claims,
       })
-        .setProtectedHeader({ alg: 'RS256', kid })
+        .setProtectedHeader({ alg: 'RS256', kid: state.keyId ?? kid, typ: state.typ })
         .sign(state.signing)
       return respond({ token_type: 'Bearer', access_token: access, id_token: jwt })
     }
@@ -85,11 +85,11 @@ async function fixture(t, backend) {
         profile: 'C',
         issuer,
         subject: p.subject,
-        tenant: 'org',
+        tenant: 'north',
         appId: 'workbench',
         active: true,
         admitted: true,
-        allow: ['platform.read'],
+        allow: ['app.enter', 'spaces.list'],
         deny: [],
         revision: 1,
         issuedAt: now(),
@@ -104,14 +104,15 @@ async function fixture(t, backend) {
   t.after(() => new Promise((done) => server.close(done)))
   issuer = 'http://127.0.0.1:' + server.address().port
   const { b, base, post, f, s } = await workspace(t, backend, {
-    setup(_, cfg) {
+    events: false,
+    setup(f, cfg) {
       cfg.issuer = issuer
-      clientSecret = cfg.secret
+      clientSecret = f.env[cfg.secretEnv]
       redirect = cfg.origin + '/api/oidc/callback'
     },
   })
   const db = authorizationProbe(t, f)
-  const count = () => db.prepare('SELECT count(*) n FROM web_session').get().n
+  const count = () => db.prepare('SELECT count(*) n FROM m_login_session').get().n
   const start = () => post('oidc')
   async function callback(badPkce = false) {
     const r = await start()
@@ -155,6 +156,9 @@ for (const backend of backends) {
     assert.equal(hit('/info'), 0)
     state.metadata = {}
     await reject('pkce', true)
+    state.typ = 'logout+jwt'
+    await reject('wrong token type')
+    delete state.typ
     for (const [name, claims] of Object.entries({
       issuer: { iss: s.issuer },
       subject: { sub: 'different' },
@@ -176,9 +180,9 @@ for (const backend of backends) {
     state.signing = other.privateKey
     await reject('signature')
     state.signing = signing.privateKey
-    state.key = { ...key, kid: random() }
+    state.keyId = random()
     await reject('unrecognized key')
-    state.key = key
+    delete state.keyId
     state.userinfo = { sub: 'another' }
     await reject('userinfo')
     state.userinfo = {}
@@ -198,7 +202,7 @@ for (const backend of backends) {
     state.claims = { aud: ['workbench'] }
     assert.equal(await success(await callback()), true, 'one registered audience')
     assert.equal(count(), 1)
-    assert.equal((await post('start')).data.me.id, 'operator')
+    assert.equal((await post('v1/session')).data.actor, 'operator')
     assert.equal(s.count('dispatch'), 0)
   })
 }

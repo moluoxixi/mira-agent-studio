@@ -10,7 +10,7 @@
 
 ### 数据产生者与读取范围
 
-使用者可以查看授权范围内的统计和问题反馈。编辑者还能维护题库、组织复测和处理抽查。按 Agent、日期和发布版本限定范围。普通问答、工具操作、岗位与委托、资料与文件、开放式写作等任务类型的判断方式不同。
+使用者可查看获准范围内的统计和问题反馈。普通题由获准作者维护，独立保留题由另一名核题人设置。查看题集、改题、试跑、复测与审核分别核权。按 Agent、日期和发布版本限定复核范围。
 
 | 信息 | 谁或什么产生 | 如何解读 |
 | --- | --- | --- |
@@ -18,7 +18,7 @@
 | 主观评价 | 本次回答的用户可以认可、不认可或清除评价 | 未评价不能算好评。不认可可以进入问题处理，不能直接当作错误事实计数 |
 | 确定性核验 | 规则、原始字段、可核对的制度条款或业务回执 | 区分已核验、发现错误、无法核验。无法确认的结论不应当作正确 |
 | 人工与 AI 评审 | 评审人、已配置的辅助评审模型及最终裁定 | 按要求符合度、完整性、数据依据、逻辑和表达分别记录理由。AI 分数单独显示 |
-| 发布测试 | 当前草稿与指定题库的独立试跑 | 记录每题的通过、失败和未验证情况。版本或题目改变后要核对可比性 |
+| 发布测试 | 当前草稿与指定题集的独立试跑 | 记录通过、失败和未验证。结构化题还需检查[隔离核验记录](../04-Agent与Soul/README.md#送审前核对)，不能仅凭回答中出现预期文字判分 |
 
 ### 统计分母
 
@@ -36,7 +36,7 @@
 
 **多版本对照。** 反馈归实际运行版本、使用范围和本次事实，不按今天的默认回填。送审证据绑定具体候选、依赖、试跑许可、题集、规则、环境和交付模式。任一改变影响验证结论时只重认仍然适用的证据。跨空间复测先验证样本能否用于该目的和模型，缺权使用经核准的合成样本，分别标注覆盖与局限。
 
-按[版本比较口径](../18-用量与预算/README.md#versions)列基线、风险分层、差异及不可比原因。必过项、跨域披露、重复业务效果和未经核准的默认切换单列，不能用均分抵消。小样本、筛选和差分对比的泄露风险须单独控制。
+按[版本比较口径](../18-用量与预算/README.md#多版本共用预算与跨空间分账)列基线、风险分层、差异及不可比原因。必过项、跨域披露、重复业务效果和未经核准的默认切换单列，不能用均分抵消。小样本、筛选和差分对比的泄露风险须单独控制。
 
 同一人拥有两个空间的统计查看权也不能把样题或意见直接送给另一版的评审模型。按获准人群下限、相邻集合、时间窗口及历史查询判断能否推断单人结果。禁止通过总数相减、导出或通知还原已抑制的分组。未设定可靠保护规则时关闭相应细分。评审模型通过统一模型目录按用途另核，结果记录实际版本与用量。
 
@@ -66,16 +66,16 @@
 
 ### 实现入口
 
-- [质量页面](../../../../apps/web/src/modules/management/quality/index.vue)　`apps/web/src/modules/management/quality/index.vue`
-- [反馈处理](../../../../apps/api/src/modules/quality/quality-cases.ts)　`apps/api/src/modules/quality/quality-cases.ts`
-- [抽查和评审](../../../../apps/api/src/modules/quality/quality-review.ts)　`apps/api/src/modules/quality/quality-review.ts`
-- [复测批次](../../../../apps/api/src/modules/quality/quality-runs.ts)　`apps/api/src/modules/quality/quality-runs.ts`
-- [评分规则](../../../../packages/domain/src/quality.ts)　`packages/domain/src/quality.ts`
-- [质量口径](../../../../packages/domain/src/quality-report.ts)　`packages/domain/src/quality-report.ts`
-- [原始字段](../../../../apps/api/src/modules/verification/verification-fields.ts)　`apps/api/src/modules/verification/verification-fields.ts`
-- [扫描和续查](../../../../apps/api/src/modules/verification/verification-scan.ts)　`apps/api/src/modules/verification/verification-scan.ts`
-- [对照回答](../../../../apps/api/src/modules/verification/verification-answer.ts)　`apps/api/src/modules/verification/verification-answer.ts`
-- [制度依据](../../../../apps/api/src/modules/knowledge/policy-doc-facts.ts)　`apps/api/src/modules/knowledge/policy-doc-facts.ts`
+- [回答质量](../../../../apps/web/src/modules/management/quality/pages/platform/index.vue)　`apps/web/src/modules/management/quality/pages/platform/index.vue`
+- [数据核验](../../../../apps/web/src/modules/management/verification/pages/platform/index.vue)　`apps/web/src/modules/management/verification/pages/platform/index.vue`
+- [Java 质量](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceQuality.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceQuality.java`
+- [Hono 质量](../../../../apps/api-hono/src/modules/governance/quality.ts)　`apps/api-hono/src/modules/governance/quality.ts`
+- [Java 复测](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRetest.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRetest.java`
+- [Hono 复测](../../../../apps/api-hono/src/modules/governance/retest.ts)　`apps/api-hono/src/modules/governance/retest.ts`
+- [Java 结构化判分](../../../../apps/api-java/src/main/java/io/mira/platform/TrialCheck.java)　`apps/api-java/src/main/java/io/mira/platform/TrialCheck.java`
+- [Hono 结构化判分](../../../../apps/api-hono/src/modules/release/trial-check.ts)　`apps/api-hono/src/modules/release/trial-check.ts`
+- [隔离试跑](../../../../tests/platform/db03-trial-check.test.mjs)　`tests/platform/db03-trial-check.test.mjs`
+- [治理回归](../../../../tests/platform/db03-governance.test.mjs)　`tests/platform/db03-governance.test.mjs`
 
 ---
 

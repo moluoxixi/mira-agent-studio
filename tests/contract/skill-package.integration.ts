@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { unzipSync, zipSync, strToU8 } from 'fflate'
-import { openSkillPackage, packageSkill } from '../../apps/web/src/modules/resources/skills/skillPackage.ts'
+import { exportSkill } from '@mira/domain/skill'
+import { packSnapshot } from '../../apps/web/src/modules/resources/skills/platformFiles.ts'
+import { openSkillPackage } from '../../apps/web/src/modules/resources/skills/skillPackage.ts'
 import { Store } from '../../apps/api/src/infrastructure/storage/store.ts'
 
 test('技能包导出后可再导入，保留文字附录，拒绝歧义清单并忽略程序文件', (t) => {
@@ -13,7 +15,11 @@ test('技能包导出后可再导入，保留文字附录，拒绝歧义清单�
     { name: 'assets/示例.csv', text: '编号,姓名\n001,小张' },
   ]
   const version = { ...skill.versions[0], files }
-  const bytes = packageSkill(skill, version)
+  const bytes = packSnapshot({
+    manifest: exportSkill(skill, version),
+    requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items: [] },
+    files,
+  })
   const parsed = openSkillPackage(bytes)
   assert.equal(parsed.skill.slug, skill.slug)
   assert.equal(parsed.skill.content, version.content)

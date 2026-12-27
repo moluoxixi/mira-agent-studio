@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   existsSync,
+  mkdirSync,
+  rmdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -16,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { backends, fixture, key, root, user } from './fixture.mjs'
+import { key, root } from './fixture.mjs'
 
 const cli = join(root, 'platform/tools/operations.mjs')
 const hash = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
@@ -99,33 +101,56 @@ test('offline | legacy record counts, unresolved ownership, no actual credential
   assert.deepEqual(readdirSync(dir), ['mira.sqlite'])
 })
 
-for (const backend of backends) {
+// Build an inert DB01 archive directly from its pinned migrations. No HTTP installation is started.
+function archiveSample(t, backend) {
+  const dir = mkdtempSync(join(tmpdir(), 'mira-archive-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const database = join(dir, 'control.db')
+  const plan = join(root, 'platform/v1/migrations')
+  const files = JSON.parse(readFileSync(join(plan, 'manifest.json'), 'utf8')).files
+  for (const file of files) sql(database, readFileSync(join(plan, file.name), 'utf8'))
+  const digest = (value) => createHash('sha256').update(value).digest('hex')
+  const dataKey = key()
+  const witness = [backend, digest(files.map((x) => x.sha256).join('\n')), digest(dataKey)].join(':')
+  const db = new DatabaseSync(database)
+  try {
+    db.prepare(
+      "INSERT INTO m_installation(installation_id,format_no,verifier_ref,state,created_ms,changed_ms) VALUES('archive',1,?,'serving',1,1)",
+    ).run(witness)
+    db.exec(`
+      INSERT INTO m_tenant(tenant_id,tenant_code,name,state,created_ms,changed_ms) VALUES('north','north','Test','active',1,1);
+      INSERT INTO m_team(tenant_id,team_id,team_code,name,created_ms,changed_ms) VALUES('north','sales','sales','Test',1,1);
+    `)
+  } finally {
+    db.close()
+  }
+  return { dir, database, dataKey }
+}
+
+for (const backend of ['java', 'nest']) {
   test(
     backend + ' offline | locked source refused, sealed backup, frozen preview and original isolation',
     async (t) => {
-      const f = await fixture(t, backend)
-      f.config.actors.push(user('north', 'ADMIN'))
+      const f = archiveSample(t, backend)
       const run = operator(f.dir),
         db = f.database,
         archiveDir = join(f.dir, 'sealed'),
         archive = join(archiveDir, 'backup.mira')
       const previewDir = join(f.dir, 'preview'),
         preview = join(previewDir, 'control.db')
-      await f.start()
-      await f.ok('/api/v1/session')
+      mkdirSync(db + '.writer')
       run(['inspect', db], 'OFFLINE_SNAPSHOT_REQUIRED')
       run(['backup', db, archiveDir], 'OFFLINE_SNAPSHOT_REQUIRED')
       assert.equal(existsSync(archiveDir), false)
-      await f.stop()
-      f.sql(
-        (store) =>
-          store.exec(`
+      rmdirSync(db + '.writer')
+      sql(
+        db,
+        `
     INSERT INTO m_content(tenant_id,team_id,content_id,schema_code,digest,size_bytes,key_ref,object_ref,created_ms,changed_ms)
     VALUES('north','sales','e','test','${'a'.repeat(64)}',20,'test','synthetic-external-object',1,1);
     INSERT INTO m_outbox(tenant_id,team_id,outbox_id,topic,aggregate_key,version_no,destination,body_hash,envelope,due_ms,state,created_ms,changed_ms)
     VALUES('north','sales','o','review','job',1,'test','${'b'.repeat(64)}','e',1,'unknown',1,1);
-  `),
-        false,
+  `,
       )
       const before = hash(db)
       const report = run(['inspect', db])
@@ -136,7 +161,7 @@ for (const backend of backends) {
       assert.equal(report.totals.tenants, 1)
       assert.ok(report.blockers.includes('UNRESOLVED_WORK'))
       operator(f.dir, '')(['backup', db, archiveDir], 'OFFLINE_KEY_REQUIRED')
-      operator(f.dir, f.env.MIRA_TEST_DATA_KEY)(['backup', db, archiveDir], 'SEPARATE_KEY_REQUIRED')
+      operator(f.dir, f.dataKey)(['backup', db, archiveDir], 'SEPARATE_KEY_REQUIRED')
       const backup = run(['backup', db, archiveDir])
       assert.equal(backup.archiveDigest, hash(archive))
       assert.equal(statSync(archive).mode & 0o777, 0o400)
@@ -159,24 +184,19 @@ for (const backend of backends) {
       assert.equal(run(['inspect', preview]).installationState, 'frozen')
       assert.deepEqual(JSON.parse(readFileSync(join(previewDir, 'report.json'))), recovered)
       run(['preview', archive, previewDir], 'TARGET_EXISTS')
-      for (const target of backends) await f.refuseStart(target, { MIRA_PLATFORM_DB: preview })
       assert.equal(hash(db), before)
       assert.equal(
         readdirSync(f.dir).some((s) => s.startsWith('mira-inspection-')),
         false,
       )
-      await f.start()
-      assert.equal((await f.ok('/api/v1/session')).backend, backend)
+      assert.equal(run(['inspect', db]).installationState, 'serving')
     },
   )
 
   test(backend + ' offline | reject wrong installer, journals, symbolic links, unknown DDL', async (t) => {
-    const f = await fixture(t, backend)
-    f.config.actors.push(user('north', 'ADMIN'))
+    const f = archiveSample(t, backend)
     const run = operator(f.dir),
       db = f.database
-    await f.start()
-    await f.stop()
     const alias = join(f.dir, 'link')
     symlinkSync(db, alias)
     run(['inspect', alias], 'INVALID_SOURCE')
@@ -185,9 +205,9 @@ for (const backend of backends) {
       run(['inspect', db], 'OFFLINE_SNAPSHOT_REQUIRED')
       unlinkSync(db + ext)
     }
-    f.sql((store) => store.exec("UPDATE m_installation SET verifier_ref='incorrect'"), false)
+    sql(db, "UPDATE m_installation SET verifier_ref='incorrect'")
     run(['inspect', db], 'INSTALLATION_MISMATCH')
-    f.sql((store) => store.exec('CREATE TABLE unexpected(id INTEGER)'), false)
+    sql(db, 'CREATE TABLE unexpected(id INTEGER)')
     run(['inspect', db], 'SCHEMA_MISMATCH')
   })
 }

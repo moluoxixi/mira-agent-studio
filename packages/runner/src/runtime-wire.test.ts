@@ -1,11 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { rehearsalFast } from './controller.ts'
 import { digest, uid } from './guards.ts'
 import { checkGrant, checkReclaim, grantSignature, runtimeWindow } from './runtime-wire.ts'
 import type { RuntimeGrant } from '@mira/contracts/execution'
 
-function grant() {
+function grant(allocationId = uid()) {
   const ticket = {
     instanceEpoch: 1,
     instanceId: uid(),
@@ -18,7 +22,7 @@ function grant() {
     writerEpoch: 1,
   }
   const data = {
-    allocationId: uid(),
+    allocationId,
     candidateId: uid(),
     deadline: 1200000,
     engine: 'codex',
@@ -42,6 +46,49 @@ function grant() {
   const signature = createHmac('sha256', digest('node key')).update(JSON.stringify(data)).digest('hex')
   return { ...data, signature } as RuntimeGrant
 }
+
+test('Fast rehearsal only hands off a verified local guest within the work window', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mira-fast-reserve-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const plan = grant('mira-fast-reserve')
+  let now = 0
+  t.mock.method(Date, 'now', () => now)
+  const opening = rehearsalFast(plan, () => root)
+  now = plan.deadline - plan.saveReserveSeconds * 1000
+  assert.equal(await opening, 'unallocated')
+  assert.deepEqual(readdirSync(root), [])
+
+  now = 0
+  const ready = rehearsalFast(grant('mira-fast-ready'), () => root)
+  now = plan.deadline - plan.saveReserveSeconds * 1000 - 1
+  const resource = await ready
+  assert.ok(resource !== 'unallocated')
+  assert.equal(resource.root, root)
+  assert.equal(await resource.stop(), true)
+  assert.ok(!existsSync(root))
+})
+
+test('Fast rehearsal keeps missing allocation evidence and invalid clocks pending', async (t) => {
+  const plan = grant('mira-fast-reserve')
+  const pending = { status: 409, message: '资源待核对' }
+  let now = 10
+  t.mock.method(Date, 'now', () => now)
+  const missing = rehearsalFast(plan, () => {
+    throw Error('no reservation')
+  })
+  now = plan.deadline - plan.saveReserveSeconds * 1000
+  await assert.rejects(missing, pending)
+  now = 0
+  const tooLong = rehearsalFast({ ...plan, deadline: plan.deadline + 1 }, () => 'unconfirmed')
+  now = plan.deadline - plan.saveReserveSeconds * 1000 + 1
+  await assert.rejects(tooLong, pending)
+  for (const invalid of [NaN, Infinity, 9]) {
+    now = 10
+    const badClock = rehearsalFast(plan, () => 'unconfirmed')
+    now = invalid
+    await assert.rejects(badClock, pending)
+  }
+})
 
 test('SA17/18 · dual lease remains valid through minute 20 only when both grants are renewed', () => {
   let now = 0

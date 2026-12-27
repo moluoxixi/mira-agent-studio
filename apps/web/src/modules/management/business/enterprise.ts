@@ -1,3 +1,61 @@
+import {
+  bindingKey,
+  builtin,
+  isRegisteredKey,
+  isToolBinding,
+  type ToolBinding,
+} from '@mira/contracts/tool-binding'
+import { isJob, type JobSummary } from '@mira/contracts/platform'
+
+export function businessSummaryLabel(tool: unknown) {
+  if (isRegisteredKey(tool)) return '企业工具'
+  return typeof tool === 'string' && Object.hasOwn(toolLabels, tool) ? toolLabels[tool] : ''
+}
+
+export function isListedJob(job: JobSummary) {
+  return (
+    isJob(job) &&
+    !Object.hasOwn(job, 'registration') &&
+    (job.tool === undefined || !!businessSummaryLabel(job.tool))
+  )
+}
+
+export function validJobRegistration(job: { tool?: string; registration?: unknown; cancelReadyRead?: true }) {
+  const binding = job.registration
+  if (!isRegisteredKey(job.tool))
+    return binding === undefined && (!job.tool || Object.hasOwn(toolLabels, job.tool))
+  return (
+    isToolBinding(binding) &&
+    !builtin(binding) &&
+    bindingKey(binding) === job.tool &&
+    (!job.cancelReadyRead || binding.policy.action === 'stock.read')
+  )
+}
+
+export function businessLabel(tool: string, registration?: ToolBinding) {
+  if (!validJobRegistration({ tool, registration })) return ''
+  if (!registration) return businessSummaryLabel(tool)
+  const effect = registration.policy.effect === 'write' ? '出库申请' : '查询'
+  return effect + ' · ' + registration.name + ' · ' + registration.serviceId + ' v' + registration.version
+}
+
+export function boundArgs(binding: ToolBinding, values: Record<string, string>) {
+  const entries = binding.parameters.map((p) => [p.name, values[p.name]] as const)
+  if (
+    entries.some(
+      ([name, value], i) =>
+        !binding.parameters[i].choices.includes(value) ||
+        (name === 'quantity' && binding.policy.action === 'stock.submit' && !/^[1-9][0-9]*$/.test(value)),
+    )
+  )
+    return null
+  return Object.fromEntries(
+    entries.map(([key, value]) => [
+      key,
+      key === 'quantity' && binding.policy.action === 'stock.submit' ? Number(value) : value,
+    ]),
+  )
+}
 export const toolLabels: Record<string, string> = {
   purchase_fulfillment: '采购与发货',
   stock_lookup: '查询库存',
@@ -48,7 +106,7 @@ const statuses: Record<
     next: 'confirm',
     hint: '请核对商品和数量。确认后本次申请将锁定这些内容。',
   },
-  ready: { label: '可提交', next: 'dispatch', hint: '本次内容已锁定。提交后可能还需前往企业系统授权。' },
+  ready: { label: '待发送', next: 'dispatch', hint: '本次内容已锁定。提交后可能还需前往企业系统授权。' },
   sending: { label: '提交中', next: 'check', hint: '请稍后查询本单，避免重复提交。' },
   interaction_required: {
     label: '等待本人授权',

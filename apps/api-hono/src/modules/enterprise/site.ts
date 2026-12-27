@@ -9,34 +9,34 @@ export async function siteInventory(
   a: Db03Actor,
   origin: string,
   sku: string,
+  lookupOnly: boolean,
   recheck: () => void,
 ) {
   const { db, access, endpoint } = ledger
   const args = { sku }
   actionFor('stock_availability', args)
   const fingerprint = hash('stock_availability', digest(args))
-  access.command(
+  access.resourceCommand(
     a,
     'enterprise.site',
-    { sku, requestId: origin },
+    { sku, requestId: origin, ...(lookupOnly && { lookupOnly }) },
     () => {
       recheck()
       const call = Database.id()
       changed(
-        db.update(
-          'enterprise.prepareSite',
-          a.tenant,
-          call,
-          endpoint.client,
-          space(a),
-          a.actor,
-          a.identityEpoch,
-          access.member(a, space(a)),
-          origin,
-          fingerprint,
-          access.putContent(a, INPUT, args),
-          Date.now(),
-        ),
+        db.enterprise.enterprisePrepareSite({
+          tenantId: a.tenant,
+          callId: call,
+          installationRef: endpoint.client,
+          spaceId: space(a),
+          memberId: a.actor,
+          identityEpoch: a.identityEpoch,
+          membershipEpoch: access.member(a, space(a)),
+          siteRequestId: origin,
+          inputDigest: fingerprint,
+          inputRef: access.putContent(a, INPUT, args),
+          updatedMs: Date.now(),
+        }),
       )
       reserve(ledger, a, ledger.row(a.tenant, call), false, 'enterprise.site', origin)
       return { id: call }
@@ -45,33 +45,55 @@ export async function siteInventory(
     recheck,
   )
   const call = db.transaction(() => {
-    const stored = db.one('enterprise.site', a.tenant, endpoint.client, space(a), a.actor, origin)
-    if (stored?.text('input_digest') !== fingerprint) throw Failure.invisible()
-    return stored.text('call_id')
+    const stored = db.enterprise.enterpriseSite({
+      tenantId: a.tenant,
+      installationRef: endpoint.client,
+      spaceId: space(a),
+      memberId: a.actor,
+      siteRequestId: origin,
+    })
+    if (stored?.input_digest !== fingerprint) throw Failure.invisible()
+    return stored.call_id
   })
+  if (!lookupOnly) await dispatchSite(ledger, a, call, recheck)
+  return db.transaction(() => {
+    const item = ledger.owned(a, call)
+    access.require(a, READ)
+    recheck()
+    if (item.state === 'failed') throw new Failure(409, 'SITE_QUERY_FAILED')
+    if (item.state !== 'succeeded' || item.receipt_ref == null) {
+      if (lookupOnly) throw new Failure(409, 'DELIVERY_UNKNOWN')
+      throw Failure.unavailable()
+    }
+    return access.content(a, OUTPUT, item.receipt_ref)
+  })
+}
+
+async function dispatchSite(ledger: Ledger, a: Db03Actor, call: string, recheck: () => void) {
+  const { db } = ledger
   if (ledger.siteChecks.has(call)) throw new Failure(409, 'REQUEST_PENDING')
   ledger.siteChecks.set(call, recheck)
   try {
     const plan = db.transaction(() => {
       const item = ledger.owned(a, call)
       ledger.enabled(a, item)
-      if (item.text('state') !== 'sending') return null
-      const ticket = found(db.one('enterprise.latest', a.tenant, call))
-      if (ticket.number('expires_ms') <= Date.now()) {
-        changed(db.update('enterprise.delivered', 'closed', a.tenant, ticket.text('outbox_id')))
-        if (ticket.fields.consumed_ms == null) ledger.settle(a, ticket, false)
+      if (item.state !== 'sending') return null
+      const ticket = found(db.enterprise.enterpriseLatest({ tenantId: a.tenant, callId: call }))
+      if (ticket.expires_ms <= Date.now()) {
+        changed(
+          db.enterprise.enterpriseDelivered({
+            delivery: 'closed',
+            tenantId: a.tenant,
+            outboxId: ticket.outbox_id,
+          }),
+        )
+        if (ticket.consumed_ms == null) ledger.settle(a, ticket, false)
         ledger.outcome(item, { state: 'failed', operation: null, revision: 0, business: null })
         return null
       }
       return envelope(ledger, a, item, ticket)
     })
     if (plan) await execute(ledger, a, plan, READ)
-    return db.transaction(() => {
-      const item = ledger.owned(a, call)
-      ledger.enabled(a, item)
-      if (item.text('state') !== 'succeeded') throw Failure.unavailable()
-      return access.content(a, OUTPUT, item.text('receipt_ref'))
-    })
   } finally {
     ledger.siteChecks.delete(call)
   }

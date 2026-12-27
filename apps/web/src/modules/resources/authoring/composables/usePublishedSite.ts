@@ -49,7 +49,7 @@ export function usePublishedSite(read: Read, unavailable?: (page: Frame) => void
     () => (published.value ? frame.value : undefined),
     (page, _, dispose) => {
       if (!page) return
-      const timer = setInterval(recheck, 5000)
+      const timer = setInterval(() => void recheck(), 5000)
       dispose(() => {
         clearInterval(timer)
         probe?.abort()

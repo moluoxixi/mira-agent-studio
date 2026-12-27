@@ -29,19 +29,46 @@ test('费率、可用额度、结算和授权变化提示各自的核对方式',
   assert.match(explain(new PlatformError(409, 'RECONFIRM_REQUIRED')), /刷新.*重新确认/)
 })
 
-test('工作台仅凭明确的服务端响应选代，离线或错误版本不降级', async (t) => {
-  const fetch = t.mock.method(globalThis, 'fetch', async () =>
-    Response.json({ schemaVersion: 'DB03', backend: 'java' }),
-  )
-  assert.equal(await detectPlatform(), 'DB03')
-  fetch.mock.mockImplementation(async () => Response.json({ schemaVersion: 'legacy', backend: 'java' }))
-  assert.equal(await detectPlatform(), 'legacy')
-  fetch.mock.mockImplementation(async () => Response.json({ schemaVersion: 'DB04' }))
-  await assert.rejects(detectPlatform())
-  fetch.mock.mockImplementation(async () => Response.json({}, { status: 502 }))
-  await assert.rejects(detectPlatform())
+test('T75 | 仅认可 Java、Hono 的 DB03 安装，旧配置、404、超时和未授权分别提示且不会请求业务接口', async (t) => {
+  let reply = Response.json({})
+  const paths: string[] = []
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    paths.push(path)
+    assert.equal(init.cache, 'no-store')
+    assert.equal(init.redirect, 'error')
+    assert.ok(init.signal)
+    return reply
+  })
+  for (const backend of ['java', 'hono']) {
+    reply = Response.json({ schemaVersion: 'DB03', backend })
+    assert.equal(await detectPlatform(), 'DB03')
+  }
+  for (const body of [
+    null,
+    [],
+    {},
+    { schemaVersion: 'legacy', backend: 'java' },
+    { schemaVersion: 'DB03', backend: 'other' },
+    { schemaVersion: 'DB04', backend: 'hono' },
+  ]) {
+    reply = Response.json(body)
+    await assert.rejects(detectPlatform(), { code: 'PROFILE_INVALID', message: /无法识别/ })
+  }
+  for (const [status, code] of [
+    [404, 'PROFILE_MISSING'],
+    [401, 'FORBIDDEN'],
+    [403, 'FORBIDDEN'],
+    [502, 'PROFILE_UNAVAILABLE'],
+  ] as const) {
+    reply = Response.json({ code: 'NOT_VISIBLE', message: '内部数据' }, { status })
+    await assert.rejects(detectPlatform(), { status, code, message: /^(?!.*内部数据)/ })
+  }
+  assert.deepEqual(paths, Array(12).fill('/api/v1/profile'))
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new DOMException('内部数据', 'TimeoutError')
+  })
+  await assert.rejects(detectPlatform(), { code: 'PROFILE_TIMEOUT', message: /超时/ })
 })
-
 test('工作台切换空间时拒收旧账号旧范围的迟到响应，撤权立即清屏', async (t) => {
   const later = deferred<Response>()
   t.after(() => {

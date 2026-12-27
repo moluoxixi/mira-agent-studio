@@ -19,7 +19,7 @@ const download = endpoint(paths.traceExport, { exportId: 'string', summary: 'obj
 const invalid = () => new PlatformError(502, 'BAD_RESPONSE')
 const identifier = (id: string) => /^[\w-]{1,96}$/.test(id)
 
-export const segmentLabels: Record<string, string> = {
+const segmentLabels: Record<string, string> = {
   attempt: '处理尝试',
   runtime: '运行记录',
   model: '模型调用',

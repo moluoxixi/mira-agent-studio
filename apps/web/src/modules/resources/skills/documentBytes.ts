@@ -1,5 +1,5 @@
 import type { SkillDocument } from '@mira/contracts/skills'
-import { isReference } from '@mira/domain/skill-files'
+import { isReference, skillFilesIssue, splitSkillFiles } from '@mira/domain/skill-files'
 
 export function asBytes(file: SkillDocument) {
   if (file.encoding === 'base64') return Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))
@@ -31,16 +31,19 @@ export function fileSize(size: number) {
 export function identical(a: SkillDocument, b: SkillDocument) {
   return a.name === b.name && a.encoding === b.encoding && a.text === b.text && a.data === b.data
 }
-export function previewImage(file: SkillDocument) {
-  if (!file.encoding) return ''
-  const kind = file.data.startsWith('iVBORw0KGgo')
-    ? 'png'
-    : file.data.startsWith('/9j/')
-      ? 'jpeg'
-      : file.data.startsWith('R0lGOD')
-        ? 'gif'
-        : file.data.startsWith('UklGR') && atob(file.data.slice(0, 16)).slice(8) === 'WEBP'
-          ? 'webp'
-          : ''
-  return kind ? 'data:image/' + kind + ';base64,' + file.data : ''
+
+export function fileIssue(files: SkillDocument[]) {
+  const issue = skillFilesIssue(files)
+  if (issue) return issue
+  const reference = splitSkillFiles(files).files
+  if (reference.length > 12) return '模型参考资料最多 12 份，请减少资料或移到子目录单独保存'
+  let size = 0
+  for (const file of reference) {
+    if (file.name.includes('..') || file.name.length > 140)
+      return '模型参考资料路径最多 140 字，不能含连续两个点'
+    if (!file.text.trim() || file.text.length > 12000)
+      return '请将「' + file.name + '」改为 1 至 12000 字的有效文本'
+    size += file.text.length
+  }
+  return size > 16000 ? '模型参考资料合计超过 16000 字，请删减或移至子目录单独保存' : ''
 }

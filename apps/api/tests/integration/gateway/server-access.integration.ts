@@ -1,7 +1,7 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture, denied } from '../../helpers/workspace.ts'
-import { saveBusinessSettings } from '../../../src/modules/operations/public.ts'
+import { saveBusinessSettings } from '../../../src/modules/operation-policy/public.ts'
 import { manageAccess } from '../../../src/modules/gateway/server-access.ts'
 import { publishedMessage, publishedRoute } from '../../../src/modules/gateway/server-protocol.ts'
 import { serverPath } from '@mira/domain/mcp-servers'

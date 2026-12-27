@@ -1,6 +1,4 @@
-import { endpoint } from '../../../utils/request/session'
-
-export const requestGateway = endpoint('gateway')
-export const requestGatewayAdmin = endpoint('gateway-admin')
 export const policyPath = '/api/v1/enterprise/policy'
 export const gatewayStatusPath = '/api/v1/enterprise/status'
+export const reviewReadPath = '/api/v1/onboarding/readResult'
+export const reviewDecisionPath = '/api/v1/onboarding/reviewOrder'

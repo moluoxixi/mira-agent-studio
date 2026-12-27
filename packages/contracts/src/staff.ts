@@ -1,7 +1,7 @@
 import type { Service, Capability } from './mcp.ts'
 import type { Origin } from './knowledge.ts'
 
-export type EmployeeStatus = 'trial' | 'paused' | 'active' | 'retired'
+type EmployeeStatus = 'trial' | 'paused' | 'active' | 'retired'
 export type Lane = 'post' | 'personal'
 export type StaffRecipient = { id: string; level: 'progress' | 'conclusion' }
 export type EventPlanRequest = {

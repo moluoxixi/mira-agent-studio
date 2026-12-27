@@ -1,3 +1,4 @@
+import { frozenScenario, stockBinding } from './db03-tool-samples.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agentId, allow, baseConfig, journey, readyRelease, route, saveDraft } from './db03-journey.mjs'
@@ -22,7 +23,7 @@ async function pair(t, tool = false, shared = true, governance = false) {
     },
   })
   const fields = tool ? ['text', 'delegate', 'tools', 'inventory'] : ['text', 'delegate']
-  const tools = tool ? ['stock_lookup'] : []
+  const tools = tool ? [stockBinding('stock_lookup')] : []
   const opts = { agentId: 'verify', purpose: 'delegate', fields: shared ? fields : ['text'] }
   const release = async (n) =>
     readyRelease(f, {
@@ -45,6 +46,20 @@ async function pair(t, tool = false, shared = true, governance = false) {
   const job = { agentId, basisId: a.basisId, submissionId: 'both', text: '请复核商品一' }
   return { f, provider, release, a, b, config, job, stack }
 }
+
+test('T13 | 未安装协作时拒绝协作草稿，重启后原请求号仍可保存普通草稿', async (t) => {
+  const { f, provider } = await journey(t, { capabilities: ['jobs'] })
+  const before = provider.calls.length
+  const config = {
+    ...baseConfig,
+    collaborators: [{ agentId, version: 1, basisId: 'unknown', required: true }],
+  }
+  await f.reject(403, 'FORBIDDEN', '/api/action', { ...saveDraft, config })
+  await f.start()
+  const saved = await f.ok('/api/action', saveDraft)
+  assert.equal(saved.revision, 1)
+  assert.equal(provider.calls.length, before)
+})
 
 test('T13 | pin B v2 with separate workspaces, common task lease and at-most-once model send', async (t) => {
   const { f, provider, release, job } = await pair(t, false, true, true)
@@ -87,6 +102,46 @@ test('T13 | pin B v2 with separate workspaces, common task lease and at-most-onc
     count('m_runtime_isolation', "WHERE purpose='delegate' AND owner_id='reader' AND cleaned_ms IS NOT NULL"),
     1,
   )
+})
+
+test('T55 · 委派告警回到原任务和尝试，撤销协作读取资格后隐藏来源', async (t) => {
+  const { f, job, provider } = await pair(t, false, true, true)
+  provider.state.response = '通过'
+  const { jobId } = await f.ok('/api/jobs', job, 'reader')
+  assert.equal((await runNode(f, 'node', jobId)).state, 'done')
+  const { attemptId } = await f.ok('/api/v1/jobs/read', { jobId }, 'reader')
+  assert.ok(attemptId)
+  await f.stop()
+  f.sql((db) => {
+    const created = db
+      .prepare(
+        `INSERT INTO m_usage_alert(tenant_id,alert_id,rule_rev,origin_ref,kind,created_ms)
+         SELECT d.tenant_id,'delegated',b.rule_rev,b.origin_ref,'threshold',b.reserved_ms
+         FROM m_delegation d JOIN m_metered_call b ON b.tenant_id=d.tenant_id AND b.origin_key='delegate-'||d.delegation_id
+         WHERE d.tenant_id='north' AND d.job_id=? AND d.kind='internal'`,
+      )
+      .run(jobId)
+    assert.equal(created.changes, 1)
+  }, false)
+  allow(f, 'reader', 'governance', 'scan list inspect')
+  allow(f, 'reader', 'budget', 'alerts')
+  await f.start()
+  const call = (op, body = {}) => f.ok('/api/v1/governance/' + op, body, 'reader')
+  await call('scan', { requestId: 'trace' })
+  const { incidentId } = (await call('list')).items.find((i) => i.category === 'budget.threshold')
+  const before = await call('inspect', { incidentId })
+  assert.equal(before.alertId, 'delegated')
+  assert.equal(before.jobId, jobId)
+  assert.equal(before.attemptId, attemptId)
+  await f.stop()
+  const reader = f.config.tenants[0].members.find((m) => m.actor === 'reader')
+  reader.permissions = reader.permissions.filter((p) => p !== 'agents.collab.read')
+  await f.start()
+  const after = await call('inspect', { incidentId })
+  assert.equal(after.jobId, undefined)
+  assert.equal(after.attemptId, undefined)
+  assert.equal(after.alertId, undefined)
+  assert.equal(after.reference, undefined)
 })
 
 test('T13 | reject a cycle through an older version and stop new work when B is revoked', async (t) => {
@@ -201,10 +256,10 @@ test('T13/SA45 | tool consent updates the matching wait only and cannot bypass a
   const { f, provider, job, stack } = await pair(t, true)
   const panels = await f.ok('/api/v1/agents/reviewList', {}, 'reviewer')
   assert.equal(panels.items.find((row) => row.agentId === job.agentId).inventoryReviewers, 1)
-  const ask = { ...job, tool: 'stock_lookup' }
+  const ask = { ...job, tool: stockBinding('stock_lookup') }
   const { jobId } = await f.ok('/api/jobs', ask)
   const before = provider.calls.length
-  const args = { requestId: 'check', jobId, step: 'stock', ordinal: 1, tool: ask.tool, args: lookup }
+  const args = { requestId: 'check', jobId, step: 'stock', ordinal: 1, tool: ask.tool.name, args: lookup }
   await f.reject(409, 'REVISION_CONFLICT', gateway + 'prepare', args)
   assert.equal((await runNode(f, 'node', jobId)).state, 'done')
   assert.equal(openInstances(f), 0)
@@ -245,7 +300,7 @@ test('T13/SA45 | tool consent updates the matching wait only and cannot bypass a
 
 test('T13 | a child that cannot query inventory must review before the enterprise action, never get the receipt', async (t) => {
   const { f, provider, job, stack } = await pair(t, true, false)
-  const { jobId } = await f.ok('/api/jobs', { ...job, tool: 'stock_lookup' })
+  const { jobId } = await f.ok('/api/jobs', { ...job, tool: stockBinding('stock_lookup') })
   const before = provider.calls.length
   provider.state.response = '不通过'
   await assert.rejects(runNode(f, 'node', jobId), /generate/)
@@ -268,7 +323,7 @@ test('BA49/T13 | pre-action review is reused when the parent summarizes a receip
   const { f, provider, job, stack } = await pair(t, true, false)
   provider.state.response = '通过'
   const before = provider.calls.length
-  const { jobId } = await f.ok('/api/jobs', { ...job, tool: 'stock_lookup' })
+  const { jobId } = await f.ok('/api/jobs', { ...job, tool: stockBinding('stock_lookup') })
   assert.equal((await runNode(f, 'node', jobId)).state, 'done')
   const wait = await f.ok(tasks + 'read', { jobId })
   assert.equal(wait.state, 'waiting')
@@ -311,4 +366,27 @@ test('BA49/T13 | pre-action review is reused when the parent summarizes a receip
   assert.match(JSON.stringify(provider.calls.at(-1).request), /120/)
   assert.equal(rows(f, 'SELECT 1 FROM m_delegation').length, 1)
   assert.equal(openInstances(f), 0)
+})
+
+test('AI10/T59 | 已登记的写工具不能借协作者下单，重启复验不查目录', async (t) => {
+  const { f, s, tool, observed, disconnect } = await frozenScenario(t, { writes: true, collaboration: true })
+  assert.equal(tool.policy.effect, 'write')
+  const agentId = 'order-delegate'
+  const { basisId, version } = await readyRelease(f, {
+    agentId,
+    draftId: agentId,
+    purpose: 'delegate',
+    fields: ['text', 'tools'],
+    config: { ...baseConfig, tools: [tool] },
+    second: 'reader',
+  })
+  const edge = { agentId, basisId, version, required: true }
+  const save = { ...saveDraft, config: { ...baseConfig, collaborators: [edge] } }
+  disconnect()
+  for (const requestId of ['before-restart', 'after-restart']) {
+    if (requestId === 'after-restart') await f.start()
+    await f.reject(403, 'FORBIDDEN', '/api/action', { ...save, requestId })
+    assert.equal(observed.filter((o) => o.discovery || o.path.endsWith('/invocations')).length, 0)
+    assert.equal(s.count('dispatch'), 0)
+  }
 })

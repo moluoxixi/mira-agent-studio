@@ -1,12 +1,14 @@
+import { privateScope } from '../../domain/core.ts'
+import { staffQueries } from './repository.generated.ts'
 import { beginImpact } from '../governance/public.ts'
 import { type Action, type Space } from '@mira/domain/types'
 import { type WorkItem } from '@mira/domain/web'
 import { finalCase } from '@mira/domain/staff'
 import { allow, check, AppError, required, text, uid } from '@mira/runner/guards'
-import type { Runtime } from '../runtime/public.ts'
-import { nextShift, type StoredPlan } from './staff-data.ts'
-import { current, manages, person, privateScope, staffOf } from './staff-policy.ts'
-import { StaffRecords } from './records.ts'
+import type { StoredPlan } from '../../domain/staff-records.ts'
+import { nextShift } from './staff-data.ts'
+import { current, manages, person, staffOf } from '../../domain/staff-access.ts'
+import { StaffRecords, type StaffRuntime } from './records.ts'
 import { StaffCases, type Hooks } from './cases.ts'
 import { StaffProfiles } from './profiles.ts'
 import { StaffPlans } from './plans.ts'
@@ -18,7 +20,7 @@ export class Staff extends StaffRecords {
   private readonly cases: StaffCases
   private readonly profiles: StaffProfiles
   private readonly schedules: StaffPlans
-  constructor(runtime: Runtime, hooks: Hooks) {
+  constructor(runtime: StaffRuntime, hooks: Hooks) {
     super(runtime)
     this.cases = new StaffCases(this, hooks)
     this.profiles = new StaffProfiles(this, this.cases)
@@ -91,15 +93,11 @@ export class Staff extends StaffRecords {
     let dirty = this.schedules.checkLinkedPlans(now)
     if (now >= this.profiles.nextExpiry) {
       this.profiles.nextExpiry = now + 30000
-      const rows = this.db
-        .prepare(
-          "SELECT id FROM spaces WHERE EXISTS (SELECT 1 FROM json_each(spaces.body,'$.employees') WHERE json_extract(value,'$.until')<=? AND json_extract(value,'$.status') IN ('active','trial'))",
-        )
-        .all(now)
+      const rows = staffQueries(this.db).listSpacesId({ now })
       for (const row of rows) {
         this.store.atomic(() => {
           const team = JSON.parse(
-            String(this.db.prepare('SELECT body FROM spaces WHERE id=?').get(String(row.id))!.body),
+            String(staffQueries(this.db).getSpacesBodyById({ id: String(row.id) })!.body),
           ) as Space
           const owner = required(team.members.find((m) => m.role === 'owner'))
           for (const e of team.employees || []) {
@@ -114,9 +112,7 @@ export class Staff extends StaffRecords {
         })
       }
     }
-    for (const row of this.db
-      .prepare('SELECT team,id FROM staffCases WHERE alarm<=? ORDER BY alarm LIMIT 100')
-      .all(now)) {
+    for (const row of staffQueries(this.db).listStaffCasesTeamId({ alarm: now })) {
       this.store.atomic(() => {
         const c = this.caseFile(String(row.team), String(row.id))
         if (c.lane === 'personal' && (c.delegatedUntil ?? c.deadline) <= now) {
@@ -127,11 +123,7 @@ export class Staff extends StaffRecords {
             this.log(c, '系统', '委托到期，已停止自动执行并封存')
           }
           const sealed = 'sealed:' + uid()
-          this.db
-            .prepare(
-              "UPDATE staffCases SET lane=?,alarm=NULL,body=json_set(body,'$.scope',?) WHERE team=? AND id=?",
-            )
-            .run(sealed, sealed, c.team, c.id)
+          staffQueries(this.db).updateStaffCasesLaneAlarmByTeamId({ lane: sealed, team: c.team, id: c.id })
           this.store.touch(c.team)
           dirty = true
           return
@@ -148,9 +140,7 @@ export class Staff extends StaffRecords {
         dirty = true
       })
     }
-    for (const row of this.db
-      .prepare('SELECT team,employee,body FROM staffPlans WHERE due<=? ORDER BY due LIMIT 30')
-      .all(now)) {
+    for (const row of staffQueries(this.db).listStaffPlansForTick({ due: now })) {
       const p = JSON.parse(String(row.body)) as StoredPlan
       const t = String(row.team),
         id = String(row.employee)

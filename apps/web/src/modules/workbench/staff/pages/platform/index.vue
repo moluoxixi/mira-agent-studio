@@ -74,7 +74,8 @@ async function load() {
     linkedCase.value = undefined
     throw Error('原事项已移交或暂不可见，请从当前可见的事项中重新选择。')
   }
-  if (!employee.value) selectedId.value = items[0]?.staffId ?? ''
+  if (selectedId.value && !employee.value) throw Error('原岗位已不可见，请从当前空间重新选择。')
+  if (!selectedId.value) selectedId.value = items[0]?.staffId ?? ''
   if (!tabs.value.includes(currentTab.value)) currentTab.value = 'cases'
   pending.value = false
 }

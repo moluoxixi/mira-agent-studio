@@ -1,4 +1,5 @@
-import { backends } from '../platform/fixture.mjs'
+import { stockBinding } from '../platform/db03-tool-samples.mjs'
+import { backends } from './workbench.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser } from './support.mjs'
@@ -106,12 +107,25 @@ for (const backend of backends)
   test(backend + ' AC06 工作台可登录，未登记的仓储不签发、不建单，普通用户无策略权限', async (t) => {
     const { workspace } = await import('./workbench.mjs')
     const { random } = await import('./support.mjs')
-    const { s, post, b, login } = await workspace(t, backend, {
-      personActions: ['stock.read', 'stock.submit', 'platform.read'],
+    const { s, post, b, login, prepareCall } = await workspace(t, backend, {
+      tools: [stockBinding('submit_outbound')],
+      personActions: [
+        'app.enter',
+        'agents.available',
+        'jobs.read',
+        'jobs.submit',
+        'models.use',
+        'enterprise.read',
+        'enterprise.write',
+        'enterprise.confirm',
+        'enterprise.receipt',
+        'stock.read',
+        'stock.submit',
+      ],
     })
     await b.go(await login())
-    assert.equal((await post('start')).data.me.id, 'operator')
-    assert.equal((await post('gateway-admin', { op: 'probe' })).status, 403)
+    assert.equal((await post('v1/session')).data.actor, 'operator')
+    assert.equal((await post('v1/enterprise/policy', { op: 'probe', requestId: random() })).status, 403)
     const send = globalThis.fetch
     let registered = false
     t.mock.method(globalThis, 'fetch', async (url, init) => {
@@ -121,29 +135,43 @@ for (const backend of backends)
       return r
     })
     const availability = async () => {
-      const r = await post('business', { op: 'availability' })
+      const r = await post('v1/enterprise/catalog')
       assert.equal(r.status, 200)
       return r.data
     }
     assert.deepEqual(await availability(), { state: 'target_unverified', actions: [] })
-    const id = random()
-    const prepared = await post('business', {
-      op: 'prepare',
-      id,
-      action: 'stock.submit',
-      args: { ...lookup, quantity: 1 },
-    })
-    assert.equal(prepared.status, 200)
-    assert.notEqual(
-      (await post('business', { op: 'confirm', id, revision: prepared.data.revision })).status,
-      200,
-    )
+    const ready = await prepareCall('submit_outbound', { ...lookup, quantity: 1 })
+    const submitted = await post('v1/enterprise/dispatch', ready)
+    assert.ok(submitted.status !== 200 || ['failed', 'unknown'].includes(submitted.data.status))
     assert.equal(s.count('dispatch'), 0)
     for (const table of ['orders', 'interactions', 'calls'])
       assert.equal(s.gdb.prepare('SELECT count(*) n FROM ' + table).get().n, 0)
     registered = true
     const active = await availability()
     assert.equal(active.state, 'ready')
-    assert.deepEqual(active.actions.sort(), ['stock.read', 'stock.submit'])
+    assert.deepEqual(active.actions.sort(), ['stock.cancel', 'stock.read', 'stock.receipt', 'stock.submit'])
     assert.equal(s.count('dispatch'), 0)
   })
+
+import { onboard, form, publishInput, onboarding } from './onboarding.mjs'
+test('T57 不同连接的同名工具并存，原地址不受替换', async (t) => {
+  const { ok, f, calls } = await onboard(t, { backend: 'hono', second: true })
+  const first = await ok('publishService', publishInput(await ok('verifyTools', form())))
+  const other = { ...form(), connectionId: 'coast', expectedRevision: 1 }
+  assert.equal((await f.call(onboarding + 'verifyTools', other)).status, 409)
+  assert.equal(calls.length, 1)
+  const review = await ok('verifyTools', { ...form(), connectionId: 'coast', serviceId: 'coastal' })
+  const second = await ok('publishService', publishInput(review))
+  assert.equal(first.tools[0].name, second.tools[0].name)
+  assert.notEqual(first.tools[0].definitionDigest, second.tools[0].definitionDigest)
+  assert.notEqual(first.address, second.address)
+  assert.deepEqual(
+    (await ok('readResult', {}, 'reader')).items.map((s) => s.serviceId),
+    ['branches', 'coastal'],
+  )
+  assert.equal((await ok('readResult', { serviceId: 'branches', version: 1 })).digest, first.digest)
+  assert.deepEqual(
+    calls.map((c) => c.path),
+    ['/inventory/branches', '/coast/branches'],
+  )
+})

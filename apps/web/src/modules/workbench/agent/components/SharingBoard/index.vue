@@ -32,6 +32,7 @@ const props = defineProps<{ tab: SharingTab }>()
 const { busy, run, error, success } = useOperation()
 const rows = ref<AgentPath[]>([]),
   versions = ref<AgentVersion[]>([])
+const nextVersionPage = ref<string>()
 const issuing = ref(false),
   query = ref('')
 const canIssue = props.tab === 'grants' && can('grants.issue') && can('agents.list')
@@ -89,10 +90,23 @@ async function refresh() {
   rows.value = []
   rows.value = await sharingList(props.tab)
 }
+async function loadVersions() {
+  const pageToken = nextVersionPage.value
+  try {
+    const page = await listStudio({ kind: 'versions', state: 'active', ...(pageToken ? { pageToken } : {}) })
+    if (page.kind !== 'versions' || !page.items.length) throw Error('请先发布一个版本，再发起授权')
+    versions.value = pageToken ? [...versions.value, ...page.items] : page.items
+    nextVersionPage.value = page.nextPageToken
+  } catch (cause) {
+    versions.value = []
+    nextVersionPage.value = undefined
+    throw cause
+  }
+}
 async function beginGrant() {
   close()
-  versions.value = (await listStudio()).versions.filter((item) => item.state === 'active')
-  if (!versions.value.length) throw Error('请先发布一个版本，再发起授权')
+  nextVersionPage.value = undefined
+  await loadVersions()
   issuing.value = true
 }
 onMounted(() =>
@@ -231,7 +245,15 @@ function sent() {
     </div>
     <p v-if="success" class="p-success" role="status">{{ success }}</p>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
-    <GrantRequest v-if="issuing" :versions="versions" @cancel="issuing = false" @sent="sent" />
+    <GrantRequest
+      v-if="issuing"
+      :versions="versions"
+      :more="!!nextVersionPage"
+      :loading="busy"
+      @load="run(loadVersions)"
+      @cancel="issuing = false"
+      @sent="sent"
+    />
     <template v-else>
       <label v-if="rows.length" class="p-field"
         >筛选记录<input

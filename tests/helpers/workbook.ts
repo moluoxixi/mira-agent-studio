@@ -26,7 +26,7 @@ class FixtureElement {
     return this.getElementsByTagName(key)
   }
 }
-class FixtureDOM {
+export class FixtureDOM {
   parseFromString(xml: string) {
     const root = new FixtureElement('document'),
       stack = [root]

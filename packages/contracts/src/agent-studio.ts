@@ -1,14 +1,9 @@
-export const agentTools = [
-  'stock_lookup',
-  'stock_availability',
-  'submit_outbound',
-  'get_outbound',
-  'cancel_outbound',
-  'purchase_fulfillment',
-] as const
-export type AgentTool = (typeof agentTools)[number]
+import { isTrialCheck, isTrialReport, type TrialCheck, type TrialReport } from './trial-check.ts'
+import { isBrief, type AgentBrief } from './agent-brief.ts'
+import { isToolSet, bindingKey, type ToolBinding } from './tool-binding.ts'
+export type AgentTool = ToolBinding
 export type ResourceVersion = { id: string; version: number }
-export type CollaborationTarget = {
+type CollaborationTarget = {
   agentId: string
   version: number
   basisId: string
@@ -19,11 +14,12 @@ export type AgentConfiguration = {
   execution?: 'answer' | 'auto' | 'flow'
   delivery?: 'whole' | 'stream'
   environmentId?: string
+  brief?: AgentBrief
   prompt?: string
   model?: ResourceVersion
   soul?: ResourceVersion
   skills?: ResourceVersion[]
-  tools?: AgentTool[]
+  tools: AgentTool[]
   knowledgeRevision?: number
   collaborators?: CollaborationTarget[]
 }
@@ -39,16 +35,31 @@ export type AgentVersion = {
   agentId: string
   version: number
   title: string
-  state: string
+  state: 'active' | 'withdrawn'
   publishedMs: number
   reviewId: string
 }
-export type AgentSample = { id: string; question: string; contains: string; required?: boolean }
+export type AgentListQuery = Readonly<
+  ({ kind: 'drafts'; state?: never } | { kind: 'versions'; state?: 'active' }) & {
+    pageSize?: number
+    pageToken?: string
+  }
+>
+export type AgentPage = (
+  { kind: 'drafts'; items: AgentDraft[] } | { kind: 'versions'; items: AgentVersion[] }
+) & { nextPageToken?: string }
+export type AgentSample = {
+  id: string
+  question: string
+  contains: string
+  required?: boolean
+  origin?: { creationId: string; batch: number; index: number }
+  holdout?: true
+  check?: TrialCheck
+}
 export type AgentSamples = { revision: number; items: AgentSample[] }
-export const requiresTwoReviews = (tools: readonly string[]) =>
-  tools.includes('submit_outbound') ||
-  tools.includes('cancel_outbound') ||
-  tools.includes('purchase_fulfillment')
+export const requiresTwoReviews = (tools: readonly ToolBinding[]) =>
+  tools.some((tool) => tool.policy.reviews === 2)
 
 export type EditorOptions = {
   received?: (ResourceVersion & { title: string; kind: 'soul' | 'skill'; mode: 'reference' | 'shared' })[]
@@ -56,7 +67,13 @@ export type EditorOptions = {
   environments: { environmentId: string; suiteId: string; revision: number; preferred: boolean }[]
 }
 export type DraftContent = { title: string; revision: number; config: AgentConfiguration }
-export type TrialResult = { runId: string; state: string; delivery: string; answer?: string }
+export type TrialResult = {
+  runId: string
+  state: string
+  delivery: string
+  answer?: string
+  report?: TrialReport
+}
 export type TrialFrame =
   | { type: 'started'; runId: string; delivery: 'whole' | 'stream' }
   | { type: 'snapshot'; runId: string; answer: string }
@@ -80,7 +97,7 @@ export type AgentReview = {
 }
 
 const id = (key: unknown) => typeof key === 'string' && /^[a-zA-Z0-9_-]{1,96}$/.test(key)
-const version = (key: number) => Number.isSafeInteger(key) && key > 0
+const version = (key: unknown) => typeof key === 'number' && Number.isSafeInteger(key) && key > 0
 const resource = (value: ResourceVersion) => !!value && id(value.id) && version(value.version)
 const title = (key: unknown) => typeof key === 'string' && key.trim().length > 0 && key.length <= 100
 
@@ -104,6 +121,10 @@ export function isTrialFrame(value: unknown): value is TrialFrame {
         !!row &&
         id(row.runId) &&
         mode(row.delivery) &&
+        (row.report === undefined ||
+          (isTrialReport(row.report) &&
+            row.report.traceId === row.runId &&
+            (row.state !== 'verified' || (!row.report.issues.length && row.report.deliveries === 1)))) &&
         ['pending', 'verified', 'failed', 'rejected', 'unknown'].includes(row.state) &&
         (row.answer === undefined
           ? row.state !== 'verified'
@@ -159,10 +180,12 @@ export function isDraftContent(entry: DraftContent) {
         'skills',
         'soul',
         'tools',
+        'brief',
         'knowledgeRevision',
         'collaborators',
       ].includes(k),
     ) &&
+    (config.brief === undefined || isBrief(config.brief)) &&
     (config.prompt === undefined ||
       (!config.soul && typeof config.prompt === 'string' && config.prompt.length <= 6000)) &&
     (config.execution === undefined || ['answer', 'auto', 'flow'].includes(config.execution)) &&
@@ -173,8 +196,7 @@ export function isDraftContent(entry: DraftContent) {
     (config.skills === undefined ||
       (Array.isArray(config.skills) && config.skills.length <= 32 && config.skills.every(resource))) &&
     (config.knowledgeRevision === undefined || version(config.knowledgeRevision)) &&
-    (config.tools === undefined ||
-      (Array.isArray(config.tools) && config.tools.every((tool) => agentTools.includes(tool)))) &&
+    isToolSet(config.tools) &&
     (config.collaborators === undefined ||
       (Array.isArray(config.collaborators) &&
         config.collaborators.length <= 2 &&
@@ -190,9 +212,13 @@ export function isDraftContent(entry: DraftContent) {
   )
 }
 
-export function isDraft(entry: AgentDraft) {
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+function isDraft(entry: unknown): entry is AgentDraft {
   return (
-    entry &&
+    record(entry) &&
+    Object.keys(entry).length === 6 &&
     title(entry.title) &&
     id(entry.agentId) &&
     id(entry.draftId) &&
@@ -201,16 +227,46 @@ export function isDraft(entry: AgentDraft) {
     (entry.sourceVersion === null || version(entry.sourceVersion))
   )
 }
-export function isAgentVersion(entry: AgentVersion) {
+function isAgentVersion(entry: unknown): entry is AgentVersion {
   return (
-    entry &&
+    record(entry) &&
+    Object.keys(entry).length === 6 &&
     title(entry.title) &&
     id(entry.agentId) &&
     id(entry.reviewId) &&
     version(entry.version) &&
     version(entry.publishedMs) &&
-    ['active', 'withdrawn'].includes(entry.state)
+    (entry.state === 'active' || entry.state === 'withdrawn')
   )
+}
+const pageToken = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(value)
+export function isAgentListQuery(value: unknown): value is AgentListQuery {
+  return (
+    record(value) &&
+    Object.keys(value).every((key) => ['kind', 'state', 'pageSize', 'pageToken'].includes(key)) &&
+    (value.kind === 'drafts' || value.kind === 'versions') &&
+    (!('state' in value) || (value.kind === 'versions' && value.state === 'active')) &&
+    (!('pageSize' in value) || value.pageSize === 0 || version(value.pageSize)) &&
+    (!('pageToken' in value) || pageToken(value.pageToken))
+  )
+}
+export const agentPageSize = ({ pageSize }: AgentListQuery) => Math.min(pageSize || 20, 100)
+export function isAgentPage(value: unknown, query: AgentListQuery): value is AgentPage {
+  if (
+    !record(value) ||
+    !Object.keys(value).every((key) => ['kind', 'items', 'nextPageToken'].includes(key)) ||
+    value.kind !== query.kind ||
+    !Array.isArray(value.items) ||
+    value.items.length > agentPageSize(query) ||
+    ('nextPageToken' in value &&
+      (!value.items.length || !pageToken(value.nextPageToken) || value.nextPageToken === query.pageToken))
+  )
+    return false
+  return query.kind === 'drafts'
+    ? value.items.every(isDraft)
+    : value.items.every(
+        (entry: unknown) => isAgentVersion(entry) && (!query.state || entry.state === query.state),
+      )
 }
 export function isAgentReview(entry: AgentReview) {
   return (
@@ -230,20 +286,46 @@ export function isAgentReview(entry: AgentReview) {
     (entry.version === undefined || version(entry.version))
   )
 }
+export function isAgentSample(value: unknown): value is AgentSample {
+  const item = value as AgentSample
+  if (
+    !item ||
+    typeof item !== 'object' ||
+    !id(item.id) ||
+    typeof item.question !== 'string' ||
+    !item.question.trim() ||
+    item.question.length > 5000 ||
+    typeof item.contains !== 'string' ||
+    !item.contains.trim() ||
+    item.contains.length > 500 ||
+    Object.keys(item).some(
+      (key) => !['id', 'question', 'contains', 'required', 'origin', 'holdout', 'check'].includes(key),
+    ) ||
+    ('required' in item && typeof item.required !== 'boolean')
+  )
+    return false
+  if ('holdout' in item && (item.holdout !== true || item.required !== true || 'origin' in item)) return false
+  if ('check' in item && (!item.holdout || !isTrialCheck(item.check))) return false
+  if (!('origin' in item)) return true
+  const origin = item.origin
+  return (
+    !!origin &&
+    Object.keys(origin).length === 3 &&
+    id(origin.creationId) &&
+    version(origin.batch) &&
+    Number.isSafeInteger(origin.index) &&
+    origin.index >= 0 &&
+    origin.index < 100
+  )
+}
 export function isAgentSamples(entry: AgentSamples) {
   return (
     !!entry &&
     (entry.revision === 0 || version(entry.revision)) &&
     Array.isArray(entry.items) &&
     entry.items.length <= 100 &&
-    entry.items.every(
-      (item) =>
-        !!item &&
-        id(item.id) &&
-        typeof item.question === 'string' &&
-        typeof item.contains === 'string' &&
-        (item.required === undefined || typeof item.required === 'boolean'),
-    )
+    entry.items.every(isAgentSample) &&
+    new Set(entry.items.map((item) => item.id)).size === entry.items.length
   )
 }
 
@@ -273,9 +355,8 @@ export function isReviewItem(row: ReviewItem) {
     Number.isInteger(row.inventoryReviewers) &&
     row.inventoryReviewers >= 0 &&
     row.inventoryReviewers <= row.collaborators &&
-    Array.isArray(row.tools) &&
-    (row.inventoryReviewers === 0 || row.tools.includes('stock_lookup')) &&
-    row.tools.every((tool) => agentTools.includes(tool)) &&
+    isToolSet(row.tools) &&
+    (row.inventoryReviewers === 0 || row.tools.some((t) => bindingKey(t) === 'stock_lookup')) &&
     row.votesRequired === (requiresTwoReviews(row.tools) ? 2 : 1)
   )
 }

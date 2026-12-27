@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import {
   Failure,
@@ -10,29 +11,28 @@ import {
   type Database,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 
 export const terminal = new Set(['succeeded', 'failed', 'cancelled', 'rejected'])
 
-export function future(row: Row) {
-  return row.number('due_ms') > Date.now() && ['queued', 'waiting', 'needs_input'].includes(row.text('state'))
+export function future(row: Views['JobGetView']) {
+  return row.due_ms > Date.now() && ['queued', 'waiting', 'needs_input'].includes(row.state)
 }
 
-export function summary(row: Row): Json {
+export function summary(row: Views['JobGetView']): Json {
   return {
-    jobId: row.text('job_id'),
-    sessionId: row.text('session_id'),
-    attemptId: row.text('attempt_id'),
-    state: future(row) ? 'scheduled' : row.text('state'),
-    ...(row.number('due_ms') > 0 ? { due: row.number('due_ms') } : {}),
-    agentId: row.text('agent_id'),
-    version: row.number('version'),
-    basisId: row.text('basis_id'),
-    round: row.number('round'),
-    revision: row.number('revision'),
-    updatedMs: row.number('updated_ms'),
-    ...(row.fields.tool == null ? {} : { tool: row.text('tool') }),
+    jobId: row.job_id,
+    sessionId: row.session_id,
+    attemptId: row.attempt_id,
+    state: future(row) ? 'scheduled' : row.state,
+    ...(row.due_ms > 0 ? { due: row.due_ms } : {}),
+    agentId: row.agent_id,
+    version: row.version,
+    basisId: row.basis_id,
+    round: row.round,
+    revision: row.revision,
+    updatedMs: row.updated_ms,
+    ...(row.tool == null ? {} : { tool: row.tool }),
   }
 }
 
@@ -44,61 +44,92 @@ export class JobEvents {
     this.access = access
   }
   start(tenant: string, job: string, state: string, attempt: string, now: number) {
-    changed(this.db.update('job.source', tenant, job))
-    changed(this.db.update('job.stream', tenant, job, job, now))
+    changed(this.db.jobs.jobSource({ tenantId: tenant, streamId: job }))
+    changed(this.db.jobs.jobStream({ tenantId: tenant, streamId: job, jobId: job, attachedMs: now }))
     this.emit(tenant, job, attempt, 0, state, now)
   }
   private emit(tenant: string, job: string, attempt: string, previous: number, event: string, now: number) {
-    changed(this.db.update('job.sequence', tenant, job, previous))
-    changed(this.db.update('job.item', tenant, job, previous + 1, event, now))
-    changed(this.db.update('job.emit', tenant, job, previous + 1, attempt, event, now))
+    changed(this.db.jobs.jobSequence({ tenantId: tenant, jobId: job, lastSeq: previous }))
+    changed(
+      this.db.jobs.jobItem({
+        tenantId: tenant,
+        streamId: job,
+        sourceSeq: previous + 1,
+        kind: event,
+        occurredMs: now,
+      }),
+    )
+    changed(
+      this.db.jobs.jobEmit({
+        tenantId: tenant,
+        jobId: job,
+        seq: previous + 1,
+        attemptId: attempt,
+        type: event,
+        occurredMs: now,
+      }),
+    )
   }
-  transition(row: Row, attempt: string, state: string, retryable = false) {
-    const t = row.text('tenant_id'),
-      job = row.text('job_id'),
+  transition(row: Views['JobGetView'], attempt: string, state: string, retryable = false) {
+    const t = row.tenant_id,
+      job = row.job_id,
       now = Date.now()
     changed(
-      this.db.update('job.advance', state, attempt, now, t, job, row.number('revision'), row.text('state')),
+      this.db.jobs.jobAdvance({
+        state,
+        attemptId: attempt,
+        updatedMs: now,
+        tenantId: t,
+        jobId: job,
+        revision: row.revision,
+        previousState: row.state,
+      }),
     )
-    changed(this.db.update('job.attemptState', state, retryable ? 1 : 0, t, job, attempt))
-    this.emit(t, job, attempt, row.number('last_seq'), state, now)
-    return found(this.db.one('job.get', t, job))
+    changed(
+      this.db.jobs.jobAttemptState({
+        state,
+        retryable: retryable ? 1 : 0,
+        tenantId: t,
+        jobId: job,
+        attemptId: attempt,
+      }),
+    )
+    this.emit(t, job, attempt, row.last_seq, state, now)
+    return found(this.db.jobs.jobGet({ tenantId: t, jobId: job }))
   }
-  page(a: Db03Actor, row: Row, input: Json) {
+  page(a: Db03Actor, row: Views['JobGetView'], input: Json) {
     shape(input, 'jobId', 'after_seq')
     let after = amount(input, 'after_seq')
-    const last = row.number('last_seq'),
-      state = row.text('state'),
-      job = row.text('job_id')
+    const last = row.last_seq,
+      state = row.state,
+      job = row.job_id
     const items: Json[] = [],
       result: Json = { lastSeq: last, terminal: terminal.has(state), items }
     if (state === 'running' || state === 'succeeded') {
-      const current = this.db.one('job.answer', a.tenant, job, row.text('attempt_id'))
-      if (current && ['partial', 'stream'].includes(current.text('phase')))
-        result.answer = this.read(a, row, current)
+      const current = this.db.jobs.jobAnswer({ tenantId: a.tenant, jobId: job, attemptId: row.attempt_id })
+      if (current && ['partial', 'stream'].includes(current.phase)) result.answer = this.read(a, row, current)
     }
-    if (after + 1 < row.number('first_seq') || after > last)
-      return { ...result, reset: true, snapshot: summary(row) }
-    for (const event of this.db.all('job.events', a.tenant, job, after)) {
-      if (event.number('seq') !== ++after) throw new Failure(409, 'SOURCE_GAP')
+    if (after + 1 < row.first_seq || after > last) return { ...result, reset: true, snapshot: summary(row) }
+    for (const event of this.db.jobs.jobEvents({ tenantId: a.tenant, jobId: job, seq: after })) {
+      if (event.seq !== ++after) throw new Failure(409, 'SOURCE_GAP')
       items.push({
         seq: after,
-        attemptId: event.text('attemptId'),
-        type: event.text('type'),
-        occurredMs: event.number('occurredMs'),
+        attemptId: event.attemptId,
+        type: event.type,
+        occurredMs: event.occurredMs,
       })
     }
     if (!items.length && after < last) throw new Failure(409, 'SOURCE_GAP')
     return result
   }
-  snapshot(a: Db03Actor, row: Row, text: string, phase: string) {
+  snapshot(a: Db03Actor, row: Views['JobGetView'], text: string, phase: string) {
     let now = Date.now()
-    const job = row.text('job_id'),
-      attempt = row.text('attempt_id')
-    const prior = this.db.one('job.answer', a.tenant, job, attempt)
+    const job = row.job_id,
+      attempt = row.attempt_id
+    const prior = this.db.jobs.jobAnswer({ tenantId: a.tenant, jobId: job, attemptId: attempt })
     if (prior) {
-      if (phase === 'partial' && now - prior.number('updated_ms') < 150) return
-      now = Math.max(now, prior.number('updated_ms') + 1)
+      if (phase === 'partial' && now - prior.updated_ms < 150) return
+      now = Math.max(now, prior.updated_ms + 1)
     }
     const snapshot = {
       text,
@@ -109,39 +140,47 @@ export class JobEvents {
       finished: phase !== 'partial',
     }
     changed(
-      this.db.update(
-        'job.snapshot',
-        a.tenant,
-        job,
-        attempt,
-        this.access.putContent(a, 'answer', snapshot),
-        hash(text),
-        text.length,
-        now,
+      this.db.jobs.jobSnapshot({
+        tenantId: a.tenant,
+        jobId: job,
+        attemptId: attempt,
+        contentId: this.access.putContent(a, 'answer', snapshot),
+        digest: hash(text),
+        utf16Length: text.length,
+        updatedMs: now,
         phase,
-      ),
+      }),
     )
-    if (prior) changed(this.db.update('job.dropPartial', a.tenant, prior.text('content_id')))
+    if (prior) changed(this.db.jobs.jobDropPartial({ tenantId: a.tenant, contentId: prior.content_id }))
   }
-  finish(a: Db03Actor, row: Row, text: string, phase: string) {
+  finish(a: Db03Actor, row: Views['JobGetView'], text: string, phase: string) {
     if (phase !== 'receipt')
-      changed(this.db.update('job.receipt', a.tenant, row.text('attempt_id'), hash(text), Date.now()))
+      changed(
+        this.db.jobs.jobReceipt({
+          tenantId: a.tenant,
+          attemptId: row.attempt_id,
+          answerDigest: hash(text),
+          receivedMs: Date.now(),
+        }),
+      )
     this.snapshot(a, row, text, phase)
-    this.transition(row, row.text('attempt_id'), 'succeeded')
+    this.transition(row, row.attempt_id, 'succeeded')
   }
-  answer(a: Db03Actor, row: Row) {
-    if (row.text('state') !== 'succeeded') throw new Failure(409, 'ANSWER_PENDING')
-    const saved = found(this.db.one('job.answer', a.tenant, row.text('job_id'), row.text('attempt_id')))
-    if (saved.text('phase') === 'partial') throw Failure.unavailable()
+  answer(a: Db03Actor, row: Views['JobGetView']) {
+    if (row.state !== 'succeeded') throw new Failure(409, 'ANSWER_PENDING')
+    const saved = found(
+      this.db.jobs.jobAnswer({ tenantId: a.tenant, jobId: row.job_id, attemptId: row.attempt_id }),
+    )
+    if (saved.phase === 'partial') throw Failure.unavailable()
     return this.read(a, row, saved)
   }
-  private read(a: Db03Actor, row: Row, saved: Row) {
-    const data = this.access.content(a, 'answer', saved.text('content_id'))
+  private read(a: Db03Actor, row: Views['JobGetView'], saved: Views['JobAnswerView']) {
+    const data = this.access.content(a, 'answer', saved.content_id)
     const text = string(data, 'text')
     if (
-      text.length !== saved.number('utf16_length') ||
-      hash(text) !== saved.text('digest') ||
-      row.text('attempt_id') !== data.attemptId
+      text.length !== saved.utf16_length ||
+      hash(text) !== saved.digest ||
+      row.attempt_id !== data.attemptId
     )
       throw Failure.unavailable()
     return data

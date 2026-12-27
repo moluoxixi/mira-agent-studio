@@ -2,6 +2,10 @@ package io.mira.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -79,16 +83,19 @@ final class Db03TrialEvents {
             }
         }
 
+        @Override
         public void started(String id, String mode) {
             run = id;
             if (!send("started", Map.of("type", "started", "runId", run, "delivery", mode)))
                 throw Failure.unavailable();
         }
 
+        @Override
         public void snapshot(String text) {
             send("snapshot", Map.of("type", "snapshot", "runId", run, "answer", text));
         }
 
+        @Override
         public boolean received(String answer) {
             String key = Database.id();
             var pending = new Pending(actor, run, new CompletableFuture<>());

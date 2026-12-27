@@ -1,16 +1,19 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.text;
+import static io.mira.platform.protocol.Fields.choice;
+import static io.mira.platform.protocol.Fields.list;
+import static io.mira.platform.protocol.Fields.only;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-
-import static io.mira.platform.DomainInput.choice;
-import static io.mira.platform.DomainInput.list;
-import static io.mira.platform.DomainInput.only;
-import static io.mira.platform.DomainInput.text;
 
 /** SP-1 carries explicit space facts only. It has no authority to set a local role. */
 final class Db03SpaceFacts {
@@ -25,9 +28,9 @@ final class Db03SpaceFacts {
     record Event(String tenant, String source, long epoch, String id, String type,
             String external, long revision, long part, String digest, String fact, JsonNode body) {}
 
-    record Batch(String external, long revision, String type, List<Database.Row> parts) {
+    record Batch(String external, long revision, String type, List<Sp1Store.Sp1ReceiptView> parts) {
         boolean conflict() {
-            return parts.stream().anyMatch(row -> row.text("status").equals("conflict"));
+            return parts.stream().anyMatch(row -> row.status().equals("conflict"));
         }
     }
 
@@ -88,8 +91,8 @@ final class Db03SpaceFacts {
             default -> throw Failure.invalid();
         }
         return new Event(proof.tenant(), proof.source(), Fields.positive(body, "modeEpoch"),
-                Fields.id(body, "eventId"), type, external, revision, part, Db03Access.digest(body),
-                Secrets.hash(type, Db03Access.digest(payload)), body);
+                Fields.id(body, "eventId"), type, external, revision, part, Secrets.digest(body),
+                Secrets.hash(type, Secrets.digest(payload)), body);
     }
 
     private static void hash(JsonNode value) {
@@ -109,14 +112,14 @@ final class Db03SpaceFacts {
         text(member, "subject", 255);
     }
 
-    static List<Batch> batches(List<Database.Row> rows) {
+    static List<Batch> batches(List<Sp1Store.Sp1ReceiptView> rows) {
         var result = new ArrayList<Batch>();
         for (var row : rows) {
-            String external = row.text("external_id");
-            long revision = row.number("revision");
+            String external = row.external_id();
+            long revision = row.revision();
             if (result.isEmpty() || !external.equals(result.getLast().external())
                     || result.getLast().revision() != revision) {
-                result.add(new Batch(external, revision, row.text("event_type"), new ArrayList<>()));
+                result.add(new Batch(external, revision, row.event_type(), new ArrayList<>()));
             }
             result.getLast().parts().add(row);
         }
@@ -125,12 +128,12 @@ final class Db03SpaceFacts {
 
     static boolean integrity(JsonNode payload, JsonNode entries) {
         return entries.size() == payload.get("count").intValue()
-                && Db03Access.digest(entries).equals(payload.get("digest").textValue());
+                && Secrets.digest(entries).equals(payload.get("digest").textValue());
     }
 
-    static ObjectNode payload(Db03Access access, Database.Row row) {
-        var event = access.load(row.text("tenant_id"), "sp1.event", row.text("content_id"));
-        if (!Db03Access.digest(event).equals(row.text("digest"))) throw Failure.unavailable();
+    static ObjectNode payload(Db03Access access, Sp1Store.Sp1ReceiptView row) {
+        var event = access.load(row.tenant_id(), "sp1.event", row.content_id());
+        if (!Secrets.digest(event).equals(row.digest())) throw Failure.unavailable();
         return (ObjectNode) event.get("payload");
     }
 
@@ -141,15 +144,15 @@ final class Db03SpaceFacts {
         var expected = metadata.deepCopy().without(List.of("part", "members"));
         long previous = 0;
         for (var item : batch.parts()) {
-            if (!item.text("event_type").equals(SNAPSHOT)) return null;
-            long part = item.number("part");
+            if (!item.event_type().equals(SNAPSHOT)) return null;
+            long part = item.part();
             if (previous == part) continue;
             if (previous + 1 != part) return null;
             previous = part;
             var next = payload(access, item);
             if (!next.deepCopy().without(List.of("part", "members")).equals(expected)) return null;
             for (var member : next.get("members")) {
-                if (!seen.add(Db03Access.digest(member)) || seen.size() > metadata.get("count").intValue()) return null;
+                if (!seen.add(Secrets.digest(member)) || seen.size() > metadata.get("count").intValue()) return null;
                 joined.add(member);
             }
         }

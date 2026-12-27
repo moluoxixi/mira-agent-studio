@@ -1,8 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestInbox = endpoint('inbox')
-export const requestSync = endpoint('sync')
-
 export const platformApi = {
   list: '/api/v1/notices/list',
   tasks: '/api/v1/notices/tasks',

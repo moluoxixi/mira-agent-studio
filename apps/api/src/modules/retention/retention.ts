@@ -1,4 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { installRetention, secureDeletion } from '../../infrastructure/storage/schema.ts'
+import { retentionQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import type { Action, Space } from '@mira/domain/types'
 import { defaultPlan, type RecoveryPlan, type StorageMode } from '@mira/domain/recovery'
 import { logKinds } from '@mira/domain/logs'
@@ -13,8 +15,8 @@ import {
   type RetentionView,
 } from '@mira/domain/retention'
 import { allow, check, fingerprint, number, required, text } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
-import { appendErasure, setting } from '../recovery/public.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
+import { appendErasure, setting } from '../recovery-guard/public.ts'
 import { planRetention, processPending } from './retention-plan.ts'
 
 export { eraseConversation, memberDeparted, documentRemoved } from './retention-plan.ts'
@@ -22,33 +24,24 @@ export { eraseConversation, memberDeparted, documentRemoved } from './retention-
 // Store constructor: initRetention(db). Postgres: ...retentionTables.
 // Worker: include tickRetention(store) in the set of writes requiring a flush.
 // POST /api/retention: retentionApi(store,user,input). Business.vue: <RetentionPanel />.
-export function initRetention(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS retentionPolicies(
-      team TEXT NOT NULL,kind TEXT NOT NULL,due INTEGER,body TEXT NOT NULL,PRIMARY KEY(team,kind));
-    CREATE INDEX IF NOT EXISTS retention_due ON retentionPolicies(due) WHERE due IS NOT NULL;
-    CREATE TABLE IF NOT EXISTS retentionPending(
-      team TEXT NOT NULL,id TEXT NOT NULL,due INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(team,id));
-    CREATE INDEX IF NOT EXISTS retention_pending ON retentionPending(due);
-  `)
+export function initRetention(db: Connection) {
+  installRetention(db)
 }
 const day = 86_400_000
-function saved(store: Store, team: string, kind: RetentionKind): RetentionSetting {
-  const row = store.db.prepare('SELECT body FROM retentionPolicies WHERE team=? AND kind=?').get(team, kind)
+function saved(store: Workspace, team: string, kind: RetentionKind): RetentionSetting {
+  const row = retentionQueries(store.db).getRetentionPoliciesBodyByTeamKind({ team, kind })
   return row ? JSON.parse(String(row.body)) : defaultRetention(kind)
 }
-function write(store: Store, team: string, value: RetentionSetting) {
-  store.db
-    .prepare(
-      `INSERT INTO retentionPolicies VALUES (?,?,?,?)
-    ON CONFLICT(team,kind) DO UPDATE SET due=excluded.due, body=excluded.body`,
-    )
-    .run(team, value.kind, value.due ?? null, JSON.stringify(value))
+function write(store: Workspace, team: string, value: RetentionSetting) {
+  retentionQueries(store.db).saveRetentionPolicies({
+    team,
+    kind: value.kind,
+    due: value.due ?? null,
+    body: JSON.stringify(value),
+  })
 }
-function view(store: Store, team: string): RetentionView {
-  const logs = store.db
-    .prepare("SELECT kind,json_extract(body,'$.days') AS days FROM logPolicies WHERE team=?")
-    .all(team)
+function view(store: Workspace, team: string): RetentionView {
+  const logs = retentionQueries(store.db).listLogPoliciesKindDaysByTeam({ team })
   const days = Object.keys(logKinds).map((k) => Number(logs.find((r) => r.kind === k)?.days ?? 90))
   const storage = store.control?.info()
   const mode = storage ? 'central' : 'sqlite'
@@ -63,14 +56,14 @@ function view(store: Store, team: string): RetentionView {
     }),
     logDays: [Math.min(...days), Math.max(...days)],
     backupDays: backup.keepDays,
-    secureDelete: store.db.prepare('PRAGMA secure_delete').get()?.secure_delete === 1,
+    secureDelete: secureDeletion(store.db)?.secure_delete === 1,
     managedKey: !!storage || Object.hasOwn(process.env, 'MIRA_MASTER_KEY'),
     central: !!storage,
     objects: !!storage?.objects,
     pendingObjects: !!storage?.cleanup,
   }
 }
-function parsePolicy(store: Store, team: string, raw: RetentionPolicy, now: number) {
+function parsePolicy(store: Workspace, team: string, raw: RetentionPolicy, now: number) {
   check(raw && retentionKinds.includes(raw.kind), '请选择有效的资料类别')
   const previous = saved(store, team, raw.kind)
   check(raw.revision === previous.revision, '策略已变化，请刷新后重新预览', 409)
@@ -96,7 +89,7 @@ function parsePolicy(store: Store, team: string, raw: RetentionPolicy, now: numb
 }
 
 function apply(
-  store: Store,
+  store: Workspace,
   team: Space,
   by: string,
   now: number,
@@ -133,13 +126,13 @@ function apply(
   if (clean && plan.ids.length) appendErasure(store.db, team.id, policy.kind, plan.ids)
 }
 
-export function retentionApi(store: Store, user: string, x: Action): RetentionView {
+export function retentionApi(store: Workspace, user: string, x: Action): RetentionView {
   const run = (): RetentionView => {
     const { team, me } = store.space(user, text(x.team))
     allow(
       me.role === 'owner' &&
         !me.digital &&
-        store.db.prepare('SELECT 1 FROM memberships WHERE team=? AND user=?').get(team.id, user),
+        retentionQueries(store.db).hasMembershipsByTeamUser({ team: team.id, user }),
       '仅团队管理员可核对保留策略',
     )
     if (x.op === 'list') return view(store, team.id)
@@ -163,25 +156,23 @@ export function retentionApi(store: Store, user: string, x: Action): RetentionVi
 
 // Never infer consent from the suggested periods. Only explicitly configured
 // policies acquire due dates. Limit the number of teams per worker iteration.
-export function tickRetention(store: Store, now = Date.now()): boolean {
+export function tickRetention(store: Workspace, now = Date.now()): boolean {
   const db = store.db
   const inside = db.isTransaction
   const run = (fn: () => void) => (inside ? fn() : store.atomic(fn))
   let dirty = false
-  const pending = db
-    .prepare('SELECT team,id,body FROM retentionPending WHERE due<=? ORDER BY due,rowid LIMIT 16')
-    .all(now)
+  const pending = retentionQueries(db).listRetentionPending({ due: now })
   for (const row of pending) {
     try {
       run(() => processPending(store, String(row.team), String(row.id), String(row.body), now))
     } catch (error) {
       if (inside) throw error
       run(() => {
-        db.prepare('UPDATE retentionPending SET due=? WHERE team=? AND id=?').run(
-          now + 3600000,
-          row.team,
-          row.id,
-        )
+        retentionQueries(db).updateRetentionPendingDueByTeamId({
+          due: now + 3600000,
+          team: row.team,
+          id: row.id,
+        })
         store.audit(String(row.team), {
           by: '系统',
           at: now,
@@ -193,9 +184,7 @@ export function tickRetention(store: Store, now = Date.now()): boolean {
     }
     dirty = true
   }
-  const rows = db
-    .prepare('SELECT team,kind FROM retentionPolicies WHERE due<=? ORDER BY due,rowid LIMIT 4')
-    .all(now)
+  const rows = retentionQueries(db).listRetentionPoliciesTeamKind({ due: now })
   for (const row of rows) {
     const teamId = String(row.team),
       kind = row.kind as RetentionKind
@@ -204,7 +193,7 @@ export function tickRetention(store: Store, now = Date.now()): boolean {
         const previous = saved(store, teamId, kind)
         if (!previous.automatic || !previous.due || previous.due > now) return
         const team = JSON.parse(
-          String(required(db.prepare('SELECT body FROM spaces WHERE id=?').get(teamId)).body),
+          String(required(retentionQueries(db).getSpacesBodyById({ id: teamId })).body),
         ) as Space
         const { policy } = parsePolicy(
           store,

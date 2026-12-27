@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">不同层的同一份配置</title><desc id="desc">每一层只保留它应当处理的信息，保存时和执行时分别校验。观察位置 / 表达的内容 / 继续核对的边界。编辑器 → 用户希望选择的配置 → 候选项、显式选择、未保存变化。接口输入 → 本次要提交的动作 → 类型与范围、版本、权限。长期存储 → 当前设置与历史版本 → 所属团队、所有者、事务。成员视图 → 可展示和可选择的部分 → 角色、发布范围、授权。运行上下文 → 本次可使用的能力 → 实时检查、环境限制、证据。交付结果 → 可返回给接收方的内容 → 来源、质量、导出范围。用户能看到一个选项，仍需在实际执行前检查它是否有效。</desc>
+<title id="title">不同层的同一份配置</title><desc id="desc">每一层只保留它应当处理的信息，保存时和执行时分别校验。观察位置 / 表达的内容 / 继续核对的边界。编辑器 → 用户希望选择的配置 → 候选项、显式选择、未保存变化。接口输入 → 本次要提交的动作 → 类型与范围、版本、权限。长期存储 → 当前设置与历史版本 → 所属空间、所有者、事务。成员视图 → 可展示和可选择的部分 → 角色、发布范围、授权。运行上下文 → 本次可使用的能力 → 实时检查、环境限制、证据。交付结果 → 可返回给接收方的内容 → 来源、质量、导出范围。用户能看到一个选项，仍需在实际执行前检查它是否有效。</desc>
 <rect x="0" y="0" width="1440" height="920" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工程索引</text>
@@ -33,7 +33,7 @@
 <rect x="344" y="466" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
 <text x="365" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">当前设置与历史版本</text>
 <rect x="856" y="466" width="534" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>
-<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">所属团队、所有者、事务</text>
+<text x="877" y="514" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">所属空间、所有者、事务</text>
 <rect x="50" y="558" width="278" height="80" rx="10" fill="#fff2da"></rect>
 <text x="73" y="606" fill="#94540d" font-size="21" font-weight="bold" text-anchor="start">成员视图</text>
 <rect x="344" y="558" width="496" height="80" rx="10" fill="white" stroke="#dce5f0" stroke-width="1.6"></rect>

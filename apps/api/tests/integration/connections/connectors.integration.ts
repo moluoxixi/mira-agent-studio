@@ -20,7 +20,8 @@ test('远程 MCP 仅在管理员登记的团队可用，操作签名变化时需
     delete process.env.MIRA_MCP
     delete process.env.QA_MCP_TOKEN
   })
-  const { teamSources, discover, fetchContext } = await import('../../../src/modules/mcp/mcp.ts')
+  const { teamSources } = await import('../../../src/infrastructure/config/mcp.ts')
+  const { discover, fetchContext } = await import('../../../src/modules/mcp/mcp.ts')
   const source = teamSources('enabled-team').find((s) => s.type === 'http')!
   assert.ok(source)
   assert.equal(

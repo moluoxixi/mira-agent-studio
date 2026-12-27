@@ -1,5 +1,5 @@
 export type Role = 'owner' | 'publisher' | 'editor' | 'member'
-export type Team = { id: string; name: string; role: Role }
+type Team = { id: string; name: string; role: Role }
 export type Member = {
   id: string
   name: string

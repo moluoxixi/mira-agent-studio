@@ -19,7 +19,7 @@
 ## 存储、接口与约束
 
 - `027–034/036/037` 覆盖包、验证、单源、文档和本地授权投影。首次启用锁定上游实例、命名空间和数据集，停用不释放身份。`035 m_document_copy` 仅在批准受管索引时启用。使用、引用和谱系由 `136–138` 留证。
-- 沿用 `/api/v1/knowledge/` 的 `catalog/probe/bind/repair/disable/status/search/documents/chunks/citation`。企业端传 `query` 和 `expectedRevision`，冻结旧 `client.ts`。服务端生成受信范围交给适配器，返回前重核授权和连接修订。
+- 沿用 `/api/v1/knowledge/` 的 `catalog/probe/bind/repair/disable/status/search/documents/chunks/citation`。工作台检索提交 `query` 和 `expectedRevision`。服务端生成受信范围交给适配器，返回前重核授权和连接修订。
 - RAGFlow、Dify 按页核权，FastGPT 区分仅检索能力与不支持分页。无命中、撤权、上游失败分开反馈。
 - 真实探测先核 `146`，分配实例另核 `147`、占用与清理，和 T21 共用试验结构。任何付费探测、检索或阅读均先过 [T31 首次计费检查](T31-budget-settlement.md#before-charge)，再按原调用号预留。
 

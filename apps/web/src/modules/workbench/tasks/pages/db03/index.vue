@@ -4,11 +4,11 @@ import { ArrowLeft, ArrowRight, MessagesSquare, RefreshCw } from '@lucide/vue'
 import type { JobSummary } from '@mira/contracts/platform'
 import type { JobDetail, Progress } from '@mira/contracts/jobs/platform'
 import { current, go } from '../../../../../router/navigation'
-import { can, explain, PlatformError } from '../../../../../utils/request/platform'
+import { can, explain, PlatformError, requestId } from '../../../../../utils/request/platform'
 import { useOperation } from '../../../../../composables/useOperation'
 import { ui } from '../../../../../composables/useUi'
-import { platformJobs, progressPage, readJob, reviewSteps, watchJob } from '../../client'
-import { activeJob, jobLabel, toolLabel } from '../../status'
+import { jobCommand, platformJobs, progressPage, readJob, reviewSteps, watchJob } from '../../client'
+import { activeJob, cancelableRead, jobLabel, toolLabel } from '../../status'
 import { yuan } from '../../../../management/usage/public'
 import JobActions from '../../components/JobActions/index.vue'
 import ReceivedAnswers from '../../components/ReceivedAnswers/index.vue'
@@ -24,7 +24,29 @@ const more = ref(false)
 const filter = ref('全部')
 const query = ref('')
 const inboxRevision = ref(0)
-const { error, busy, run } = useOperation()
+const { error, busy, run, success } = useOperation()
+const cancellations = new Map<string, { revision: number; requestId: string }>()
+const canCancelRead = (job: JobSummary) =>
+  !id && can('jobs.list') && can('jobs.cancel') && cancelableRead(job)
+
+function cancelRead(job: JobSummary) {
+  if (busy.value || !canCancelRead(job)) return
+  const row = tasks.value.find((item) => item.jobId === job.jobId)
+  if (!row || row.revision !== job.revision || !canCancelRead(row)) return
+  if (!window.confirm(`确认取消 ${row.agentId} 尚未发送的只读查询（${row.jobId}）？已发生的费用仍会记录。`))
+    return
+  const prior = cancellations.get(row.jobId)
+  const key = prior?.revision === row.revision ? prior.requestId : requestId()
+  cancellations.set(row.jobId, { revision: row.revision, requestId: key })
+  return run(async () => {
+    const updated = await jobCommand(row, 'cancel', key)
+    cancellations.delete(row.jobId)
+    tasks.value = tasks.value.map((item) =>
+      item.jobId === row.jobId && item.revision === row.revision ? updated : item,
+    )
+  }, '已取消未发送的只读查询。')
+}
+
 const formatTime = (time: number) => new Date(time).toLocaleString('zh-CN', { hour12: false })
 const category = (state: string) => {
   if (activeJob(state)) return '执行中'
@@ -65,6 +87,14 @@ function load() {
     if (!id) {
       inboxRevision.value++
       if (can('jobs.list')) tasks.value = await platformJobs()
+      for (const [jobId, pending] of cancellations) {
+        if (
+          !tasks.value.some(
+            (row) => row.jobId === jobId && row.revision === pending.revision && canCancelRead(row),
+          )
+        )
+          cancellations.delete(jobId)
+      }
       return
     }
     if (!can('jobs.read')) throw Error('当前身份无法读取任务详情')
@@ -123,6 +153,7 @@ onMounted(load)
       </div>
     </div>
     <p v-if="error" role="alert" class="p-error">{{ error }}</p>
+    <p v-if="success" role="status" class="p-success">{{ success }}</p>
     <ReceivedAnswers v-if="!id && inboxRevision > 0 && can('jobs.receive')" :key="inboxRevision" />
     <template v-if="detail">
       <section class="p-panel p-stack">
@@ -242,6 +273,14 @@ onMounted(load)
                 <Btn v-if="can('jobs.read')" class="secondary" @click="go('tasks/' + task.jobId)"
                   >详情<ArrowRight
                 /></Btn>
+                <Btn
+                  v-if="canCancelRead(task)"
+                  class="secondary"
+                  :aria-label="'取消查询 · ' + task.agentId + ' · ' + task.jobId"
+                  :why="busy && '正在核对任务，请在完成后重试'"
+                  @click="cancelRead(task)"
+                  >取消查询</Btn
+                >
               </td>
             </tr>
           </tbody>

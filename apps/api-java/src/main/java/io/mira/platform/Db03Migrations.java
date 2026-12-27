@@ -1,5 +1,9 @@
 package io.mira.platform;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -44,7 +48,8 @@ record Db03Migrations(Map<String, String> statements, Map<String, String> script
                 for (String block : sql.split("(?m)^-- name: ")) {
                     if (block.isBlank()) continue;
                     String[] pair = block.split("\\R", 2);
-                    if (pair.length != 2 || pair[1].isBlank()
+                    if (pair.length != 2
+                            || pair[1].isBlank()
                             || statements.putIfAbsent(pair[0].strip(), pair[1]) != null)
                         throw new IOException("Invalid DB03 named SQL");
                 }
@@ -61,33 +66,57 @@ record Db03Migrations(Map<String, String> statements, Map<String, String> script
         return new Db03Migrations(Map.copyOf(statements), scripts);
     }
 
+    private static void configure(Statement sql) throws SQLException {
+        sql.execute("PRAGMA foreign_keys=ON");
+        sql.execute("PRAGMA recursive_triggers=ON");
+        sql.execute("PRAGMA trusted_schema=OFF");
+        sql.execute("PRAGMA busy_timeout=3000");
+    }
+
     private static void apply(Statement target, String script) throws SQLException {
         for (String sql : script.split("(?m)^-- statement\\R"))
             if (!sql.isBlank()) target.execute(sql);
     }
 
-    void install(Database db, Connection connection, Db03Config config, boolean fresh)
+    private static List<List<String>> schema(Statement query) throws SQLException {
+        List<List<String>> result = new ArrayList<>();
+        try (ResultSet rows =
+                query.executeQuery(
+                        """
+                        SELECT type,name,tbl_name,sql FROM sqlite_schema
+                        WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name
+                        """)) {
+            while (rows.next())
+                result.add(
+                        List.of(
+                                rows.getString(1),
+                                rows.getString(2),
+                                rows.getString(3),
+                                rows.getString(4)));
+        }
+        return result;
+    }
+
+    void install(CoreStore core, Connection connection, Db03Config config, boolean fresh)
             throws SQLException, IOException {
         try (Statement actual = connection.createStatement();
                 Connection modelDb = DriverManager.getConnection("jdbc:sqlite::memory:");
                 Statement model = modelDb.createStatement()) {
-            for (Statement sql : List.of(actual, model)) {
-                sql.execute("PRAGMA foreign_keys=ON");
-                sql.execute("PRAGMA recursive_triggers=ON");
-                sql.execute("PRAGMA trusted_schema=OFF");
-                sql.execute("PRAGMA busy_timeout=3000");
-            }
+            configure(actual);
+            configure(model);
             actual.execute("BEGIN IMMEDIATE");
             try {
                 String installed = "";
                 long epoch = 0;
                 if (!fresh) {
-                    var row = db.one("installation");
-                    if (row == null || !Database.BACKEND.equals(row.text("backend")) || !config.installationId().equals(row.text("installation_id"))
-                            || !config.verifier().equals(row.text("verifier_ref"))
-                            || !"serving".equals(row.text("state"))) throw Failure.unavailable();
-                    installed = row.text("baseline");
-                    epoch = row.number("writer_epoch");
+                    var row = core.read(new CoreStore.Installation());
+                    if (row == null
+                            || !Db03Config.BACKEND.equals(row.backend())
+                            || !config.installationId().equals(row.installation_id())
+                            || !config.verifier().equals(row.verifier_ref())
+                            || !"serving".equals(row.state())) throw Failure.unavailable();
+                    installed = row.baseline();
+                    epoch = row.writer_epoch();
                     if (installed.isBlank()) throw Failure.unavailable();
                 }
                 var previous = new ArrayList<String>();
@@ -98,8 +127,9 @@ record Db03Migrations(Map<String, String> statements, Map<String, String> script
                         previous.add(key);
                         apply(model, scripts.get(key));
                     }
-                    if (!previous.equals(scripts.keySet().stream().filter(previous::contains).toList())
-                            || !Database.schema(model).equals(Database.schema(actual)))
+                    if (!previous.equals(
+                                    scripts.keySet().stream().filter(previous::contains).toList())
+                            || !schema(model).equals(schema(actual)))
                         throw new IOException("DB03 schema drift");
                 }
                 for (var entry : scripts.entrySet()) {
@@ -107,30 +137,42 @@ record Db03Migrations(Map<String, String> statements, Map<String, String> script
                     apply(actual, entry.getValue());
                     apply(model, entry.getValue());
                 }
-                if (!Database.schema(model).equals(Database.schema(actual)))
+                if (!schema(model).equals(schema(actual)))
                     throw new IOException("DB03 schema mismatch");
-                for (String sql : statements.values()) {
-                    try (var statement = connection.prepareStatement(sql)) {
-                        statement.getParameterMetaData();
-                    }
-                }
+                // SQLite compiles on prepare. Catch missing tables or columns before committing
+                // installation.
+                for (String sql : statements.values()) connection.prepareStatement(sql).close();
                 try (ResultSet invalid = actual.executeQuery("PRAGMA foreign_key_check")) {
                     if (invalid.next()) throw new IOException("DB03 broken references");
                 }
-                try (ResultSet missing = actual.executeQuery("""
-                        SELECT 1 FROM sqlite_schema t JOIN pragma_foreign_key_list(t.name) f
-                        WHERE t.type='table' AND NOT EXISTS
-                          (SELECT 1 FROM sqlite_schema p WHERE p.type='table' AND p.name=f."table")
-                        LIMIT 1""")) {
+                try (ResultSet missing =
+                        actual.executeQuery(
+                                """
+SELECT 1 FROM sqlite_schema t JOIN pragma_foreign_key_list(t.name) f
+WHERE t.type='table' AND NOT EXISTS
+  (SELECT 1 FROM sqlite_schema p WHERE p.type='table' AND p.name=f."table")
+LIMIT 1\
+""")) {
                     if (missing.next()) throw new IOException("DB03 missing parent");
                 }
                 String baseline = String.join("\n", scripts.keySet());
                 if (fresh) {
-                    db.update("core.install", config.installationId(), config.verifier(),
-                            config.capabilityList(), baseline, System.currentTimeMillis());
-                } else if (db.update("core.reopen", baseline, config.capabilityList(),
-                        config.installationId(), epoch) != 1) throw Failure.unavailable();
-                for (var tenant : config.tenants()) db.update("core.tenant", Fields.id(tenant, "tenant"));
+                    core.write(
+                            new CoreStore.CoreInstall(
+                                    config.installationId(),
+                                    config.verifier(),
+                                    config.capabilityList(),
+                                    baseline,
+                                    System.currentTimeMillis()));
+                } else if (core.write(
+                                new CoreStore.CoreReopen(
+                                        baseline,
+                                        config.capabilityList(),
+                                        config.installationId(),
+                                        epoch))
+                        != 1) throw Failure.unavailable();
+                for (var tenant : config.tenants())
+                    core.write(new CoreStore.CoreTenant(Fields.id(tenant, "tenant")));
                 actual.execute("COMMIT");
             } catch (RuntimeException | IOException | SQLException error) {
                 actual.execute("ROLLBACK");

@@ -1,7 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestVerification = endpoint('verification')
-
 export const platformApi = {
   start: '/api/v1/verification/start',
   progress: '/api/v1/verification/progress',

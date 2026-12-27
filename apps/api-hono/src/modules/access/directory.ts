@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Database,
   Failure,
@@ -12,9 +13,8 @@ import {
   positive,
   string,
   type Json,
-  type Row,
 } from '../core/public.ts'
-import type { Db03Access } from './access.ts'
+import type { AccessPolicy } from './access.ts'
 import { consume, time, type DeliveryProof } from './delivery.ts'
 import {
   ADD,
@@ -35,22 +35,22 @@ import {
 
 export type Channel = { tenant: string; source: string; maxAge: number }
 
-function view(row: Row) {
+function view(row: Views['Sp1ReceiptView']) {
   const response: Json = {
-    eventId: row.text('event_id'),
-    status: row.text('status'),
-    modeEpoch: row.number('mode_epoch'),
-    revision: row.number('revision'),
+    eventId: row.event_id,
+    status: row.status,
+    modeEpoch: row.mode_epoch,
+    revision: row.revision,
   }
-  if (row.fields.reason !== null) response.reason = row.text('reason')
+  if (row.reason !== null) response.reason = row.reason
   return response
 }
 
 export class Directory {
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: AccessPolicy
   private readonly channels = new Map<string, Channel>()
-  constructor(db: Database, access: Db03Access) {
+  constructor(db: Database, access: AccessPolicy) {
     this.db = db
     this.access = access
     for (const item of db.config.tenants) {
@@ -64,11 +64,12 @@ export class Directory {
     db.transaction(() => {
       for (const item of db.config.tenants) {
         const tenant = id(item, 'tenant')
-        const settings = found(db.one('space.settings', tenant))
-        if (settings.text('space_mode') !== 'push') continue
+        const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+        if (settings.space_mode !== 'push') continue
         const channel = this.channel(tenant),
-          epoch = settings.number('mode_epoch')
-        if (!db.one('sp1.latest', tenant, channel.source, epoch)) throw Failure.invalid()
+          epoch = settings.mode_epoch
+        if (!db.sp1.sp1Latest({ tenantId: tenant, source: channel.source, modeEpoch: epoch }))
+          throw Failure.invalid()
         this.drain(channel, epoch)
       }
     })
@@ -79,7 +80,9 @@ export class Directory {
     return channel
   }
   pending(channel: Channel, epoch: number) {
-    return batches(this.db.all('sp1.inbox', channel.tenant, channel.source, epoch))
+    return batches(
+      this.db.sp1.sp1Inbox({ tenantId: channel.tenant, source: channel.source, modeEpoch: epoch }),
+    )
   }
   status(request: Request, proof: DeliveryProof) {
     const url = new URL(request.url)
@@ -89,7 +92,14 @@ export class Directory {
     const epoch = Number(url.search.slice(11))
     const receipt = this.db.transaction(() => {
       consume(this.db, 'space', proof)
-      return found(this.db.one('sp1.receipt', proof.tenant, proof.source, epoch, event))
+      return found(
+        this.db.sp1.sp1Receipt({
+          tenantId: proof.tenant,
+          source: proof.source,
+          modeEpoch: epoch,
+          eventId: event,
+        }),
+      )
     })
     return Response.json(view(receipt))
   }
@@ -99,43 +109,49 @@ export class Directory {
     const { tenant, source, epoch, id, external, revision, part } = event
     const apply = db.deny(() => {
       consume(db, 'space', proof)
-      const settings = found(db.one('space.settings', tenant))
-      const active = settings.text('space_mode') === 'push'
+      const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+      const active = settings.space_mode === 'push'
       if (
         active
-          ? epoch !== settings.number('mode_epoch')
-          : epoch !== settings.fields.pending_epoch || (event.type !== SNAPSHOT && event.type !== CHECKPOINT)
+          ? epoch !== settings.mode_epoch
+          : epoch !== settings.pending_epoch || (event.type !== SNAPSHOT && event.type !== CHECKPOINT)
       )
         throw Failure.forbidden()
-      const previous = db.one('sp1.receipt', tenant, source, epoch, id)
+      const previous = db.sp1.sp1Receipt({ tenantId: tenant, source, modeEpoch: epoch, eventId: id })
       if (previous) {
-        if (event.digest !== previous.text('digest')) {
-          db.update('sp1.conflict', tenant, source, epoch, id)
+        if (event.digest !== previous.digest) {
+          db.sp1.sp1Conflict({ tenantId: tenant, source, modeEpoch: epoch, eventId: id })
           if (active) this.freeze(tenant, 'conflict')
         }
         return false
       }
-      const slot = db.one('sp1.slot', tenant, source, epoch, external, revision, part)
-      const different = slot && slot.text('fact_digest') !== event.fact
-      const state = !slot ? 'pending' : different ? 'conflict' : slot.text('status')
+      const slot = db.sp1.sp1Slot({
+        tenantId: tenant,
+        source,
+        modeEpoch: epoch,
+        externalId: external,
+        revision,
+        part,
+      })
+      const different = slot && slot.fact_digest !== event.fact
+      const state = !slot ? 'pending' : different ? 'conflict' : slot.status
       const ref = access.store(tenant, 'sp1.event', event.body)
       changed(
-        db.update(
-          'sp1.receive',
-          tenant,
+        db.sp1.sp1Receive({
+          tenantId: tenant,
           source,
-          epoch,
-          id,
-          event.type,
-          external,
+          modeEpoch: epoch,
+          eventId: id,
+          eventType: event.type,
+          externalId: external,
           revision,
           part,
-          event.digest,
-          event.fact,
-          ref,
-          state,
-          Date.now(),
-        ),
+          digest: event.digest,
+          factDigest: event.fact,
+          contentId: ref,
+          status: state,
+          receivedMs: Date.now(),
+        }),
       )
       if (!active) return false
       if (different) {
@@ -149,40 +165,46 @@ export class Directory {
       return !slot
     })
     const receipt = db.transaction(() => {
-      const settings = found(db.one('space.settings', tenant))
-      if (apply && epoch === settings.number('mode_epoch') && settings.text('space_mode') === 'push')
+      const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+      if (apply && epoch === settings.mode_epoch && settings.space_mode === 'push')
         this.drain(this.channel(tenant), epoch)
-      return found(db.one('sp1.receipt', tenant, source, epoch, id))
+      return found(db.sp1.sp1Receipt({ tenantId: tenant, source, modeEpoch: epoch, eventId: id }))
     })
-    if (receipt.text('status') === 'conflict') throw conflict()
-    return Response.json(view(receipt), { status: receipt.text('status') === 'applied' ? 200 : 202 })
+    if (receipt.status === 'conflict') throw conflict()
+    return Response.json(view(receipt), { status: receipt.status === 'applied' ? 200 : 202 })
   }
   private freeze(tenant: string, reason: string) {
-    this.db.update('sp1.freeze', reason, tenant, reason)
+    this.db.sp1.sp1Freeze({ gap: reason, tenantId: tenant })
   }
   private mark(tenant: string, external: string, reason: string | null) {
-    this.db.update('sp1.mark', reason, tenant, external, reason)
+    this.db.sp1.sp1Mark({ sourceGap: reason, tenantId: tenant, externalId: external })
   }
   finish(channel: Channel, epoch: number, batch: Batch) {
     const { tenant, source } = channel
-    const affected = this.db.update(
-      'sp1.finish',
-      Date.now(),
-      tenant,
+    const affected = this.db.sp1.sp1Finish({
+      appliedMs: Date.now(),
+      tenantId: tenant,
       source,
-      epoch,
-      batch.external,
-      batch.revision,
-    )
+      modeEpoch: epoch,
+      externalId: batch.external,
+      revision: batch.revision,
+    })
     if (!affected) throw conflict()
     const request = hash(source, String(epoch), batch.external, String(batch.revision))
-    this.access.audit(tenant, 'sp1', batch.type, request, batch.parts[0].text('fact_digest'), {
+    this.access.audit(tenant, 'sp1', batch.type, request, batch.parts[0].fact_digest, {
       revision: batch.revision,
       received: affected,
     })
   }
   private block(channel: Channel, epoch: number, batch: Batch, reason: string) {
-    this.db.update('sp1.block', reason, channel.tenant, channel.source, epoch, batch.external, batch.revision)
+    this.db.sp1.sp1Block({
+      reason,
+      tenantId: channel.tenant,
+      source: channel.source,
+      modeEpoch: epoch,
+      externalId: batch.external,
+      revision: batch.revision,
+    })
     if (!batch.external) this.freeze(channel.tenant, reason)
     else this.mark(channel.tenant, batch.external, reason)
   }
@@ -209,8 +231,8 @@ export class Directory {
       if (batch.external) continue
       const data = payload(this.access, batch.parts[0]),
         until = this.validUntil(channel, data)
-      const settings = found(db.one('space.settings', tenant))
-      if (batch.revision <= settings.number('checkpoint_seq')) {
+      const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+      if (batch.revision <= settings.checkpoint_seq) {
         this.finish(channel, epoch, batch)
         continue
       }
@@ -218,7 +240,15 @@ export class Directory {
         this.block(channel, epoch, batch, 'checkpoint')
         continue
       }
-      changed(db.update('sp1.checkpoint', until, batch.revision, tenant, epoch, batch.revision))
+      changed(
+        db.sp1.sp1Checkpoint({
+          validUntil: until,
+          checkpointSeq: batch.revision,
+          tenantId: tenant,
+          modeEpoch: epoch,
+          previousCheckpointSeq: batch.revision,
+        }),
+      )
       this.finish(channel, epoch, batch)
     }
   }
@@ -229,70 +259,77 @@ export class Directory {
     const { tenant } = channel,
       { db } = this
     const spaces = list(data, 'spaces', 10000)
-    if (!integrity(data, spaces) || spaces.length !== db.all('sp1.spaces', tenant).length) return false
+    if (!integrity(data, spaces) || spaces.length !== db.sp1.sp1Spaces({ tenantId: tenant }).length)
+      return false
     for (const raw of spaces) {
       const item = asObject(raw)
-      const space = db.one('sp1.byExternal', tenant, id(item, 'externalSpaceId'))
+      const space = db.sp1.sp1ByExternal({ tenantId: tenant, externalId: id(item, 'externalSpaceId') })
       if (
         !space ||
-        space.fields.source_gap !== null ||
-        space.text('space_id') !== item.spaceId ||
-        space.text('name') !== item.name ||
-        (space.text('state') === 'disabled') !== (item.state === 'disabled') ||
-        space.number('source_rev') !== item.revision
+        space.source_gap !== null ||
+        space.space_id !== item.spaceId ||
+        space.name !== item.name ||
+        (space.state === 'disabled') !== (item.state === 'disabled') ||
+        space.source_rev !== item.revision
       )
         return false
-      const people = db
-        .all('sp1.people', tenant, space.text('space_id'))
-        .map((row) => ({ issuer: row.text('issuer_key'), subject: row.text('subject_key') }))
+      const people = db.sp1
+        .sp1People({ tenantId: tenant, spaceId: space.space_id })
+        .map((row) => ({ issuer: row.issuer_key, subject: row.subject_key }))
       if (digest(people) !== item.digest) return false
     }
     return true
   }
   resolve(tenant: string, subject: Json) {
-    const current = this.db.one(
-      'identity.subject',
-      tenant,
-      string(subject, 'issuer'),
-      string(subject, 'subject'),
-    )
-    return current?.number('active') === 1 && this.access.knownHuman(tenant, current.text('member_id'))
-      ? current.text('member_id')
+    const current = this.db.access.identitySubject({
+      tenantId: tenant,
+      issuerKey: string(subject, 'issuer'),
+      subjectKey: string(subject, 'subject'),
+    })
+    return current?.active === 1 && this.access.knownHuman(tenant, current.member_id)
+      ? current.member_id
       : null
   }
   reconcile(tenant: string, space: string, desired: Set<string>) {
     const remaining = new Set(desired)
-    for (const row of this.db.all('sp1.people', tenant, space)) {
-      const member = row.text('member_id')
-      if (!remaining.delete(member)) changed(this.db.update('space.remove', tenant, space, member))
+    for (const row of this.db.sp1.sp1People({ tenantId: tenant, spaceId: space })) {
+      const member = row.member_id
+      if (!remaining.delete(member))
+        changed(this.db.access.spaceRemove({ tenantId: tenant, spaceId: space, memberId: member }))
     }
-    for (const member of remaining) changed(this.db.update('space.add', tenant, space, member))
+    for (const member of remaining)
+      changed(this.db.access.spaceAdd({ tenantId: tenant, spaceId: space, memberId: member }))
   }
   private apply(channel: Channel, batch: Batch) {
     const { db } = this,
       { tenant } = channel
-    const current = db.one('sp1.byExternal', tenant, batch.external)
+    const current = db.sp1.sp1ByExternal({ tenantId: tenant, externalId: batch.external })
     const data = payload(this.access, batch.parts[0])
     if (!current && batch.type === CREATE && batch.revision === 1) {
-      changed(db.update('sp1.create', tenant, Database.id(), string(data, 'name'), batch.external))
+      changed(
+        db.sp1.sp1Create({
+          tenantId: tenant,
+          spaceId: Database.id(),
+          name: string(data, 'name'),
+          externalId: batch.external,
+        }),
+      )
       return true
     }
-    if (
-      !current ||
-      current.number('source_rev') + 1 !== batch.revision ||
-      current.text('state') === 'disabled'
-    )
-      return false
-    const space = current.text('space_id')
-    let name = current.text('name'),
-      state = current.text('state')
+    if (!current || current.source_rev + 1 !== batch.revision || current.state === 'disabled') return false
+    const space = current.space_id
+    let name = current.name,
+      state = current.state
     if (batch.type === ADD || batch.type === SNAPSHOT) db.requireRecovery()
     switch (batch.type) {
       case ADD:
       case REMOVE: {
         const member = this.resolve(tenant, data)
         if (!member && batch.type === ADD) return false
-        if (member) db.update(batch.type === ADD ? 'space.add' : 'space.remove', tenant, space, member)
+        if (member) {
+          if (batch.type === ADD) db.access.spaceAdd({ tenantId: tenant, spaceId: space, memberId: member })
+          else db.access.spaceRemove({ tenantId: tenant, spaceId: space, memberId: member })
+        }
         break
       }
       case SNAPSHOT: {
@@ -304,7 +341,7 @@ export class Directory {
           if (!member || desired.has(member)) return false
           desired.add(member)
         }
-        if (desired.size * 2 < db.all('sp1.people', tenant, space).length) return false
+        if (desired.size * 2 < db.sp1.sp1People({ tenantId: tenant, spaceId: space }).length) return false
         this.reconcile(tenant, space, desired)
         break
       }
@@ -317,10 +354,17 @@ export class Directory {
       default:
         return false
     }
-    if (state === 'active' && found(db.one('space.get', tenant, space)).fields.owner === null)
+    if (state === 'active' && found(db.access.spaceGet({ tenantId: tenant, spaceId: space })).owner === null)
       state = 'unclaimed'
     changed(
-      db.update('sp1.advance', name, state, batch.revision, tenant, space, current.number('source_rev')),
+      db.sp1.sp1Advance({
+        name,
+        state,
+        sourceRev: batch.revision,
+        tenantId: tenant,
+        spaceId: space,
+        previousSourceRev: current.source_rev,
+      }),
     )
     return true
   }

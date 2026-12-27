@@ -1,0 +1,371 @@
+{
+  "index.load": {
+    "mode": "one",
+    "params": {"tenantId":"text","family":"text"},
+    "select": ["position","finished"],
+    "from": "m_catalog_load",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","family",":family"]]
+  },
+  "index.advance": {
+    "mode": "write",
+    "params": {"tenantId":"text","family":"text","position":"int","finished":"int"},
+    "insert": "m_catalog_load",
+    "values": {"tenant_id":":tenantId","family":":family","position":":position","finished":":finished"},
+    "conflict": {
+      "keys": ["tenant_id","family"],
+      "set": {"position":"excluded.position","finished":"excluded.finished"},
+      "where": ["and",["=","finished",0],[">=","excluded.position","position"]]
+    }
+  },
+  "index.discover": {
+    "mode": "write",
+    "params": {"tenantId":"text"},
+    "insert": "m_catalog_stream",
+    "fields": ["tenant_id","source_installation","source_epoch","source_space","head","state"],
+    "query": {
+      "from": "m_capability_event",
+      "select": ["tenant_id","source_installation","source_epoch","source_space",["max","sequence"],{"value":"pending"}],
+      "where": ["=","tenant_id",":tenantId"],
+      "group": ["tenant_id","source_installation","source_epoch","source_space"]
+    },
+    "conflict": {}
+  },
+  "index.streams": {
+    "mode": "all",
+    "params": {"tenantId":"text"},
+    "select": ["tenant_id","source_installation","source_epoch","source_space","sequence","head","state"],
+    "from": "m_catalog_stream",
+    "where": ["and",["=","tenant_id",":tenantId"],["in","state",{"value":"pending"},{"value":"gap"}]],
+    "order": ["checked_ms","source_installation","source_epoch","source_space"],
+    "limit": 100
+  },
+  "index.events": {
+    "mode": "all",
+    "params": {"tenantId":"text","sourceInstallation":"text","sourceEpoch":"text","sourceSpace":"text","after":"int"},
+    "select": ["sequence","capability_id","event_id","revision","state","kind","digest"],
+    "from": "m_capability_event",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","source_installation",":sourceInstallation"],
+      ["=","source_epoch",":sourceEpoch"],
+      ["=","source_space",":sourceSpace"],
+      [">","sequence",":after"]
+    ],
+    "order": ["sequence"],
+    "limit": 100
+  },
+  "index.checkpoint": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "sourceInstallation": "text",
+      "sourceEpoch": "text",
+      "sourceSpace": "text",
+      "previous": "int",
+      "sequence": "int",
+      "head": "int",
+      "state": "text",
+      "checkedMs": "int"
+    },
+    "update": "m_catalog_stream",
+    "set": {"sequence":":sequence","state":":state","checked_ms":":checkedMs"},
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","source_installation",":sourceInstallation"],
+      ["=","source_epoch",":sourceEpoch"],
+      ["=","source_space",":sourceSpace"],
+      ["=","head",":head"],
+      ["=","sequence",":previous"],
+      ["<>","state",{"value":"quarantined"}]
+    ]
+  },
+  "index.scope": {
+    "mode": "one",
+    "params": {"tenantId":"text","targetSpace":"text"},
+    "select": ["revision","active","building","last_id","checked_ms","repairing"],
+    "from": "m_catalog_scope",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","target_space",":targetSpace"]]
+  },
+  "index.track": {
+    "mode": "write",
+    "params": {"tenantId":"text","targetSpace":"text","revision":"int","active":"text","building":"text","lastId":"text","checkedMs":"int","repairing":"int"},
+    "insert": "m_catalog_scope",
+    "values": {
+      "tenant_id": ":tenantId",
+      "target_space": ":targetSpace",
+      "revision": ":revision",
+      "active": ":active",
+      "building": ":building",
+      "last_id": ":lastId",
+      "repairing": ":repairing",
+      "checked_ms": ":checkedMs"
+    },
+    "conflict": {
+      "keys": ["tenant_id","target_space"],
+      "set": {
+        "active": "excluded.active",
+        "building": "excluded.building",
+        "last_id": "excluded.last_id",
+        "repairing": "excluded.repairing",
+        "checked_ms": "excluded.checked_ms",
+        "revision": "excluded.revision"
+      },
+      "where": ["=","excluded.revision",["+","revision",1]]
+    }
+  },
+  "index.snapshot": {
+    "mode": "all",
+    "params": {"tenantId":"text","targetSpace":"text","after":"text"},
+    "select": ["capability_id"],
+    "from": "m_capability",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","target_space",":targetSpace"],
+      ["=","state",{"value":"active"}],
+      [">","capability_id",":after"]
+    ],
+    "order": ["capability_id"],
+    "limit": 100
+  },
+  "index.document": {
+    "mode": "one",
+    "params": {"tenantId":"text","capabilityId":"text","generation":"text"},
+    "select": ["revision","description_digest","work_key"],
+    "from": "m_catalog_document",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","capability_id",":capabilityId"],["=","generation",":generation"]]
+  },
+  "index.installed": {
+    "mode": "all",
+    "params": {"tenantId":"text","capabilityId":"text"},
+    "select": ["generation","target_space","revision","work_key"],
+    "from": "m_catalog_document",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","capability_id",":capabilityId"]],
+    "order": ["generation"],
+    "limit": 100
+  },
+  "index.old": {
+    "mode": "all",
+    "params": {"tenantId":"text","targetSpace":"text","generation":"text"},
+    "select": ["capability_id","generation","target_space","revision","work_key"],
+    "from": "m_catalog_document",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","target_space",":targetSpace"],["<>","generation",":generation"]],
+    "order": ["generation","capability_id"],
+    "limit": 100
+  },
+  "index.remove": {
+    "mode": "write",
+    "params": {"tenantId":"text","capabilityId":"text","generation":"text","revision":"int"},
+    "delete": "m_catalog_document",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","capability_id",":capabilityId"],
+      ["=","generation",":generation"],
+      ["=","revision",":revision"]
+    ]
+  },
+  "index.cleanup": {
+    "mode": "write",
+    "params": {"tenantId":"text","capabilityId":"text","revision":"int","generation":"text","targetSpace":"text","cleanedMs":"int"},
+    "insert": "m_catalog_cleanup",
+    "values": {
+      "tenant_id": ":tenantId",
+      "capability_id": ":capabilityId",
+      "revision": ":revision",
+      "generation": ":generation",
+      "target_space": ":targetSpace",
+      "cleaned_ms": ":cleanedMs"
+    },
+    "conflict": {}
+  },
+  "index.work": {
+    "mode": "one",
+    "params": {"tenantId":"text","workKey":"text"},
+    "select": ["processed_ms"],
+    "from": "m_catalog_work",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","work_key",":workKey"]]
+  },
+  "index.usage": {
+    "mode": "one",
+    "params": {"tenantId":"text","targetSpace":"text","generation":"text"},
+    "select": [{"as":"n","expr":["count"]}],
+    "from": "m_catalog_work",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","target_space",":targetSpace"],["=","generation",":generation"]],
+    "types": {"n":"int"}
+  },
+  "index.process": {
+    "mode": "write",
+    "params": {"tenantId":"text","workKey":"text","targetSpace":"text","generation":"text","processedMs":"int","costE8":"int"},
+    "insert": "m_catalog_work",
+    "values": {
+      "tenant_id": ":tenantId",
+      "work_key": ":workKey",
+      "target_space": ":targetSpace",
+      "generation": ":generation",
+      "processed_ms": ":processedMs",
+      "cost_e8": ":costE8"
+    }
+  },
+  "index.vector": {
+    "mode": "one",
+    "params": {"tenantId":"text","workKey":"text"},
+    "select": ["dimensions","payload","digest"],
+    "from": "m_catalog_vector",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","work_key",":workKey"]]
+  },
+  "index.encode": {
+    "mode": "write",
+    "params": {"tenantId":"text","workKey":"text","dimensions":"int","payload":"blob","digest":"text"},
+    "insert": "m_catalog_vector",
+    "values": {"tenant_id":":tenantId","work_key":":workKey","dimensions":":dimensions","payload":":payload","digest":":digest"},
+    "conflict": {
+      "keys": ["tenant_id","work_key"],
+      "set": {"dimensions":"excluded.dimensions","payload":"excluded.payload","digest":"excluded.digest"}
+    }
+  },
+  "index.erase": {
+    "mode": "write",
+    "params": {"tenantId":"text","workKey":"text"},
+    "delete": "m_catalog_vector",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","work_key",":workKey"],
+      [
+        "not",
+        ["exists",{"from":"m_catalog_document","select":[1],"where":["and",["=","tenant_id",":tenantId"],["=","work_key",":workKey"]]}]
+      ]
+    ]
+  },
+  "index.index": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "capabilityId": "text",
+      "generation": "text",
+      "targetSpace": "text",
+      "revision": "int",
+      "descriptionDigest": "text",
+      "workKey": "text?",
+      "indexedMs": "int"
+    },
+    "insert": "m_catalog_document",
+    "values": {
+      "tenant_id": ":tenantId",
+      "capability_id": ":capabilityId",
+      "generation": ":generation",
+      "target_space": ":targetSpace",
+      "revision": ":revision",
+      "description_digest": ":descriptionDigest",
+      "work_key": ":workKey",
+      "indexed_ms": ":indexedMs"
+    }
+  },
+  "index.post": {
+    "mode": "write",
+    "params": {"tenantId":"text","targetSpace":"text","generation":"text","tokenHash":"text","capabilityId":"text"},
+    "insert": "m_catalog_posting",
+    "values": {
+      "tenant_id": ":tenantId",
+      "target_space": ":targetSpace",
+      "generation": ":generation",
+      "token_hash": ":tokenHash",
+      "capability_id": ":capabilityId"
+    }
+  },
+  "index.hits": {
+    "mode": "all",
+    "params": {"tenantId":"text","targetSpace":"text","generation":"text","tokenHash":"text","after":"text"},
+    "select": [
+      "p.capability_id",
+      "d.work_key",
+      "c.revision",
+      "c.kind",
+      "c.resource_id",
+      "c.version",
+      "c.reference_id",
+      "c.reference_version",
+      "c.delivery_mode",
+      "c.digest"
+    ],
+    "from": {"table":"m_catalog_posting","as":"p"},
+    "where": [
+      "and",
+      ["=","p.tenant_id",":tenantId"],
+      ["=","p.target_space",":targetSpace"],
+      ["=","p.generation",":generation"],
+      ["=","p.token_hash",":tokenHash"],
+      [">","p.capability_id",":after"],
+      ["=","s.state",{"value":"ready"}],
+      ["=","c.state",{"value":"active"}],
+      ["=","c.revision","d.revision"],
+      ["=","c.target_space","p.target_space"]
+    ],
+    "joins": [
+      {"from":{"table":"m_catalog_document","as":"d"},"using":["tenant_id","capability_id","generation"]},
+      {"from":{"table":"m_capability","as":"c"},"using":["tenant_id","capability_id"]},
+      {"from":{"table":"m_catalog_stream","as":"s"},"using":["tenant_id","source_installation","source_epoch","source_space"]}
+    ],
+    "order": ["p.capability_id"],
+    "limit": 100
+  },
+  "index.blocked": {
+    "mode": "all",
+    "params": {"tenantId":"text","targetSpace":"text","kind":"text","after":"text"},
+    "select": ["c.capability_id","c.revision","c.kind","c.resource_id","c.version","c.reference_id","c.reference_version","c.delivery_mode","c.digest"],
+    "from": {"table":"m_catalog_stream","as":"s"},
+    "joins": [{"from":{"table":"m_capability","as":"c"},"cross":true}],
+    "where": [
+      "and",
+      ["=","s.tenant_id",":tenantId"],
+      ["in","s.state",{"value":"pending"},{"value":"gap"},{"value":"quarantined"}],
+      ["=","c.tenant_id","s.tenant_id"],
+      ["=","c.source_installation","s.source_installation"],
+      ["=","c.source_epoch","s.source_epoch"],
+      ["=","c.source_space","s.source_space"],
+      ["=","c.target_space",":targetSpace"],
+      ["=","c.state",{"value":"active"}],
+      ["or",["=",":kind",{"value":""}],["=","c.kind",":kind"]],
+      [">","c.capability_id",":after"]
+    ],
+    "order": ["c.capability_id"],
+    "limit": 50
+  },
+  "index.revoked": {
+    "mode": "all",
+    "params": {"tenantId":"text","targetSpace":"text"},
+    "select": ["d.capability_id","d.generation","d.target_space","d.revision","d.work_key"],
+    "from": {"table":"m_capability","as":"c"},
+    "joins": [{"from":{"table":"m_catalog_document","as":"d"},"using":["tenant_id","target_space","capability_id"]}],
+    "where": ["and",["=","c.tenant_id",":tenantId"],["=","c.target_space",":targetSpace"],["=","c.state",{"value":"revoked"}]],
+    "order": ["c.capability_id","d.generation"],
+    "limit": 100
+  },
+  "index.tokens": {
+    "mode": "all",
+    "params": {"tenantId":"text","capabilityId":"text","generation":"text"},
+    "select": ["token_hash"],
+    "from": "m_catalog_posting",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","capability_id",":capabilityId"],["=","generation",":generation"]]
+  },
+  "index.health": {
+    "mode": "one",
+    "params": {"tenantId":"text","capabilityId":"text"},
+    "select": [{"as":"watermark","expr":["coalesce",["sum",["<=","e.sequence","s.sequence"]],0]},{"as":"head","expr":["count"]}],
+    "from": {"table":"m_capability_event","as":"e"},
+    "joins": [{"from":{"table":"m_catalog_stream","as":"s"},"using":["tenant_id","source_installation","source_epoch","source_space"]}],
+    "where": ["and",["=","e.tenant_id",":tenantId"],["=","e.capability_id",":capabilityId"]],
+    "types": {"watermark":"int","head":"int"}
+  },
+  "index.cleaned": {
+    "mode": "one",
+    "params": {"tenantId":"text","targetSpace":"text","capabilityId":"text"},
+    "select": [{"as":"n","expr":["count"]}],
+    "from": "m_catalog_cleanup",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","target_space",":targetSpace"],["=","capability_id",":capabilityId"]],
+    "types": {"n":"int"}
+  }
+}

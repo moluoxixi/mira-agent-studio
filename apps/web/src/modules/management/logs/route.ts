@@ -1,13 +1,5 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { ListChecks, Logs } from '@lucide/vue'
-
-export default [
-  {
-    key: 'logs',
-    load: () => import('./index.vue'),
-    menu: { section: '管理', order: 6, label: '日志中心', icon: ListChecks },
-  },
-] satisfies Route[]
 
 export const platform = [
   {

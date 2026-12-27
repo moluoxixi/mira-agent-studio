@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Database,
   Failure,
@@ -17,7 +18,6 @@ import {
   type Db03Actor,
   type Json,
   type Routes,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access, DeliveryProof } from '../access/public.ts'
 import type { Db03Budget } from '../budget/public.ts'
@@ -29,7 +29,7 @@ export type { A2aDeployments, A2aJobs } from './inbound.ts'
 
 const terminal = new Set(['done', 'cancelled', 'failed'])
 const pending: Outcome = { state: 'unknown', task: null, context: null, text: null }
-type Target = { card: Row; remote: ModelTarget }
+type Target = { card: Views['A2aCardView']; remote: ModelTarget }
 
 function sameTarget(a: ModelTarget, b: ModelTarget) {
   return (
@@ -43,17 +43,17 @@ function sameTarget(a: ModelTarget, b: ModelTarget) {
 function sameGrant(a: ConnectionGrant, b: ConnectionGrant) {
   return a.revision === b.revision && sameTarget(a.target, b.target)
 }
-function summary(r: Row) {
+function summary(r: Views['A2aListView'] | Views['A2aGetView']) {
   return {
-    delegationId: r.text('delegation_id'),
-    messageId: r.text('message_id'),
-    cardId: r.text('basis_id'),
-    state: r.text('state'),
-    revision: r.number('revision'),
-    createdMs: r.number('created_ms'),
+    delegationId: r.delegation_id,
+    messageId: r.message_id,
+    cardId: r.basis_id,
+    state: r.state,
+    revision: r.revision,
+    createdMs: r.created_ms,
   }
 }
-function visible<T>(rows: Row[], read: (r: Row) => T) {
+function visible<T>(rows: Views['A2aCardView'][], read: (r: Views['A2aCardView']) => T) {
   const items: T[] = []
   for (const row of rows) {
     try {
@@ -117,10 +117,14 @@ export class Db03A2a {
 
   private async discover(a: Db03Actor, op: string, input: Json) {
     const bind = op === 'a2a.bind'
-    if (bind) write(input, 'id', 'version', 'digest')
+    if (bind) write(input, 'id', 'version', 'digest', 'lookupOnly')
     else shape(input, 'id', 'version')
     const key = id(input, 'id'),
       version = positive(input, 'version')
+    if (bind && 'lookupOnly' in input)
+      return this.access.resourceCommand(a, op, input, null, op, (receipt) =>
+        this.target(a, id(receipt, 'cardId')),
+      )
     const allowed = this.db.transaction(() => {
       this.access.require(a, op)
       return this.grant(a, key, version)
@@ -143,32 +147,31 @@ export class Db03A2a {
         throw new Failure(409, 'A2A_CARD_CHANGED')
       const cardId = Database.id()
       changed(
-        this.db.update(
-          'a2a.bind',
-          a.tenant,
+        this.db.a2a.a2aBind({
+          tenantId: a.tenant,
           cardId,
-          a.space,
-          key,
-          version,
-          allowed.revision,
-          card.name,
-          card.version,
-          card.digest,
-          this.access.putContent(a, 'agent-card', card.document),
-          a.actor,
-          Date.now(),
-        ),
+          spaceId: space(a),
+          connectionId: key,
+          connRev: version,
+          grantRev: allowed.revision,
+          name: card.name,
+          appVersion: card.version,
+          digest: card.digest,
+          contentId: this.access.putContent(a, 'agent-card', card.document),
+          approvedBy: a.actor,
+          createdMs: Date.now(),
+        }),
       )
       return { cardId, digest: card.digest }
     })
   }
 
   private target(a: Db03Actor, key: string): Target {
-    const card = found(this.db.one('a2a.card', a.tenant, a.space, key))
-    const grant = this.grant(a, card.text('connection_id'), card.number('conn_rev'))
+    const card = found(this.db.a2a.a2aCard({ tenantId: a.tenant, spaceId: space(a), cardId: key }))
+    const grant = this.grant(a, card.connection_id, card.conn_rev)
     if (
-      grant.revision !== card.number('grant_rev') ||
-      card.text('digest') !== digest(this.access.content(a, 'agent-card', card.text('content_id')))
+      grant.revision !== card.grant_rev ||
+      card.digest !== digest(this.access.content(a, 'agent-card', card.content_id))
     )
       throw Failure.forbidden()
     return { card, remote: grant.target }
@@ -187,14 +190,14 @@ export class Db03A2a {
     const permissions = this.access.permissions(a)
     const remote =
       permissions.has('a2a.send') || permissions.has('a2a.read')
-        ? visible(this.db.all('a2a.cards', a.tenant, a.space), (r) => {
-            this.target(a, r.text('card_id'))
+        ? visible(this.db.a2a.a2aCards({ tenantId: a.tenant, spaceId: space(a) }), (r) => {
+            this.target(a, r.card_id)
             return {
-              cardId: r.text('card_id'),
-              version: r.text('app_version'),
-              name: r.text('name'),
-              connectionId: r.text('connection_id'),
-              connectionRevision: r.number('conn_rev'),
+              cardId: r.card_id,
+              version: r.app_version,
+              name: r.name,
+              connectionId: r.connection_id,
+              connectionRevision: r.conn_rev,
             }
           })
         : []
@@ -213,18 +216,27 @@ export class Db03A2a {
     let priority = input.pending != null && bool(input, 'pending') ? 1 : 0
     if (!allowed.size || (card && !allowed.has(card))) return { history }
     // A page of withdrawn cards must not hide later receipts or leak an unauthorized cursor.
-    let last: Row | undefined
+    let last: Views['A2aListView'] | undefined
     for (;;) {
-      const rows = this.db.all('a2a.list', priority, before, after, card, message, a.tenant, a.space, a.actor)
+      const rows = this.db.a2a.a2aList({
+        lastPriority: priority,
+        beforeMs: before,
+        afterId: after,
+        card,
+        message,
+        tenantId: a.tenant,
+        spaceId: space(a),
+        actor: a.actor,
+      })
       for (const row of rows) {
-        if (!allowed.has(row.text('basis_id'))) continue
+        if (!allowed.has(row.basis_id)) continue
         if (history.length === 100 && last) {
           return {
             history,
             next: {
-              pending: last.number('priority') === 1,
-              createdMs: last.number('created_ms'),
-              delegationId: last.text('delegation_id'),
+              pending: last.priority === 1,
+              createdMs: last.created_ms,
+              delegationId: last.delegation_id,
             },
           }
         }
@@ -232,21 +244,21 @@ export class Db03A2a {
         last = row
       }
       if (rows.length < 101) return { history }
-      const tail = rows[rows.length - 1]!
-      before = tail.number('created_ms')
-      after = tail.text('delegation_id')
-      priority = tail.number('priority')
+      const tail = rows[rows.length - 1]
+      before = tail.created_ms
+      after = tail.delegation_id
+      priority = tail.priority
     }
   }
 
   private get(tenant: string, key: string) {
-    return found(this.db.one('a2a.get', tenant, key))
+    return found(this.db.a2a.a2aGet({ tenantId: tenant, delegationId: key }))
   }
 
   private owned(a: Db03Actor, key: string) {
     const r = this.get(a.tenant, key)
-    if (a.actor !== r.text('actor')) throw Failure.invisible()
-    this.target(a, r.text('basis_id'))
+    if (a.actor !== r.actor) throw Failure.invisible()
+    this.target(a, r.basis_id)
     return r
   }
 
@@ -255,36 +267,39 @@ export class Db03A2a {
     const r = this.owned(a, key)
     return {
       ...summary(r),
-      ...(r.fields.remote_task != null ? { remoteTask: r.text('remote_task') } : {}),
-      ...(r.fields.result_id != null
-        ? { result: string(this.access.content(a, 'remote-result', r.text('result_id')), 'text') }
+      ...(r.remote_task != null ? { remoteTask: r.remote_task } : {}),
+      ...(r.result_id != null
+        ? { result: string(this.access.content(a, 'remote-result', r.result_id), 'text') }
         : {}),
     }
   }
 
   private original(a: Db03Actor, input: Json, target: Target) {
-    const matches = this.db.all(
-      'a2a.original',
-      a.tenant,
-      a.actor,
-      id(input, 'requestId'),
-      target.card.text('connection_id'),
-      id(input, 'messageId'),
-    )
+    const matches = this.db.a2a.a2aOriginal({
+      tenantId: a.tenant,
+      actor: a.actor,
+      stepId: id(input, 'requestId'),
+      target: target.card.connection_id,
+      messageId: id(input, 'messageId'),
+    })
     if (!matches.length) {
-      for (const pending of this.db.all('a2a.unresolved', a.tenant, a.actor, id(input, 'cardId'))) {
+      for (const pending of this.db.a2a.a2aUnresolved({
+        tenantId: a.tenant,
+        actor: a.actor,
+        basisId: id(input, 'cardId'),
+      })) {
         const original = {
           ...input,
-          requestId: pending.text('step_id'),
-          messageId: pending.text('message_id'),
+          requestId: pending.step_id,
+          messageId: pending.message_id,
         }
-        if (pending.text('request_hash') === digest(original)) throw new Failure(409, 'A2A_PENDING_MESSAGE')
+        if (pending.request_hash === digest(original)) throw new Failure(409, 'A2A_PENDING_MESSAGE')
       }
       return null
     }
-    if (matches.length !== 1 || matches[0].text('request_hash') !== digest(input))
+    if (matches.length !== 1 || matches[0].request_hash !== digest(input))
       throw new Failure(409, 'SUBMISSION_CONFLICT')
-    return matches[0].text('delegation_id')
+    return matches[0].delegation_id
   }
 
   // A purely outbound delegation never acquires a local execution slot or job lease.
@@ -300,7 +315,7 @@ export class Db03A2a {
     })
     const existing = this.db.transaction(() => this.original(a, input, target))
     if (existing) return this.db.transaction(() => this.view(a, existing))
-    if ((await inspect(target.remote)).digest !== target.card.text('digest'))
+    if ((await inspect(target.remote)).digest !== target.card.digest)
       throw new Failure(409, 'A2A_CARD_CHANGED')
     let first = false
     const response = this.access.command(a, 'a2a.send', input, () => {
@@ -311,28 +326,27 @@ export class Db03A2a {
         at = Date.now()
       this.budget.reserve(a, key, 'a2a.send', target.remote.unitE8)
       changed(
-        this.db.update(
-          'collab.start',
-          a.tenant,
-          key,
-          null,
-          id(input, 'requestId'),
-          1,
-          null,
-          null,
-          'remote',
-          a.actor,
-          target.card.text('connection_id'),
-          target.card.number('conn_rev'),
-          card,
-          digest(input),
-          message,
-          null,
-          null,
-          'sending',
-          at,
-          at + target.remote.timeoutMs,
-        ),
+        this.db.collaboration.collabStart({
+          tenantId: a.tenant,
+          delegationId: key,
+          jobId: null,
+          stepId: id(input, 'requestId'),
+          ordinal: 1,
+          parentRun: null,
+          rootRun: null,
+          kind: 'remote',
+          actor: a.actor,
+          target: target.card.connection_id,
+          version: target.card.conn_rev,
+          basisId: card,
+          requestHash: digest(input),
+          messageId: message,
+          childRun: null,
+          childSpace: null,
+          state: 'sending',
+          createdMs: at,
+          deadlineMs: at + target.remote.timeoutMs,
+        }),
       )
       this.budget.sent(a, key)
       first = true
@@ -351,28 +365,27 @@ export class Db03A2a {
       if (cancel) this.access.require(a, 'a2a.cancel')
       return this.owned(a, key)
     })
-    if (terminal.has(start.text('state'))) return this.db.transaction(() => this.view(a, key))
-    const target = this.db.transaction(() => this.target(a, start.text('basis_id')))
-    if (start.fields.remote_task == null)
+    if (terminal.has(start.state)) return this.db.transaction(() => this.view(a, key))
+    const target = this.db.transaction(() => this.target(a, start.basis_id))
+    if (start.remote_task == null)
       return this.db.transaction(() => {
         const row = this.owned(a, key)
-        if (row.text('state') === 'sending' && row.number('deadline_ms') <= Date.now())
+        if (row.state === 'sending' && row.deadline_ms <= Date.now())
           this.record(a, row, pending, target.remote)
         return this.view(a, key)
       })
-    const taskId = start.text('remote_task')
-    let rev = start.number('revision')
+    const taskId = start.remote_task
+    let rev = start.revision
     if (cancel) {
       let dispatch = false
       this.access.command(a, 'a2a.cancel', input, () => {
         const row = this.owned(a, key)
-        revision(input, row.number('revision'))
-        if (row.number('revision') !== start.number('revision') || row.text('state') === 'cancel_pending')
-          throw conflict()
+        revision(input, row.revision)
+        if (row.revision !== start.revision || row.state === 'cancel_pending') throw conflict()
         this.record(
           a,
           row,
-          { state: 'cancel_pending', task: taskId, context: row.text('context_id'), text: null },
+          { state: 'cancel_pending', task: taskId, context: row.context_id, text: null },
           target.remote,
         )
         dispatch = true
@@ -404,39 +417,41 @@ export class Db03A2a {
     }
     this.db.transaction(() => {
       const row = this.owned(a, key)
-      if (row.number('revision') === rev && !terminal.has(row.text('state')))
-        this.record(a, row, outcome, target)
+      if (row.revision === rev && !terminal.has(row.state)) this.record(a, row, outcome, target)
     })
   }
 
-  private record(a: Db03Actor, row: Row, outcome: Outcome, target: ModelTarget) {
-    const key = row.text('delegation_id'),
-      previous = row.text('state'),
+  private record(a: Db03Actor, row: Views['A2aGetView'], outcome: Outcome, target: ModelTarget) {
+    const key = row.delegation_id,
+      previous = row.state,
       next = outcome.state
     if (terminal.has(previous)) throw conflict()
-    if (
-      row.fields.remote_task != null &&
-      (row.text('remote_task') !== outcome.task || row.text('context_id') !== outcome.context)
-    )
+    if (row.remote_task != null && (row.remote_task !== outcome.task || row.context_id !== outcome.context))
       throw conflict()
     if ((previous === 'cancel_pending' && !terminal.has(next)) || next === previous) return
     if ((previous === 'unknown' || previous === 'sending') && next !== 'unknown')
       this.budget.settle(a, key, target.unitE8)
     const result =
       outcome.text == null ? null : this.access.putContent(a, 'remote-result', { text: outcome.text })
-    changed(this.db.update('collab.change', next, a.tenant, key, previous))
     changed(
-      this.db.update(
-        'collab.receipt',
-        a.tenant,
-        key,
-        row.number('revision') + 1,
-        next,
-        result,
-        outcome.task,
-        outcome.context,
-        Date.now(),
-      ),
+      this.db.collaboration.collabChange({
+        state: next,
+        tenantId: a.tenant,
+        delegationId: key,
+        previousState: previous,
+      }),
+    )
+    changed(
+      this.db.collaboration.collabReceipt({
+        tenantId: a.tenant,
+        delegationId: key,
+        revision: row.revision + 1,
+        state: next,
+        resultId: result,
+        remoteTask: outcome.task,
+        contextId: outcome.context,
+        receivedMs: Date.now(),
+      }),
     )
   }
 
@@ -449,21 +464,21 @@ export class Db03A2a {
     return this.db.transaction(() => {
       this.access.consume('a2a', proof)
       const row = this.get(proof.tenant, id(input, 'delegationId'))
-      if (row.text('basis_id') !== id(input, 'cardId') || row.text('message_id') !== id(input, 'messageId'))
+      if (row.basis_id !== id(input, 'cardId') || row.message_id !== id(input, 'messageId'))
         throw Failure.forbidden()
-      const owner = row.text('actor'),
-        member = found(this.db.one('access.current', proof.tenant, owner))
+      const owner = row.actor,
+        member = found(this.db.access.accessCurrent({ tenantId: proof.tenant, memberId: owner }))
       const a = {
         tenant: proof.tenant,
         actor: owner,
         space: id(input, 'space'),
         sessionId: '',
-        identityEpoch: member.number('identity_epoch'),
+        identityEpoch: member.identity_epoch,
         node: false,
       }
       this.access.member(a, a.space)
-      const target = this.target(a, row.text('basis_id'))
-      if (target.card.text('name') !== proof.source) throw Failure.forbidden()
+      const target = this.target(a, row.basis_id)
+      if (target.card.name !== proof.source) throw Failure.forbidden()
       this.record(a, row, task(input.task), target.remote)
       return { accepted: true }
     })

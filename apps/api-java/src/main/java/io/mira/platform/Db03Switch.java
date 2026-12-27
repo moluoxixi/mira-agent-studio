@@ -1,7 +1,20 @@
 package io.mira.platform;
 
+import static io.mira.platform.Db03SpaceFacts.Batch;
+import static io.mira.platform.Db03SpaceFacts.CHECKPOINT;
+import static io.mira.platform.Db03SpaceFacts.integrity;
+import static io.mira.platform.Db03SpaceFacts.payload;
+import static io.mira.platform.Db03SpaceFacts.snapshot;
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.conflict;
+import static io.mira.platform.DomainInput.object;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -10,11 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-
-import static io.mira.platform.Db03SpaceFacts.*;
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.conflict;
-import static io.mira.platform.DomainInput.object;
 
 /** A candidate is encrypted evidence and does not write the active membership projection. */
 final class Db03Switch {
@@ -43,27 +51,35 @@ final class Db03Switch {
     private Object change(Db03Actor actor, String operation, JsonNode input) {
         String tenant = actor.tenant();
         var channel = directory.channel(tenant);
-        var st = db.one("space.settings", tenant);
+        var st = db.access.read(new AccessStore.SpaceSettings(tenant));
         long expected = Fields.positive(input, "expectedRevision");
-        if (expected != st.number("settings_rev")) throw conflict();
-        String previous = st.text("manifest_ref");
+        if (expected != st.settings_rev()) throw conflict();
+        String previous = st.manifest_ref();
         var pending = previous == null ? null : access.load(tenant, "space.preview", previous);
-        long epoch = pending == null ? st.number("last_candidate") + 1 : st.number("pending_epoch");
+        long epoch = pending == null ? st.last_candidate() + 1 : st.pending_epoch();
         String person = access.person(tenant, actor.actor());
         if (operation.equals("spaces.mode.preview")) {
             Fields.shape(input, "requestId", "mode", "expectedRevision");
-            String mode = DomainInput.choice(input, "mode", "push", "manual");
-            if (mode.equals(st.text("space_mode")) || pending != null
-                    && !person.equals(pending.get("proposer").textValue())) throw conflict();
+            String mode = Fields.choice(input, "mode", "push", "manual");
+            if (mode.equals(st.space_mode())
+                    || pending != null && !person.equals(pending.get("proposer").textValue()))
+                throw conflict();
             var review = inspect(channel, st, epoch, mode);
             var report = review.report();
-            report.put("modeEpoch", epoch).put("mode", mode).put("digest", review.digest())
-                    .put("expiresAt", Math.min(System.currentTimeMillis() + 300_000,
-                            review.until() > 0 ? review.until() : Long.MAX_VALUE));
+            report.put("modeEpoch", epoch)
+                    .put("mode", mode)
+                    .put("digest", review.digest())
+                    .put(
+                            "expiresAt",
+                            Math.min(
+                                    System.currentTimeMillis() + 300_000,
+                                    review.until() > 0 ? review.until() : 9_007_199_254_740_991L));
             var evidence = report.deepCopy().put("proposer", person).put("actor", actor.actor())
                     .put("identityEpoch", actor.identityEpoch());
             String id = access.store(tenant, "space.preview", evidence);
-            changed(db.update("sp1.preview", id, epoch, epoch, tenant, expected, epoch));
+            changed(
+                    db.sp1.write(
+                            new Sp1Store.Sp1Preview(id, epoch, epoch, tenant, expected, epoch)));
             return report.put("previewId", id);
         }
         Fields.shape(input, "requestId", "previewId", "digest", "expectedRevision");
@@ -71,14 +87,14 @@ final class Db03Switch {
                 || !Fields.string(input, "digest").equals(pending.get("digest").textValue())) throw conflict();
         if (operation.equals("spaces.mode.cancel")) {
             if (!person.equals(pending.get("proposer").textValue())) throw Failure.forbidden();
-            changed(db.update("sp1.cancel", tenant, expected, epoch, previous));
-            return Map.of("mode", st.text("space_mode"), "modeEpoch", st.number("mode_epoch"), "cancelled", true);
+            changed(db.sp1.write(new Sp1Store.Sp1Cancel(tenant, expected, epoch, previous)));
+            return Map.of("mode", st.space_mode(), "modeEpoch", st.mode_epoch(), "cancelled", true);
         }
         String proposer = pending.get("actor").textValue();
         if (person.equals(pending.get("proposer").textValue())
                 || !access.eligible(tenant, proposer, "spaces.mode")
                 || !access.person(tenant, proposer).equals(pending.get("proposer").textValue())
-                || db.one("access.current", tenant, proposer).number("identity_epoch")
+                || db.access.read(new AccessStore.AccessCurrent(tenant, proposer)).identity_epoch()
                         != pending.get("identityEpoch").longValue()) throw Failure.forbidden();
         String mode = pending.get("mode").textValue();
         var review = inspect(channel, st, epoch, mode);
@@ -88,44 +104,69 @@ final class Db03Switch {
         if (mode.equals("push")) {
             for (var next : review.spaces()) {
                 directory.reconcile(tenant, next.id(), next.members());
-                changed(db.update("sp1.assign", next.name(), next.state(), next.sourceRev(), next.external(),
-                        tenant, next.id(), next.localRev()));
+                changed(
+                        db.sp1.write(
+                                new Sp1Store.Sp1Assign(
+                                        next.name(),
+                                        next.state(),
+                                        next.sourceRev(),
+                                        next.external(),
+                                        tenant,
+                                        next.id(),
+                                        next.localRev())));
             }
             for (var batch : review.inbox()) directory.finish(channel, epoch, batch);
         } else {
-            db.update("sp1.detach", tenant);
+            db.sp1.write(new Sp1Store.Sp1Detach(tenant));
         }
-        changed(db.update("sp1.commit", mode, epoch, mode.equals("push") ? review.checkpoint() : 0,
-                mode.equals("push") ? review.until() : 0, tenant, expected, epoch, previous));
+        changed(
+                db.sp1.write(
+                        new Sp1Store.Sp1Commit(
+                                mode,
+                                epoch,
+                                mode.equals("push") ? review.checkpoint() : 0,
+                                mode.equals("push") ? review.until() : 0,
+                                tenant,
+                                expected,
+                                epoch,
+                                previous)));
         return Map.of("mode", mode, "modeEpoch", epoch, "settingsRevision", expected + 1);
     }
 
-    private Review inspect(Db03Directory.Channel channel, Database.Row settings, long epoch, String mode) {
+    private Review inspect(
+            Db03Directory.Channel channel,
+            AccessStore.SpaceSettingsView settings,
+            long epoch,
+            String mode) {
         String tenant = channel.tenant();
         boolean push = "push".equals(mode);
-        long activeEpoch = settings.number("mode_epoch");
+        long activeEpoch = settings.mode_epoch();
         var queue = directory.pending(channel, push ? epoch : activeEpoch);
-        var local = new TreeMap<String, Database.Row>();
+        var local = new TreeMap<String, Sp1Store.Sp1SpacesView>();
         var facts = new ArrayList<String>();
         var report = object();
         var changes = report.putArray("changes");
         var unmatched = report.putArray("unmatched");
         var owners = report.putArray("affectedOwners");
         var desired = new ArrayList<Desired>();
-        for (var space : db.all("sp1.spaces", tenant)) {
-            String id = space.text("space_id");
+        for (var space : db.sp1.list(new Sp1Store.Sp1Spaces(tenant))) {
+            String id = space.space_id();
             local.put(id, space);
-            facts.add(Secrets.hash(Json.bytes(new TreeMap<>(space.fields()))));
-            for (var person : db.all("sp1.people", tenant, id))
-                facts.add(Secrets.hash(Json.bytes(new TreeMap<>(person.fields()))));
+            facts.add(Secrets.hash(Json.bytes(Json.sortedFields(space))));
+            for (var person : db.sp1.list(new Sp1Store.Sp1People(tenant, id)))
+                facts.add(Secrets.hash(Json.bytes(Json.sortedFields(person))));
         }
         var snapshots = new HashMap<String, Batch>();
-        Database.Row latest = push ? null : db.one("sp1.latest", tenant, channel.source(), activeEpoch);
+        Sp1Store.Sp1ReceiptView latest =
+                push
+                        ? null
+                        : db.sp1.read(
+                                new Sp1Store.Sp1Latest(tenant, channel.source(), activeEpoch));
         for (var batch : queue) {
-            for (var part : batch.parts()) facts.add(part.text("digest"));
+            for (var part : batch.parts()) facts.add(part.digest());
             if (!push || batch.conflict()) unmatched.add("unresolved");
             if (CHECKPOINT.equals(batch.type())) {
-                if (latest == null || latest.number("revision") < batch.revision())
+                if (latest == null || latest.revision() < batch.revision())
                     latest = batch.parts().getFirst();
             } else if (snapshots.putIfAbsent(batch.external(), batch) != null) {
                 unmatched.add("revision");
@@ -138,12 +179,14 @@ final class Db03Switch {
         } else {
             var cp = payload(access, latest);
             cutoff = directory.validUntil(channel, cp);
-            checkpoint = latest.number("revision");
-            facts.add(latest.text("digest"));
+            checkpoint = latest.revision();
+            facts.add(latest.digest());
             if (!mode.equals(cp.path("handover").textValue()) || !integrity(cp, cp.get("spaces"))
                     || cutoff <= System.currentTimeMillis()) unmatched.add("handover");
-            if (!push && (settings.text("gap") != null || settings.number("valid_until") <= System.currentTimeMillis()
-                    || !directory.coverage(channel, cp))) unmatched.add("cutoff");
+            if (!push
+                    && (settings.gap() != null
+                            || settings.valid_until() <= System.currentTimeMillis()
+                            || !directory.coverage(channel, cp))) unmatched.add("cutoff");
             if (push) {
                 for (var item : cp.get("spaces")) {
                     String id = item.get("spaceId").textValue();
@@ -151,14 +194,16 @@ final class Db03Switch {
                     String state = item.get("state").textValue();
                     var current = local.remove(id);
                     var batch = snapshots.remove(ext);
-                    if (current == null || batch == null || batch.revision() != item.get("revision").longValue()
-                            || current.text("external_id") != null && !ext.equals(current.text("external_id"))
-                            || "disabled".equals(current.text("state")) && !"disabled".equals(state)) {
+                    if (current == null
+                            || batch == null
+                            || batch.revision() != item.get("revision").longValue()
+                            || current.external_id() != null && !ext.equals(current.external_id())
+                            || "disabled".equals(current.state()) && !"disabled".equals(state)) {
                         unmatched.add(id);
                         continue;
                     }
                     var snapshot = snapshot(access, batch);
-                    if (snapshot == null || !Db03Access.digest(snapshot).equals(item.get("digest").textValue())) {
+                    if (snapshot == null || !Secrets.digest(snapshot).equals(item.get("digest").textValue())) {
                         unmatched.add(id);
                         continue;
                     }
@@ -167,22 +212,38 @@ final class Db03Switch {
                         var person = directory.resolve(tenant, subject);
                         if (person == null || !members.add(person)) unmatched.add(id);
                     }
-                    var old = db.all("sp1.people", tenant, id);
-                    var retained = old.stream().filter(row -> members.contains(row.text("member_id"))).count();
+                    var old = db.sp1.list(new Sp1Store.Sp1People(tenant, id));
+                    var retained =
+                            old.stream().filter(row -> members.contains(row.member_id())).count();
                     changes.addObject().put("spaceId", id).put("added", members.size() - retained)
                             .put("removed", old.size() - retained).put("name", item.get("name").textValue())
                             .put("externalSpaceId", ext).put("state", state);
-                    if (!"disabled".equals(state) && !members.contains(current.text("owner"))) owners.add(id);
-                    desired.add(new Desired(id, ext, item.get("name").textValue(), state, current.number("revision"),
-                            batch.revision(), Set.copyOf(members)));
+                    if (!"disabled".equals(state) && !members.contains(current.owner()))
+                        owners.add(id);
+                    desired.add(
+                            new Desired(
+                                    id,
+                                    ext,
+                                    item.get("name").textValue(),
+                                    state,
+                                    current.revision(),
+                                    batch.revision(),
+                                    Set.copyOf(members)));
                 }
                 local.keySet().forEach(unmatched::add);
                 snapshots.keySet().stream().sorted().forEach(unmatched::add);
             }
         }
         report.put("ready", unmatched.isEmpty() && owners.isEmpty());
-        String digest = Secrets.hash(tenant, channel.source(), Long.toString(epoch), mode,
-                Long.toString(settings.number("settings_rev")), Secrets.hash(Json.bytes(facts)), Db03Access.digest(report));
+        String digest =
+                Secrets.hash(
+                        tenant,
+                        channel.source(),
+                        Long.toString(epoch),
+                        mode,
+                        Long.toString(settings.settings_rev()),
+                        Secrets.hash(Json.bytes(facts)),
+                        Secrets.digest(report));
         return new Review(digest, checkpoint, cutoff, desired, queue, report);
     }
 }

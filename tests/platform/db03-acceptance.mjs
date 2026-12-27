@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -18,7 +19,7 @@ import { db03Fixture, tenant } from './db03-fixture.mjs'
 import { delivery } from './db03-events.mjs'
 
 const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
-const stock = ['stock_lookup', 'submit_outbound', 'get_outbound']
+const stock = ['stock_lookup', 'submit_outbound', 'get_outbound'].map(stockBinding)
 const feed = '/api/enterprise/space-events'
 const kb = '/api/v1/knowledge/'
 

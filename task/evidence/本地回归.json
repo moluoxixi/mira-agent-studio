@@ -1,0 +1,1791 @@
+{
+  "base": "3bd0f345f7f72c2959a9e17466abcacb6d77cc1d",
+  "sourceSha256": "320d0c00b62f6809246208e69d14ab24a6c0ffc99f907ef484074262db0d6183",
+  "scope": "T50–T76 本机隔离环境。套件可重叠，程序判分与业务盲评分列。真实现场另验。",
+  "versions": {
+    "jdk": "21.0.13.1",
+    "maven": "3.9.16",
+    "node": "v24.18.0",
+    "npm": "11.16.0"
+  },
+  "artifacts": "本地工程检查-20261228/回归",
+  "platform": {
+    "started": "2026-12-27T16:23:27Z",
+    "finished": "2026-12-27T16:50:37Z",
+    "exitCode": 0,
+    "standaloneProtocolCases": 45,
+    "casesPerBackend": 316,
+    "boots": {
+      "java": 511,
+      "hono": 511
+    },
+    "scope": "platform",
+    "pin": {
+      "source": "320d0c00b62f6809246208e69d14ab24a6c0ffc99f907ef484074262db0d6183",
+      "web": "2833e2c82c99d47763204ecc549990b99f20fd11dfb6174147b84eae15580abf",
+      "db03": "2f843973c94d7c92d382f0a414a962c77efec060d8bf71004da717358e011bf4",
+      "java": "8b54f6db9b5726f81b962806c13981b630344976d243b3b0e844f38e0ab78b0e",
+      "built": "4cc7d62646588d57125dbb6aece74975d1b7e68bb3142a87c57a74a2ec9301dc",
+      "gateway": "ef9ae358763713122bcad0bd4433df930847bb0153fec69d57cd5346c44a353c",
+      "inventory": "2fe558173e9820bb63254df6db1108c3169b7c68f9f60c68942ee2e23ea00eb6",
+      "suites": "1c56b20a28cc618a1aaf5717f29e49fc286fd1ef5420e72b670e983ae6bdd753"
+    },
+    "runs": {
+      "java": "77b59386-0744-4080-a9f7-d566af47b77f",
+      "hono": "64420da7-b03c-452b-8d98-67ba6b3fb1e6"
+    },
+    "rawSha256": "e6b4b6c0523619669afe3dfb4f5eb8aac4a38c010ff51277a7c2bd02bae355be",
+    "groups": [
+      {
+        "group": "acceptance",
+        "path": "tests/platform/db03-acceptance.test.mjs",
+        "cases": 1,
+        "casesSha256": "7b173375522f31a4a1d02ca7e08d1400fc67ffc9d13633b115015f3892a098e7",
+        "java": {
+          "boots": 4,
+          "installations": 1,
+          "proofSha256": "cc7aa44e129620b79d1107055c5b5f628f24ec1e2203ad90ce8170cc4f7f93fb"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 1,
+          "proofSha256": "8b59140ce510a006b39e43e2ea759ac023d837d053c212cc579d6241a12818e5"
+        }
+      },
+      {
+        "group": "independent",
+        "path": "tests/platform/db03-independent.test.mjs",
+        "cases": 1,
+        "casesSha256": "00744cca500d7467785d331e7e46737ed545ecc65c73c19bc082bdcbd6c48b10",
+        "java": {
+          "boots": 7,
+          "installations": 1,
+          "proofSha256": "c089d6f520b3cb2239948bde919422a709e82259efb1cfb7d3d57067345cb52c",
+          "recovery": {
+            "originalBoots": 5,
+            "restoredBoots": 2
+          }
+        },
+        "hono": {
+          "boots": 7,
+          "installations": 1,
+          "proofSha256": "0e5d1c75f63d0acd192f27c77a409cd86dd958d969a065570eab3dd5c4973a00",
+          "recovery": {
+            "originalBoots": 5,
+            "restoredBoots": 2
+          }
+        }
+      },
+      {
+        "group": "workbench",
+        "path": "tests/platform-ui/db03-workbench.test.mjs",
+        "cases": 12,
+        "casesSha256": "905bed0d7a9497149cb15e56a06a722fb0b9079994a0c104ed507bfee0faed96",
+        "java": {
+          "boots": 19,
+          "installations": 12,
+          "proofSha256": "f2fe775d366fe9e1744e68883f235658738086ae1a2156d4191d404be6e9373d"
+        },
+        "hono": {
+          "boots": 19,
+          "installations": 12,
+          "proofSha256": "93324d429c84101e402910f4c36dfd7bd1419161cac44c63fbd2fe2ad8aff81e"
+        }
+      },
+      {
+        "group": "core",
+        "path": "tests/platform/db03-core.test.mjs",
+        "cases": 10,
+        "casesSha256": "11c9e03de57839ae920b2ccf076ec1b23dc0c291d9f9799d81bbe67af6228756",
+        "java": {
+          "boots": 20,
+          "installations": 10,
+          "proofSha256": "0c10a3ddc8c81bba6e7f704351e2ec2cf4a27a606b91812fc0123fcd91d26e47"
+        },
+        "hono": {
+          "boots": 20,
+          "installations": 10,
+          "proofSha256": "da45dda8529406f48f4ed3dce42d3aa3005730645b0ffc0f70bf8f34525d4064"
+        }
+      },
+      {
+        "group": "budget",
+        "path": "tests/platform/db03-budget.test.mjs",
+        "cases": 11,
+        "casesSha256": "3812049c3ed9a72b635a42c01ce1fc6a7b7e46449f896fd7b1de248424ae2c55",
+        "java": {
+          "boots": 19,
+          "installations": 11,
+          "proofSha256": "8492bbb292bb13575b9d30a3f0efa5068a12b385239fc68cfba7cdffcb5f60d1"
+        },
+        "hono": {
+          "boots": 19,
+          "installations": 11,
+          "proofSha256": "5ef372f1efc5ebac80c6be032157947182eb178373532868637a195a6fa915a2"
+        }
+      },
+      {
+        "group": "identity",
+        "path": "tests/platform/db03-identity.test.mjs",
+        "cases": 5,
+        "casesSha256": "b8c7c75eb555f7e88b7ced4ae599ccc75f0aa6325ff2f421d40b950b6f59073f",
+        "java": {
+          "boots": 8,
+          "installations": 5,
+          "proofSha256": "6f7bb7dd80e8b307817b1bcaacb73671d3253cd0cb019b60acb94aa1f9c1a690"
+        },
+        "hono": {
+          "boots": 8,
+          "installations": 5,
+          "proofSha256": "9143e9081b5a5889bd4e743913f64aa1d54502b61e1a595d64d5071d975046c5"
+        }
+      },
+      {
+        "group": "spaces",
+        "path": "tests/platform/db03-spaces.test.mjs",
+        "cases": 4,
+        "casesSha256": "a806d654370fa5cff3dc9c089e122b553a82ba70279f8d660744bd5b32248c48",
+        "java": {
+          "boots": 6,
+          "installations": 4,
+          "proofSha256": "5692e089f9eecd5deaabed2dfc11d212b9ef5adc740896b350f4fbe763356b8e"
+        },
+        "hono": {
+          "boots": 6,
+          "installations": 4,
+          "proofSha256": "d8289edfff6c7e4394cb8668455453e4a4687b04ccef49582c7cae5d9c6cda58"
+        }
+      },
+      {
+        "group": "model",
+        "path": "tests/platform/db03-model.test.mjs",
+        "cases": 11,
+        "casesSha256": "8b27518a0d7054e8cca91d07826c0bbdc8ce0ab4dacaf9f0c45846cbd60ece60",
+        "java": {
+          "boots": 20,
+          "installations": 11,
+          "proofSha256": "da8af556dd486036e42b9f6c4dd545da7eff4e6126ee4ab2498773e24685adf3"
+        },
+        "hono": {
+          "boots": 20,
+          "installations": 11,
+          "proofSha256": "71cf934fdae35f98849a0823287ec6b1028275c12a765c122626d7a7983e1114"
+        }
+      },
+      {
+        "group": "knowledge",
+        "path": "tests/platform/db03-knowledge.test.mjs",
+        "cases": 14,
+        "casesSha256": "f394e3ed9ee4d2b42f8d93dbf94069cf420908558c09f568f59a28d3eb5dd059",
+        "java": {
+          "boots": 24,
+          "installations": 14,
+          "proofSha256": "fdf664d9a2c9e42f36e882beb239b5f233b1cf35621aa9cd18663aca67be0157"
+        },
+        "hono": {
+          "boots": 24,
+          "installations": 14,
+          "proofSha256": "92983f9e5395cbc92b5db4d35eb2635c1d19d8cc997c658156f03efaa8fc0f21"
+        }
+      },
+      {
+        "group": "assets",
+        "path": "tests/platform/db03-assets.test.mjs",
+        "cases": 7,
+        "casesSha256": "9ee09e6ba086ddb597c97a9edfb8d20678382e3f7a0cb702b3248f6c7e6c82b7",
+        "java": {
+          "boots": 12,
+          "installations": 8,
+          "proofSha256": "965bf022be9e7a5b7c1d08acea0fddf38042ba5f991ab4adc42af526cae011ca"
+        },
+        "hono": {
+          "boots": 12,
+          "installations": 8,
+          "proofSha256": "66843fbe2199ef948af9d452f001764273b028999bfee648eb72faa60f2a4e16"
+        }
+      },
+      {
+        "group": "capabilities",
+        "path": "tests/platform/db03-capabilities.test.mjs",
+        "cases": 2,
+        "casesSha256": "63a7279bc8b8d8560ea24ac69f552fbc6b19e3889ea3918b2aef04c81865f7be",
+        "java": {
+          "boots": 2,
+          "installations": 2,
+          "proofSha256": "927419573921715f3674ce6dc6c2f0d676f80a37b75ac1cab471291ddfcc5560"
+        },
+        "hono": {
+          "boots": 2,
+          "installations": 2,
+          "proofSha256": "fd08501f7db35a5c7a9ba4bf034b9034cca3b33fc9c7dddd07fedc0a280b6104"
+        }
+      },
+      {
+        "group": "catalogops",
+        "path": "tests/platform/db03-catalogops.test.mjs",
+        "cases": 7,
+        "casesSha256": "c55a7476fb2a427b38794038cd1241b15f9292ad960cb7fa1cc771f4358b4903",
+        "java": {
+          "boots": 10,
+          "installations": 7,
+          "proofSha256": "dcdda5ac96e9f48ae1461283e8f1f17151feed651cea64a0d4eb18bc49f4b498"
+        },
+        "hono": {
+          "boots": 10,
+          "installations": 7,
+          "proofSha256": "4d2aa023e0952ff2a3422a3d7b0243e46bd3504c16a17caeccbeafd16bee2958"
+        }
+      },
+      {
+        "group": "matching",
+        "path": "tests/platform/db03-matching.test.mjs",
+        "cases": 11,
+        "casesSha256": "3fe79e01bfbcab6ab4f21195b67caca31df7639bb0c50beb77a8c42a23e05350",
+        "java": {
+          "boots": 11,
+          "installations": 11,
+          "proofSha256": "fda52dc735dc000b1b610456dda630ea28980a7247129ce7674d23aa02a7258f"
+        },
+        "hono": {
+          "boots": 11,
+          "installations": 11,
+          "proofSha256": "8c42de7ee985a236dea5e1a148f685a60564f6539764367bf8967e8b55cb76aa"
+        }
+      },
+      {
+        "group": "catalog",
+        "path": "tests/platform/db03-catalog.test.mjs",
+        "cases": 9,
+        "casesSha256": "aea59ce0b3cc6e8024484b3cf939d96e423a9512aad769c67d41c1b235cff140",
+        "java": {
+          "boots": 20,
+          "installations": 9,
+          "proofSha256": "61e07a6b16af498210fa705d127dbb6789dadbaf5a37e1798071e33b94f3e853"
+        },
+        "hono": {
+          "boots": 20,
+          "installations": 9,
+          "proofSha256": "3aaf1e26312dd531fcf9cfa41096d4133a8f44833285a07ea10a465b7414f1b7"
+        }
+      },
+      {
+        "group": "matching-evaluation",
+        "path": "tests/platform/db03-matching-evaluation.test.mjs",
+        "cases": 4,
+        "casesSha256": "35f59e3b68b3498c4af84b37f0bbe12a62153084eca4dc1e4be9d43eab354db6",
+        "java": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "13ad3df5b2d08817667cc4e2be72f869c91c38f38e8ca52bd5c131ef71558451"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "df130c5e443e80a0e2ef8774e90069370fc5eb6478ccaf6749de9b70fe5762e2"
+        }
+      },
+      {
+        "group": "trial-check",
+        "path": "tests/platform/db03-trial-check.test.mjs",
+        "cases": 5,
+        "casesSha256": "62095c525b13fe3a185c92d6f8e0c29b8e55da79873051cc505f3a7c9d0ddbf1",
+        "java": {
+          "boots": 5,
+          "installations": 5,
+          "proofSha256": "2e2ab8f8ad2bb6de53fc0c6ec5550b7a71d7b0da8b0d8c0e00e22576cdc516de"
+        },
+        "hono": {
+          "boots": 5,
+          "installations": 5,
+          "proofSha256": "5353e195a7b06f6fb057c23c4837c10369187bb2e436ea9d329dd9bde84938a0"
+        }
+      },
+      {
+        "group": "release",
+        "path": "tests/platform/db03-release.test.mjs",
+        "cases": 25,
+        "casesSha256": "609a73d8615c1c57158d1f5b7208634ed6a36242f4b67b960e6526a34fc1681e",
+        "java": {
+          "boots": 32,
+          "installations": 25,
+          "proofSha256": "1a08860c848df274c9e171499cdae666cdc09f12722375e5f30745de6f7ac05b"
+        },
+        "hono": {
+          "boots": 32,
+          "installations": 25,
+          "proofSha256": "2909187bb777acb06cca76a2c8af584d40f70bff7e4ad198f7ac01069f158369"
+        }
+      },
+      {
+        "group": "sponsor",
+        "path": "tests/platform/db03-sponsor.test.mjs",
+        "cases": 3,
+        "casesSha256": "b3930e50f68b5b47c1bd4c3dacaa156ef77738f99f6102b946f8631ac21c9600",
+        "java": {
+          "boots": 4,
+          "installations": 3,
+          "proofSha256": "a8707a3851f6735ad4be2fcc980759b37a67344199f68ebc642798aab10e2c61"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 3,
+          "proofSha256": "ae6ec57386be786151565afa719864e568df2c3b79584dcb0dc7c10c1d654c3a"
+        }
+      },
+      {
+        "group": "recipients",
+        "path": "tests/platform/db03-recipients.test.mjs",
+        "cases": 8,
+        "casesSha256": "e7ac1c978651083581425e3d130e061992e40f6358ec3c62182df6654fbceabd",
+        "java": {
+          "boots": 12,
+          "installations": 8,
+          "proofSha256": "8ae82c525b2967ca95b5eda4acbde314a04c3c166e9a620db689500c734d7fe5"
+        },
+        "hono": {
+          "boots": 12,
+          "installations": 8,
+          "proofSha256": "ce050ed3a872f62a9ea6836ff29fab3b19aa7808eda6cdbd4fea9d51aa59598c"
+        }
+      },
+      {
+        "group": "jobs",
+        "path": "tests/platform/db03-jobs.test.mjs",
+        "cases": 10,
+        "casesSha256": "5d58f577aece39e3854d4f03b0c821cf727703c9b3410edf48df87d2895a2b12",
+        "java": {
+          "boots": 16,
+          "installations": 10,
+          "proofSha256": "f5c17f340c08c9a43dc32cdd6d0a3455f77e339a4772e11717a63c2c941a5878"
+        },
+        "hono": {
+          "boots": 16,
+          "installations": 10,
+          "proofSha256": "b44b34732d62e631e50a46de3b8bc0680315a3980139c3d9677ec9e939fb672d"
+        }
+      },
+      {
+        "group": "collab",
+        "path": "tests/platform/db03-collab.test.mjs",
+        "cases": 10,
+        "casesSha256": "11888a7ba29c3c1ab73931fe0ac3df19e17febea9366e5ea06f2282e30b8051d",
+        "java": {
+          "boots": 15,
+          "installations": 10,
+          "proofSha256": "fa31e32c088736629eb4322d29122cfc10d29010221c666ac57fc8a6dd785316"
+        },
+        "hono": {
+          "boots": 15,
+          "installations": 10,
+          "proofSha256": "379067193c9c932f9d85b4ccaf84ca1920ac9ce07e9f8a45a0fb7e376b3c8d6b"
+        }
+      },
+      {
+        "group": "a2a",
+        "path": "tests/platform/db03-a2a.test.mjs",
+        "cases": 4,
+        "casesSha256": "4714223a5d4f8b305f235f3e78acf2da3f02a41316ded3326de4dbdb3e5a3e48",
+        "java": {
+          "boots": 7,
+          "installations": 4,
+          "proofSha256": "52799366611319ca52fc6c480fad45180b407cab6b463d2cc7960cea13a80da9"
+        },
+        "hono": {
+          "boots": 7,
+          "installations": 4,
+          "proofSha256": "ed12961a21fb4c535ca46e80e3c51c9efd5a58829365e0a34824d6c933da6939"
+        }
+      },
+      {
+        "group": "enterprise",
+        "path": "tests/platform/db03-enterprise.test.mjs",
+        "cases": 6,
+        "casesSha256": "0e2897a54ba68035cc7d7ac57b98b9bdda875684b5bbdf8880159edd8e0e9b03",
+        "java": {
+          "boots": 9,
+          "installations": 6,
+          "proofSha256": "11d7d2e39bfed6783fe38927af516993bcfb8e20911fafd0c26c381c3d3cc23f"
+        },
+        "hono": {
+          "boots": 9,
+          "installations": 6,
+          "proofSha256": "901d78719c0a7d8efc3b3434f4d314fe5e8ebc7d9abb71a54f78c76cee926b84"
+        }
+      },
+      {
+        "group": "onboarding",
+        "path": "tests/platform/db03-onboarding.test.mjs",
+        "cases": 2,
+        "casesSha256": "f27839f994c1cc9f9467b557515d5a82bd7f61560bb1e87bb6112cdd5da9b02d",
+        "java": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "d7460a13770d80a12fb083554b0316a0912db46d980540e14da1a0172d0afb62"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "523950cd1d657878d62844df0549b11ce30829381c1a1f899fdd9fc773ecb6e9"
+        }
+      },
+      {
+        "group": "enterprise-cancel",
+        "path": "tests/platform/db03-enterprise-cancel.test.mjs",
+        "cases": 1,
+        "casesSha256": "360bb53c1aa4d51d1779bf176f4205f21faf26a21084f966ae8dfe0ae482b8e7",
+        "java": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "c9ca6243306237a84e2cd66de950d6655d6bc9c040b888c5a5f86c81f28ce0db"
+        },
+        "hono": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "cf41c2f4300dad2d4c209a6dcc9d206e5b58292d2ddab6b91bdc3b63f6e23fd8"
+        }
+      },
+      {
+        "group": "enterprise-model",
+        "path": "tests/platform/db03-enterprise-model.test.mjs",
+        "cases": 3,
+        "casesSha256": "025b426c627cec72e4dbccf9ced35afac1d889c511761d016b9d569a72bd2c6d",
+        "java": {
+          "boots": 5,
+          "installations": 3,
+          "proofSha256": "9b190ef64470c2184613b100471717666f43707ec115cb17f85acf6839ca2318"
+        },
+        "hono": {
+          "boots": 5,
+          "installations": 3,
+          "proofSha256": "df58ea934bf2e14ce390d5643b3382dc5ee5da6273982e9c140986d5e7778b7b"
+        }
+      },
+      {
+        "group": "enterprise-read",
+        "path": "tests/platform/db03-enterprise-read.test.mjs",
+        "cases": 10,
+        "casesSha256": "686cbecbfc47ac052874cf9ef612b1c342dcc890dbe9465bd24adba67210e029",
+        "java": {
+          "boots": 10,
+          "installations": 10,
+          "proofSha256": "e0252ca362850311d916b3e19066c7f7b10d84d950609e6f5dc3a2e15790dabc"
+        },
+        "hono": {
+          "boots": 10,
+          "installations": 10,
+          "proofSha256": "09b03760a03ae7f88fc2cf81e5bd9e5825b32932c9014bf8c953d5a80612198d"
+        }
+      },
+      {
+        "group": "enterprise-session",
+        "path": "tests/platform/db03-enterprise-session.test.mjs",
+        "cases": 2,
+        "casesSha256": "03dc8888b1813e529e6151d87a6f905f7588542522c2935b290cf44f54f36cf6",
+        "java": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "0fea398518de7e47c4be0a60a6c00acfe4559eff401e5eee1a0bc5d9fb7a895b"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "33bd54a9df5a50af445cba4c8ca6d83b8f9dc789f4e8b14d837853f8086d373d"
+        }
+      },
+      {
+        "group": "staff",
+        "path": "tests/platform/db03-staff.test.mjs",
+        "cases": 14,
+        "casesSha256": "44c6a434c3c0b7a97c9edb6097d7977e77e5c2c1738efd629c7581a7c9a7fae4",
+        "java": {
+          "boots": 24,
+          "installations": 14,
+          "proofSha256": "1efc6872089e7aca6511597e345c701cf220d9833690b0cff7034c2983822775"
+        },
+        "hono": {
+          "boots": 24,
+          "installations": 14,
+          "proofSha256": "af25af99000f502468bc798bb0d7df9ecc9ea136afcdc54ff8538949c52da8d0"
+        }
+      },
+      {
+        "group": "journey",
+        "path": "tests/platform/db03-journey.test.mjs",
+        "cases": 1,
+        "casesSha256": "54357140fcc9cc558894069918c99faab4f5d0d333cae82b56d94cec8a7340f5",
+        "java": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "7d80c5e753ef66c2cd331244700a7755ebf482793363024b44a1a7b2fe67b2c4"
+        },
+        "hono": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "37c418df33767ae4fb104004f7f6bf8f6663e0efd248ddf2e780070358b9edb6"
+        }
+      },
+      {
+        "group": "runtime",
+        "path": "tests/platform/db03-runtime.test.mjs",
+        "cases": 7,
+        "casesSha256": "d1d364b4f0bbc324bfcb85fc9a9131e29c219dc3da1e6a8f9e3da7e7a0644174",
+        "java": {
+          "boots": 14,
+          "installations": 7,
+          "proofSha256": "fa015fad5ed997dff1b357604f686a6137fc78091b14ed2cdbce113767438416"
+        },
+        "hono": {
+          "boots": 14,
+          "installations": 7,
+          "proofSha256": "0eb5498a201602a2213bfca655cb17f63b325256edaf5241ac62f177d422ae2e"
+        }
+      },
+      {
+        "group": "sites",
+        "path": "tests/platform/db03-sites.test.mjs",
+        "cases": 9,
+        "casesSha256": "8b31b78bb55ad4ec832b5885200aa0298cdf40e6b0e040c3d57a8a03b41ea150",
+        "java": {
+          "boots": 13,
+          "installations": 9,
+          "proofSha256": "3b2a93a5004ae0fe3e8380210faf9f4fe3a725a1eaa2919f888563bdaddad769"
+        },
+        "hono": {
+          "boots": 13,
+          "installations": 9,
+          "proofSha256": "47d283cd49e067635999540595c96f828bd0f9dfb4052454686b8d846abb0543"
+        }
+      },
+      {
+        "group": "intake",
+        "path": "tests/platform/db03-intake.test.mjs",
+        "cases": 9,
+        "casesSha256": "a9206d7826d0ed78547d597d6e0ae2f1ab93cf58cf20f984f34b490a43d23a0e",
+        "java": {
+          "boots": 14,
+          "installations": 9,
+          "proofSha256": "fa473988b5ad18ca094c5ca6c48a37b59c4cd51068c230255e62b2212819e60c"
+        },
+        "hono": {
+          "boots": 14,
+          "installations": 9,
+          "proofSha256": "6ff7723e1796624072da599172f1a7fccda003a9c54d60c16ce20b7240587479"
+        }
+      },
+      {
+        "group": "governance",
+        "path": "tests/platform/db03-governance.test.mjs",
+        "cases": 20,
+        "casesSha256": "b1f7a1a79b288738a4b2d2dd74cc3b9bce74604a77ec3fc667df287198b3b516",
+        "java": {
+          "boots": 40,
+          "installations": 20,
+          "proofSha256": "8c0b89bae1febaff3eb3a31e84e2cab3dd099ffbfd4d401f718f980e73ff698c"
+        },
+        "hono": {
+          "boots": 40,
+          "installations": 20,
+          "proofSha256": "8dd64167e60a68580ff89078cc220f167d22b1449354ef724b4d957b3d0cd89b"
+        }
+      },
+      {
+        "group": "governance-recovery",
+        "path": "tests/platform/db03-governance-recovery.test.mjs",
+        "cases": 7,
+        "casesSha256": "bb66077b994be4b94327c9297dc3c7d6ecc45c78749b4250c4ec808ec2c81798",
+        "java": {
+          "boots": 17,
+          "installations": 7,
+          "proofSha256": "b3b37a90640756df60149f17fdaf04503b2981a75a2461ceaace4c3a262a7793"
+        },
+        "hono": {
+          "boots": 17,
+          "installations": 7,
+          "proofSha256": "ca88e154e838cb352511649f813f69fa7da467a80bb7fca001ada00f08c04a41"
+        }
+      },
+      {
+        "group": "harness-resume",
+        "path": "tests/platform/harness-resume.test.mjs",
+        "cases": 4,
+        "casesSha256": "e7f2144cf1906c568ad2356d5661ffb52c821951636f59a7079ecec99859ae97",
+        "java": {
+          "boots": 8,
+          "installations": 4,
+          "proofSha256": "202366e5ada823c01f3152233237de8cb943a23bf36c4b778460745e7c641512"
+        },
+        "hono": {
+          "boots": 8,
+          "installations": 4,
+          "proofSha256": "c4fb80b593bdffdb1039c760a224b3325791cf0c49437a5d8a8fb96e17607bbc"
+        }
+      },
+      {
+        "group": "node-executor",
+        "path": "tests/platform/node-executor.test.mjs",
+        "cases": 10,
+        "casesSha256": "61fae7f1cf05d1d64b80a86fa77f08b7afcafc94d2ca534a156153446386e9dd",
+        "java": {
+          "boots": 11,
+          "installations": 10,
+          "proofSha256": "da1a3ea129eee95db1e93182075fabac67660ce5a81c33081da50e5539f7e789"
+        },
+        "hono": {
+          "boots": 11,
+          "installations": 10,
+          "proofSha256": "19b70bf20c051a550beff7c80d78355abdb32f7fe612c8ab7cd724647f916616"
+        }
+      },
+      {
+        "group": "aliyun-custody",
+        "path": "tests/platform/aliyun-custody.test.mjs",
+        "cases": 29,
+        "casesSha256": "b614fbcf48df3b38082afe9caa0d5f00ef5117142b14045af597c13afce5e551",
+        "java": {
+          "boots": 38,
+          "installations": 29,
+          "proofSha256": "f7aaae8730df7a300277bb56083f90c0c2a344e57840bcf66717ea0c82db0de8"
+        },
+        "hono": {
+          "boots": 38,
+          "installations": 29,
+          "proofSha256": "438b8b8254827bdef543729df53a4e5892e7ea4da59466ab8ec7b62142573f4b"
+        }
+      },
+      {
+        "group": "retry",
+        "path": "tests/platform/db03-retry.test.mjs",
+        "cases": 8,
+        "casesSha256": "b8be23d5c2b1eab22b3603bc7995b069426055409d88f28e769a12b699943015",
+        "java": {
+          "boots": 17,
+          "installations": 8,
+          "proofSha256": "07376c786496c3c354c7536fb6af6e608bfaa646a6ad76699779a8aa9536d65d"
+        },
+        "hono": {
+          "boots": 17,
+          "installations": 8,
+          "proofSha256": "b110271ec4a66444682ac5d52465be5c291cc08b0f19b322502074288524642a"
+        }
+      }
+    ]
+  },
+  "authorization": {
+    "started": "2026-12-27T16:52:06Z",
+    "finished": "2026-12-27T17:11:18Z",
+    "exitCode": 0,
+    "authorizationServiceCases": 202,
+    "casesPerBackend": 100,
+    "boots": {
+      "java": 163,
+      "hono": 163
+    },
+    "scope": "authorization",
+    "pin": {
+      "source": "320d0c00b62f6809246208e69d14ab24a6c0ffc99f907ef484074262db0d6183",
+      "web": "2833e2c82c99d47763204ecc549990b99f20fd11dfb6174147b84eae15580abf",
+      "db03": "2f843973c94d7c92d382f0a414a962c77efec060d8bf71004da717358e011bf4",
+      "java": "8b54f6db9b5726f81b962806c13981b630344976d243b3b0e844f38e0ab78b0e",
+      "built": "4cc7d62646588d57125dbb6aece74975d1b7e68bb3142a87c57a74a2ec9301dc",
+      "gateway": "ef9ae358763713122bcad0bd4433df930847bb0153fec69d57cd5346c44a353c",
+      "inventory": "2fe558173e9820bb63254df6db1108c3169b7c68f9f60c68942ee2e23ea00eb6",
+      "suites": "147d3329bf1ad68dc46c08d146e469d63508aada542c428552a6ac50e2742828"
+    },
+    "runs": {
+      "java": "1aae7843-8e7d-46f3-9aa6-feaa9c088aab",
+      "hono": "6c852762-c8ed-487c-94c7-a6792c830391"
+    },
+    "rawSha256": "682f3d759b622f719b2339b7a0e57576bcef729f96b70c128e8c0b1be0e8804f",
+    "groups": [
+      {
+        "group": "acceptance",
+        "path": "tests/platform/db03-acceptance.test.mjs",
+        "cases": 1,
+        "casesSha256": "7b173375522f31a4a1d02ca7e08d1400fc67ffc9d13633b115015f3892a098e7",
+        "java": {
+          "boots": 4,
+          "installations": 1,
+          "proofSha256": "48926c79f5fc3750671afdb31e4631e67c0156c0d58eeb36b8e09c9e126f0708"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 1,
+          "proofSha256": "a6f1ab1ef614e4068587343e35afb9f4debbd960765816bfb6f901a18366a131"
+        }
+      },
+      {
+        "group": "independent",
+        "path": "tests/platform/db03-independent.test.mjs",
+        "cases": 1,
+        "casesSha256": "00744cca500d7467785d331e7e46737ed545ecc65c73c19bc082bdcbd6c48b10",
+        "java": {
+          "boots": 7,
+          "installations": 1,
+          "proofSha256": "56ef813d08443a7ae30d1774609152be5400247bbe259c81bee7dc1e39fb5f53",
+          "recovery": {
+            "originalBoots": 5,
+            "restoredBoots": 2
+          }
+        },
+        "hono": {
+          "boots": 7,
+          "installations": 1,
+          "proofSha256": "1c571c3f5c46077640c7a6bc4799fdb4358bbecb905aa2d190eecd1a00e4d61b",
+          "recovery": {
+            "originalBoots": 5,
+            "restoredBoots": 2
+          }
+        }
+      },
+      {
+        "group": "identity",
+        "path": "tests/platform/db03-identity.test.mjs",
+        "cases": 5,
+        "casesSha256": "b8c7c75eb555f7e88b7ced4ae599ccc75f0aa6325ff2f421d40b950b6f59073f",
+        "java": {
+          "boots": 8,
+          "installations": 5,
+          "proofSha256": "7d93bd86a0be5dfbdefed197f4f8c49ccc007a3c6f461fefe513ebec6dca1f9e"
+        },
+        "hono": {
+          "boots": 8,
+          "installations": 5,
+          "proofSha256": "4af57604dfc62d323896da1e69380b99aa6123fc482f2ba1f749a1dcf5ccda38"
+        }
+      },
+      {
+        "group": "spaces",
+        "path": "tests/platform/db03-spaces.test.mjs",
+        "cases": 4,
+        "casesSha256": "a806d654370fa5cff3dc9c089e122b553a82ba70279f8d660744bd5b32248c48",
+        "java": {
+          "boots": 6,
+          "installations": 4,
+          "proofSha256": "4534e3a8e89054594087e5628eadeaa3cce1e0d86942d01ca51bece86af7a35c"
+        },
+        "hono": {
+          "boots": 6,
+          "installations": 4,
+          "proofSha256": "9ecb95329b5ea7aac9c6febc9455f20102c08201b44cb5f6eb72a1d19e9fa7ac"
+        }
+      },
+      {
+        "group": "enterprise",
+        "path": "tests/platform/db03-enterprise.test.mjs",
+        "cases": 6,
+        "casesSha256": "0e2897a54ba68035cc7d7ac57b98b9bdda875684b5bbdf8880159edd8e0e9b03",
+        "java": {
+          "boots": 9,
+          "installations": 6,
+          "proofSha256": "8d6540bd8c258a62a18b4a3cb335eff9762cab92c15547ee0387b787b357a718"
+        },
+        "hono": {
+          "boots": 9,
+          "installations": 6,
+          "proofSha256": "3c523ddbd4ebcfea1785e040b45c39c6b08c6d962f9904d27ab36f738832e25a"
+        }
+      },
+      {
+        "group": "onboarding",
+        "path": "tests/platform/db03-onboarding.test.mjs",
+        "cases": 2,
+        "casesSha256": "f27839f994c1cc9f9467b557515d5a82bd7f61560bb1e87bb6112cdd5da9b02d",
+        "java": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "238b713ce757335b8d21b07abfe817d60e836ba70e74f72eeafbd08c47d4cf75"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "1a626131234dcf42acfe0d3c7104edf239aa64a7e95e4289551eee3fa816a8c6"
+        }
+      },
+      {
+        "group": "capabilities",
+        "path": "tests/platform/db03-capabilities.test.mjs",
+        "cases": 2,
+        "casesSha256": "63a7279bc8b8d8560ea24ac69f552fbc6b19e3889ea3918b2aef04c81865f7be",
+        "java": {
+          "boots": 2,
+          "installations": 2,
+          "proofSha256": "1af5ffb9720fea49ee16606eb8ce9c8d6b8a0e4d16eea51e692a601242ea8a29"
+        },
+        "hono": {
+          "boots": 2,
+          "installations": 2,
+          "proofSha256": "9dc3694407158bb7be8183aac996b478e5fb4fca72839dc9ccb3c9ae5924aa4a"
+        }
+      },
+      {
+        "group": "catalogops",
+        "path": "tests/platform/db03-catalogops.test.mjs",
+        "cases": 7,
+        "casesSha256": "c55a7476fb2a427b38794038cd1241b15f9292ad960cb7fa1cc771f4358b4903",
+        "java": {
+          "boots": 10,
+          "installations": 7,
+          "proofSha256": "06e97ec7e953d7d2c3881dabeeb6d9d2285a57429112645707e262bca54bfa1c"
+        },
+        "hono": {
+          "boots": 10,
+          "installations": 7,
+          "proofSha256": "c67dd96d66b419f2bc128cd33d218e2364fd2e7c37696311e57309884af21667"
+        }
+      },
+      {
+        "group": "matching",
+        "path": "tests/platform/db03-matching.test.mjs",
+        "cases": 11,
+        "casesSha256": "3fe79e01bfbcab6ab4f21195b67caca31df7639bb0c50beb77a8c42a23e05350",
+        "java": {
+          "boots": 11,
+          "installations": 11,
+          "proofSha256": "dd01bc3d29f4a35bfc968842f5b3ff8c175be747f3c6320aaf3177a1c04889e3"
+        },
+        "hono": {
+          "boots": 11,
+          "installations": 11,
+          "proofSha256": "6a003d87c4acfb845ccf64a2d08ee90e86a008b6b4776336914d8202a069e60a"
+        }
+      },
+      {
+        "group": "trial-check",
+        "path": "tests/platform/db03-trial-check.test.mjs",
+        "cases": 5,
+        "casesSha256": "62095c525b13fe3a185c92d6f8e0c29b8e55da79873051cc505f3a7c9d0ddbf1",
+        "java": {
+          "boots": 5,
+          "installations": 5,
+          "proofSha256": "425f52636d0a0b89e8abf7d04acd39de18c7a2263f0ee0dec200fa0d913a25e4"
+        },
+        "hono": {
+          "boots": 5,
+          "installations": 5,
+          "proofSha256": "85505d0a5983d7babbffb6f16ba45da9815ccf8ec2fd60d68a072388e483beb0"
+        }
+      },
+      {
+        "group": "catalog",
+        "path": "tests/platform/db03-catalog.test.mjs",
+        "cases": 9,
+        "casesSha256": "aea59ce0b3cc6e8024484b3cf939d96e423a9512aad769c67d41c1b235cff140",
+        "java": {
+          "boots": 20,
+          "installations": 9,
+          "proofSha256": "aea675cf424a053c8f67cba204f5d2e5594b584fbcc570936e8c50c6fefc7827"
+        },
+        "hono": {
+          "boots": 20,
+          "installations": 9,
+          "proofSha256": "ea4b972d2d11bc9834d233ec20b20a14297c9f63eef94b75dd1cf847d6a66c91"
+        }
+      },
+      {
+        "group": "enterprise-cancel",
+        "path": "tests/platform/db03-enterprise-cancel.test.mjs",
+        "cases": 1,
+        "casesSha256": "360bb53c1aa4d51d1779bf176f4205f21faf26a21084f966ae8dfe0ae482b8e7",
+        "java": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "d859d1c0ceccc46309e301bff0ab41f111fa68bf7c740f2827dfffeb4af31cca"
+        },
+        "hono": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "40eb1727d5b35af846f95f06d09c7a658e9bc3d617a66cbccb1c7e4ee995dded"
+        }
+      },
+      {
+        "group": "enterprise-read",
+        "path": "tests/platform/db03-enterprise-read.test.mjs",
+        "cases": 10,
+        "casesSha256": "686cbecbfc47ac052874cf9ef612b1c342dcc890dbe9465bd24adba67210e029",
+        "java": {
+          "boots": 10,
+          "installations": 10,
+          "proofSha256": "b86ccef1010b3816101f450b2c2a0ecdc0a433a72e08d1225d1b694f2f21ded0"
+        },
+        "hono": {
+          "boots": 10,
+          "installations": 10,
+          "proofSha256": "e0a81bd4543e2d6a73b86b61e3e751a89daf6eaa4899c7adadd4e5ec1b265974"
+        }
+      },
+      {
+        "group": "enterprise-session",
+        "path": "tests/platform/db03-enterprise-session.test.mjs",
+        "cases": 2,
+        "casesSha256": "03dc8888b1813e529e6151d87a6f905f7588542522c2935b290cf44f54f36cf6",
+        "java": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "4969d50f877e2916a5df8ff64b3ca380b1c165c7a0f1bd80361df791dfc1aa7e"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 2,
+          "proofSha256": "b2e9cf91b37952c43c6f130706bd27e69a947a0d99c7b1d6f6edd9fffa917f93"
+        }
+      },
+      {
+        "group": "staff",
+        "path": "tests/platform/db03-staff.test.mjs",
+        "cases": 14,
+        "casesSha256": "44c6a434c3c0b7a97c9edb6097d7977e77e5c2c1738efd629c7581a7c9a7fae4",
+        "java": {
+          "boots": 24,
+          "installations": 14,
+          "proofSha256": "8f88908599113b4434fae3cecc5286b48f900aa6d25e58f8b86d125dbfa71616"
+        },
+        "hono": {
+          "boots": 24,
+          "installations": 14,
+          "proofSha256": "5d9bb876b3afa9ae7120c9ca33028c253b7a252f5d5162ba1d8affc96efd19c4"
+        }
+      },
+      {
+        "group": "sponsor",
+        "path": "tests/platform/db03-sponsor.test.mjs",
+        "cases": 3,
+        "casesSha256": "b3930e50f68b5b47c1bd4c3dacaa156ef77738f99f6102b946f8631ac21c9600",
+        "java": {
+          "boots": 4,
+          "installations": 3,
+          "proofSha256": "c1f7039dad1f76ee7f7703a51e38debcd3f5bf658304ff05292d55f2b207773d"
+        },
+        "hono": {
+          "boots": 4,
+          "installations": 3,
+          "proofSha256": "cb43685b543d9da34261a35f70cd99fed10f3d1df54011731c18cd5b7e5602f1"
+        }
+      },
+      {
+        "group": "recipients",
+        "path": "tests/platform/db03-recipients.test.mjs",
+        "cases": 8,
+        "casesSha256": "e7ac1c978651083581425e3d130e061992e40f6358ec3c62182df6654fbceabd",
+        "java": {
+          "boots": 12,
+          "installations": 8,
+          "proofSha256": "7671d325a941349f40fddd65cf87e9a35563aa02b231b2dcd2c7e8d6f4f5beb1"
+        },
+        "hono": {
+          "boots": 12,
+          "installations": 8,
+          "proofSha256": "dfd854a1aec7f45e141dbc37244a1e1361f308764dc990e01237ab817af31dfb"
+        }
+      },
+      {
+        "group": "journey",
+        "path": "tests/platform/db03-journey.test.mjs",
+        "cases": 1,
+        "casesSha256": "54357140fcc9cc558894069918c99faab4f5d0d333cae82b56d94cec8a7340f5",
+        "java": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "bf79304c685b288c1dfe812e45e903b1cd1fd844c7b9cce34742ec51a64d0e69"
+        },
+        "hono": {
+          "boots": 3,
+          "installations": 1,
+          "proofSha256": "a62491d3b6cc091e6f6f718cd7be671d33c1e8639ab232d778392ac3d1e4c402"
+        }
+      },
+      {
+        "group": "retry",
+        "path": "tests/platform/db03-retry.test.mjs",
+        "cases": 8,
+        "casesSha256": "b8be23d5c2b1eab22b3603bc7995b069426055409d88f28e769a12b699943015",
+        "java": {
+          "boots": 17,
+          "installations": 8,
+          "proofSha256": "d602345a495f90508a9aec1b6ce4b04e2d7bfa68052d329227cbc725248a3849"
+        },
+        "hono": {
+          "boots": 17,
+          "installations": 8,
+          "proofSha256": "79640e6a651df483bbbf38fd5a7ff74cb43ac6b700e8b9051dc5803400ebf00e"
+        }
+      }
+    ],
+    "runtimeNotice": {
+      "occurrences": 24,
+      "package": "oidc-provider",
+      "message": "already parsed request body detected",
+      "source": "services/identity/src/protocol.ts",
+      "scope": "身份入口先核对表单中重复参数与声明的目标，保留原始表单供库内解析。运行时提示与构建诊断分列。"
+    }
+  },
+  "buildComparison": {
+    "before": "36757c470acfb8ea40a78d2a9b91c4bf3f6b66d58a9ddbc1c99d6b8c7faa1620",
+    "after": "8b54f6db9b5726f81b962806c13981b630344976d243b3b0e844f38e0ab78b0e",
+    "entries": 17784,
+    "classes": 16335,
+    "changed": {
+      "META-INF/spring.factories": {
+        "line": 2,
+        "was": "#Mon Dec 28 00:10:50 CST 2026",
+        "now": "#timestamp-omitted"
+      },
+      "META-INF/spring/aot.factories": {
+        "line": 2,
+        "was": "#Mon Dec 28 00:10:50 CST 2026",
+        "now": "#timestamp-omitted"
+      }
+    },
+    "stagingCleanPackages": 2,
+    "verifiedBy": [
+      "npm run platform:verify",
+      "npm run authorization:verify"
+    ],
+    "control": "同一份 Java 源码，比较默认时间注释与固定 java.properties.date。固定配置后隔离干净打包两次，并与两条正式门禁产生的 JAR 逐字节核对。",
+    "timestampCommentChangedOnly": true
+  },
+  "maven": {
+    "command": "mvn -f apps/api-java/pom.xml test",
+    "started": "2026-12-27T17:19:09Z",
+    "finished": "2026-12-27T17:19:17Z",
+    "exitCode": 0,
+    "suites": {
+      "Db03AccessTest": 4,
+      "Db03BudgetTest": 5,
+      "Db03EnterpriseTest": 6,
+      "Db03EventsTest": 1,
+      "Db03InstallationTest": 5,
+      "Db03IssuerTest": 1,
+      "Db03JobAccessTest": 2,
+      "Db03PrincipalTest": 1,
+      "Db03RuntimeTest": 6,
+      "Db03StaffTest": 2,
+      "PackageDependenciesTest": 4,
+      "assets.SkillPackageTest": 3,
+      "assets.SkillRequirementsTest": 1,
+      "governance.VerificationTableTest": 5,
+      "knowledge.ProductsTest": 22,
+      "model.ModelTargetTest": 1,
+      "staff.Db03StaffScheduleTest": 2
+    },
+    "passed": 71,
+    "namesSha256": "69c8dbcddde187c373b84ceaaf05632a00cd5a48ba17f504f467f4793c6c8e30"
+  },
+  "domains": {
+    "list": {
+      "started": "2026-12-27T16:50:38Z",
+      "finished": "2026-12-27T16:50:38Z",
+      "exitCode": 0,
+      "command": "npm run test:list",
+      "suites": {
+        "web": 50,
+        "api": 70,
+        "hono": 12,
+        "executor": 3,
+        "contracts": 7,
+        "domain": 4,
+        "runner": 7,
+        "architecture": 7,
+        "contract": 2,
+        "loopback": 1,
+        "test": 163,
+        "integration": 2,
+        "local": 1,
+        "isolated": 5,
+        "stack": 5
+      }
+    },
+    "architecture": {
+      "started": "2026-12-27T16:50:38Z",
+      "finished": "2026-12-27T16:50:46Z",
+      "exitCode": 0,
+      "command": "npm run test:architecture",
+      "passed": 33,
+      "caseNamesSha256": "dcd7ff308e949055643dba46937199bf6357c0ed476e1fe6162cdfbc5869b9cb"
+    },
+    "db03": {
+      "started": "2026-12-27T16:50:46Z",
+      "finished": "2026-12-27T16:50:47Z",
+      "exitCode": 0,
+      "command": "node platform/tools/db03-manifest.mjs"
+    },
+    "service": {
+      "started": "2026-12-27T16:50:47Z",
+      "finished": "2026-12-27T16:50:47Z",
+      "exitCode": 0,
+      "command": "node platform/tools/service-repositories.mjs",
+      "operations": {
+        "gateway": 158,
+        "vault": 6,
+        "identity": 58,
+        "portal": 2,
+        "api": 524,
+        "onboarding": 16
+      }
+    },
+    "hono-types": {
+      "started": "2026-12-27T16:50:47Z",
+      "finished": "2026-12-27T16:50:48Z",
+      "exitCode": 0,
+      "command": "npm run typecheck -w @mira/api-hono"
+    },
+    "hono": {
+      "started": "2026-12-27T16:50:48Z",
+      "finished": "2026-12-27T16:50:51Z",
+      "exitCode": 0,
+      "command": "npm run test:hono",
+      "passed": 40,
+      "caseNamesSha256": "50963d6f44df86091f7ca33464e3ba5779363ce3474b18c9c30a4f9b17180a8c"
+    },
+    "hono-build": {
+      "started": "2026-12-27T16:50:51Z",
+      "finished": "2026-12-27T16:50:53Z",
+      "exitCode": 0,
+      "command": "npm run build -w @mira/api-hono"
+    },
+    "web-types": {
+      "started": "2026-12-27T16:50:53Z",
+      "finished": "2026-12-27T16:50:58Z",
+      "exitCode": 0,
+      "command": "npm run typecheck -w @mira/web"
+    },
+    "web": {
+      "started": "2026-12-27T16:50:58Z",
+      "finished": "2026-12-27T16:51:11Z",
+      "exitCode": 0,
+      "command": "npm run test:web",
+      "passed": 256,
+      "caseNamesSha256": "958455fbed8c10280cdcce8c4658a36916e7061c0b30adf2d145925259b31e4b"
+    },
+    "web-build": {
+      "started": "2026-12-27T16:51:11Z",
+      "finished": "2026-12-27T16:51:12Z",
+      "exitCode": 0,
+      "command": "npm run build -w @mira/web"
+    },
+    "contracts": {
+      "started": "2026-12-27T16:51:12Z",
+      "finished": "2026-12-27T16:51:13Z",
+      "exitCode": 0,
+      "command": "npm run test:contracts",
+      "passed": 19,
+      "caseNamesSha256": "fc80b8d548f47a78b41612012cbaa0b86afeaaf2b42b67252f5a9772b1eff0c8"
+    },
+    "domain": {
+      "started": "2026-12-27T16:51:13Z",
+      "finished": "2026-12-27T16:51:14Z",
+      "exitCode": 0,
+      "command": "npm run test:domain",
+      "passed": 6,
+      "caseNamesSha256": "93e4aa97279e69cecccfdbb05944666cfa6e52203a14fda806ed2cdc04716b9d"
+    },
+    "contract": {
+      "started": "2026-12-27T16:51:14Z",
+      "finished": "2026-12-27T16:51:15Z",
+      "exitCode": 0,
+      "command": "npm run test:contract",
+      "passed": 3,
+      "caseNamesSha256": "4e3057e1e93e0b77368a8c3961e8acc0c4b31de59d7ba72ab6ff61a5c5370cdb"
+    },
+    "runner": {
+      "started": "2026-12-27T16:51:15Z",
+      "finished": "2026-12-27T16:51:15Z",
+      "exitCode": 0,
+      "command": "npm run test:runner",
+      "passed": 16,
+      "caseNamesSha256": "108553ba25d36e6b4f20d606b70fcc38cea2f6c0236267aff626b635b380a10e"
+    },
+    "executor": {
+      "started": "2026-12-27T16:51:15Z",
+      "finished": "2026-12-27T16:51:16Z",
+      "exitCode": 0,
+      "command": "npm run test:executor",
+      "passed": 11,
+      "caseNamesSha256": "448b0ecfe9e651f606de0f79355de1a4f284618dfa59fbe64f7102cd9513bdd9"
+    },
+    "api": {
+      "started": "2026-12-27T16:51:16Z",
+      "finished": "2026-12-27T16:51:59Z",
+      "exitCode": 0,
+      "command": "npm run test:api",
+      "passed": 465,
+      "caseNamesSha256": "da102d70bbfc0e525cb4cd7124a9559d2d9f6524de3be9304d881496f29b79ce"
+    },
+    "integration": {
+      "started": "2026-12-27T16:51:59Z",
+      "finished": "2026-12-27T16:52:05Z",
+      "exitCode": 0,
+      "command": "npm run test:integration",
+      "passed": 6,
+      "caseNamesSha256": "3d5267e6db92140cade3efb33e68abdb27c51a3f8b6866b338b8b1db08a05b2c"
+    },
+    "recovery": {
+      "started": "2026-12-27T16:52:05Z",
+      "finished": "2026-12-27T16:52:06Z",
+      "exitCode": 0,
+      "command": "node scripts/recovery.ts",
+      "checks": {
+        "范围": "本机 SQLite、中心加密归档与内存投影、真实任务队列和模拟模型，不连接外部依赖",
+        "恢复": {
+          "跳过损坏快照": 1,
+          "丢失窗口毫秒": 26,
+          "耗时毫秒": 17,
+          "核对项": 23
+        },
+        "中心投影": {
+          "恢复行数": 14,
+          "撤权后阻止恢复": true
+        },
+        "容量": {
+          "ok": true,
+          "capacity": {
+            "requested": 16,
+            "concurrency": 4,
+            "peak": 4,
+            "completed": 16,
+            "failed": 0,
+            "durationMs": 126,
+            "successPercent": 100,
+            "failurePercent": 0,
+            "throughput": 127.54,
+            "queueMs": 39,
+            "responseMs": 46
+          },
+          "checks": [
+            {
+              "label": "并发请求",
+              "ok": true,
+              "detail": "峰值 4，目标 4"
+            },
+            {
+              "label": "成功吞吐",
+              "ok": true,
+              "detail": "127.54 次/秒，目标 ≥ 2"
+            },
+            {
+              "label": "成功率",
+              "ok": true,
+              "detail": "100%，目标 ≥ 99%"
+            },
+            {
+              "label": "排队 P95",
+              "ok": true,
+              "detail": "39 毫秒，目标 ≤ 1500"
+            },
+            {
+              "label": "响应 P95",
+              "ok": true,
+              "detail": "46 毫秒，目标 ≤ 3000"
+            }
+          ],
+          "message": "隔离负载达到本次目标"
+        },
+        "故障": {
+          "ok": true,
+          "checks": [
+            {
+              "label": "模型中断",
+              "ok": true,
+              "detail": "任务停止，未换用其他模型。恢复后从任务中心手动重试成功"
+            },
+            {
+              "label": "知识索引中断",
+              "ok": true,
+              "detail": "检索失败时未调用模型。在知识库重建索引后重试成功"
+            },
+            {
+              "label": "外部操作回执丢失",
+              "ok": true,
+              "detail": "送达未知时拒绝重发。业务回执由另一人核对，重复结案只记一次"
+            },
+            {
+              "label": "队列中断",
+              "ok": true,
+              "detail": "离线时保持排队，恢复后重复投递同一任务仅执行一次"
+            }
+          ],
+          "message": "四项隔离故障演练通过，未访问外部服务"
+        }
+      }
+    }
+  },
+  "installedBuild": {
+    "commands": [
+      "npm run build -w @mira/api-hono",
+      "npm run build -w @mira/web",
+      "npm run report:check"
+    ],
+    "notice": "独立目录验收时 Vite 保留项目外的输出目录，使用本次新建的临时目录。常规构建复跑并比对报告。",
+    "javaPackageAnalysisLibraries": false,
+    "started": "2026-12-27T17:19:17Z",
+    "finished": "2026-12-27T17:19:21Z",
+    "exitCode": 0
+  },
+  "local": {
+    "command": "npm run verify -- --save",
+    "scope": "all",
+    "started": "2026-12-27T17:11:19.086Z",
+    "finished": "2026-12-27T17:19:08.617Z",
+    "node": "v24.18.0",
+    "platform": "darwin-arm64",
+    "version": "0.4.0",
+    "isolation": {
+      "image": "sha256:17df600408121e46a43a98b81e0b8d695b6272195bb556c25fa3609300722712",
+      "revision": "8fee0d4d74eb50d52412f98187f77e1ce3b48f2a922cf6456ec83653266c0022"
+    },
+    "lockSha256": "bc8e93d0eb862966766dfae8cfb386fc5d222a66bf7358794e78fef1fefac5b5",
+    "imagesSha256": "f138b6ee646a414afcfa3545350332c41482745d08f1be7702f459af2c8199e7",
+    "uiSha256": "a931b801afc6e2f1528344f0c371b45416f069cc82ae16bb6a52de376f86670b",
+    "total": 919,
+    "passed": 919,
+    "webFileCount": 127,
+    "serverFileCount": 481,
+    "sha256": {
+      "json": "673dfa39d3a743f60806c8af0f3c818f8df2a09a0e06d9e1d2865b7b9eee313e",
+      "html": "1993a8d14f060c322955660d30a8ebdec03f956d6d05daa797ab9715bde1372c"
+    },
+    "stages": [
+      {
+        "name": "业务规则和接口",
+        "suite": "test",
+        "tests": 854,
+        "pass": 854,
+        "ms": 70266,
+        "skipped": 0,
+        "fail": 0,
+        "cancelled": 0,
+        "todo": 0,
+        "files": 163,
+        "casesSha256": "3821a9107e6f5e350713270b117eae6752126d8f5eef93827ea3cca1609b0c53",
+        "evidence": 0
+      },
+      {
+        "name": "本机推理",
+        "suite": "local",
+        "tests": 16,
+        "pass": 16,
+        "ms": 69140,
+        "skipped": 0,
+        "fail": 0,
+        "cancelled": 0,
+        "todo": 0,
+        "files": 1,
+        "casesSha256": "ff8ffbd5afbc606068af134705dcc0e5528aa0666f70cf3d64dace72996dbd96",
+        "evidence": 0
+      },
+      {
+        "name": "隔离策略与真实推理",
+        "suite": "isolated",
+        "tests": 43,
+        "pass": 43,
+        "ms": 290671,
+        "skipped": 0,
+        "fail": 0,
+        "cancelled": 0,
+        "todo": 0,
+        "files": 5,
+        "casesSha256": "b3b7a8a01b4f3e442c6bacccb71c46c0dba365a0117d3c5f876eb51fa4281c29",
+        "evidence": 12
+      },
+      {
+        "name": "存储、密钥与执行环境",
+        "suite": "stack",
+        "tests": 6,
+        "pass": 6,
+        "ms": 19875,
+        "skipped": 0,
+        "fail": 0,
+        "cancelled": 0,
+        "todo": 0,
+        "files": 5,
+        "casesSha256": "50b9c05790594221adfa00d478cb4ec59472c258561c4eb4c805537daa568065",
+        "evidence": 0
+      }
+    ],
+    "gate": {
+      "started": "2026-12-27T17:11:18Z",
+      "finished": "2026-12-27T17:19:09Z",
+      "exitCode": 0
+    }
+  },
+  "queries": {
+    "db03": {
+      "csvSha256": "480f91de8de84c3fb0aadc1c1881f6b52ceeeb6607cd4ab0ab4772e111edb322",
+      "producerCheck": {
+        "started": "2026-12-27T16:24:08Z",
+        "finished": "2026-12-27T16:24:12Z",
+        "exitCode": 0
+      },
+      "honoProductionUses": 1194,
+      "retained": 639,
+      "adjusted": 17,
+      "removed": 10,
+      "new": 97,
+      "total": 753
+    },
+    "service": {
+      "started": "2026-12-27T16:23:11Z",
+      "finished": "2026-12-27T16:23:23Z",
+      "exitCode": 0,
+      "directory": "本地服务仓储-20261228",
+      "manifestSha256": "86b3efdef8f1047a222bfcd187d006eb3a1341d4858cb0308ac5a6cf7b4103a5",
+      "summary": {
+        "objects": 764,
+        "methodsByCommand": {
+          "select": 452,
+          "delete": 79,
+          "update": 105,
+          "insert": 128
+        },
+        "callSites": 812,
+        "indexed": 550,
+        "search": 532,
+        "scan": 133,
+        "virtual": 17,
+        "sort": 59,
+        "noPlanRows": 123,
+        "readsReturningLists": 192,
+        "noExplicitLimit": 154
+      },
+      "sourceSites": 750,
+      "links": 788,
+      "existing": 748,
+      "added": 16
+    }
+  },
+  "earlierRetry": {
+    "case": "T08/T47 · 500 次本人库存查询逐次回验、实收、结算，原号重放与撤回不增加调用",
+    "source": "4c211f56089e4dc5a59810e2d1be27a82875ec98a79030911d620a4e9aa0b35c",
+    "failedDuring": "java / enterprise-read",
+    "observed": "503 CAPABILITY_UNAVAILABLE",
+    "isolatedRetry": {
+      "started": "2026-12-27T11:07:19Z",
+      "finished": "2026-12-27T11:08:31Z",
+      "exitCode": 0,
+      "javaRuns": [
+        "c1e865b2-af4b-4df7-aec8-349821be01eb",
+        "c5d43ed2-0f2f-434d-958a-847e25ae766c"
+      ],
+      "requestsPerRun": 500
+    },
+    "priorFullPass": {
+      "started": "2026-12-27T11:25:11Z",
+      "finished": "2026-12-27T11:58:28Z",
+      "exitCode": 0,
+      "source": "bfab0051fb6a0cd1427d39f4b17e629d64b1e774cc3caf7eb3cfbe762852da9e",
+      "casesPerBackend": 311
+    }
+  },
+  "fromMerge": {
+    "commit": "3bd0f345f7f72c2959a9e17466abcacb6d77cc1d",
+    "originalDb03EvidenceSha256": "9d6563bafd18badc662e279bf8ea889ea34c8550a33de0139d6e1be41e3df9c5",
+    "originalReportSha256": "8eb4ac3812e414d7166af27a1f35d1910f89cef5b9444466f027c32aab4eb438",
+    "scope": "按组号和测试标题比较。用例名称相同不保证断言相同，修订迁移测试单独列出。普通套件依入口替换调整，未保留已退役页面和旧 HTTP 实现的专用用例。",
+    "db03": {
+      "priorCases": 220,
+      "commonCaseTitles": 219,
+      "currentCases": 316,
+      "expandedMigration": {
+        "prior": "PF07 T18 | release, jobs and budget 003 retain both historic payers, sessions, jobs and settled costs",
+        "current": "PF07 T18/T55 | grant and charge migrations retain historic payers, sessions, jobs and settled costs"
+      },
+      "additionalCases": 96,
+      "groups": [
+        {
+          "group": "acceptance",
+          "before": 1,
+          "current": 1
+        },
+        {
+          "group": "independent",
+          "before": 0,
+          "current": 1
+        },
+        {
+          "group": "workbench",
+          "before": 3,
+          "current": 12
+        },
+        {
+          "group": "core",
+          "before": 9,
+          "current": 10
+        },
+        {
+          "group": "budget",
+          "before": 9,
+          "current": 11
+        },
+        {
+          "group": "identity",
+          "before": 5,
+          "current": 5
+        },
+        {
+          "group": "spaces",
+          "before": 4,
+          "current": 4
+        },
+        {
+          "group": "model",
+          "before": 8,
+          "current": 11
+        },
+        {
+          "group": "knowledge",
+          "before": 12,
+          "current": 14
+        },
+        {
+          "group": "assets",
+          "before": 2,
+          "current": 7
+        },
+        {
+          "group": "capabilities",
+          "before": 0,
+          "current": 2
+        },
+        {
+          "group": "catalogops",
+          "before": 0,
+          "current": 7
+        },
+        {
+          "group": "matching",
+          "before": 0,
+          "current": 11
+        },
+        {
+          "group": "catalog",
+          "before": 0,
+          "current": 9
+        },
+        {
+          "group": "matching-evaluation",
+          "before": 0,
+          "current": 4
+        },
+        {
+          "group": "trial-check",
+          "before": 0,
+          "current": 5
+        },
+        {
+          "group": "release",
+          "before": 15,
+          "current": 25
+        },
+        {
+          "group": "sponsor",
+          "before": 3,
+          "current": 3
+        },
+        {
+          "group": "recipients",
+          "before": 8,
+          "current": 8
+        },
+        {
+          "group": "jobs",
+          "before": 9,
+          "current": 10
+        },
+        {
+          "group": "collab",
+          "before": 7,
+          "current": 10
+        },
+        {
+          "group": "a2a",
+          "before": 3,
+          "current": 4
+        },
+        {
+          "group": "enterprise",
+          "before": 5,
+          "current": 6
+        },
+        {
+          "group": "onboarding",
+          "before": 0,
+          "current": 2
+        },
+        {
+          "group": "enterprise-cancel",
+          "before": 1,
+          "current": 1
+        },
+        {
+          "group": "enterprise-model",
+          "before": 3,
+          "current": 3
+        },
+        {
+          "group": "enterprise-read",
+          "before": 2,
+          "current": 10
+        },
+        {
+          "group": "enterprise-session",
+          "before": 2,
+          "current": 2
+        },
+        {
+          "group": "staff",
+          "before": 12,
+          "current": 14
+        },
+        {
+          "group": "journey",
+          "before": 1,
+          "current": 1
+        },
+        {
+          "group": "runtime",
+          "before": 6,
+          "current": 7
+        },
+        {
+          "group": "sites",
+          "before": 6,
+          "current": 9
+        },
+        {
+          "group": "intake",
+          "before": 9,
+          "current": 9
+        },
+        {
+          "group": "governance",
+          "before": 17,
+          "current": 20
+        },
+        {
+          "group": "governance-recovery",
+          "before": 7,
+          "current": 7
+        },
+        {
+          "group": "harness-resume",
+          "before": 4,
+          "current": 4
+        },
+        {
+          "group": "node-executor",
+          "before": 10,
+          "current": 10
+        },
+        {
+          "group": "aliyun-custody",
+          "before": 29,
+          "current": 29
+        },
+        {
+          "group": "retry",
+          "before": 8,
+          "current": 8
+        }
+      ]
+    },
+    "authorization": {
+      "priorGroups": 12,
+      "currentGroups": 19,
+      "priorCases": 52,
+      "currentCases": 100,
+      "priorServiceCases": 170,
+      "currentServiceCases": 202
+    },
+    "suites": {
+      "test": {
+        "prior": 868,
+        "current": 854,
+        "commonCaseTitles": 722,
+        "priorFiles": 173,
+        "currentFiles": 163,
+        "filesRetired": [
+          "apps/web/src/composables/useAttachments.test.ts",
+          "apps/web/src/composables/useResources.test.ts",
+          "apps/web/src/modules/management/business/operation-choices.test.ts",
+          "apps/web/src/modules/resources/knowledge/composables/useDocumentBatch.test.ts",
+          "apps/web/src/modules/resources/skills/previewBlocks.test.ts",
+          "apps/web/src/modules/settings/models/composables/useModelSelection.test.ts",
+          "apps/web/src/modules/workbench/chat/composables/useDraft.test.ts",
+          "apps/web/src/modules/workbench/staff/composables/useRoster.test.ts",
+          "apps/web/src/modules/workbench/staff/continuation.test.ts",
+          "apps/web/src/modules/workbench/tasks/job-stream.test.ts",
+          "apps/web/src/modules/workbench/tasks/timeline.test.ts",
+          "apps/web/src/utils/request/client.test.ts",
+          "apps/web/src/utils/request/impact.test.ts",
+          "apps/web/tests/integration/billing/billing-vue.integration.ts",
+          "apps/web/tests/integration/governance/export-policy-vue.integration.ts",
+          "apps/web/tests/integration/governance/impact-ui.integration.ts",
+          "apps/web/tests/integration/governance/recovery-vue.integration.ts",
+          "apps/web/tests/integration/governance/retention-vue.integration.ts",
+          "apps/web/tests/integration/inbox/inbox-navigation.integration.ts",
+          "apps/web/tests/integration/inbox/inbox-vue.integration.ts",
+          "apps/web/tests/integration/knowledge/library-review.integration.ts",
+          "apps/web/tests/integration/mcp/authoring.integration.ts",
+          "apps/web/tests/integration/quality/quality-templates.integration.ts",
+          "apps/web/tests/integration/skills/skill-distribution-vue.integration.ts",
+          "apps/web/tests/integration/staff/assignments.integration.ts",
+          "apps/web/tests/integration/staff/employee-ui.integration.ts",
+          "apps/web/tests/integration/tasks/task-detail.integration.ts",
+          "apps/web/tests/integration/workroom/workroom.integration.ts"
+        ],
+        "filesAdded": [
+          "apps/executor/src/transport/db03-runtime.test.ts",
+          "apps/web/src/modules/resources/catalog/search.test.ts",
+          "apps/web/src/modules/workbench/agent/checks.test.ts",
+          "apps/web/tests/integration/agents/checks.integration.ts",
+          "apps/web/tests/integration/agents/db03-pages.integration.ts",
+          "apps/web/tests/integration/agents/dependencies.integration.ts",
+          "apps/web/tests/integration/agents/upgrades.integration.ts",
+          "apps/web/tests/integration/catalog/maintenance.integration.ts",
+          "apps/web/tests/integration/environments/db03-receipts.integration.ts",
+          "apps/web/tests/integration/mcp/onboarding.integration.ts",
+          "apps/web/tests/integration/tasks/db03-cancellation.integration.ts",
+          "packages/contracts/src/capabilities.test.ts",
+          "packages/contracts/src/catalog-maintenance.test.ts",
+          "packages/contracts/src/creation.test.ts",
+          "packages/contracts/src/upgrades.test.ts",
+          "packages/domain/src/skill-requirements.test.ts",
+          "tests/architecture/query-objects.test.ts",
+          "tests/architecture/service-repositories.test.ts"
+        ]
+      },
+      "local": {
+        "prior": 16,
+        "current": 16,
+        "commonCaseTitles": 16,
+        "priorFiles": 1,
+        "currentFiles": 1,
+        "filesRetired": [],
+        "filesAdded": []
+      },
+      "isolated": {
+        "prior": 43,
+        "current": 43,
+        "commonCaseTitles": 43,
+        "priorFiles": 5,
+        "currentFiles": 5,
+        "filesRetired": [],
+        "filesAdded": []
+      },
+      "stack": {
+        "prior": 6,
+        "current": 6,
+        "commonCaseTitles": 6,
+        "priorFiles": 5,
+        "currentFiles": 5,
+        "filesRetired": [],
+        "filesAdded": []
+      }
+    }
+  },
+  "pending": [
+    "T73 两人独立盲评、争议裁决和 T76 独立业务签收",
+    "企业身份、生产处理方和业务系统",
+    "阿里云沙箱",
+    "Fast 跨机执行、接管和真实费用"
+  ]
+}

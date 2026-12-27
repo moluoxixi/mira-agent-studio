@@ -7,7 +7,7 @@
 | 前置业务依赖 | `T04`、`T06`、`T35` |
 | 准入条件 | 依赖未齐只做隔离样例 |
 
-**必读**　[交付规则](../README.md#rules) · [04-Agent与Soul](../../docs/设计/技术设计/04-Agent与Soul/README.md#versions) · [企业接入数据库设计](../../docs/设计/评审稿/企业接入数据库设计.md#release-model) · [02-Agent与Soul](../../docs/设计/交互设计/02-Agent与Soul/README.md) · [工程规范](../../AGENTS.md)
+**必读**　[交付规则](../README.md#rules) · [04-Agent与Soul](../../docs/设计/技术设计/04-Agent与Soul/README.md#送审前核对) · [企业接入数据库设计](../../docs/设计/评审稿/企业接入数据库设计.md#release-model) · [02-Agent与Soul](../../docs/设计/交互设计/02-Agent与Soul/README.md) · [工程规范](../../AGENTS.md)
 
 ## 代码落点与分工
 

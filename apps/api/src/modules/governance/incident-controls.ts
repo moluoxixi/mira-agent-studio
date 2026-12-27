@@ -1,9 +1,10 @@
+import { governanceQueries } from './repository.generated.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { skillRight } from '@mira/domain/skill-access'
 import { incidentScopes, type IncidentScope, type IncidentTarget } from '@mira/domain/incident'
 import { allow, check, credential, fingerprint, required, text } from '../../domain/core.ts'
-import { saveBusinessSettings } from '../operations/public.ts'
+import { saveBusinessSettings } from '../operation-policy/public.ts'
 import {
   getSpace,
   gatewayEvent,
@@ -15,7 +16,7 @@ import {
 } from '../gateway/public.ts'
 import { beginImpact } from './impact.ts'
 import { handling, record, type Hold, type Incident } from './incident-data.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 export const safeLabel = (s: string | undefined, fallback: string) =>
   s && !credential.test(s) && !/[\r\n]|:\/\/|bearer|secret|token|password|api[ _-]?key|^sk-/i.test(s)
@@ -30,7 +31,7 @@ const boundary = (team: string, kind: IncidentScope) =>
   kind === 'application' ? gatewayTableKey(team) : team
 const isSame = (a: Pick<Hold, 'kind' | 'key'>, b: { kind: string; key: string }) =>
   a.kind === b.kind && a.key === b.key
-export function targets(store: Store, t: Space, me: Member, c: Incident): IncidentTarget[] {
+export function targets(store: Workspace, t: Space, me: Member, c: Incident): IncidentTarget[] {
   if (c.drill)
     return (Object.keys(incidentScopes) as IncidentScope[]).map((kind) => ({
       kind,
@@ -40,7 +41,7 @@ export function targets(store: Store, t: Space, me: Member, c: Incident): Incide
     }))
   if (me.role !== 'owner') return []
   const result: IncidentTarget[] = []
-  const held = store.db.prepare('SELECT kind,target AS key FROM incidentHolds WHERE team=?').all(t.id)
+  const held = governanceQueries(store.db).listIncidentHoldsKindKeyByTeam({ team: t.id })
   const add = (kind: IncidentScope, key: string, label: string, disabled = false) => {
     const paused = disabled || !!t.business?.stops.some((s) => s.kind === kind && s.key === key)
     result.push({
@@ -51,7 +52,7 @@ export function targets(store: Store, t: Space, me: Member, c: Incident): Incide
       held: held.some((h) => h.kind === kind && h.key === key),
     })
   }
-  if (store.db.prepare('SELECT 1 FROM gatewaySpaces WHERE team=?').get(gatewayTableKey(t.id))) {
+  if (governanceQueries(store.db).hasGatewaySpacesByTeam({ team: gatewayTableKey(t.id) })) {
     for (const a of getSpace(store, t.id).apps) add('application', a.id, a.name, a.disabled)
   }
   for (const e of t.employees || []) add('staff', e.id, e.code + ' · ' + e.name)
@@ -64,7 +65,7 @@ export function targets(store: Store, t: Space, me: Member, c: Incident): Incide
 // Use the gateway's durable grants, audit and receipt ledger inside the very
 // same transaction as the hold. Restoring application access reopens intake
 // only. Neither grant revisions nor outstanding writes can be resurrected.
-function application(store: Store, t: Space, me: Member, key: string, disabled: boolean) {
+function application(store: Workspace, t: Space, me: Member, key: string, disabled: boolean) {
   const s = getSpace(store, t.id)
   const app = required(
     s.apps.find((a) => a.id === key),
@@ -102,7 +103,7 @@ function application(store: Store, t: Space, me: Member, key: string, disabled: 
   saveSpace(store, s)
 }
 
-function change(store: Store, t: Space, me: Member, c: Incident, x: Action, h: Hold, stop: boolean) {
+function change(store: Workspace, t: Space, me: Member, c: Incident, x: Action, h: Hold, stop: boolean) {
   if (h.kind === 'application') return application(store, t, me, h.key, stop)
   const action: Action = {
     op: stop ? 'stop' : 'resume',
@@ -117,7 +118,7 @@ function change(store: Store, t: Space, me: Member, c: Incident, x: Action, h: H
   saveBusinessSettings(store, t, me, action)
   finish()
 }
-function stamp(store: Store, t: Space, h: Hold) {
+function stamp(store: Workspace, t: Space, h: Hold) {
   if (h.kind === 'application') {
     const s = getSpace(store, t.id)
     const a = s.apps.find((row) => row.id === h.key)
@@ -133,7 +134,7 @@ function selected(x: Action) {
 function describe(h: Hold) {
   return incidentScopes[h.kind] + ' · ' + fingerprint(h.key).slice(0, 8)
 }
-export function pause(store: Store, t: Space, me: Member, c: Incident, x: Action, now: number) {
+export function pause(store: Workspace, t: Space, me: Member, c: Incident, x: Action, now: number) {
   allow(me.role === 'owner' && !me.digital)
   const item = selected(x)
   check(!c.controls.some((h) => isSame(h, item)), '本次事件已暂停该范围', 409)
@@ -146,9 +147,13 @@ export function pause(store: Store, t: Space, me: Member, c: Incident, x: Action
   if (!c.drill) {
     if (!target.paused) change(store, t, me, c, x, h, true)
     h.stamp = stamp(store, t, h)
-    store.db
-      .prepare('INSERT INTO incidentHolds VALUES(?,?,?,?,?)')
-      .run(t.id, h.kind, h.key, c.id, boundary(t.id, h.kind))
+    governanceQueries(store.db).addIncidentHolds({
+      team: t.id,
+      kind: h.kind,
+      target: h.key,
+      incident: c.id,
+      boundary: boundary(t.id, h.kind),
+    })
   }
   c.controls.push(h)
   handling(c)
@@ -161,7 +166,7 @@ export function pause(store: Store, t: Space, me: Member, c: Incident, x: Action
   })
 }
 export function restore(
-  store: Store,
+  store: Workspace,
   t: Space,
   me: Member,
   c: Incident,
@@ -179,13 +184,19 @@ export function restore(
   let remains = false
   if (!c.drill) {
     check(h.stamp === stamp(store, t, h), '暂停范围或网关环境发生变化，请先核对原暂停记录', 409)
-    const deleted = store.db
-      .prepare('DELETE FROM incidentHolds WHERE team=? AND kind=? AND target=? AND incident=? AND boundary=?')
-      .run(t.id, h.kind, h.key, c.id, boundary(t.id, h.kind))
+    const deleted = governanceQueries(store.db).removeIncidentHoldsByTeamKindTarget({
+      team: t.id,
+      kind: h.kind,
+      target: h.key,
+      incident: c.id,
+      boundary: boundary(t.id, h.kind),
+    })
     check(deleted.changes === 1, '本次暂停已变化，请刷新后核实', 409)
-    remains = !!store.db
-      .prepare('SELECT 1 FROM incidentHolds WHERE team=? AND kind=? AND target=?')
-      .get(t.id, h.kind, h.key)
+    remains = !!governanceQueries(store.db).hasIncidentHoldsByTeamKindTarget({
+      team: t.id,
+      kind: h.kind,
+      target: h.key,
+    })
     if (!remains) change(store, t, me, c, x, h, false)
   }
   c.controls = c.controls.filter((s) => s !== h)

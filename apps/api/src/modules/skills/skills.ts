@@ -1,6 +1,7 @@
+import { skillsQueries } from './repository.generated.ts'
 import { checkManifest } from './package-files.ts'
 import { importSkill } from '@mira/domain/skill'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Member } from '@mira/contracts/identity'
 import { type Action, type Space, isEditor } from '@mira/domain/types'
 import {
@@ -43,7 +44,7 @@ export function resources(value: unknown) {
   check(n <= 16000, '附录合计最多 16000 字')
   return files
 }
-export async function importFromSource(store: Store, team: Space, me: Member, x: Action, login?: string) {
+export async function importFromSource(store: Workspace, team: Space, me: Member, x: Action, login?: string) {
   allow(isEditor(me.role))
   const actor = store.identity(me.id, team.id, undefined, login)
   const git = store.registry.list(team.id).filter((e) => e.kind === 'skill' && e.enabled)
@@ -65,9 +66,7 @@ export async function importFromSource(store: Store, team: Space, me: Member, x:
     allow(isEditor(current.me.role) && current.me.access === me.access, '成员权限已变更')
     if (login)
       allow(
-        store.db
-          .prepare('SELECT 1 FROM sessions WHERE digest=? AND user=? AND expires>?')
-          .get(login, me.id, Date.now()),
+        skillsQueries(store.db).hasSessionsByDigestUser({ digest: login, user: me.id, expires: Date.now() }),
         '请重新登录',
       )
     const latest = store.registry.get(team.id, x.source)
@@ -127,9 +126,14 @@ export async function importFromSource(store: Store, team: Space, me: Member, x:
   // SKILL.md must also match its original bytes, including front matter.
   const base = [skill.slug, skill.description, skill.content, files]
   const hash = fingerprint(base) + ':' + fingerprint([...base, markdown])
-  store.db.prepare('DELETE FROM skillReceipts WHERE expires<?').run(Date.now())
-  store.db
-    .prepare('INSERT INTO skillReceipts VALUES(?,?,?,?,?,?)')
-    .run(receipt, me.id, team.id, hash, origin, Date.now() + 1800000)
+  skillsQueries(store.db).removeSkillReceipts({ expires: Date.now() })
+  skillsQueries(store.db).addSkillReceipts({
+    id: receipt,
+    user: me.id,
+    team: team.id,
+    hash,
+    origin,
+    expires: Date.now() + 1800000,
+  })
   return { skill, files, receipt, manifest: markdown }
 }

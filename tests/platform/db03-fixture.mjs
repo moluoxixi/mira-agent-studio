@@ -69,7 +69,9 @@ export function tenant(name) {
 }
 
 export async function db03Fixture(t, options = {}) {
-  const backend = process.env.MIRA_TEST_DB03_BACKEND ?? 'java'
+  const backend = process.env.MIRA_TEST_DB03_RUN
+    ? process.env.MIRA_TEST_DB03_BACKEND
+    : (options.backend ?? process.env.MIRA_TEST_DB03_BACKEND ?? 'java')
   assert.ok(['java', 'hono'].includes(backend), '未知 DB03 测试后端')
   const dir = mkdtempSync(join(tmpdir(), 'mira-db03-'))
   const database = join(dir, 'db03.sqlite')
@@ -126,7 +128,7 @@ export async function db03Fixture(t, options = {}) {
   const start = async () => {
     await stop()
     save()
-    service = startup(backend, env, dir)
+    service = startup(backend, env, dir, options.onMetric)
     base = await service.ready
     const profile = await fetch(base + '/api/v1/profile', {
       redirect: 'error',
@@ -145,7 +147,7 @@ export async function db03Fixture(t, options = {}) {
             group: process.env.MIRA_TEST_DB03_GROUP,
             pid: service.pid,
             install: config.installationId,
-            storage: tag(database),
+            storage: tag(env.MIRA_PLATFORM_DB),
             account: tag(env[Object.values(tokens)[0]]),
           }),
       )
@@ -201,7 +203,7 @@ export async function db03Fixture(t, options = {}) {
       }
     },
     sql(work, readOnly = true) {
-      const db = new DatabaseSync(database, { readOnly })
+      const db = new DatabaseSync(env.MIRA_PLATFORM_DB, { readOnly })
       try {
         db.exec('PRAGMA busy_timeout=3000')
         return work(db)

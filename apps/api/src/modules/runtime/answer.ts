@@ -1,7 +1,8 @@
 import { followUp } from './follow-up.ts'
 import { prepareVerification } from '../verification/public.ts'
 import type { Plan } from '@mira/runner/harness'
-import { mergeOrigins, excerpt } from '../knowledge/public.ts'
+import { excerpt } from '../knowledge/public.ts'
+import { mergeOrigins } from '../library-access/public.ts'
 import type { ResourceFile } from '@mira/contracts/files'
 import type { RunContext } from './context.ts'
 

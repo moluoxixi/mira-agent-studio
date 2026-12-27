@@ -1,3 +1,4 @@
+import { inboxQueries } from './repository.generated.ts'
 import type { Action } from '@mira/domain/types'
 import {
   handoverGaps,
@@ -166,14 +167,13 @@ function originalStamp(h: Pick<Handover, 'sample' | 'name' | 'fields' | 'rows'>)
 
 export function handoverTodos(feed: Feed) {
   const { store, team, me, scope, now, add, countOnly } = feed
-  for (const r of store.db
-    .prepare(
-      `SELECT id,updated,expires,json_extract(body,'$.completed') AS completed,
-      json_extract(body,'$.sample') AS sample FROM inboxHandovers
-      WHERE team=? AND user=? AND scope=? AND expires>? AND (?=0 OR json_extract(body,'$.completed') IS NULL)
-      ORDER BY updated DESC`,
-    )
-    .all(team.id, me.id, scope, now, Number(countOnly))) {
+  for (const r of inboxQueries(store.db).listInboxHandoversByTeamUserScope({
+    team: team.id,
+    user: me.id,
+    scope,
+    expires: now,
+    countOnly: Number(countOnly),
+  })) {
     add({
       key: 'handover/' + r.id,
       path: 'home/handover/' + r.id,
@@ -188,9 +188,13 @@ export function handoverTodos(feed: Feed) {
 }
 function load(ctx: InboxContext, x: Action) {
   const { store, team, me, scope, now } = ctx
-  const row = store.db
-    .prepare('SELECT body FROM inboxHandovers WHERE id=? AND team=? AND user=? AND scope=? AND expires>?')
-    .get(text(x.id), team.id, me.id, scope, now)
+  const row = inboxQueries(store.db).getInboxHandoversBodyByIdTeamUser({
+    id: text(x.id),
+    team: team.id,
+    user: me.id,
+    scope,
+    expires: now,
+  })
   allow(row, '交接表已失效或当前无权查看，请重新上传')
   return JSON.parse(String(row.body)) as Handover
 }
@@ -201,18 +205,28 @@ export function handoverAction(ctx: InboxContext, x: Action) {
       const nonce = text(x.nonce, 80, 8)
       check(/^[\w-]+$/.test(nonce), '请重新选择文件')
       const parsed = parseFile(x)
-      const existing = store.db
-        .prepare('SELECT id FROM inboxHandovers WHERE team=? AND user=? AND scope=? AND nonce=?')
-        .get(team.id, me.id, scope, nonce)
+      const existing = inboxQueries(store.db).getInboxHandoversIdByTeamUserScope({
+        team: team.id,
+        user: me.id,
+        scope,
+        nonce,
+      })
       if (existing) {
         const item = load(ctx, { op: 'handover.get', id: existing.id })
         check(originalStamp(item) === originalStamp(parsed), '这次上传的内容已变化，请重新选择文件', 409)
         return item
       }
       const item: Handover = { id: uid(), rev: 1, at: now, expires: now + 30 * day, ...parsed }
-      store.db
-        .prepare('INSERT INTO inboxHandovers VALUES(?,?,?,?,?,?,?,?)')
-        .run(item.id, team.id, me.id, scope, nonce, now, item.expires, JSON.stringify(item))
+      inboxQueries(store.db).addInboxHandovers({
+        id: item.id,
+        team: team.id,
+        user: me.id,
+        scope,
+        nonce,
+        updated: now,
+        expires: item.expires,
+        body: JSON.stringify(item),
+      })
       return item
     }
     const item = load(ctx, x)
@@ -221,9 +235,12 @@ export function handoverAction(ctx: InboxContext, x: Action) {
     check(item.rev === x.rev, '交接表已更新，请重新打开再操作', 409)
     if (x.op === 'handover.delete') {
       forgetHandover(store, team.id, me.id, scope, item.id)
-      store.db
-        .prepare('DELETE FROM inboxHandovers WHERE team=? AND user=? AND scope=? AND id=?')
-        .run(team.id, me.id, scope, item.id)
+      inboxQueries(store.db).removeInboxHandoversByTeamUserScope({
+        team: team.id,
+        user: me.id,
+        scope,
+        id: item.id,
+      })
       return { ok: true }
     }
     if (x.op === 'handover.export') {
@@ -268,9 +285,14 @@ export function handoverAction(ctx: InboxContext, x: Action) {
     }
     item.rev++
     check(JSON.stringify(item.rows).length <= 300000, '补充内容过长，请精简后再保存')
-    store.db
-      .prepare('UPDATE inboxHandovers SET updated=?,body=? WHERE team=? AND user=? AND scope=? AND id=?')
-      .run(now, JSON.stringify(item), team.id, me.id, scope, item.id)
+    inboxQueries(store.db).updateInboxHandoversUpdatedBodyByTeamUserScope({
+      updated: now,
+      body: JSON.stringify(item),
+      team: team.id,
+      user: me.id,
+      scope,
+      id: item.id,
+    })
     return item
   })
 }

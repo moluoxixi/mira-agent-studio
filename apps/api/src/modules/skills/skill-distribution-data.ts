@@ -1,3 +1,4 @@
+import { skillsQueries } from './repository.generated.ts'
 import type {
   DistributionEvent,
   DistributionState,
@@ -18,7 +19,7 @@ import {
   uid,
   validateSkillText,
 } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 export type Listing = SkillListing & { sourceHash?: string; authorAccess?: string }
 export type Delivery = {
@@ -49,24 +50,20 @@ export type Delivery = {
   events: DistributionEvent[]
 }
 
-export function rawSpace(store: Store, id: string): Space {
+export function rawSpace(store: Workspace, id: string): Space {
   // Avoid Store.space recursion when two teams subscribe to one another.
-  const row = required(store.db.prepare('SELECT body FROM spaces WHERE id=?').get(id))
+  const row = required(skillsQueries(store.db).getSpacesBodyById({ id }))
   return JSON.parse(String(row.body)) as Space
 }
 
-export function listing(store: Store, id: string) {
-  const row = store.db.prepare('SELECT body FROM catalog WHERE id=?').get(text(id))
+export function listing(store: Workspace, id: string) {
+  const row = skillsQueries(store.db).getCatalogBodyById({ id: text(id) })
   allow(row, '该 Skill 已下架或当前团队无权使用')
   return JSON.parse(String(row.body)) as Listing
 }
 
-export function currentListing(store: Store, team: string, family: string) {
-  const row = store.db
-    .prepare(
-      "SELECT body FROM catalog WHERE team=? AND status='approved' AND json_extract(body,'$.family')=?",
-    )
-    .get(team, family)
+export function currentListing(store: Workspace, team: string, family: string) {
+  const row = skillsQueries(store.db).getCatalogBodyByTeamStatus({ team, family })
   return row && (JSON.parse(String(row.body)) as Listing)
 }
 
@@ -203,35 +200,31 @@ export function localListing(c: Listing, team: Space) {
   return view
 }
 
-export function deliveries(store: Store, team: string, family?: string) {
+export function deliveries(store: Workspace, team: string, family?: string) {
   const rows = family
-    ? store.db
-        .prepare('SELECT body FROM skillDistributions WHERE team=? AND family=? ORDER BY rowid DESC')
-        .all(team, family)
-    : store.db
-        .prepare('SELECT body FROM skillDistributions WHERE team=? OR recipient=? ORDER BY rowid DESC')
-        .all(team, team)
+    ? skillsQueries(store.db).listSkillDistributionsBodyByTeamFamily({ team, family })
+    : skillsQueries(store.db).listSkillDistributionsBodyByTeamRecipient({ team })
   return rows.map((row) => JSON.parse(String(row.body)) as Delivery)
 }
 
 // A reader only needs the decision for their own team, never an entire list of
 // other recipients (which can include their internal custody history).
-export function recipientBlocked(store: Store, c: Listing, team: string) {
-  return !!store.db
-    .prepare(
-      "SELECT 1 FROM skillDistributions WHERE recipient=? AND family=? AND team=? AND json_extract(body,'$.blocked')=1",
-    )
-    .get(team, c.family, c.team)
+export function recipientBlocked(store: Workspace, c: Listing, team: string) {
+  return !!skillsQueries(store.db).hasSkillDistributionsByRecipientFamilyTeam({
+    recipient: team,
+    family: c.family,
+    team: c.team,
+  })
 }
 
-export function delivery(store: Store, id: string) {
-  const row = store.db.prepare('SELECT body FROM skillDistributions WHERE id=?').get(text(id))
+export function delivery(store: Workspace, id: string) {
+  const row = skillsQueries(store.db).getSkillDistributionsBodyById({ id: text(id) })
   allow(row, '当前团队无权处理此分发记录')
   return JSON.parse(String(row.body)) as Delivery
 }
 
 export function event(
-  store: Store,
+  store: Workspace,
   d: Delivery,
   side: DistributionEvent['side'],
   action: string,
@@ -247,11 +240,14 @@ export function event(
     note,
     ...(side === 'recipient' && d.followUp === 'reported' ? { outcome: d.outcome, receipt: d.receipt } : {}),
   })
-  store.db
-    .prepare(
-      'INSERT INTO skillDistributions (id,team,recipient,family,state,body) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,body=excluded.body',
-    )
-    .run(d.id, d.team, d.recipient, d.family, d.state, JSON.stringify(d))
+  skillsQueries(store.db).saveSkillDistributions({
+    id: d.id,
+    team: d.team,
+    recipient: d.recipient,
+    family: d.family,
+    state: d.state,
+    body: JSON.stringify(d),
+  })
   store.touch(d.team)
   store.touch(d.recipient)
   store.audit(side === 'source' ? d.team : d.recipient, {
@@ -286,7 +282,7 @@ export function responsible(team: Space, d: Delivery) {
   return team.members.find((m) => m.id === d.owner && mayManage(m) && m.access === d.ownerAccess)
 }
 
-export function currentSource(store: Store, c: Listing, recipient: string) {
+export function currentSource(store: Workspace, c: Listing, recipient: string) {
   allow(c.status === 'approved' && inAudience(c, recipient), '该版本已下架或当前团队无权使用')
   const related = deliveries(store, c.team, c.family).filter((d) => d.recipient === recipient)
   allow(!related.some((d) => d.blocked), '来源团队已撤回此团队的授权')
@@ -302,7 +298,7 @@ export function currentSource(store: Store, c: Listing, recipient: string) {
 
 // The installed versions belong to the original grant, not to the latest listing.
 // A replacement can keep them alive only while the recipient is still in scope.
-export function activeReference(store: Store, d: Delivery, team: Space): SkillVersion {
+export function activeReference(store: Workspace, d: Delivery, team: Space): SkillVersion {
   allow(
     d.recipient === team.id &&
       d.state === 'installed' &&

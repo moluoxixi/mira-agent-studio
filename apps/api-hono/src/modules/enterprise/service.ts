@@ -1,15 +1,16 @@
+import { builtin, isToolSet, type ToolBinding } from '@mira/contracts/tool-binding'
+import { readEvidence } from './evidence.ts'
 import type { Db03Access } from '../access/public.ts'
 import type { Db03Budget } from '../budget/public.ts'
 import {
   Failure,
-  asObject,
-  bool,
+  changed,
+  conflict,
+  list,
+  space,
   digest,
   hash,
   id,
-  list,
-  positive,
-  sha256,
   shape,
   type Database,
   type Db03Actor,
@@ -19,7 +20,6 @@ import {
 import { callback } from './callbacks.ts'
 import { Gateway } from './gateway.ts'
 import { Ledger, READ, type EnterpriseJobs, type InventoryValidator } from './ledger.ts'
-import { Purchase } from './purchase.ts'
 import { Orders } from './orders.ts'
 import { siteInventory } from './site.ts'
 
@@ -46,7 +46,7 @@ function rightFor(operation: string) {
 }
 
 // Explicit grants supersede the legacy permission for the same duty only.
-function management(permissions: ReadonlySet<string>) {
+export function management(permissions: ReadonlySet<string>) {
   const grants = new Map<string, string>()
   for (const duty of ['manage', 'review']) {
     const scoped = ['policy.' + duty, 'tools.' + duty]
@@ -140,6 +140,10 @@ export class Db03Enterprise {
   inventory(validator: InventoryValidator) {
     for (const order of this.orders.values()) order.ledger.inventory(validator)
   }
+  endpoint(a: Db03Actor) {
+    return this.domain(a).ledger.endpoint
+  }
+
   private domain(a: Db03Actor) {
     if (a.node || a.space == null) throw Failure.forbidden()
     const domain = this.orders.get(a.tenant)
@@ -150,31 +154,176 @@ export class Db03Enterprise {
     return this.domain(a).assigned(a, job)
   }
   purchaseExecute(a: Db03Actor, job: string, attempt: string) {
-    return new Purchase(this.domain(a).ledger).execute(a, job, attempt)
+    return this.domain(a).shipment.execute(a, job, attempt)
+  }
+  // Read and cancel use the same predicate. While the job still says ready the call may already be sending.
+  cancellableReads(a: Db03Actor, jobs: string[]) {
+    const endpoint = this.orders.get(a.tenant)?.ledger.endpoint
+    if (!jobs.length || !endpoint || !a.space || a.node || !this.access.permissions(a).has('jobs.cancel'))
+      return new Map<string, string>()
+    const steps = this.db.jobs.jobReadyCalls({
+      tenantId: a.tenant,
+      spaceId: a.space,
+      actor: a.actor,
+      jobIds: JSON.stringify(jobs),
+    })
+    const pending = new Map(steps.map((step) => [step.call_id, step]))
+    const rows = this.db.enterprise.enterpriseCancellableReads({
+      tenantId: a.tenant,
+      installationRef: endpoint.client,
+      spaceId: a.space,
+      memberId: a.actor,
+      identityEpoch: a.identityEpoch,
+      membershipEpoch: this.access.member(a, a.space),
+      callIds: JSON.stringify([...pending.keys()]),
+    })
+    const calls = new Map<string, string>()
+    for (const row of rows) {
+      const step = pending.get(row.call_id)
+      if (step && step.job_id === row.job_id && step.tool === row.tool) calls.set(step.job_id, row.call_id)
+    }
+    return calls
+  }
+  cancelRead(a: Db03Actor, job: string) {
+    const call = this.cancellableReads(a, [job]).get(job)
+    if (!call) throw conflict()
+    const ledger = this.domain(a).ledger
+    const item = ledger.owned(a, call)
+    ledger.outcome(item, { state: 'cancelled', operation: null, revision: 0, business: null })
+    ledger.notify(a, call)
   }
   purchaseRetry(a: Db03Actor, job: string, call: string) {
-    new Purchase(this.domain(a).ledger).retry(a, job, call)
+    this.domain(a).purchase.retry(a, job, call)
   }
   receiptText(a: Db03Actor, call: string) {
     return this.domain(a).receiptText(a, call)
   }
-  siteInventory(a: Db03Actor, origin: string, sku: string, recheck: () => void) {
-    return siteInventory(this.domain(a).ledger, a, origin, sku, recheck)
+  siteInventory(a: Db03Actor, origin: string, sku: string, lookupOnly: boolean, recheck: () => void) {
+    return siteInventory(this.domain(a).ledger, a, origin, sku, lookupOnly, recheck)
   }
 
-  async refreshTools(a: Db03Actor) {
+  // Bind each answer to its complete local definition, not its name or the current default.
+  async checkOffers(a: Db03Actor, offers: Json[]) {
+    const tools = (offer: Json) => {
+      if (offer.tools === undefined) return []
+      if (!isToolSet(offer.tools)) throw Failure.invisible()
+      return offer.tools.filter((binding) => !builtin(binding))
+    }
+    const pending = new Map<string, ToolBinding>()
+    for (const offer of offers) for (const item of tools(offer)) pending.set(digest(item), item)
+    const entries = [...pending]
+    const allowed = new Set<string>()
+    for (let i = 0; i < entries.length; i += 32) {
+      const batch = entries.slice(i, i + 32)
+      const endpoint = this.domain(a).ledger.endpoint
+      const request = this.db.transaction(() => ({
+        ...endpoint.context(a),
+        identityEpoch: a.identityEpoch,
+        membershipEpoch: this.access.member(a, space(a)),
+        op: 'checkUses',
+        input: { bindings: batch.map(([, item]) => item) },
+      }))
+      const status = await endpoint.post('onboarding', request)
+      const decisions = status.decisions
+      if (status.state !== 'verified' || !Array.isArray(decisions) || decisions.length !== batch.length)
+        throw Failure.unavailable()
+      batch.forEach(([key, item], index) => {
+        if (decisions[index] === null) return
+        if (decisions[index] !== item.definitionDigest) throw Failure.unavailable()
+        allowed.add(key)
+      })
+    }
+    return (offer: Json) => tools(offer).every((binding) => allowed.has(digest(binding)))
+  }
+
+  async checkUse(a: Db03Actor, binding: ToolBinding) {
+    const endpoint = this.domain(a).ledger.endpoint
+    const request = this.db.transaction(() => ({
+      ...endpoint.context(a),
+      identityEpoch: a.identityEpoch,
+      membershipEpoch: this.access.member(a, a.space!),
+      op: 'checkUse',
+      input: binding,
+    }))
+    const status = await endpoint.post('onboarding', request)
+    if (status.state !== 'verified' || status.definitionDigest !== binding.definitionDigest)
+      throw Failure.unavailable()
+  }
+
+  async refreshTools(a: Db03Actor, author: string, bindings: unknown[]) {
     const key = digest(a)
     this.publication.delete(key)
     const endpoint = this.orders.get(a.tenant)?.ledger.endpoint
     if (!endpoint) return
     this.db.transaction(() => this.access.require(a, READ))
     const until = performance.now() + 3000
-    const status = await endpoint.post('availability', endpoint.context(a))
-    if (status.state !== 'ready') throw Failure.unavailable()
+    const request = this.db.transaction(() => ({
+      ...endpoint.context(a),
+      identityEpoch: a.identityEpoch,
+      membershipEpoch: this.access.member(a, a.space!),
+      op: 'checkBindings',
+      input: { author, bindings },
+    }))
+    const status = await endpoint.post('onboarding', request)
+    if (status.state !== 'verified' || typeof status.digest !== 'string') throw Failure.unavailable()
+    if (!isToolSet(bindings)) throw Failure.invalid()
+    const proofs = list(status, 'proofs', 32)
+    if (proofs.length !== bindings.length) throw Failure.mismatch()
+    this.db.transaction(() => {
+      this.access.require(a, READ)
+      const tenantId = a.tenant,
+        spaceId = space(a)
+      if (this.access.member(a, spaceId) !== request.membershipEpoch) throw Failure.forbidden()
+      for (const [pos, binding] of bindings.entries()) {
+        const key = { tenantId, spaceId, bindingDigest: digest(binding) }
+        const prior = this.db.enterprise.enterpriseSupply(key)
+        const business = proofs[pos]
+        if (!business) {
+          if (prior) throw Failure.mismatch()
+          continue
+        }
+        const tool = {
+          installation: binding.installation,
+          action: binding.policy.action,
+          effect: binding.policy.effect,
+          fields: binding.fields.map((name) => ({ name })),
+          parameters: binding.parameters,
+          business,
+        }
+        const proof = readEvidence(spaceId, endpoint.client, binding.serviceId, tool)
+        if (!proof) continue
+        const proofDigest = digest(tool)
+        if (prior) {
+          if (prior.proof_digest !== proofDigest) throw Failure.mismatch()
+        } else {
+          const contentId = this.access.putContent(a, 'tool.business', tool)
+          changed(this.db.enterprise.enterpriseProve({ ...key, proofDigest, contentId }))
+        }
+      }
+    })
+    status.bound = digest(bindings)
+    delete status.proofs
     for (const [actor, value] of this.publication)
       if (value.until <= performance.now()) this.publication.delete(actor)
     if (this.publication.size >= 1024 || until <= performance.now()) throw Failure.unavailable()
     this.publication.set(key, { until, status })
+  }
+
+  // A pinned definition describes fields. Actual use still requires the live gateway check.
+  supplies(a: Db03Actor, source: string, tools: unknown) {
+    if (!isToolSet(tools)) throw Failure.invalid()
+    return tools.flatMap((binding) => {
+      const row = this.db.enterprise.enterpriseSupply({
+        tenantId: a.tenant,
+        spaceId: source,
+        bindingDigest: digest(binding),
+      })
+      if (!row) return []
+      const value = this.access.content(a, 'tool.business', row.content_id)
+      if (row.proof_digest !== digest(value)) throw Failure.mismatch()
+      const proof = readEvidence(source, binding.installation, binding.serviceId, value)
+      return proof ? [proof] : []
+    })
   }
 
   requireTools(a: Db03Actor, tools: unknown): string {
@@ -184,32 +333,9 @@ export class Db03Enterprise {
     const endpoint = this.domain(a).ledger.endpoint
     const snapshot = this.publication.get(digest(a))
     if (!snapshot || snapshot.until <= performance.now()) throw Failure.unavailable()
-    const { status } = snapshot,
-      selected = new Map<string, Json>()
-    const available = list(status, 'tools', 4096).map(asObject)
-    for (const value of tools) {
-      const name = id({ tool: value }, 'tool')
-      if (selected.has(name)) throw Failure.invalid()
-      const tool = available.find(
-        (tool) =>
-          tool.tool === name &&
-          tool.mode === 'user' &&
-          bool(tool, 'enabled') &&
-          positive(tool, 'version') === 1 &&
-          Array.isArray(tool.fields) &&
-          tool.fields.length > 0,
-      )
-      if (!tool) throw Failure.forbidden()
-      selected.set(name, tool)
-    }
-    const sorted = Object.fromEntries([...selected].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-    return hash(
-      endpoint.tenant,
-      endpoint.client,
-      String(positive(status, 'policyVersion')),
-      String(positive(status, 'toolVersion')),
-      sha256(JSON.stringify(sorted)),
-    )
+    const { status } = snapshot
+    if (status.bound !== digest(tools)) throw Failure.forbidden()
+    return hash(endpoint.tenant, endpoint.client, id(status, 'digest'))
   }
 
   async handle(a: Db03Actor, operation: string, input: Json): Promise<object> {
@@ -264,10 +390,10 @@ export class Db03Enterprise {
 
   async gateway(path: string, headers: Headers, input: Json): Promise<object> {
     const tenant = input[path === '/api/gateway/events' ? 'tenantRef' : 'tenant']
-    const ledger = typeof tenant === 'string' ? this.orders.get(tenant)?.ledger : undefined
-    if (!ledger?.endpoint.accepts(headers)) throw Failure.unauthorized()
+    const orders = typeof tenant === 'string' ? this.orders.get(tenant) : undefined
+    if (!orders?.ledger.endpoint.accepts(headers)) throw Failure.unauthorized()
     if (typeof input.action === 'string' && input.action.startsWith('procurement.'))
-      return new Purchase(ledger).dispatch.verify(path, input)
-    return callback(ledger, path, input)
+      return orders.shipment.verify(path, input)
+    return callback(orders.ledger, path, input)
   }
 }

@@ -2,23 +2,24 @@
 import { computed, ref } from 'vue'
 import { ChevronDown, ChevronRight, File, Folder, Plus, Save, Trash2 } from '@lucide/vue'
 import { documentBytes, isReference, packagePath, skillFilesIssue } from '@mira/domain/skill-files'
+import { isSkillRequirements } from '@mira/contracts/skills'
+import type { CapabilityDescription } from '@mira/contracts/capabilities'
+import type { SkillDraftPin } from '@mira/contracts/creation'
 import { importSkill } from '@mira/domain/skill'
-import { requestId } from '../../../../../utils/request/platform'
-import { useAssetDesk, download } from '../../../catalog/public'
-import { AssetShelf } from '../../../catalog/ui'
+import { can, PlatformError, principal, requestId } from '../../../../../utils/request/platform'
+import { go } from '../../../../../router/navigation'
+import { useAssetDesk, download, resolveAsset } from '../../../catalog/public'
+import { AssetShelf, CapabilitySearch } from '../../../catalog/ui'
+import { CreationPanel, DependencyPanel } from '../../../../workbench/agent/ui'
 import { fileTree, expandPath, formatName } from '../../skillTree'
-import { fileSize } from '../../documentBytes'
-import {
-  addResources,
-  fileIssue,
-  importResources,
-  openSkillFile,
-  openSkillFolder,
-} from '../../skillDocuments'
-import { packSnapshot, type SkillSnapshot } from '../../platformFiles'
+import { fileIssue, fileSize } from '../../documentBytes'
+import { addResources, importResources, openSkillFile, openSkillFolder } from '../../skillDocuments'
+import RequirementEditor from '../../components/RequirementEditor/index.vue'
+import SkillProposal from '../../components/SkillProposal/index.vue'
+import { packSnapshot, pendingRequirements, publishIssue, type SkillSnapshot } from '../../platformFiles'
 import { openPlatformSkill, savePlatformSkill } from '../../client'
 
-const blank = (): SkillSnapshot => ({ manifest: '', files: [] })
+const blank = (): SkillSnapshot => ({ manifest: '', requirements: pendingRequirements(), files: [] })
 const snapshot = ref<SkillSnapshot>(blank())
 const saved = ref<SkillSnapshot>(blank())
 const path = ref('SKILL.md')
@@ -30,6 +31,7 @@ const targeted = computed(() => snapshot.value.files.find((f) => f.name === path
 const editor = computed({
   get: () => (path.value === 'SKILL.md' ? snapshot.value.manifest : (targeted.value?.text ?? '')),
   set: (value: string) => {
+    snapshot.value.requirements.confirmed = false
     const doc = targeted.value
     if (path.value === 'SKILL.md') snapshot.value.manifest = value
     else if (doc && !doc.encoding) doc.text = value
@@ -64,6 +66,44 @@ const desk = useAssetDesk('skill', {
   },
 })
 const proposed = computed(() => newPath.value.trim())
+const pin = computed<SkillDraftPin | undefined>(() => {
+  const row = desk.selected
+  if (row && row.state === 'draft' && !desk.readonly && desk.eligible && can('skills.draft'))
+    return { id: row.id, revision: row.revision, digest: row.digest }
+  return undefined
+})
+async function useExisting(item: CapabilityDescription, keep: () => boolean) {
+  const space = principal.value?.space
+  if (item.ref.kind !== 'skill' || !can('agents.save') || !can('catalog.resolve') || !space)
+    throw new PlatformError(404, 'NOT_VISIBLE')
+  const selected = await resolveAsset(item, space)
+  if (keep() && principal.value?.space === space) go('agents/new/' + selected.id + '/' + selected.version)
+  return '只引用此版，原始文件仍由来源方维护。'
+}
+function savedProposal(receipt: SkillDraftPin) {
+  if (desk.changed || desk.selected?.id !== receipt.id || desk.op.reason) {
+    desk.op.error = '技能已有新修订，当前编辑保持不变。请核对后刷新原稿。'
+    return
+  }
+  return desk.op.run(async () => {
+    await desk.reload(receipt.id)
+    if (desk.selected?.revision !== receipt.revision || desk.selected.digest !== receipt.digest)
+      throw Error('技能已再次更新，请核对当前修订。')
+  }, '所选文件已保存到草稿，请检查业务依赖和试验示例。')
+}
+function outline() {
+  if (desk.selected || desk.readonly || snapshot.value.manifest || !desk.title.trim()) return
+  snapshot.value.manifest = [
+    '---',
+    'name: skill-' + requestId().toLowerCase(),
+    'description: ' + JSON.stringify(desk.title.trim()),
+    '---',
+    '',
+    desk.title.trim(),
+  ].join('\n')
+  snapshot.value.requirements.confirmed = false
+  select('SKILL.md')
+}
 const addReason = computed(
   () =>
     desk.op.reason ||
@@ -73,6 +113,8 @@ const addReason = computed(
 )
 const invalid = computed(
   () =>
+    (!isSkillRequirements(snapshot.value.requirements) &&
+      '请核对依赖清单。字段名需由字母开头、不可重复，来源和数量要完整。') ||
     fileIssue(snapshot.value.files) ||
     (new TextEncoder().encode(snapshot.value.manifest).length > 65536 && 'SKILL.md 最多 64 KiB'),
 )
@@ -95,6 +137,7 @@ function select(name: string, branch = false) {
 }
 function create() {
   if (addReason.value) return
+  snapshot.value.requirements.confirmed = false
   snapshot.value.files.push({ name: proposed.value, text: '' })
   select(proposed.value)
   newPath.value = ''
@@ -102,6 +145,7 @@ function create() {
 function remove() {
   const item = targeted.value
   if (!item || !window.confirm('从新草稿删除「' + item.name + '」吗？旧版本仍会保留它。')) return
+  snapshot.value.requirements.confirmed = false
   snapshot.value.files = snapshot.value.files.filter((f) => f.name !== item.name)
   path.value = 'SKILL.md'
 }
@@ -116,6 +160,7 @@ function upload(event: Event, mode: 'package' | 'folder' | 'files') {
       const additions = files.map((file) => ({ name: prefix ? prefix + '/' + file.name : file.name, file }))
       const result = await addResources(snapshot.value.files, additions)
       desk.op.guard()
+      snapshot.value.requirements.confirmed = false
       snapshot.value.files = result
       select(additions[0].name)
       return
@@ -138,7 +183,16 @@ function upload(event: Event, mode: 'package' | 'folder' | 'files') {
       )
     )
       return
-    snapshot.value = { manifest: source.manifest ?? '', files: next.files }
+    const incoming =
+      source.requirements ??
+      (source.files === undefined && slug === source.skill.slug
+        ? snapshot.value.requirements
+        : pendingRequirements())
+    snapshot.value = {
+      manifest: source.manifest ?? '',
+      requirements: { ...incoming, confirmed: false },
+      files: next.files,
+    }
     if (!desk.title) desk.title = source.skill.name
     folded.value.clear()
     select('SKILL.md')
@@ -151,9 +205,9 @@ function save() {
     title = desk.title.trim(),
     revision = desk.selected?.revision ?? 0
   const prior = saved.value,
-    current = { manifest: snapshot.value.manifest, files: snapshot.value.files.map((file) => ({ ...file })) }
-  return desk.op.submit(async (key) => {
-    await savePlatformSkill(key, id, title, revision, prior, current)
+    current: SkillSnapshot = JSON.parse(JSON.stringify(snapshot.value))
+  return desk.op.submit(async (command) => {
+    await savePlatformSkill(command, id, title, revision, prior, current)
     await desk.reload(id)
   }, '已保存主文件和本批配套文件')
 }
@@ -167,8 +221,34 @@ function save() {
         <p>维护技能说明、参考资料和资源文件。整批保存，按版本发布。</p>
       </div>
     </header>
-    <AssetShelf :desk="desk">
+    <DependencyPanel kind="skill" />
+    <CapabilitySearch
+      purpose="author"
+      kind="skill"
+      select-label="引用此版起草助手"
+      :select="can('agents.save') && can('catalog.resolve') ? useExisting : undefined"
+    />
+    <CreationPanel
+      kind="skill"
+      :skill-draft="pin"
+      :blocked="desk.op.reason || (desk.changed && '请先保存或还原技能编辑，再比较建议')"
+      @refresh="desk.refresh"
+      @skill-saved="savedProposal"
+    >
+      <template #files="{ files, revision, decide, reason }">
+        <SkillProposal :key="revision" :snapshot="saved" :files="files" :decide="decide" :reason="reason" />
+      </template>
+    </CreationPanel>
+    <AssetShelf :desk="desk" :publish-issue="publishIssue(snapshot.requirements)">
       <div class="p-row p-between">
+        <Btn
+          v-if="!desk.selected && !desk.readonly && !snapshot.manifest"
+          class="secondary"
+          :why="desk.op.reason || (!desk.title.trim() && '请先填写独立技能的名称')"
+          @click="outline"
+        >
+          仅用名称建立独立主文件
+        </Btn>
         <span class="p-muted"
           >配套文件 {{ snapshot.files.length }} / 64 ·
           {{ fileSize(snapshot.files.reduce((n, f) => n + documentBytes(f), 0)) }} / 384 KB</span
@@ -256,6 +336,11 @@ function save() {
           />
         </div>
       </div>
+      <RequirementEditor
+        v-model="snapshot.requirements"
+        :readonly="desk.readonly || !!desk.op.reason"
+        :previous="saved.requirements"
+      />
       <p v-if="invalid" role="alert" class="p-error">{{ invalid }}</p>
       <div v-if="removed.length" class="p-stack">
         <strong>保存后将删除</strong>

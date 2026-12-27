@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [03 前端架构](../03-前端架构/README.md)　/　下一章 [05 Skills](../05-Skills/README.md)　/　交互对应 [02 Agent与Soul](../../交互设计/02-Agent与Soul/README.md)
 
-**企业接入规则。** 个人私稿与空间归属分开。发布给空间或人员须明确版本、用途和动作。使用、编辑、绑定、发布、审核和转授分别判断。共享使用不开放提示词或底层工具。业务限额与审批在企业。下文旧团队仅作历史审核证据，不属于当前产品接口或权限边界。
+**企业接入规则。** 个人私稿与空间归属分开。发布给空间或人员须明确版本、用途和动作。使用、编辑、绑定、发布、审核和转授分别判断。共享使用不开放提示词或底层工具。业务限额与审批在企业。
 
 **一个 Agent 有稳定身份，可同时维护多份修订稿和多个正式版本。** 例如门店复核员的职责写进 Soul，交接步骤来自 Skill，查商品的能力来自门店 MCP，模型和运行环境分别选择。一个业务空间最多保存 250 个 Agent，按稳定身份计数。多版本仍受共同预算、存储和并发限制。
 
@@ -12,16 +12,18 @@
 
 ### 每份草稿的配置与约束
 
+当前字段对照[共享契约](../../../../packages/contracts/src/agent-studio.ts)、[Java 校验](../../../../apps/api-java/src/main/java/io/mira/platform/agents/AgentSpec.java)及[Hono 校验](../../../../apps/api-hono/src/modules/release/agents.ts)。未交付的业务要求不作为现有接口的自由字段。
+
 | 编辑项 | 保存的值 | 如何使用 |
 | --- | --- | --- |
-| 名称、头像、简介、开场白 | 名称最多 36 字，头像序号 0 至 11，简介 180 字，开场白 500 字 | 用来辨认 Agent 和发起会话。开场白不构成查询依据 |
-| Soul | 正文最多 6000 字。自写或有复制许可时保存正文和适用来源，受控引用只保存获准的来源与确切版本 | 发布和运行须能合法取得所需正文。仅引用的正文只进入获准执行环境，不向编辑者展开 |
-| Skills | 最多 12 组资源 ID 与版本号 | 使用选定版本中允许进入模型的文件。逐项检查使用、发布和空间范围 |
-| MCP | `services` 最多 64 组底层来源绑定。每组保存能力 ID 和可选 `via` 路由 | 用户按 MCP 分组选择。运行仍使用真实来源和工具 ID 做授权，同一服务可选部分工具 |
-| 知识库 | 可选一个 `library`，携带一个检索能力 | 租户可不接入，首次绑定后固定一源。Agent 只决定是否启用。仅按本次身份获准范围检索 |
-| 协作者 | 最多 2 个直接链接，各有 ID、版本、最长 320 字分工、复核与查询约束 | 委托时核对目标版本、访问范围、路径和能力交集 |
-| 模型、运行环境 | 模型及其配置修订，环境与套件的标识和版本，执行前必填 | 处理外发、工具使用、输入容量、分步能力和隔离要求 |
-| 交付、依据与审批 | `delivery`、`requireLookup`、`approve` | 控制何时交付正文、回答前必须具备什么、任务是否须批准 |
+| 名称 | `title` 非空，最多 100。与稿号及修订分开 | 头像、简介和开场白不在 DB03 草稿配置内，不作为生成结果提交 |
+| Soul | `prompt` 最多 6000，或 `soul` 指向获准的 ID 和版本。二者互斥 | 草稿可留缺口。完整候选必须有其一。受控引用不向编辑者展开正文 |
+| Skills | DB03 草稿校验最多 32 个确切 ID 与版本，发布还须满足文件和用量上限 | 只向获准处理方提供执行需要的文件。声明的业务依赖必须在发布前落实 |
+| MCP | `tools` 最多 32 项，逐个保存[确切绑定](../../评审稿/能力目录与创作契约.md#binding)。服务名或工具名不能单独提交 | 由获准服务版本回读工具及路由摘要、策略、字段和参数上限。发现、绑定与执行分别核权 |
+| 知识库 | `knowledgeRevision` 指向获准知识源的确切修订 | 在当前身份获准范围内检索，不能绕过企业的来源选择 |
+| 协作者 | `collaborators` 最多两项，明确助手、版本、授权依据与是否必需 | 委托时再核任务范围、授权延续、禁止动作和能力交集 |
+| 模型、运行环境 | `model` 按 ID 与版本选择，`environmentId` 引用可用环境 | 完整候选核对环境和套件版本、外发对象、容量与执行限制 |
+| 执行与交付 | `execution` 与 `delivery` 分别选执行方式和交付模式 | 审核由受信策略决定。业务禁令与依据要求依[增量契约](../../评审稿/能力目录与创作契约.md#binding)核实 |
 
 ### Soul 的来源
 
@@ -48,7 +50,7 @@
 | 允许分步，未指定先后 | `auto` | 给 Agent 一组获准能力，由模型在步数、运行环境和审批规则内提出下一步，可按需查询 |
 | 允许分步，先按顺序完成 | `flow` | 先依次处理协作者与资料，再处理后续选择。可为具体协作者开启逐项人工复核 |
 
-缺少执行模式或值不在上述枚举时，拒绝保存、发布和执行，不能默认为 `answer`。从最后一种切换出去时，若草稿里有逐项复核，编辑器先提示将要取消的设置。分步执行需要可用的隔离环境。试跑限制真实业务动作。即使允许分步，模型也不能添加一个未绑定的工具或自行决定谁能批准。
+草稿可暂缺执行模式，填入未知值则拒绝保存。试跑、发布和执行要求明确选择，不能擅自默认为 `answer`。从最后一种切换出去时，若草稿里有逐项复核，编辑器先提示将要取消的设置。分步执行需要可用的隔离环境。试跑限制真实业务动作。即使允许分步，模型也不能添加一个未绑定的工具或自行决定谁能批准。
 
 ## 03　查询依据与回复方式
 
@@ -56,7 +58,7 @@
 
 ### 查询和交付是两个决定
 
-开启 `requireLookup` 后，严格检查阶段需要绑定可检索知识库或只读工具。只靠工具分步查询时，环境还须允许调用工具。执行时只计算**本轮、本 Agent** 已完成步骤中带来源的非空知识命中，或绑定只读操作返回的有效内容。旧对话、附件、Skill 例文、协作意见和写入回执均不计入。缺少依据时提示如何查询，不交付推测性正文。查询成立只证明有资料可用，商品的名称和分区无法证明库存数量。
+**查询依据的设计约束。** 当前草稿通过技能依赖、工具绑定和业务禁令描述查询要求，没有独立的“必须先查询”开关。需要强制查询的业务须绑定可检索知识库或只读工具。只靠工具分步查询时，环境还须允许调用工具。执行时只计算**本轮、本 Agent** 已完成步骤中带来源的非空知识命中，或绑定只读操作返回的有效内容。旧对话、附件、Skill 例文、协作意见和写入回执均不计入。缺少依据时提示如何查询，不交付推测性正文。查询成立只证明有资料可用，商品的名称和分区无法证明库存数量。
 
 本轮只读工具若只返回空白、`null`、空数组、空对象或空字符串，不满足查询要求。零库存、布尔值 false 和明确的「无此商品」是有意义的返回。组装提示时，平台把手动工具结果、知识原文和其他参考资料分别标明来源。查询门槛不能验证每个字段和结论是否正确。
 
@@ -64,13 +66,15 @@
 
 ## 04　同一 Agent 的多个版本怎样上线
 
-<a id="versions"></a>
-
 ### 送审前核对
 
-`agents/readiness` 按当前主体、草稿修订、题集和交付模式回读未通过的必过题数、试跑要求、验证状态和已有审核单。编辑器重新打开也要显示待审或已批准的原单。已有有效待审或批准决定的同稿不得重复送审。另见[试跑收件](../03-前端架构/README.md#trial-transport)。
+`POST /api/v1/agents/list` 分别列出本人的 `drafts` 与当前空间有权读取的 `versions`。每页默认 20 条，最多 100 条。续页带回 `nextPageToken` 作为 `pageToken`。令牌限定安装、租户、主体、空间与筛选条件，有效期 15 分钟。列表修订变化后从首屏重读。保存走 `POST /api/action` 的 `agent.save`，校验稿号、原修订与请求号。已归档的稿件不能从旧修订重新打开。
+
+`agents/readiness` 按当前主体、草稿修订、题集和交付模式回读未通过的必过题数、试跑要求、验证状态和已有审核单。编辑器重新打开也要显示待审或已批准的原单。已有有效待审或批准决定的同稿不得重复送审。另见[试跑收件](../03-前端架构/README.md#试跑收件)。
 
 可读题集时，试跑和送审一并带上 `expectedSampleRevision`。题集已变时，返回 `409 SAMPLE_SET_CHANGED`，本次不分配运行或预留费用。更新题集后先核对未保存修改，再按新题集重新验证。隐藏题集的主体仍须通过服务端当前题集核验。切换试跑回复方式只影响该次试跑，不能替代要求另一交付模式的发布证明。
+
+试题建议须由作者逐题选入，记录创建号、批次和题号。独立核题人凭题集读写权和 `agents.curate` 维护必过保留题，无须读取作者草稿。双方保存均按题集修订核对，不能改动对方的题。结构化补货题以获准的只读绑定、合成分页和明细为依据，两次模型调用分别制定查询与生成答案。平台独立核对请求、来源、单位、成交时间窗和数量，检查缺项、重复与越权。建议量为目标减可用量再减已确认在途，最低为零，未知在途保持未知。仅做模拟查询和试投递。
 
 ### 发布版本与使用范围
 
@@ -90,7 +94,7 @@
 
 **逐次核实的事实**包括在职、应用准入、空间成员、依赖是否仍开放、业务权限、知识与文件可读性、接收方、额度和环境可用性。记录实际模型标识、资料版本、原始业务回执等可核证据。外部数据会变化，承诺可追溯的配置和业务事实，不承诺每次生成完全相同的文字。
 
-#### 什么变化需要新版本
+### 什么变化需要新版本
 
 | 变更 | 需要的流程 |
 |---|---|
@@ -101,15 +105,15 @@
 | 同一连接轮换凭据、企业在线收紧授权、知识源同源更新资料 | 记录相应修订或资料版本并重验，不把密钥或实时内容写进 Agent 版。目标、处理方或行为实质变化须另发对应配置版和使用它的助手版。仅收紧现有许可即时阻断受影响范围 |
 | 完全独立的负责人、编辑权和后续演进 | 经合法移交或复制后建立相应归属。需要独立产品身份时才新建 Agent，不能伪装为一次普通换版 |
 
-<a id="ceiling"></a>
+### 三个范围分开保存
 
-**三个范围分开保存。** 发布时冻结助手及各依赖可服务的最大发布范围，包括人群条件版本、用途、行与字段的组合、动作、输入输出、模型处理方、交付对象和后继委托。发布时有效的许可只证明当时的状态。开放时还须当前来源授权、接收条件、投放与预算齐全。执行时另取本次获准路径和现权的共同部分。无法证明原上限时禁止扩围。
+发布时冻结助手及各依赖可服务的最大发布范围，包括人群条件版本、用途、行与字段的组合、动作、输入输出、模型处理方、交付对象和后继委托。发布时有效的许可只证明当时的状态。开放时还须当前来源授权、接收条件、投放与预算齐全。执行时另取本次获准路径和现权的共同部分。无法证明原上限时禁止扩围。
 
 仓储最初只批准采购使用。若依赖的设计上限已明确包含门店，后续仓储批准门店、门店接收并完成投放审批后可沿用原版。若上限只含采购，即使仓储补了许可，也要另发消费版。同样判定上海扩至两仓、只读改写入。改变已绑定的模型配置版或实际处理方属于内容变化，即使受众上限未变也须另发版本。扩大投放不授予独立工具权。
 
 同一份运行配置可供多个空间分别授权。不能仅为了不同人看不同字段就维护大量相同版本。反过来，若 v2 的业务动作或处理规则和 v1 确有不同，也不能只靠隐藏按钮表达差异。
 
-#### 版本状态与投放状态
+### 版本状态与投放状态
 
 草稿、送审、退回和通过属于候选流程。正式与试点描述某个版本怎样投放。版本本身的执行状态另行判断，避免“已发布”同时表示可见、默认、可启动和可恢复。
 
@@ -124,7 +128,7 @@
 
 已发布 Agent 停用后保留身份和版本记录。只有未发布且无引用、无保全或未结事项的草稿对象可以按权删除。退役、紧急撤销的版本不能直接改回可用。需要重新提供能力时从原配置另发新版本，按当前许可审核。因外部依赖临时不可用而暂停的投放，修复同一依赖并证明原授权连续后可复核恢复，不能恢复已撤销关系。
 
-#### 哪个对象在变
+### 哪个对象在变
 
 | 对象 | 正常变化 | 变化时要保留的界线 |
 |---|---|---|
@@ -136,13 +140,11 @@
 
 所有生效区间含开始、不含截止。预览时有权、提交时失权按提交时拒绝。受理成功后改默认不改变原记录。受理后撤权仍会阻断下一次受控动作。版号、状态或默认值即使后来相同，也必须核查期间是否中断和修订是否变化。
 
-<a id="tail"></a>
+### 新受理和原事项收尾分别计时
 
-**新受理和原事项收尾分别计时。** 版本停止新增或试点正常到期时，只有预先核准的原投放、受理号、步骤、参数上限和截止可以例外续办。例外只放宽该次正常结束的新增门槛。其他投放到期、基线或身份失效、撤权、退役和紧急撤销均不适用。每步取收尾、来源、接收、人员、派工、必要依赖、预算及确认等适用截止的最早者，交付再核。仅有父任务受理不能新开已停止新增的子委托。
+版本停止新增或试点正常到期时，只有预先核准的原投放、受理号、步骤、参数上限和截止可以例外续办。例外只放宽该次正常结束的新增门槛。其他投放到期、基线或身份失效、撤权、退役和紧急撤销均不适用。每步取收尾、来源、接收、人员、派工、必要依赖、预算及确认等适用截止的最早者，交付再核。仅有父任务受理不能新开已停止新增的子委托。
 
 例如 v4 试点 10:00 正常结束，已受理补件获准收尾到 11:00，仓储授权 10:15 到期。10:00 起不接新试点问题，10:05 可补原事项，10:15 起不得再用仓储。若 10:03 已撤权则从撤权生效起停止。可能已发的业务只按独立资格核对原号。转正式不改原收尾边界。
-
-<a id="candidate"></a>
 
 ### 并行修订、试跑和发布
 
@@ -156,8 +158,6 @@
 **试点转正式**　仅在冻结上限内保留原版本，另核正式受众、依赖、动作、接收及预算。内容改变或超限须另发。**配置回滚**会生成新版本并标明来源，重新检查当前依赖和资格。**切换默认**只把新请求指向仍在服务且已获准的版本。这三类动作有独立的审批与审计记录，均不恢复旧名单。
 
 草稿的 `rev` 按稿号比较，题集的 `checkRev`、投放的 `releaseRev`、授权与接收修订分别核对。发布依据包括内容和依赖指纹、题目摘要、题集与评分规则版本。按策略核对试跑和必过题，缺测、未通过或证明已失效时不许开放对应能力。人工评价与技术完成状态分列。启用双人审核时由另一名在岗、已指派且合格的自然人复核。
-
-<a id="routing"></a>
 
 ### 新请求、原任务和试点怎样选版
 
@@ -184,7 +184,7 @@
 | --- | --- | --- |
 | 小周失去区域 v2，仍有个人 v2 | 仅小周失去该区域试点资格。其他人不受影响。重新加入要按新关系重新核准点名资格 | 不用个人 v2、另一空间正式 v4 或重加关系续办 |
 | 整个基线投放失效 | 依赖它的整组暂停，不能替换基线 | 缺原资格时停相关步骤，不借收尾继续 |
-| 只改默认，基线仍有效 | 不改试点。正常到期后的全新请求重新核正式候选 | 不迁移，正常结束只按[收尾规则](README.md#tail)处理 |
+| 只改默认，基线仍有效 | 不改试点。正常到期后的全新请求重新核正式候选 | 不迁移，正常结束只按[收尾规则](README.md#新受理和原事项收尾分别计时)处理 |
 | 仅刷新连续资格证明 | 原投放和条件未变时复核原依据 | 不覆盖历史证明 |
 | 投放续期、收窄或扩大形成替代修订 | 原修订被替代或到期的时刻，旧指向即失效。只有同一变更中明确获批且原子更新的默认或试点才能承接，否则默认失效、试点暂停，固定入口的自身依据变更单独复核 | 只按原批准范围和连续资格核验。无关变化不误停，收紧即时生效，重建不复活 |
 
@@ -194,9 +194,9 @@
 
 **维护影响**　依赖按确定版本反查到草稿、候选、投放、共享、父 Agent、计划、岗位、会话、未发动作和待交付结果。协作链保持现有限制，循环按稳定 Agent 身份判断，A v1 → B v2 → A v3 也应阻断。必需依赖失效时阻断其依赖的业务，可选项只能按已批准的降级规则跳过。不得把必需核验标成可选来继续写入。
 
-所有者、指定人员、空间和经核准的全企业受众分别审核。多空间路径先按[授权条件](../../业务空间与成员消息.md#decision)确定使用范围，交互见[版本管理](../../交互设计/02-Agent与Soul/README.md#versions)。[数据关系](../../评审稿/企业接入数据库设计.md#release-model)与[验收 MV01–MV20](../../../../task/03-agent-versions-and-sharing.md)使用同一组身份与版本。原[单正式版流程图](04-一份配置怎样上线.svg)仅为历史快照。
+所有者、指定人员、空间和经核准的全企业受众分别审核。多空间路径先按[授权条件](../../业务空间与成员消息.md#decision)确定使用范围，交互见[版本管理](../../交互设计/02-Agent与Soul/README.md#02-库存助手的多个正式版怎样并行)。[数据关系](../../评审稿/企业接入数据库设计.md#release-model)与[验收 MV01–MV20](../../../../task/03-agent-versions-and-sharing.md)使用同一组身份与版本。原[单正式版流程图](04-一份配置怎样上线.svg)仅为历史快照。
 
-### 知识与环境的配置边界（待实现）
+### 知识与环境的配置边界
 
 Agent 只声明是否需要知识和所需能力。实际检索取当前租户固定的单一知识源，按使用者和文档权限判断。分享 Agent 时不携带知识源身份、凭据或来源方的阅读权。
 
@@ -206,18 +206,41 @@ Agent 只声明是否需要知识和所需能力。实际检索取当前租户�
 
 改变环境先修改草稿并重新试跑、发布审核、发布。环境发布新版本不自动改写助手。B 升级后，A 要使用新 B 仍须更新链接并发布。已有会话沿用原路径与绑定。失效时暂停受影响操作，不能换默认项。详见[运行环境](../11-运行环境/README.md)。
 
+## 05 AI 选配与版本冻结
+
+![匹配与冻结](05-匹配与冻结.svg)
+
+在 `creation/start` 登记创建号和原稿修订。作者可用 `creation/revise` 改需求，或用 `creation/read` 恢复原单。`creation/generate` 分两次提交，`prepare` 核价并预留额度，作者确认后 `send` 发送同一批次。响应未知时查原号，不能重发另一批。作者用 `creation/accept` 选择要写入的名称、职责或指令。问题、依赖建议与试题各自核对，不随文字自动生效。
+
+创建和编辑经[能力匹配](../../AI辅助创建与能力匹配.md#match)取得建议。将需求分为必需输入、可选步骤、禁止动作和面向的使用范围。候选只使用允许披露的摘要。依赖逐项有来源，才允许将通过复核的具体版本送入原试跑和审核。拒绝未知引用、同名不同源、跨授权拼字段或通过协作者执行禁止动作。没有外部依赖时允许只生成职责、示例和测试。
+
+`creation/match` 接收确认过的需求、检索词、费用上限、补缺项和可选的候选范围。`creation/plan` 返回所选版本、调用与费用估计、排除原因和缺口。需要协作时，由 `creation/requestDependency` 发起子单，原作者通过 `creation/resume` 核实交回版本后采纳。写入原稿会改变修订，须按原条件或经确认的新条件重新匹配。试跑、就绪检查和送审复核当前稿、必需项与确切绑定，不采纳旧方案中已失效的证据。
+
+**执行器只读原任务允许的集合。** 解析时按[确切绑定](../../评审稿/能力目录与创作契约.md#binding)检查当前资格和版本。运行中不搜索目录、不发现新工具、不自动补 Skill。禁用、撤权、投放变化或升级只能收紧当前使用范围。升级建议单独起草。停用推荐服务不应改变已经获准的独立运行。
+
+**单一契约验证。** Agent 的 `tools` 仅接受完整绑定对象，字符串与额外别名均拒绝。用当前契约发布两个业务版本。服务增加工具后，先前版本的范围不扩大。改选投放版只影响后续明确选版，不恢复旧资格。执行与目录断开时仍按原版核权，无证据则阻断。
+
 ### 实现入口
 
-- [配置类型](../../../../packages/contracts/src/agents.ts)　`packages/contracts/src/agents.ts`
-- [版本、授权与依赖](../../../../apps/api/src/domain/core.ts)　`apps/api/src/domain/core.ts`
-- [保存与发布命令](../../../../apps/api/src/modules/agents/commands.ts)　`apps/api/src/modules/agents/commands.ts`
-- [发布依据](../../../../apps/api/src/modules/agents/releases.ts)　`apps/api/src/modules/agents/releases.ts`
-- [能力注册](../../../../apps/api/src/modules/agents/capabilities.ts)　`apps/api/src/modules/agents/capabilities.ts`
-- [查询约束](../../../../apps/api/src/modules/runtime/lookup.ts)　`apps/api/src/modules/runtime/lookup.ts`
-- [回复控制](../../../../apps/api/src/modules/runtime/runtime.ts)　`apps/api/src/modules/runtime/runtime.ts`
-- [角色选择](../../../../apps/web/src/modules/workbench/agent/pages/editor/components/SoulPicker/index.vue)　`apps/web/src/modules/workbench/agent/pages/editor/components/SoulPicker/index.vue`
-- [调用与复核](../../../../apps/web/src/modules/workbench/agent/pages/editor/components/ExecutionRules/index.vue)　`apps/web/src/modules/workbench/agent/pages/editor/components/ExecutionRules/index.vue`
-- [发布窗口](../../../../apps/web/src/modules/workbench/agent/components/Releases/index.vue)　`apps/web/src/modules/workbench/agent/components/Releases/index.vue`
+- [草稿和题集](../../../../packages/contracts/src/agent-studio.ts)　`packages/contracts/src/agent-studio.ts`
+- [交付说明](../../../../packages/contracts/src/agent-brief.ts)　`packages/contracts/src/agent-brief.ts`
+- [原稿编辑](../../../../apps/web/src/modules/workbench/agent/components/DraftEditor/index.vue)　`apps/web/src/modules/workbench/agent/components/DraftEditor/index.vue`
+- [分页与版本](../../../../apps/web/src/modules/workbench/agent/components/DraftList/index.vue)　`apps/web/src/modules/workbench/agent/components/DraftList/index.vue`
+- [创建建议](../../../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue`
+- [能力匹配](../../../../apps/web/src/modules/workbench/agent/components/MatchingPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/MatchingPanel/index.vue`
+- [依赖交接](../../../../apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue`
+- [独立核题](../../../../apps/web/src/modules/workbench/agent/components/Checks/index.vue)　`apps/web/src/modules/workbench/agent/components/Checks/index.vue`
+- [升级稿](../../../../apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue)　`apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue`
+- [Java 创作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Creation.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Creation.java`
+- [Hono 创作](../../../../apps/api-hono/src/modules/creation/creation.ts)　`apps/api-hono/src/modules/creation/creation.ts`
+- [Java 匹配](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Matching.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Matching.java`
+- [Hono 匹配](../../../../apps/api-hono/src/modules/matching/service.ts)　`apps/api-hono/src/modules/matching/service.ts`
+- [Java 草稿](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Agents.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Agents.java`
+- [Hono 草稿](../../../../apps/api-hono/src/modules/release/agents.ts)　`apps/api-hono/src/modules/release/agents.ts`
+- [Java 发布](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Releases.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Releases.java`
+- [Hono 发布](../../../../apps/api-hono/src/modules/release/releases.ts)　`apps/api-hono/src/modules/release/releases.ts`
+- [双端发布](../../../../tests/platform/db03-release.test.mjs)　`tests/platform/db03-release.test.mjs`
+- [隔离试跑](../../../../tests/platform/db03-trial-check.test.mjs)　`tests/platform/db03-trial-check.test.mjs`
 
 ---
 

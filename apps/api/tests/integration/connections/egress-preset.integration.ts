@@ -22,7 +22,7 @@ test('SEC-04 静态公共 MCP 只对登记团队开放，读取资源前授权�
   const { Store } = await import('../../../src/infrastructure/storage/store.ts')
   const { Runtime } = await import('../../../src/modules/runtime/runtime.ts')
   const { emptyConfig } = await import('@mira/domain/types')
-  const { egressApi } = await import('../../../src/modules/connections/egress.ts')
+  const { egressApi } = await import('../../../src/modules/egress/public.ts')
   const { discover } = await import('../../../src/modules/mcp/mcp.ts')
   const { logsApi } = await import('../../../src/modules/logs/logs.ts')
   const store = new Store(':memory:', () => [

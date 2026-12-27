@@ -1,10 +1,89 @@
 # Mira 交付任务与验收入口
 
-本轮覆盖全部 50 张卡的设计复核、本地实现与回归。真实阿里云、Fast 双节点、企业身份和业务系统联验等另行通知。仅本机回环和隔离样本可用于本轮验证，不授予真实运行、发布或外部写入权限。各卡按[本地验收记录](本地验收.md)核对实测范围。
+共 **77 张卡**。新增 [T50–T76](#ai-cards) 覆盖对象化数据访问、通用 MCP、AI 辅助创建与能力匹配，本地实现与实测记录见[本轮验收](本轮本地验收.md)。两人盲评和真实现场单列。原 [T00–T49](#cards) 的本地实现和回归见[本地验收记录](本地验收.md)，不计入新增任务的通过数。
+
+[业务设计](../docs/设计/AI辅助创建与能力匹配.md) · [存储与接口](../docs/设计/评审稿/能力目录与创作契约.md) · [对象化规则](../.agents/rules/data-access.md) · [多角度评审](../docs/设计/方案多维度审核报告.md#creation-review) · [AI01–AI27](05-ai-creation-and-data-access.md) · [交付规则](#rules)
+
+<a id="ai-cards"></a>
+
+## 新增 27 卡的实施顺序
+
+表内列直接前置。各卡的完成定义列本地核对方法，当前状态见[逐项验收](本轮本地验收.md#cases)。T00–T49 只引用本地基线已有的能力和隔离样本，特别是 T43、T18 不代表现场放行。下列新任务不要求先做真实阿里云或 Fast 双节点联验。新增持久化事实先按[职责和唯一键](../docs/设计/评审稿/能力目录与创作契约.md#facts)通过数据评审，避免重复分配原 185 项主责。
+
+**首装只交一套。** 当前没有在用的旧系统。T50 建立新规，T74、T75 收口启动与工作台，其余各卡按实际调用者删改，T76 汇总核验。每项改动先列“保留、替换、移除”，连同工作台、两个服务端、G、契约、测试与示例一次切换。用同一契约创建多个 Agent 业务版本，保留版本冻结、在途核账、撤权和受信恢复。禁止为历史客户端另建入口或补数据转写器。
+
+1. **先验对象化和第七个工具。** T50 用草稿与正式版两个列表、一次保存验明两端可共用对象定义。并行派 T74、T75 清理两处旧入口，同时准备 T57 的门店接口、审查材料和隔离样本。T50 通过后由 T57 验证手动接入，T64 用无工具任务验证 AI 采纳。T51–T55 可按域并行。T56 在 T74、T75 清理后只改有实际使用者的存储。AI 入口不必等整库完成。
+2. **接通版本与搜索。** T57 后一支 T58 → T59 验动作后果和版本上限，另一支从 T60 分给 T61、T62，并在 T63 汇合验证目录。T65 和 T66 具备各自前置即可分开做。T67 汇合 T59、T63、T64，先验整套业务能力相容再接 T68。
+3. **从一句话跑完真流程。** T65、T66、T68 在 T69 合并，经 T70 隔离试跑后交 T71。T72 在 T67 后可独立做。T73 等试跑与维护可量化，再交 T76 对照两端、同版恢复并核清被替换的入口。所有执行回执限本地替身，真实现场另行通知。
+
+**共享文件要排队合入。** T74 与 T75 共用安装、页面启动与授权样本，T52 与 T59 共用发布入口，T54 与 T58 共用业务原单，T56 与 T57 共用 G 存储，T64 与 T68 共用工作台草稿。先约定唯一对象和字段，功能卡新写法从第一笔就执行[对象化规范](../.agents/rules/data-access.md)，旧语句由对应迁移卡对账。路由装配、契约导出、迁移清单和测试发现按一次一组串行登记。每次合并复跑相关正反例，共用文件不额外产生业务前置。
+
+### 首装入口清理
+
+编号沿用登记顺序。下列两张后补卡与 T50 同批开始，首先验证现有默认启动命令和工作台仍可用。
+
+| 任务与可观察结果 | 牵头 | 直接前置 | 主验收 |
+|---|---|---|---|
+| [T74 让本地命令和 Java 只启动当前 DB03 安装](cards/T74-db03-entry.md) | 安装与联验 | `T00`、`T01`、`T44`、`T24` | [AI25](05-ai-creation-and-data-access.md#ai25) |
+| [T75 工作台只装配当前页面和正式路由](cards/T75-web-entry.md) | 工作台与交互 | `T03`、`T44` | [AI26](05-ai-creation-and-data-access.md#ai26) |
+
+### 对象化读写与现有调用清理
+
+| 任务与可观察结果 | 牵头 | 直接前置 | 主验收 |
+|---|---|---|---|
+| [T50 用草稿翻页和并发保存验证对象化读写](cards/T50-object-query-pilot.md) | 数据与契约 | `T25`、`T45` | [AI01](05-ai-creation-and-data-access.md#ai01) |
+| [T51 隔离安装维护、租户读写和成员同步](cards/T51-scope-repositories.md) | 身份与安装 | `T50`、`T20` | [AI02](05-ai-creation-and-data-access.md#ai02) |
+| [T52 迁移技能、发布、模型和知识仓储](cards/T52-resource-repositories.md) | 资源与发布 | `T50`、`T05`、`T22`、`T26` | [AI03](05-ai-creation-and-data-access.md#ai03) |
+| [T53 迁移任务、租约和协作的原子读写](cards/T53-runtime-repositories.md) | 执行与协作 | `T50`、`T46`、`T13`、`T29` | [AI04](05-ai-creation-and-data-access.md#ai04) |
+| [T54 核对企业原单、岗位事项和结算](cards/T54-business-repositories.md) | 业务与计量 | `T50`、`T24`、`T30`、`T47` | [AI05](05-ai-creation-and-data-access.md#ai05) |
+| [T55 迁移核验、材料与网页并验证恢复](cards/T55-governance-repositories.md) | 治理与恢复 | `T50`、`T33`、`T47` | [AI06](05-ai-creation-and-data-access.md#ai06) |
+| [T56 清理独立服务与保留业务模块的无用读写](cards/T56-service-repositories.md) | 独立服务与存储 | `T50`、`T09`、`T23`、`T74`、`T75` | [AI07](05-ai-creation-and-data-access.md#ai07) |
+
+### 通用工具与发布上限
+
+| 任务与可观察结果 | 牵头 | 直接前置 | 主验收 |
+|---|---|---|---|
+| [T57 不改平台源码接入新的门店库存工具](cards/T57-generic-mcp.md) | 网关与工作台 | `T50`、`T08` | [AI08](05-ai-creation-and-data-access.md#ai08) |
+| [T58 按已核操作后果决定确认与审核](cards/T58-tool-policy.md) | 网关与业务审批 | `T57`、`T09`、`T23`、`T24` | [AI09](05-ai-creation-and-data-access.md#ai09) |
+| [T59 把工具和 Skill 版本冻结到发布候选](cards/T59-frozen-bindings.md) | 版本与执行 | `T58`、`T10`、`T11`、`T46` | [AI10](05-ai-creation-and-data-access.md#ai10) |
+
+### 目录与授权搜索
+
+| 任务与可观察结果 | 牵头 | 直接前置 | 主验收 |
+|---|---|---|---|
+| [T60 资源登记一次，按现权提供能力摘要](cards/T60-capability-records.md) | 目录与来源 | `T57`、`T22` | [AI11](05-ai-creation-and-data-access.md#ai11) |
+| [T61 为同一技能声明可替换的业务依赖](cards/T61-skill-requirements.md) | 技能与词表 | `T60`、`T06` | [AI12](05-ai-creation-and-data-access.md#ai12) |
+| [T62 自动建立双索引并修复乱序更新](cards/T62-catalog-index.md) | 检索与运维 | `T60`、`T21`、`T31`、`T33` | [AI13](05-ai-creation-and-data-access.md#ai13) |
+| [T63 在编辑器和资源搜索中找得到可用项](cards/T63-authorized-search.md) | 资源搜索 | `T61`、`T62`、`T03` | [AI14](05-ai-creation-and-data-access.md#ai14) |
+
+### AI 创作与跨角色补齐
+
+| 任务与可观察结果 | 牵头 | 直接前置 | 主验收 |
+|---|---|---|---|
+| [T64 可恢复地生成建议并逐项采纳](cards/T64-creation-session.md) | 辅助创作与计量 | `T50`、`T21`、`T31` | [AI15](05-ai-creation-and-data-access.md#ai15) |
+| [T65 从文档或已有 MCP 批量接入接口](cards/T65-assisted-mcp.md) | 接入与导入 | `T58`、`T60`、`T64` | [AI16](05-ai-creation-and-data-access.md#ai16) |
+| [T66 查重并生成可比较的多文件 Skill](cards/T66-assisted-skill.md) | 技能编辑 | `T63`、`T64` | [AI17](05-ai-creation-and-data-access.md#ai17) |
+| [T67 为整项业务挑选能组合的能力](cards/T67-capability-plan.md) | 匹配与领域 | `T59`、`T63`、`T64` | [AI18](05-ai-creation-and-data-access.md#ai18) |
+| [T68 用业务描述起草和修订 Agent](cards/T68-assisted-agent.md) | 助手工作台 | `T67`、`T25` | [AI19](05-ai-creation-and-data-access.md#ai19) |
+| [T69 离开原稿补齐能力再带回确切版本](cards/T69-dependency-handoff.md) | 跨角色接力 | `T65`、`T66`、`T68` | [AI20](05-ai-creation-and-data-access.md#ai20) |
+
+### 试跑、维护与联合验收
+
+| 任务与可观察结果 | 牵头 | 直接前置 | 主验收 |
+|---|---|---|---|
+| [T70 用独立题集和隔离试跑验证推荐](cards/T70-proposal-trials.md) | 质量与发布 | `T69`、`T38`、`T12` | [AI21](05-ai-creation-and-data-access.md#ai21) |
+| [T71 给受影响的助手批量起升级稿](cards/T71-upgrade-proposals.md) | 版本治理 | `T70`、`T26`、`T48` | [AI22](05-ai-creation-and-data-access.md#ai22) |
+| [T72 处理目录异常并核对推荐反馈](cards/T72-catalog-operations.md) | 目录维护与治理 | `T67`、`T48` | [AI23](05-ai-creation-and-data-access.md#ai23) |
+| [T73 用十万项资源评测完整任务匹配](cards/T73-matching-benchmark.md) | 质量与容量 | `T70`、`T72` | [AI24](05-ai-creation-and-data-access.md#ai24) |
+| [T76 从空库独立复验并核清冗余路径](cards/T76-independent-acceptance.md) | 联合签收 | `T51`、`T52`、`T53`、`T54`、`T55`、`T56`、`T71`、`T73`、`T43`、`T18` | [AI27](05-ai-creation-and-data-access.md#ai27) |
+
+## 原 50 卡的本地复验入口
+
+真实阿里云、Fast 双节点、企业身份和业务系统联验等另行通知。仅本机回环和隔离样本可用于本轮验证，未授予真实运行、发布或外部写入权限。
 
 **复验可从 [T00](cards/T00-db03-install.md)、[T39](cards/T39-fast-contract.md)、[T40](cards/T40-aliyun-reconcile.md) 入手。** 分别证明 DB03 能安全重开、Fast 请求能表达所需限制、阿里云创建丢响应后可以只读核对。三项互不等待，后两项只用本机替身。接入现有企业身份源时无需开发独立签发服务。
 
-[设计取舍与阻断项](../docs/设计/方案多维度审核报告.md#delivery-review) · [授权与待决定事项](../docs/设计/README.md#pending) · [全部任务](#cards) · [验收用例](#acceptance) · [交付规则](#rules)
+[设计取舍与阻断项](../docs/设计/方案多维度审核报告.md#delivery-review) · [授权与待决定事项](../docs/设计/README.md#pending) · [原 50 卡](#cards) · [验收用例](#acceptance) · [交付规则](#rules)
 
 | 交付范围 | 卡数 | 签收依据 |
 |---|---:|---|
@@ -14,7 +93,7 @@
 | Hono 独立业务与双端对照 | 5 | [T44](cards/T44-hono-install.md)、[T45](cards/T45-hono-resources.md)、[T46](cards/T46-hono-execution.md)、[T47](cards/T47-hono-operations.md)、[T18](cards/T18-hono-backend-and-full-e2e.md) 已获本地实施授权。按 [DB03 独立安装](../platform/v1/db03.md)复核同一组样本。现场另验，未配置时仅 `GET /healthz` |
 | 独立身份产品 | 1 | 选用自建签发端时由 [T49](cards/T49-identity-provider.md) 交付，第三方身份源走同组消费端验收 |
 
-共 **50 张**。按直接依赖组织，阶段列用于派单。[逐卡验收结果](本地验收.md#cards)区分本机实现、协议模拟与待现场核验。原 T01–T19 的路径保留，职责变更从[分域入口](#acceptance)查。
+这 50 张卡按直接依赖组织，阶段列用于派单。[逐卡验收结果](本地验收.md#cards)区分本机实现、协议模拟与待现场核验。原 T01–T19 的路径保留，职责变更从[分域入口](#acceptance)查。
 
 ## 按业务链路复验
 
@@ -25,7 +104,7 @@
 
 <a id="cards"></a>
 
-## 任务卡与直接依赖
+## 原任务卡与直接依赖
 
 同一行的依赖须全部满足，另列的“或”只对该项生效。未列条件以卡内准入和所选能力为准。末列为 [DB03 分阶段清单](../docs/设计/评审稿/分阶段实施清单.md)的**验收主责**，覆盖 185 项，每项一次。它不规定建表次序。“—”沿用已有职责或负责跨域验证。未启用的条件项应证明未建、未读写。
 
@@ -38,7 +117,7 @@
 | [T01 企业 OIDC 登录、准入、撤权与退出](cards/T01-db03-and-oidc-login.md) | 主线 | `T32` | 003、006、012、022、195–196 |
 | [T02 手动维护平级业务空间与负责人](cards/T02-business-spaces-and-sp1.md) | 主线 | `T01` | 026、068、197–199 |
 | [T20 从手动空间切到 SP-1 并核对漏送](cards/T20-space-push.md) | 主线 | `T02` | 066 |
-| [T03 按权限显示六组管理菜单和旧深链](cards/T03-workbench-menu-and-settings.md) | 主线 | `T01` | — |
+| [T03 按权限显示六组管理菜单并校验深链](cards/T03-workbench-menu-and-settings.md) | 主线 | `T01` | — |
 | [T04 维护连接修订和待验模型目录](cards/T04-models-and-connections.md) | 主线 | `T01` | 023–025、046 |
 | [T31 首笔付费调用前预留并唯一结算](cards/T31-budget-settlement.md) | 主线 | `T32` | 167–173、188–194 |
 | [T21 真实试连、发布模型并设置企业默认](cards/T21-model-probe.md) | 主线 | `T04`、`T36` | 146–147 |
@@ -108,7 +187,7 @@
 
 ## 分域验收
 
-下列 **442 个场景编号** 和 **26 个交叉分支** 是验收判据。分支附在原场景下，实跑数量以同版测试记录为准。每张卡的“关联验收”可直达第一条对应场景。
+前四册的 **442 个场景编号** 和 **26 个交叉分支** 沿用原编号。第五册另增 **27 个场景**，合计 **469 个场景编号**。分支附在原场景下，实跑数量以同版测试记录为准。每张卡的“关联验收”可直达第一条对应场景。
 
 | 入口 | 对照内容 | 交付时核哪一笔事实 |
 |---|---|---|
@@ -116,6 +195,7 @@
 | [02　独立网关与受控写入](02-mcp-gateway-and-reuse.md) | [AC01–136](02-mcp-gateway-and-reuse.md#ac) · [MC01–48](02-mcp-gateway-and-reuse.md#mc) | 入口授权、目标票据、外发、业务原单与交付分开核 |
 | [03　多版本、共享、对话与治理](03-agent-versions-and-sharing.md) | [MV01–20](03-agent-versions-and-sharing.md#mv) · [X01–24](03-agent-versions-and-sharing.md#x) · [G01–16](03-agent-versions-and-sharing.md#g) · [八组交叉分支](03-agent-versions-and-sharing.md#cross) | 原版、原使用关系、原提交与原接收人，跨版本也不得拼权 |
 | [04　执行环境、阿里云与 Fast](04-sandbox-and-recovery.md) | [SB01–12 归属](04-sandbox-and-recovery.md#sb) · [SA01–56](04-sandbox-and-recovery.md#sa) | 同一申请、双租约、工作区版本、原生会话、清理与费用 |
+| [05　对象化与 AI 辅助创建](05-ai-creation-and-data-access.md) | [AI01–AI27](05-ai-creation-and-data-access.md#ai01) · [匹配评测](05-ai-creation-and-data-access.md#quality) | 迁移、接入、检索、起稿、冻结、试跑与受信恢复见[逐项记录](本轮本地验收.md#cases)。业务盲评和真实现场仍待验。 |
 
 <a id="rules"></a>
 
@@ -123,7 +203,8 @@
 
 - 从仓库根目录读 [AGENTS.md](../AGENTS.md)、[跨端红线](../.agents/rules/invariants.md)、[目录规范](../.agents/rules/directories.md)及涉及端的规范。执行卡内命令并补齐该端要求。禁止从本地直接 `git push`。卡内尚不存在的文件、接口或字段属于交付目标。先对照现行入口，必要时补齐契约与测试，再按目录规范落地。
 - [数据库主清单](../docs/设计/评审稿/分阶段实施清单.md#early)决定前置结构和开关。首个实际使用者随卡递归带齐已审父项，向主责卡交接同一份迁移和样例。T31 的合成计量、T36 的最小提交不提前开放正式对话。标为禁用的结构只做负例。不得靠空表、假外键或隐式双写解开依赖。
-- 公共契约先补同一组正反例，再让服务和调用方逐一接入。历史入口只服务已有范围。新入口通过、旧调用归零、回退可用后才退役。界面按同一场景核权限、深链、加载、失败与恢复，禁用控件用可触达的 Tooltip 说明原因和恢复条件，必要时由外层承载。有 UI 参考时附同状态的左右对比图，左为参考，右为实现。
+- T50–T76 的新增验证须被实际测试命令发现并出现在该次报告。以前的安装、产物和样本只作历史参照。大样本评测与现场验收分别列明执行条件，未跑不签。
+- 公共契约先补同一组正反例，所有调用方与服务端同批切换，连同无用入口和夹具一起清理。界面按同一场景核权限、深链、加载、失败与恢复，禁用控件用可触达的 Tooltip 说明原因和恢复条件，必要时由外层承载。有 UI 参考时附同状态的左右对比图，左为参考，右为实现。
 - 在交付记录中列出新增测试名和实跑命令，按“编号、版本与开关、输入与原号、预期、实得、证据、未验原因及复验条件”交接。样本、模拟、实机分别记账。记录不含凭据、原文和个人数据。签收只覆盖实测的安装、方言、组合与能力，条件未开不记通过。
 
 | 容易同时改动的位置 | 合入规则 |

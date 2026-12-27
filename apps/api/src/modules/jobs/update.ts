@@ -1,7 +1,7 @@
 import { CancelRemote } from '../../protocols/public.ts'
 import { actions, operationResult, proof, unsafeRetry } from '../operations/public.ts'
 import { eraseConversation } from '../retention/public.ts'
-import { jobSourcesCurrent } from '../knowledge/public.ts'
+import { jobSourcesCurrent } from '../library-access/public.ts'
 import { canResumeOperation } from '@mira/domain/business'
 import { reviewCommand } from './approval-commands.ts'
 import { type Action } from '@mira/domain/types'

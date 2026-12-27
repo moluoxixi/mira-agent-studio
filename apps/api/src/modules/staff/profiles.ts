@@ -1,11 +1,13 @@
+import { staffQueries } from './repository.generated.ts'
 import { beginImpact } from '../governance/public.ts'
-import { sourcesAvailable } from '../knowledge/public.ts'
+import { sourcesAvailable } from '../library-access/public.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { type Employee, employeeLabels } from '@mira/domain/staff'
 import type { StaffHandover } from '@mira/contracts/staff'
-import { allow, check, required, text, uid, fingerprint, ids } from '../../domain/core.ts'
-import { capability, manages, person, privateScope, saveProfile, staffOf, version } from './staff-policy.ts'
+import { privateScope, allow, check, required, text, uid, fingerprint, ids } from '../../domain/core.ts'
+import { capability, saveProfile } from './staff-policy.ts'
+import { manages, person, staffOf, version } from '../../domain/staff-access.ts'
 import type { StaffRecords } from './records.ts'
 import type { StaffCases } from './cases.ts'
 
@@ -60,21 +62,32 @@ export class StaffProfiles {
   // Revoke the lookup keys rather than deleting history needed to reconcile a
   // prior external action. Restoring the role must never restore these keys.
   private sealPersonal(team: Space, e: Employee, scope?: string) {
-    const selector = scope ? 'lane=?' : "lane!='post' AND lane NOT LIKE 'sealed:%'"
-    const args = scope ? [team.id, e.id, scope] : [team.id, e.id]
     const prefix = 'sealed:' + uid() + ':'
-    this.records.db
-      .prepare(
-        `UPDATE staffCases SET lane=?||lane,alarm=NULL,body=json_set(body,'$.scope',?||lane)
-      WHERE team=? AND employee=? AND ${selector}`,
-      )
-      .run(prefix, prefix, ...args)
-    this.records.db
-      .prepare(
-        `UPDATE staffMemories SET lane=?||lane
-      WHERE team=? AND employee=? AND ${selector}`,
-      )
-      .run(prefix, ...args)
+    if (scope) {
+      staffQueries(this.records.db).updateStaffCasesLaneAlarmByTeamEmployeeLane({
+        prefix,
+        team: team.id,
+        employee: e.id,
+        lane: scope,
+      })
+      staffQueries(this.records.db).updateStaffMemoriesLaneByTeamEmployeeLane({
+        prefix,
+        team: team.id,
+        employee: e.id,
+        lane: scope,
+      })
+    } else {
+      staffQueries(this.records.db).updateStaffCasesLaneAlarmByTeamEmployee({
+        prefix,
+        team: team.id,
+        employee: e.id,
+      })
+      staffQueries(this.records.db).updateStaffMemoriesLaneByTeamEmployee({
+        prefix,
+        team: team.id,
+        employee: e.id,
+      })
+    }
   }
   status(team: Space, me: Member, e: Employee, x: Action) {
     allow(me.role === 'owner')
@@ -185,13 +198,13 @@ export class StaffProfiles {
       p.rev++
       this.records.savePlan(team.id, e.id, p)
     }
-    const seal = this.records.db.prepare(
-      "UPDATE staffMemories SET lane=? WHERE team=? AND employee=? AND lane='post' AND id=?",
-    )
-    for (const m of this.records.db
-      .prepare("SELECT id FROM staffMemories WHERE team=? AND employee=? AND lane='post'")
-      .all(team.id, e.id)) {
-      if (!memories.has(String(m.id))) seal.run('sealed:' + e.postGrant, team.id, e.id, m.id)
+    const seal = staffQueries(this.records.db).updateStaffMemoriesLaneByTeamEmployeeLaneForTransfer
+    for (const m of staffQueries(this.records.db).listStaffMemoriesIdByTeamEmployeeLane({
+      team: team.id,
+      employee: e.id,
+    })) {
+      if (!memories.has(String(m.id)))
+        seal({ lane: 'sealed:' + e.postGrant, team: team.id, employee: e.id, id: m.id })
     }
     this.records.audit(
       team.id,

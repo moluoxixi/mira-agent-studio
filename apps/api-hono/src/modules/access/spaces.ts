@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Database,
   Failure,
@@ -14,25 +15,24 @@ import {
   type Db03Actor,
   type Json,
   type Routes,
-  type Row,
 } from '../core/public.ts'
-import type { Db03Access } from './access.ts'
+import type { AccessPolicy } from './access.ts'
 import { Directory } from './directory.ts'
 import type { DeliveryProof } from './delivery.ts'
 import { Switch } from './switch.ts'
 
-function page(rows: Row[], key: string): Json {
-  const result: Json = { items: rows.slice(0, 100).map((row) => row.fields) }
-  if (rows.length > 100) result.next = rows[99].text(key)
+function page<K extends string, T extends Record<K, string>>(rows: T[], key: K): Json {
+  const result: Json = { items: rows.slice(0, 100) }
+  if (rows.length > 100) result.next = rows[99][key]
   return result
 }
 
 export class Spaces {
   readonly routes: Routes
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: AccessPolicy
   private readonly directory?: Directory
-  constructor(db: Database, access: Db03Access) {
+  constructor(db: Database, access: AccessPolicy) {
     this.db = db
     this.access = access
     if (db.enabled('sp1')) this.directory = new Directory(db, access)
@@ -75,60 +75,73 @@ export class Spaces {
     const admin = permissions.has('spaces.create')
     const after = Object.hasOwn(input, 'after') ? id(input, 'after') : ''
     if (op === 'audit.list') {
-      const trace = (row: Row) =>
-        hash(tenant, row.text('actor'), row.text('action'), row.text('request_id'), row.text('digest'))
+      const trace = (row: Views['AccessAuditListView']) =>
+        hash(tenant, row.actor, row.action, row.request_id, row.digest)
       return {
-        items: access.history('access.auditList', tenant, input, trace).map((row) => ({
-          occurredMs: row.number('occurred_ms'),
-          actor: row.text('actor'),
-          action: row.text('action'),
-          traceId: trace(row),
-        })),
+        items: access
+          .history(
+            input,
+            (occurredMs) => db.access.accessAuditList({ tenantId: tenant, occurredMs }),
+            (occurredMs) => db.access.accessAuditListAt({ tenantId: tenant, occurredMs }),
+            trace,
+          )
+          .map((row) => ({
+            occurredMs: row.occurred_ms,
+            actor: row.actor,
+            action: row.action,
+            traceId: trace(row),
+          })),
       }
     }
     if (op === 'spaces.candidates') {
       only(input, 'after')
-      const rows = db.all('access.candidates', tenant, after)
+      const rows = db.access.accessCandidates({ tenantId: tenant, memberId: after })
       const result = page(rows, 'actor')
       result.items = rows
         .slice(0, 100)
-        .map((row) => ({ actor: row.text('actor') }))
+        .map((row) => ({ actor: row.actor }))
         .filter((item) => access.knownHuman(tenant, item.actor))
       return result
     }
-    const st = found(db.one('space.settings', tenant))
+    const st = found(db.access.spaceSettings({ tenantId: tenant }))
     if (op === 'integration.status') {
       shape(input)
-      const binding = db.one('identity.binding', tenant)
+      const binding = db.access.identityBinding({ tenantId: tenant })
       const config = access.config.tenants.find((item) => item.tenant === tenant)
       return {
         tenant,
         source: binding ? 'enterprise' : access.rehearsal() ? 'rehearsal' : 'unconfigured',
-        authorityEpoch: binding?.number('epoch') ?? 0,
+        authorityEpoch: binding?.epoch ?? 0,
         events: !!config?.identityEvents,
         directory: !!config?.spaceEvents,
-        gap: st.number('identity_gap'),
-        frozen: st.number('identity_frozen') === 1,
+        gap: st.identity_gap,
+        frozen: st.identity_frozen === 1,
       }
     }
     if (op === 'spaces.list') {
       only(input, 'after')
       const result = page(
-        db.all('space.list', actor.actor, Date.now(), tenant, after, Number(admin), actor.actor),
+        db.access.spaceList({
+          memberId: actor.actor,
+          validUntil: Date.now(),
+          tenantId: tenant,
+          spaceId: after,
+          admin: Number(admin),
+        }),
         'spaceId',
       )
       Object.assign(result, {
-        mode: st.text('space_mode'),
-        modeEpoch: st.number('mode_epoch'),
-        settingsRevision: st.number('settings_rev'),
-        validUntil: st.number('valid_until'),
-        gap: st.fields.gap,
+        mode: st.space_mode,
+        modeEpoch: st.mode_epoch,
+        settingsRevision: st.settings_rev,
+        validUntil: st.valid_until,
+        gap: st.gap,
       })
       const canReview = permissions.has('spaces.mode') || permissions.has('spaces.mode.review')
-      if (canReview && st.text('space_mode') === 'push')
-        result.repairFrom = `SP1-${st.number('mode_epoch')}-${st.number('checkpoint_seq')}`
-      if (canReview && st.fields.manifest_ref !== null) {
-        const previewId = st.text('manifest_ref')
+      if (canReview && st.space_mode === 'push')
+        result.repairFrom = `SP1-${st.mode_epoch}-${st.checkpoint_seq}`
+      if (canReview && st.manifest_ref !== null) {
+        const previewId = st.manifest_ref
         const pending = access.load(tenant, 'space.preview', previewId)
         pending.proposedByMe = access.person(tenant, actor.actor) === pending.proposer
         for (const name of ['proposer', 'actor', 'identityEpoch']) delete pending[name]
@@ -138,26 +151,26 @@ export class Spaces {
     }
     only(input, 'spaceId', 'after')
     const space = id(input, 'spaceId')
-    found(db.one('space.get', tenant, space))
+    found(db.access.spaceGet({ tenantId: tenant, spaceId: space }))
     if (!admin) access.member(actor, space)
-    return page(db.all('space.members', tenant, space, after), 'actor')
+    return page(db.access.spaceMembers({ tenantId: tenant, spaceId: space, memberId: after }), 'actor')
   }
   private eligible(tenant: string, actor: string) {
     if (
       !this.access.knownHuman(tenant, actor) ||
-      this.db.one('access.current', tenant, actor)?.number('node') !== 0
+      this.db.access.accessCurrent({ tenantId: tenant, memberId: actor })?.node !== 0
     )
       throw Failure.forbidden()
   }
   private change(actor: Db03Actor, op: string, input: Json) {
     const { db, access } = this
     const { tenant } = actor
-    const st = found(db.one('space.settings', tenant))
+    const st = found(db.access.spaceSettings({ tenantId: tenant }))
     if (
-      st.text('space_mode') === 'push' &&
+      st.space_mode === 'push' &&
       (!['spaces.role', 'spaces.transfer', 'spaces.appoint'].includes(op) ||
-        st.number('valid_until') <= Date.now() ||
-        st.fields.gap !== null)
+        st.valid_until <= Date.now() ||
+        st.gap !== null)
     )
       throw Failure.forbidden()
     if (op === 'spaces.create') {
@@ -165,19 +178,19 @@ export class Spaces {
       const owner = id(input, 'owner')
       this.eligible(tenant, owner)
       const spaceId = Database.id()
-      changed(db.update('space.create', tenant, spaceId, text(input, 'name', 120)))
-      changed(db.update('space.add', tenant, spaceId, owner))
-      changed(db.update('space.role', 'owner', tenant, spaceId, owner))
+      changed(db.access.spaceCreate({ tenantId: tenant, spaceId, name: text(input, 'name', 120) }))
+      changed(db.access.spaceAdd({ tenantId: tenant, spaceId, memberId: owner }))
+      changed(db.access.spaceRole({ role: 'owner', tenantId: tenant, spaceId, memberId: owner }))
       return { spaceId, revision: 1 }
     }
     const spaceId = id(input, 'spaceId')
-    const space = found(db.one('space.get', tenant, spaceId))
-    if (space.fields.source_gap !== null) throw Failure.forbidden()
+    const space = found(db.access.spaceGet({ tenantId: tenant, spaceId }))
+    if (space.source_gap !== null) throw Failure.forbidden()
     const revision = positive(input, 'expectedRevision')
-    if (space.number('revision') !== revision) throw conflict()
-    let state = space.text('state'),
-      name = space.text('name')
-    const owner = actor.actor === space.fields.owner
+    if (space.revision !== revision) throw conflict()
+    let state = space.state,
+      name = space.name
+    const owner = actor.actor === space.owner
     const pending = state === 'unclaimed'
     if (state === 'disabled' || (pending && !['spaces.appoint', 'spaces.add', 'spaces.remove'].includes(op)))
       throw Failure.forbidden()
@@ -189,26 +202,26 @@ export class Spaces {
       const target = id(input, 'actor')
       shape(input, ...keys, 'actor', ...(op === 'spaces.role' ? ['role'] : []))
       if (op !== 'spaces.remove') this.eligible(tenant, target)
-      const relation = db.one('space.activeMember', tenant, spaceId, target)
+      const relation = db.access.spaceActiveMember({ tenantId: tenant, spaceId, memberId: target })
       if (op !== 'spaces.add' && !relation) throw Failure.invisible()
       switch (op) {
         case 'spaces.add':
           if (pending) access.require(actor, 'spaces.appoint')
-          changed(db.update('space.add', tenant, spaceId, target))
+          changed(db.access.spaceAdd({ tenantId: tenant, spaceId, memberId: target }))
           break
         case 'spaces.remove':
-          changed(db.update('space.remove', tenant, spaceId, target))
-          if (target === space.fields.owner) state = 'unclaimed'
+          changed(db.access.spaceRemove({ tenantId: tenant, spaceId, memberId: target }))
+          if (target === space.owner) state = 'unclaimed'
           break
         case 'spaces.role': {
           const role = choice(input, 'role', 'manager', 'developer', 'member')
           if (
             access.person(tenant, target) === access.person(tenant, actor.actor) ||
-            target === space.fields.owner ||
-            (!owner && (role === 'manager' || relation?.text('role') === 'manager'))
+            target === space.owner ||
+            (!owner && (role === 'manager' || relation?.role === 'manager'))
           )
             throw Failure.forbidden()
-          changed(db.update('space.role', role, tenant, spaceId, target))
+          changed(db.access.spaceRole({ role, tenantId: tenant, spaceId, memberId: target }))
           break
         }
         case 'spaces.appoint':
@@ -230,9 +243,9 @@ export class Spaces {
               revision + 1,
               id(input, 'requestId'),
             )
-            changed(db.update('space.role', 'member', tenant, spaceId, actor.actor))
+            changed(db.access.spaceRole({ role: 'member', tenantId: tenant, spaceId, memberId: actor.actor }))
           }
-          changed(db.update('space.role', 'owner', tenant, spaceId, target))
+          changed(db.access.spaceRole({ role: 'owner', tenantId: tenant, spaceId, memberId: target }))
           state = 'active'
           break
         }
@@ -240,7 +253,7 @@ export class Spaces {
           throw Failure.invisible()
       }
     }
-    changed(db.update('space.revise', name, state, tenant, spaceId, revision))
+    changed(db.access.spaceRevise({ name, state, tenantId: tenant, spaceId, revision }))
     return { spaceId, revision: revision + 1, state }
   }
 }

@@ -141,8 +141,8 @@ function inspect() {
 function bind() {
   const proof = inspected.value
   if (!proof || op.reason) return
-  return op.submit(async (key) => {
-    const card = await checked(() => bindCard(key, proof.link, proof.card))
+  return op.submit(async (command) => {
+    const card = await checked(() => bindCard(command, proof.link, proof.card))
     inspected.value = undefined
     await load()
     if (!draft.value.trim() && data.value?.remote.some((item) => item.cardId === card)) selected.value = card
@@ -173,9 +173,9 @@ function send() {
   const target = receiver.value
   if (!target || messageReason.value) return
   const perform = openMessage(target, draft.value)
-  return op.submit(async (key) => {
+  return op.submit(async ({ requestId }) => {
     try {
-      const result = await checked(() => perform(key))
+      const result = await checked(() => perform(requestId))
       draft.value = ''
       show(result)
     } catch (error) {
@@ -218,7 +218,7 @@ function cancel() {
   )
     return
   const perform = cancelDelegation(opened.value)
-  return op.submit(async (key) => show(await checked(() => perform(key))))
+  return op.submit(async ({ requestId }) => show(await checked(() => perform(requestId))))
 }
 
 onMounted(() => {

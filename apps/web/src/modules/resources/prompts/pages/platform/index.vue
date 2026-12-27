@@ -60,8 +60,8 @@ function save() {
     id = desk.selected?.id ?? requestId(),
     fromFile = imported.value
   if (fromFile && rev && !window.confirm('确认用本次导入内容覆盖当前草稿吗？已发布版本将保留。')) return
-  return desk.op.submit(async (key) => {
-    await saveSoul(key, id, title, text, rev, fromFile)
+  return desk.op.submit(async (command) => {
+    await saveSoul(command, id, title, text, rev, fromFile)
     await desk.reload(id)
   }, '角色草稿已保存。确认后可发布此修订。')
 }

@@ -3,6 +3,8 @@ package io.mira.platform;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.mira.platform.protocol.Failure;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -34,17 +36,31 @@ class Db03BudgetTest {
             var access = new Db03Access(db, config);
             var payer = access.authenticate("Bearer " + config.environment().get("A"), null, null);
             var budget = new Db03Budget(db, access);
-            db.transaction(() -> {
-                budget.reserve(payer, "below", "model.trial", 79);
-                assertEquals(0, db.all("budget.alerts", "north", Long.MAX_VALUE).size());
-                budget.reserve(payer, "cross", "model.trial", 1);
-                budget.sent(payer, "cross");
-                return null;
-            });
-            var alerts = db.all("budget.alerts", "north", Long.MAX_VALUE);
+            assertThrows(
+                    Failure.class,
+                    () -> db.budget.list(new BudgetStore.BudgetAlerts("north", Long.MAX_VALUE)));
+            assertThrows(Failure.class, () -> db.budget.list(new BudgetStore.BudgetAlerts("", 1)));
+            assertThrows(
+                    Failure.class, () -> db.budget.list(new BudgetStore.BudgetAlerts("south", 1)));
+            db.transaction(
+                    () -> {
+                        budget.reserve(payer, "below", "model.trial", 79);
+                        assertEquals(
+                                0,
+                                db.budget
+                                        .list(
+                                                new BudgetStore.BudgetAlerts(
+                                                        "north", 9_007_199_254_740_991L))
+                                        .size());
+                        budget.reserve(payer, "cross", "model.trial", 1);
+                        budget.sent(payer, "cross");
+                        return null;
+                    });
+            var alerts =
+                    db.budget.list(new BudgetStore.BudgetAlerts("north", 9_007_199_254_740_991L));
             assertEquals(1, alerts.size());
-            assertEquals(2, alerts.getFirst().number("rule"));
-            assertEquals("threshold", alerts.getFirst().text("kind"));
+            assertEquals(2, alerts.getFirst().rule());
+            assertEquals("threshold", alerts.getFirst().kind());
         }
     }
 
@@ -66,9 +82,9 @@ class Db03BudgetTest {
             var access = new Db03Access(db, config);
             var payer = access.authenticate("Bearer " + config.environment().get("A"), null, null);
             var budget = new Db03Budget(db, access);
-            db.transaction(() -> { budget.reserveModel(payer, "hold", "chat", 10, 2); return null; });
+            db.transaction(() -> { budget.reserveModel(payer, "hold", "chat", 10, 2, Db03Budget.Usage.EMPTY); return null; });
             assertEquals("PRICE_UNAVAILABLE", assertThrows(Failure.class, () -> db.transaction(() -> {
-                budget.reserveModel(payer, "hold", "chat", 20, 1);
+                budget.reserveModel(payer, "hold", "chat", 20, 1, Db03Budget.Usage.EMPTY);
                 return null;
             })).code);
             db.transaction(() -> { budget.releaseUnsent(payer, "hold"); return null; });
@@ -78,7 +94,7 @@ class Db03BudgetTest {
                         return null;
                     })).code));
             db.transaction(() -> {
-                budget.reserveModel(payer,"free","edit",20,0);
+                budget.reserveModel(payer,"free","edit",20,0, Db03Budget.Usage.EMPTY);
                 budget.sent(payer,"free");
                 budget.settle(payer,"free",0);
                 budget.reserve(payer,"trial","runtime.trial",100);
@@ -113,7 +129,8 @@ class Db03BudgetTest {
             assertThrows(Failure.class, () -> new Db03Budget(db, access));
             tenant.put("alertPercent", 70);
             new Db03Budget(db, access);
-            assertEquals(70, db.one("budget.thresholdGet", "north", 1).number("threshold"));
+            assertEquals(
+                    70, db.budget.read(new BudgetStore.BudgetThresholdGet("north", 1)).threshold());
         }
     }
 
@@ -239,8 +256,16 @@ class Db03BudgetTest {
                     .put("actualE8", 71).put("requestId", "different")));
             assertEquals(70L, budget.balance(payer).get("spentE8"));
             assertEquals(0L, budget.balance(payer).get("heldE8"));
-            assertEquals(80, db.one("budget.previous", "north", call, "original").number("amount_e8"));
-            assertEquals(70, db.one("budget.previous", "north", call, "r1").number("amount_e8"));
+            assertEquals(
+                    80,
+                    db.budget
+                            .read(new BudgetStore.BudgetPrevious("north", call, "original"))
+                            .amount_e8());
+            assertEquals(
+                    70,
+                    db.budget
+                            .read(new BudgetStore.BudgetPrevious("north", call, "r1"))
+                            .amount_e8());
         }
     }
 }

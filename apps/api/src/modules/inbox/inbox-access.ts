@@ -1,23 +1,18 @@
+import { inboxQueries } from './repository.generated.ts'
 import { isEditor } from '@mira/domain/types'
 import type { WorkItem } from '@mira/domain/web'
 import { canUse } from '../../domain/core.ts'
-import { jobSourcesVisible } from '../knowledge/public.ts'
+import { jobSourcesVisible } from '../library-access/public.ts'
 import type { ImpactItem } from '@mira/contracts/impact'
 import { dueCount } from '../governance/public.ts'
 import { type Feed, type InboxContext, day } from './inbox-data.ts'
-import { postVisible } from '../staff/public.ts'
+import { postVisible } from '../../domain/staff-access.ts'
 
 function jobPath(feed: Feed, id: string) {
   const { store, me, team } = feed
   // The count projection intentionally omits progress/history. Recheck a
   // referenced task by id so its notification counts equally in both views.
-  const row = store.db
-    .prepare(
-      `SELECT j.body,c.agent,json_extract(c.body,'$.access') AS access
-    FROM jobs j JOIN conversations c ON c.id=j.session AND c.user=j.user AND c.team=j.team
-    WHERE j.id=? AND j.team=? AND j.user=?`,
-    )
-    .get(id, team.id, me.id)
+  const row = inboxQueries(store.db).getJobsByIdTeamUser({ id, team: team.id, user: me.id })
   if (!row || row.access !== feed.conversationAccess) return
   const j = JSON.parse(String(row.body)) as WorkItem
   const a = team.agents.find((a) => a.id === j.agent)
@@ -46,11 +41,7 @@ function destination(feed: Feed, items: ImpactItem[]) {
       if (e) return 'staff/' + e.id + '/' + team.id
     }
     if (item.kind === 'plan') {
-      const p = store.db
-        .prepare(
-          "SELECT employee,json_extract(body,'$.postGrant') AS grantId FROM staffPlans WHERE team=? AND id=?",
-        )
-        .get(team.id, item.id)
+      const p = inboxQueries(store.db).getStaffPlansEmployeeGrantIdByTeamId({ team: team.id, id: item.id })
       const e = team.employees?.find(
         (e) => e.id === p?.employee && e.manager === me.id && e.status !== 'retired',
       )
@@ -62,11 +53,11 @@ function destination(feed: Feed, items: ImpactItem[]) {
       if (a) return 'edit/' + a.id + '/' + team.id
     }
     if (item.kind === 'trial' && isEditor(me.role)) {
-      const r = store.db
-        .prepare(
-          "SELECT json_extract(body,'$.agentId') AS agent FROM runs WHERE team=? AND id=? AND json_extract(body,'$.user')=? AND json_extract(body,'$.staffCase') IS NULL",
-        )
-        .get(team.id, item.id, me.id)
+      const r = inboxQueries(store.db).getRunsAgentByTeamId({
+        team: team.id,
+        id: item.id,
+        idAlternative: me.id,
+      })
       if (r && team.agents.some((a) => a.id === r.agent && a.owner === me.id)) return 'quality/' + r.agent
     }
     if (item.kind === 'job' || item.kind === 'review') {
@@ -98,12 +89,12 @@ export function accessTodos(feed: Feed) {
   }
   // The module's own table is the single read receipt. Never cap the unread
   // set at the permission popover's first page, including on badge requests.
-  for (const r of store.db
-    .prepare(
-      `SELECT id,at,seen,body FROM impactNotices WHERE team=? AND user=?
-      AND (seen IS NULL OR at>?) AND json_extract(body,'$.scope')=?`,
-    )
-    .iterate(team.id, me.id, now - 30 * day, scope)) {
+  for (const r of inboxQueries(store.db).scanImpactNoticesByTeamUserSeen({
+    team: team.id,
+    user: me.id,
+    at: now - 30 * day,
+    scope,
+  })) {
     const id = String(r.id)
     const path = destination(feed, JSON.parse(String(r.body)).items)
     if (path)
@@ -124,11 +115,12 @@ export function accessTodos(feed: Feed) {
 // Equivalent to impactApi('read') inside the existing batch transaction.
 // A second BEGIN IMMEDIATE would split an all-or-nothing read across sources.
 export function readImpact({ store, me, team, scope, now }: InboxContext, id: string) {
-  store.db
-    .prepare(
-      `UPDATE impactNotices SET seen=? WHERE team=? AND user=? AND id=?
-    AND seen IS NULL AND json_extract(body,'$.scope')=?`,
-    )
-    .run(now, team.id, me.id, id, scope)
+  inboxQueries(store.db).updateImpactNoticesSeenByTeamUserId({
+    seen: now,
+    team: team.id,
+    user: me.id,
+    id,
+    scope,
+  })
   store.touch(team.id)
 }

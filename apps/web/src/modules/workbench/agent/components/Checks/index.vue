@@ -1,334 +1,359 @@
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount } from 'vue'
-import { Plus, Play, Square, Trash2, ChevronDown, ListChecks } from '@lucide/vue'
-import { same, scoreChecks } from '@mira/domain/types'
-import { candidateQuestions, expectation, isRequired, type Question } from '@mira/domain/quality'
-import type { Batch } from '@mira/domain/quality-report'
-import { ui, close, toast, attempt } from '../../../../../composables/useUi'
-import { team, state } from '../../../../../composables/useSession'
-import { act, refresh } from '../../../../../composables/useWorkspace'
-import { requestQuality } from '../../api'
-import { clone } from '../../../../../utils/clone'
-import { go } from '../../../../../router/navigation'
-import Modal from '../../../../../components/Modal/index.vue'
-import { QualityRule, QualityResult, QualityProgress } from '../../../../management/quality/ui'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import type { AgentSample, AgentSamples } from '@mira/contracts/agent-studio'
+import type { TrialCheck } from '@mira/contracts/trial-check'
+import { can, principal, PlatformError, requestId } from '../../../../../utils/request/platform'
+import { useResourceAction } from '../../../../resources/authoring/public'
+import { ResourceNotice } from '../../../../resources/authoring/ui'
+import { describeCapability } from '../../../../resources/catalog/public'
+import { activeService } from '../../../../resources/mcp/public'
+import { readSamples, saveSamples } from '../../client'
+import { canCurate } from '../../permission'
+import { checkBinding, parseCheck, readCheck } from '../../checks'
+import TrialEvidence from '../TrialEvidence/index.vue'
 
-const id = ui.payload.id,
-  teamId = team.value.id
-const agent = computed(() => team.value.agents.find((a) => a.id === id)!)
-const rev = agent.value.rev,
-  checkRev = ref(agent.value.checkRev || 0)
-const rows = ref<Question[]>(clone(agent.value.checks || []))
-const editing = ref(''),
-  running = ref(false),
-  batch = ref<Batch>(),
-  candidates = ref<Question[]>([]),
-  selected = ref<string[]>([])
-let away = false
-const dirty = computed(() => !same(rows.value, agent.value?.checks || []))
-const completed = computed(() =>
-  state.value.runs.filter(
-    (r) =>
-      r.agentId === id &&
-      r.v === null &&
-      r.qualityVersion == null &&
-      r.currentDraft &&
-      r.currentCheck &&
-      r.rev === rev &&
-      (r.checkRev === undefined || r.checkRev === checkRev.value),
-  ),
-)
-const score = computed(() => (dirty.value ? undefined : scoreChecks(rows.value, completed.value)))
-function lastCheck(id: string) {
-  const run = completed.value.find((r) => r.checkId === id)
-  if (!run) return '未测试'
-  const status = run.status !== 'done' ? '未核验' : run.passed ? '通过' : '未通过'
-  return '最近试跑 ' + run.id + ' · ' + status
-}
-const results = computed(() => new Map((dirty.value ? [] : batch.value?.results || []).map((r) => [r.id, r])))
-const model = computed(() => state.value.providers.find((p) => p.id === agent.value?.draft.model))
-const why = computed(() => {
-  if (running.value) return '测试完成或停止后可以修改'
-  if (candidates.value.length) return '请先确认加入候选题，或取消本次选择'
-  if (ui.pending) return '正在保存，请稍候'
-  if (agent.value?.rev !== rev || (agent.value.checkRev || 0) !== checkRev.value)
-    return '草稿或测试集已更新，请重新打开测试集'
-  for (const [i, s] of rows.value.entries()) {
-    const label = '第 ' + (i + 1) + ' 题'
-    if (!s.question.trim()) return label + '请填写测试问题'
-    if (!s.include.length && !s.exclude.length && !s.rule) return label + '请填写检查词或选择业务规则'
-    if (s.include.some((w) => s.exclude.includes(w))) return label + '的检查词互相冲突，请修改'
-    if (
-      s.include.length > 10 ||
-      s.exclude.length > 10 ||
-      [...s.include, ...s.exclude].some((w) => w.length > 80)
-    )
-      return label + '每栏最多 10 个词，每个词不超过 80 字'
-    const r = s.rule
-    if (r?.kind === 'fields' && r.fields.some((f) => !f.item.trim() || !f.field.trim() || !f.value.trim()))
-      return label + '请补齐行名、列名和标准值'
-    if (r?.kind === 'ask' && !r.field.trim()) return label + '请填写追问字段'
-    if (r?.kind === 'exact' && !r.expected?.trim()) return label + '请填写标准答案'
-    if (r?.kind === 'tool' && (!r.key.trim() || !r.operation.trim())) return label + '请填写模拟操作和编号'
-  }
-  return ''
-})
-const runWhy = computed(
+const target = ref('')
+const samples = shallowRef<AgentSamples>()
+const editing = ref(false),
+  original = shallowRef<AgentSample>()
+const question = ref(''),
+  contains = ref('')
+const structured = ref(false),
+  raw = ref('')
+const verified = shallowRef<{ check: TrialCheck; title: string; file?: string }>()
+const entry = ref<HTMLTextAreaElement>(),
+  confirmBox = ref<HTMLInputElement>()
+const preview = ref<HTMLElement>(),
+  summary = ref<HTMLElement>()
+const selected = ref(false),
+  confirmed = ref(false)
+const permitted = () => canCurate(can, principal.value?.space ?? null)
+const visible = () => can('capabilities.describe') && can('onboarding.readResult') && can('enterprise.read')
+const op = useResourceAction(() => editing.value)
+const lookup = computed(
   () =>
-    why.value ||
-    (!rows.value.length
-      ? '添加问题后即可测试'
-      : model.value?.provider !== 'local'
-        ? '安全批跑仅支持本机模型，请切换模型并保存草稿'
-        : !model.value.ready
-          ? '请先安装并启用本机模型，再运行测试'
-          : ''),
+    op.reason ||
+    (!/^[a-zA-Z0-9_-]{1,96}$/.test(target.value) && '请填写助手编号，只含字母、数字、连字符或下划线'),
 )
-function add() {
-  const key = crypto.randomUUID()
-  rows.value.push({
-    id: key,
-    question: rows.value.length ? '' : agent.value.draft.starter,
-    include: [],
-    exclude: [],
+const full = computed(
+  () =>
+    op.reason ||
+    ((samples.value?.items.length ?? 0) >= 100 && '题集已达 100 道，请替换现有保留题或请作者整理其他题目'),
+)
+const missingSource = '请联系管理员开通能力描述、企业目录和工具版本读取权限后再核验'
+const reason = computed(
+  () =>
+    op.reason ||
+    (!question.value.trim() && '请填写这道独立保留题的问题') ||
+    (!contains.value.trim() && '请填写可核验的判据') ||
+    (structured.value && !visible() && missingSource) ||
+    (structured.value && !verified.value && '请导入合成 JSON 并核对只读库存版本') ||
+    (structured.value && !selected.value && '请明确选择已核准的只读库存版本') ||
+    (original.value &&
+      original.value.question === question.value.trim() &&
+      original.value.contains === contains.value.trim() &&
+      JSON.stringify(original.value.check) === JSON.stringify(verified.value?.check) &&
+      '保留题尚未修改，请调整问题或依据后再保存') ||
+    (!confirmed.value && '请核对问题与依据并勾选确认'),
+)
+function invalidate() {
+  verified.value = undefined
+  selected.value = confirmed.value = false
+}
+watch(raw, invalidate, { flush: 'sync' })
+watch(
+  [question, contains],
+  () => {
+    confirmed.value = false
+  },
+  { flush: 'sync' },
+)
+function reset() {
+  editing.value = structured.value = false
+  original.value = undefined
+  question.value = contains.value = raw.value = ''
+  invalidate()
+}
+function clear() {
+  reset()
+  samples.value = undefined
+  target.value = ''
+  op.success = op.error = ''
+}
+watch(principal, clear, { flush: 'sync' })
+watch(
+  () => op.busy,
+  async (busy) => {
+    if (busy) return
+    await nextTick()
+    if (!op.error) (preview.value ?? summary.value)?.focus()
+  },
+)
+function guard() {
+  op.guard()
+  if (!permitted()) throw new PlatformError(403, 'FORBIDDEN')
+}
+function load() {
+  if (lookup.value || editing.value || !permitted()) return
+  const id = target.value
+  samples.value = undefined
+  return op.run(async () => {
+    const result = await readSamples(id)
+    guard()
+    if (id === target.value) samples.value = result
   })
-  editing.value = key
 }
-function suggest() {
-  const cfg = agent.value.draft
-  const services = cfg.services.map((b) => ({ s: team.value.services.find((s) => s.id === b.id), b }))
-  const allowed = services.flatMap(({ s, b }) =>
-    s?.enabled ? s.capabilities.filter((c) => b.caps.includes(c.id) && s.allowed.includes(c.id)) : [],
-  )
-  const library = services.some(
-    ({ s, b }) =>
-      s?.enabled &&
-      s.knowledgeAccess !== 'none' &&
-      ['knowledge', 'document', 'ragflow'].includes(s.type) &&
-      b.caps.some((id) => s.allowed.includes(id)),
-  )
-  const tool = allowed.some((c) => c.kind === 'tool')
-  candidates.value = candidateQuestions(
-    [cfg.name, cfg.description, cfg.prompt, ...allowed.map((c) => c.name)].join(' '),
-    library,
-    tool,
-  ).filter((c) => !rows.value.some((r) => r.question === c.question))
-  selected.value = []
-  if (!candidates.value.length) toast('当前候选题已全部加入题库')
+function edit(item?: AgentSample, isStructured = false) {
+  const current = samples.value
+  if (!current || op.reason || editing.value || !permitted()) return
+  if (item ? !item.holdout || !current.items.includes(item) : full.value) return
+  reset()
+  op.success = op.error = ''
+  original.value = item
+  question.value = item?.question ?? ''
+  contains.value = item?.contains ?? ''
+  structured.value = item ? !!item.check : isStructured
+  raw.value = item?.check ? JSON.stringify(item.check, null, 2) : ''
+  editing.value = true
+  void nextTick(() => entry.value?.focus())
 }
-function confirmQuestions() {
-  const added = candidates.value
-    .filter((c) => selected.value.includes(c.id))
-    .map((c) => ({ ...clone(c), id: crypto.randomUUID() }))
-  rows.value.push(...added)
-  editing.value = added[0]?.id || ''
-  candidates.value = []
-}
-function remove(i: number) {
-  const c = rows.value[i]
-  if (c.id.startsWith('qa-') && !window.confirm('这是已采纳的回归题，删除后关联反馈无法结案。确定移除吗？'))
-    return
-  rows.value.splice(i, 1)
-  batch.value = undefined
-  editing.value = ''
-}
-async function save() {
-  if (why.value) return false
-  if (!dirty.value) return true
-  const ok = await act(
-    { op: 'agent.checks', id, rev, checkRev: checkRev.value, checks: rows.value },
-    '测试集已保存',
-  )
-  if (!ok || away) return false
-  checkRev.value = agent.value.checkRev || 0
-  rows.value = clone(agent.value.checks || [])
-  batch.value = undefined
-  editing.value = ''
-  return true
-}
-async function stop() {
-  await attempt(() => requestQuality({ team: teamId, op: 'stop', agent: id }))
-}
-async function run() {
+async function verify(check: TrialCheck) {
+  guard()
+  if (!visible()) throw Error(missingSource)
+  const { serviceId, version, name, toolVersion, definitionDigest } = check.binding
+  const changed = () => Error('当前授权或工具版本与合成材料不一致。请核对只读来源，重新导入后确认。')
+  const { definition, access } = await describeCapability({
+    kind: 'tool',
+    id: name,
+    version: toolVersion,
+    serviceId,
+    serviceVersion: version,
+  })
+  guard()
   if (
-    runWhy.value ||
-    !confirm('请确认题面与样例已经脱敏。将逐题调用本机模型并保存报告，不会连接真实业务系统。')
+    access.path !== 'gateway' ||
+    definition.action !== 'stock.read' ||
+    definition.effect !== 'read' ||
+    definition.digest !== definitionDigest
   )
-    return
-  if (!(await save()) || away) return
-  running.value = true
-  batch.value = undefined
-  editing.value = ''
-  try {
-    batch.value = await attempt(() =>
-      requestQuality<Batch>({
-        team: teamId,
-        op: 'batch',
-        agent: id,
-        rev,
-        checkRev: checkRev.value,
-        confirm: true,
-      }),
+    throw changed()
+  const service = await activeService(serviceId, version)
+  guard()
+  // Independent review does not confer the right to bind or run this tool.
+  if (
+    !visible() ||
+    !checkBinding(
+      check,
+      service.tools
+        .filter((tool) => tool.effect === 'read')
+        .map((tool) => ({ ...tool, serviceId: service.serviceId, version: service.version })),
     )
-    if (!away) await attempt(() => refresh())
-  } finally {
-    running.value = false
+  )
+    throw changed()
+  return definition.title
+}
+function inspect(file?: File) {
+  if (op.reason || !structured.value || !permitted() || !visible()) return
+  invalidate()
+  if (file) raw.value = ''
+  const before = raw.value
+  return op.run(async () => {
+    const check = file ? await readCheck(file) : parseCheck(before)
+    const title = await verify(check)
+    if (before === raw.value && editing.value) verified.value = { check, title, file: file?.name }
+  })
+}
+function filePicked(event: Event) {
+  const field = event.target as HTMLInputElement
+  const file = field.files?.[0]
+  field.value = ''
+  if (file) void inspect(file)
+}
+function choose() {
+  if (!op.reason && verified.value && visible() && permitted()) {
+    selected.value = true
+    confirmed.value = false
+    void nextTick(() => confirmBox.value?.focus())
   }
 }
-function exit() {
-  if (running.value && !window.confirm('测试尚未完成，关闭会停止测试。确定关闭？')) return
-  if (dirty.value && !window.confirm('测试集还没保存，确定放弃修改吗？')) return
-  close()
+function save() {
+  const base = samples.value,
+    prior = original.value,
+    agentId = target.value
+  if (!editing.value || !base || reason.value || !permitted()) return
+  const check = structured.value ? verified.value?.check : undefined
+  const item: AgentSample = {
+    id: prior?.id ?? requestId(),
+    question: question.value.trim(),
+    contains: contains.value.trim(),
+    holdout: true,
+    required: true,
+    ...(check && { check }),
+  }
+  const items = prior ? base.items.map((row) => (row === prior ? item : row)) : [...base.items, item]
+  const next = { revision: base.revision, items }
+  return op.submit(async (command) => {
+    guard()
+    if (check) {
+      try {
+        await verify(check)
+      } catch (error) {
+        invalidate()
+        // 首次核验失败时还没发出保存请求，不能把只读核验记成待核单。
+        if (command.lookupOnly) throw error
+        throw Error('未能重新核对只读工具。请检查授权和版本，重新导入再保存。')
+      }
+    }
+    guard()
+    try {
+      const revision = await saveSamples(agentId, next, command)
+      guard()
+      samples.value = { revision, items }
+      reset()
+    } catch (cause) {
+      if (PlatformError.uncertain(cause)) throw cause
+      if (cause instanceof PlatformError && [403, 404].includes(cause.status)) {
+        clear()
+        throw Error('无法维护此助手的保留题。请核对当前空间与核题权限，确认核题人与作者是不同人员。')
+      }
+      if (cause instanceof PlatformError && cause.status === 409)
+        throw Error('共用题集或授权已变化。当前输入仍保留，请核对后重新读取题集。')
+      throw cause
+    }
+  }, '保留题已保存，请通知作者重新读取题集并按当前修订试跑。')
 }
-onBeforeUnmount(() => {
-  away = true
-  if (running.value) void stop()
-})
 </script>
+
 <template>
-  <Modal title="草稿测试集" :width="730" :exit="exit">
-    <div class="stack">
-      <div class="info">
-        <strong>{{ agent.draft.name }} · 草稿 r{{ rev }} · 题集 v{{ checkRev }}</strong> 团队{{
-          team.requireTests ? '要求通过测试' : '默认允许不测试'
-        }}。标为必过的题必须全部通过。题面、样例和报告对团队编辑者可见，请使用虚构或已脱敏数据。
-      </div>
-      <div class="row wrap">
-        <ListChecks class="purple" :size="18" /><strong>{{ rows.length }} / 100 题</strong>
-        <small v-if="score && !running"
-          >通过 {{ score.passed }} · 未通过 {{ score.failed }} · 未验证 {{ score.untested }}</small
-        >
-        <Btn
-          class="text-btn push"
-          :why="
-            running
-              ? '停止或完成试跑后可生成候选题'
-              : rows.length >= 100
-                ? '已达上限，移除一题后可生成候选题'
-                : ''
-          "
-          @click="suggest"
-          >生成候选题</Btn
-        >
-        <Btn
-          class="text-btn"
-          :why="running ? '停止或完成试跑后可添加' : rows.length >= 100 ? '已达上限，移除一题后可添加' : ''"
-          @click="add"
-          ><Plus />添加问题</Btn
-        >
-      </div>
-      <div class="case stack small" v-if="candidates.length">
-        <h3>候选题 · 待人工确认</h3>
-        <p class="hint">
-          按职责与已绑定能力生成，包含交接、错行和业务边界测试。选择适用的问题，核对标准后加入，再保存启用。
-        </p>
-        <label v-for="c in candidates" :key="c.id" class="pick-item" :class="{ on: selected.includes(c.id) }">
-          <input type="checkbox" v-model="selected" :value="c.id" />
-          <div>
-            <strong>{{ c.question }}</strong>
-            <p class="hint">{{ c.rule?.data }}</p>
-            <p class="hint">{{ expectation(c) }}</p>
-          </div>
-        </label>
-        <div class="row wrap">
-          <button class="text-btn" @click="selected = candidates.map((c) => c.id)">全选</button>
-          <button class="text-btn push" @click="candidates = []">取消</button>
-          <Btn
-            class="secondary sm"
-            :why="
-              !selected.length
-                ? '勾选确认后的候选题即可加入'
-                : selected.length + rows.length > 100
-                  ? '题库上限 100 题，请减少选择'
-                  : ''
-            "
-            @click="confirmQuestions"
-            >确认加入 {{ selected.length }} 题</Btn
-          >
-        </div>
-      </div>
-      <div v-if="!rows.length" class="hint">请添加问题，或从候选题中选择合适的检查项。</div>
-      <div v-for="(s, i) in rows" :key="s.id" class="case stack small">
-        <div class="row">
-          <button
-            v-if="!running"
-            class="case-name grow"
-            @click="editing = editing === s.id ? '' : s.id"
-            :aria-expanded="editing === s.id"
-          >
-            <ChevronDown :size="16" :class="{ up: editing === s.id }" /><span class="ellipsis"
-              >{{ i + 1 }}. {{ s.question || '新问题' }}</span
-            >
-          </button>
-          <span v-else class="grow ellipsis">{{ i + 1 }}. {{ s.question }}</span>
-          <small>{{ isRequired(s, team.requireTests) ? '必过' : '选做' }}</small>
-          <Btn class="ico" v-if="!running" tip="移除问题" @click="remove(i)"><Trash2 /></Btn>
-        </div>
-        <QualityRule v-if="editing === s.id && !running" :sample="s" />
-        <p v-else class="hint">{{ expectation(s) }}</p>
-        <details v-if="results.has(s.id)" :open="!results.get(s.id)?.passed">
-          <summary :class="results.get(s.id)?.passed ? 'success' : 'danger-text'">
-            {{
-              results.get(s.id)?.passed
-                ? '通过'
-                : results.get(s.id)?.status === 'unknown'
-                  ? '未核验'
-                  : '未通过'
-            }}
-            · 查看本次回答
-          </summary>
-          <QualityResult :result="results.get(s.id)!" />
-        </details>
-        <small v-else-if="!dirty && !running">{{ lastCheck(s.id) }}</small>
-      </div>
-      <p class="hint">
-        每题独立占用一次模型额度。只使用本机模型、公开团队技能和题中样例，模拟操作不会产生真实业务结果。
-      </p>
-      <QualityProgress v-if="running" :agent="id" />
-      <button v-if="!running && !dirty && !ui.dirty" class="text-btn" @click="go('quality/' + id)">
-        查看历史报告与版本对比
-      </button>
+  <section v-if="permitted()" class="p-panel p-stack checks">
+    <div>
+      <h2>独立核题</h2>
+      <p class="p-muted">请由原稿作者以外的成员维护必过题。这里仅读取同一空间的共用题集，不读取作者草稿。</p>
     </div>
-    <template #footer>
-      <button class="secondary" @click="exit">关闭</button>
-      <template v-if="!running">
-        <Btn v-if="dirty" class="secondary" :why="why" @click="save">保存测试集</Btn>
-        <Btn class="primary" :why="runWhy" @click="run"><Play />{{ dirty ? '保存并测试' : '运行测试' }}</Btn>
+    <div v-if="!samples" class="p-row">
+      <label class="p-field"
+        >助手编号<input
+          v-model.trim="target"
+          maxlength="96"
+          placeholder="向原作者索取助手编号"
+          @keydown.enter.prevent="load"
+      /></label>
+      <Btn class="primary" :why="lookup" @click="load">读取共用题集</Btn>
+    </div>
+    <template v-else>
+      <div class="p-between">
+        <strong ref="summary" tabindex="-1"
+          >助手 {{ target }} · 题集修订 {{ samples.revision }} · 共 {{ samples.items.length }} 题</strong
+        >
+        <div v-if="!editing" class="p-row">
+          <Btn class="secondary" :why="op.reason" @click="load">重新读取题集</Btn>
+          <Btn class="secondary" :why="op.reason" @click="clear">更换助手</Btn>
+        </div>
+      </div>
+      <template v-if="!editing">
+        <div class="p-row">
+          <Btn class="primary" :why="full || (!visible() && missingSource)" @click="edit(undefined, true)"
+            >导入补货核验题</Btn
+          >
+          <Btn class="secondary" :why="full" @click="edit()">添加文字保留题</Btn>
+        </div>
+        <p v-if="!samples.items.length" class="p-muted">
+          题集为空。核题人可以添加保留题，原作者可另行添加人工题或确认生成题。
+        </p>
+        <article v-for="row in samples.items" :key="row.id" class="p-stack sample">
+          <div class="p-between">
+            <strong>{{
+              row.holdout ? '保留题 · 必过' : row.origin ? '已选生成题 · 只读' : '人工题 · 只读'
+            }}</strong>
+            <Btn
+              v-if="row.holdout"
+              class="secondary"
+              :why="op.reason || (!!row.check && !visible() && missingSource)"
+              @click="edit(row)"
+              >替换此保留题</Btn
+            >
+          </div>
+          <p>{{ row.question }}</p>
+          <p class="p-muted">{{ row.check ? '核题说明' : '回答须包含' }}「{{ row.contains }}」</p>
+          <TrialEvidence v-if="row.check" :check="row.check" />
+        </article>
       </template>
-      <button class="secondary" v-else @click="stop"><Square />停止测试</button>
+      <div v-else-if="!op.reason" class="p-stack sample">
+        <h2>{{ original ? '替换' : '新增' }}{{ structured ? '补货核验题' : '文字保留题' }}</h2>
+        <div class="p-grid">
+          <label class="p-field"
+            >问题<textarea ref="entry" v-model="question" rows="3" maxlength="5000" />
+          </label>
+          <label class="p-field"
+            >{{ structured ? '独立核题说明' : '回答须包含'
+            }}<textarea v-model="contains" rows="3" maxlength="500" />
+          </label>
+        </div>
+        <template v-if="structured">
+          <p class="p-muted">
+            只导入合成数据，禁止真实交易、收件地址和凭据。说明供人核对，系统按实际请求和逐行复算判分。
+          </p>
+          <label v-if="!verified" class="p-field"
+            >合成 JSON 文件 · 最大 64 KiB<input
+              type="file"
+              accept=".json,application/json"
+              @change="filePicked"
+          /></label>
+          <details v-if="!verified" :open="!!raw">
+            <summary>粘贴或修改合成 JSON</summary>
+            <label class="p-field"
+              >补货核验数据<textarea v-model="raw" rows="5" maxlength="65536" spellcheck="false" />
+            </label>
+            <Btn class="secondary" :why="!raw.trim() && '请先粘贴补货核验数据'" @click="inspect()"
+              >核对材料与只读版本</Btn
+            >
+          </details>
+          <template v-if="verified">
+            <div class="p-between">
+              <strong ref="preview" tabindex="-1"
+                >已核对{{ verified.file ? '文件 ' + verified.file : '粘贴的合成数据' }}</strong
+              >
+              <Btn class="secondary" @click="invalidate">更换核验数据</Btn>
+            </div>
+            <TrialEvidence :check="verified.check" preview />
+            <Btn v-if="!selected" class="secondary" @click="choose"
+              >选择只读库存版本 · {{ verified.title }} v{{ verified.check.binding.toolVersion }}</Btn
+            >
+            <p v-else class="p-success" role="status">
+              已选择 {{ verified.title }} v{{ verified.check.binding.toolVersion }}。保存前将再次核对授权。
+            </p>
+          </template>
+        </template>
+        <label v-if="!structured || selected"
+          ><input ref="confirmBox" v-model="confirmed" type="checkbox" /> 我已核对问题与依据，确认{{
+            original ? '只替换这道' : '新增这道'
+          }}必过题，保留其他题目。</label
+        >
+        <div class="p-row">
+          <Btn class="primary" :why="reason" @click="save">确认保存保留题</Btn>
+          <Btn class="secondary" @click="op.discard() && reset()">取消编辑</Btn>
+        </div>
+      </div>
     </template>
-  </Modal>
+    <ResourceNotice :op="op" />
+  </section>
 </template>
 <style scoped>
-.case {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+.checks,
+.sample {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.case-name {
-  justify-content: flex-start;
-  font-weight: 550;
-  text-align: left;
-  min-width: 0;
-}
-.case-name:hover,
-summary {
-  color: var(--purple);
-}
-.up {
-  transform: rotate(180deg);
+.sample {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 summary {
   cursor: pointer;
-  font-size: 13px;
 }
-@media (max-width: 530px) {
-  .case {
-    padding: 12px;
-  }
-  .case .row {
-    gap: 6px;
-  }
+input[type='file'],
+textarea {
+  width: 100%;
+  min-width: 0;
 }
 </style>

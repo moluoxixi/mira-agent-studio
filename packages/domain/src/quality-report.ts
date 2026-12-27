@@ -10,14 +10,7 @@ export const scenarios = {
   report: '开放式报告',
 }
 export type Scenario = keyof typeof scenarios
-export const caseNames = {
-  open: '待核实',
-  assigned: '核实中',
-  rejected: '已驳回',
-  accepted: '待回归',
-  closed: '已结案',
-}
-export type CaseStatus = keyof typeof caseNames
+export type CaseStatus = 'open' | 'assigned' | 'rejected' | 'accepted' | 'closed'
 export type CaseEvent = { at: number; action: string; reason: string; by: string }
 export type CaseView = {
   id: string
@@ -110,8 +103,7 @@ export function compareBatches(a: Batch, b: Batch) {
   return { differences, results }
 }
 export const dimensions = ['要求符合度', '完整性', '数据依据', '逻辑', '表达'] as const
-export const risks = { normal: '普通回答', low: '低分或差评', complaint: '纠错投诉', unknown: '无法核验' }
-export type Risk = keyof typeof risks
+export type Risk = 'normal' | 'low' | 'complaint' | 'unknown'
 export type Policy = Record<Risk, number> & {
   rev: number
   reviewHours: number
@@ -226,8 +218,7 @@ export type Metrics = ReturnType<typeof qualityMetrics> & {
     risks: Record<Risk, number>
   }[]
 }
-export const percentage = (n: number | null) => (n == null ? '暂无数据' : Number((100 * n).toFixed(2)) + '%')
-export const costLabel = (cost?: number) => (cost == null ? '未计价' : cost + ' 元')
+const percentage = (n: number | null) => (n == null ? '暂无数据' : Number((100 * n).toFixed(2)) + '%')
 const subtotal = (amount: number, unpriced: number, total: number) =>
   !unpriced ? amount : unpriced === total ? '未计价' : amount + '（另有 ' + unpriced + ' 条未计价）'
 export function reportRows(m: Metrics): [string, number | string][] {
@@ -280,15 +271,4 @@ export type QualityBoard = {
   reviews: AssessmentView[]
   notices: Notice[]
   policy: Policy
-}
-export type Evidence = {
-  runId: string
-  accessStamp: string
-  question: string
-  answer: string
-  details: string[]
-  history?: Pick<Verification, 'at' | 'status'>[]
-  redacted: boolean
-  session?: string
-  jobId?: string
 }

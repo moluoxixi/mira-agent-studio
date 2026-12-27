@@ -1,5 +1,11 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.found;
+import static io.mira.platform.DomainInput.object;
+import static io.mira.platform.DomainInput.write;
+import static io.mira.platform.protocol.Fields.expected;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -7,17 +13,19 @@ import io.mira.platform.Db03Knowledge.Check;
 import io.mira.platform.knowledge.DocumentPage;
 import io.mira.platform.knowledge.Hit;
 import io.mira.platform.knowledge.Products;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.expected;
-import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.object;
-import static io.mira.platform.DomainInput.write;
-
 final class Db03KnowledgeCalls {
+    static final Map<String, Set<String>> ROUTES =
+            Map.of("knowledge", Set.of("probe", "search", "documents", "chunks"));
+
     private final Database db;
     private final Db03Access access;
     private final Db03Budget budget;
@@ -32,10 +40,10 @@ final class Db03KnowledgeCalls {
 
     Object request(Db03Actor a, String op, JsonNode in) {
         switch (op) {
-            case "knowledge.probe" -> write(in, "sourceId");
+            case "knowledge.probe" -> write(in, "sourceId", "lookupOnly");
             case "knowledge.search" -> {
                 if (in.has("lookupOnly")) {
-                    DomainInput.only(in, "requestId", "lookupOnly", "basisId");
+                    Fields.only(in, "requestId", "lookupOnly", "basisId");
                     if (!Fields.bool(in, "lookupOnly")) throw Failure.invalid();
                     return result(a, op, in, searchOrigin(a, in));
                 }
@@ -43,16 +51,17 @@ final class Db03KnowledgeCalls {
                 Fields.query(in);
             }
             case "knowledge.documents" -> {
-                write(in, "page");
+                write(in, "page", "lookupOnly");
                 if (Fields.positive(in, "page") > 10000) throw Failure.invalid();
             }
             case "knowledge.chunks" -> {
-                write(in, "page", "documentPage", "documentId");
+                write(in, "page", "documentPage", "documentId", "lookupOnly");
                 long page = Fields.positive(in, "documentPage");
                 if (page > 10000 || Fields.positive(in, "page") > 10000) throw Failure.invalid();
                 String id = Fields.id(in, "documentId");
                 var lookup = object().put("requestId", Secrets.hash("page", Fields.id(in, "requestId")))
                         .put("expectedRevision", expected(in)).put("page", page);
+                if (in.has("lookupOnly")) lookup.set("lookupOnly", in.get("lookupOnly"));
                 db.transaction(() -> {
                     access.require(a, op);
                     return null;
@@ -82,38 +91,85 @@ final class Db03KnowledgeCalls {
 
     private ObjectNode once(Db03Actor a, String op, JsonNode in) {
         var outbound = new AtomicReference<Check>();
-        var receipt = (JsonNode) access.command(a, op, in, () -> {
-            var check = plan(a, op, in, expected(in));
-            String origin = op.equals("knowledge.search") ? searchOrigin(a, in) : Database.id();
-            long now = System.currentTimeMillis();
-            if (op.equals("knowledge.probe")) changed(db.update("test.start", a.tenant(), origin, "knowledge",
-                    check.source().id(), expected(in), check.digest(), a.actor(), a.space(), now));
-            budget.reserve(a, origin, op, check.target().unitE8(),
-                    new Db03Budget.Usage(in.has("basisId") ? Fields.id(in, "basisId") : null, null, null, null));
-            changed(db.update("kb.use", a.tenant(), origin, a.actor(), a.space(), check.membership(),
-                    op, check.source().id(), check.digest(), expected(in), check.grant(), now));
-            budget.sent(a, origin);
-            outbound.set(check);
-            return object().put("origin", origin);
-        });
+        var receipt =
+                (JsonNode)
+                        access.resourceCommand(
+                                a,
+                                op,
+                                in,
+                                () -> {
+                                    var check = plan(a, op, in, expected(in));
+                                    String origin =
+                                            op.equals("knowledge.search")
+                                                    ? searchOrigin(a, in)
+                                                    : Database.id();
+                                    long now = System.currentTimeMillis();
+                                    if (op.equals("knowledge.probe"))
+                                        changed(
+                                                db.model.write(
+                                                        new ModelStore.TestStart(
+                                                                a.tenant(),
+                                                                origin,
+                                                                "knowledge",
+                                                                check.source().id(),
+                                                                expected(in),
+                                                                check.digest(),
+                                                                a.actor(),
+                                                                a.space(),
+                                                                now)));
+                                    budget.reserve(
+                                            a,
+                                            origin,
+                                            op,
+                                            check.target().unitE8(),
+                                            new Db03Budget.Usage(
+                                                    in.has("basisId")
+                                                            ? Fields.id(in, "basisId")
+                                                            : null,
+                                                    null,
+                                                    null,
+                                                    null));
+                                    changed(
+                                            db.knowledge.write(
+                                                    new KnowledgeStore.KbUse(
+                                                            a.tenant(),
+                                                            origin,
+                                                            a.actor(),
+                                                            a.space(),
+                                                            check.membership(),
+                                                            op,
+                                                            check.source().id(),
+                                                            check.digest(),
+                                                            expected(in),
+                                                            check.grant(),
+                                                            now)));
+                                    budget.sent(a, origin);
+                                    outbound.set(check);
+                                    return object().put("origin", origin);
+                                });
         String origin = receipt.path("origin").asText();
         if (outbound.get() != null) send(a, op, in, origin, outbound.get());
         return result(a, op, in, origin);
     }
 
     private ObjectNode result(Db03Actor a, String op, JsonNode in, String origin) {
-        return db.transaction(() -> {
-            access.require(a, op);
-            var row = found(db.one("kb.read", a.tenant(), origin, a.actor(), a.space()));
-            if (!op.equals(row.text("action"))) throw Failure.invisible();
-            Db03Knowledge.current(row, plan(a, op, in, row.number("revision")));
-            return switch (row.text("state")) {
-                case "done" -> access.content(a, "kb-result", row.text("result_id"));
-                case "mismatch" -> throw Failure.mismatch();
-                case "rejected" -> throw Failure.forbidden();
-                default -> throw new Failure(409, "DELIVERY_UNKNOWN");
-            };
-        });
+        return db.transaction(
+                () -> {
+                    access.require(a, op);
+                    var row =
+                            found(
+                                    db.knowledge.read(
+                                            new KnowledgeStore.KbRead(
+                                                    a.tenant(), origin, a.actor(), a.space())));
+                    if (!op.equals(row.action())) throw Failure.invisible();
+                    Db03Knowledge.current(row, plan(a, op, in, row.revision()));
+                    return switch (row.state()) {
+                        case "done" -> access.content(a, "kb-result", row.result_id());
+                        case "mismatch" -> throw Failure.mismatch();
+                        case "rejected" -> throw Failure.forbidden();
+                        default -> throw new Failure(409, "DELIVERY_UNKNOWN");
+                    };
+                });
     }
 
     private void send(Db03Actor a, String op, JsonNode in, String origin, Check check) {
@@ -140,35 +196,64 @@ final class Db03KnowledgeCalls {
         }
         var found = hits;
         var documentPage = page;
-        db.transaction(() -> {
-            budget.settle(a, origin, target.unitE8());
-            try {
-                if (!plan(a, op, in, expected(in)).equals(check)) throw Failure.forbidden();
-            } catch (Failure denied) {
-                finish(a, origin, probe, "rejected", null);
-                return null;
-            }
-            ObjectNode result;
-            if (probe) {
-                long expires = Math.min(System.currentTimeMillis() + 300000L, source.expires());
-                changed(db.update("kb.test", a.tenant(), origin, target.kind(), check.packageDigest(), source.id(),
-                        check.digest(), expected(in), a.actor(), a.space(), check.membership(), check.grant(), expires));
-                result = object().put("sourceId", source.id()).put("title", source.title())
-                        .put("provider", target.kind()).put("confirmation", origin).put("expiresMs", expires);
-            } else if (found != null) result = citations(a, origin, found, in);
-            else result = documents(a, op, check, documentPage);
-            finish(a, origin, probe, "done", access.putContent(a, "kb-result", result));
-            return null;
-        });
+        db.transaction(
+                () -> {
+                    budget.settle(a, origin, target.unitE8());
+                    try {
+                        if (!plan(a, op, in, expected(in)).equals(check)) throw Failure.forbidden();
+                    } catch (Failure denied) {
+                        finish(a, origin, probe, "rejected", null);
+                        return null;
+                    }
+                    ObjectNode result;
+                    if (probe) {
+                        long expires =
+                                Math.min(System.currentTimeMillis() + 300000L, source.expires());
+                        changed(
+                                db.knowledge.write(
+                                        new KnowledgeStore.KbTest(
+                                                a.tenant(),
+                                                origin,
+                                                target.kind(),
+                                                check.packageDigest(),
+                                                source.id(),
+                                                check.digest(),
+                                                expected(in),
+                                                a.actor(),
+                                                a.space(),
+                                                check.membership(),
+                                                check.grant(),
+                                                expires)));
+                        result =
+                                object().put("sourceId", source.id())
+                                        .put("title", source.title())
+                                        .put("provider", target.kind())
+                                        .put("confirmation", origin)
+                                        .put("expiresMs", expires);
+                    } else if (found != null) result = citations(a, origin, found, in);
+                    else result = documents(a, op, check, documentPage);
+                    finish(a, origin, probe, "done", access.putContent(a, "kb-result", result));
+                    return null;
+                });
     }
 
     private void finish(Db03Actor a, String origin, boolean probe, String state, String content) {
-        changed(db.update("kb.finish", state, content, a.tenant(), origin));
-        if (probe) changed(db.update("test.finish", switch (state) {
-            case "done" -> "verified";
-            case "mismatch" -> "failed";
-            default -> state;
-        }, System.currentTimeMillis(), null, a.tenant(), origin));
+        changed(
+                db.knowledge.write(
+                        new KnowledgeStore.KbFinish(state, content, a.tenant(), origin)));
+        if (probe)
+            changed(
+                    db.model.write(
+                            new ModelStore.TestFinish(
+                                    switch (state) {
+                                        case "done" -> "verified";
+                                        case "mismatch" -> "failed";
+                                        default -> state;
+                                    },
+                                    System.currentTimeMillis(),
+                                    null,
+                                    a.tenant(),
+                                    origin)));
     }
 
     private ObjectNode citations(Db03Actor a, String origin, List<Hit> hits, JsonNode in) {
@@ -179,10 +264,23 @@ final class Db03KnowledgeCalls {
             var snapshot = object().put("citationId", id).put("documentId", hit.documentId()).put("chunkId", hit.chunkId())
                     .put("title", hit.title()).put("score", hit.score()).put("text", hit.text());
             String content = access.putContent(a, "citation", snapshot);
-            changed(db.update("kb.snapshot", a.tenant(), id, origin, content, Db03Access.digest(snapshot)));
-            changed(db.update("kb.lineage", a.tenant(), id, "search", origin, System.currentTimeMillis()));
-            if (in.has("basisId")) changed(db.update("kb.lineage", a.tenant(), id, "chatBasis",
-                    Fields.id(in, "basisId"), System.currentTimeMillis()));
+            changed(
+                    db.knowledge.write(
+                            new KnowledgeStore.KbSnapshot(
+                                    a.tenant(), id, origin, content, Secrets.digest(snapshot))));
+            changed(
+                    db.knowledge.write(
+                            new KnowledgeStore.KbLineage(
+                                    a.tenant(), id, "search", origin, System.currentTimeMillis())));
+            if (in.has("basisId"))
+                changed(
+                        db.knowledge.write(
+                                new KnowledgeStore.KbLineage(
+                                        a.tenant(),
+                                        id,
+                                        "chatBasis",
+                                        Fields.id(in, "basisId"),
+                                        System.currentTimeMillis())));
             items.add(snapshot);
         }
         return result;
@@ -196,11 +294,23 @@ final class Db03KnowledgeCalls {
                 var record = Json.object(Json.bytes(row));
                 if (op.equals("knowledge.documents") && record.path("ready").asBoolean()) {
                     String doc = Secrets.hash(check.binding(), Fields.id(record, "id"));
-                    String version = Db03Access.digest(record);
-                    db.update("kb.doc", a.tenant(), doc, check.binding(), Secrets.hash(Fields.string(record, "id")));
-                    if (db.one("kb.version", a.tenant(), doc, version) == null) {
-                        changed(db.update("kb.page", a.tenant(), doc, version, access.putContent(a, "kb-doc", record),
-                                System.currentTimeMillis()));
+                    String version = Secrets.digest(record);
+                    db.knowledge.write(
+                            new KnowledgeStore.KbDoc(
+                                    a.tenant(),
+                                    doc,
+                                    check.binding(),
+                                    Secrets.hash(Fields.string(record, "id"))));
+                    if (db.knowledge.read(new KnowledgeStore.KbVersion(a.tenant(), doc, version))
+                            == null) {
+                        changed(
+                                db.knowledge.write(
+                                        new KnowledgeStore.KbPage(
+                                                a.tenant(),
+                                                doc,
+                                                version,
+                                                access.putContent(a, "kb-doc", record),
+                                                System.currentTimeMillis())));
                     }
                     record.put("documentVersion", version);
                 }

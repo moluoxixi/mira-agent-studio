@@ -8,16 +8,8 @@ import type { TaskStep } from '@mira/domain/execution'
 import { digest, fingerprint } from '@mira/runner/guards'
 import { actions, eventKey, failureStatuses, outcome } from './logs-safe.ts'
 
-export const logSources = [
-  'billingEntries',
-  'gatewayEvents',
-  'billingCalls',
-  'audit',
-  'runs',
-  'jobs',
-  'staffCases',
-] as const
-export type LogSource = (typeof logSources)[number]
+import type { LogSource } from '../../infrastructure/storage/schema.ts'
+export { logSources, type LogSource } from '../../infrastructure/storage/schema.ts'
 
 function uniqueMember(team: Space, name: string) {
   const matches = team.members.filter((m) => m.name === name)

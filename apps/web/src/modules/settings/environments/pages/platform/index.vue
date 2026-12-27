@@ -80,8 +80,8 @@ function refresh() {
 function configure() {
   if (!draft.value || checkSuite(draft.value)) return
   const copy = { ...draft.value }
-  return op.submit(async (key) => {
-    await saveEnvironment(key, copy)
+  return op.submit(async (command) => {
+    await saveEnvironment(command, copy)
     await read()
   }, '配置已保存。请核对新修订的验证状态。')
 }
@@ -97,8 +97,8 @@ function recheck(s: Suite) {
     return
   const target = { ...s }
   return op.submit(
-    async (key) => {
-      await checkEnvironment(key, target)
+    async (command) => {
+      await checkEnvironment(command, target)
       await read()
     },
     first
@@ -120,8 +120,8 @@ function publish(s: Pick<Suite, 'suiteId' | 'revision' | 'sequence' | 'checkNo'>
   )
     return
   return op.submit(
-    async (key) => {
-      await publishEnvironment(key, pin, value)
+    async (command) => {
+      await publishEnvironment(command, pin, value)
       await read()
     },
     value ? '已发布演练修订' : '已撤回该修订',
@@ -131,8 +131,8 @@ function bind() {
   if (!draft.value || invalidName.value) return
   const copy = { ...draft.value },
     id = name.value.trim()
-  return op.submit(async (key) => {
-    await bindEnvironment(key, copy, id)
+  return op.submit(async (command) => {
+    await bindEnvironment(command, copy, id)
     await read()
   }, '已绑定到当前空间')
 }

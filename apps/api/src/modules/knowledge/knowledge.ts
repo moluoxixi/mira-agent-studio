@@ -1,21 +1,28 @@
-import type { DatabaseSync } from 'node:sqlite'
-import { libraryScope, setLibraryPolicy } from './library-access.ts'
+import { installKnowledge } from '../../infrastructure/storage/schema.ts'
+import { knowledgeQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
+import {
+  libraryScope,
+  setLibraryPolicy,
+  bindPolicySources,
+  original,
+  policyText,
+} from '../library-access/public.ts'
 import { editFolder, folderOf, batchDocuments } from './documents.ts'
 import { isLibrary, libraryGrant, searchableDocument } from '@mira/domain/knowledge'
 import { effectiveEdition, editionStatus } from '@mira/domain/policy-doc'
-import { bindPolicySources, original, policyText } from './policy-doc-source.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Service } from '@mira/contracts/mcp'
 import type { Space, Run, Action } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { DocumentMeta, Excerpt } from '@mira/contracts/knowledge'
 import { retrieve } from './providers.ts'
-export { retrieve } from './providers.ts'
 import { words, splitText, searchSubject, relevantPassages } from './local-retrieval.ts'
 export { splitText, excerpt } from './local-retrieval.ts'
 import { allow, check, number, required, text, uid, digest } from '../../domain/core.ts'
 import { beginExternal, endExternal } from '../billing/public.ts'
-import { beginEgress, projectQuestion, type Identity } from '../connections/public.ts'
+import { type Identity } from '../connections/public.ts'
+import { beginEgress, projectQuestion } from '../egress/public.ts'
 
 export function library(name: string, description: string, remote?: { id: string }) {
   const id = uid(),
@@ -41,33 +48,27 @@ export function library(name: string, description: string, remote?: { id: string
   return service
 }
 export class Knowledge {
-  db: DatabaseSync
-  constructor(db: DatabaseSync) {
+  db: Connection
+  constructor(db: Connection) {
     this.db = db
-    db.exec(
-      "CREATE TABLE IF NOT EXISTS documents(team TEXT,service TEXT,doc TEXT,v INTEGER,body TEXT,meta TEXT,PRIMARY KEY(team,service,doc,v)); CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(team UNINDEXED, service UNINDEXED, doc UNINDEXED, label UNINDEXED, part UNINDEXED, body UNINDEXED, terms, tokenize='unicode61')",
-    )
+    installKnowledge(db)
   }
   rebuild() {
-    this.db.exec('DELETE FROM passages')
-    const insert = this.db.prepare('INSERT INTO passages VALUES(?,?,?,?,?,?,?)')
-    const latest = this.db
-      .prepare(
-        'SELECT * FROM documents d WHERE v=(SELECT MAX(v) FROM documents WHERE team=d.team AND service=d.service AND doc=d.doc)',
-      )
-      .all()
+    knowledgeQueries(this.db).removePassagesByRowid({})
+    const insert = knowledgeQueries(this.db).addPassages
+    const latest = knowledgeQueries(this.db).listDocumentsByV({})
     for (const row of latest) {
       const doc = JSON.parse(String(row.meta)) as DocumentMeta
       splitText(String(row.body)).forEach((body, i) =>
-        insert.run(
-          row.team,
-          row.service,
-          row.doc,
-          doc.name + ' v' + doc.v,
-          i + 1,
+        insert({
+          team: row.team,
+          service: row.service,
+          doc: row.doc,
+          label: doc.name + ' v' + doc.v,
+          part: i + 1,
           body,
-          words(doc.name + ' ' + body).join(' '),
-        ),
+          terms: words(doc.name + ' ' + body).join(' '),
+        }),
       )
     }
   }
@@ -78,7 +79,7 @@ export class Knowledge {
     )
   }
   read(team: Space, me: Member, input: Action) {
-    bindPolicySources(this, team)
+    bindPolicySources(this.db, team)
     const s = required(team.services.find((s) => s.id === input.id && isLibrary(s)))
     const docs = libraryScope(team, s, [me.id], 'read')
     allow(!docs || docs.includes(input.doc), '这份文档未授权')
@@ -103,13 +104,19 @@ export class Knowledge {
     allow(canOpen(v), '该版本未正式生效，仅负责人和审批人可查阅')
     allow(!rule || input.v !== undefined, '制度文档必须指定版本，不能作为无版本副本分发')
     const version = required(
-      this.db
-        .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-        .get(s.homeTeam || source.team.id, source.service.id, doc.id, v),
+      knowledgeQueries(this.db).getDocumentsBodyByTeamServiceDoc({
+        team: s.homeTeam || source.team.id,
+        service: source.service.id,
+        doc: doc.id,
+        v,
+      }),
     )
-    const versions = this.db
-      .prepare('SELECT meta FROM documents WHERE team=? AND service=? AND doc=? ORDER BY v DESC')
-      .all(s.homeTeam || source.team.id, source.service.id, doc.id)
+    const versions = knowledgeQueries(this.db)
+      .listDocumentsMetaByTeamServiceDoc({
+        team: s.homeTeam || source.team.id,
+        service: source.service.id,
+        doc: doc.id,
+      })
       .map((r) => JSON.parse(String(r.meta)) as DocumentMeta)
       .filter((d) => canOpen(d.v))
       .map((d) => {
@@ -170,21 +177,23 @@ export class Knowledge {
     if (input.op === 'kb.folder') return editFolder(s, input)
     if (input.op === 'kb.documents')
       return batchDocuments(this.db, team, s, input, (doc, content) => {
-        this.db
-          .prepare('DELETE FROM passages WHERE team=? AND service=? AND doc=?')
-          .run(team.id, s.id, doc.id)
-        const insert = this.db.prepare('INSERT INTO passages VALUES(?,?,?,?,?,?,?)')
+        knowledgeQueries(this.db).removePassagesByTeamServiceDoc({
+          team: team.id,
+          service: s.id,
+          doc: doc.id,
+        })
+        const insert = knowledgeQueries(this.db).addPassagesForModify
         const parts = splitText(content)
         parts.forEach((part, i) =>
-          insert.run(
-            team.id,
-            s.id,
-            doc.id,
-            doc.name + ' v' + doc.v,
-            i + 1,
-            part,
-            words(doc.name + ' ' + part).join(' '),
-          ),
+          insert({
+            team: team.id,
+            service: s.id,
+            doc: doc.id,
+            label: doc.name + ' v' + doc.v,
+            part: i + 1,
+            body: part,
+            terms: words(doc.name + ' ' + part).join(' '),
+          }),
         )
         doc.chunks = parts.length
       })
@@ -195,12 +204,12 @@ export class Knowledge {
     s.at = Math.max(s.at + 1, Date.now())
     const id = old?.id || uid()
     const dropIndex = () =>
-      this.db.prepare('DELETE FROM passages WHERE team=? AND service=? AND doc=?').run(team.id, s.id, id)
+      knowledgeQueries(this.db).removePassagesByTeamServiceDoc({ team: team.id, service: s.id, doc: id })
     if (input.op === 'kb.remove') {
       const doc = required(old)
       check(!s.copies?.some((c) => c.doc === doc.id), '此文档仍有 RAGFlow 索引副本，请先在权限与设置中清理')
       dropIndex()
-      this.db.prepare('DELETE FROM documents WHERE team=? AND service=? AND doc=?').run(team.id, s.id, id)
+      knowledgeQueries(this.db).removeDocumentsByTeamServiceDoc({ team: team.id, service: s.id, doc: id })
       for (const g of [...(s.policy?.grants || []), ...(s.policy?.shares || [])])
         if (g.docs) g.docs = g.docs.filter((d) => d !== id)
       s.documents = docs.filter((d) => d.id !== id)
@@ -255,13 +264,26 @@ export class Knowledge {
       chars: content.length,
       chunks: parts.length,
     }
-    this.db
-      .prepare('INSERT INTO documents VALUES (?,?,?,?,?,?)')
-      .run(team.id, s.id, id, v, content, JSON.stringify(doc))
+    knowledgeQueries(this.db).addDocuments({
+      team: team.id,
+      service: s.id,
+      doc: id,
+      v,
+      body: content,
+      meta: JSON.stringify(doc),
+    })
     dropIndex()
-    const insert = this.db.prepare('INSERT INTO passages VALUES(?,?,?,?,?,?,?)')
+    const insert = knowledgeQueries(this.db).addPassagesForModify
     parts.forEach((body, i) =>
-      insert.run(team.id, s.id, id, name + ' v' + v, i + 1, body, words(name + ' ' + body).join(' ')),
+      insert({
+        team: team.id,
+        service: s.id,
+        doc: id,
+        label: name + ' v' + v,
+        part: i + 1,
+        body,
+        terms: words(name + ' ' + body).join(' '),
+      }),
     )
     s.documents = [doc, ...docs.filter((d) => d.id !== id)]
     return {
@@ -272,7 +294,7 @@ export class Knowledge {
     }
   }
   search(team: Space, id: string, question: string, principals?: string[], at = Date.now()): Excerpt[] {
-    bindPolicySources(this, team)
+    bindPolicySources(this.db, team)
     const s = required(
       team.services.find((s) => s.id === id && isLibrary(s)),
       '知识库不存在',
@@ -297,9 +319,12 @@ export class Knowledge {
       if (permitted && !permitted.includes(p.doc)) continue
       const e = effectiveEdition(p, at)
       if (!e) continue
-      const body = this.db
-        .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-        .get(s.homeTeam || source.team.id, local.id, p.doc, e.v)
+      const body = knowledgeQueries(this.db).getDocumentsBodyByTeamServiceDoc({
+        team: s.homeTeam || source.team.id,
+        service: local.id,
+        doc: p.doc,
+        v: e.v,
+      })
       check(body, '无法核实生效版本，请联系知识负责人')
       const paragraph = splitText(String(body.body))[e.part - 1]
       check(paragraph, '无法核实制度原文，请联系知识负责人')
@@ -336,13 +361,18 @@ export class Knowledge {
       )
     formal.sort((a, b) => b.score - a.score)
     if (formal.length >= 4 || (permitted && !permitted.length)) return formal.slice(0, 4)
-    const candidates = this.db
-      .prepare(
-        'SELECT doc,label,part,body,terms,bm25(passages) AS score FROM passages WHERE team=? AND service=? AND passages MATCH ? ' +
-          (permitted ? ' AND doc IN (SELECT value FROM json_each(?)) ' : '') +
-          ' ORDER BY score, rowid LIMIT 16',
-      )
-      .all(s.homeTeam || source.team.id, local.id, query, ...(permitted ? [JSON.stringify(permitted)] : []))
+    const candidates = permitted
+      ? knowledgeQueries(this.db).listPassagesByTeamServiceDoc({
+          team: s.homeTeam || source.team.id,
+          service: local.id,
+          query,
+          permitted: JSON.stringify(permitted),
+        })
+      : knowledgeQueries(this.db).listPassagesByTeamService({
+          team: s.homeTeam || source.team.id,
+          service: local.id,
+          query,
+        })
     const other = relevantPassages(candidates, terms)
       .slice(0, 4 - formal.length)
       .map((row) => ({
@@ -363,7 +393,7 @@ export class Knowledge {
 // All callers enter here with a server-constructed identity. A staff delegation
 // intersects both principals before retrieval and again before returning content.
 export async function searchLibrary(
-  store: Store,
+  store: Workspace,
   team: Space,
   service: Service,
   actor: Identity,
@@ -381,7 +411,7 @@ export async function searchLibrary(
 ) {
   allow(principals.includes(actor.user) && actor.team === team.id)
   signal.throwIfAborted()
-  team = bindPolicySources(store, store.space(actor.user, team.id).team)
+  team = store.space(actor.user, team.id).team
   const fresh = required(team.services.find((s) => s.id === service.id))
   allow(
     fresh.at === service.at &&
@@ -543,9 +573,12 @@ export async function searchLibrary(
         const origin = required(hit.origin)
         const doc = required(service.documents?.find((d) => d.id === origin.doc && d.v === origin.version))
         const row = required(
-          store.db
-            .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-            .get(service.homeTeam || team.id, service.id, doc.id, doc.v),
+          knowledgeQueries(store.db).getDocumentsBodyByTeamServiceDoc({
+            team: service.homeTeam || team.id,
+            service: service.id,
+            doc: doc.id,
+            v: doc.v,
+          }),
         )
         allow(
           normalized(String(row.body)).includes(normalized(hit.text)),

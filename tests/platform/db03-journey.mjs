@@ -4,6 +4,7 @@ import { businessPermissions, modelServer, prepareModel } from './db03-model-hel
 export const agents = '/api/v1/agents/'
 export const agentId = 'clerk'
 export const workflow = ['content', 'model', 'runtime', 'release']
+/** @satisfies {import('@mira/contracts/agent-studio').AgentConfiguration} */
 export const baseConfig = {
   execution: 'answer',
   delivery: 'whole',
@@ -54,6 +55,7 @@ export function releasePermissions(f, requireTests = true) {
 
 export async function journey(t, options = {}) {
   const f = await db03Fixture(t, {
+    backend: options.backend,
     capabilities: [...workflow, ...(options.capabilities ?? [])],
     tenants: options.tenants,
   })

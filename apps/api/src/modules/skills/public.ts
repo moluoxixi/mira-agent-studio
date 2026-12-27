@@ -22,4 +22,3 @@ export {
   retireSkillListing,
 } from './skill-distribution.ts'
 export { projectSkills, revokeSkillGrants } from './skill-management.ts'
-export { importFromSource } from './skills.ts'

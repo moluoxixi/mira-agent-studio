@@ -3,8 +3,10 @@ package io.mira.platform.governance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
+
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.Map;
 

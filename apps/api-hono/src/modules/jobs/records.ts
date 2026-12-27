@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import {
   Database,
@@ -14,13 +15,20 @@ import {
   string,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
-import { fields, type Db03Deployments, type Db03Agents, type Selection } from '../release/public.ts'
+import {
+  fields,
+  type Db03Deployments,
+  type AgentContent,
+  type Collaborators,
+  type Selection,
+} from '../release/public.ts'
 import type { Db03Knowledge } from '../knowledge/public.ts'
+import { bindingKey, builtin, isToolSet } from '@mira/contracts/tool-binding'
 import type { Db03Enterprise } from '../enterprise/public.ts'
 import type { Db03Model } from '../model/public.ts'
 import type { Db03Runtime } from '../runtime/public.ts'
+import { Db03Collaboration } from '../collaboration/public.ts'
 import { JobEvents, summary, terminal } from './events.ts'
 import { PurchaseSteps } from './purchase.ts'
 import { JobFiles } from './files.ts'
@@ -28,15 +36,16 @@ import { JobFiles } from './files.ts'
 export function collaborative(selected: Selection) {
   return Array.isArray(selected.config.collaborators) && selected.config.collaborators.length > 0
 }
-export function owner(a: Db03Actor, row: Row) {
-  if (a.actor !== row.text('actor') || a.space !== row.fields.space_id) throw Failure.invisible()
+export function owner(a: Db03Actor, row: Views['ChatGetView'] | Views['JobGetView']) {
+  if (a.actor !== row.actor || a.space !== row.space_id) throw Failure.invisible()
 }
 
 export class JobRecords {
   protected readonly db: Database
   protected readonly access: Db03Access
   protected readonly deployments: Db03Deployments
-  protected readonly agents: Db03Agents
+  protected readonly assets: AgentContent
+  private readonly collaborators: Collaborators
   protected readonly runtime: Db03Runtime
   protected readonly models: Db03Model
   protected readonly knowledge: Db03Knowledge | null
@@ -44,20 +53,22 @@ export class JobRecords {
   protected readonly events: JobEvents
   protected readonly purchases: PurchaseSteps
   protected readonly files: JobFiles
+  private readonly reviews: Db03Collaboration | null
   constructor(
     db: Database,
     access: Db03Access,
     deployments: Db03Deployments,
-    agents: Db03Agents,
+    assets: AgentContent,
+    collaborators: Collaborators,
     runtime: Db03Runtime,
     models: Db03Model,
     knowledge: Db03Knowledge | null,
-    enterprise: Db03Enterprise | null,
   ) {
     this.db = db
     this.access = access
     this.deployments = deployments
-    this.agents = agents
+    this.assets = assets
+    this.collaborators = collaborators
     this.runtime = runtime
     this.models = models
     this.knowledge = knowledge
@@ -70,37 +81,47 @@ export class JobRecords {
       if (positive(selected.config, 'knowledgeRevision') !== revision)
         throw new Failure(409, 'RECONFIRM_REQUIRED')
     })
-    this.enterprise = enterprise
+    this.enterprise = assets.enterprise
     this.files = new JobFiles(db, access)
     this.events = new JobEvents(db, access)
     this.purchases = new PurchaseSteps(db, this.events)
+    this.reviews = db.enabled('collaboration')
+      ? new Db03Collaboration(db, access, collaborators, assets, this.requireJob.bind(this), models, runtime)
+      : null
+  }
+
+  collaboration() {
+    if (!this.reviews) throw Failure.forbidden()
+    return this.reviews
   }
 
   protected read(a: Db03Actor, op: string, input: Json) {
     const { db, events } = this
     this.access.require(a, op === 'jobs.answer' ? 'jobs.read' : op)
     if (op === 'jobs.list') {
+      this.access.require(a, 'jobs.read')
       shape(input)
       const items: Json[] = []
-      for (const row of db.all('job.recent', a.tenant, a.actor, a.space)) {
+      for (const row of db.jobs.jobRecent({ tenantId: a.tenant, actor: a.actor, spaceId: a.space })) {
         try {
-          this.requireJob(a, row.text('job_id'))
+          this.visible(a, row)
           items.push(summary(row))
         } catch (error) {
           if (!(error instanceof Failure) || error.status !== 404) throw error
         }
       }
+      this.markCancellable(a, items)
       return { items }
     }
     if (op === 'jobs.download') {
       only(input, 'jobId', 'fileId')
       const file = id(input, 'fileId'),
-        uses = db.all('job.fileUses', a.tenant, file)
+        uses = db.jobs.jobFileUses({ tenantId: a.tenant, fileId: file })
       if ('jobId' in input) {
         const job = id(input, 'jobId')
         this.requireJob(a, job)
-        if (!uses.some((use) => use.text('job_id') === job)) throw Failure.invisible()
-      } else for (const use of uses) this.requireJob(a, use.text('job_id'))
+        if (!uses.some((use) => use.job_id === job)) throw Failure.invisible()
+      } else for (const use of uses) this.requireJob(a, use.job_id)
       return this.files.file(a, file, 'download')
     }
     const job = id(input, 'jobId')
@@ -109,26 +130,25 @@ export class JobRecords {
     if (op === 'jobs.answer') return this.answer(a, job)
     if (op === 'jobs.export') {
       const last = this.requireJob(a, job)
-      if (last.text('channel') !== 'chat') throw Failure.invisible()
-      const sessionId = last.text('session_id'),
+      if (last.channel !== 'chat') throw Failure.invisible()
+      const sessionId = last.session_id,
         items: Json[] = []
       let size = 0
-      for (const entry of db.all(
-        'job.history',
-        a.tenant,
+      for (const entry of db.jobs.jobHistory({
+        tenantId: a.tenant,
         sessionId,
-        a.actor,
-        a.space,
-        last.number('round'),
-      )) {
-        const jobId = entry.text('job_id'),
+        actor: a.actor,
+        spaceId: a.space,
+        round: last.round,
+      })) {
+        const jobId = entry.job_id,
           row = this.requireJob(a, jobId),
-          state = row.text('state')
+          state = row.state
         if (!terminal.has(state)) throw conflict()
         const turn = {
           jobId,
-          round: row.number('round'),
-          version: row.number('version'),
+          round: row.round,
+          version: row.version,
           state,
           text: string(this.input(a, jobId), 'text'),
           ...(state === 'succeeded' ? { answer: string(events.answer(a, row), 'text') } : {}),
@@ -137,13 +157,21 @@ export class JobRecords {
         if (size > 8 * 1024 * 1024) throw new Failure(413, 'EXPORT_LIMIT')
         items.push(turn)
       }
-      if (items.length !== last.number('round')) throw conflict()
+      if (items.length !== last.round) throw conflict()
       return { sessionId, items }
     }
     if (op !== 'jobs.read') throw Failure.invisible()
     const row = this.requireJob(a, job),
       result = summary(row)
-    result.channel = row.text('channel')
+    if (row.tool) {
+      const items = this.selection(a, row).config.tools
+      if (!isToolSet(items)) throw Failure.invisible()
+      const binding = items.find((t) => bindingKey(t) === row.tool)
+      if (!binding) throw Failure.invisible()
+      if (!builtin(binding)) result.registration = binding
+    }
+    this.markCancellable(a, [result])
+    result.channel = row.channel
     const original = this.input(a, job)
     result.text = string(original, 'text')
     const citations = 'citationIds' in original ? ids(original, 'citationIds', 12) : []
@@ -152,29 +180,38 @@ export class JobRecords {
         if (!this.knowledge) throw Failure.invisible()
         return { citationId, title: string(this.knowledge.citation(a, citationId), 'title') }
       })
-    const uses = db.all('job.files', a.tenant, job)
-    if (uses.length) result.files = uses.map((file) => this.files.file(a, file.text('file_id'), 'info'))
-    if (row.text('state') === 'failed')
+    const uses = db.jobs.jobFiles({ tenantId: a.tenant, jobId: job })
+    if (uses.length) result.files = uses.map((file) => this.files.file(a, file.file_id, 'info'))
+    if (row.state === 'failed')
       result.retryable =
-        found(db.one('job.execution', a.tenant, job, row.text('attempt_id'))).number('retryable') === 1
-    if (row.text('state') === 'succeeded') result.answer = events.answer(a, row)
+        found(db.jobs.jobExecution({ tenantId: a.tenant, jobId: job, attemptId: row.attempt_id }))
+          .retryable === 1
+    if (row.state === 'succeeded') result.answer = events.answer(a, row)
     if (this.reviewPending(row)) result.reviewPending = true
     this.purchases.project(row, result)
     return result
   }
-  protected reviewStep(row: Row) {
-    return this.db.one('job.stepInfo', row.text('tenant_id'), row.text('job_id'), 'review')
+  private markCancellable(a: Db03Actor, items: Json[]) {
+    if (!this.enterprise) return
+    const ready = items.filter((item) => item.state === 'ready')
+    const calls = this.enterprise.cancellableReads(
+      a,
+      ready.map((item) => id(item, 'jobId')),
+    )
+    for (const item of ready) if (calls.has(id(item, 'jobId'))) item.cancelReadyRead = true
   }
-  protected reviewPending(row: Row) {
+  protected reviewStep(row: Views['JobGetView']) {
+    return this.db.jobs.jobStepInfo({ tenantId: row.tenant_id, jobId: row.job_id, stepId: 'review' })
+  }
+  protected reviewPending(row: Views['JobGetView']) {
     return (
       !!this.reviewStep(row) &&
-      (row.text('state') === 'receipt' ||
-        this.agents.collaboration().pending(row.text('tenant_id'), row.text('job_id')))
+      (row.state === 'receipt' || this.collaboration().pending(row.tenant_id, row.job_id))
     )
   }
-  protected preflight(row: Row) {
+  protected preflight(row: Views['JobGetView']) {
     const step = this.reviewStep(row)
-    return step?.text('state') === 'open' ? step.text('kind') : null
+    return step?.state === 'open' ? step.kind : null
   }
 
   file(a: Db03Actor, fileId: string) {
@@ -185,52 +222,50 @@ export class JobRecords {
   }
   material(a: Db03Actor, job: string) {
     this.requireJob(a, job)
-    const files = this.db
-      .all('job.files', a.tenant, job)
-      .map((file) => this.files.file(a, file.text('file_id'), 'material'))
+    const files = this.db.jobs
+      .jobFiles({ tenantId: a.tenant, jobId: job })
+      .map((file) => this.files.file(a, file.file_id, 'material'))
     return { text: string(this.input(a, job), 'text'), files }
   }
   staffResult(requester: Db03Actor, assignee: Db03Actor, job: string) {
     if (requester.tenant !== assignee.tenant || space(requester) !== assignee.space) throw Failure.invisible()
     this.access.member(requester, space(requester))
     const row = this.requireJob(assignee, job)
-    if (row.text('channel') !== 'staff') throw Failure.invisible()
-    const answer = this.db.one('job.answer', assignee.tenant, job, row.text('attempt_id'))
+    if (row.channel !== 'staff') throw Failure.invisible()
+    const answer = this.db.jobs.jobAnswer({
+      tenantId: assignee.tenant,
+      jobId: job,
+      attemptId: row.attempt_id,
+    })
     return {
       jobId: job,
-      state: row.text('state'),
-      revision: row.number('revision'),
-      updatedMs: row.number('updated_ms'),
-      ...(answer ? { answerDigest: answer.text('digest') } : {}),
+      state: row.state,
+      revision: row.revision,
+      updatedMs: row.updated_ms,
+      ...(answer ? { answerDigest: answer.digest } : {}),
     }
   }
 
   protected epoch(a: Db03Actor) {
     return a.space == null ? 0 : this.access.member(a, a.space)
   }
-  protected binding(a: Db03Actor, session: Row, receiptOnly = false) {
+  protected binding(a: Db03Actor, session: Views['ChatGetView'], receiptOnly = false) {
     owner(a, session)
-    if (
-      session.number('identity_epoch') !== a.identityEpoch ||
-      session.number('membership_epoch') !== this.epoch(a)
-    )
+    if (session.identity_epoch !== a.identityEpoch || session.membership_epoch !== this.epoch(a))
       throw Failure.invisible()
-    const key = session.text('basis_id'),
-      purpose = session.text('purpose')
+    const key = session.basis_id,
+      purpose = session.purpose
     const selected = receiptOnly
       ? this.deployments.receipt(a, key, purpose)
       : this.deployments.current(a, key, purpose, true)
     const basis = selected.basis,
       allowed = fields(basis)
     if (
-      session.number('version') !== selected.version ||
-      session.text('agent_id') !== selected.agent ||
-      session.number('grant_rev') !== basis.number('grant_rev') ||
-      session.text('payer') !== basis.text('payer') ||
-      !session
-        .text('fields')
-        .split(',')
-        .every((value) => value === 'deliver' || allowed.has(value))
+      session.version !== selected.version ||
+      session.agent_id !== selected.agent ||
+      session.grant_rev !== basis.grant_rev ||
+      session.payer !== basis.payer ||
+      !session.fields.split(',').every((value) => value === 'deliver' || allowed.has(value))
     )
       throw Failure.forbidden()
     this.checkCollaboration(a, selected, true)
@@ -239,23 +274,23 @@ export class JobRecords {
   protected checkCollaboration(a: Db03Actor, selected: Selection, continuing: boolean) {
     if (!collaborative(selected)) return
     if (!fields(selected.basis).has('delegate')) throw Failure.forbidden()
-    this.agents.collaboration().validate(a, selected.agent, selected.config, selected.version, continuing)
+    this.collaborators.validate(a, selected.agent, selected.config, selected.version, continuing)
   }
-  protected selection(a: Db03Actor, job: Row) {
-    return this.binding(a, found(this.db.one('chat.get', a.tenant, job.text('session_id'))))
+  protected selection(a: Db03Actor, job: Views['JobGetView']) {
+    return this.binding(a, found(this.db.jobs.chatGet({ tenantId: a.tenant, sessionId: job.session_id })))
   }
   // Only re-use a current release. Never include the job's input, files or answer.
   quality(a: Db03Actor, jobId: string) {
     const row = this.requireJob(a, jobId)
-    const selected = this.deployments.current(a, row.text('basis_id'), 'chat', false)
+    const selected = this.deployments.current(a, row.basis_id, 'chat', false)
     const { release, config, executor, model, agent, version } = selected
     if (
-      row.text('state') !== 'succeeded' ||
-      row.text('channel') !== 'chat' ||
+      row.state !== 'succeeded' ||
+      row.channel !== 'chat' ||
       a.actor !== executor.actor ||
       a.space !== executor.space ||
-      row.text('agent_id') !== agent ||
-      row.number('version') !== version ||
+      row.agent_id !== agent ||
+      row.version !== version ||
       config.execution !== 'answer' ||
       config.delivery !== 'whole' ||
       Object.hasOwn(config, 'soul') ||
@@ -270,30 +305,45 @@ export class JobRecords {
       version,
       prompt: string(config, 'prompt'),
       model,
-      environmentId: release.text('environment_id'),
-      environmentRevision: release.number('environment_rev'),
-      digest: release.text('digest'),
-      attemptId: row.text('attempt_id'),
+      environmentId: release.environment_id,
+      environmentRevision: release.environment_rev,
+      digest: release.digest,
+      attemptId: row.attempt_id,
     }
   }
   requireJob(a: Db03Actor, job: string, receiptOnly = false) {
     this.access.require(a, 'jobs.read')
-    const row = found(this.db.one('job.get', a.tenant, job))
+    return this.visible(a, found(this.db.jobs.jobGet({ tenantId: a.tenant, jobId: job })), receiptOnly)
+  }
+  private visible(a: Db03Actor, row: Views['JobGetView'], receiptOnly = false) {
+    const job = row.job_id
     owner(a, row)
-    if (['staff', 'a2a'].includes(row.text('channel')) && a.sessionId !== this.sender(row).sessionId)
+    if (['staff', 'a2a'].includes(row.channel) && a.sessionId !== this.sender(row).sessionId)
       throw Failure.invisible()
-    if (row.fields.tool != null && row.text('state') === 'succeeded')
-      this.access.require(a, 'enterprise.receipt')
+    if (row.tool != null && row.state === 'succeeded') this.access.require(a, 'enterprise.receipt')
     try {
-      const session = found(this.db.one('chat.get', a.tenant, row.text('session_id')))
+      const session = found(this.db.jobs.chatGet({ tenantId: a.tenant, sessionId: row.session_id }))
       const selected = this.binding(a, session, receiptOnly)
+      const tools = selected.config.tools
+      if (
+        row.tool != null &&
+        (!fields(selected.basis).has('tools') ||
+          !isToolSet(tools) ||
+          !tools.some((tool) => bindingKey(tool) === row.tool))
+      )
+        throw Failure.invisible()
       if ('knowledgeRevision' in selected.config) {
         if (!this.knowledge) throw Failure.invisible()
         const subjects = found(
-          this.db.one('job.subjects', a.tenant, row.text('session_id'), row.number('round'), job),
+          this.db.jobs.jobSubjects({
+            tenantId: a.tenant,
+            sessionId: row.session_id,
+            round: row.round,
+            jobId: job,
+          }),
         )
-        for (const source of this.db.all('kb.chatSources', a.tenant, subjects.text('ids')))
-          this.knowledge.citation(a, source.text('citation_id'))
+        for (const source of this.db.knowledge.kbChatSources({ tenantId: a.tenant, jobIds: subjects.ids }))
+          this.knowledge.citation(a, source.citation_id)
       }
     } catch (error) {
       if (!(error instanceof Failure) || error.status >= 500) throw error
@@ -302,24 +352,24 @@ export class JobRecords {
     return row
   }
   protected input(a: Db03Actor, job: string) {
-    const parts = this.db.all('job.inputs', a.tenant, job).map((item) => {
-      const data = this.access.content(a, 'job-input', item.text('content_id'))
-      if (digest(data) !== item.text('digest')) throw Failure.unavailable()
+    const parts = this.db.jobs.jobInputs({ tenantId: a.tenant, jobId: job }).map((item) => {
+      const data = this.access.content(a, 'job-input', item.content_id)
+      if (digest(data) !== item.digest) throw Failure.unavailable()
       return data
     })
     if (!parts.length) throw Failure.unavailable()
     return { ...parts[0], text: parts.map((part) => string(part, 'text')).join('\n') } as Json
   }
-  protected sender(row: Row): Db03Actor {
+  protected sender(row: Views['JobGetView']): Db03Actor {
     const context = {
-      tenant: row.text('tenant_id'),
-      actor: row.text('actor'),
-      space: row.fields.space_id == null ? null : row.text('space_id'),
+      tenant: row.tenant_id,
+      actor: row.actor,
+      space: row.space_id == null ? null : row.space_id,
       sessionId: '',
       identityEpoch: 0,
       node: false,
     }
-    const authority = this.access.content(context, 'job-authority', row.text('authority_id'))
+    const authority = this.access.content(context, 'job-authority', row.authority_id)
     return {
       ...context,
       sessionId: string(authority, 'sessionId'),

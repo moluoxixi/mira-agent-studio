@@ -1,0 +1,149 @@
+{
+  "sites.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "author": "text", "identityEpoch": "int", "membershipEpoch": "int"},
+    "insert": "m_site",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "site_id": ":siteId", "author": ":author", "identity_epoch": ":identityEpoch", "membership_epoch": ":membershipEpoch", "revision": 0, "current_version": 0, "preview_version": null, "live_version": null, "state": {"value": "draft"}}
+  },
+  "sites.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text"},
+    "select": ["tenant_id", "space_id", "site_id", "author", "identity_epoch", "membership_epoch", "revision", "current_version", "preview_version", "live_version", "state"],
+    "from": "m_site",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "site_id", ":siteId"]]
+  },
+  "sites.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "author": "text", "review": "int"},
+    "select": ["tenant_id", "space_id", "site_id", "author", "identity_epoch", "membership_epoch", "revision", "current_version", "preview_version", "live_version", "state"],
+    "from": "m_site",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["or", ["=", "author", ":author"], ["is not", "live_version", null], ["and", ["=", ":review", 1], ["=", "state", {"value": "pending"}]]]
+    ],
+    "order": ["-rowid"],
+    "limit": 100
+  },
+  "sites.version": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "version": "int"},
+    "select": ["v.tenant_id", "v.space_id", "v.site_id", "v.version", "v.job_id", "v.attempt_id", "v.content_id", "v.digest", "v.origin", "v.base_version", "v.created_ms", "j.actor", "j.basis_id", {"as": "job_state", "expr": "j.state"}, {"as": "last_attempt", "expr": "j.attempt_id"}],
+    "from": {"table": "m_site_version", "as": "v"},
+    "joins": [{"from": {"table": "m_job", "as": "j"}, "using": ["tenant_id", "space_id", "job_id"]}],
+    "where": ["and", ["=", "v.tenant_id", ":tenantId"], ["=", "v.space_id", ":spaceId"], ["=", "v.site_id", ":siteId"], ["=", "v.version", ":version"]]
+  },
+  "sites.createVersion": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "version": "int", "jobId": "text", "attemptId": "text", "contentId": "text", "digest": "text", "origin": "text", "baseVersion": "int", "createdMs": "int"},
+    "insert": "m_site_version",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "site_id": ":siteId", "version": ":version", "job_id": ":jobId", "attempt_id": ":attemptId", "content_id": ":contentId", "digest": ":digest", "origin": ":origin", "base_version": ":baseVersion", "created_ms": ":createdMs"}
+  },
+  "sites.draft": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "revision": "int", "author": "text"},
+    "update": "m_site",
+    "set": {"revision": ["+", "revision", 1], "current_version": ["+", "current_version", 1], "state": {"value": "draft"}, "preview_version": null},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "site_id", ":siteId"],
+      ["=", "revision", ":revision"],
+      ["=", "author", ":author"],
+      ["<>", "state", {"value": "pending"}]
+    ]
+  },
+  "sites.preview": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "currentVersion": "int", "author": "text"},
+    "update": "m_site",
+    "set": {"preview_version": "current_version"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "site_id", ":siteId"],
+      ["=", "current_version", ":currentVersion"],
+      ["=", "author", ":author"]
+    ]
+  },
+  "sites.submit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "revision": "int", "author": "text"},
+    "update": "m_site",
+    "set": {"state": {"value": "pending"}, "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "site_id", ":siteId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "draft"}],
+      ["=", "preview_version", "current_version"],
+      ["=", "author", ":author"]
+    ]
+  },
+  "sites.request": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "version": "int", "reviewId": "text", "policyId": "text", "grantId": "text", "createdMs": "int"},
+    "insert": "m_site_publication",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "site_id": ":siteId", "version": ":version", "review_id": ":reviewId", "policy_id": ":policyId", "grant_id": ":grantId", "policy_rev": 1, "grant_rev": 1, "state": {"value": "pending"}, "created_ms": ":createdMs", "ended_ms": null}
+  },
+  "sites.publication": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "state": "text"},
+    "select": ["p.tenant_id", "p.space_id", "p.site_id", "p.version", "p.review_id", "p.policy_id", "p.grant_id", "p.policy_rev", "p.grant_rev", "p.state", "p.created_ms", "p.ended_ms", "r.author", "r.digest", {"as": "review_state", "expr": "r.state"}, "g.valid_from", "g.expires_ms", {"as": "grant_state", "expr": "g.state"}, {"as": "policy_state", "expr": "a.state"}],
+    "from": {"table": "m_site_publication", "as": "p"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "space_id", "review_id"]},
+      {"from": {"table": "m_access_policy", "as": "a"}, "using": ["tenant_id", "policy_id", "policy_rev"]},
+      {"from": {"table": "m_resource_grantee", "as": "g"}, "using": ["tenant_id", "grant_id", "grant_rev", "policy_id", "policy_rev"]}
+    ],
+    "where": ["and",
+      ["=", "p.tenant_id", ":tenantId"],
+      ["=", "p.space_id", ":spaceId"],
+      ["=", "p.site_id", ":siteId"],
+      ["=", "p.state", ":state"],
+      ["=", "a.resource_kind", {"value": "site"}],
+      ["=", "a.resource_id", "p.site_id"],
+      ["=", "a.action", {"value": "read"}],
+      ["=", "g.target_kind", {"value": "space"}],
+      ["=", "g.target_id", "p.space_id"],
+      ["=", "r.kind", {"value": "site"}],
+      ["=", "r.target", "p.site_id"]
+    ]
+  },
+  "sites.decision": {
+    "mode": "write",
+    "params": {"state": "text", "endedMs": "int?", "tenantId": "text", "spaceId": "text", "reviewId": "text", "previousState": "text"},
+    "update": "m_site_publication",
+    "set": {"state": ":state", "ended_ms": ":endedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "review_id", ":reviewId"], ["=", "state", ":previousState"]]
+  },
+  "sites.review": {
+    "mode": "write",
+    "params": {"state": "text", "approve": "int", "tenantId": "text", "spaceId": "text", "siteId": "text", "revision": "int", "author": "text"},
+    "update": "m_site",
+    "set": {"state": ":state", "live_version": ["case", null, [[["=", ":approve", 1], "current_version"]], "live_version"], "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "site_id", ":siteId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "pending"}],
+      ["<>", "author", ":author"]
+    ]
+  },
+  "sites.withdraw": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "revision": "int", "author": "text"},
+    "update": "m_site",
+    "set": {"live_version": null, "revision": ["+", "revision", 1], "state": ["case", null, [[["=", "state", {"value": "published"}], {"value": "withdrawn"}]], "state"]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "site_id", ":siteId"],
+      ["=", "revision", ":revision"],
+      ["=", "author", ":author"],
+      ["is not", "live_version", null]
+    ]
+  }
+}

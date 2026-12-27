@@ -1,6 +1,5 @@
 import { Failure, space, type Database, type Db03Actor, type Json, type Routes } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
 import type { Db03Runtime } from '../runtime/public.ts'
 import type { AuthoringEnterprise, AuthoringJobs, AuthoringModel } from './services.ts'
 import { Intake, requireManifest } from './intake.ts'
@@ -23,7 +22,6 @@ export class Db03Authoring {
   constructor(
     db: Database,
     access: Db03Access,
-    _budget: Db03Budget,
     runtime: Db03Runtime,
     models: AuthoringModel,
     jobs: AuthoringJobs,

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
+import { compile, createSSRApp } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { compileScript, parse } from 'vue/compiler-sfc'
 
 // A formatter can turn inline event statements into invalid expressions that
@@ -19,6 +21,12 @@ export function compileView(filename: string) {
   assert.deepEqual(output.diagnostics?.map((d) => d.messageText) || [], [], filename)
   assert.ok(output.outputText.length, filename)
   return { source, content, descriptor }
+}
+
+export function renderView(filename: string, page: object) {
+  const { descriptor } = compileView(filename + '.vue')
+  const render = compile(descriptor.template!.content, { isCustomElement: (tag) => /^[A-Z]/.test(tag) })
+  return () => renderToString(createSSRApp({ setup: () => ({ ...page }), render }))
 }
 
 // Panels using only guarded actions must supply a reason to the shared button.

@@ -1,3 +1,4 @@
+import { gatewayQueries } from './repository.generated.ts'
 import { adapters } from './adapters.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
@@ -70,7 +71,7 @@ export class Interactions {
   private refreshSeconds(i: Interaction) {
     const { journal } = this.credentials
     if (i.action !== 'stock.read' || !journal.cfg.sharedVault?.rotateReads) return
-    const call = journal.db.prepare('SELECT origin FROM calls WHERE id=?').get(i.call)
+    const call = gatewayQueries(journal.db).getCallsOriginById({ id: i.call })
     if (call?.origin !== 'external') return
     return journal.active().rules.find((r) => r.mode === 'portal' && r.action === i.action)?.refreshSeconds
   }
@@ -79,17 +80,14 @@ export class Interactions {
     journal.checkBinding(i.call)
     ensure(i.state === 'waiting' && i.expires > seconds(), 409, 'closed_interaction')
     ensure(
-      !journal.db
-        .prepare('SELECT 1 FROM blocked WHERE id IN(?,?)')
-        .get(i.authorization, 'subject:' + i.actor),
+      !gatewayQueries(journal.db).hasBlockedByIdForLive({
+        id: i.authorization,
+        idAlternative: 'subject:' + i.actor,
+      }),
       403,
       'revoked',
     )
-    ensure(
-      journal.db.prepare("SELECT 1 FROM calls WHERE id=? AND state='waiting'").get(i.call),
-      409,
-      'changed_policy',
-    )
+    ensure(gatewayQueries(journal.db).hasCallsByIdState({ id: i.call }), 409, 'changed_policy')
   }
   async handle(req: IncomingMessage, res: ServerResponse, u: URL) {
     const { authority, journal } = this.credentials
@@ -185,9 +183,7 @@ export class Interactions {
     }
     journal.write(() => {
       ensure(
-        journal.db
-          .prepare("INSERT OR IGNORE INTO events VALUES(?,'consent',?)")
-          .run(sha(form.csrf), seconds()).changes,
+        gatewayQueries(journal.db).addEventsForHandle({ id: sha(form.csrf), received: seconds() }).changes,
         409,
       )
       journal.audit('consent', i.call)

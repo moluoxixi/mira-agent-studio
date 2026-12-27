@@ -1,2 +1,3 @@
-export { Db03Enterprise } from './service.ts'
-export type { EnterpriseJobs, InventoryDuty, InventoryValidator } from './ledger.ts'
+export { Db03Enterprise, management } from './service.ts'
+export type { InventoryDuty, InventoryValidator } from './ledger.ts'
+export { readEvidence } from './evidence.ts'

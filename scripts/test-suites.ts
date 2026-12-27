@@ -95,31 +95,39 @@ export function testEnvironment(): NodeJS.ProcessEnv {
 // A removed test or missing group cannot silently reduce dual-backend acceptance.
 const db03Minimum: Record<string, number> = {
   acceptance: 1,
-  workbench: 3,
-  core: 9,
-  budget: 9,
+  independent: 1,
+  workbench: 12,
+  core: 10,
+  budget: 11,
   identity: 5,
   spaces: 4,
-  model: 8,
-  knowledge: 12,
-  assets: 2,
-  release: 15,
+  model: 11,
+  knowledge: 13,
+  assets: 7,
+  capabilities: 2,
+  catalogops: 7,
+  matching: 11,
+  catalog: 9,
+  'matching-evaluation': 4,
+  'trial-check': 5,
+  release: 25,
   sponsor: 3,
   recipients: 8,
-  jobs: 9,
-  collab: 7,
+  jobs: 10,
+  collab: 10,
   a2a: 3,
-  enterprise: 5,
+  enterprise: 6,
+  onboarding: 2,
   'enterprise-cancel': 1,
   'enterprise-model': 3,
-  'enterprise-read': 2,
+  'enterprise-read': 10,
   'enterprise-session': 2,
-  staff: 12,
+  staff: 14,
   journey: 1,
-  runtime: 6,
+  runtime: 7,
   sites: 6,
   intake: 9,
-  governance: 17,
+  governance: 20,
   'governance-recovery': 7,
   'harness-resume': 4,
   'node-executor': 10,
@@ -128,9 +136,16 @@ const db03Minimum: Record<string, number> = {
 }
 const authorizationGroups = [
   'acceptance',
+  'independent',
   'identity',
   'spaces',
   'enterprise',
+  'onboarding',
+  'capabilities',
+  'catalogops',
+  'matching',
+  'trial-check',
+  'catalog',
   'enterprise-cancel',
   'enterprise-read',
   'enterprise-session',
@@ -141,7 +156,15 @@ const authorizationGroups = [
   'retry',
 ]
 export function platformSuites(scope: 'platform' | 'authorization') {
-  const legacy = ['apps/api/src/modules/tenant-knowledge/providers/providers.test.ts']
+  const independent = ['apps/api/src/modules/tenant-knowledge/providers/providers.test.ts']
+  const standalone = new Set([
+    'tests/platform/aliyun-sandbox.test.mjs',
+    'tests/platform/evidence.test.mjs',
+    'tests/platform/operations.test.mjs',
+    'tests/platform/reference-node.test.mjs',
+    'tests/platform/storage.test.mjs',
+    'tests/platform-ui/library.test.mjs',
+  ])
   const paths = new Map<string, string>()
   for (const dir of ['tests/platform', 'tests/platform-ui']) {
     for (const file of readdirSync(dir).sort()) {
@@ -149,18 +172,22 @@ export function platformSuites(scope: 'platform' | 'authorization') {
       const group =
         file.match(/^db03-(.+)\.test\.mjs$/)?.[1] ??
         file.match(/^(harness-resume|node-executor|aliyun-custody)\.test\.mjs$/)?.[1]
-      if (!group) legacy.push(dir + '/' + file)
-      else {
+      if (!group) {
+        const path = dir + '/' + file
+        if (!standalone.delete(path)) throw Error('独立测试未登记 ' + path)
+        independent.push(path)
+      } else {
         if (!Object.hasOwn(db03Minimum, group) || paths.has(group)) throw Error('对照组未登记或重复 ' + file)
         paths.set(group, dir + '/' + file)
       }
     }
   }
+  if (standalone.size) throw Error('缺少独立测试 ' + [...standalone].join(', '))
   const names = scope === 'platform' ? Object.keys(db03Minimum) : authorizationGroups
   const groups = names.map((group) => {
     const path = paths.get(group)
     if (!path) throw Error('缺少对照组 ' + group)
-    return { group, path, minimum: db03Minimum[group]! }
+    return { group, path, minimum: db03Minimum[group] }
   })
-  return { legacy, groups }
+  return { independent, groups }
 }

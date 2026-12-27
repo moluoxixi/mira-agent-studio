@@ -1,4 +1,6 @@
-import { jobSourcesVisible } from '../knowledge/public.ts'
+import { privateScope } from '../../domain/core.ts'
+import { staffQueries } from './repository.generated.ts'
+import { jobSourcesVisible } from '../library-access/public.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { type WorkItem } from '@mira/domain/web'
@@ -12,36 +14,43 @@ import {
 } from '@mira/domain/staff'
 import type { StaffMemory } from '@mira/contracts/staff'
 import { allow, check, AppError, text, fingerprint } from '@mira/runner/guards'
-import type { Runtime } from '../runtime/public.ts'
-import { StaffData, type CaseFile } from './staff-data.ts'
+import type { ChatRequest } from '@mira/contracts/sessions'
+import type { CaseFile } from '../../domain/staff-records.ts'
+import { StaffData } from './staff-data.ts'
+import { capability } from './staff-policy.ts'
 import {
-  capability,
   current,
   manages,
   person,
   permitTool,
   postVisible,
-  privateScope,
   qualified,
   staffOf,
   trialGrant,
-} from './staff-policy.ts'
+} from '../../domain/staff-access.ts'
 import { currentRecipients, stalePersonal } from './recipients.ts'
+
+export type StaffRuntime = {
+  readonly store: StaffData['store']
+  resolve(user: string, request: ChatRequest): void
+}
 
 // Apply current membership and source checks to every read, including a previous
 // assignment used during execution. StaffData owns the underlying storage format.
 export class StaffRecords extends StaffData {
-  readonly runtime: Runtime
-  constructor(runtime: Runtime) {
+  readonly runtime: StaffRuntime
+  constructor(runtime: StaffRuntime) {
     super(runtime.store)
     this.runtime = runtime
   }
   override log(c: CaseFile, by: string, action: string, note?: string, job?: string) {
     super.log(c, by, action, note, job)
     if (c.lane === 'personal' && c.delegatedUntil && !c.scope.startsWith('sealed:')) {
-      this.db
-        .prepare('UPDATE staffCases SET alarm=min(coalesce(alarm,?),?) WHERE team=? AND id=?')
-        .run(c.delegatedUntil, c.delegatedUntil, c.team, c.id)
+      staffQueries(this.db).updateStaffCasesAlarmByTeamId({
+        delegatedUntil: c.delegatedUntil,
+        team: c.team,
+        id: c.id,
+      })
     }
   }
   override read(team: Space, me: Member, x: Action) {
@@ -178,11 +187,8 @@ export class StaffRecords extends StaffData {
   }
   override board(team: Space, me: Member, x: Action): StaffBoard {
     const view = super.board(team, me, x)
-    view.deliveries = this.db
-      .prepare(
-        "SELECT body FROM staffCases WHERE team=? AND lane='post' AND EXISTS (SELECT 1 FROM json_each(staffCases.body,'$.recipients') WHERE json_extract(value,'$.id')=?) ORDER BY updated DESC",
-      )
-      .all(team.id, me.id)
+    view.deliveries = staffQueries(this.db)
+      .listStaffCasesBodyByTeamLane({ team: team.id, id: me.id })
       .flatMap((row) => {
         const value = this.delivery(team, me, JSON.parse(String(row.body)))
         return value ? [value] : []

@@ -1,4 +1,4 @@
-import { backends } from '../platform/fixture.mjs'
+import { backends } from './workbench.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reviewWorkspace } from './workbench.mjs'

@@ -1,5 +1,7 @@
-import type { DatabaseSync } from 'node:sqlite'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { librarySpace } from '../library-access/public.ts'
+import { knowledgeQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { Service } from '@mira/contracts/mcp'
@@ -9,44 +11,18 @@ import { allow, check, ids, list, required, text } from '../../domain/core.ts'
 
 // This is a derived, connection-local index. A restore, a follower applying a
 // commit or a rolled-back command cannot leave a separate source of truth.
-export function initLibraryRegistry(db: DatabaseSync) {
-  const select = (team: string, body: string) => `SELECT ${team},j.value->>'$.id'
-    FROM json_each(${body},'$.services') j WHERE j.value->>'$.type' IN ('knowledge','ragflow','external')
-    AND j.value->>'$.policy.link' IS NULL AND coalesce(j.value->>'$.policy.retired',0)=0`
-  db.exec(`
-    CREATE TEMP TABLE IF NOT EXISTS miraLibraryRoots(team TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(team,id));
-    DELETE FROM miraLibraryRoots;
-    INSERT INTO miraLibraryRoots SELECT p.id,j.value->>'$.id'
-      FROM spaces p,json_each(p.body,'$.services') j
-      WHERE j.value->>'$.type' IN ('knowledge','ragflow','external') AND j.value->>'$.policy.link' IS NULL
-      AND coalesce(j.value->>'$.policy.retired',0)=0;
-    CREATE TEMP TRIGGER IF NOT EXISTS library_root_insert AFTER INSERT ON main.spaces BEGIN
-      INSERT INTO miraLibraryRoots ${select('NEW.id', 'NEW.body')};
-    END;
-    CREATE TEMP TRIGGER IF NOT EXISTS library_root_update AFTER UPDATE ON main.spaces BEGIN
-      DELETE FROM miraLibraryRoots WHERE team=OLD.id;
-      INSERT INTO miraLibraryRoots ${select('NEW.id', 'NEW.body')};
-    END;
-    CREATE TEMP TRIGGER IF NOT EXISTS library_root_delete AFTER DELETE ON main.spaces BEGIN
-      DELETE FROM miraLibraryRoots WHERE team=OLD.id;
-    END;`)
-}
-const roots = (db: DatabaseSync) =>
-  db.prepare('SELECT team,id FROM miraLibraryRoots ORDER BY team,id').all() as { team: string; id: string }[]
-const spaceRow = (db: DatabaseSync, id: string) =>
-  JSON.parse(
-    String(required(db.prepare('SELECT body FROM spaces WHERE id=?').get(id), '团队不存在').body),
-  ) as Space
-function rootLibrary(db: DatabaseSync, row: { team: string; id: string }) {
+const roots = (db: Connection) =>
+  knowledgeQueries(db).listMiraLibraryRootsTeamId({}) as { team: string; id: string }[]
+function rootLibrary(db: Connection, row: { team: string; id: string }) {
   return required(
-    spaceRow(db, row.team).services.find(
+    librarySpace(db, row.team).services.find(
       (s) => s.id === row.id && isLibrary(s) && !s.policy?.retired && !s.policy?.link,
     ),
     '知识库已发生变化',
   )
 }
 
-export function requireEmptyLibrary(store: Store, user: string) {
+export function requireEmptyLibrary(store: Workspace, user: string) {
   check(!store.enterprise, '请在「知识库」中接入企业已登记的来源。', 409)
   allow(store.registry.operator(user), '仅平台管理员可以接入全平台知识库')
   check(
@@ -56,7 +32,7 @@ export function requireEmptyLibrary(store: Store, user: string) {
   )
 }
 
-export function platformLibraryState(store: Store, user: string, team: Space) {
+export function platformLibraryState(store: Workspace, user: string, team: Space) {
   const rows = roots(store.db)
   const admin = store.registry.operator(user)
   return {
@@ -76,19 +52,20 @@ export function platformLibraryState(store: Store, user: string, team: Space) {
   } as const
 }
 
-function currentLink(store: Store, team: Space) {
+function currentLink(store: Workspace, team: Space) {
   return team.services.some((s) => {
     if (!isLibrary(s) || !s.policy?.link || s.policy.retired) return false
-    const row = store.db
-      .prepare("SELECT json_extract(body,'$.revoked') AS revoked FROM policyLinks WHERE id=? AND recipient=?")
-      .get(s.policy.link, team.id)
+    const row = knowledgeQueries(store.db).getPolicyLinksRevokedByIdRecipient({
+      id: s.policy.link,
+      recipient: team.id,
+    })
     return !row?.revoked
   })
 }
 
 // No document bodies, endpoint credentials or grants are stored in the
 // receiving space. The projection is rebuilt from the active owner on each read.
-export function bindPlatformLibrary(store: Store, team: Space) {
+export function bindPlatformLibrary(store: Workspace, team: Space) {
   const rows = roots(store.db)
   if (rows.length !== 1) {
     if (rows.length > 1) for (const s of team.services) if (isLibrary(s)) s.conflict = true
@@ -128,7 +105,7 @@ export function bindPlatformLibrary(store: Store, team: Space) {
 export function storedServices(team: Space) {
   return team.services.filter((s) => !s.homeTeam).map(({ conflict: _, ...s }) => s)
 }
-export function requireLibraryAdmin(store: Store, team: Space, user: string, id: string) {
+export function requireLibraryAdmin(store: Workspace, team: Space, user: string, id: string) {
   const s = required(team.services.find((s) => s.id === id && isLibrary(s)))
   const me = required(team.members.find((m) => m.id === user))
   allow(
@@ -158,12 +135,11 @@ export function referenceCounts(space: Space, id: string) {
         .map((e) => e.name) || [],
   }
 }
-export function libraryAudience(store: Store, team: Space, user: string, id: string) {
+export function libraryAudience(store: Workspace, team: Space, user: string, id: string) {
   const s = requireLibraryAdmin(store, team, user, id)
   const grants = s.policy?.shares || []
-  const teams = store.db
-    .prepare('SELECT body FROM spaces WHERE id<>? ORDER BY rowid')
-    .all(team.id)
+  const teams = knowledgeQueries(store.db)
+    .listSpacesBody({ id: team.id })
     .flatMap((row) => {
       const target = JSON.parse(String(row.body)) as Space
       if (currentLink(store, target)) return []
@@ -202,7 +178,7 @@ function wholeNotice(s: Service, me: Member, x: Action) {
   required(s.policy).wholeConfirmed = { at: Date.now(), by: me.id, source: s.source }
 }
 
-export function changeShares(store: Store, team: Space, me: Member, x: Action) {
+export function changeShares(store: Workspace, team: Space, me: Member, x: Action) {
   const s = requireLibraryAdmin(store, team, me.id, x.id)
   const policy = required(s.policy, '请先明确指定知识库管理人员')
   check(s.at === x.at && policy.revision === x.revision, '资料或授权刚刚发生变化，请重新打开', 409)
@@ -214,7 +190,7 @@ export function changeShares(store: Store, team: Space, me: Member, x: Action) {
   const shares: LibraryShare[] = list(
     x.shares,
     (g) => {
-      const target = spaceRow(store.db, text(g.team))
+      const target = librarySpace(store.db, text(g.team))
       allow(target.id !== team.id && !currentLink(store, target), '团队已通过原库联验获得授权，不能重复授权')
       const members = ids(g.members, 1000).map((id) => {
         const m = required(
@@ -257,7 +233,7 @@ export function changeShares(store: Store, team: Space, me: Member, x: Action) {
   }
 }
 
-export function requireWholeScope(store: Store, team: Space, me: Member, x: Action) {
+export function requireWholeScope(store: Workspace, team: Space, me: Member, x: Action) {
   const s = required(team.services.find((s) => s.id === x.id && isLibrary(s)))
   if (providerProfile(s).access !== 'whole') return
   requireLibraryAdmin(store, team, me.id, x.id)
@@ -273,7 +249,7 @@ export function requireWholeScope(store: Store, team: Space, me: Member, x: Acti
 
 // Migration keeps the original bytes and releases. Retired ids cannot be
 // redirected to a different source by an old release or an active conversation.
-export function resolveLibraryConflict(store: Store, team: Space, me: Member, x: Action) {
+export function resolveLibraryConflict(store: Workspace, team: Space, me: Member, x: Action) {
   const rows = roots(store.db)
   allow(
     store.registry.operator(me.id) &&
@@ -287,7 +263,7 @@ export function resolveLibraryConflict(store: Store, team: Space, me: Member, x:
   )
   for (const r of rows) {
     if (r.team === team.id && r.id === x.id) continue
-    const home = spaceRow(store.db, r.team)
+    const home = librarySpace(store.db, r.team)
     const s = required(home.services.find((k) => k.id === r.id))
     s.enabled = false
     s.policy = { ...(s.policy || { scope: 'selected', grants: [], revision: 0 }), retired: true }

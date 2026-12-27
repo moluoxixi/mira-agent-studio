@@ -1,4 +1,5 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { actionsQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action } from '@mira/domain/types'
 import type { Service } from '@mira/contracts/mcp'
 import { allow, text } from '@mira/runner/guards'
@@ -6,12 +7,12 @@ import { bindTool } from '../mcp/public.ts'
 import { isLibrary } from '@mira/domain/knowledge'
 import { requireEmptyLibrary, requireLibraryAdmin, changeKnowledge } from '../knowledge/public.ts'
 import { consumeSkillDraft, consumeReceipt, storeSkillFiles } from '../skills/public.ts'
-import { refreshAssignments } from '../agents/public.ts'
+import { refreshAssignments } from '../../domain/agent-releases.ts'
 import { leaveNotices } from '../inbox/public.ts'
 import { memberDeparted } from '../retention/public.ts'
 import { beginImpact } from '../governance/public.ts'
 import { editCatalog, withdrawSkill } from '../catalog/public.ts'
-import { changeConnection } from '../connections/public.ts'
+import { changeConnection } from '../egress/public.ts'
 import { createTeam, joinTeam, manageInvitations } from '../teams/public.ts'
 import { rateRun } from '../quality/public.ts'
 import { change } from './change.ts'
@@ -19,7 +20,7 @@ import { change } from './change.ts'
 // Entry point for Web actions and local callers. The caller owns the transaction.
 // Always reload the current membership after any asynchronous network discovery.
 export function executeAction(
-  store: Store,
+  store: Workspace,
   user: string,
   input: Action,
   discovered?: Service,
@@ -78,7 +79,7 @@ export function executeAction(
   if (op === 'skill.save' && result) storeSkillFiles(store, team, result, input)
   if (wasShared && !team.skills.some((s) => s.id === input.id && s.enabled && s.scope === 'team'))
     withdrawSkill(store, team, input.id, me.name)
-  if (op === 'team.transfer') store.db.prepare('DELETE FROM invites WHERE team=?').run(team.id)
+  if (op === 'team.transfer') actionsQueries(store.db).removeInvitesByTeam({ team: team.id })
   store.write(team)
   finish()
   if (leaving) {

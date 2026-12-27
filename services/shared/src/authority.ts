@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual, createCipheriv, createDecipheriv } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { z } from 'zod'
 
 export class Denied extends Error {
@@ -147,6 +147,15 @@ export function reply(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(data))
 }
+export function authorityServer(handle: (req: IncomingMessage, res: ServerResponse) => Promise<unknown>) {
+  return createServer({ requestTimeout: 15000 }, (req, res) => {
+    void handle(req, res).catch(() => {
+      if (res.headersSent || res.destroyed) res.destroy()
+      else reply(res, 503, { error: 'temporarily_unavailable' })
+    })
+  })
+}
+
 export function failure(res: ServerResponse, error: unknown) {
   if (res.headersSent) {
     res.destroy()

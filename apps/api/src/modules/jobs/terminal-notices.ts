@@ -1,21 +1,13 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { smallJson } from '../../infrastructure/upstream.ts'
+import { jobsQueries } from './repository.generated.ts'
 import { createHmac } from 'node:crypto'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { current as consent, terminalEnabled } from '../inbox/public.ts'
 import { allow, check, uid } from '@mira/runner/guards'
-import { smallJson } from '../connections/public.ts'
 import type { WorkItem } from '@mira/domain/web'
 import { terminalJob } from '@mira/domain/job-events'
 import type { DeliveryState } from '@mira/contracts/jobs/events'
-import { headOf } from './job-events.ts'
-
-export function initTerminal(db: DatabaseSync) {
-  db.exec(`CREATE TABLE IF NOT EXISTS terminalNotices(
-    id TEXT PRIMARY KEY,team TEXT,user TEXT,job TEXT,attempt INTEGER,seq INTEGER,terminal TEXT,stamp TEXT,
-    state TEXT,tries INTEGER,due INTEGER,updated INTEGER,UNIQUE(team,job,seq));
-    CREATE INDEX IF NOT EXISTS due_terminal ON terminalNotices(state,due);
-    CREATE TRIGGER IF NOT EXISTS erase_terminal AFTER DELETE ON jobs BEGIN DELETE FROM terminalNotices WHERE job=OLD.id;END;`)
-}
+import { headOf } from '../job-events/public.ts'
 
 type Intent = {
   id: string
@@ -31,7 +23,7 @@ type Intent = {
   updated: number
 }
 type Read = (user: string, team: string, id: string) => WorkItem
-export function queueTerminal(store: Store, j: WorkItem, previous?: WorkItem) {
+export function queueTerminal(store: Workspace, j: WorkItem, previous?: WorkItem) {
   if (
     !terminalEnabled() ||
     !terminalJob(j.status) ||
@@ -48,56 +40,62 @@ export function queueTerminal(store: Store, j: WorkItem, previous?: WorkItem) {
   }
   if (!c.ready) return
   check(store.db.isTransaction, '缺少任务结束事务', 500)
-  store.db
-    .prepare("INSERT OR IGNORE INTO terminalNotices VALUES(?,?,?,?,?,?,?,?,'waiting',0,?,?)")
-    .run(
-      uid(),
-      j.team,
-      j.owner,
-      j.id,
-      j.attempt,
-      headOf(store.db, j.team, j.id),
-      j.status,
-      c.stamp,
-      Date.now(),
-      Date.now(),
-    )
+  jobsQueries(store.db).addTerminalNotices({
+    id: uid(),
+    team: j.team,
+    user: j.owner,
+    job: j.id,
+    attempt: j.attempt,
+    seq: headOf(store.db, j.team, j.id),
+    terminal: j.status,
+    stamp: c.stamp,
+    due: Date.now(),
+    updated: Date.now(),
+  })
 }
-function permitted(store: Store, read: Read, row: Intent) {
+function permitted(store: Workspace, read: Read, row: Intent) {
   const c = consent(store, row.team, row.user)
   allow(terminalEnabled() && c.ready && c.stamp === row.stamp && c.endpoint?.recipient)
   const item = read(row.user, row.team, row.job)
   allow(item.status === row.terminal && item.attempt === row.attempt)
   return c.endpoint
 }
-export function deliveryState(store: Store, item: WorkItem) {
-  return store.db
-    .prepare(
-      'SELECT id,state,tries,due,updated FROM terminalNotices WHERE team=? AND user=? AND job=? AND attempt=? ORDER BY seq DESC LIMIT 1',
-    )
-    .get(item.team, item.owner, item.id, item.attempt) as
-    Pick<Intent, 'id' | 'state' | 'tries' | 'due' | 'updated'> | undefined
+export function deliveryState(store: Workspace, item: WorkItem) {
+  return jobsQueries(store.db).getTerminalNoticesByTeamUserJob({
+    team: item.team,
+    user: item.owner,
+    job: item.id,
+    attempt: item.attempt,
+  }) as Pick<Intent, 'id' | 'state' | 'tries' | 'due' | 'updated'> | undefined
 }
-export function requestCheck(store: Store, read: Read, item: WorkItem, id: string) {
-  const row = store.db
-    .prepare('SELECT * FROM terminalNotices WHERE team=? AND user=? AND job=? AND attempt=? AND id=?')
-    .get(item.team, item.owner, item.id, item.attempt, id) as Intent | undefined
+export function requestCheck(store: Workspace, read: Read, item: WorkItem, id: string) {
+  const row = jobsQueries(store.db).getTerminalNoticesByTeamUserJobForRequestCheck({
+    team: item.team,
+    user: item.owner,
+    job: item.id,
+    attempt: item.attempt,
+    id,
+  }) as Intent | undefined
   allow(row)
   permitted(store, read, row)
   check(row.state === 'manual' && row.updated + 30000 <= Date.now(), '请在上次核对 30 秒后再查', 409)
-  store.db
-    .prepare("UPDATE terminalNotices SET state='query',due=?,updated=? WHERE id=?")
-    .run(Date.now(), Date.now(), row.id)
+  jobsQueries(store.db).updateTerminalNoticesStateDueById({
+    due: Date.now(),
+    updated: Date.now(),
+    id: row.id,
+  })
 }
 // Notify only. Unknown delivery requires a receipt lookup. Only an explicit
 // negative answer from the same recipient allows another idempotent attempt.
-async function send(store: Store, read: Read, r: Intent, now: number) {
+async function send(store: Workspace, read: Read, r: Intent, now: number) {
   const query = r.state !== 'waiting'
-  const locked = store.db
-    .prepare(
-      "UPDATE terminalNotices SET state='sending',tries=tries+1,updated=?,due=? WHERE id=? AND state=? AND tries=?",
-    )
-    .run(now, now + 60000, r.id, r.state, r.tries)
+  const locked = jobsQueries(store.db).updateTerminalNoticesStateTriesByIdStateTries({
+    updated: now,
+    due: now + 60000,
+    id: r.id,
+    state: r.state,
+    tries: r.tries,
+  })
   if (!locked.changes) return
   await store.control?.flush()
   let state: DeliveryState = 'blocked'
@@ -133,26 +131,24 @@ async function send(store: Store, read: Read, r: Intent, now: number) {
   } catch {}
   if ((state === 'query' || state === 'waiting') && r.tries >= 5) state = 'manual'
   const due = now + Math.min(30 * 60000, 15000 * 2 ** Math.min(r.tries, 7))
-  store.db
-    .prepare("UPDATE terminalNotices SET state=?,updated=?,due=? WHERE id=? AND state='sending' AND tries=?")
-    .run(state, Date.now(), due, r.id, r.tries + 1)
+  jobsQueries(store.db).updateTerminalNoticesStateUpdatedByIdStateTries({
+    state,
+    updated: Date.now(),
+    due,
+    id: r.id,
+    tries: r.tries + 1,
+  })
   await store.control?.flush()
 }
-const active = new WeakSet<Store>()
-export async function tickTerminal(store: Store, read: Read, now = Date.now()) {
+const active = new WeakSet<Workspace>()
+export async function tickTerminal(store: Workspace, read: Read, now = Date.now()) {
   if (active.has(store)) return
   active.add(store)
   try {
     const db = store.db
-    db.prepare("UPDATE terminalNotices SET state='query' WHERE state='sending' AND due<=?").run(now)
-    db.prepare("DELETE FROM terminalNotices WHERE updated<? AND state IN ('blocked','done')").run(
-      now - 30 * 86400000,
-    )
-    const rows = db
-      .prepare(
-        "SELECT * FROM terminalNotices WHERE state IN ('waiting','query') AND due<=? ORDER BY due LIMIT 8",
-      )
-      .all(now) as Intent[]
+    jobsQueries(db).updateTerminalNoticesStateByState({ due: now })
+    jobsQueries(db).removeTerminalNoticesByState({ updated: now - 30 * 86400000 })
+    const rows = jobsQueries(db).listTerminalNoticesByState({ due: now }) as Intent[]
     await Promise.all(rows.map((r) => send(store, read, r, now)))
   } finally {
     active.delete(store)

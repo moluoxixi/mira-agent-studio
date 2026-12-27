@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { fixture, denied } from '../../helpers/workspace.ts'
 import { reviewSource } from '../../../src/modules/knowledge/source-change.ts'
 import { isLibrary } from '@mira/domain/knowledge'
-import { libraryScope, sourcesAvailable } from '../../../src/modules/knowledge/library-access.ts'
+import { libraryScope, sourcesAvailable } from '../../../src/modules/library-access/public.ts'
 
 test('更换来源须核对平台、当前引用和连接版本，旧发布、旧授权与旧会话不能跟随跳转，恢复时保留原件', async (t) => {
   const { db, user, team, other, act, state, create, invite, publish, send, finish } = fixture(t)

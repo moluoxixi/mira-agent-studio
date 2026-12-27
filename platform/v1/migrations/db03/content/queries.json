@@ -1,0 +1,306 @@
+{
+  "soul.latest": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text"},
+    "select": ["tenant_id", "space_id", "asset_id", "revision", "author", "title", "content_id", "digest", "state", "created_ms", "published_ms"],
+    "from": "m_soul_version",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "asset_id", ":assetId"]],
+    "order": ["-revision"],
+    "limit": 1
+  },
+  "soul.version": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int"},
+    "select": ["tenant_id", "space_id", "asset_id", "revision", "author", "title", "content_id", "digest", "state", "created_ms", "published_ms"],
+    "from": "m_soul_version",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "asset_id", ":assetId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "published"}]
+    ]
+  },
+  "soul.save": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int", "author": "text", "title": "text", "contentId": "text", "digest": "text", "createdMs": "int"},
+    "insert": "m_soul_version",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "asset_id": ":assetId", "revision": ":revision", "author": ":author", "title": ":title", "content_id": ":contentId", "digest": ":digest", "state": {"value": "draft"}, "created_ms": ":createdMs", "published_ms": null}
+  },
+  "soul.publish": {
+    "mode": "write",
+    "params": {"publishedMs": "int?", "tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int", "author": "text"},
+    "update": "m_soul_version",
+    "set": {"state": {"value": "published"}, "published_ms": ":publishedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "asset_id", ":assetId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "draft"}],
+      ["=", "author", ":author"]
+    ]
+  },
+  "soul.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "author": "text"},
+    "types": {"imported": "int"},
+    "select": [{"as": "id", "expr": "asset_id"}, "title", "revision", "state", "author", "digest", {"as": "imported", "expr": ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_transfer", "as": "t"}, "where": ["and", ["=", "t.tenant_id", "v.tenant_id"], ["=", "t.space_id", "v.space_id"], ["=", "t.local_id", "v.asset_id"]]}]}],
+    "from": {"table": "m_soul_version", "as": "v"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["or", ["=", "state", {"value": "published"}], ["=", "author", ":author"]]
+    ],
+    "order": ["asset_id", "-revision"]
+  },
+  "skill.latest": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text"},
+    "select": ["tenant_id", "space_id", "asset_id", "revision", "author", "title", "content_id", "digest", "state", "created_ms", "published_ms"],
+    "from": "m_skill_draft",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "asset_id", ":assetId"]],
+    "order": ["-revision"],
+    "limit": 1
+  },
+  "skill.version": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int"},
+    "select": ["tenant_id", "space_id", "asset_id", "revision", "author", "title", "content_id", "digest", "state", "created_ms", "published_ms"],
+    "from": "m_skill_draft",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "asset_id", ":assetId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "published"}]
+    ]
+  },
+  "skill.save": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int", "author": "text", "title": "text", "contentId": "text", "digest": "text", "createdMs": "int"},
+    "insert": "m_skill_draft",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "asset_id": ":assetId", "revision": ":revision", "author": ":author", "title": ":title", "content_id": ":contentId", "digest": ":digest", "state": {"value": "draft"}, "created_ms": ":createdMs", "published_ms": null}
+  },
+  "skill.publish": {
+    "mode": "write",
+    "params": {"publishedMs": "int?", "tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int", "author": "text"},
+    "update": "m_skill_draft",
+    "set": {"state": {"value": "published"}, "published_ms": ":publishedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "asset_id", ":assetId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "draft"}],
+      ["=", "author", ":author"]
+    ]
+  },
+  "skill.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "author": "text"},
+    "types": {"imported": "int"},
+    "select": [{"as": "id", "expr": "asset_id"}, "title", "revision", "state", "author", "digest", {"as": "imported", "expr": ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_transfer", "as": "t"}, "where": ["and", ["=", "t.tenant_id", "v.tenant_id"], ["=", "t.space_id", "v.space_id"], ["=", "t.local_id", "v.asset_id"]]}]}],
+    "from": {"table": "m_skill_draft", "as": "v"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["or", ["=", "state", {"value": "published"}], ["=", "author", ":author"]]
+    ],
+    "order": ["asset_id", "-revision"]
+  },
+  "skill.freeze": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int", "contentId": "text", "slug": "text", "digest": "text", "publishedMs": "int"},
+    "insert": "m_skill_version",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "asset_id": ":assetId", "revision": ":revision", "content_id": ":contentId", "slug": ":slug", "digest": ":digest", "published_ms": ":publishedMs"}
+  },
+  "skill.file": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "assetId": "text", "revision": "int", "pathHash": "text", "encoding": "text", "sizeBytes": "int", "digest": "text"},
+    "insert": "m_skill_file",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "asset_id": ":assetId", "revision": ":revision", "path_hash": ":pathHash", "encoding": ":encoding", "size_bytes": ":sizeBytes", "digest": ":digest"}
+  },
+  "skill.receipt": {
+    "mode": "write",
+    "params": {"tenantId": "text", "receiptId": "text", "spaceId": "text", "actor": "text", "contentId": "text", "digest": "text", "receivedMs": "int"},
+    "insert": "m_skill_receipt",
+    "values": {"tenant_id": ":tenantId", "receipt_id": ":receiptId", "space_id": ":spaceId", "actor": ":actor", "content_id": ":contentId", "digest": ":digest", "received_ms": ":receivedMs"}
+  },
+  "review.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "reviewId": "text", "spaceId": "text", "kind": "text", "target": "text", "digest": "text", "author": "text", "submittedMs": "int"},
+    "insert": "m_review_request",
+    "values": {"tenant_id": ":tenantId", "review_id": ":reviewId", "space_id": ":spaceId", "kind": ":kind", "target": ":target", "digest": ":digest", "author": ":author", "submitted_ms": ":submittedMs", "state": {"value": "pending"}, "reviewer": null, "decided_ms": null}
+  },
+  "review.decide": {
+    "mode": "write",
+    "params": {"state": "text", "reviewer": "text?", "decidedMs": "int?", "tenantId": "text", "spaceId": "text", "reviewId": "text", "kind": "text", "digest": "text", "author": "text"},
+    "update": "m_review_request",
+    "set": {"state": ":state", "reviewer": ":reviewer", "decided_ms": ":decidedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "review_id", ":reviewId"],
+      ["=", "kind", ":kind"],
+      ["=", "digest", ":digest"],
+      ["=", "state", {"value": "pending"}],
+      ["<>", "author", ":author"]
+    ]
+  },
+  "policy.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "policyId": "text", "resourceKind": "text", "resourceId": "text", "action": "text", "state": "text"},
+    "insert": "m_access_policy",
+    "values": {"tenant_id": ":tenantId", "policy_id": ":policyId", "policy_rev": 1, "resource_kind": ":resourceKind", "resource_id": ":resourceId", "action": ":action", "state": ":state"}
+  },
+  "policy.grant": {
+    "mode": "write",
+    "params": {"tenantId": "text", "grantId": "text", "policyId": "text", "targetKind": "text", "targetId": "text", "state": "text", "validFrom": "int", "expiresMs": "int"},
+    "insert": "m_resource_grantee",
+    "values": {"tenant_id": ":tenantId", "grant_id": ":grantId", "grant_rev": 1, "policy_id": ":policyId", "policy_rev": 1, "target_kind": ":targetKind", "target_id": ":targetId", "state": ":state", "valid_from": ":validFrom", "expires_ms": ":expiresMs"}
+  },
+  "policy.change": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "policyId": "text", "policyRev": "int", "previousState": "text"},
+    "update": "m_access_policy",
+    "set": {"state": ":state"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "policy_id", ":policyId"],
+      ["=", "policy_rev", ":policyRev"],
+      ["=", "state", ":previousState"]
+    ]
+  },
+  "policy.changeGrant": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "grantId": "text", "grantRev": "int", "previousState": "text"},
+    "update": "m_resource_grantee",
+    "set": {"state": ":state"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "grant_id", ":grantId"], ["=", "grant_rev", ":grantRev"], ["=", "state", ":previousState"]]
+  },
+  "catalog.active": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "types": {"present": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "m_space",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "state", {"value": "active"}]]
+  },
+  "catalog.submit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "itemId": "text", "reviewId": "text", "spaceId": "text", "kind": "text", "assetId": "text", "revision": "int", "assetDigest": "text", "title": "text", "targetId": "text", "deliveryMode": "text", "grantId": "text", "portableId": "text", "expiresMs": "int"},
+    "insert": "m_catalog_item",
+    "values": {"tenant_id": ":tenantId", "item_id": ":itemId", "review_id": ":reviewId", "space_id": ":spaceId", "kind": ":kind", "asset_id": ":assetId", "revision": ":revision", "asset_digest": ":assetDigest", "title": ":title", "target_id": ":targetId", "delivery_mode": ":deliveryMode", "grant_id": ":grantId", "grant_rev": 1, "portable_id": ":portableId", "expires_ms": ":expiresMs", "state": {"value": "pending"}, "item_rev": 1}
+  },
+  "catalog.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": [{"as": "itemId", "expr": "c.item_id"}, {"as": "source", "expr": "c.space_id"}, {"as": "target", "expr": "c.target_id"}, "c.kind", "c.title", {"as": "version", "expr": "c.revision"}, {"as": "mode", "expr": "c.delivery_mode"}, "c.state", {"as": "expiresMs", "expr": "c.expires_ms"}, {"as": "revision", "expr": "c.item_rev"}, {"as": "localId", "expr": "t.local_id"}, {"as": "received", "expr": "t.state"}, "r.author", "r.digest"],
+    "from": {"table": "m_catalog_item", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_transfer", "as": "t"}, "left": true, "using": ["tenant_id", "item_id"]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["or", ["=", "c.space_id", ":spaceId"], ["and", ["=", "c.target_id", ":spaceId"], ["or", ["=", "c.state", {"value": "approved"}], ["is not", "t.transfer_id", null]]]]
+    ],
+    "order": ["-r.submitted_ms", "c.item_id"]
+  },
+  "catalog.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "itemId": "text"},
+    "select": ["c.tenant_id", "c.item_id", "c.review_id", "c.space_id", "c.kind", "c.asset_id", "c.revision", "c.asset_digest", "c.title", "c.target_id", "c.delivery_mode", "c.grant_id", "c.grant_rev", "c.portable_id", "c.expires_ms", "c.state", "c.item_rev", "r.author", "r.digest", {"as": "review_state", "expr": "r.state"}, {"as": "grant_state", "expr": "g.state"}, {"as": "policy_state", "expr": "p.state"}, "p.policy_id", "p.policy_rev", "g.valid_from", {"as": "grant_end", "expr": "g.expires_ms"}],
+    "from": {"table": "m_catalog_item", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_resource_grantee", "as": "g"}, "using": ["tenant_id", "grant_id", "grant_rev"]},
+      {"from": {"table": "m_access_policy", "as": "p"}, "using": ["tenant_id", "policy_id", "policy_rev"]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.item_id", ":itemId"],
+      ["=", "g.target_kind", {"value": "space"}],
+      ["=", "g.target_id", "c.target_id"],
+      ["=", "p.action", "c.delivery_mode"],
+      ["=", "p.resource_kind", "c.kind"],
+      ["=", "p.resource_id", "c.item_id"]
+    ]
+  },
+  "catalog.change": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "spaceId": "text", "itemId": "text", "itemRev": "int", "previousState": "text"},
+    "update": "m_catalog_item",
+    "set": {"state": ":state", "item_rev": ["+", "item_rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "item_id", ":itemId"],
+      ["=", "item_rev", ":itemRev"],
+      ["=", "state", ":previousState"]
+    ]
+  },
+  "catalog.accept": {
+    "mode": "write",
+    "params": {"tenantId": "text", "transferId": "text", "itemId": "text", "spaceId": "text", "receiver": "text", "localId": "text", "deliveryMode": "text", "receivedMs": "int"},
+    "insert": "m_transfer",
+    "values": {"tenant_id": ":tenantId", "transfer_id": ":transferId", "item_id": ":itemId", "space_id": ":spaceId", "receiver": ":receiver", "local_id": ":localId", "delivery_mode": ":deliveryMode", "received_ms": ":receivedMs", "state": {"value": "installed"}}
+  },
+  "catalog.transfer": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "localId": "text"},
+    "select": ["tenant_id", "transfer_id", "item_id", "space_id", "receiver", "local_id", "delivery_mode", "received_ms", "state"],
+    "from": "m_transfer",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "local_id", ":localId"]]
+  },
+  "catalog.accepted": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "itemId": "text"},
+    "select": ["tenant_id", "transfer_id", "item_id", "space_id", "receiver", "local_id", "delivery_mode", "received_ms", "state"],
+    "from": "m_transfer",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "item_id", ":itemId"]]
+  },
+  "catalog.revoke": {
+    "mode": "write",
+    "params": {"tenantId": "text", "itemId": "text"},
+    "update": "m_transfer",
+    "set": {"state": {"value": "revoked"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "item_id", ":itemId"],
+      ["<>", "delivery_mode", {"value": "copy"}],
+      ["=", "state", {"value": "installed"}]
+    ]
+  },
+  "index.skills": {
+    "mode": "all",
+    "params": {"tenantId":"text","after":"int"},
+    "select": [{"as":"position","expr":"x.rowid"},"space_id","asset_id","revision","title","digest"],
+    "from": {"table":"m_skill_draft","as":"x"},
+    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","state",{"value":"published"}]],
+    "types": {"position":"int"},
+    "order": ["x.rowid"],
+    "limit": 100
+  },
+  "index.souls": {
+    "mode": "all",
+    "params": {"tenantId":"text","after":"int"},
+    "select": [{"as":"position","expr":"x.rowid"},"space_id","asset_id","revision","title","digest"],
+    "from": {"table":"m_soul_version","as":"x"},
+    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","state",{"value":"published"}]],
+    "types": {"position":"int"},
+    "order": ["x.rowid"],
+    "limit": 100
+  },
+  "index.offers": {
+    "mode": "all",
+    "params": {"tenantId":"text","after":"int"},
+    "select": [{"as":"position","expr":"x.rowid"},"item_id","expires_ms"],
+    "from": {"table":"m_catalog_item","as":"x"},
+    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","state",{"value":"approved"}]],
+    "types": {"position":"int"},
+    "order": ["x.rowid"],
+    "limit": 100
+  }
+}

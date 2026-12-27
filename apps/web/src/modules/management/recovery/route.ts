@@ -1,7 +1,5 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { ArchiveRestore } from '@lucide/vue'
-
-export default [] satisfies Route[]
 
 export const platform = [
   {

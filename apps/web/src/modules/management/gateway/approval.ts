@@ -1,3 +1,5 @@
+import { actionPolicies, actionPolicy } from '@mira/contracts/tool-policy'
+
 const gatewayRights = ['tools.manage', 'tools.review', 'policy.manage', 'policy.review'] as const
 export type GatewayRight = (typeof gatewayRights)[number]
 export const gatewayPermissions = [
@@ -39,7 +41,7 @@ const progress = ['operationId', 'status', 'revision']
 export const availableReceiptFields = (fields: string[]) => fields.filter((key) => !progress.includes(key))
 export const changeReceiptScope = (all: string[], selected: string[], lookupOnly: boolean) =>
   all.filter((key) => progress.includes(key) || (!lookupOnly && selected.includes(key)))
-export type Usage = {
+type Usage = {
   channel: 'external' | 'internal' | 'reconcile'
   sent: number
   received: number
@@ -49,7 +51,7 @@ export type Usage = {
   rotations: number
 }
 export type Policy = {
-  management?: GatewayRight[]
+  management: GatewayRight[]
   usage: Usage[]
   measurements: { kind: string; count: number }[]
   checks?: { login: boolean; mcp: boolean; warehouse: boolean; writeReuse: boolean }
@@ -70,7 +72,8 @@ export type Policy = {
   pending: null | { digest: string; version: number; rules: Rule[]; author: string }
   packages: { name: string; digest: string; installed: boolean }[]
 }
-export const write = (r: Rule) => r.action === 'stock.submit' || r.action === 'stock.cancel'
+export const write = (r: Pick<Rule, 'action'>) =>
+  !Object.hasOwn(actionPolicies, r.action) || actionPolicy(r.action).effect === 'write'
 const windowValid = (value: number) => Number.isInteger(value) && value >= 0 && value <= 300
 const policyFields = new Set([
   'mode',

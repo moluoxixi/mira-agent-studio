@@ -1,24 +1,19 @@
+import { inboxQueries } from './repository.generated.ts'
 import { canPublish, isEditor } from '@mira/domain/types'
 import { caseLabels, finalCase, type StaffDelivery } from '@mira/domain/staff'
 import { jobLabel, reviewLabel, type WorkItem } from '@mira/domain/web'
 import { progressLabel } from '@mira/domain/business'
-import { mayProcess, qualified, subject } from '../jobs/public.ts'
+import { mayProcess, qualified, subject } from '../job-review/public.ts'
 import { catalogRows } from '../catalog/public.ts'
-import { AppError, canUse, credential, fingerprint } from '../../domain/core.ts'
+import { privateScope, AppError, canUse, credential, fingerprint } from '../../domain/core.ts'
 import { day, daysAhead, type Feed } from './inbox-data.ts'
-import { jobSourcesVisible } from '../knowledge/public.ts'
+import { jobSourcesVisible } from '../library-access/public.ts'
 import { businessView, getOperation } from '../operations/public.ts'
-import { availableForReview, reviewers } from '../agents/public.ts'
+import { availableForReview, reviewers } from '../../domain/agent-releases.ts'
 import { Runtime } from '../runtime/public.ts'
-import {
-  Staff,
-  type CaseFile,
-  current,
-  manages,
-  postVisible,
-  privateScope,
-  visible,
-} from '../staff/public.ts'
+import type { CaseFile } from '../../domain/staff-records.ts'
+import { Staff } from '../staff/public.ts'
+import { current, manages, postVisible, visible } from '../../domain/staff-access.ts'
 
 function permitted<T>(fn: () => T) {
   try {
@@ -78,10 +73,7 @@ function approvals({ team, me, store, add, countOnly }: Feed) {
       })
     }
   }
-  if (
-    !availableForReview(team, me) ||
-    !store.db.prepare("SELECT 1 FROM catalog WHERE team=? AND status='pending' LIMIT 1").get(team.id)
-  )
+  if (!availableForReview(team, me) || !inboxQueries(store.db).hasCatalogByTeamStatus({ team: team.id }))
     return
   for (const c of catalogRows(store, team, me)) {
     if (
@@ -107,7 +99,7 @@ function approvals({ team, me, store, add, countOnly }: Feed) {
 // the need to reconcile, never counterparties, parameters or receipt bodies.
 function receipts({ store, team, me, add, now }: Feed) {
   const handled = new Set<string>()
-  if (!store.db.prepare('SELECT 1 FROM operations WHERE team=? LIMIT 1').get(team.id)) return handled
+  if (!inboxQueries(store.db).hasOperationsByTeam({ team: team.id })) return handled
   for (const r of businessView(store, me.id, team.id).receipts) {
     const open = r.state === 'accepted' || r.state === 'unknown'
     if (!open && (!r.checkedBy || r.updated < now - 30 * day)) continue
@@ -122,12 +114,13 @@ function receipts({ store, team, me, add, now }: Feed) {
         !e ||
         !current(e) ||
         !visible(m, e) ||
-        !store.db
-          .prepare(
-            `SELECT 1 FROM staffCases WHERE team=? AND employee=? AND id=?
-           AND lane=? AND coalesce(json_extract(body,'$.delegatedUntil'),json_extract(body,'$.deadline'))>?`,
-          )
-          .get(team.id, e.id, record.staffCase, privateScope(m), now)
+        !inboxQueries(store.db).hasStaffCasesByTeamEmployeeId({
+          team: team.id,
+          employee: e.id,
+          id: record.staffCase,
+          lane: privateScope(m),
+          now,
+        })
       )
         continue
     }
@@ -159,25 +152,14 @@ function tasks(feed: Feed, staff: Staff | undefined, receiptJobs: Set<string>) {
   const agents = new Map(team.agents.map((a) => [a.id, a]))
   // Skip historical results entirely on badge requests. Preserve provenance
   // fields (including nested evidence) for the current authorization check.
-  const rows = store.db
-    .prepare(
-      `SELECT j.status,j.body,json_extract(c.body,'$.access') AS access,c.agent
-    FROM jobs j JOIN conversations c ON c.id=j.session AND c.user=j.user AND c.team=j.team
-    WHERE j.team=? AND ((j.user=? AND (j.status IN ('paused','error','rejected') OR
-        (?=0 AND (j.status NOT IN ('done','cancelled') OR j.updated>?)) OR
-        (j.status='cancelled' AND EXISTS(SELECT 1 FROM json_each(j.body,'$.progress.steps') s WHERE json_extract(s.value,'$.status')='pending'))))
-      OR (? AND j.status='approval' AND (json_extract(j.body,'$.assignedReviewer')=? OR
-          (? AND json_extract(j.body,'$.assignedReviewer') IS NULL)))) ORDER BY j.updated DESC`,
-    )
-    .iterate(
-      team.id,
-      me.id,
-      Number(countOnly),
-      now - 30 * day,
-      Number(canReview),
-      me.id,
-      Number(me.role === 'owner'),
-    )
+  const rows = inboxQueries(store.db).scanJobsByTeamUserStatus({
+    team: team.id,
+    user: me.id,
+    countOnly: Number(countOnly),
+    updated: now - 30 * day,
+    canReview: Number(canReview),
+    isOwner: Number(me.role === 'owner'),
+  })
   let done = 0
   for (const row of rows) {
     if (row.status === 'done' && done >= 30) continue
@@ -309,12 +291,11 @@ function employees(feed: Feed, staff: Staff) {
       })
     }
   }
-  const rows = store.db
-    .prepare(
-      `SELECT body FROM staffCases WHERE team=? AND (lane=? OR lane='post') AND
-      (json_extract(body,'$.status') NOT IN ('closed','cancelled') OR updated>?) ORDER BY updated DESC`,
-    )
-    .iterate(team.id, scope, now - 30 * day)
+  const rows = inboxQueries(store.db).scanStaffCasesBodyByTeamLane({
+    team: team.id,
+    lane: scope,
+    updated: now - 30 * day,
+  })
   let completed = 0
   for (const row of rows) {
     const c = JSON.parse(String(row.body)) as CaseFile

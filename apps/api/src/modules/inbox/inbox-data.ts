@@ -1,60 +1,49 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { privateScope } from '../../domain/core.ts'
+import { installInbox } from '../../infrastructure/storage/schema.ts'
+import { inboxQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import { isPending, type InboxCount, type InboxItem } from '@mira/domain/inbox'
 import type { Member } from '@mira/contracts/identity'
 import type { Space } from '@mira/domain/types'
 import { allow, fingerprint } from '@mira/runner/guards'
-import { privateScope } from '../staff/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
-export function initInbox(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS inboxReceipts(
-      team TEXT NOT NULL, user TEXT NOT NULL, scope TEXT NOT NULL,
-      event TEXT NOT NULL, stamp TEXT NOT NULL, seen INTEGER NOT NULL,
-      PRIMARY KEY(team,user,scope,event)
-    );
-    CREATE TABLE IF NOT EXISTS inboxHandovers(
-      id TEXT PRIMARY KEY, team TEXT NOT NULL, user TEXT NOT NULL, scope TEXT NOT NULL,
-      nonce TEXT NOT NULL, updated INTEGER NOT NULL, expires INTEGER NOT NULL, body TEXT NOT NULL,
-      UNIQUE(team,user,scope,nonce)
-    );
-    CREATE INDEX IF NOT EXISTS inbox_expiry ON inboxHandovers(expires);
-  `)
+export function initInbox(db: Connection) {
+  installInbox(db)
 }
 
 // Called from the existing 30 s worker cycle. Expiry is also checked on
 // every read. A stopped worker never extends access or approves work.
-export function tickInbox(store: Store, now = Date.now()) {
-  if (!store.db.prepare('SELECT 1 FROM inboxHandovers WHERE expires<=? LIMIT 1').get(now)) return false
+export function tickInbox(store: Workspace, now = Date.now()) {
+  if (!inboxQueries(store.db).hasInboxHandovers({ expires: now })) return false
   return store.atomic(() => {
-    const expired = store.db
-      .prepare('SELECT team,user,scope,id FROM inboxHandovers WHERE expires<=?')
-      .all(now)
+    const expired = inboxQueries(store.db).listInboxHandovers({ expires: now })
     for (const row of expired)
       forgetHandover(store, String(row.team), String(row.user), String(row.scope), String(row.id))
-    return store.db.prepare('DELETE FROM inboxHandovers WHERE expires<=?').run(now).changes > 0
+    return inboxQueries(store.db).removeInboxHandovers({ expires: now }).changes > 0
   })
 }
 
-export function forgetHandover(store: Store, team: string, user: string, scope: string, id: string) {
-  store.db
-    .prepare('DELETE FROM inboxReceipts WHERE team=? AND user=? AND scope=? AND event=?')
-    .run(team, user, scope, fingerprint([team, scope, 'handover/' + id]))
+export function forgetHandover(store: Workspace, team: string, user: string, scope: string, id: string) {
+  inboxQueries(store.db).removeInboxReceiptsByTeamUserScope({
+    team,
+    user,
+    scope,
+    event: fingerprint([team, scope, 'handover/' + id]),
+  })
 }
 
 export type InboxContext = {
-  store: Store
+  store: Workspace
   team: Space
   me: Member
   scope: string
   conversationAccess: string
   now: number
 }
-export function inboxContext(store: Store, user: string, teamId: string): InboxContext {
+export function inboxContext(store: Workspace, user: string, teamId: string): InboxContext {
   const { team, me } = store.space(user, teamId)
-  allow(
-    !me.digital && store.db.prepare('SELECT 1 FROM memberships WHERE team=? AND user=?').get(team.id, user),
-  )
+  allow(!me.digital && inboxQueries(store.db).hasMembershipsByTeamUser({ team: team.id, user }))
   return {
     store,
     team,
@@ -65,7 +54,7 @@ export function inboxContext(store: Store, user: string, teamId: string): InboxC
   }
 }
 
-export type Candidate = Pick<InboxItem, 'category' | 'title' | 'action' | 'at' | 'due'> & {
+type Candidate = Pick<InboxItem, 'category' | 'title' | 'action' | 'at' | 'due'> & {
   key: string
   path: string
   revision?: string | number
@@ -84,9 +73,8 @@ export const daysAhead = 7 * day
 export function collect(ctx: InboxContext, countOnly: boolean) {
   const { store, me, team, scope, now } = ctx
   const read = new Map(
-    store.db
-      .prepare('SELECT event,stamp FROM inboxReceipts WHERE team=? AND user=? AND scope=?')
-      .all(team.id, me.id, scope)
+    inboxQueries(store.db)
+      .listInboxReceiptsEventStampByTeamUserScope({ team: team.id, user: me.id, scope })
       .map((row) => [String(row.event), String(row.stamp)]),
   )
   const items = new Map<string, Delivery>()
@@ -122,12 +110,14 @@ export function collect(ctx: InboxContext, countOnly: boolean) {
 }
 export type Feed = ReturnType<typeof collect>
 export function markSeen(ctx: InboxContext, event: string, stamp: string) {
-  ctx.store.db
-    .prepare(
-      `INSERT INTO inboxReceipts VALUES(?,?,?,?,?,?)
-    ON CONFLICT(team,user,scope,event) DO UPDATE SET stamp=excluded.stamp,seen=excluded.seen`,
-    )
-    .run(ctx.team.id, ctx.me.id, ctx.scope, event, stamp, ctx.now)
+  inboxQueries(ctx.store.db).saveInboxReceipts({
+    team: ctx.team.id,
+    user: ctx.me.id,
+    scope: ctx.scope,
+    event,
+    stamp,
+    seen: ctx.now,
+  })
 }
 export function counts(feed: Feed): InboxCount {
   let pending = 0,

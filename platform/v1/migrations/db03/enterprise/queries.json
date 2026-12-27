@@ -1,0 +1,352 @@
+{
+  "enterprise.original": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "jobId": "text", "stepId": "text", "ordinal": "int"},
+    "select": ["tenant_id", "call_id", "installation_ref", "space_id", "member_id", "identity_epoch", "membership_epoch", "job_id", "site_request_id", "step_id", "ordinal", "tool", "action", "input_digest", "input_ref", "state", "revision", "intent_ref", "intent_expires_ms", "intent_revision", "interaction_id", "interaction_round", "interaction_revision", "operation_id", "operation_revision", "operation_status", "receipt_ref", "updated_ms"],
+    "from": "m_enterprise_call",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "installation_ref", ":installationRef"],
+      ["=", "job_id", ":jobId"],
+      ["=", "step_id", ":stepId"],
+      ["=", "ordinal", ":ordinal"]
+    ]
+  },
+  "enterprise.prepare": {
+    "mode": "write",
+    "params": {"tenantId": "text", "callId": "text", "installationRef": "text", "spaceId": "text", "memberId": "text", "identityEpoch": "int", "membershipEpoch": "int", "jobId": "text?", "stepId": "text", "ordinal": "int", "tool": "text", "action": "text", "inputDigest": "text", "inputRef": "text", "state": "text", "updatedMs": "int"},
+    "insert": "m_enterprise_call",
+    "values": {"tenant_id": ":tenantId", "call_id": ":callId", "installation_ref": ":installationRef", "space_id": ":spaceId", "member_id": ":memberId", "identity_epoch": ":identityEpoch", "membership_epoch": ":membershipEpoch", "job_id": ":jobId", "step_id": ":stepId", "ordinal": ":ordinal", "tool": ":tool", "action": ":action", "input_digest": ":inputDigest", "input_ref": ":inputRef", "state": ":state", "updated_ms": ":updatedMs"}
+  },
+  "enterprise.site": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "spaceId": "text", "memberId": "text", "siteRequestId": "text"},
+    "select": ["tenant_id", "call_id", "installation_ref", "space_id", "member_id", "identity_epoch", "membership_epoch", "job_id", "site_request_id", "step_id", "ordinal", "tool", "action", "input_digest", "input_ref", "state", "revision", "intent_ref", "intent_expires_ms", "intent_revision", "interaction_id", "interaction_round", "interaction_revision", "operation_id", "operation_revision", "operation_status", "receipt_ref", "updated_ms"],
+    "from": "m_enterprise_call",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "installation_ref", ":installationRef"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "member_id", ":memberId"],
+      ["=", "site_request_id", ":siteRequestId"]
+    ]
+  },
+  "enterprise.prepareSite": {
+    "mode": "write",
+    "params": {"tenantId": "text", "callId": "text", "installationRef": "text", "spaceId": "text", "memberId": "text", "identityEpoch": "int", "membershipEpoch": "int", "siteRequestId": "text?", "inputDigest": "text", "inputRef": "text", "updatedMs": "int"},
+    "insert": "m_enterprise_call",
+    "values": {"tenant_id": ":tenantId", "call_id": ":callId", "installation_ref": ":installationRef", "space_id": ":spaceId", "member_id": ":memberId", "identity_epoch": ":identityEpoch", "membership_epoch": ":membershipEpoch", "site_request_id": ":siteRequestId", "step_id": {"value": "inventory"}, "ordinal": 1, "tool": {"value": "stock_availability"}, "action": {"value": "stock.read"}, "input_digest": ":inputDigest", "input_ref": ":inputRef", "state": {"value": "ready"}, "updated_ms": ":updatedMs"}
+  },
+  "enterprise.call": {
+    "mode": "one",
+    "params": {"tenantId": "text", "callId": "text"},
+    "select": ["tenant_id", "call_id", "installation_ref", "space_id", "member_id", "identity_epoch", "membership_epoch", "job_id", "site_request_id", "step_id", "ordinal", "tool", "action", "input_digest", "input_ref", "state", "revision", "intent_ref", "intent_expires_ms", "intent_revision", "interaction_id", "interaction_round", "interaction_revision", "operation_id", "operation_revision", "operation_status", "receipt_ref", "updated_ms"],
+    "from": "m_enterprise_call",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "call_id", ":callId"]]
+  },
+  "enterprise.intent": {
+    "mode": "write",
+    "params": {"tenantId": "text", "callId": "text", "callRevision": "int", "confirmationId": "text", "memberId": "text", "inputDigest": "text", "decision": "text", "confirmedMs": "int", "expiresMs": "int"},
+    "insert": "m_action_confirmation",
+    "values": {"tenant_id": ":tenantId", "call_id": ":callId", "call_revision": ":callRevision", "confirmation_id": ":confirmationId", "member_id": ":memberId", "input_digest": ":inputDigest", "decision": ":decision", "confirmed_ms": ":confirmedMs", "expires_ms": ":expiresMs"}
+  },
+  "enterprise.confirm": {
+    "mode": "write",
+    "params": {"state": "text", "intentRef": "text?", "intentExpiresMs": "int", "updatedMs": "int", "tenantId": "text", "callId": "text", "revision": "int"},
+    "update": "m_enterprise_call",
+    "set": {"state": ":state", "intent_ref": ":intentRef", "intent_expires_ms": ":intentExpiresMs", "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "call_id", ":callId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "confirmation"}]
+    ]
+  },
+  "enterprise.send": {
+    "mode": "write",
+    "params": {"updatedMs": "int", "tenantId": "text", "callId": "text", "revision": "int", "state": "text"},
+    "update": "m_enterprise_call",
+    "set": {"state": {"value": "sending"}, "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "call_id", ":callId"], ["=", "revision", ":revision"], ["=", "state", ":state"]]
+  },
+  "enterprise.permit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "outboxId": "text", "callId": "text", "callRevision": "int", "requestHash": "text", "sessionRef": "text", "interactionId": "text", "probe": "int", "expiresMs": "int", "priceE8": "int", "envelopeRef": "text", "requestId": "text", "command": "text", "createdMs": "int"},
+    "insert": "m_outbox",
+    "values": {"tenant_id": ":tenantId", "outbox_id": ":outboxId", "call_id": ":callId", "call_revision": ":callRevision", "request_hash": ":requestHash", "session_ref": ":sessionRef", "interaction_id": ":interactionId", "probe": ":probe", "expires_ms": ":expiresMs", "price_e8": ":priceE8", "envelope_ref": ":envelopeRef", "request_id": ":requestId", "command": ":command", "created_ms": ":createdMs"}
+  },
+  "enterprise.originalEnvelope": {
+    "mode": "one",
+    "params": {"tenantId": "text", "callId": "text", "command": "text", "requestId": "text"},
+    "select": ["tenant_id", "outbox_id", "call_id", "call_revision", "request_hash", "session_ref", "interaction_id", "envelope_ref", "request_id", "command", "delivery", "created_ms", "claimed_ms", "probe", "expires_ms", "price_e8", "consumed_ms", "dispatch_epoch", "operation_id", "intent_revision", "settled_ms"],
+    "from": "m_outbox",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "call_id", ":callId"], ["=", "command", ":command"], ["=", "request_id", ":requestId"]]
+  },
+  "enterprise.claim": {
+    "mode": "write",
+    "params": {"claimedMs": "int?", "tenantId": "text", "outboxId": "text", "expiresMs": "int"},
+    "update": "m_outbox",
+    "set": {"delivery": {"value": "sending"}, "claimed_ms": ":claimedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "outbox_id", ":outboxId"],
+      ["=", "delivery", {"value": "prepared"}],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "enterprise.delivered": {
+    "mode": "write",
+    "params": {"delivery": "text", "tenantId": "text", "outboxId": "text"},
+    "update": "m_outbox",
+    "set": {"delivery": ":delivery"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "outbox_id", ":outboxId"],
+      ["in", "delivery", {"value": "sending"}, {"value": "uncertain"}, {"value": "prepared"}]
+    ]
+  },
+  "enterprise.lookup": {
+    "mode": "one",
+    "params": {"tenantId": "text", "outboxId": "text", "callId": "text"},
+    "select": ["tenant_id", "outbox_id", "call_id", "call_revision", "request_hash", "session_ref", "interaction_id", "envelope_ref", "request_id", "command", "delivery", "created_ms", "claimed_ms", "probe", "expires_ms", "price_e8", "consumed_ms", "dispatch_epoch", "operation_id", "intent_revision", "settled_ms"],
+    "from": "m_outbox",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "outbox_id", ":outboxId"], ["=", "call_id", ":callId"]]
+  },
+  "enterprise.consume": {
+    "mode": "write",
+    "params": {"consumedMs": "int?", "dispatchEpoch": "text?", "operationId": "text?", "intentRevision": "int?", "tenantId": "text", "outboxId": "text", "callId": "text", "callRevision": "int", "expiresMs": "int"},
+    "update": "m_outbox",
+    "set": {"consumed_ms": ":consumedMs", "dispatch_epoch": ":dispatchEpoch", "operation_id": ":operationId", "intent_revision": ":intentRevision"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "outbox_id", ":outboxId"],
+      ["=", "call_id", ":callId"],
+      ["=", "call_revision", ":callRevision"],
+      ["=", "probe", 0],
+      ["=", "delivery", {"value": "sending"}],
+      ["is", "consumed_ms", null],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "enterprise.consumed": {
+    "mode": "one",
+    "params": {"tenantId": "text", "callId": "text"},
+    "select": ["tenant_id", "outbox_id", "call_id", "call_revision", "request_hash", "session_ref", "interaction_id", "envelope_ref", "request_id", "command", "delivery", "created_ms", "claimed_ms", "probe", "expires_ms", "price_e8", "consumed_ms", "dispatch_epoch", "operation_id", "intent_revision", "settled_ms"],
+    "from": "m_outbox",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "call_id", ":callId"], ["is not", "consumed_ms", null]],
+    "order": ["-call_revision"],
+    "limit": 1
+  },
+  "enterprise.cancellableReads": {
+    "mode": "all",
+    "params": {"tenantId": "text", "installationRef": "text", "spaceId": "text", "memberId": "text", "identityEpoch": "int", "membershipEpoch": "int", "callIds": "text"},
+    "select": ["c.job_id", "c.call_id", "c.tool"],
+    "from": {"table": "m_enterprise_call", "as": "c"},
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["in", "c.call_id", ["query", {"select": ["value"], "from": {"each": ":callIds"}}]],
+      ["is not", "c.job_id", null],
+      ["=", "c.installation_ref", ":installationRef"],
+      ["=", "c.space_id", ":spaceId"],
+      ["=", "c.member_id", ":memberId"],
+      ["=", "c.identity_epoch", ":identityEpoch"],
+      ["=", "c.membership_epoch", ":membershipEpoch"],
+      ["=", "c.state", {"value": "ready"}],
+      ["=", "c.action", {"value": "stock.read"}],
+      ["not", ["exists", {"select": [1], "from": {"table": "m_outbox", "as": "o"}, "where": ["and", ["=", "o.tenant_id", "c.tenant_id"], ["=", "o.call_id", "c.call_id"]]}]]
+    ]
+  },
+  "enterprise.latest": {
+    "mode": "one",
+    "params": {"tenantId": "text", "callId": "text"},
+    "select": ["tenant_id", "outbox_id", "call_id", "call_revision", "request_hash", "session_ref", "interaction_id", "envelope_ref", "request_id", "command", "delivery", "created_ms", "claimed_ms", "probe", "expires_ms", "price_e8", "consumed_ms", "dispatch_epoch", "operation_id", "intent_revision", "settled_ms"],
+    "from": "m_outbox",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "call_id", ":callId"]],
+    "order": ["-call_revision"],
+    "limit": 1
+  },
+  "enterprise.settled": {
+    "mode": "write",
+    "params": {"settledMs": "int?", "tenantId": "text", "outboxId": "text"},
+    "update": "m_outbox",
+    "set": {"settled_ms": ":settledMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "outbox_id", ":outboxId"], ["is", "settled_ms", null]]
+  },
+  "enterprise.outcome": {
+    "mode": "write",
+    "params": {"state": "text", "operationId": "text?", "operationRevision": "int", "operationStatus": "text?", "interactionId": "text?", "interactionRound": "int", "interactionRevision": "int", "receiptRef": "text?", "intentRevision": "int", "updatedMs": "int", "tenantId": "text", "callId": "text", "revision": "int"},
+    "update": "m_enterprise_call",
+    "set": {"state": ":state", "operation_id": ["coalesce", ":operationId", "operation_id"], "operation_revision": ":operationRevision", "operation_status": ":operationStatus", "interaction_id": ":interactionId", "interaction_round": ":interactionRound", "interaction_revision": ":interactionRevision", "receipt_ref": ["coalesce", ":receiptRef", "receipt_ref"], "intent_revision": ":intentRevision", "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "call_id", ":callId"], ["=", "revision", ":revision"]]
+  },
+  "enterprise.event": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "eventId": "text"},
+    "select": ["tenant_id", "installation_ref", "event_id", "digest", "call_id", "operation_id", "operation_revision", "status", "occurred_ms", "received_ms"],
+    "from": "m_enterprise_event",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "installation_ref", ":installationRef"], ["=", "event_id", ":eventId"]]
+  },
+  "enterprise.receive": {
+    "mode": "write",
+    "params": {"tenantId": "text", "installationRef": "text", "eventId": "text", "digest": "text", "callId": "text", "operationId": "text", "operationRevision": "int", "status": "text", "occurredMs": "int", "receivedMs": "int"},
+    "insert": "m_enterprise_event",
+    "ignore": true,
+    "values": {"tenant_id": ":tenantId", "installation_ref": ":installationRef", "event_id": ":eventId", "digest": ":digest", "call_id": ":callId", "operation_id": ":operationId", "operation_revision": ":operationRevision", "status": ":status", "occurred_ms": ":occurredMs", "received_ms": ":receivedMs"}
+  },
+  "enterprise.progress": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "callId": "text", "operationId": "text"},
+    "select": ["tenant_id", "installation_ref", "event_id", "digest", "call_id", "operation_id", "operation_revision", "status", "occurred_ms", "received_ms"],
+    "from": "m_enterprise_event",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "installation_ref", ":installationRef"],
+      ["=", "call_id", ":callId"],
+      ["=", "operation_id", ":operationId"]
+    ],
+    "order": ["-operation_revision"],
+    "limit": 1
+  },
+  "enterprise.byOperation": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "spaceId": "text", "memberId": "text", "operationId": "text"},
+    "select": ["call_id"],
+    "from": "m_enterprise_call",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "installation_ref", ":installationRef"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "member_id", ":memberId"],
+      ["=", "operation_id", ":operationId"],
+      ["in", "action", {"value": "stock.submit"}, {"value": "stock.cancel"}],
+      ["is not", "job_id", null]
+    ]
+  },
+  "enterprise.purchaseOperation": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "spaceId": "text", "operationId": "text"},
+    "select": ["call_id"],
+    "from": "m_enterprise_call",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "installation_ref", ":installationRef"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "tool", {"value": "purchase_fulfillment"}],
+      ["=", "operation_id", ":operationId"]
+    ]
+  },
+  "enterprise.retry": {
+    "mode": "write",
+    "params": {"updatedMs": "int", "tenantId": "text", "callId": "text", "revision": "int"},
+    "update": "m_enterprise_call",
+    "set": {"state": {"value": "confirmation"}, "intent_ref": null, "intent_expires_ms": 0, "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "call_id", ":callId"],
+      ["=", "revision", ":revision"],
+      ["=", "tool", {"value": "purchase_fulfillment"}],
+      ["=", "state", {"value": "failed"}],
+      ["=", "operation_status", {"value": "not_delivered"}],
+      ["is not", "operation_id", null],
+      ["is not", "receipt_ref", null]
+    ]
+  },
+  "enterprise.intentEvidence": {
+    "mode": "one",
+    "params": {"tenantId": "text", "callId": "text", "confirmationId": "text"},
+    "select": ["tenant_id", "call_id", "call_revision", "confirmation_id", "member_id", "input_digest", "decision", "confirmed_ms", "expires_ms"],
+    "from": "m_action_confirmation",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "call_id", ":callId"], ["=", "confirmation_id", ":confirmationId"]]
+  },
+  "recovery.documents": {
+    "mode": "all",
+    "params": {"tenantId": "text", "category": "text", "cutoff": "int"},
+    "types": {"bound": "int", "shared": "int"},
+    "with": [
+      {"name": "scope", "fields": ["tenant_id", "category", "cutoff"], "values": [":tenantId", ":category", ":cutoff"]},
+      {"name": "refs", "query": {"union": [{"select": [{"as": "ref", "expr": "r.input_ref"}], "from": {"table": "m_enterprise_call", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}, {"select": [{"as": "ref", "expr": "r.receipt_ref"}], "from": {"table": "m_enterprise_call", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}], "all": true}}
+    ],
+    "select": [{"as": "object_id", "expr": "c.content_id"}, "c.content_id", "c.purpose", "c.digest", "c.created_ms", {"as": "bound", "expr": [">", ["count", "refs.ref"], 0]}, {"as": "shared", "expr": [">", ["count", "refs.ref"], 1]}],
+    "from": {"table": "m_tenant_content", "as": "c"},
+    "joins": [{"from": "scope", "using": ["tenant_id"]}, {"from": "refs", "left": true, "on": ["=", "refs.ref", "c.content_id"]}],
+    "where": ["and",
+      ["<=", "c.created_ms", "scope.cutoff"],
+      [">", ["length", "c.payload"], 0],
+      ["or", ["and", ["=", "scope.category", {"value": "documents"}], ["=", "c.purpose", {"value": "enterprise-arguments"}]], ["and", ["=", "scope.category", {"value": "receipts"}], ["=", "c.purpose", {"value": "enterprise-outcome"}]]]
+    ],
+    "group": ["c.content_id"],
+    "order": ["c.content_id"]
+  },
+  "enterprise.storeReceipt": {
+    "mode": "write",
+    "params": {"tenantId": "text", "installationRef": "text", "callId": "text", "operationId": "text", "receiptId": "text", "operationRevision": "int", "receivedMs": "int"},
+    "insert": "m_enterprise_receipt",
+    "values": {"tenant_id": ":tenantId", "installation_ref": ":installationRef", "call_id": ":callId", "operation_id": ":operationId", "receipt_id": ":receiptId", "operation_revision": ":operationRevision", "received_ms": ":receivedMs"},
+    "conflict": {}
+  },
+  "enterprise.ticket": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "callId": "text"},
+    "select": ["receipt_id", "operation_id", "operation_revision"],
+    "from": "m_enterprise_receipt",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "installation_ref", ":installationRef"], ["=", "call_id", ":callId"]]
+  },
+  "enterprise.byReceipt": {
+    "mode": "one",
+    "params": {"tenantId": "text", "installationRef": "text", "spaceId": "text", "memberId": "text", "receiptId": "text"},
+    "select": ["c.call_id"],
+    "from": {"table": "m_enterprise_receipt", "as": "r"},
+    "joins": [{"from": {"table": "m_enterprise_call", "as": "c"}, "using": ["tenant_id", "installation_ref", "call_id", "operation_id"]}],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.installation_ref", ":installationRef"],
+      ["=", "c.space_id", ":spaceId"],
+      ["=", "c.member_id", ":memberId"],
+      ["=", "r.receipt_id", ":receiptId"],
+      ["=", "c.action", {"value": "stock.submit"}],
+      ["is not", "c.job_id", null]
+    ]
+  },
+  "enterprise.costOrigins": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text?"},
+    "types": {"origin": "text", "uncertain": "int"},
+    "select": [{"as": "origin", "expr": ["||", {"value": "enterprise/"}, "o.outbox_id"]}, {"as": "uncertain", "expr": ["in", "c.state", {"value": "sending"}, {"value": "unknown"}, {"value": "interaction_required"}, {"value": "enterprise_pending"}]}],
+    "from": {"table": "m_enterprise_call", "as": "c"},
+    "joins": [{"from": {"table": "m_outbox", "as": "o"}, "on": ["and", ["=", "o.tenant_id", "c.tenant_id"], ["=", "o.call_id", "c.call_id"]]}],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.job_id", ":jobId"], ["=", "o.probe", 0]]
+  },
+  "enterprise.supply": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","bindingDigest":"text"},
+    "select": ["proof_digest","content_id"],
+    "from": "m_enterprise_supply",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","binding_digest",":bindingDigest"]]
+  },
+  "enterprise.prove": {
+    "mode": "write",
+    "params": {"tenantId":"text","spaceId":"text","bindingDigest":"text","proofDigest":"text","contentId":"text"},
+    "insert": "m_enterprise_supply",
+    "values": {
+      "tenant_id": ":tenantId",
+      "space_id": ":spaceId",
+      "binding_digest": ":bindingDigest",
+      "proof_digest": ":proofDigest",
+      "content_id": ":contentId"
+    }
+  },
+  "enterprise.billedCall": {
+    "mode": "one",
+    "params": {"tenantId": "text", "outboxId": "text"},
+    "types": {"job_id": "text", "consumed_ms": "int"},
+    "select": ["c.job_id", "o.call_id", "o.consumed_ms", "o.operation_id"],
+    "from": {"table": "m_outbox", "as": "o"},
+    "joins": [{"from": {"table": "m_enterprise_call", "as": "c"}, "using": ["tenant_id", "call_id"]}],
+    "where": ["and",
+      ["=", "o.tenant_id", ":tenantId"],
+      ["=", "o.outbox_id", ":outboxId"],
+      ["is not", "c.job_id", null],
+      ["is not", "o.consumed_ms", null]
+    ]
+  }
+}

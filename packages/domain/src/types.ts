@@ -1,16 +1,14 @@
 import type { Role, Member, Profile } from '@mira/contracts/identity'
-export type { Role, Team, Member, Profile } from '@mira/contracts/identity'
+export type { Role } from '@mira/contracts/identity'
 import type { Model } from '@mira/contracts/models'
-export type { Model } from '@mira/contracts/models'
 import type { Skill } from '@mira/contracts/skills'
-export type { SkillVersion, SkillRight, Skill } from '@mira/contracts/skills'
 import type { Source, Service } from '@mira/contracts/mcp'
-export type { Capability, Source, Service } from '@mira/contracts/mcp'
 import type { AgentConfig, Audience, Sample, Score, AgentDirectory } from '@mira/contracts/agents'
-export type { Binding, AgentConfig, Audience, Sample, Score } from '@mira/contracts/agents'
-import type { SandboxMode } from '@mira/contracts/execution'
-export type { SandboxMode } from '@mira/contracts/execution'
-export type { Turn, ChatRequest } from '@mira/contracts/sessions'
+export type { AgentConfig, Sample, Score } from '@mira/contracts/agents'
+import type { TestProof } from './quality.ts'
+export type { TestProof } from './quality.ts'
+import type { IsolationRecord } from './execution.ts'
+export type { IsolationRecord } from './execution.ts'
 import type { Review, Quota, Prompt } from './web.ts'
 export const roles = {
   owner: '管理员',
@@ -18,26 +16,6 @@ export const roles = {
   editor: '编辑者',
   member: '使用者',
 } as const
-export type TestProof = {
-  hash: string
-  rev: number
-  checkRev: number
-  ruleVersion?: string
-  runId?: string
-  score?: Score
-  checks: {
-    id: string
-    runId?: string
-    passed?: boolean
-    required: boolean
-    stamp: string
-    // Only non-batch questions lack a retained trial report. Never copy a model answer here.
-    question?: string
-    expected?: string
-    misses?: string[]
-    hits?: string[]
-  }[]
-}
 export type Release = {
   v: number
   config: AgentConfig
@@ -66,26 +44,6 @@ export type Agent = {
   revoked?: string[]
   checks?: Sample[]
   checkRev?: number
-}
-export type IsolationRecord = {
-  engine?: import('./execution.ts').Harness
-  engineVersion?: string
-  protocol?: number
-  prewarmed?: boolean
-  remote?: { node: string; id: string; scope: string; cursor: number; opened?: boolean; closed?: boolean }[]
-  environment?: string
-  revision?: number
-  rounds?: number
-  image?: string
-  // Only deployment operators receive the sandbox provider in the web UI.
-  provider?: Exclude<SandboxMode, 'text'>
-  state: 'creating' | 'active' | 'released' | 'cleanup-pending' | 'failed'
-  worker?: string
-  receipt?: string
-  recovered?: boolean
-  policyChecked?: boolean
-  harnessCompleted?: boolean
-  ms?: number
 }
 export type Run = import('./quality.ts').QualityRunFields & {
   environmentCheck?: { id: string; chunks?: number; tool?: string }
@@ -204,14 +162,11 @@ export function scoreChecks(checks: Sample[] | undefined, eligible: Run[]): Scor
   }
   return score
 }
-export const effectiveBudget = (s: Pick<Space, 'ceiling' | 'budget'>) =>
-  Math.min(s.budget, s.ceiling || 10000)
 export const liveOf = (agent: Agent) => agent.releases.find((r) => r.v === agent.live)
 export const serving = (agent: Agent, user: string) =>
   agent.live && agent.pilot?.members.includes(user)
     ? agent.releases.find((r) => r.v === agent.pilot?.v)
     : liveOf(agent)
-export const statusOf = (agent: Agent) => (agent.live ? '已发布' : agent.releases.length ? '已下架' : '草稿')
 export const isEditor = (role: Role) => role !== 'member'
 export const canPublish = (role: Role) => role === 'publisher' || role === 'owner'
 export const emptyConfig = (model: string): AgentConfig => ({
@@ -237,8 +192,6 @@ const comparable = (value: unknown) =>
   })
 export const same = (a: unknown, b: unknown) => comparable(a) === comparable(b)
 export const last = <T>(arr: T[]) => arr[arr.length - 1]
-export const skillVersion = (s: Skill, v: number) => s.versions.find((x) => x.v === v)
-export const formatVersion = (v: number) => 'v' + v + '.0'
 export function configDiff(a?: AgentConfig, b?: AgentConfig) {
   const labels = {
     delivery: '回复方式',

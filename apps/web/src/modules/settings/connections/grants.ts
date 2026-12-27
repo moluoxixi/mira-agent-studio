@@ -21,6 +21,7 @@ export const purposes: Record<string, string> = {
   chat: '对话',
   quality: '质量检查',
   edit: '辅助编辑',
+  creation: '辅助创建',
 }
 export function matchingGrant(grants: Grant[], key: GrantKey) {
   return grants.find(

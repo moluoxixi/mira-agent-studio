@@ -20,10 +20,7 @@ function matches() {
       if (manifest(installed(dir, name)).version !== version) return false
     }
   }
-  for (const [parent, overrides] of Object.entries(manifest('').overrides) as [
-    string,
-    Record<string, string>,
-  ][]) {
+  for (const [parent, overrides] of Object.entries<Record<string, string>>(manifest('').overrides)) {
     for (const [name, version] of Object.entries(overrides)) {
       if (manifest(installed(join('node_modules', parent), name)).version !== version) return false
     }

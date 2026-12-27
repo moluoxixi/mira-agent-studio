@@ -1,0 +1,615 @@
+{
+  "upgrade.options": {
+    "mode": "all",
+    "params": {
+      "tenantId": "text",
+      "spaceId": "text",
+      "actor": "text",
+      "identityEpoch": "int",
+      "membershipEpoch": "int",
+      "eventId": "text",
+      "agentId": "text",
+      "version": "int",
+      "sourceId": "text"
+    },
+    "types": {
+      "kind": "text",
+      "resource_id": "text",
+      "reference_id": "text",
+      "source_id": "text",
+      "source_digest": "text",
+      "target_id": "text",
+      "target_digest": "text",
+      "source_version": "int",
+      "target_version": "int",
+      "source_ref": "int",
+      "target_ref": "int",
+      "edits": "int",
+      "modified": "int"
+    },
+    "select": [
+      "e.event_id",
+      "a.agent_id",
+      "a.version",
+      "a.asset_id",
+      "r.title",
+      "r.content_id",
+      "r.digest",
+      "g.next_version",
+      "n.kind",
+      "n.resource_id",
+      "n.reference_id",
+      {"as":"source_id","expr":"p.capability_id"},
+      {"as":"source_version","expr":"p.version"},
+      {"as":"source_ref","expr":"p.reference_version"},
+      {"as":"source_digest","expr":"p.digest"},
+      {"as":"target_id","expr":"n.capability_id"},
+      {"as":"target_version","expr":"n.version"},
+      {"as":"target_ref","expr":"n.reference_version"},
+      {"as":"target_digest","expr":"n.digest"},
+      {
+        "as": "edits",
+        "expr": [
+          "query",
+          {
+            "select": [["count"]],
+            "from": {"table":"m_agent_draft","as":"d"},
+            "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+          }
+        ]
+      },
+      {
+        "as": "modified",
+        "expr": [
+          "coalesce",
+          [
+            "query",
+            {
+              "select": [["max","d.changed_ms"]],
+              "from": {"table":"m_agent_draft","as":"d"},
+              "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+            }
+          ],
+          0
+        ]
+      },
+      "c.phase",
+      "c.draft_id",
+      "c.draft_rev",
+      "c.actor",
+      "c.identity_epoch",
+      "c.membership_epoch"
+    ],
+    "from": {"table":"m_capability","as":"n"},
+    "joins": [
+      {
+        "from": {"table":"m_capability_event","as":"e"},
+        "on": [
+          "and",
+          ["=","e.tenant_id","n.tenant_id"],
+          ["=","e.capability_id","n.capability_id"],
+          ["=","e.revision","n.revision"],
+          ["=","e.kind","n.kind"],
+          ["=","e.source_installation","n.source_installation"],
+          ["=","e.source_epoch","n.source_epoch"],
+          ["=","e.source_space","n.source_space"],
+          ["=","e.state",{"value":"active"}]
+        ]
+      },
+      {
+        "from": {"table":"m_capability","as":"p"},
+        "on": [
+          "and",
+          ["=","p.tenant_id","n.tenant_id"],
+          ["=","p.source_installation","n.source_installation"],
+          ["=","p.source_epoch","n.source_epoch"],
+          ["=","p.source_space","n.source_space"],
+          ["=","p.target_space","n.target_space"],
+          ["=","p.kind","n.kind"],
+          ["=","p.delivery_mode","n.delivery_mode"],
+          ["=","p.resource_id","n.resource_id"],
+          ["=","p.reference_id","n.reference_id"],
+          ["=","p.state",{"value":"active"}],
+          ["<","p.reference_version","n.reference_version"],
+          ["<=","p.version","n.version"]
+        ]
+      },
+      {
+        "from": {"table":"m_capability","as":"h"},
+        "left": true,
+        "on": [
+          "and",
+          ["=","h.tenant_id","p.tenant_id"],
+          ["=","h.source_installation","p.source_installation"],
+          ["=","h.source_epoch","p.source_epoch"],
+          ["=","h.source_space","p.source_space"],
+          ["=","h.target_space","p.target_space"],
+          ["=","h.delivery_mode","p.delivery_mode"],
+          ["=","p.kind",{"value":"tool"}],
+          ["=","h.kind",{"value":"service"}],
+          ["=","h.resource_id","p.reference_id"],
+          ["=","h.version","p.reference_version"],
+          ["=","h.state",{"value":"active"}]
+        ]
+      },
+      {
+        "from": {"table":"m_release_asset","as":"a"},
+        "on": [
+          "and",
+          ["=","a.tenant_id","p.tenant_id"],
+          ["=","a.kind","p.kind"],
+          ["=","a.asset_ver","p.version"],
+          [
+            "=",
+            "a.asset_id",
+            [
+              "case",
+              "p.kind",
+              [[{"value":"tool"},["||",["||","h.digest",{"value":"-"}],"p.digest"]],[{"value":"knowledge"},{"value":"tenant"}]],
+              "p.resource_id"
+            ]
+          ]
+        ]
+      },
+      {
+        "from": {"table":"m_agent_release","as":"r"},
+        "on": [
+          "and",
+          ["=","r.tenant_id","a.tenant_id"],
+          ["=","r.agent_id","a.agent_id"],
+          ["=","r.version","a.version"],
+          ["=","r.state",{"value":"active"}],
+          ["=","r.publisher",":actor"],
+          ["=","r.identity_epoch",":identityEpoch"],
+          ["=","r.member_epoch",":membershipEpoch"]
+        ]
+      },
+      {
+        "from": {"table":"m_agent","as":"g"},
+        "on": ["and",["=","g.tenant_id","a.tenant_id"],["=","g.agent_id","a.agent_id"],["=","g.space_id",":spaceId"]]
+      },
+      {
+        "from": {"table":"m_upgrade_decision","as":"c"},
+        "left": true,
+        "on": [
+          "and",
+          ["=","c.tenant_id","a.tenant_id"],
+          ["=","c.agent_id","a.agent_id"],
+          ["=","c.version","a.version"],
+          ["=","c.event_id","e.event_id"],
+          ["=","c.space_id","g.space_id"]
+        ]
+      }
+    ],
+    "where": [
+      "and",
+      ["=","n.tenant_id",":tenantId"],
+      ["=","n.target_space",":spaceId"],
+      ["=","n.state",{"value":"active"}],
+      [
+        "or",
+        [
+          "and",
+          ["=","n.delivery_mode",{"value":"local"}],
+          ["in","n.kind",{"value":"skill"},{"value":"soul"}],
+          ["=","n.source_space",":spaceId"]
+        ],
+        ["and",["=","n.delivery_mode",{"value":"gateway"}],["=","n.kind",{"value":"tool"}],["=","n.source_space",":spaceId"]],
+        [
+          "and",
+          ["=","n.delivery_mode",{"value":"knowledge"}],
+          ["=","n.kind",{"value":"knowledge"}],
+          ["=","n.source_space",{"value":"@tenant"}]
+        ]
+      ],
+      [
+        "not",
+        [
+          "exists",
+          {
+            "select": [1],
+            "from": {"table":"m_capability","as":"v"},
+            "where": [
+              "and",
+              ["=","v.tenant_id","n.tenant_id"],
+              ["=","v.source_installation","n.source_installation"],
+              ["=","v.source_epoch","n.source_epoch"],
+              ["=","v.source_space","n.source_space"],
+              ["=","v.target_space","n.target_space"],
+              ["=","v.kind","n.kind"],
+              ["=","v.delivery_mode","n.delivery_mode"],
+              ["=","v.resource_id","n.resource_id"],
+              ["=","v.reference_id","n.reference_id"],
+              [">","v.reference_version","n.reference_version"]
+            ]
+          }
+        ]
+      ],
+      ["is","c.phase",null],
+      [">",["tuple","e.event_id","a.agent_id","a.version","p.capability_id"],["tuple",":eventId",":agentId",":version",":sourceId"]]
+    ],
+    "order": ["e.event_id","a.agent_id","a.version","p.capability_id"],
+    "limit": 21
+  },
+  "upgrade.option": {
+    "mode": "one",
+    "params": {
+      "tenantId": "text",
+      "spaceId": "text",
+      "actor": "text",
+      "identityEpoch": "int",
+      "membershipEpoch": "int",
+      "eventId": "text",
+      "agentId": "text",
+      "version": "int",
+      "sourceId": "text"
+    },
+    "types": {
+      "kind": "text",
+      "resource_id": "text",
+      "reference_id": "text",
+      "source_id": "text",
+      "source_digest": "text",
+      "target_id": "text",
+      "target_digest": "text",
+      "source_version": "int",
+      "target_version": "int",
+      "source_ref": "int",
+      "target_ref": "int",
+      "edits": "int",
+      "modified": "int"
+    },
+    "select": [
+      "e.event_id",
+      "a.agent_id",
+      "a.version",
+      "a.asset_id",
+      "r.title",
+      "r.content_id",
+      "r.digest",
+      "g.next_version",
+      "n.kind",
+      "n.resource_id",
+      "n.reference_id",
+      {"as":"source_id","expr":"p.capability_id"},
+      {"as":"source_version","expr":"p.version"},
+      {"as":"source_ref","expr":"p.reference_version"},
+      {"as":"source_digest","expr":"p.digest"},
+      {"as":"target_id","expr":"n.capability_id"},
+      {"as":"target_version","expr":"n.version"},
+      {"as":"target_ref","expr":"n.reference_version"},
+      {"as":"target_digest","expr":"n.digest"},
+      {
+        "as": "edits",
+        "expr": [
+          "query",
+          {
+            "select": [["count"]],
+            "from": {"table":"m_agent_draft","as":"d"},
+            "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+          }
+        ]
+      },
+      {
+        "as": "modified",
+        "expr": [
+          "coalesce",
+          [
+            "query",
+            {
+              "select": [["max","d.changed_ms"]],
+              "from": {"table":"m_agent_draft","as":"d"},
+              "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+            }
+          ],
+          0
+        ]
+      },
+      "c.phase",
+      "c.draft_id",
+      "c.draft_rev",
+      "c.actor",
+      "c.identity_epoch",
+      "c.membership_epoch"
+    ],
+    "from": {"table":"m_capability","as":"n"},
+    "joins": [
+      {
+        "from": {"table":"m_capability_event","as":"e"},
+        "on": [
+          "and",
+          ["=","e.tenant_id","n.tenant_id"],
+          ["=","e.capability_id","n.capability_id"],
+          ["=","e.revision","n.revision"],
+          ["=","e.kind","n.kind"],
+          ["=","e.source_installation","n.source_installation"],
+          ["=","e.source_epoch","n.source_epoch"],
+          ["=","e.source_space","n.source_space"],
+          ["=","e.state",{"value":"active"}]
+        ]
+      },
+      {
+        "from": {"table":"m_capability","as":"p"},
+        "on": [
+          "and",
+          ["=","p.tenant_id","n.tenant_id"],
+          ["=","p.source_installation","n.source_installation"],
+          ["=","p.source_epoch","n.source_epoch"],
+          ["=","p.source_space","n.source_space"],
+          ["=","p.target_space","n.target_space"],
+          ["=","p.kind","n.kind"],
+          ["=","p.delivery_mode","n.delivery_mode"],
+          ["=","p.resource_id","n.resource_id"],
+          ["=","p.reference_id","n.reference_id"],
+          ["=","p.state",{"value":"active"}],
+          ["<","p.reference_version","n.reference_version"],
+          ["<=","p.version","n.version"]
+        ]
+      },
+      {
+        "from": {"table":"m_capability","as":"h"},
+        "left": true,
+        "on": [
+          "and",
+          ["=","h.tenant_id","p.tenant_id"],
+          ["=","h.source_installation","p.source_installation"],
+          ["=","h.source_epoch","p.source_epoch"],
+          ["=","h.source_space","p.source_space"],
+          ["=","h.target_space","p.target_space"],
+          ["=","h.delivery_mode","p.delivery_mode"],
+          ["=","p.kind",{"value":"tool"}],
+          ["=","h.kind",{"value":"service"}],
+          ["=","h.resource_id","p.reference_id"],
+          ["=","h.version","p.reference_version"],
+          ["=","h.state",{"value":"active"}]
+        ]
+      },
+      {
+        "from": {"table":"m_release_asset","as":"a"},
+        "on": [
+          "and",
+          ["=","a.tenant_id","p.tenant_id"],
+          ["=","a.kind","p.kind"],
+          ["=","a.asset_ver","p.version"],
+          [
+            "=",
+            "a.asset_id",
+            [
+              "case",
+              "p.kind",
+              [[{"value":"tool"},["||",["||","h.digest",{"value":"-"}],"p.digest"]],[{"value":"knowledge"},{"value":"tenant"}]],
+              "p.resource_id"
+            ]
+          ]
+        ]
+      },
+      {
+        "from": {"table":"m_agent_release","as":"r"},
+        "on": [
+          "and",
+          ["=","r.tenant_id","a.tenant_id"],
+          ["=","r.agent_id","a.agent_id"],
+          ["=","r.version","a.version"],
+          ["=","r.state",{"value":"active"}],
+          ["=","r.publisher",":actor"],
+          ["=","r.identity_epoch",":identityEpoch"],
+          ["=","r.member_epoch",":membershipEpoch"]
+        ]
+      },
+      {
+        "from": {"table":"m_agent","as":"g"},
+        "on": ["and",["=","g.tenant_id","a.tenant_id"],["=","g.agent_id","a.agent_id"],["=","g.space_id",":spaceId"]]
+      },
+      {
+        "from": {"table":"m_upgrade_decision","as":"c"},
+        "left": true,
+        "on": [
+          "and",
+          ["=","c.tenant_id","a.tenant_id"],
+          ["=","c.agent_id","a.agent_id"],
+          ["=","c.version","a.version"],
+          ["=","c.event_id","e.event_id"],
+          ["=","c.space_id","g.space_id"]
+        ]
+      }
+    ],
+    "where": [
+      "and",
+      ["=","n.tenant_id",":tenantId"],
+      ["=","n.target_space",":spaceId"],
+      ["=","n.state",{"value":"active"}],
+      [
+        "or",
+        [
+          "and",
+          ["=","n.delivery_mode",{"value":"local"}],
+          ["in","n.kind",{"value":"skill"},{"value":"soul"}],
+          ["=","n.source_space",":spaceId"]
+        ],
+        ["and",["=","n.delivery_mode",{"value":"gateway"}],["=","n.kind",{"value":"tool"}],["=","n.source_space",":spaceId"]],
+        [
+          "and",
+          ["=","n.delivery_mode",{"value":"knowledge"}],
+          ["=","n.kind",{"value":"knowledge"}],
+          ["=","n.source_space",{"value":"@tenant"}]
+        ]
+      ],
+      [
+        "or",
+        [
+          "not",
+          [
+            "exists",
+            {
+              "select": [1],
+              "from": {"table":"m_capability","as":"v"},
+              "where": [
+                "and",
+                ["=","v.tenant_id","n.tenant_id"],
+                ["=","v.source_installation","n.source_installation"],
+                ["=","v.source_epoch","n.source_epoch"],
+                ["=","v.source_space","n.source_space"],
+                ["=","v.target_space","n.target_space"],
+                ["=","v.kind","n.kind"],
+                ["=","v.delivery_mode","n.delivery_mode"],
+                ["=","v.resource_id","n.resource_id"],
+                ["=","v.reference_id","n.reference_id"],
+                [">","v.reference_version","n.reference_version"]
+              ]
+            }
+          ]
+        ],
+        ["=","c.phase",{"value":"created"}]
+      ],
+      ["=","e.event_id",":eventId"],
+      ["=","a.agent_id",":agentId"],
+      ["=","a.version",":version"],
+      ["=","p.capability_id",":sourceId"]
+    ]
+  },
+  "upgrade.decide": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "spaceId": "text",
+      "eventId": "text",
+      "agentId": "text",
+      "version": "int",
+      "actor": "text",
+      "identityEpoch": "int",
+      "membershipEpoch": "int",
+      "sourceId": "text",
+      "targetId": "text",
+      "stamp": "text",
+      "phase": "text",
+      "reason": "text?",
+      "draftId": "text?",
+      "draftRev": "int?",
+      "changedMs": "int"
+    },
+    "insert": "m_upgrade_decision",
+    "values": {
+      "tenant_id": ":tenantId",
+      "space_id": ":spaceId",
+      "event_id": ":eventId",
+      "agent_id": ":agentId",
+      "version": ":version",
+      "actor": ":actor",
+      "identity_epoch": ":identityEpoch",
+      "membership_epoch": ":membershipEpoch",
+      "source_id": ":sourceId",
+      "target_id": ":targetId",
+      "stamp": ":stamp",
+      "phase": ":phase",
+      "reason": ":reason",
+      "draft_id": ":draftId",
+      "draft_rev": ":draftRev",
+      "changed_ms": ":changedMs"
+    }
+  },
+  "upgrade.begin": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "spaceId": "text",
+      "actor": "text",
+      "identityEpoch": "int",
+      "membershipEpoch": "int",
+      "batchId": "text",
+      "requestId": "text",
+      "contentId": "text",
+      "itemCount": "int",
+      "createdMs": "int"
+    },
+    "insert": "m_upgrade_batch",
+    "values": {
+      "tenant_id": ":tenantId",
+      "space_id": ":spaceId",
+      "actor": ":actor",
+      "identity_epoch": ":identityEpoch",
+      "membership_epoch": ":membershipEpoch",
+      "batch_id": ":batchId",
+      "request_id": ":requestId",
+      "content_id": ":contentId",
+      "item_count": ":itemCount",
+      "created_ms": ":createdMs"
+    }
+  },
+  "upgrade.batch": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","actor":"text","identityEpoch":"int","membershipEpoch":"int","batchId":"text"},
+    "select": ["batch_id","content_id","item_count"],
+    "from": "m_upgrade_batch",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","space_id",":spaceId"],
+      ["=","actor",":actor"],
+      ["=","identity_epoch",":identityEpoch"],
+      ["=","membership_epoch",":membershipEpoch"],
+      ["=","batch_id",":batchId"]
+    ]
+  },
+  "upgrade.history": {
+    "mode": "all",
+    "params": {
+      "tenantId": "text",
+      "spaceId": "text",
+      "actor": "text",
+      "identityEpoch": "int",
+      "membershipEpoch": "int",
+      "batchId": "text",
+      "requestId": "text"
+    },
+    "types": {"processed":"int"},
+    "select": [
+      "b.batch_id",
+      "b.created_ms",
+      "b.item_count",
+      {
+        "as": "processed",
+        "expr": [
+          "query",
+          {
+            "select": [["count"]],
+            "from": {"table":"m_upgrade_result","as":"r"},
+            "where": ["and",["=","r.tenant_id","b.tenant_id"],["=","r.space_id","b.space_id"],["=","r.batch_id","b.batch_id"]]
+          }
+        ]
+      }
+    ],
+    "from": {"table":"m_upgrade_batch","as":"b"},
+    "where": [
+      "and",
+      ["=","b.tenant_id",":tenantId"],
+      ["=","b.space_id",":spaceId"],
+      ["=","b.actor",":actor"],
+      ["=","b.identity_epoch",":identityEpoch"],
+      ["=","b.membership_epoch",":membershipEpoch"],
+      ["or",["=",":batchId",{"value":""}],["=","b.batch_id",":batchId"]],
+      ["or",["=",":requestId",{"value":""}],["=","b.request_id",":requestId"]]
+    ],
+    "order": ["-b.created_ms","-b.batch_id"],
+    "limit": 20
+  },
+  "upgrade.result": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","batchId":"text","slot":"int"},
+    "select": ["phase"],
+    "from": "m_upgrade_result",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","batch_id",":batchId"],["=","slot",":slot"]]
+  },
+  "upgrade.finish": {
+    "mode": "write",
+    "params": {"tenantId":"text","spaceId":"text","batchId":"text","slot":"int","phase":"text","checkedMs":"int"},
+    "insert": "m_upgrade_result",
+    "values": {"tenant_id":":tenantId","space_id":":spaceId","batch_id":":batchId","slot":":slot","phase":":phase","checked_ms":":checkedMs"}
+  },
+  "upgrade.trial": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","draftId":"text"},
+    "select": ["agent_id"],
+    "from": "m_upgrade_decision",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","draft_id",":draftId"],["=","phase",{"value":"created"}]]
+  }
+}

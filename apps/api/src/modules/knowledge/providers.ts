@@ -1,8 +1,10 @@
+import { smallJson } from '../../infrastructure/upstream.ts'
 import type { Endpoint } from '@mira/domain/web'
 import type { Service } from '@mira/contracts/mcp'
 import type { Excerpt } from '@mira/contracts/knowledge'
 import { allow, check, text } from '@mira/runner/guards'
-import { authorization, smallJson, type Delivery, type Identity } from '../connections/public.ts'
+import type { Delivery } from '@mira/runner/ports'
+import { authorization, type Identity } from '../connections/public.ts'
 
 async function ragflow(
   ep: Endpoint,

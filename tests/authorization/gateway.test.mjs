@@ -233,14 +233,21 @@ test('AC85/86 旧策略、缺少相容证明、高敏工具 C 和过宽的授权
     { readReuseSeconds: 301 },
   ])
     assert.throws(() => validate(cfg, [{ ...policy[0], ...invalid }, ...policy.slice(1)]))
+  const previous = random()
+  const fixed = [{ ...policy[0], digest: previous }, ...policy.slice(1)]
+  assert.throws(() => config({ ...s.cfg, policy: fixed }), /package_mismatch/)
+  const expired = structuredClone(s.cfg.compatibility)
+  for (const proof of expired.adapters) if (proof.name === policy[0].adapter) proof.digest = previous
+  assert.throws(() => config({ ...s.cfg, compatibility: expired }), /compatibility_review_required/)
   assert.throws(() => config({ ...s.cfg, compatibility: undefined }), /compatibility_review_required/)
   assert.throws(() => config({ ...s.cfg, toolBound: ['stock.read'] }), /compatibility_review_required/)
   assert.throws(() => config({ ...s.cfg, quota: 1001 }))
   assert.throws(() => config({ ...s.cfg, externalDays: 91 }))
   const allA = policy.map((r) => ({ ...r, reuseMode: 'A' }))
-  assert.doesNotThrow(() =>
-    config({ ...s.cfg, compatibility: undefined, toolBound: ['stock.read'], policy: allA }),
-  )
+  const replacement = config({ ...s.cfg, compatibility: undefined, toolBound: ['stock.read'], policy: allA })
+  const { Journal } = await import('../../services/gateway/src/journal.ts')
+  assert.throws(() => new Journal(replacement), /deployment_changed/)
+  new Journal(cfg).db.close()
 })
 
 test('AC86 复核工具时限制到已登记的具体应用，同行应用不能继承', async (t) => {

@@ -70,7 +70,7 @@ export type ProgressPage = {
 
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 const id = (value: string) => typeof value === 'string' && /^[\w-]{1,96}$/.test(value)
-export function isSnapshot(value: AnswerSnapshot, attempt?: string) {
+function isSnapshot(value: AnswerSnapshot, attempt?: string) {
   return (
     !!value &&
     id(value.attemptId) &&
@@ -128,7 +128,7 @@ export function isJobDetail(value: unknown): value is JobDetail {
     (job.state !== 'succeeded' || !!answer?.finished)
   )
 }
-export function isProgress(entry: Progress) {
+function isProgress(entry: Progress) {
   return !!entry && positive(entry.seq) && id(entry.attemptId) && id(entry.type) && positive(entry.occurredMs)
 }
 export function isProgressPage(page: ProgressPage, job: string, cursor: number) {

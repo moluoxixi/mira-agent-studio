@@ -5396,7 +5396,7 @@
 </thead>
 <tbody>
 <tr>
-<td>P0 · <a href="../../../apps/web/src/modules/settings/team/index.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/settings/team/index.vue">旧团队</a>与<a href="../../../apps/web/src/App.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/App.vue">导航</a></td>
+<td>P0 · <a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/web/src/modules/settings/team/index.vue" title="本轮改造前的源码 · 3bd0f345 · apps/web/src/modules/settings/team/index.vue">旧团队</a>与<a href="../../../apps/web/src/App.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/App.vue">导航</a></td>
 <td>恢复团队当租户会使门店登录和跨空间共享互相绑定。企业是隔离根，空间是虚拟协作范围。普通工作不强制切换。菜单、按钮及后端处理器按同一动作和对象复核</td>
 <td><a href="#old">十项菜单</a>、EA01–EA18</td>
 </tr>
@@ -5416,7 +5416,7 @@
 <td><a href="#roles">授权路径</a>、EA22–EA24、EA63–EA68、W36</td>
 </tr>
 <tr>
-<td>P0 · <a href="../../../apps/api/src/modules/tenant-knowledge/knowledge.ts#L489" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/tenant-knowledge/knowledge.ts#L489">NestJS 检索</a>与<a href="../../../apps/api-java/src/main/java/io/mira/platform/Knowledge.java#L423" title="仓库或原参考目录中的文件 · ../../../apps/api-java/src/main/java/io/mira/platform/Knowledge.java#L423">Java 检索</a></td>
+<td>P0 · <a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/tenant-knowledge/knowledge.ts#L489" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/tenant-knowledge/knowledge.ts#L489">NestJS 检索</a>与<a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api-java/src/main/java/io/mira/platform/Knowledge.java#L423" title="本轮改造前的源码 · 3bd0f345 · apps/api-java/src/main/java/io/mira/platform/Knowledge.java#L423">Java 检索</a></td>
 <td>整库检索证明不了文档级授权。空间仅使用同一固定来源的可证明范围。无法在检索前限制混合密级时关闭。诊断、导出和引用同样复核</td>
 <td>三个产品包各两端独立举证，BA17–BA20、EA65</td>
 </tr>
@@ -5432,10 +5432,10 @@
 <p><a class="named" id="backend-review"></a></p>
 <h3 id="review-s3">本次复审如何定位差距</h3>
 <ol>
-<li><strong>请求实际到哪里。</strong> 本机验收时标为 Java 的工作台端口 53141 由 Node 提供，Java 在 53151。直接向 Java 发送不带登录凭据的空 JSON 请求，<code>/api/start</code>、<code>/api/login</code>、<code>/api/state</code>、<code>/api/run</code>、<code>/api/jobs</code>、<code>/api/enterprise</code> 返回 404，<code>/api/v1/session</code> 返回 401。端口只描述当时现场。<a href="../../../apps/api-java/src/main/java/io/mira/platform/Main.java" title="仓库或原参考目录中的文件 · ../../../apps/api-java/src/main/java/io/mira/platform/Main.java">Java 路由</a>仅处理 v1。<a href="../../../apps/api/src/modules/platform/enterprise.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/platform/enterprise.ts">工作台网关</a>只转成员核验、知识库和目录白名单操作。</li>
-<li><strong>谁真正受理和审批。</strong> <a href="../../../apps/web/src/modules/workbench/chat/index.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/workbench/chat/index.vue">对话入口</a>通过<a href="../../../apps/web/src/modules/workbench/tasks/composables/useWork.ts" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/workbench/tasks/composables/useWork.ts">任务请求</a>到 <a href="../../../apps/api/src/modules/jobs/jobs.controller.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/jobs/jobs.controller.ts">NestJS 任务控制器</a>。在 Java 入口对应的隔离验收现场，只读盘点工作台库有 15 个任务、8 条业务操作。平台库有 16 条知识使用记录，任务、审批、运行及 Agent 发布记录均为 0。抽查一笔待批和一笔已办结业务，均在工作台库。这是当时快照，复验须按每次操作前后增量判断。</li>
-<li><strong>什么测试会漏报。</strong> <a href="../../../tests/platform-ui/enterprise.test.mjs" title="仓库或原参考目录中的文件 · ../../../tests/platform-ui/enterprise.test.mjs">工作台联验</a>在两种企业服务前都启动 NestJS 工作台。它能证明网关对接，但不能证明 Java 独自登录或下单。<a href="../技术设计/22-工程索引/02-接口与操作.md" title="仓库或原参考目录中的文件 · ../技术设计/22-工程索引/02-接口与操作.md">接口索引</a>列 56 条工作台方法路径和 7 类 v1 路径，范围、动作与调用者不同。按<a href="#routes">入口归属表</a>逐项核验。</li>
-<li><strong>已有结果如何保留。</strong> <a href="../../../task/platform-acceptance.md" title="仓库或原参考目录中的文件 · ../../../task/platform-acceptance.md">分项验收记录</a>中的 RAGFlow、Dify、组织快照、库存与审批是真实的局部成果。FastGPT 仅协议测试。阿里云使用官方接口的本地模拟，参考节点只恢复问题和摘要，未证明原生会话。真实云联验等待通知。已接入能力可复用，独立运行要重新取证。</li>
+<li><strong>请求实际到哪里。</strong> 本机验收时标为 Java 的工作台端口 53141 由 Node 提供，Java 在 53151。直接向 Java 发送不带登录凭据的空 JSON 请求，<code>/api/start</code>、<code>/api/login</code>、<code>/api/state</code>、<code>/api/run</code>、<code>/api/jobs</code>、<code>/api/enterprise</code> 返回 404，<code>/api/v1/session</code> 返回 401。端口只描述当时现场。<a href="../../../apps/api-java/src/main/java/io/mira/platform/Main.java" title="仓库或原参考目录中的文件 · ../../../apps/api-java/src/main/java/io/mira/platform/Main.java">Java 路由</a>仅处理 v1。<a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/platform/enterprise.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/platform/enterprise.ts">工作台网关</a>只转成员核验、知识库和目录白名单操作。</li>
+<li><strong>谁真正受理和审批。</strong> <a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/web/src/modules/workbench/chat/index.vue" title="本轮改造前的源码 · 3bd0f345 · apps/web/src/modules/workbench/chat/index.vue">对话入口</a>通过<a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/web/src/modules/workbench/tasks/composables/useWork.ts" title="本轮改造前的源码 · 3bd0f345 · apps/web/src/modules/workbench/tasks/composables/useWork.ts">任务请求</a>到 <span title="历史路径（已移除） · ../../../apps/api/src/modules/jobs/jobs.controller.ts">NestJS 任务控制器</span>。在 Java 入口对应的隔离验收现场，只读盘点工作台库有 15 个任务、8 条业务操作。平台库有 16 条知识使用记录，任务、审批、运行及 Agent 发布记录均为 0。抽查一笔待批和一笔已办结业务，均在工作台库。这是当时快照，复验须按每次操作前后增量判断。</li>
+<li><strong>什么测试会漏报。</strong> <span title="历史路径（已移除） · ../../../tests/platform-ui/enterprise.test.mjs">工作台联验</span>在两种企业服务前都启动 NestJS 工作台。它能证明网关对接，但不能证明 Java 独自登录或下单。<a href="../技术设计/22-工程索引/02-接口与操作.md" title="仓库或原参考目录中的文件 · ../技术设计/22-工程索引/02-接口与操作.md">接口索引</a>列 56 条工作台方法路径和 7 类 v1 路径，范围、动作与调用者不同。按<a href="#routes">入口归属表</a>逐项核验。</li>
+<li><strong>已有结果如何保留。</strong> <span title="历史路径（已移除） · ../../../task/platform-acceptance.md">分项验收记录</span>中的 RAGFlow、Dify、组织快照、库存与审批是真实的局部成果。FastGPT 仅协议测试。阿里云使用官方接口的本地模拟，参考节点只恢复问题和摘要，未证明原生会话。真实云联验等待通知。已接入能力可复用，独立运行要重新取证。</li>
 </ol>
 <div aria-label="复审发现 · 尚缺的闭环与风险 · 开发和验收" class="scrolltab" role="region" tabindex="0"><table>
 <thead>
@@ -5478,7 +5478,7 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>已经存在的行为差异。</strong> 原工作台 <a href="../../../apps/api/src/modules/jobs/enqueue.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/jobs/enqueue.ts">enqueue</a> 在同一可见提交号换正文时走 <a href="../../../packages/runner/src/guards.ts" title="仓库或原参考目录中的文件 · ../../../packages/runner/src/guards.ts">allow</a> 返回 403。<a href="../../../apps/api-java/src/main/java/io/mira/platform/Conversations.java" title="仓库或原参考目录中的文件 · ../../../apps/api-java/src/main/java/io/mira/platform/Conversations.java">Java</a> 与 <a href="../../../apps/api/src/modules/tenant-knowledge/conversations.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/tenant-knowledge/conversations.ts">NestJS v1</a> 按冲突处理。依 B3 及 BA29，可见且合法的同键异文应为 <code>409 SUBMISSION_CONFLICT</code>。先核权再比对，不可见为 404。此为代码路径复核，本次未向验收环境写入冲突请求。</p>
+<p><strong>已经存在的行为差异。</strong> 原工作台 <a href="../../../apps/api/src/modules/jobs/enqueue.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/jobs/enqueue.ts">enqueue</a> 在同一可见提交号换正文时走 <a href="../../../packages/runner/src/guards.ts" title="仓库或原参考目录中的文件 · ../../../packages/runner/src/guards.ts">allow</a> 返回 403。<a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api-java/src/main/java/io/mira/platform/Conversations.java" title="本轮改造前的源码 · 3bd0f345 · apps/api-java/src/main/java/io/mira/platform/Conversations.java">Java</a> 与 <a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/tenant-knowledge/conversations.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/tenant-knowledge/conversations.ts">NestJS v1</a> 按冲突处理。依 B3 及 BA29，可见且合法的同键异文应为 <code>409 SUBMISSION_CONFLICT</code>。先核权再比对，不可见为 404。此为代码路径复核，本次未向验收环境写入冲突请求。</p>
 <p><strong>持久工作区结论</strong>　直挂能否还原上版、启动前写入隔离、协作断点、确认与企业办理依据仍须按实机组合验证。保留原有 12 项专项判断和 W13–W42 的通过条件。不得以协议演练承诺任意中断后无损恢复。</p>
 <p><strong>数据库调整。</strong> 保留<a href="#approval">原决议</a> 5.1 C。DB01 原 194 项，DB02 的 185 项为上轮候选。DB03 将 9 项移交网关，退出 5 项目录关系，补 2 项空间与 5 项独立网关关系。Mira 173 项、G 14 项。审查目标是唯一写入者、依赖闭合和恢复可证，物理方案尚待评审。</p>
 <p><strong>交叉核对。</strong> 002 合并后无 006 自引用。G 的 160 不再依赖任务，161 无虚假运行外键，162 允许多次观测。Mira 按 066 只消费一次进度，188 不引用外库 084。按<a href="#tradeoffs">分库取舍</a>执行未知原单、备份滞后和关闭两个后端的反例。</p>
@@ -5656,12 +5656,12 @@
 <tbody>
 <tr>
 <td>首次接入</td>
-<td><a href="../../../apps/web/src/modules/resources/knowledge/components/LibraryConnection/index.vue" title="仓库或原参考目录中的文件 · ../../../apps/web/src/modules/resources/knowledge/components/LibraryConnection/index.vue">原工作台连接管理</a>先验证再确认</td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/web/src/modules/resources/knowledge/components/LibraryConnection/index.vue" title="本轮改造前的源码 · 3bd0f345 · apps/web/src/modules/resources/knowledge/components/LibraryConnection/index.vue">原工作台连接管理</a>先验证再确认</td>
 <td>同租户并发首次接入只能成功一次。未接入不阻断无知识依赖的任务</td>
 </tr>
 <tr>
 <td>同源修复</td>
-<td><a href="../../../tests/platform-ui/enterprise.test.mjs" title="仓库或原参考目录中的文件 · ../../../tests/platform-ui/enterprise.test.mjs">企业检索与授权</a>核对来源身份、访问修订和外发授权</td>
+<td><span title="历史路径（已移除） · ../../../tests/platform-ui/enterprise.test.mjs">企业检索与授权</span>核对来源身份、访问修订和外发授权</td>
 <td>仅限同一数据集及读取范围。更新连接后旧引用、旧发送许可不能沿用</td>
 </tr>
 <tr>
@@ -7075,7 +7075,7 @@
 </tbody>
 </table></div>
 <h2 id="review-s38">4　现有验证证据与限制</h2>
-<p><a href="#stage-evidence">DB01 历史结构验证</a>只操作文档定义的隔离空库。下表保留原工程历史观察，不代表本次重跑。新版本的修复和剩余差距见<a href="#backend-review">独立运行复审</a>与<a href="../../../task/platform-acceptance.md" title="仓库或原参考目录中的文件 · ../../../task/platform-acceptance.md">分项实测</a>。两类证据均不能用作生产迁移、双端业务验收或真实外发的放行记录。</p>
+<p><a href="#stage-evidence">DB01 历史结构验证</a>只操作文档定义的隔离空库。下表保留原工程历史观察，不代表本次重跑。新版本的修复和剩余差距见<a href="#backend-review">独立运行复审</a>与<span title="历史路径（已移除） · ../../../task/platform-acceptance.md">分项实测</span>。两类证据均不能用作生产迁移、双端业务验收或真实外发的放行记录。</p>
 <div aria-label="复核对象 · 本轮证据 · 结论边界" class="scrolltab" role="region" tabindex="0"><table>
 <thead>
 <tr>
@@ -7200,7 +7200,7 @@
 </table>
 </div>
 <p><strong>本期目标</strong>　交付 Java 与 NestJS 两套完整业务后端，各自支撑原工作台所有正式页面、后台流程和机器接口。沿用同一套登录体验与权限规则，各自完成企业认证对接、调度和持久化。知识库产品范围为 RAGFlow、Dify 和 FastGPT。租户隔离、业务空间两种模式、环境管理、业务办理和运行恢复两端分别验收。</p>
-<p><strong>现行过渡版本 <code>f53ec6e</code></strong>　浏览器仍访问 NestJS 工作台。它可连接 Java 或 NestJS 企业服务核验成员、访问知识库和目录。Java 提供部分任务与节点协议，但原工作台的登录、正式对话、审批和库存办理仍由 NestJS 承担。现状记录见<a href="../../../task/platform-delivery.md" title="仓库或原参考目录中的文件 · ../../../task/platform-delivery.md">交付边界</a>，独立运行目标尚未达成。</p>
+<p><strong>现行过渡版本 <code>f53ec6e</code></strong>　浏览器仍访问 NestJS 工作台。它可连接 Java 或 NestJS 企业服务核验成员、访问知识库和目录。Java 提供部分任务与节点协议，但原工作台的登录、正式对话、审批和库存办理仍由 NestJS 承担。现状记录见<span title="历史路径（已移除） · ../../../task/platform-delivery.md">交付边界</span>，独立运行目标尚未达成。</p>
 <p><strong>已有联调与目标的差异。</strong> <a href="../../../platform/v1/inventory.md" title="仓库或原参考目录中的文件 · ../../../platform/v1/inventory.md">旧库存联调</a>在 Mira 配业务复核人，尚未证明企业独立审批。下文要求企业持有审批和结果。原运行号不能替代业务操作号。<a href="../../../platform/tools/aliyun-sandbox/README.md" title="仓库或原参考目录中的文件 · ../../../platform/tools/aliyun-sandbox/README.md">阿里云沙箱</a>仅按公开接口做本地模拟，云卷、执行器和原生线程等用户通知后再验。</p>
 <p>原工程观察以 <code>69c358b</code> 为起点，后续实现和实测以各自记录的版本为准。两套后端并列维护、独立发布，已有 NestJS 部署可继续使用。后续允许按同一规则接入其他技术栈。本文不指定 Java 框架和构建工具。存储形态按安装核定，同一关系方案共用数据库定义。</p>
 <h2 id="platform-s1">B　后端实现与共同契约</h2>
@@ -10076,7 +10076,7 @@
 <p><strong>沙箱专项。</strong> <a href="#sb-steps">SB01–SB12</a> 是下表的细分。<a href="#sa">SA01–SA56</a> 交叉验证。可先做平台候选和隔离试验，再按端、按环境实测，未通过的候选不得发布。阿里云协议模拟、Fast 跨节点实测互不阻塞。</p>
 <p><strong>交付与验收依赖。</strong> BE 为两套业务后端，G 是独立发布的网关。先锁 IAM-2、<a href="#space-guide">SP-1</a> 和<a href="#work">网关</a>样本。BE05 核成员，BE09 核共享、服务管理与引用，BE17 核分库原单，BE23 核恢复。BE24 另验关闭 J、N 后外部应用代表用户出库。禁止把 G 当作第三套工作台后端或转发到另一栈。</p>
 <p><strong>MCP 授权专项（待实施）。</strong> <a href="#mcp-gateway">统一授权网关</a> · <a href="#work">MG01–MG09 分工</a> · <a href="#cases">MC01–MC48 验收</a>。内部任务与对外应用分别证明身份，由独立网关 G 逐次验权、按需获取或复用业务凭据并代发。参见 <a href="#az">OIDC 与授权任务</a> 和 <a href="#ac">60 项专项验收</a>。外部应用可经授权代表用户写入。对外调用不经过工作台登录，但必须通过所访问服务的授权入口。</p>
-<p><a href="../../../task/README.md" title="仓库或原参考目录中的文件 · ../../../task/README.md">开发总览</a> · <a href="#independent-backends">平台目标</a> · <a href="#backend-review">复审证据</a> · <a href="#handoff">阶段交接</a> · <a href="#sides">双端分工</a> · <a href="#steps">开发顺序</a> · <a href="#ba">验收用例</a> · <a href="../../../task/platform-delivery.md" title="仓库或原参考目录中的文件 · ../../../task/platform-delivery.md">既有 PF 交付</a> · <a href="#early">数据库依赖</a></p>
+<p><a href="../../../task/README.md" title="仓库或原参考目录中的文件 · ../../../task/README.md">开发总览</a> · <a href="#independent-backends">平台目标</a> · <a href="#backend-review">复审证据</a> · <a href="#handoff">阶段交接</a> · <a href="#sides">双端分工</a> · <a href="#steps">开发顺序</a> · <a href="#ba">验收用例</a> · <span title="历史路径（已移除） · ../../../task/platform-delivery.md">既有 PF 交付</span> · <a href="#early">数据库依赖</a></p>
 <p><strong>2026-12-22 · 计划，尚未按独立部署验收。</strong> 从 <code>f53ec6e</code> 起对照。先用同一份 Vue 成品分别打开两个全新安装。Java 安装不提供 NestJS 服务、旧工作台账号库或预先写好的业务状态。NestJS 安装同样不提供 Mira Java 服务。任一端还要借另一端完成登录、确认、企业委托、执行或恢复，都退回对应任务。</p>
 <p><strong>企业接入修订。</strong> 本表 24 项保持稳定，涉及功能拆到 <a href="#ix-plan">IX01–IX13</a> 并用 <a href="#ea">EA01–EA68</a> 核实。采用 <a href="#iam">IAM-2</a> 和 <a href="#enterprise-db">DB03</a>。BE 是整体验收次序，IX 是可并行的工作分配，两者按交付结果关联，不互相作为未完成的整批前置。独立权限产品独立发行，含 OIDC 提供方能力。</p>
 <h2 id="be-s1">怎么领取和交付</h2>
@@ -10085,7 +10085,7 @@
 <li>表中“前置”是业务依赖，按所选后端计。阶段表示交付顺序，同阶段按前置并行。可以提前用隔离样本验证局部规则。涉及后续执行器、真实产品或空间消息源的部分先记“部分验证”，在 BE24 用实际链路补齐。所有开放项都要有明确去向。</li>
 <li>先保留可读旧数据的兼容入口，按业务切换到该端唯一写入路径。每个模块交付包含原页面、权限、操作、失败反馈、数据映射、重启和回退证明。旧表可证明等价时按决议保留。每个事实只由一个实现排队、推进和对外发送。</li>
 <li>每批先核所需的身份、撤权、审计、发布资格、额度、独立见证与回收保护。后段的治理页面可以后做，首次真实执行、外发、收费或接管所需的保护要前置。未具备条件只在隔离数据上验证，不启动真实外发。</li>
-<li>原 <a href="../../../task/README.md" title="仓库或原参考目录中的文件 · ../../../task/README.md">61 项</a>、<a href="../../../task/platform-delivery.md" title="仓库或原参考目录中的文件 · ../../../task/platform-delivery.md">PF 历史</a>、<a href="#review">146 个设计编号</a>、<a href="#accept">18 组数据库场景</a>继续使用。下文 8 阶段、24 项开发任务与 64 个 BA 用例单列。既有勾选状态和单端成绩都不自动转入。</li>
+<li>原 <a href="../../../task/README.md" title="仓库或原参考目录中的文件 · ../../../task/README.md">61 项</a>、<span title="历史路径（已移除） · ../../../task/platform-delivery.md">PF 历史</span>、<a href="#review">146 个设计编号</a>、<a href="#accept">18 组数据库场景</a>继续使用。下文 8 阶段、24 项开发任务与 64 个 BA 用例单列。既有勾选状态和单端成绩都不自动转入。</li>
 </ul>
 <p><a class="named" id="handoff"></a></p>
 <h3 id="be-s2">怎样判断可以开始下一项</h3>
@@ -10521,7 +10521,7 @@
 <p><strong>运行环境补验。</strong> 结合 <a href="#sa">SA01–SA56</a> 分别查 Java、NestJS。阿里云等其他系统对接完成且用户另行通知。真实 Fast 和真实引擎独立验收。下文阿里云挂载、跨云异构执行与计费实测均受此限制。</p>
 <p><strong>MCP 授权专项（待实施）。</strong> <a href="#mcp-gateway">统一授权网关</a> · <a href="#work">MG01–MG09 分工</a> · <a href="#cases">MC01–MC48 验收</a>。内部任务与对外应用分别证明身份，由独立网关 G 逐次验权、按需获取或复用业务凭据并代发。参见 <a href="#az">OIDC 与授权任务</a> 和 <a href="#ac">60 项专项验收</a>。外部应用可经授权代表用户写入。对外调用不经过工作台登录，但必须通过所访问服务的授权入口。</p>
 <p><a href="#steps">任务分工</a> · <a href="#independent-backends">完整设计</a> · <a href="#backend-review">审核发现</a> · <a href="#routes">接口归属</a> · <a href="#matrix">产品和环境矩阵</a> · <a href="#evidence">验收记录</a></p>
-<p><strong>2026-12-22 · 用例设计，尚未按本清单执行。</strong> BA01–BA64 面向同一份原 Vue 工作台及其配套后台、节点和机器接口，Java 和 NestJS 分别执行、单独判定。BA64 先逐端校验报告再比较两份报告。版本与条件分支分别留证，不能用两次运行累计成 128 项业务能力。<a href="../../../task/platform-acceptance.md" title="仓库或原参考目录中的文件 · ../../../task/platform-acceptance.md">既有测试与本机实联</a>只能作为局部证据。</p>
+<p><strong>2026-12-22 · 用例设计，尚未按本清单执行。</strong> BA01–BA64 面向同一份原 Vue 工作台及其配套后台、节点和机器接口，Java 和 NestJS 分别执行、单独判定。BA64 先逐端校验报告再比较两份报告。版本与条件分支分别留证，不能用两次运行累计成 128 项业务能力。<span title="历史路径（已移除） · ../../../task/platform-acceptance.md">既有测试与本机实联</span>只能作为局部证据。</p>
 <p><strong>本轮补验。</strong> 同步执行 <a href="#ea">EA01–EA68</a>，按 <a href="#ix">IX 分工</a> 补证。企业拥有应用授权、业务审批和数据权限。原 56 条方法路径与七类 v1 入口是存量盘点，退役动作只验被拒和无副作用。所有旧种子和本地双人审批仅是迁移输入。</p>
 <p><a class="named" id="setup"></a></p>
 <h2 id="ba-s1">先建立两个互相隔离的现场</h2>
@@ -11161,7 +11161,7 @@
 <p>七类是服务端路径模板，不能用 56 减 7 估算缺失量。保留的兼容接口用同一授权上下文交叉重读。转为内部接口或退役时，验证外部入口拒绝访问，并提交调用方已迁移和无未结请求的证据。</p>
 <p><a class="named" id="matrix"></a></p>
 <h2 id="ba-s12">产品和环境逐格登记</h2>
-<p>本表的状态专指<strong>独立后端 + 原前端</strong>。每个单元单独附构建、目标版本、数据范围、时间和证据。已有 RAGFlow、Dify 本机联调，FastGPT 协议测试和阿里云模拟见<a href="../../../task/platform-acceptance.md" title="仓库或原参考目录中的文件 · ../../../task/platform-acceptance.md">历史记录</a>，不预填正式结果。</p>
+<p>本表的状态专指<strong>独立后端 + 原前端</strong>。每个单元单独附构建、目标版本、数据范围、时间和证据。已有 RAGFlow、Dify 本机联调，FastGPT 协议测试和阿里云模拟见<span title="历史路径（已移除） · ../../../task/platform-acceptance.md">历史记录</span>，不预填正式结果。</p>
 <div aria-label="知识产品 · Java · NestJS" class="scrolltab" role="region" tabindex="0"><table class="register">
 <thead>
 <tr>
@@ -13219,7 +13219,7 @@
 <ul>
 <li>本机模式的 <a href="../../../apps/api/src/infrastructure/storage/store.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/infrastructure/storage/store.ts">store.ts</a> 在启动时配置 SQLite WAL、繁忙等待及安全删除，执行基础表和模块建表逻辑。各模块负责自身建表及兼容调整。<a href="../../../apps/api/src/infrastructure/storage/tables.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/infrastructure/storage/tables.ts">tables.ts</a> 另列中心投影和备份所需业务表。当前没有把本附件交给应用启动时自动执行的入口。</li>
 <li>中心模式 <a href="../../../apps/api/src/infrastructure/storage/postgres.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/infrastructure/storage/postgres.ts">postgres.ts</a> 48–99、149–174、214–234、286–291 附近定义 <code>mira_installations</code>、<code>mira_records</code>、<code>mira_object_gc</code> 与临时变更集、安装锁及格式升级。以表名和旧行序关联持久投影，密文及对象清单可恢复。历史格式升级将行改写与版本标记一起提交。应用依然依赖 SQLite 投影的事务、查询、顺序和 FTS5。旧控制库 190 张仅作输入，DB03 以 169 项控制关系核逻辑等价，现有中心存储继续由原机制承载。</li>
-<li><a href="../../../apps/api/src/modules/recovery/recovery-ledger.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/recovery/recovery-ledger.ts">恢复账本</a> 与<a href="../../../apps/api/src/modules/recovery/recovery-checks.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/recovery/recovery-checks.ts">隔离升级检查</a> 已有登记、擦除防回退和演练依据。沿用其先核现有格式、隔离演练、失败不推进版本的原则。当前代码不能据此宣称已记录未来所有跨租户发件与恢复证据。</li>
+<li><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/recovery/recovery-ledger.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/recovery/recovery-ledger.ts">恢复账本</a> 与<a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/recovery/recovery-checks.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/recovery/recovery-checks.ts">隔离升级检查</a> 已有登记、擦除防回退和演练依据。沿用其先核现有格式、隔离演练、失败不推进版本的原则。当前代码不能据此宣称已记录未来所有跨租户发件与恢复证据。</li>
 </ul>
 <p><strong>独立部署核对</strong>　当前独立控制库已安装 73 张表，62 张有命名写语句、2 张只读、9 张仅作外键父表。此为 f53ec6e 的企业服务安装范围，不能用表数判断完整产品进度。原工作台的任务和新版平台的任务分开存放。BE10–BE16 要明确每端内部谁唯一受理、写入、调度和结案。旧入口与新接口只允许映射到同一权威提交，不能双写之后再择一采信。BE23 分端核对旧记录、租约、待办、回执、计量及删除事实，交接前只读比对，不做跨栈在线接管。</p>
 <p><strong>决策 5.1 的存量路径。</strong> 对外先冻结契约和阻断条件。现有安装保持原格式可用。以单独影子库验证高风险关系和一致性。若继续使用加密聚合，须提供等价的业务唯一登记、权威事务、旧写者隔离和反查能力，不能拿影子库的约束替主库背书。若批准使用关系原生路径，按物理方案分别提供方言与事务适配，同一方案由两端共用有序迁移，逐批从原投影退场。每份事实必须在一个明确权威事务里成立，强关联链不跨两个活跃主库拆迁。</p>
@@ -14272,7 +14272,7 @@
 <td>分开原问题、尝试、等待与审批。尝试终局并入 <code>m_job_attempt.state</code> 和 <code>dc_*</code>，交接与终结互斥。按真实原号回填，缺失不允许新号冒认</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/jobs/job-events.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/jobs/job-events.ts"><code>jobEvents</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/jobs/job-events.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/jobs/job-events.ts"><code>jobEvents</code></a></td>
 <td><a href="#m_task_event"><code>m_task_event</code></a>、<a href="#m_answer_snapshot"><code>m_answer_snapshot</code></a></td>
 <td>保留任务内序号、已知缺口和正文位置。不能把任务游标当节点确认或原始日志</td>
 </tr>
@@ -14387,22 +14387,22 @@
 <td>缺失区间是独立证据，不补造“正常事件”来填空</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/recovery/recovery-ledger.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoverySettings</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/recovery/recovery-ledger.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoverySettings</code></a></td>
 <td><a href="#m_backup_policy"><code>m_backup_policy</code></a>、<a href="#m_installation"><code>m_installation</code></a></td>
 <td>分开安装状态、备份计划和受管材料。独立账本地址必须从受信配置再核，不能只信还原库</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/recovery/recovery-ledger.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoveryEvents</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/recovery/recovery-ledger.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoveryEvents</code></a></td>
 <td><a href="#m_recovery_action"><code>m_recovery_action</code></a>、<a href="#m_recovery_run"><code>m_recovery_run</code></a></td>
 <td>区分历史恢复批次及每项核对。原审计只能作为线索，不自动标注为独立见证</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/recovery/recovery-ledger.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoveryCopies</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/recovery/recovery-ledger.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoveryCopies</code></a></td>
 <td><a href="#m_backup_copy"><code>m_backup_copy</code></a></td>
 <td>逐份校验来源、清单、密钥可用性与失效状态。没有可信截止点时不得接管写权</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/recovery/recovery-ledger.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoveryErasures</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/recovery/recovery-ledger.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/recovery/recovery-ledger.ts"><code>recoveryErasures</code></a></td>
 <td><a href="#m_recovery_action"><code>m_recovery_action</code></a>、<a href="#m_witness_entry"><code>m_witness_entry</code></a></td>
 <td>保留原删除标记及外部防回滚依据，先核独立记录再恢复，不能靠旧库自行证明连续</td>
 </tr>
@@ -14497,12 +14497,12 @@
 <td>按 limit、grant、rate、rule、alert、baseline、invoice、audit 区分，告警结果另存 usage_alert，逐周期核原币与差额</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/knowledge/policy-doc-source.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/knowledge/policy-doc-source.ts"><code>policyIssues</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/knowledge/policy-doc-source.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/knowledge/policy-doc-source.ts"><code>policyIssues</code></a></td>
 <td><a href="#m_policy_issue"><code>m_policy_issue</code></a>、<a href="#m_document_version"><code>m_document_version</code></a></td>
 <td>制度发布批次与有效原文独立，旧版和撤回保留，对接企业主来源</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/knowledge/policy-doc-source.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/knowledge/policy-doc-source.ts"><code>policyLinks</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/knowledge/policy-doc-source.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/knowledge/policy-doc-source.ts"><code>policyLinks</code></a></td>
 <td><a href="#m_knowledge_grant"><code>m_knowledge_grant</code></a>、<a href="#m_transfer"><code>m_transfer</code></a>、<a href="#m_access_policy"><code>m_access_policy</code></a></td>
 <td>旧授权含两端、范围、时效、确认与接入证明。只将同企业、同一已核来源的关系重新确权，来源不同则阻断</td>
 </tr>
@@ -14559,7 +14559,7 @@
 <td>日志捕获的临时变更标记，重建时从已提交事件和缺口重新计算</td>
 </tr>
 <tr>
-<td><a href="../../../apps/api/src/modules/recovery/recovery-checks.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/recovery/recovery-checks.ts"><code>recoveryUpgradeProbe</code></a></td>
+<td><a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/recovery/recovery-checks.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/recovery/recovery-checks.ts"><code>recoveryUpgradeProbe</code></a></td>
 <td>不建生产表</td>
 <td>升级检查探针，只在隔离验证中使用，不进入业务恢复清单</td>
 </tr>
@@ -15412,7 +15412,7 @@
 </table></div>
 <p>以下“共享稿”指参考库的 <span title="外部参考稿 · 技术方案/Agent平台模型设计和接口设计.md">Agent 平台模型设计和接口设计（外部档案）</span>。“共享 SQL”指<span title="外部参考稿 · 技术方案/数据库模型.sql">数据库模型（外部档案）</span>。插件证据为 <span title="外部参考稿 · cloud-agent/README.md">README（外部档案）</span>、<span title="外部参考稿 · cloud-agent/src/reporter.ts">reporter.ts（外部档案）</span>、<span title="外部参考稿 · cloud-agent/src/controller.ts">controller.ts（外部档案）</span>、<span title="外部参考稿 · cloud-agent/src/stream.ts">stream.ts（外部档案）</span>。链接按本机相邻工作区解析，副本脱离该目录时可按提交、路径和行号复核。</p>
 <h2 id="mechanisms-s3">① 为什么收到 43 仍未必能确认 42</h2>
-<p><strong>本地依据。</strong> <a href="../技术设计/10-对话与任务/README.md" title="仓库或原参考目录中的文件 · ../技术设计/10-对话与任务/README.md">技术 10 第 06 节</a> 区分任务事件、正文、节点和来源。现行 <a href="../../../apps/api/src/modules/jobs/job-events.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/jobs/job-events.ts">任务事件</a> 40–52、69–105、215–246 负责持久进度与保留窗口。<a href="../../../apps/api/src/modules/execution/remote-runner.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/execution/remote-runner.ts">节点控制</a> 87–99、250–262 按连续回复推进并等待持久化回调。<a href="../../../apps/executor/src/journal/worker-log.ts" title="仓库或原参考目录中的文件 · ../../../apps/executor/src/journal/worker-log.ts">节点日志</a> 18–19、55–83 保存可清除的回复。均不能替 DSH 证明被过滤的原始位置。</p>
+<p><strong>本地依据。</strong> <a href="../技术设计/10-对话与任务/README.md" title="仓库或原参考目录中的文件 · ../技术设计/10-对话与任务/README.md">技术 10 第 06 节</a> 区分任务事件、正文、节点和来源。现行 <a href="https://github.com/moluoxixi/mira-agent-studio/blob/3bd0f345f7f72c2959a9e17466abcacb6d77cc1d/apps/api/src/modules/jobs/job-events.ts" title="本轮改造前的源码 · 3bd0f345 · apps/api/src/modules/jobs/job-events.ts">任务事件</a> 40–52、69–105、215–246 负责持久进度与保留窗口。<a href="../../../apps/api/src/modules/execution/remote-runner.ts" title="仓库或原参考目录中的文件 · ../../../apps/api/src/modules/execution/remote-runner.ts">节点控制</a> 87–99、250–262 按连续回复推进并等待持久化回调。<a href="../../../apps/executor/src/journal/worker-log.ts" title="仓库或原参考目录中的文件 · ../../../apps/executor/src/journal/worker-log.ts">节点日志</a> 18–19、55–83 保存可清除的回复。均不能替 DSH 证明被过滤的原始位置。</p>
 <p><strong>共享稿与代码。</strong> 共享稿 483–485、1195–1199、1298–1315、1410 区分平台输入、原始序号、六种上报和轮次。<code>reporter.ts</code> 65–84 连部分 <code>user/message</code> 也会按来源过滤。142–166、264–266 表明历史读取同样经过筛选。188–201、210–240 先按原日志恢复，再依次上报，只有满足传输及业务成功条件才保存本地 <code>ackSeq</code>。因此回查同一份筛选历史仍然没有 42，不能证明它被合法略过。</p>
 <div aria-label="记录 · 权威范围 · 如何补、何时推进" class="scrolltab" role="region" tabindex="0"><table>
 <thead>

@@ -49,4 +49,4 @@ PF11A 覆盖平台入口创建的 Web 任务。Java 与 NestJS 共用 [审批语
 
 ## 验证范围
 
-先构建 Java，再执行 `node --test tests/platform/approvals.test.mjs`。回归通过真实双端 HTTP 和 SQLite 验证未领取审批、规则变化、任务与申请版本、并发、超期、冻结路径和故障回滚。例如同一任务被驳回后重试进入第 2 次，批准仍为第 2 次，原命令在后续轮次只回读。回执落库失败时任务修订、决定、事件、快照和 outbox 均回滚。真实云沙箱、执行中等待、外部操作回执和断点恢复须另行联验。
+以上是旧版未领取审批规则。现行 DB03 通过[发布复核](../../tests/platform/db03-release.test.mjs)、[角色隔离](../../tests/authorization/approvals.test.mjs)和[企业原单](../../tests/platform/db03-enterprise-session.test.mjs)分别核验权限与重放。

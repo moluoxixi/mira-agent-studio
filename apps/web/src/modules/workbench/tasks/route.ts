@@ -1,17 +1,10 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { ListChecks } from '@lucide/vue'
-
-export default [
-  {
-    key: 'tasks',
-    load: () => import('./index.vue'),
-    menu: { section: '工作空间', order: 5, label: '任务中心', icon: ListChecks },
-  },
-] satisfies Route[]
 
 export const platform = [
   {
     key: 'tasks',
+    detail: (parts, can) => parts.length === 1 && can('jobs.read'),
     group: '工作台',
     label: '任务中心',
     order: 30,

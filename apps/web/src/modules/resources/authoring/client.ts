@@ -1,6 +1,7 @@
+import type { ResourceCommand } from '@mira/contracts/operations'
 import { isJob, type AgentPath, type JobSummary } from '@mira/contracts/platform'
 import { isJobFile, type JobDetail, type JobFile } from '@mira/contracts/jobs/platform'
-import { post } from '../../../utils/request/platform'
+import { post, PlatformError } from '../../../utils/request/platform'
 import { intakeApi, siteApi } from './api'
 import {
   frameBody,
@@ -18,7 +19,7 @@ import {
 
 export async function listIntakes() {
   const reply = await post(intakeApi.list)
-  if (!Array.isArray(reply.items)) throw Error('材料清单不完整，请刷新')
+  if (!Array.isArray(reply.items)) throw new PlatformError(502, 'BAD_RESPONSE')
   return reply.items.map(readManifest)
 }
 
@@ -30,47 +31,53 @@ export async function createIntake(requestId: string, agent: AgentPath, text: st
       : await post(intakeApi.create, { requestId, agentId, basisId, version, expectedRevision: 0, text }),
   )
   if (saved.agentId !== agentId || saved.basisId !== basisId || saved.version !== version)
-    throw Error('清单与选定的助手不匹配')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return saved
 }
 
-function checkIntake(input: unknown, intakeId: string) {
-  const result = readManifest(input)
-  if (result.intakeId !== intakeId) throw Error('清单已变化，请重新核对')
-  return result
-}
-
-export async function inspectIntake(intakeId: string) {
-  return checkIntake(await post(intakeApi.check, { intakeId }), intakeId)
-}
-export async function inspectUpload(intakeId: string, uploadRequestId: string, digest: string) {
-  const file = await post<JobFile>(intakeApi.check, { intakeId, uploadRequestId, digest })
-  if (!isJobFile(file) || file.digest !== digest) throw Error('无法确认原件版本，请重新核对清单')
-  return file.fileId
-}
-export async function uploadBatch(requestId: string, prior: Intake, items: SourceFile[]) {
-  const { intakeId, revision: expectedRevision } = prior
-  const saved = checkIntake(
-    await post(intakeApi.upload, { requestId, intakeId, expectedRevision, items }),
-    intakeId,
-  )
+function checkIntake(input: unknown, prior: Intake, added: SourceFile[] = []) {
+  const saved = readManifest(input)
   if (
-    items.some(
+    saved.intakeId !== prior.intakeId ||
+    saved.agentId !== prior.agentId ||
+    saved.basisId !== prior.basisId ||
+    saved.version !== prior.version ||
+    saved.revision < prior.revision ||
+    (saved.revision === prior.revision &&
+      (added.length || saved.count !== prior.count || saved.jobId !== prior.jobId)) ||
+    [...prior.items, ...added].some(
       (x) =>
         !saved.items.some((f) => f.fileId === x.fileId && f.position === x.position && x.digest === f.digest),
     )
   )
-    throw Error('上传的原件未全部入册，请重新核对')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return saved
+}
+
+export async function inspectIntake(prior: Intake) {
+  return checkIntake(await post(intakeApi.check, { intakeId: prior.intakeId }), prior)
+}
+export async function inspectUpload(intakeId: string, uploadRequestId: string, digest: string) {
+  const file = await post<JobFile>(intakeApi.check, { intakeId, uploadRequestId, digest })
+  if (!isJobFile(file) || file.digest !== digest) throw new PlatformError(502, 'BAD_RESPONSE')
+  return file.fileId
+}
+export async function uploadBatch(requestId: string, prior: Intake, items: SourceFile[]) {
+  const { intakeId, revision: expectedRevision } = prior
+  return checkIntake(
+    await post(intakeApi.upload, { requestId, intakeId, expectedRevision, items }),
+    prior,
+    items,
+  )
 }
 export async function confirmIntake(requestId: string, prior: Intake) {
   const { intakeId, revision: expectedRevision, manifestDigest } = prior
   const saved = checkIntake(
     await post(intakeApi.confirm, { requestId, intakeId, expectedRevision, manifestDigest }),
-    intakeId,
+    prior,
   )
   if (saved.state !== 'confirmed' || saved.manifestDigest !== prior.manifestDigest)
-    throw Error('无法核对任务与清单，请重新查看清单')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return saved
 }
 
@@ -104,32 +111,43 @@ export async function listSites() {
   if (!Array.isArray(reply.items)) throw Error('网页清单不完整，请刷新')
   return reply.items.map(readSite)
 }
-export async function previewSite(requestId: string, { siteId, version }: Site) {
-  return readFrame(await post(siteApi.preview, { requestId, siteId, version }), siteId, version)
+export async function previewSite(command: ResourceCommand, { siteId, version }: Site) {
+  return readFrame(await post(siteApi.preview, { ...command, siteId, version }), siteId, version)
 }
 export async function readLiveSite(siteId: string, version: number, signal?: AbortSignal) {
   const page = readFrame(await post(siteApi.read, { siteId, version }, signal), siteId, version)
   if (page.liveVersion !== version) throw Error('页面已换版，请重新打开')
   return page
 }
-function savedSite(input: unknown, siteId?: string) {
+function savedSite(input: unknown, site?: Site, state: 'pending' | 'draft' = 'draft') {
   const result = readSite(input)
-  if (siteId && result.siteId !== siteId) throw Error('网页已变更，请刷新后重试')
+  if (
+    (site && result.siteId !== site.siteId) ||
+    !result.jobId ||
+    result.state !== state ||
+    result.revision !== (site?.revision ?? 0) + 1 ||
+    result.version !== (site?.version ?? 0) + (state === 'draft' ? 1 : 0)
+  )
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return result
 }
 export type InputPage = { jobId: string; title: string; sku: string; html: string }
-export async function saveSite(requestId: string, form: InputPage, site?: Site) {
+export async function saveSite(command: ResourceCommand, form: InputPage, site?: Site) {
   const siteId = site?.siteId
-  const request = { ...form, requestId, siteId, expectedRevision: site?.revision ?? 0 }
-  return savedSite(await post(siteApi.save, request), siteId)
+  const request = { ...form, ...command, siteId, expectedRevision: site?.revision ?? 0 }
+  const result = savedSite(await post(siteApi.save, request), site)
+  if (result.jobId !== form.jobId || result.sku !== form.sku || result.title !== form.title)
+    throw new PlatformError(502, 'BAD_RESPONSE')
+  return result
 }
-function identity(requestId: string, site: Site) {
-  return { siteId: site.siteId, requestId, expectedRevision: site.revision }
+function identity(command: ResourceCommand, site: Site) {
+  return { siteId: site.siteId, ...command, expectedRevision: site.revision }
 }
-export async function publishSite(requestId: string, site: Site) {
+export async function publishSite(command: ResourceCommand, site: Site) {
   return savedSite(
-    await post(siteApi.publish, { ...identity(requestId, site), version: site.version }),
-    site.siteId,
+    await post(siteApi.publish, { ...identity(command, site), version: site.version }),
+    site,
+    'pending',
   )
 }
 function decision(site: Site, result: Record<string, unknown>) {
@@ -139,28 +157,27 @@ function decision(site: Site, result: Record<string, unknown>) {
     result.revision !== site.revision + 1 ||
     result.version !== site.version
   )
-    throw Error('网页处理回执与所选版本不一致，请刷新清单')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return { siteId: site.siteId }
 }
-export async function reviewSite(requestId: string, site: Site, approve: boolean) {
-  const result = await post(siteApi.review, { ...identity(requestId, site), approve })
-  if (result.state !== (approve ? 'published' : 'draft')) throw Error('网页审核状态不明确，请刷新清单')
+export async function reviewSite(command: ResourceCommand, site: Site, approve: boolean) {
+  const result = await post(siteApi.review, { ...identity(command, site), approve })
+  if (result.state !== (approve ? 'published' : 'draft')) throw new PlatformError(502, 'BAD_RESPONSE')
   return decision(site, result)
 }
-export async function withdrawSite(requestId: string, site: Site) {
-  const result = await post(siteApi.withdraw, identity(requestId, site))
-  if (result.liveVersion != null) throw Error('网页版仍在发布，请先核对当前版本')
+export async function withdrawSite(command: ResourceCommand, site: Site) {
+  const result = await post(siteApi.withdraw, identity(command, site))
+  if (result.liveVersion != null) throw new PlatformError(502, 'BAD_RESPONSE')
   return decision(site, result)
 }
-export async function lookupStock(requestId: string, { siteId, version, sku }: Site) {
+export async function lookupStock(command: ResourceCommand, { siteId, version, sku }: Site) {
   const value = await post<{ sku: string; quantity: number }>(siteApi.query, {
-    requestId,
+    ...command,
     siteId,
     version,
     fields: ['sku', 'quantity'],
   })
-  if (value.sku !== sku || !Number.isSafeInteger(value.quantity))
-    throw Error('库存结果与页面商品不一致，请重新核对')
+  if (value.sku !== sku || !Number.isSafeInteger(value.quantity)) throw new PlatformError(502, 'BAD_RESPONSE')
   return value
 }
 
@@ -175,32 +192,35 @@ export async function editModels() {
   return result.items.filter((m) => m.state === 'enabled')
 }
 export async function editSite(
-  requestId: string,
+  command: ResourceCommand,
   site: Site,
   instruction: string,
   environmentId: string,
   model: EditorModel,
 ) {
   const result = await post<Edit>(siteApi.edit, {
-    ...identity(requestId, site),
+    ...identity(command, site),
     instruction,
     environmentId,
     modelId: model.id,
     modelVersion: model.version,
   })
   if (
+    typeof result.editId !== 'string' ||
     !result.editId ||
+    typeof result.title !== 'string' ||
+    !result.title ||
     result.sample !== true ||
     result.siteId !== site.siteId ||
     !Number.isSafeInteger(result.expiresAt)
   )
-    throw Error('候选网页缺少必要信息，请重新核对')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   frameBody(result.html)
   return result
 }
-export async function commitEdit(requestId: string, site: Site, editId: string) {
-  return savedSite(await post(siteApi.commit, { ...identity(requestId, site), editId }), site.siteId)
+export async function commitEdit(command: ResourceCommand, site: Site, editId: string) {
+  return savedSite(await post(siteApi.commit, { ...identity(command, site), editId }), site)
 }
-export async function restoreDraft(requestId: string, site: Site, version: number) {
-  return savedSite(await post(siteApi.restore, { ...identity(requestId, site), version }), site.siteId)
+export async function restoreDraft(command: ResourceCommand, site: Site, version: number) {
+  return savedSite(await post(siteApi.restore, { ...identity(command, site), version }), site)
 }

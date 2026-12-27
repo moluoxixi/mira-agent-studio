@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { can } from '../../../../../utils/request/platform.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
-import { leave } from '../../../../../router/navigation.ts'
+import { go, leave } from '../../../../../router/navigation.ts'
 import { moment, pendingReason, protectChanges, useSubmission } from '../../../governance/public.ts'
 import { useCompletedJob } from '../../../runs/public.ts'
 import { JobChoice } from '../../../runs/ui.ts'
@@ -152,6 +152,15 @@ onMounted(() => run(() => load()))
         <h1>回答质量</h1>
         <p>基于本人任务的最终答案反馈问题，核实后可生成独立复测样例。</p>
       </div>
+      <Btn
+        v-if="
+          can('capabilities.terms') || can('capabilities.aliases') || can('capabilities.reviewDescription')
+        "
+        class="secondary"
+        :why="busy && pendingReason"
+        @click="go('catalog')"
+        >核对能力说明与口径</Btn
+      >
     </div>
     <JobChoice
       :items="items"

@@ -4,9 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Json;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -49,6 +54,242 @@ class Db03EnterpriseTest {
         return Json.object(Json.bytes(value));
     }
 
+    private static final class Job implements EnterpriseJobs {
+        private final Database db;
+        private final Db03Actor owner;
+        private final String id;
+        private final String tool;
+        private final List<String> events = new ArrayList<>();
+        private final ObjectNode state = DomainInput.object();
+        private boolean readOnly;
+
+        Job(Database db, Db03Actor owner, String id, String tool) {
+            this.db = db;
+            this.owner = owner;
+            this.id = id;
+            this.tool = tool;
+        }
+
+        public JsonNode binding(Db03Actor actor, String job, String requested) {
+            requireTool(actor, job, requested);
+            return bindingOf(requested);
+        }
+
+        public void requireTool(Db03Actor actor, String job, String requested) {
+            if (readOnly) throw Failure.forbidden();
+            requireReceipt(actor, job, requested);
+        }
+
+        public void requireReceipt(Db03Actor actor, String job, String requested) {
+            assertTrue(Thread.holdsLock(db));
+            if (!owner.equals(actor) || !id.equals(job) || !tool.equals(requested))
+                throw Failure.forbidden();
+        }
+
+        public ObjectNode purchaseState(Db03Actor actor, String job) {
+            requireReceipt(actor, job, "purchase_fulfillment");
+            return state;
+        }
+
+        public void toolResult(Db03Actor actor, String job, String call, String status, String order) {
+            requireReceipt(actor, job, tool);
+            state.put("callId", call);
+            events.add(status);
+        }
+    }
+
+    private static JsonNode bindingOf(String key) {
+        try {
+            for (var item :
+                    Json.object(
+                                    """
+                 {
+                   "tools": [
+                     {
+                       "installation": "workbench",
+                       "scope": "sales",
+                       "serviceId": "stock",
+                       "version": 1,
+                       "name": "stock_lookup",
+                       "toolVersion": 1,
+                       "routeRevision": 1,
+                       "serviceDigest": "k0Xa3PZUqzYTUgvR0Oy45oTkPW5X81FI2p9dS1r1qfo",
+                       "routeDigest": "osSjR1mrB0e10ozsPSWxt1V3-7wZSwWVRyg6v0vexEE",
+                       "definitionDigest": "6qFs4S27ORzxDT0T82q0LQopbe6v1lNZpU1yAss1Iic",
+                       "grantRevision": 1,
+                       "fields": [
+                         "sku",
+                         "name",
+                         "warehouse",
+                         "unit",
+                         "bin",
+                         "available",
+                         "updated"
+                       ],
+                       "parameters": [
+                         {
+                           "name": "sku",
+                           "choices": []
+                         }
+                       ],
+                       "policy": {
+                         "action": "stock.read",
+                         "revision": 1,
+                         "effect": "read",
+                         "reviews": 1,
+                         "intent": false,
+                         "enterprise": false,
+                         "lookup": false,
+                         "idempotency": "none"
+                       },
+                       "purpose": "仓储业务",
+                       "forbidden": [],
+                       "required": [
+                         "stock"
+                       ]
+                     },
+                     {
+                       "installation": "workbench",
+                       "scope": "sales",
+                       "serviceId": "stock",
+                       "version": 1,
+                       "name": "stock_availability",
+                       "toolVersion": 1,
+                       "routeRevision": 1,
+                       "serviceDigest": "k0Xa3PZUqzYTUgvR0Oy45oTkPW5X81FI2p9dS1r1qfo",
+                       "routeDigest": "iB1FFD7en2clWxVr7ZfAzpweMOODyJT6oUlzrFxaJDE",
+                       "definitionDigest": "vXWNyLnWqg-dW6doteStGmLzij4MsF1im2aBjYwDVno",
+                       "grantRevision": 1,
+                       "fields": [
+                         "sku",
+                         "available",
+                         "unit"
+                       ],
+                       "parameters": [
+                         {
+                           "name": "sku",
+                           "choices": []
+                         }
+                       ],
+                       "policy": {
+                         "action": "stock.read",
+                         "revision": 1,
+                         "effect": "read",
+                         "reviews": 1,
+                         "intent": false,
+                         "enterprise": false,
+                         "lookup": false,
+                         "idempotency": "none"
+                       },
+                       "purpose": "仓储业务",
+                       "forbidden": [],
+                       "required": [
+                         "stock"
+                       ]
+                     },
+                     {
+                       "installation": "workbench",
+                       "scope": "sales",
+                       "serviceId": "stock",
+                       "version": 1,
+                       "name": "get_outbound",
+                       "toolVersion": 1,
+                       "routeRevision": 1,
+                       "serviceDigest": "k0Xa3PZUqzYTUgvR0Oy45oTkPW5X81FI2p9dS1r1qfo",
+                       "routeDigest": "2_2g94zh_3j7SDjwef3x6F43siMVq3WvZPl-ahGp8Ak",
+                       "definitionDigest": "pa1ukZLV-g3ChGcEaKRj0hUAuXApGkFy2lGFj_mVnCs",
+                       "grantRevision": 1,
+                       "fields": [
+                         "operationId",
+                         "status",
+                         "revision",
+                         "intentRevision",
+                         "application",
+                         "sku",
+                         "quantity",
+                         "before",
+                         "after",
+                         "receipt",
+                         "original"
+                       ],
+                       "parameters": [
+                         {
+                           "name": "operationId",
+                           "choices": []
+                         }
+                       ],
+                       "policy": {
+                         "action": "stock.receipt",
+                         "revision": 1,
+                         "effect": "read",
+                         "reviews": 1,
+                         "intent": false,
+                         "enterprise": false,
+                         "lookup": false,
+                         "idempotency": "none"
+                       },
+                       "purpose": "仓储业务",
+                       "forbidden": [],
+                       "required": [
+                         "stock"
+                       ]
+                     },
+                     {
+                       "installation": "workbench",
+                       "scope": "sales",
+                       "serviceId": "stock",
+                       "version": 1,
+                       "name": "submit_outbound",
+                       "toolVersion": 1,
+                       "routeRevision": 1,
+                       "serviceDigest": "k0Xa3PZUqzYTUgvR0Oy45oTkPW5X81FI2p9dS1r1qfo",
+                       "routeDigest": "0rI4aIBstNW3MFEIQ1VH5wulBKsWI4ZDds7ZzZIYzJ4",
+                       "definitionDigest": "rgh2McTZ5KxKxPxAjAOj4QGbi7M51FV2abEnPzJGfQk",
+                       "grantRevision": 1,
+                       "fields": [
+                         "operationId",
+                         "status",
+                         "revision",
+                         "intentRevision",
+                         "application"
+                       ],
+                       "parameters": [
+                         {
+                           "name": "sku",
+                           "choices": []
+                         },
+                         {
+                           "name": "quantity",
+                           "choices": []
+                         }
+                       ],
+                       "policy": {
+                         "action": "stock.submit",
+                         "revision": 1,
+                         "effect": "write",
+                         "reviews": 2,
+                         "intent": true,
+                         "enterprise": true,
+                         "lookup": true,
+                         "idempotency": "operationId"
+                       },
+                       "purpose": "仓储业务",
+                       "forbidden": [],
+                       "required": [
+                         "stock"
+                       ]
+                     }
+                   ]
+                 }
+                 """
+                                            .getBytes(StandardCharsets.UTF_8))
+                            .path("tools")) if (item.path("name").asText().equals(key)) return item;
+        } catch (Exception failure) {
+            throw new AssertionError(failure);
+        }
+        throw new AssertionError(key);
+    }
+
     @Test
     void publicationUsesExactEnabledToolsAndApprovedFieldSnapshot() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -57,39 +298,55 @@ class Db03EnterpriseTest {
             var access = new Db03Access(db, config);
             var actor = access.authenticate("Bearer " + TOKEN, null, null);
             var api = new Db03Enterprise(db, access, new Db03Budget(db, access));
-            var tools = json(Map.of("tools",List.of("stock_lookup"))).path("tools");
+            var tools = json(Map.of("tools", List.of(bindingOf("stock_lookup")))).path("tools");
             var revision = new AtomicInteger(1);
-            server.createContext("/gateway/v1/availability", exchange -> {
-                try (exchange) {
-                    byte[] response = Json.bytes(Map.of("state", "ready", "policyVersion", 1,
-                            "toolVersion", revision.get(), "tools", List.of(Map.of(
-                                "tool", "stock_lookup", "enabled", true, "version", 1, "mode", "user",
-                                "fields", List.of("sku","available","unit")))));
-                    exchange.sendResponseHeaders(200, response.length);
-                    exchange.getResponseBody().write(response);
-                }
-            });
+            server.createContext(
+                    "/gateway/v1/onboarding",
+                    exchange -> {
+                        try (exchange) {
+                            var requested = Json.object(exchange.getRequestBody().readAllBytes());
+                            assertEquals("checkBindings", requested.path("op").asText());
+                            assertEquals(tools, requested.path("input").path("bindings"));
+                            byte[] response =
+                                    Json.bytes(
+                                            Map.of(
+                                                    "state",
+                                                    "verified",
+                                                    "digest",
+                                                    "x".repeat(42) + revision.get(),
+                                                    "proofs",
+                                                    java.util.Collections.singletonList(null)));
+                            exchange.sendResponseHeaders(200, response.length);
+                            exchange.getResponseBody().write(response);
+                        }
+                    });
             server.start();
             assertThrows(Failure.class, () -> db.transaction(() -> api.requireTools(actor, tools)));
-            api.refreshTools(actor);
+            api.refreshTools(actor, actor.actor(), tools);
             var first = db.transaction(() -> api.requireTools(actor, tools));
-            var other = json(Map.of("tools",List.of("stock_availability"))).path("tools");
+            var other =
+                    json(Map.of("tools", List.of(bindingOf("stock_availability")))).path("tools");
             assertThrows(Failure.class, () -> db.transaction(() -> api.requireTools(actor, other)));
             revision.incrementAndGet();
-            api.refreshTools(actor);
+            api.refreshTools(actor, actor.actor(), tools);
             assertTrue(!first.equals(db.transaction(() -> api.requireTools(actor, tools))));
         } finally {
             server.stop(0);
         }
     }
 
+    private static Headers callbackHeaders() {
+        var headers = new Headers();
+        headers.set("Authorization", "Basic " + Base64.getEncoder().encodeToString(
+                ("app:" + CALLBACK).getBytes(StandardCharsets.UTF_8)));
+        return headers;
+    }
+
     @Test
     void siteUsesOnlyTheVisitorsLiveGrantAndNarrowProjection() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var config = config(server.getAddress().getPort());
-        var headers = new Headers();
-        headers.set("Authorization", "Basic " + Base64.getEncoder().encodeToString(
-                ("app:" + CALLBACK).getBytes(StandardCharsets.UTF_8)));
+        var headers = callbackHeaders();
         var calls = new AtomicInteger();
         var checks = new AtomicInteger();
         var errors = new AtomicReference<Throwable>();
@@ -114,6 +371,8 @@ class Db03EnterpriseTest {
                             .put("operationId", "").put("interactionId", "").put("intentRevision", 0);
                     api.gateway(CHECK, headers, check);
                     api.gateway(CONSUME, headers, check);
+                    assertEquals("DELIVERY_UNKNOWN", assertThrows(Failure.class,
+                            () -> api.siteInventory(actor, "request1", "MILK-01", true, verify)).code);
                     byte[] response = Json.bytes(Map.of("sku","MILK-01","available",120,"unit","盒","bin","private"));
                     exchange.sendResponseHeaders(200, response.length);
                     exchange.getResponseBody().write(response);
@@ -122,17 +381,29 @@ class Db03EnterpriseTest {
                 }
             });
             server.start();
-            var stock = api.siteInventory(actor, "request1", "MILK-01", verify);
+            assertEquals("DELIVERY_UNKNOWN", assertThrows(Failure.class,
+                    () -> api.siteInventory(actor, "request1", "MILK-01", true, verify)).code);
+            assertEquals(0, calls.get());
+            var stock = api.siteInventory(actor, "request1", "MILK-01", false, verify);
             if (errors.get() != null) throw new AssertionError(errors.get());
             assertEquals(json(Map.of("sku","MILK-01","available",120,"unit","盒")), stock);
             assertTrue(checks.get() >= 4);
-            assertEquals(stock, api.siteInventory(actor, "request1", "MILK-01", verify));
-            assertEquals(409, assertThrows(Failure.class,
-                    () -> api.siteInventory(actor, "request1", "OAT-04", verify)).status);
-            assertEquals(403, assertThrows(Failure.class,
-                    () -> api.siteInventory(actor, "request1", "MILK-01", () -> {throw Failure.forbidden();})).status);
+            for (boolean lookupOnly : new boolean[] {false, true}) {
+                assertEquals(stock, api.siteInventory(actor, "request1", "MILK-01", lookupOnly, verify));
+                assertEquals(409, assertThrows(Failure.class,
+                        () -> api.siteInventory(actor, "request1", "OAT-04", lookupOnly, verify)).status);
+                assertEquals(403, assertThrows(Failure.class,
+                        () -> api.siteInventory(actor, "request1", "MILK-01", lookupOnly,
+                                () -> {throw Failure.forbidden();})).status);
+            }
             assertEquals(1, calls.get());
             assertEquals(1L, budget.balance(actor).get("spentE8"));
+            var site = db.transaction(() -> db.enterprise.read(new EnterpriseStore.EnterpriseSite(
+                    actor.tenant(), "app", actor.space(), actor.actor(), "request1")));
+            api.attach(new Job(db, actor, "lookup", "stock_availability"));
+            var receipt = json(Map.of("id", site.call_id()));
+            assertEquals(404, assertThrows(Failure.class,
+                    () -> api.handle(actor, "enterprise.receipt", receipt)).status);
         } finally {
             server.stop(0);
         }
@@ -142,26 +413,16 @@ class Db03EnterpriseTest {
     void lookupCompletesWithTheActualPendingStatusAndCannotClaimExecution() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var config = config(server.getAddress().getPort());
-        var headers = new Headers();
-        headers.set("Authorization", "Basic " + Base64.getEncoder().encodeToString(
-                ("app:" + CALLBACK).getBytes(StandardCharsets.UTF_8)));
+        var headers = callbackHeaders();
         var errors = new AtomicReference<Throwable>();
         var calls = new AtomicInteger();
-        var events = new ArrayList<String>();
         try (var db = Database.open(Db03InstallationTest.CONTRACT, folder.resolve("control.db"), config)) {
             var access = new Db03Access(db, config);
             var budget = new Db03Budget(db, access);
             var actor = access.authenticate("Bearer " + TOKEN, null, null);
             var api = new Db03Enterprise(db, access, budget);
-            api.attach(new Db03Enterprise.Jobs() {
-                public void requireTool(Db03Actor user, String job, String tool) {
-                    if (!actor.equals(user) || !"lookup".equals(job) || !"get_outbound".equals(tool))
-                        throw Failure.forbidden();
-                }
-                public void toolResult(Db03Actor user, String job, String id, String status, String order) {
-                    events.add(status);
-                }
-            });
+            var job = new Job(db, actor, "lookup", "get_outbound");
+            api.attach(job);
             server.createContext("/gateway/v1/invocations", exchange -> {
                 try (exchange) {
                     calls.incrementAndGet();
@@ -196,7 +457,80 @@ class Db03EnterpriseTest {
             assertTrue(!snapshot.toString().contains("redacted"));
             assertEquals("pending", snapshot.path("result").path("status").asText());
             assertEquals(1, calls.get());
-            assertEquals(List.of("ready", "succeeded"), events);
+            assertEquals(List.of("ready", "succeeded"), job.events);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void purchaseRequiresClaimedExecutionAndOnlyFinalShipmentCanResume() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var config = config(server.getAddress().getPort());
+        var errors = new AtomicReference<Throwable>();
+        var calls = new AtomicInteger();
+        try (var db = Database.open(Db03InstallationTest.CONTRACT, folder.resolve("control.db"), config)) {
+            var access = new Db03Access(db, config);
+            var actor = access.authenticate("Bearer " + TOKEN, null, null);
+            var api = new Db03Enterprise(db, access, new Db03Budget(db, access));
+            var job = new Job(db, actor, "job", "purchase_fulfillment");
+            job.state.put("state", "waiting").put("purchaseStep", "purchase").put("attemptId", "attempt");
+            api.attach(job);
+            var input = json(Map.of("jobId", "job", "requestId", "start", "step", "purchase", "ordinal", 1,
+                    "tool", job.tool, "args", Map.of("sku", "MILK-01", "quantity", 1,
+                            "reference", "ref", "destination", "depot")));
+            var prepared = json(api.handle(actor, "enterprise.prepare", input));
+            String call = prepared.path("id").asText();
+            var confirm = json(Map.of("id", call, "requestId", "approve", "expectedRevision", 1, "decision", "confirm"));
+            var ready = json(api.handle(actor, "enterprise.confirm", confirm));
+            assertEquals("ready", ready.path("status").asText());
+            var send = json(Map.of("id", call, "requestId", "send", "expectedRevision", 2));
+            assertEquals(403, assertThrows(Failure.class,
+                    () -> api.handle(actor, "enterprise.dispatch", send)).status);
+            assertEquals(409, assertThrows(Failure.class,
+                    () -> api.purchaseExecute(actor, "job", "attempt")).status);
+            assertEquals(List.of("confirmation", "ready"), job.events);
+
+            // Recover an uncertain purchase with its recorded operation, after write access was revoked.
+            assertEquals(1, db.transaction(() -> db.enterprise.write(new EnterpriseStore.EnterpriseOutcome(
+                    "unknown", "original", 0, "unknown", null, 0, 0, null, 1, System.currentTimeMillis(),
+                    actor.tenant(), call, ready.path("revision").asLong()))));
+            job.readOnly = true;
+            job.state.put("state", "unknown");
+            server.createContext("/gateway/v1/operations/resolve", exchange -> {
+                try (exchange) {
+                    calls.incrementAndGet();
+                    byte[] bytes = exchange.getRequestBody().readAllBytes();
+                    var check = Json.object(bytes);
+                    assertTrue(check.path("probe").asBoolean());
+                    assertEquals("original", check.path("operationId").asText());
+                    check.retain("tenant", "actor", "action", "callId", "permitId", "operationId", "intentRevision")
+                            .put("requestHash", Db03EnterpriseGateway.digest(bytes))
+                            .put("client", "app").put("dispatchEpoch", "lookup");
+                    api.gateway(CHECK, callbackHeaders(), check);
+                    assertEquals(403, assertThrows(Failure.class,
+                            () -> api.gateway(CONSUME, callbackHeaders(), check)).status);
+                    byte[] response = Json.bytes(Map.of("status", "done", "operationId", "original",
+                            "step", "purchase", "reference", "ref", "revision", 1));
+                    exchange.sendResponseHeaders(200, response.length);
+                    exchange.getResponseBody().write(response);
+                } catch (Throwable error) {
+                    errors.set(error);
+                }
+            });
+            server.start();
+            var lookup = json(Map.of("operationId", "original"));
+            var receipt = json(api.handle(actor, "enterprise.receipt", lookup));
+            if (errors.get() != null) throw new AssertionError(errors.get());
+            assertEquals("succeeded", receipt.path("status").asText());
+            assertEquals(call, receipt.path("id").asText());
+            assertEquals(input.path("args"), receipt.path("args"));
+            assertEquals(receipt, json(api.handle(actor, "enterprise.receipt", json(Map.of("id", call)))));
+            assertEquals(400, assertThrows(Failure.class,
+                    () -> api.handle(actor, "enterprise.receipt", lookup.deepCopy().put("id", call))).status);
+            assertEquals(409, assertThrows(Failure.class,
+                    () -> db.transaction(() -> api.receiptText(actor, call))).status);
+            assertEquals(1, calls.get());
         } finally {
             server.stop(0);
         }
@@ -229,26 +563,14 @@ class Db03EnterpriseTest {
         var config = config(service.getAddress().getPort());
         var errors = new AtomicReference<Throwable>();
         var calls = new AtomicInteger();
-        var events = new ArrayList<String>();
-        var headers = new Headers();
-        headers.set("Authorization", "Basic " + Base64.getEncoder().encodeToString(
-                ("app:" + CALLBACK).getBytes(StandardCharsets.UTF_8)));
+        var headers = callbackHeaders();
         try (var db = Database.open(Db03InstallationTest.CONTRACT, folder.resolve("control.db"), config)) {
             var access = new Db03Access(db, config);
             var budget = new Db03Budget(db, access);
             var actor = access.authenticate("Bearer " + TOKEN, null, null);
             var api = new Db03Enterprise(db, access, budget);
-            api.attach(new Db03Enterprise.Jobs() {
-                public void requireTool(Db03Actor user, String job, String tool) {
-                    assertTrue(Thread.holdsLock(db));
-                    if (!user.actor().equals("a") || !job.equals("job") || !tool.equals("submit_outbound"))
-                        throw Failure.forbidden();
-                }
-                public void toolResult(Db03Actor user, String job, String id, String status, String order) {
-                    assertTrue(Thread.holdsLock(db));
-                    events.add(status);
-                }
-            });
+            var job = new Job(db, actor, "job", "submit_outbound");
+            api.attach(job);
             service.createContext("/gateway/v1/invocations", exchange -> {
                 try (exchange) {
                     calls.incrementAndGet();
@@ -304,7 +626,7 @@ class Db03EnterpriseTest {
             assertEquals("order",result.path("operationId").asText());
             assertEquals(result,json(api.handle(actor, "enterprise.dispatch",send)));
             assertEquals(1,calls.get());
-            assertEquals(List.of("confirmation", "ready", expected), events);
+            assertEquals(List.of("confirmation", "ready", expected), job.events);
             assertEquals(earlyProgress ? 0L : 1L, budget.balance(actor).get("heldE8"));
             String call = prepared.path("id").asText();
             assertEquals(409, assertThrows(Failure.class,
@@ -330,8 +652,8 @@ class Db03EnterpriseTest {
                     json(Map.of("operationId", "unseen")))).status);
             assertEquals(400, assertThrows(Failure.class, () -> api.handle(actor, "enterprise.receipt",
                     json(Map.of("id", call, "operationId", "order")))).status);
-            assertEquals("succeeded", events.getLast());
-            assertEquals(1, events.stream().filter("succeeded"::equals).count());
+            assertEquals("succeeded", job.events.getLast());
+            assertEquals(1, job.events.stream().filter("succeeded"::equals).count());
             assertEquals(0L, budget.balance(actor).get("heldE8"));
             assertEquals(1L, budget.balance(actor).get("spentE8"));
         } finally {

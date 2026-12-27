@@ -1,6 +1,6 @@
 import { changeServer } from './servers.ts'
 import { changeTool, updateDisplay } from './tool-commands.ts'
-import { refreshCapabilities, updateGrants } from '../agents/public.ts'
+import { refreshCapabilities, updateGrants } from '../../domain/capability-grants.ts'
 import { isLibrary } from '@mira/domain/knowledge'
 import type { Action } from '@mira/domain/types'
 import { allow, check, grantList, list, required, text } from '../../domain/core.ts'

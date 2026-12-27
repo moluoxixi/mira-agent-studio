@@ -1,3 +1,5 @@
+import { privateScope } from '../../domain/core.ts'
+import { qualityQueries } from './repository.generated.ts'
 // POST /api/quality. Store initializes the single 'quality' table, also
 // included in PostgreSQL replication. Jobs.pump calls tickQuality(store).
 // On a completed answer call recordQuality(store, team.id, run, question,
@@ -7,11 +9,11 @@ import type { Action } from '@mira/domain/types'
 import { defaultPolicy } from '@mira/domain/quality-report'
 import { allow, check, fingerprint, required, text } from '@mira/runner/guards'
 import { generate, type Generate } from '../models/public.ts'
-import { privateScope } from '../staff/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { context, findRun, get, managesAgent, rows, selectAgent, type Context } from './quality-data.ts'
 import { batchHistory, batchProgress, cancelBatch, reviewQuestions, runBatch } from './quality-runs.ts'
-import { caseView, handleCase, notifications, submitFeedback, type Issue } from './quality-cases.ts'
+import { caseView, handleCase, notifications, submitFeedback } from './quality-cases.ts'
+import type { Issue } from '../../domain/quality-records.ts'
 import {
   afterHours,
   configure,
@@ -51,7 +53,7 @@ function board(ctx: Context, x: Action) {
   }
 }
 
-export async function qualityApi(store: Store, user: string, x: Action, generateFn: Generate = generate) {
+export async function qualityApi(store: Workspace, user: string, x: Action, generateFn: Generate = generate) {
   const ctx = context(store, user, x.team)
   const engine = { generate: generateFn }
   switch (x.op) {
@@ -95,15 +97,13 @@ export async function qualityApi(store: Store, user: string, x: Action, generate
   }
 }
 
-const pumping = new WeakSet<Store>()
-export async function tickQuality(store: Store, generateFn: Generate = generate, now = Date.now()) {
+const pumping = new WeakSet<Workspace>()
+export async function tickQuality(store: Workspace, generateFn: Generate = generate, now = Date.now()) {
   if (pumping.has(store)) return 0
   pumping.add(store)
   let count = 0
   try {
-    const due = store.db
-      .prepare("SELECT team,id FROM quality WHERE kind='policy' AND due<=? ORDER BY due LIMIT 8")
-      .all(now)
+    const due = qualityQueries(store.db).listQualityTeamIdByKind({ due: now })
     for (const row of due) {
       const teamId = String(row.team),
         id = String(row.id)

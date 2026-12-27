@@ -69,8 +69,8 @@ const headers = [
   '旧运行',
   '旧运行报告调用数',
 ]
-export const category = (c: Charge) => (c.kind === 'model' ? '模型' : services[c.kind])
-export const feeSource = (c: Charge) =>
+const category = (c: Charge) => (c.kind === 'model' ? '模型' : services[c.kind])
+const feeSource = (c: Charge) =>
   c.receipt
     ? '上游账单'
     : c.pricing === 'unknown'

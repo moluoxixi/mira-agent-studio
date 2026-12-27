@@ -1,4 +1,5 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { gatewayQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Member } from '@mira/contracts/identity'
 import {
   eligible,
@@ -22,7 +23,7 @@ import { gatewayAvailable, gatewayTrust, namespace, trustRevision } from './gate
 export { gatewayAvailable }
 export const day = 86_400_000
 export const accessOf = (member: Member) => member.access || member.id
-export function responsible(member: Member | undefined, access: string) {
+function responsible(member: Member | undefined, access: string) {
   return !!member && !member.digital && member.role !== 'member' && accessOf(member) === access
 }
 export function assigned(space: GatewaySpace, person: Member, role: 'reviewers' | 'approvers') {
@@ -30,10 +31,10 @@ export function assigned(space: GatewaySpace, person: Member, role: 'reviewers' 
     !person.digital && space[role].includes(person.id) && responsible(person, space.memberships[person.id])
   )
 }
-export function getSpace(store: Store, team: string): GatewaySpace {
+export function getSpace(store: Workspace, team: string): GatewaySpace {
   const trust = gatewayTrust(team)
   const boundary = trust ? trustRevision(trust) : undefined
-  const row = store.db.prepare('SELECT body FROM gatewaySpaces WHERE team=?').get(namespace(team))
+  const row = gatewayQueries(store.db).getGatewaySpacesBodyByTeam({ team: namespace(team) })
   if (row) {
     const saved: GatewaySpace = JSON.parse(String(row.body))
     if (saved.boundary === boundary) {
@@ -66,70 +67,53 @@ export function getSpace(store: Store, team: string): GatewaySpace {
     grants: [],
   }
 }
-export function saveSpace(store: Store, space: GatewaySpace) {
-  store.db
-    .prepare(
-      'INSERT INTO gatewaySpaces(team,body) VALUES(?,?) ON CONFLICT(team) DO UPDATE SET body=excluded.body',
-    )
-    .run(namespace(space.team), JSON.stringify(space))
+export function saveSpace(store: Workspace, space: GatewaySpace) {
+  gatewayQueries(store.db).saveGatewaySpaces({ team: namespace(space.team), body: JSON.stringify(space) })
 }
-export function corporateLimit(store: Store, enterprise: Enterprise, next?: GatewayLimit): GatewayLimit {
+export function corporateLimit(store: Workspace, enterprise: Enterprise, next?: GatewayLimit): GatewayLimit {
   // Reserved namespace cannot match a team ID. The operator sets one shared budget across teams.
   const key = namespace('enterprise:' + enterprise)
-  if (next)
-    store.db
-      .prepare(
-        'INSERT INTO gatewaySpaces(team,body) VALUES(?,?) ON CONFLICT(team) DO UPDATE SET body=excluded.body',
-      )
-      .run(key, JSON.stringify(next))
-  const row = store.db.prepare('SELECT body FROM gatewaySpaces WHERE team=?').get(key)
+  if (next) gatewayQueries(store.db).saveGatewaySpaces({ team: key, body: JSON.stringify(next) })
+  const row = gatewayQueries(store.db).getGatewaySpacesBodyByTeam({ team: key })
   return row ? JSON.parse(String(row.body)) : { minute: 300, concurrent: 30, daily: 10000 }
 }
 export function gatewayUsage(
-  store: Store,
+  store: Workspace,
   enterprise: string,
   team?: string,
   service?: string,
   app?: string,
 ): GatewayUsage {
   const now = Date.now()
-  const args: string[] = []
-  let scope = ''
-  for (const [name, value] of [
-    ['team', team],
-    ['service', service],
-    ['app', app],
-  ] as const) {
-    if (value) {
-      scope += ' AND ' + name + '=?'
-      args.push(value)
-    }
-  }
-  const row = store.db
-    .prepare(
-      'SELECT count(*) AS total,sum(CASE WHEN at>? THEN 1 ELSE 0 END) AS recent,' +
-        'sum(CASE WHEN untilTime>? THEN 1 ELSE 0 END) AS active FROM gatewayCalls WHERE at>? AND enterprise=?' +
-        scope,
-    )
-    .get(now - 60000, now, now - day, namespace(enterprise), ...args)!
+  const filter = { team: team || null, service: service || null, app: app || null }
+  const row = gatewayQueries(store.db).getGatewayCallsByEnterpriseTeamService({
+    at: now - 60000,
+    untilTime: now,
+    atAlternative: now - day,
+    enterprise: namespace(enterprise),
+    team: filter.team,
+    service: filter.service,
+    app: filter.app,
+  })!
   return { total: Number(row.total), recent: Number(row.recent), active: Number(row.active) }
 }
-export function gatewayEvent(store: Store, team: string, entry: Omit<GatewayEvent, 'id' | 'at' | 'team'>) {
+export function gatewayEvent(
+  store: Workspace,
+  team: string,
+  entry: Omit<GatewayEvent, 'id' | 'at' | 'team'>,
+) {
   const event: GatewayEvent = { ...entry, team, at: Date.now(), id: uid() }
-  store.db
-    .prepare('INSERT INTO gatewayEvents VALUES(?,?,?,?)')
-    .run(event.id, namespace(team), event.at, JSON.stringify(event))
+  gatewayQueries(store.db).addGatewayEvents({
+    id: event.id,
+    team: namespace(team),
+    at: event.at,
+    body: JSON.stringify(event),
+  })
 }
-export function gatewayEvents(store: Store, team: string, call?: string): GatewayEvent[] {
+export function gatewayEvents(store: Workspace, team: string, call?: string): GatewayEvent[] {
   const rows = call
-    ? store.db
-        .prepare(
-          "SELECT body FROM gatewayEvents WHERE team=? AND json_extract(body,'$.call')=? ORDER BY rowid DESC LIMIT 100",
-        )
-        .all(namespace(team), call)
-    : store.db
-        .prepare('SELECT body FROM gatewayEvents WHERE team=? ORDER BY at DESC,rowid DESC LIMIT 100')
-        .all(namespace(team))
+    ? gatewayQueries(store.db).listGatewayEventsBodyByTeam({ team: namespace(team), call })
+    : gatewayQueries(store.db).listGatewayEventsBodyByTeamForGatewayEvents({ team: namespace(team) })
   return rows.map((row) => JSON.parse(String(row.body)))
 }
 
@@ -141,19 +125,21 @@ export type BusinessReceipt = GatewayReceipt & {
   orderRevision: number
   actor: string
 }
-export function receipts(store: Store, team: string): BusinessReceipt[] {
+export function receipts(store: Workspace, team: string): BusinessReceipt[] {
   if (gatewayTrust(team)) return []
-  return store.db
-    .prepare('SELECT body FROM gatewayReceipts WHERE team=? ORDER BY rowid DESC')
-    .all(team)
+  return gatewayQueries(store.db)
+    .listGatewayReceiptsBodyByTeam({ team })
     .map((row) => JSON.parse(String(row.body)))
 }
-export function saveReceipt(store: Store, team: string, item: BusinessReceipt) {
-  store.db
-    .prepare(
-      'INSERT INTO gatewayReceipts VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body',
-    )
-    .run(item.id, team, item.app, item.grant, item.operation, JSON.stringify(item))
+export function saveReceipt(store: Workspace, team: string, item: BusinessReceipt) {
+  gatewayQueries(store.db).saveGatewayReceipts({
+    id: item.id,
+    team,
+    app: item.app,
+    grantId: item.grant,
+    operation: item.operation,
+    body: JSON.stringify(item),
+  })
 }
 export function gatewaySchema(id: GatewayCap, version: number) {
   const key = version >= 3 && id === 'lookup_stock' ? 'sku' : 'code'
@@ -260,7 +246,7 @@ export function approvedNow(g: GatewayGrant, list = false) {
     (cap) => allowed.includes(cap) && g.definitions[cap] === definition(cap, g.version),
   )
 }
-export function dataRange(g: GatewayGrant) {
+function dataRange(g: GatewayGrant) {
   if (!g.approved.length) return '未获数据使用权'
   if (g.binding) {
     if (g.receiver === 'progress') return '仅办理状态'
@@ -342,7 +328,7 @@ export type GatewayContext = {
   receiptOnly: boolean
   scope?: GatewayCap[]
 }
-export function authorize(store: Store, team: string, id: string, version: number): GatewayContext {
+export function authorize(store: Workspace, team: string, id: string, version: number): GatewayContext {
   const space = getSpace(store, team)
   const grant = space.grants.find((g) => g.id === id)
   const app = space.apps.find((a) => a.id === grant?.app)

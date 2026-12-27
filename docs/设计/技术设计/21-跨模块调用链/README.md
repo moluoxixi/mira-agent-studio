@@ -2,11 +2,9 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [20 部署与恢复](../20-部署与恢复/README.md)　/　下一章 [22 工程索引](../22-工程索引/README.md)　/　交互对应 [13 业务全流程](../../交互设计/13-业务全流程/README.md)
 
-**企业接入规则。** 所列函数用于历史实现定位。正式业务在企业侧审批和执行，Mira 在当前权限下按原号核验并交付。
+**调用边界。** 本章按工作台现行请求追踪业务。企业系统负责业务审批和执行，Mira 在当前权限下按原号核验并交付。
 
 本章将控制器、领域规则、表和外部调用对齐。图中箭头是处理关系，同一个控制进程内的普通函数调用不会产生额外的网络服务。示例字段只表示参与判断的部分，完整数据结构见工程索引。
-<a id="joint"></a>
-
 ## 跨空间库存助手的一次完整办理
 
 | 阶段 | 本次应固定的事实 | 此阶段不得做的事 |
@@ -19,16 +17,14 @@
 | 恢复与交付 | 逐项核原依据的连续性与子委托受理。停止新增后仅办清单内原步骤，取各项最早截止。门店路径撤回时未发即停，已发按独立资格核单 | 借个人 v2 复活旧任务，或把已完成业务重新发出 |
 | 审计与费用 | 原号、投递、业务结果、交付和费用分别保留，按现权查阅。仅撤赞助停止新增收费，已发仍归原方 | 从汇总、通知或运维资格取得受限正文 |
 
-[联合验收](../../../../task/03-agent-versions-and-sharing.md) · [交互走查](../../交互设计/13-业务全流程/README.md#joint) · [数据库检查](../../评审稿/数据库验收场景.md#multi-version)
-
-<a id="review-chain"></a>
+[联合验收](../../../../task/03-agent-versions-and-sharing.md) · [交互走查](../../交互设计/13-业务全流程/README.md#06-同一库存助手在三个空间长期并行) · [数据库检查](../../评审稿/数据库验收场景.md#multi-version)
 
 ### 在同一事实链上复查
 
-1. **发布与选用。** 先走[版本上限](../04-Agent与Soul/README.md#ceiling)和[接收及实际依据](../../业务空间与成员消息.md#decision)。同一内容可有多份投放。同版不同责任须重选。受理后保留首次明确选择与实际命中，停一条不调换路径。只换负责人和整项移交分别走[权属变更](../../业务空间与成员消息.md#ownership-change)。
-2. **模型与工具。** 按[模型调用](../09-模型与连接/README.md#model-contract)核本次模型配置版、处理方、可用能力、预算和最小材料。Spring AI 与 Vercel AI SDK 只处理获准的模型交互。工具提议回 Mira，按步骤、当前范围和必要确认交 G。门户直调、入站 A2A、出站委托各自核准，不套用同一套助手前提。
-3. **业务和恢复。** 把提交号、计划时段、子委托号、[业务发生与原号](../../MCP统一授权网关.md#occurrence)、实际投递及模型调用号分开。可能已发只核原号。换版不得发第二单。[Vue 重连](../03-前端架构/README.md#transport)不触发生成，补件按原受理和最早截止。交付前重新核最终收件人及不可分离的派生材料。
-4. **结论。** 逐项对照[页面结果](../../交互设计/13-业务全流程/README.md#cross-walk)、[版本与授权记录](../../评审稿/企业接入数据库设计.md#version-evidence)、[八组数据库断言](../../评审稿/数据库验收场景.md#cross-eight)及[模型与传输验收](../../../../task/01-identity-and-space.md)。发生、受理、投递、企业执行、交付和计费分别判定。缺一项证据保留待核。
+1. **发布与选用。** 先走[版本上限](../04-Agent与Soul/README.md#三个范围分开保存)和[接收及实际依据](../../业务空间与成员消息.md#decision)。同一内容可有多份投放。同版不同责任须重选。受理后保留首次明确选择与实际命中，停一条不调换路径。只换负责人和整项移交分别走[权属变更](../../业务空间与成员消息.md#ownership-change)。
+2. **模型与工具。** 按[模型调用](../09-模型与连接/README.md#两个后端遵守的模型调用契约)核本次模型配置版、处理方、可用能力、预算和最小材料。Spring AI 与 Vercel AI SDK 只处理获准的模型交互。工具提议回 Mira，按步骤、当前范围和必要确认交 G。门户直调、入站 A2A、出站委托各自核准，不套用同一套助手前提。
+3. **业务和恢复。** 把提交号、计划时段、子委托号、[业务发生与原号](../../MCP统一授权网关.md#occurrence)、实际投递及模型调用号分开。可能已发只核原号。换版不得发第二单。[Vue 重连](../03-前端架构/README.md#vue-与-mira-的任务事件)不触发生成，补件按原受理和最早截止。交付前重新核最终收件人及不可分离的派生材料。
+4. **结论。** 逐项对照[页面结果](../../交互设计/13-业务全流程/README.md#按同一笔事实走查八组变化)、[版本与授权记录](../../评审稿/企业接入数据库设计.md#version-evidence)、[八组数据库断言](../../评审稿/数据库验收场景.md#cross-eight)及[模型与传输验收](../../../../task/01-identity-and-space.md)。发生、受理、投递、企业执行、交付和计费分别判定。缺一项证据保留待核。
 
 ## 01　发布依据经过的模块
 
@@ -36,19 +32,19 @@
 
 ### 配置保存与发布为什么有多次校验
 
-当前范围按[放行条件](../../平台演进方案.md#delivery)逐项核验。[BA62–BA64](../../../../task/01-identity-and-space.md)要求每次完整运行都能通过原业务号追到仓储台账。下表中的旧后端调用位置仅保留为历史对照。
+当前范围按[放行条件](../../平台演进方案.md#delivery)逐项核验。[BA62–BA64](../../../../task/01-identity-and-space.md)要求每次完整运行都能通过原业务号追到仓储台账。下表列工作台入口和服务端应核实的事实。
 
 | 阶段 | 调用位置 | 需要固定的依据 |
 | --- | --- | --- |
-| 保存 | `/api/action → change → changeAgent` | `agent.save` 验证配置形状和版本。已有草稿改写前比较 `rev`，写入新草稿后递增 |
-| 解析 | `domain/core.ts → resolveConfig` | 模型、环境、业务空间范围、Skill 版本、协作者和服务能力。MCP 路由还要核对工具定义。目标代码不保留 `team_id` 兼容字段 |
-| 试跑 | `/api/run → Runtime.run` | 草稿配置和当时有效依赖。调用产生独立运行记录，必须有查询结果时交付前检查 `lookupGate` |
-| 发布 | `agents/commands.ts` 和 `agents/releases.ts` | 再看测试集、依赖、发布范围、试点和审批基线。审批期间发生变化，不能让旧审批覆盖新配置 |
-| 正式运行 | `/api/jobs → enqueue → execute` | 记录所选发布版本，并按执行当时的成员、资源和业务身份重新核对 |
+| 保存 | `POST /api/action` 的 `agent.save` | 按 `agentId`、`draftId`、`requestId`、`expectedRevision` 核实本人草稿，成功后递增修订 |
+| 解析与选配 | `agents/options`、`capabilities/describe`、`creation/match` | 核模型、环境、Skill 版本和工具绑定。对已采用推荐的稿件，逐项复验当前方案、缺口和禁令 |
+| 试跑 | `POST /api/run`、`agents/trialReceipt` | 记录运行号、交付方式与题集修订。实际收件和最终判定分别核对 |
+| 送审 | `agents/readiness`、`agents/submit` | 重核试跑、题集、依赖、审核基线与现有审核单。旧审批不能覆盖新稿 |
+| 正式运行 | `POST /api/jobs` | 固定实际发布版及授权路径，提交、执行、发件和交付逐次核权 |
 
-空间或个人 Soul 关联要求该版正文与 `config.prompt` 完全相等。来源消失时，如果原绑定和正文未变，另存可以保留正文并去掉已失效的来源引用。指定一份新的无效关联会被拒绝。个人复制的正文不会因此变成空间共享引用。
+角色正文 `prompt` 与获准的 `soul` 版本互斥。受控版本失效后应移除或重新授权，不能自动复制正文。技能、工具和协作者也须在选入后按原来源和确切版本重新核实。
 
-Skill 私有草稿走 `/api/skillDrafts`，发布走 `skill.save`。草稿比较归属空间或个人、本人和修订时间。`consumeSkillDraft` 与空间资源写入在同一次事务中处理。并发编辑失败时，保留可恢复草稿与原发布版本。
+技能通过 `POST /api/v1/skills/save` 同时保存主文件、配套文件差异和业务依赖，`skills/publish` 核当前修订与依赖声明。由创建单采纳文件时还要核原稿摘要。并发冲突保留整包原稿，不能只写一部分。
 ## 02　内部和外部工具调用
 
 ![内部和外部工具调用](02-内部和外部工具调用.svg)
@@ -61,28 +57,28 @@ Skill 私有草稿走 `/api/skillDrafts`，发布走 `skill.save`。草稿比较
 
 **恢复与重连。** 原安装的等待、065 续办、G 的 084 发件和门户的 MCP 会话分开核对。若最终许可已消费，[先查 G 的发送意图](../../MCP统一授权网关.md#dispatch)。可证未发先封存双方旧代再按原步骤重领，未知只核原号。门户入口换票时须另证原委托连续。仅补记业务结果无需取票或启动沙箱，恢复计算也不能继承票和旧许可。
 
-### 原实现的两条路径
+### 内部绑定与外部应用
 
-内部任务在 `registerCapabilities` 注册可申请的操作。`Program.fixed`、`Program.request` 和 `Program.resume` 区分指定动作、模型提出的动作和已有步骤。`Program.invoke` 处理执行前的状态约束。调用团队服务时解析实际的来源与能力，通过业务连接访问下游。操作的申请、审批与回执可关联到任务和步骤。
+工作台从 `onboarding/readResult` 回读获准的确切服务版本，核对工具、路由、定义摘要、用途、字段及可用参数。选入 Agent 后按[确切绑定](../04-Agent与Soul/README.md#05-ai-选配与版本冻结)冻结。正式办理从任务定位稳定步骤，发送前由网关复验当前资格。
 
-旧版外部请求由 `publishedRoute` 识别版本化服务地址，`publishedMessage` 核对绑定和应用证明。`tools/list` 返回可见工具的名字、描述与输入结构。`tools/call` 再核对工具、参数和目标。该旧路径仅支持满足条件的托管只读查询，整次处理另有 15 秒超时。对外请求用独立调用标识追踪，不生成内部对话或运行记录。
+外部应用使用网关返回的版本地址。`tools/list` 仅返回当前应用有权发现的定义，`tools/call` 重新核工具、参数、身份与目标。写入还要核代表关系、本人确认与原业务号。外部直调按网关调用号追踪，不创建工作台任务。
 
 | 改动 | 应当观察的结果 | 检查位置 |
 | --- | --- | --- |
-| 一个工具被两个服务复用 | 每个组合服务各自比对保存时绑定的定义，已发布 Agent 不会自动获得新增工具 | `mcp/servers.ts`、`mcp-bindings.ts` |
-| 应用拿到的范围比服务更窄 | `tools/list` 只包含允许的交集，调用也要重新确认 | `gateway/server-protocol.ts`、`server-access.ts` |
-| 身份确认后授权发生变化 | 在访问业务系统和返回调用结果的关键位置重新核对 | `gateway/server-trust.ts`、`server-protocol.ts` |
+| 一个工具被多个服务复用 | 分别核服务与工具版本。已发助手不自动获得新增工具 | 原助手版本、网关服务回执和绑定摘要 |
+| 应用范围比服务更窄 | 列表只含允许的交集，实际调用再次核权 | 网关授权、`tools/list` 与 `tools/call` |
+| 确认后授权变化 | 发出前失权则阻断，已发未明按原号核实。交付另核权限 | 原任务步骤、网关发送记录与企业回执 |
 ## 03　按步骤结果判断能否继续
 
 ![按步骤结果判断能否继续](03-按步骤结果判断能否继续.svg)
 
 ### 对照一次有依据的查询和一次结果不明的写入
 
-新部署在唯一绑定的企业知识源内，先核身份、授权范围及文档过滤能力，再调用外部提供方。下文的本地索引路径只供历史审核追溯。阅读文档、检索片段、返回来源和导出需要各自的判断。工具查询能够提供字段，但不能把工具结果等同于取得整个知识文档的权限。
+新部署在唯一绑定的企业知识源内，先核身份、授权范围及文档过滤能力，再调用外部提供方。阅读文档、检索片段、返回来源和导出需要各自的判断。工具查询能够提供字段，但不能把工具结果等同于取得整个知识文档的权限。
 
-`lookupGate` 只查看本次执行的完成步骤。知识结果要有来源和非空正文。工具操作必须属于本 Agent 已解析的只读能力。附件、前一轮答复、协作意见和写操作回执不能替本轮满足条件。程序把步骤信息交给运行时，完成交付校验和必要的工作区回收后，才将结果交给任务层。
+知识结果核来源、引用和可读范围。工具查询核本轮绑定、只读动作和返回字段。附件、前一轮答复、协作意见与写入回执不能冒充本轮库存查询。交付前复核来源和接收范围。
 
-写入路径还必须关心外部业务是否已经受理。`operations.ts` 维护操作号及状态。若进程在请求发出后中断，下次启动先读取原操作。仍在发送或没有足够记录时，标记结果未知。可以使用已登记的回执能力查询，无法查询时保留原编号走人工核对，不能通过重建任务直接再发一次。
+写入路径还必须关心外部业务是否已经受理。`m_enterprise_call` 和 `m_outbox` 分别记录业务调用与发件条件，网关另记实际发送和回执。若进程在请求发出后中断，下次启动先读取原操作。仍在发送或没有足够记录时，标记结果未知。可以使用已登记的回执能力查询，无法查询时保留原编号走人工核对，不能通过重建任务直接再发一次。
 ## 04　独立节点一次响应的确认
 
 ![独立节点一次响应的确认](04-独立节点一次响应的确认.svg)
@@ -91,23 +87,23 @@ Skill 私有草稿走 `/api/skillDrafts`，发布走 `skill.save`。草稿比较
 
 | 确认点 | 写入先后 | 出错后的处理 |
 | --- | --- | --- |
-| 任务状态和事件 | `JobRepository` 写状态与事件，`jobEvents.seq` 在本任务内递增 | 订阅失败按原序号补读，越过窗口就重置 |
+| 任务状态和事件 | 状态与事件在同端提交，`seq` 在本任务内递增 | 订阅失败按原序号补读，越过窗口就重置 |
 | 独立节点命令 | 验证响应，递增游标，保存运行，等待中心提交后确认节点消息 | 重新连接时先按执行身份、游标和已有响应判断，不能重放业务调用 |
 | 业务系统 | 操作号、发送状态、下游结果各有记录 | 即使本地没有最终正文，也有可能已经受理。必须先核对原回执 |
 
-排查时优先用租户、业务空间、会话、任务与尝试编号查 `jobs`，再沿 `runs` 的主从关系查模型及协作，按操作号找 `operations`，最后用 `billingCalls` 核对计量。历史实现若仍显示团队列，只能作为审核定位。外部 MCP 直接从网关的调用标识和应用授权进入。
+先用租户、业务空间、会话号和任务号定位 `m_job`，再按 `attemptId` 核实本次尝试与步骤。业务按原操作号关联企业与网关回执，模型费用按调用号核 `m_metered_call` 与 `m_usage_report`。外部 MCP 直调从网关调用号和应用授权进入。
 
-### 三个确认点之间的断线（待实现）
+### 三个确认点之间的断线
 
 假设节点已提交第 7 条响应，控制端保存后尚未确认便中断，浏览器最后看到第 30 条任务事件。恢复时控制端按原节点执行记录比对第 7 条，已持久化则补确认。浏览器从任务事件 30 续读，不能把 7 当成任务游标。回答另按尝试、偏移和更新时间校准。若第 7 条涉及外部操作，还要按原业务编号查单。
 
 节点确认只覆盖交付凭证。适配器另有已验证的有序来源日志时，才按本流 `sourceSeq` 补拉并核对来源 `eventId`。同流同号异文拒绝，缺口不提前确认。不具备补拉条件时标明进度缺失，核对可信快照和原回执。各层的授权与保留边界见[对话与任务](../10-对话与任务/README.md)第 06 节。
 
-### 一次调店如何影响旧任务（待实现）
+### 一次调店如何影响旧任务
 
 获授权人员手动移除或企业推送店员从甲店空间移出，立即停用该来源并重算其他授权。失去甲店资格后停止订阅、旧工作区加载、下载和知识交付。未领取任务满足无根、无发件且无未决动作时按资格失效结案。运行中的任务停止新动作，由有权人员核对原号并清理。乙店按本空间获准的助手和发布绑定重新授权，旧会话不随店员转移。两后端分别核对可见内容、调用次数和审计。
 
-### 同一会话更换实例（待实现）
+### 同一会话更换实例
 
 采购助手 A 与库存助手 B 分别按各自绑定运行。控制端先记录原委托及 B 的已确认意见。A 尚未生成或已有草稿都可等复核。先保存本次必需的步骤与版本，登记释放意图，再核清挂载失效和实例回收，最后公开等待。所需确认、企业执行与其余条件满足后，需要汇总才自动排队，领取后在原会话恢复 A。B 已完成不再调用。B 自己暂停则按原委托和本次等待恢复未完部分。只差补记不分配实例。实际下单看业务回执。成功后另提问题新建任务，不能带入未授权私稿。
 
@@ -115,14 +111,16 @@ Skill 私有草稿走 `/api/skillDrafts`，发布走 `skill.save`。草稿比较
 
 ### 实现入口
 
-- [保存与发布](../../../../apps/api/src/modules/agents/commands.ts)　`apps/api/src/modules/agents/commands.ts`
-- [草稿消费](../../../../apps/api/src/modules/skills/drafts.ts)　`apps/api/src/modules/skills/drafts.ts`
-- [内部能力](../../../../apps/api/src/modules/agents/capabilities.ts)　`apps/api/src/modules/agents/capabilities.ts`
-- [步骤执行](../../../../apps/api/src/modules/operations/program.ts)　`apps/api/src/modules/operations/program.ts`
-- [业务回执](../../../../apps/api/src/modules/operations/operations.ts)　`apps/api/src/modules/operations/operations.ts`
-- [外部协议](../../../../apps/api/src/modules/gateway/server-protocol.ts)　`apps/api/src/modules/gateway/server-protocol.ts`
-- [查询门槛](../../../../apps/api/src/modules/runtime/lookup.ts)　`apps/api/src/modules/runtime/lookup.ts`
-- [远端确认](../../../../apps/api/src/modules/execution/remote-runner.ts)　`apps/api/src/modules/execution/remote-runner.ts`
+- [创作与采纳](../../../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue`
+- [版本冻结](../../../../packages/contracts/src/tool-binding.ts)　`packages/contracts/src/tool-binding.ts`
+- [组合匹配](../../../../packages/domain/src/capability-plan.ts)　`packages/domain/src/capability-plan.ts`
+- [Java 发布检查](../../../../apps/api-java/src/main/java/io/mira/platform/AgentPlan.java)　`apps/api-java/src/main/java/io/mira/platform/AgentPlan.java`
+- [Hono 发布检查](../../../../apps/api-hono/src/modules/release/plan.ts)　`apps/api-hono/src/modules/release/plan.ts`
+- [Java 执行](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java`
+- [Hono 执行](../../../../apps/api-hono/src/modules/runtime/turns.ts)　`apps/api-hono/src/modules/runtime/turns.ts`
+- [网关投递](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
+- [节点回执](../../../../apps/executor/src/journal/worker-log.ts)　`apps/executor/src/journal/worker-log.ts`
+- [双端工作台联验](../../../../tests/platform-ui/db03-workbench.test.mjs)　`tests/platform-ui/db03-workbench.test.mjs`
 
 ---
 

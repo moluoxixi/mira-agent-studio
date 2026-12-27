@@ -1,15 +1,12 @@
-// Store constructor: initPolicyDoc(db). Mirror both tables in the central profile.
-// Store.space: bindPolicySources(this, team) before returning the internal team.
-// POST /api/policyDoc: policyDocApi(store, user, action). Flush writes before replying.
+import { knowledgeQueries } from './repository.generated.ts'
+// Store constructor: installPolicyDoc(db). Mirror both tables in the central profile.
 // Runtime and job resume: assertPolicyCurrent(store, team, principals, origins,
 //   { libraries: string[], question: string, operation: boolean }).
 // After generation: verifyPolicyAnswer(store, team, principals, question, answer,
 //   origins, libraries) returns PolicyVerification | undefined (no formal source).
 // The read projection uses jobSourcesVisible. Reuse uses jobSourcesCurrent.
 // Notifications: policyTodos(store, user, teamId) returns PolicyTodo[].
-export { initPolicyDoc, bindPolicySources } from './policy-doc-source.ts'
 export { assertPolicyCurrent, verifyPolicyAnswer } from './policy-doc-facts.ts'
-export { jobSourcesCurrent } from './library-access.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { Service } from '@mira/contracts/mcp'
@@ -23,7 +20,7 @@ import {
   type PolicyTodo,
 } from '@mira/domain/policy-doc'
 import type { PolicyDocument, PolicyEdition } from '@mira/contracts/policies'
-import { allow, check, number, required, text } from '../../domain/core.ts'
+import { privateScope, allow, check, number, required, text } from '../../domain/core.ts'
 import {
   libraryScope,
   jobOrigins,
@@ -32,13 +29,14 @@ import {
   mergeOrigins,
   projectedLibrary,
   sourcesAvailable,
-} from './library-access.ts'
+  original,
+  policyText,
+} from '../library-access/public.ts'
 import { missingPolicy, paragraph, sentences, verifyPolicyAnswer } from './policy-doc-facts.ts'
 import { linkAction, linkViews } from './policy-doc-links.ts'
 import { memoryRows, reviewMemory } from './policy-doc-memory.ts'
-import { original, policyText } from './policy-doc-source.ts'
-import { current, person, postVisible, privateScope, visible } from '../staff/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { current, person, postVisible, visible } from '../../domain/staff-access.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 function mayRead(team: Space, s: Service, id: string, doc?: string) {
   try {
@@ -48,7 +46,7 @@ function mayRead(team: Space, s: Service, id: string, doc?: string) {
     return false
   }
 }
-function registerEdition(store: Store, team: Space, me: Member, s: Service, x: Action) {
+function registerEdition(store: Workspace, team: Space, me: Member, s: Service, x: Action) {
   allow(
     !s.homeTeam && s.type === 'knowledge' && !s.policy?.link && !s.index?.active,
     '只可在原库本地管理制度',
@@ -195,10 +193,9 @@ function policiesFor(team: Space, s: Service, me: Member): PolicyDocument[] {
     return editions.length ? [{ doc: p.doc, owner: '', approver: '', editions }] : []
   })
 }
-function issuesFor(store: Store, team: Space, me: Member) {
-  return store.db
-    .prepare('SELECT body FROM policyIssues WHERE team=? ORDER BY rowid DESC')
-    .all(team.id)
+function issuesFor(store: Workspace, team: Space, me: Member) {
+  return knowledgeQueries(store.db)
+    .listPolicyIssuesBodyByTeam({ team: team.id })
     .map((r) => JSON.parse(String(r.body)) as PolicyIssue)
     .filter((i) => {
       const s = team.services.find((s) => s.id === i.library)
@@ -273,23 +270,20 @@ function todoRows(team: Space, me: Member, issues: PolicyIssue[], memories: Poli
       )
   return list
 }
-export function policyTodos(store: Store, user: string, teamId: string): PolicyTodo[] {
+export function policyTodos(store: Workspace, user: string, teamId: string): PolicyTodo[] {
   const { team, me } = store.space(user, teamId)
   allow(!me.digital)
   return todoRows(team, me, issuesFor(store, team, me), memoryRows(store, team, me))
 }
 function affectedTasks(
-  store: Store,
+  store: Workspace,
   team: Space,
   me: Member,
   id: string,
   memories: PolicyBoard['memories'],
 ): PolicyBoard['tasks'] {
-  return store.db
-    .prepare(
-      "SELECT body FROM jobs WHERE team=? AND status IN ('scheduled','approval','queued','running','paused')",
-    )
-    .all(team.id)
+  return knowledgeQueries(store.db)
+    .listJobsBodyByTeamStatus({ team: team.id })
     .flatMap((row) => {
       const j = JSON.parse(String(row.body)) as WorkItem
       const a = j.assignment
@@ -307,9 +301,11 @@ function affectedTasks(
         if (a.lane === 'personal') {
           if (a.by !== me.id || a.access !== privateScope(me)) return []
         } else {
-          const c = store.db
-            .prepare('SELECT body FROM staffCases WHERE team=? AND employee=? AND id=?')
-            .get(team.id, e.id, a.caseId)
+          const c = knowledgeQueries(store.db).getStaffCasesBodyByTeamEmployeeId({
+            team: team.id,
+            employee: e.id,
+            id: a.caseId,
+          })
           if (!c || !postVisible(me, e, JSON.parse(String(c.body)))) return []
         }
         // Scheduled jobs can pin a memory before the worker has copied its origins.
@@ -322,9 +318,11 @@ function affectedTasks(
           }
         }
         if (a.previous) {
-          const prior = store.db
-            .prepare('SELECT body FROM jobs WHERE team=? AND user=? AND id=?')
-            .get(team.id, e.id, a.previous)
+          const prior = knowledgeQueries(store.db).getJobsBodyByTeamUserId({
+            team: team.id,
+            user: e.id,
+            id: a.previous,
+          })
           if (!prior) return []
           const old = JSON.parse(String(prior.body)) as WorkItem
           if (
@@ -342,7 +340,7 @@ function affectedTasks(
     })
 }
 
-export function policyDocApi(store: Store, user: string, x: Action) {
+export function policyDocApi(store: Workspace, user: string, x: Action) {
   if (x.op === 'access') {
     const { team, me } = store.space(user, text(x.team))
     allow(!me.digital)
@@ -383,9 +381,11 @@ export function policyDocApi(store: Store, user: string, x: Action) {
       i.result = policyText(x.result, 240)
       i.resolvedAt = Date.now()
       i.resolvedBy = me.id
-      store.db
-        .prepare('UPDATE policyIssues SET body=? WHERE id=? AND team=?')
-        .run(JSON.stringify(i), i.id, team.id)
+      knowledgeQueries(store.db).updatePolicyIssuesBodyByIdTeam({
+        body: JSON.stringify(i),
+        id: i.id,
+        team: team.id,
+      })
       store.audit(team.id, {
         at: i.resolvedAt,
         by: me.name,

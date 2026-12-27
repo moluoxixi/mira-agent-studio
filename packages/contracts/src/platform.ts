@@ -1,3 +1,4 @@
+import { isRegisteredKey, isToolSet, type ToolBinding } from './tool-binding.ts'
 import type { SandboxMode } from './execution.ts'
 
 export type SandboxInfo = {
@@ -60,7 +61,7 @@ export type AgentPath = {
   target: string
   state: 'pending' | 'approved' | 'accepted' | 'active' | 'stopped' | 'withdrawn' | 'revoked'
   fields: AgentField[]
-  tools?: string[]
+  tools?: ToolBinding[]
   purpose: 'chat' | 'staff' | 'delegate' | 'a2a'
   choice?:
     { kind: 'pilot'; revision: number; expiresMs: number } | { kind: 'default' | 'only'; revision: number }
@@ -98,6 +99,7 @@ export type JobSummary = {
   revision: number
   updatedMs: number
   tool?: string
+  cancelReadyRead?: true
   due?: number
 }
 
@@ -140,7 +142,7 @@ export function isAgentPath(value: unknown): value is AgentPath {
     entry.fields.every((field) => agentFields.includes(field)) &&
     (!entry.fields.includes('deliver') || (entry.purpose === 'chat' && entry.targetKind === 'space')) &&
     new Set(entry.fields).size === entry.fields.length &&
-    (entry.tools === undefined || (Array.isArray(entry.tools) && entry.tools.every(identifier))) &&
+    (entry.tools === undefined || isToolSet(entry.tools)) &&
     [entry.version, entry.revision, entry.expiresMs].every(positive)
   )
 }
@@ -182,6 +184,12 @@ export function isJob(entry: JobSummary) {
       identifier,
     ) &&
     (entry.tool === undefined || identifier(entry.tool)) &&
+    (entry.cancelReadyRead === undefined ||
+      (entry.cancelReadyRead === true &&
+        entry.state === 'ready' &&
+        (entry.tool === 'stock_lookup' ||
+          entry.tool === 'stock_availability' ||
+          isRegisteredKey(entry.tool)))) &&
     (entry.due === undefined ? entry.state !== 'scheduled' : positive(entry.due)) &&
     [entry.version, entry.round, entry.revision, entry.updatedMs].every(
       (item) => Number.isSafeInteger(item) && item > 0,

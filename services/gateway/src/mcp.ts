@@ -1,4 +1,8 @@
+import { gatewayQueries } from './repository.generated.ts'
 import { resourcePath } from './config.ts'
+import {publishedResource} from './onboarding-resources.ts'
+import {admitted,invokeRead} from './onboarding.ts'
+import {metadata as toolDescription} from './onboarding-tools.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { Denied, ensure, id, json, reply, sha, seconds, secret } from '../../shared/src/authority.ts'
@@ -27,16 +31,18 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
   const { journal: j, authority } = dispatcher.credentials
   const { cfg } = j
   await authority.checkMcp()
-  const metadata = cfg.origin + '/.well-known/oauth-protected-resource' + resourcePath(cfg.tenant)
+  const path=u.pathname.replace(/^\/\.well-known\/oauth-protected-resource(?=\/)/,'')
+  const custom = path===resourcePath(cfg.tenant)?undefined:publishedResource(j,path)
+  const metadata = cfg.origin + '/.well-known/oauth-protected-resource' + path
   if (req.method === 'GET' && u.href === metadata) {
     return reply(res, 200, {
-      resource: cfg.origin + resourcePath(cfg.tenant),
+      resource: cfg.origin + path,
       authorization_servers: [cfg.issuer],
       bearer_methods_supported: ['header'],
-      scopes_supported: ['mcp.read', 'mcp.write'],
+      scopes_supported: custom?['mcp.read']:['mcp.read', 'mcp.write'],
     })
   }
-  ensure(u.href === cfg.origin + resourcePath(cfg.tenant), 404)
+  ensure(u.href === cfg.origin + path, 404)
   const origin = req.headers.origin
   ensure(
     !origin || cfg.applications.some((c) => c.redirect && new URL(c.redirect).origin === origin),
@@ -54,7 +60,7 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
     challenge()
     return reply(res, 401, { error: 'invalid_token' })
   }
-  const p = await authority.external(bearer).catch((e) => {
+  const p = await authority.external(bearer,cfg.origin + path).catch((e) => {
     if (e instanceof Denied && e.status === 401) challenge()
     throw e
   })
@@ -74,7 +80,8 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
       ) &&
       active.rules.some((r) => r.action === t.action && r.mode === p.mode && r.enabled),
   )
-  ensure(available.length, 403, 'insufficient_scope')
+  const published = custom ? admitted(publishedResource(j, path), p, active) : undefined
+  ensure(published?.length ?? available.length, 403, 'insufficient_scope')
   if (req.method === 'GET') {
     res.setHeader('Allow', 'POST, DELETE')
     throw new Denied(405, 'method_not_allowed')
@@ -82,15 +89,19 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
   const sid = req.headers['mcp-session-id']
   const session =
     typeof sid === 'string'
-      ? j.db
-          .prepare('SELECT * FROM sessions WHERE id=? AND app=? AND actor=? AND grant_id=? AND expiry>?')
-          .get(sha(sid), p.client, p.actor, p.authority, seconds())
+      ? gatewayQueries(j.db).getSessionsByIdAppActor({
+          id: sha(sid),
+          app: p.client,
+          actor: p.actor,
+          grantId: p.authority,
+          expiry: seconds(),
+        })
       : undefined
   if (sid) ensure(session, 404, 'session_not_found')
   if (req.method === 'DELETE') {
     ensure(session)
     j.write(() => {
-      j.db.prepare('DELETE FROM sessions WHERE id=?').run(session.id)
+      gatewayQueries(j.db).removeSessionsById({ id: session.id })
     })
     res.writeHead(204)
     return res.end()
@@ -113,17 +124,15 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
     const first = initialize.parse(params)
     const handle = secret()
     j.write(() => {
-      j.db.prepare('DELETE FROM sessions WHERE expiry<=?').run(seconds())
-      j.db
-        .prepare('INSERT INTO sessions VALUES(?,?,?,?,?,?)')
-        .run(
-          sha(handle),
-          p.client,
-          p.actor,
-          p.authority,
-          Number(!!first.capabilities.elicitation?.url),
-          seconds() + 300,
-        )
+      gatewayQueries(j.db).removeSessions({ expiry: seconds() })
+      gatewayQueries(j.db).addSessions({
+        id: sha(handle),
+        app: p.client,
+        actor: p.actor,
+        grantId: p.authority,
+        url: Number(!!first.capabilities.elicitation?.url),
+        expiry: seconds() + 300,
+      })
     })
     res.setHeader('Mcp-Session-Id', handle)
     return ok({
@@ -139,6 +148,19 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
   }
   if (rpcId === undefined) return error(-32600, 'Invalid Request')
   if (method === 'ping') return ok({})
+  if(published){
+    if(method==='tools/list') return ok({tools:published.map(toolDescription)})
+    if(method!=='tools/call') return error(-32601,'Method not found')
+    const call=parameters.safeParse(params)
+    if(!call.success || call.data._meta) return error(-32602,'Invalid params')
+    try{
+      const result=await invokeRead(dispatcher,p,path,call.data.name,call.data.arguments)
+      return ok({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result})
+    }catch(e){
+      if(e instanceof z.ZodError || (e instanceof Denied && e.status===400)) return error(-32602,'Invalid params')
+      throw e
+    }
+  }
   if (method === 'mira/principal' && p.mode === 'portal')
     return ok({ tenant: cfg.tenant, application: p.application, actor: p.actor })
   if (method === 'tools/list')
@@ -186,7 +208,7 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
         if (i.state === 'cancelled')
           ensure(
             cmd.stateRevision + 1 === i.revision &&
-              j.db.prepare('SELECT 1 FROM interactions WHERE id=? AND command=?').get(i.id, sha(cmd.command)),
+              gatewayQueries(j.db).hasInteractionsByIdCommand({ id: i.id, command: sha(cmd.command) }),
             409,
             'stale_interaction',
           )

@@ -1,0 +1,386 @@
+{
+  "hasSessionsByDigestUser": {
+    "mode": "get",
+    "params": {"digest": "text", "user": "text", "expires": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "sessions",
+    "where": ["and", ["=", "digest", ":digest"], ["=", "user", ":user"], [">", "expires", ":expires"]],
+    "types": {"present": "int"}
+  },
+  "hasMembershipsByUserTeam": {
+    "mode": "get",
+    "params": {"user": "text", "team": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "memberships",
+    "where": ["and", ["=", "user", ":user"], ["=", "team", ":team"]],
+    "types": {"present": "int"}
+  },
+  "removeSessions": {
+    "mode": "run",
+    "params": {"expires": "int"},
+    "delete": "sessions",
+    "where": ["<", "expires", ":expires"]
+  },
+  "updateSessionsExpires": {
+    "mode": "run",
+    "params": {"expires": "int"},
+    "update": "sessions",
+    "set": {"expires": ":expires"},
+    "where": [">", "expires", ":expires"]
+  },
+  "removeInvites": {
+    "mode": "run",
+    "params": {"expires": "int"},
+    "delete": "invites",
+    "where": ["<", "expires", ":expires"]
+  },
+  "updateRunsBody": {
+    "mode": "run",
+    "params": {},
+    "update": "runs",
+    "set": {"body": ["json_set", "body", {"value": "$.isolation.state"}, {"value": "cleanup-pending"}]},
+    "where": ["and",
+      ["=", ["json_extract", "body", {"value": "$.status"}], {"value": "running"}],
+      ["in", ["json_extract", "body", {"value": "$.isolation.state"}], {"value": "creating"}, {"value": "active"}]
+    ]
+  },
+  "updateRunsBodyForRecoverInterruptedRuns": {
+    "mode": "run",
+    "params": {},
+    "update": "runs",
+    "set": {"body": ["json_remove", ["json_set", "body", {"value": "$.status"}, {"value": "error"}, {"value": "$.error"}, {"value": "运行服务重启"}], {"value": "$.reservedTokens"}, {"value": "$.reservedCost"}]},
+    "where": ["=", ["json_extract", "body", {"value": "$.status"}], {"value": "running"}]
+  },
+  "listRunsBody": {
+    "mode": "all",
+    "params": {},
+    "select": ["body"],
+    "from": "runs",
+    "where": ["=", ["json_extract", "body", {"value": "$.isolation.state"}], {"value": "cleanup-pending"}]
+  },
+  "updateRunsBodyById": {
+    "mode": "run",
+    "params": {"state": "text", "id": "text"},
+    "update": "runs",
+    "set": {"body": ["json_set", "body", {"value": "$.isolation.state"}, ":state", {"value": "$.isolation.recovered"}, ["json", {"value": "true"}]]},
+    "where": ["and", ["=", "id", ":id"], ["=", ["json_extract", "body", {"value": "$.isolation.state"}], {"value": "cleanup-pending"}]]
+  },
+  "updateRunsBodyByIdForConfirmCleanup": {
+    "mode": "run",
+    "params": {"refs": "text", "id": "text"},
+    "update": "runs",
+    "set": {"body": ["json_set", "body", {"value": "$.isolation.remote"}, ["json", ":refs"]]},
+    "where": ["and",
+      ["=", "id", ":id"],
+      ["=", ["json_extract", "body", {"value": "$.isolation.state"}], {"value": "cleanup-pending"}],
+      ["<>", ["json_extract", "body", {"value": "$.isolation.remote"}], ":refs"]
+    ]
+  },
+  "getRunsTeamById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["team"],
+    "from": "runs",
+    "where": ["=", "id", ":id"]
+  },
+  "getAccountsById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["id", "name", "login", "secret"],
+    "from": "accounts",
+    "where": ["=", "id", ":id"]
+  },
+  "getSessionsUserByDigest": {
+    "mode": "get",
+    "params": {"digest": "text", "expires": "int"},
+    "select": ["user"],
+    "from": "sessions",
+    "where": ["and", ["=", "digest", ":digest"], [">", "expires", ":expires"]]
+  },
+  "addSessions": {
+    "mode": "run",
+    "params": {"digest": "text", "user": "text", "expires": "int"},
+    "insert": "sessions",
+    "values": {"digest": ":digest", "user": ":user", "expires": ":expires"}
+  },
+  "removeSessionsByDigest": {
+    "mode": "run",
+    "params": {"digest": "text"},
+    "delete": "sessions",
+    "where": ["=", "digest", ":digest"]
+  },
+  "addAccounts": {
+    "mode": "run",
+    "params": {"id": "text", "name": "text"},
+    "insert": "accounts",
+    "values": {"id": ":id", "name": ":name"}
+  },
+  "listSpacesBodyByUser": {
+    "mode": "all",
+    "params": {"user": "text"},
+    "select": ["spaces.body"],
+    "from": "spaces",
+    "joins": [{"from": "memberships", "on": ["=", "team", "spaces.id"]}],
+    "where": ["=", "user", ":user"],
+    "order": ["spaces.rowid"]
+  },
+  "getFederationSubjectIssuerByUser": {
+    "mode": "get",
+    "params": {"user": "text"},
+    "select": ["subject", "issuer"],
+    "from": "federation",
+    "where": ["=", "user", ":user"]
+  },
+  "getFederationUserByIssuerSubject": {
+    "mode": "get",
+    "params": {"issuer": "text", "subject": "text"},
+    "select": ["user"],
+    "from": "federation",
+    "where": ["and", ["=", "issuer", ":issuer"], ["=", "subject", ":subject"]]
+  },
+  "addAccountsForFederated": {
+    "mode": "run",
+    "params": {"id": "text", "name": "text", "login": "text"},
+    "insert": "accounts",
+    "values": {"id": ":id", "name": ":name", "login": ":login"}
+  },
+  "addFederation": {
+    "mode": "run",
+    "params": {"issuer": "text", "subject": "text", "user": "text"},
+    "insert": "federation",
+    "values": {"issuer": ":issuer", "subject": ":subject", "user": ":user"}
+  },
+  "getAccountsIdByLogin": {
+    "mode": "get",
+    "params": {"login": "text", "id": "text"},
+    "select": ["id"],
+    "from": "accounts",
+    "where": ["and", ["=", "login", ":login"], ["<>", "id", ":id"]]
+  },
+  "updateAccountsNameLoginById": {
+    "mode": "run",
+    "params": {"name": "text", "login": "text", "secret": "text", "id": "text"},
+    "update": "accounts",
+    "set": {"name": ":name", "login": ":login", "secret": ":secret"},
+    "where": ["=", "id", ":id"]
+  },
+  "getAccountsByLogin": {
+    "mode": "get",
+    "params": {"login": "text"},
+    "select": ["id", "name", "login", "secret"],
+    "from": "accounts",
+    "where": ["=", "login", ":login"]
+  },
+  "getSpacesBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "spaces",
+    "where": ["=", "id", ":id"]
+  },
+  "saveSpaces": {
+    "mode": "run",
+    "params": {"id": "text", "body": "text"},
+    "insert": "spaces",
+    "values": {"id": ":id", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"body": "excluded.body"}}
+  },
+  "removeMembershipsByTeam": {
+    "mode": "run",
+    "params": {"team": "text"},
+    "delete": "memberships",
+    "where": ["=", "team", ":team"]
+  },
+  "addMemberships": {
+    "mode": "run",
+    "params": {"user": "text", "team": "text"},
+    "insert": "memberships",
+    "values": {"user": ":user", "team": ":team"}
+  },
+  "addAudit": {
+    "mode": "run",
+    "params": {"team": "text", "body": "text"},
+    "insert": "audit",
+    "values": {"team": ":team", "body": ":body"}
+  },
+  "listRunsBodyByTeam": {
+    "mode": "all",
+    "params": {"team": "text"},
+    "select": ["body"],
+    "from": "runs",
+    "where": ["=", "team", ":team"],
+    "order": ["-at", "-rowid"],
+    "limit": 300
+  },
+  "listRunsBodyByTeamForDraftRuns": {
+    "mode": "all",
+    "params": {"team": "text", "agentId": "text", "take": "int"},
+    "select": ["body"],
+    "from": "runs",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", ["json_extract", "body", {"value": "$.agentId"}], ":agentId"],
+      ["is", ["json_extract", "body", {"value": "$.v"}], null]
+    ],
+    "order": ["-at", "-rowid"],
+    "limit": ":take"
+  },
+  "saveRuns": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int", "team": "text", "body": "text"},
+    "insert": "runs",
+    "values": {"id": ":id", "at": ":at", "team": ":team", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"body": "excluded.body"}}
+  },
+  "getJobsNByTeamStatus": {
+    "mode": "get",
+    "params": {"team": "text", "user": "text"},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "jobs",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "status", {"value": "approval"}],
+      ["=", ["json_extract", "body", {"value": "$.assignedReviewer"}], ":user"]
+    ],
+    "types": {"n": "int"}
+  },
+  "getCatalogNByTeamStatus": {
+    "mode": "get",
+    "params": {"team": "text"},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "catalog",
+    "where": ["and", ["=", "team", ":team"], ["=", "status", {"value": "pending"}]],
+    "types": {"n": "int"}
+  },
+  "listAuditBodyByTeam": {
+    "mode": "all",
+    "params": {"operator": "int", "team": "text"},
+    "select": [{"as": "body", "expr": ["mira_audit_view", "body", ":operator"]}],
+    "from": "audit",
+    "where": ["=", "team", ":team"],
+    "order": ["-rowid"],
+    "limit": 200,
+    "types": {"body": "text"}
+  },
+  "listSpacesBody": {
+    "mode": "all",
+    "params": {},
+    "select": ["body"],
+    "from": "spaces",
+    "where": [">", ["json_array_length", "body", {"value": "$.reviews"}], 0]
+  },
+  "hasConnections": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "connections",
+    "where": ["<>", "secret", {"value": ""}],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "updateJobsStatusDueById": {
+    "mode": "run",
+    "params": {"updated": "int", "body": "text", "id": "text"},
+    "update": "jobs",
+    "set": {"status": {"value": "paused"}, "due": null, "updated": ":updated", "body": ":body"},
+    "where": ["=", "id", ":id"]
+  },
+  "listJobsIdBodyByStatus": {
+    "mode": "all",
+    "params": {},
+    "select": ["id", "body"],
+    "from": "jobs",
+    "where": ["in", "status", {"value": "approval"}, {"value": "scheduled"}, {"value": "queued"}, {"value": "running"}, {"value": "paused"}]
+  },
+  "updateConversationsBody": {
+    "mode": "run",
+    "params": {},
+    "update": "conversations",
+    "set": {"body": ["json_set", "body", {"value": "$.status"}, {"value": "paused"}]},
+    "where": ["in", ["json_extract", "body", {"value": "$.status"}], {"value": "approval"}, {"value": "scheduled"}, {"value": "queued"}, {"value": "running"}]
+  },
+  "updateTerminalNoticesState": {
+    "mode": "run",
+    "params": {},
+    "update": "terminalNotices",
+    "set": {"state": {"value": "blocked"}},
+    "where": ["<>", "state", {"value": "done"}]
+  },
+  "updateNoticeDeliveriesStatusByStatus": {
+    "mode": "run",
+    "params": {},
+    "update": "noticeDeliveries",
+    "set": {"status": {"value": "unknown"}},
+    "where": ["=", "status", {"value": "sending"}]
+  },
+  "removeRecoverySettingsById": {
+    "mode": "run",
+    "params": {},
+    "delete": "recoverySettings",
+    "where": ["in", "id", {"value": "handover"}, {"value": "running"}, {"value": "schedule"}, {"value": "snapshot"}]
+  },
+  "updateRecoverySettingsBodyById": {
+    "mode": "run",
+    "params": {},
+    "update": "recoverySettings",
+    "set": {"body": ["json_set", "body", {"value": "$.plan.enabled"}, ["json", {"value": "false"}]]},
+    "where": ["=", "id", {"value": "policy"}]
+  },
+  "updateStaffPlansDueBodyByDue": {
+    "mode": "run",
+    "params": {},
+    "update": "staffPlans",
+    "set": {"due": null, "body": ["json_set", ["json_remove", "body", {"value": "$.eventKey"}, {"value": "$.epoch"}], {"value": "$.active"}, ["json", {"value": "false"}], {"value": "$.error"}, {"value": "备份恢复，待重新启用"}, {"value": "$.rev"}, ["+", ["json_extract", "body", {"value": "$.rev"}], 1]]},
+    "where": ["or", ["is not", "due", null], ["=", ["json_extract", "body", {"value": "$.repeat"}], {"value": "event"}], ["=", ["json_extract", "body", {"value": "$.active"}], 1]]
+  },
+  "updateStaffCasesAlarmBody": {
+    "mode": "run",
+    "params": {},
+    "update": "staffCases",
+    "set": {"alarm": null, "body": ["json_set", "body", {"value": "$.status"}, {"value": "failed"}, {"value": "$.jobStatus"}, {"value": "paused"}, {"value": "$.rev"}, ["+", ["json_extract", "body", {"value": "$.rev"}], 1]]},
+    "where": ["=", ["json_extract", "body", {"value": "$.status"}], {"value": "working"}]
+  },
+  "updateQualityDueBodyByKindDue": {
+    "mode": "run",
+    "params": {},
+    "update": "quality",
+    "set": {"due": null, "body": ["json_set", ["json_remove", "body", {"value": "$.nextTest"}, {"value": "$.nextReview"}], {"value": "$.warning"}, {"value": "备份恢复，定期复测和评审已暂停"}]},
+    "where": ["and", ["=", "kind", {"value": "policy"}], ["is not", "due", null]]
+  },
+  "updateOperationsBody": {
+    "mode": "run",
+    "params": {},
+    "update": "operations",
+    "set": {"body": ["json_set", "body", {"value": "$.state"}, {"value": "unknown"}]},
+    "where": ["=", ["json_extract", "body", {"value": "$.state"}], {"value": "sending"}]
+  },
+  "updateJobLeasesUntil": {
+    "mode": "run",
+    "params": {},
+    "update": "jobLeases",
+    "set": {"until": 0},
+    "where": ["<>", "until", 0]
+  },
+  "updateSpacesBodyById": {
+    "mode": "run",
+    "params": {"body": "text", "id": "text"},
+    "update": "spaces",
+    "set": {"body": ":body"},
+    "where": ["=", "id", ":id"]
+  },
+  "listSpacesIdBody": {
+    "mode": "all",
+    "params": {},
+    "select": ["id", "body"],
+    "from": "spaces",
+    "where": [">", ["json_array_length", "body", {"value": "$.reviews"}], 0]
+  },
+  "hasAccounts": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "accounts",
+    "limit": 1,
+    "types": {"present": "int"}
+  }
+}

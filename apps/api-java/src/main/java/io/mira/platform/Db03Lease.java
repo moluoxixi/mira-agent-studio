@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** An OS lease fences live processes. The marker also excludes offline recovery and other backends. */
 final class Db03Lease implements AutoCloseable {
     private static final Set<Path> LOCAL = ConcurrentHashMap.newKeySet();
-    private final Path database;
+    final Path database;
     private final Path sidecar;
     private final Path marker;
     private final FileLock lock;
@@ -26,8 +26,14 @@ final class Db03Lease implements AutoCloseable {
     private final String owner;
     private Object databaseKey;
 
-    static Db03Lease acquire(Path database) throws IOException {
-        var path = database.getParent().toRealPath().resolve(database.getFileName());
+    static Path realFile(Path database) throws IOException {
+        var parent = database.getParent();
+        if (parent == null || !Files.isDirectory(parent))
+            throw new IOException("Database file required");
+        return parent.toRealPath().resolve(database.getFileName());
+    }
+
+    static Db03Lease acquire(Path path) throws IOException {
         var sidecar = path.resolveSibling(path.getFileName() + ".java-lease");
         if (!LOCAL.add(sidecar)) throw new IOException("Writer busy");
         try {
@@ -100,15 +106,12 @@ final class Db03Lease implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
-        try {
+        var channel = lock.channel();
+        try (channel) {
             checkMarker();
             Files.delete(marker);
         } finally {
-            try {
-                lock.channel().close();
-            } finally {
-                LOCAL.remove(sidecar);
-            }
+            LOCAL.remove(sidecar);
         }
     }
 }

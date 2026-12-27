@@ -1,9 +1,14 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.found;
+import static io.mira.platform.DomainInput.object;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import io.mira.platform.Database.Row;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -14,10 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
-
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.object;
 
 /** Only exact source excerpts confirmed on this job may enter the final report. */
 final class Db03IntakeReport {
@@ -35,25 +36,31 @@ final class Db03IntakeReport {
     private final Db03JobFiles files;
     private final Db03JobEvents events;
     private final Db03Actor actor;
-    private final Row row;
+    private final JobsStore.JobGetView row;
     private final String job;
-    private final Row head;
+    private final JobsStore.JobStepInfoView head;
     private final String phase;
-    private final List<Row> uses;
+    private final List<JobsStore.JobFilesView> uses;
 
-    Db03IntakeReport(Database db, Db03Access access, Db03JobFiles files, Db03JobEvents events, Db03Actor actor, Row row) {
+    Db03IntakeReport(
+            Database db,
+            Db03Access access,
+            Db03JobFiles files,
+            Db03JobEvents events,
+            Db03Actor actor,
+            JobsStore.JobGetView row) {
         this.db = db;
         this.access = access;
         this.files = files;
         this.events = events;
         this.actor = actor;
         this.row = row;
-        job = row.text("job_id");
-        head = found(db.one("job.stepInfo", actor.tenant(), job, "intake"));
-        phase = head.text("state");
-        uses = db.all("job.files", actor.tenant(), job);
+        job = row.job_id();
+        head = found(db.jobs.read(new JobsStore.JobStepInfo(actor.tenant(), job, "intake")));
+        phase = head.state();
+        uses = db.jobs.list(new JobsStore.JobFiles(actor.tenant(), job));
         sufficient(uses.size() == 13);
-        for (int i = 0; i < uses.size(); i++) sufficient(uses.get(i).number("ordinal") == i + 1);
+        for (int i = 0; i < uses.size(); i++) sufficient(uses.get(i).ordinal() == i + 1);
     }
 
     private static void sufficient(boolean condition) {
@@ -82,24 +89,31 @@ final class Db03IntakeReport {
     }
 
     private String receipt(String key, List<String> proof) {
-        var saved = db.one("job.stepInfo", actor.tenant(), job, key);
+        var saved = db.jobs.read(new JobsStore.JobStepInfo(actor.tenant(), job, key));
         if (saved == null) return null;
-        String call = saved.text("call_id");
-        var delivery = found(db.one("model.delivery", actor.tenant(), call));
-        if (!"done".equals(delivery.text("state"))) throw Failure.unavailable();
-        String answer = Fields.string(access.content(actor, "generation", delivery.text("response_id")), "answer");
-        if (!Secrets.hash(answer).equals(saved.text("operation_id"))) throw Failure.unavailable();
+        String call = saved.call_id();
+        var delivery = found(db.model.read(new ModelStore.ModelDelivery(actor.tenant(), call)));
+        if (!"done".equals(delivery.state())) throw Failure.unavailable();
+        String answer =
+                Fields.string(
+                        access.content(actor, "generation", delivery.response_id()), "answer");
+        if (!Secrets.hash(answer).equals(saved.operation_id())) throw Failure.unavailable();
         proof.add(call);
-        proof.add(saved.text("operation_id"));
+        proof.add(saved.operation_id());
         return answer;
     }
 
     private ObjectNode evidence() {
-        var manifest = found(db.one("intake.confirmed", actor.tenant(), actor.space(), actor.actor(), job));
-        String intake = manifest.text("intake_id");
-        var original = db.all("intake.lines", actor.tenant(), actor.space(), intake);
+        var manifest =
+                found(
+                        db.intake.read(
+                                new IntakeStore.IntakeConfirmed(
+                                        actor.tenant(), actor.space(), actor.actor(), job)));
+        String intake = manifest.intake_id();
+        var original =
+                db.intake.list(new IntakeStore.IntakeLines(actor.tenant(), actor.space(), intake));
         var proof = new ArrayList<String>();
-        proof.add(manifest.text("manifest_digest"));
+        proof.add(manifest.manifest_digest());
         var texts = uses.stream().map(file -> files.source(actor, file).text()).toList();
         var excerpts = new HashMap<Integer,String>();
         String first = receipt("intake-first", proof), last = receipt("intake-last", proof);
@@ -113,21 +127,30 @@ final class Db03IntakeReport {
             var approved = IntStream.rangeClosed(1, 13).mapToObj(n -> excerpts.getOrDefault(n, "")).toList();
             included = verified(answer, 1, 13, approved, true);
         }
-        var result = object().put("intakeId", intake).put("jobId", job).put("phase", phase).put("state", row.text("state"))
-                .put("revision", row.number("revision")).put("evidenceDigest", digest);
+        var result =
+                object().put("intakeId", intake)
+                        .put("jobId", job)
+                        .put("phase", phase)
+                        .put("state", row.state())
+                        .put("revision", row.revision())
+                        .put("evidenceDigest", digest);
         var missing = result.putArray("missing");
         var items = result.putArray("items");
         for (int n = 1; n <= 13; n++) {
-            var item = items.addObject().put("position", n).put("fileId", uses.get(n - 1).text("file_id"))
-                    .put("batch", n == 13 ? 2 : 1).put("batchRevision", original.get(n - 1).number("batch_revision"))
-                    .put("digest", uses.get(n - 1).text("digest"));
+            var item =
+                    items.addObject()
+                            .put("position", n)
+                            .put("fileId", uses.get(n - 1).file_id())
+                            .put("batch", n == 13 ? 2 : 1)
+                            .put("batchRevision", original.get(n - 1).batch_revision())
+                            .put("digest", uses.get(n - 1).digest());
             if (included != null && "done".equals(phase) && included.containsKey(n))
                 item.put("result", LABELS.get(n - 1) + included.get(n));
             if (excerpts.containsKey(n)) item.put("excerpt", excerpts.get(n));
             if (!excerpts.containsKey(n) || (included != null && !included.containsKey(n))) missing.add(n);
         }
         if (Set.of("approved", "report", "done").contains(phase))
-            sufficient(missing.isEmpty() && digest.equals(head.text("operation_id")));
+            sufficient(missing.isEmpty() && digest.equals(head.operation_id()));
         return result;
     }
 
@@ -156,36 +179,57 @@ final class Db03IntakeReport {
     }
 
     private void change(String state, String digest) {
-        changed(db.update("job.changeStep", null, digest, state, actor.tenant(), job, "intake", head.number("revision"), null));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobChangeStep(
+                                null,
+                                digest,
+                                state,
+                                actor.tenant(),
+                                job,
+                                "intake",
+                                head.revision(),
+                                null)));
     }
 
-    private Row queue(Consumer<String> enqueue) {
-        String tenant = actor.tenant(), attempt = row.text("attempt_id");
-        var previous = found(db.one("job.execution", tenant, job, attempt));
-        changed(db.update("job.attemptState", "succeeded", 0, tenant, job, attempt));
+    private JobsStore.JobGetView queue(Consumer<String> enqueue) {
+        String tenant = actor.tenant(), attempt = row.attempt_id();
+        var previous = found(db.jobs.read(new JobsStore.JobExecution(tenant, job, attempt)));
+        changed(db.jobs.write(new JobsStore.JobAttemptState("succeeded", 0, tenant, job, attempt)));
         String next = Database.id();
-        changed(db.update("job.attempt", tenant, job, next, previous.number("attempt_no") + 1, next, "queued"));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobAttempt(
+                                tenant, job, next, previous.attempt_no() + 1, next, "queued")));
         enqueue.accept(next);
         return events.transition(row, next, "queued", false);
     }
 
-    Row act(JsonNode input, Consumer<String> enqueue) {
+    JobsStore.JobGetView act(JsonNode input, Consumer<String> enqueue) {
         Fields.shape(input, "jobId", "expectedRevision", "requestId", "operation", "evidenceDigest");
-        DomainInput.revision(input, row.number("revision"));
+        DomainInput.revision(input, row.revision());
         access.require(actor, "jobs.submit");
         access.require(actor, "models.use");
-        String op = DomainInput.choice(input, "operation", "approve", "generate", "rebuild");
+        String op = Fields.choice(input, "operation", "approve", "generate", "rebuild");
         var current = view();
         var missing = current.path("missing");
         String digest = current.path("evidenceDigest").textValue();
         if (!Fields.id(input, "evidenceDigest").equals(digest)) throw new Failure(409, "INTAKE_SOURCE_CHANGED");
-        sufficient("waiting".equals(row.text("state")));
-        changed(db.update("job.command", actor.tenant(), job, Fields.id(input, "requestId"),
-                "intake." + op, actor.actor(), row.number("revision"), System.currentTimeMillis()));
+        sufficient("waiting".equals(row.state()));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobCommand(
+                                actor.tenant(),
+                                job,
+                                Fields.id(input, "requestId"),
+                                "intake." + op,
+                                actor.actor(),
+                                row.revision(),
+                                System.currentTimeMillis())));
         if ("approve".equals(op)) {
             sufficient("review".equals(phase) && missing.isEmpty());
             change("approved", digest);
-            return events.transition(row, row.text("attempt_id"), "waiting", false);
+            return events.transition(row, row.attempt_id(), "waiting", false);
         }
         if ("generate".equals(op)) {
             sufficient("approved".equals(phase) && missing.isEmpty());
@@ -195,17 +239,29 @@ final class Db03IntakeReport {
             boolean last = missing.path(missing.size() - 1).intValue() == 13;
             change(!last ? "first" : missing.size() == 1 ? "last" : "both", null);
         }
-        changed(db.update("job.endWait", System.currentTimeMillis(), actor.tenant(), job));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobEndWait(System.currentTimeMillis(), actor.tenant(), job)));
         return queue(enqueue);
     }
 
     void complete(String answer, Consumer<String> enqueue) {
         String step = "report".equals(phase) ? "intake-report" : "last".equals(phase) ? "intake-last" : "intake-first";
-        String attempt = row.text("attempt_id"), tenant = actor.tenant();
-        var saved = db.one("job.stepInfo", tenant, job, step);
-        if (saved == null) changed(db.update("job.step", tenant, job, step, "intake", "open"));
-        changed(db.update("job.changeStep", "job-" + attempt, Secrets.hash(answer), "saved", tenant, job, step,
-                saved == null ? 1 : saved.number("revision"), saved == null ? null : saved.text("call_id")));
+        String attempt = row.attempt_id(), tenant = actor.tenant();
+        var saved = db.jobs.read(new JobsStore.JobStepInfo(tenant, job, step));
+        if (saved == null)
+            changed(db.jobs.write(new JobsStore.JobStep(tenant, job, step, "intake", "open")));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobChangeStep(
+                                "job-" + attempt,
+                                Secrets.hash(answer),
+                                "saved",
+                                tenant,
+                                job,
+                                step,
+                                saved == null ? 1 : saved.revision(),
+                                saved == null ? null : saved.call_id())));
         if ("report".equals(phase)) {
             var proof = evidence();
             var excerpts = new ArrayList<String>();
@@ -216,7 +272,13 @@ final class Db03IntakeReport {
                 return;
             }
         }
-        changed(db.update("job.receipt", tenant, attempt, Secrets.hash(answer), System.currentTimeMillis()));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobReceipt(
+                                tenant,
+                                attempt,
+                                Secrets.hash(answer),
+                                System.currentTimeMillis())));
         if ("both".equals(phase)) {
             change("last", null);
             queue(enqueue);
@@ -224,8 +286,11 @@ final class Db03IntakeReport {
         }
         String status = "report".equals(phase) ? "incomplete" : "review";
         change(status, null);
-        changed(db.update("job.step", tenant, job, attempt, "intake", "waiting"));
-        changed(db.update("job.wait", tenant, job, attempt, System.currentTimeMillis(), status));
+        changed(db.jobs.write(new JobsStore.JobStep(tenant, job, attempt, "intake", "waiting")));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobWait(
+                                tenant, job, attempt, System.currentTimeMillis(), status)));
         events.transition(row, attempt, "waiting", false);
     }
 }

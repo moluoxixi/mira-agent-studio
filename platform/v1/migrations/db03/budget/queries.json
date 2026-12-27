@@ -1,0 +1,421 @@
+{
+  "budget.rule": {
+    "mode": "write",
+    "params": {"tenantId": "text", "limitE8": "int"},
+    "insert": "m_budget_rule",
+    "values": {"tenant_id": ":tenantId", "revision": 1, "limit_e8": ":limitE8", "currency": {"value": "CNY"}},
+    "conflict": {}
+  },
+  "budget.init": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "insert": "m_budget_ledger",
+    "values": {"tenant_id": ":tenantId", "rule_rev": 1, "held_e8": 0, "spent_e8": 0},
+    "conflict": {}
+  },
+  "budget.price": {
+    "mode": "write",
+    "params": {"tenantId": "text", "purpose": "text"},
+    "insert": "m_price_version",
+    "values": {"tenant_id": ":tenantId", "purpose": ":purpose", "revision": 1, "unit": {"value": "E8"}, "currency": {"value": "CNY"}},
+    "conflict": {}
+  },
+  "budget.balance": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "select": ["r.limit_e8", "r.currency", "l.held_e8", "l.spent_e8", "l.revision", "l.rule_rev"],
+    "from": {"table": "m_budget_ledger", "as": "l"},
+    "joins": [{"from": {"table": "m_budget_rule", "as": "r"}, "on": ["and", ["=", "r.tenant_id", "l.tenant_id"], ["=", "r.revision", "l.rule_rev"]]}],
+    "where": ["=", "l.tenant_id", ":tenantId"]
+  },
+  "budget.call": {
+    "mode": "one",
+    "params": {"tenantId": "text", "originKey": "text"},
+    "select": ["c.tenant_id", "c.origin_key", "c.purpose", "c.producer", "c.payer", "c.space_id", "c.price_rev", "c.rule_rev", "c.max_e8", "c.state", "c.reserved_ms", "c.sent_ms", "c.request_digest", "c.send_deadline", "c.purpose_group", "c.scoped_agent", "c.scoped_root", "c.scoped_model", "c.scoped_job", "c.scoped_staff", "r.amount_e8", "r.revision", "r.source"],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_settlement", "as": "s"}, "left": true, "using": ["tenant_id", "origin_key"]},
+      {"from": {"table": "m_usage_report", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "c.tenant_id"], ["=", "r.origin_key", "c.origin_key"], ["=", "r.revision", "s.report_rev"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.origin_key", ":originKey"]]
+  },
+  "budget.reserve": {
+    "mode": "write",
+    "params": {"heldE8": "int", "tenantId": "text", "revision": "int", "spentE8": "int", "maxE8": "int"},
+    "update": "m_budget_ledger",
+    "set": {"held_e8": ["+", "held_e8", ":heldE8"], "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "revision", ":revision"], [">=", ["-", ["-", ":spentE8", "spent_e8"], "held_e8"], ":maxE8"]]
+  },
+  "budget.hold": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "amountE8": "int"},
+    "insert": "m_budget_hold",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "amount_e8": ":amountE8"}
+  },
+  "budget.sent": {
+    "mode": "write",
+    "params": {"sentMs": "int?", "tenantId": "text", "originKey": "text"},
+    "update": "m_metered_call",
+    "set": {"state": {"value": "sent"}, "sent_ms": ":sentMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin_key", ":originKey"], ["=", "state", {"value": "held"}]]
+  },
+  "budget.finish": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "originKey": "text", "previousState": "text"},
+    "update": "m_metered_call",
+    "set": {"state": ":state"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin_key", ":originKey"], ["=", "state", ":previousState"]]
+  },
+  "budget.clear": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "amountE8": "int"},
+    "delete": "m_budget_hold",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin_key", ":originKey"], ["=", "amount_e8", ":amountE8"]]
+  },
+  "budget.post": {
+    "mode": "write",
+    "params": {"heldE8": "int", "spentE8": "int", "tenantId": "text", "previousHeldE8": "int", "previousSpentE8": "int"},
+    "update": "m_budget_ledger",
+    "set": {"held_e8": ["-", "held_e8", ":heldE8"], "spent_e8": ["+", "spent_e8", ":spentE8"], "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      [">=", "held_e8", ":previousHeldE8"],
+      ["=", ["typeof", ["+", "spent_e8", ":previousSpentE8"]], {"value": "integer"}]
+    ]
+  },
+  "budget.report": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "revision": "int", "source": "text", "amountE8": "int", "receivedMs": "int"},
+    "insert": "m_usage_report",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "revision": ":revision", "source": ":source", "amount_e8": ":amountE8", "received_ms": ":receivedMs"}
+  },
+  "budget.settle": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text"},
+    "insert": "m_settlement",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "report_rev": 1}
+  },
+  "budget.invoice": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "reportRev": "int", "operator": "text", "deltaE8": "int"},
+    "insert": "m_invoice_line",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "report_rev": ":reportRev", "operator": ":operator", "delta_e8": ":deltaE8"}
+  },
+  "budget.correct": {
+    "mode": "write",
+    "params": {"reportRev": "int", "tenantId": "text", "originKey": "text", "previousReportRev": "int"},
+    "update": "m_settlement",
+    "set": {"report_rev": ":reportRev"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin_key", ":originKey"], ["=", "report_rev", ":previousReportRev"]]
+  },
+  "budget.previous": {
+    "mode": "one",
+    "params": {"tenantId": "text", "originKey": "text", "source": "text"},
+    "select": ["revision", "amount_e8"],
+    "from": "m_usage_report",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin_key", ":originKey"], ["=", "source", ":source"]]
+  },
+  "budget.rate": {
+    "mode": "write",
+    "params": {"tenantId": "text", "purpose": "text", "revision": "int", "unit": "text", "rateE8": "int", "validFrom": "int", "validUntil": "int", "sourceRef": "text?"},
+    "insert": "m_price_version",
+    "values": {"tenant_id": ":tenantId", "purpose": ":purpose", "revision": ":revision", "unit": ":unit", "currency": {"value": "CNY"}, "rate_e8": ":rateE8", "valid_from": ":validFrom", "valid_until": ":validUntil", "source_ref": ":sourceRef"},
+    "conflict": {}
+  },
+  "budget.rateGet": {
+    "mode": "one",
+    "params": {"tenantId": "text", "purpose": "text", "revision": "int"},
+    "select": ["tenant_id", "purpose", "revision", "unit", "currency", "rate_e8", "valid_from", "valid_until", "source_ref"],
+    "from": "m_price_version",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "purpose", ":purpose"], ["=", "revision", ":revision"]]
+  },
+  "budget.holdCall": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "originRef": "text", "purpose": "text", "producer": "text", "payer": "text", "spaceId": "text?", "priceRev": "int", "ruleRev": "int", "maxE8": "int", "reservedMs": "int", "requestDigest": "text?", "sendDeadline": "int?", "purposeGroup": "text?", "scopedAgent": "text?", "scopedRoot": "text?", "scopedModel": "text?", "scopedJob": "text?", "scopedStaff": "text?"},
+    "insert": "m_metered_call",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "origin_ref": ":originRef", "purpose": ":purpose", "producer": ":producer", "payer": ":payer", "space_id": ":spaceId", "price_rev": ":priceRev", "rule_rev": ":ruleRev", "max_e8": ":maxE8", "state": {"value": "held"}, "reserved_ms": ":reservedMs", "request_digest": ":requestDigest", "send_deadline": ":sendDeadline", "purpose_group": ":purposeGroup", "scoped_agent": ":scopedAgent", "scoped_root": ":scopedRoot", "scoped_model": ":scopedModel", "scoped_job": ":scopedJob", "scoped_staff": ":scopedStaff"}
+  },
+  "budget.metric": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "reportRev": "int", "quantity": "int"},
+    "insert": "m_usage_metric",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "report_rev": ":reportRev", "metric": {"value": "amount"}, "quantity": ":quantity", "unit": {"value": "E8"}}
+  },
+  "budget.quantity": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "quantity": "int", "unit": "text"},
+    "insert": "m_usage_metric",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "report_rev": 1, "metric": {"value": "usage"}, "quantity": ":quantity", "unit": ":unit"}
+  },
+  "budget.item": {
+    "mode": "write",
+    "params": {"tenantId": "text", "originKey": "text", "reportRev": "int", "payer": "text", "priceRev": "int", "ruleRev": "int", "deltaE8": "int"},
+    "insert": "m_settlement_item",
+    "values": {"tenant_id": ":tenantId", "origin_key": ":originKey", "report_rev": ":reportRev", "payer": ":payer", "price_rev": ":priceRev", "rule_rev": ":ruleRev", "delta_e8": ":deltaE8"}
+  },
+  "budget.scope": {
+    "mode": "write",
+    "params": {"tenantId": "text", "revision": "int", "limitE8": "int", "dimension": "text", "subject": "text?", "period": "text", "resourceKind": "text?"},
+    "insert": "m_budget_rule",
+    "values": {"tenant_id": ":tenantId", "revision": ":revision", "limit_e8": ":limitE8", "currency": {"value": "CNY"}, "dimension": ":dimension", "subject": ":subject", "period": ":period", "resource_kind": ":resourceKind"},
+    "conflict": {}
+  },
+  "budget.rules": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "types": {"dimension": "text"},
+    "select": ["revision", "limit_e8", {"as": "dimension", "expr": ["coalesce", "resource_kind", "dimension"]}, "subject", "period"],
+    "from": "m_budget_rule",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["is not", "subject", null]],
+    "order": ["revision"]
+  },
+  "budget.ruleGet": {
+    "mode": "one",
+    "params": {"tenantId": "text", "revision": "int"},
+    "types": {"dimension": "text"},
+    "select": ["revision", "limit_e8", {"as": "dimension", "expr": ["coalesce", "resource_kind", "dimension"]}, "subject", "period"],
+    "from": "m_budget_rule",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "revision", ":revision"]]
+  },
+  "budget.scopeUsage": {
+    "mode": "one",
+    "params": {"kind": "text", "target": "text", "tenantId": "text", "fromMs": "int", "untilMs": "int", "originKey": "text"},
+    "types": {"amount": "int"},
+    "with": [{"name": "selector", "fields": ["kind", "target"], "values": [":kind", ":target"]}],
+    "select": [{"as": "amount", "expr": ["coalesce", ["sum", ["case", null, [[["=", "c.state", {"value": "settled"}], "u.amount_e8"], [["in", "c.state", {"value": "held"}, {"value": "sent"}], "c.max_e8"]], 0]], 0]}],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_settlement", "as": "s"}, "left": true, "using": ["tenant_id", "origin_key"]},
+      {"from": {"table": "m_usage_report", "as": "u"}, "left": true, "on": ["and", ["=", "u.tenant_id", "c.tenant_id"], ["=", "u.origin_key", "c.origin_key"], ["=", "u.revision", "s.report_rev"]]},
+      {"from": "selector", "cross": true}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      [">=", ["coalesce", "c.sent_ms", "c.reserved_ms"], ":fromMs"],
+      ["<", ["coalesce", "c.sent_ms", "c.reserved_ms"], ":untilMs"],
+      ["<>", "c.origin_key", ":originKey"],
+      ["case", "selector.kind", [[{"value": "tenant"}, 1], [{"value": "space"}, ["=", "c.space_id", "target"]], [{"value": "member"}, ["=", "c.payer", "target"]], [{"value": "purpose"}, ["=", "c.purpose", "target"]], [{"value": "job"}, ["=", "c.scoped_job", "target"]], [{"value": "agent"}, ["or", ["=", "c.scoped_agent", "target"], ["=", "c.scoped_root", "target"]]], [{"value": "staff"}, ["=", "c.scoped_staff", "target"]], [{"value": "model"}, ["=", "c.scoped_model", "target"]]], null]
+    ]
+  },
+  "budget.threshold": {
+    "mode": "write",
+    "params": {"tenantId": "text", "ruleRev": "int", "threshold": "int"},
+    "insert": "m_alert_rule",
+    "values": {"tenant_id": ":tenantId", "rule_rev": ":ruleRev", "threshold": ":threshold"},
+    "conflict": {}
+  },
+  "budget.alarm": {
+    "mode": "write",
+    "params": {"tenantId": "text", "alertId": "text", "ruleRev": "int", "originRef": "text", "kind": "text", "createdMs": "int"},
+    "insert": "m_usage_alert",
+    "values": {"tenant_id": ":tenantId", "alert_id": ":alertId", "rule_rev": ":ruleRev", "origin_ref": ":originRef", "kind": ":kind", "created_ms": ":createdMs"},
+    "conflict": {}
+  },
+  "budget.alerts": {
+    "mode": "all",
+    "params": {"tenantId": "text", "createdMs": "int"},
+    "select": [{"as": "alertId", "expr": "alert_id"}, {"as": "rule", "expr": "rule_rev"}, "kind", {"as": "createdAt", "expr": "created_ms"}],
+    "from": "m_usage_alert",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["<", "created_ms", ":createdMs"]],
+    "order": ["-created_ms", "alert_id"],
+    "limit": 100
+  },
+  "budget.alertsAt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "createdMs": "int"},
+    "select": [{"as": "alertId", "expr": "alert_id"}, {"as": "rule", "expr": "rule_rev"}, "kind", {"as": "createdAt", "expr": "created_ms"}],
+    "from": "m_usage_alert",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "created_ms", ":createdMs"]],
+    "order": ["alert_id"]
+  },
+  "budget.thresholdGet": {
+    "mode": "one",
+    "params": {"tenantId": "text", "ruleRev": "int"},
+    "select": ["threshold"],
+    "from": "m_alert_rule",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "rule_rev", ":ruleRev"]]
+  },
+  "budget.baseline": {
+    "mode": "write",
+    "params": {"tenantId": "text", "baselineId": "text", "purpose": "text", "amountE8": "int", "startMs": "int", "endMs": "int", "samples": "int", "operator": "text", "recordedMs": "int"},
+    "insert": "m_cost_baseline",
+    "values": {"tenant_id": ":tenantId", "baseline_id": ":baselineId", "purpose": ":purpose", "amount_e8": ":amountE8", "start_ms": ":startMs", "end_ms": ":endMs", "samples": ":samples", "operator": ":operator", "recorded_ms": ":recordedMs"}
+  },
+  "budget.baselines": {
+    "mode": "all",
+    "params": {"tenantId": "text", "recordedMs": "int"},
+    "select": [{"as": "baselineId", "expr": "baseline_id"}, "purpose", {"as": "amountE8", "expr": "amount_e8"}, {"as": "startMs", "expr": "start_ms"}, {"as": "endMs", "expr": "end_ms"}, "samples", {"as": "recordedMs", "expr": "recorded_ms"}],
+    "from": "m_cost_baseline",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["<", "recorded_ms", ":recordedMs"]],
+    "order": ["-recorded_ms", "baseline_id"],
+    "limit": 100
+  },
+  "budget.baselinesAt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "recordedMs": "int"},
+    "select": [{"as": "baselineId", "expr": "baseline_id"}, "purpose", {"as": "amountE8", "expr": "amount_e8"}, {"as": "startMs", "expr": "start_ms"}, {"as": "endMs", "expr": "end_ms"}, "samples", {"as": "recordedMs", "expr": "recorded_ms"}],
+    "from": "m_cost_baseline",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "recorded_ms", ":recordedMs"]],
+    "order": ["baseline_id"]
+  },
+  "budget.exception": {
+    "mode": "write",
+    "params": {"tenantId": "text", "exceptionId": "text", "ruleRev": "int", "applicant": "text", "purpose": "text", "amountE8": "int", "expiresMs": "int", "requestedMs": "int"},
+    "insert": "m_budget_exception",
+    "values": {"tenant_id": ":tenantId", "exception_id": ":exceptionId", "rule_rev": ":ruleRev", "applicant": ":applicant", "reviewer": null, "purpose": ":purpose", "amount_e8": ":amountE8", "state": {"value": "pending"}, "revision": 1, "expires_ms": ":expiresMs", "requested_ms": ":requestedMs"}
+  },
+  "budget.request": {
+    "mode": "one",
+    "params": {"tenantId": "text", "exceptionId": "text"},
+    "select": ["tenant_id", "exception_id", "rule_rev", "applicant", "reviewer", "purpose", "amount_e8", "state", "revision", "expires_ms", "requested_ms"],
+    "from": "m_budget_exception",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "exception_id", ":exceptionId"]]
+  },
+  "budget.decide": {
+    "mode": "write",
+    "params": {"reviewer": "text?", "state": "text", "tenantId": "text", "exceptionId": "text", "revision": "int", "expiresMs": "int"},
+    "update": "m_budget_exception",
+    "set": {"reviewer": ":reviewer", "state": ":state", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "exception_id", ":exceptionId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "pending"}],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "budget.additional": {
+    "mode": "one",
+    "params": {"tenantId": "text", "ruleRev": "int", "applicant": "text", "purpose": "text", "expiresMs": "int", "requestedMs": "int"},
+    "types": {"amount": "int"},
+    "select": [{"as": "amount", "expr": ["coalesce", ["sum", "amount_e8"], 0]}],
+    "from": "m_budget_exception",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "rule_rev", ":ruleRev"],
+      ["=", "applicant", ":applicant"],
+      ["=", "purpose", ":purpose"],
+      ["=", "state", {"value": "approved"}],
+      [">", "expires_ms", ":expiresMs"],
+      [">=", "requested_ms", ":requestedMs"]
+    ]
+  },
+  "budget.requests": {
+    "mode": "all",
+    "params": {"tenantId": "text", "allApplicants": "int", "applicant": "text", "exceptionId": "text", "pendingOnly": "int", "expiresMs": "int", "requestedMs": "int"},
+    "types": {"currentRule": "int"},
+    "select": [{"as": "exceptionId", "expr": "exception_id"}, "applicant", "purpose", {"as": "amountE8", "expr": "amount_e8"}, {"as": "expiresMs", "expr": "expires_ms"}, "state", "b.revision", {"as": "requestedMs", "expr": "requested_ms"}, {"as": "ruleRevision", "expr": "b.rule_rev"}, {"as": "currentRule", "expr": ["=", "b.rule_rev", "l.rule_rev"]}],
+    "from": {"table": "m_budget_exception", "as": "b"},
+    "joins": [{"from": {"table": "m_budget_ledger", "as": "l"}, "using": ["tenant_id"]}],
+    "where": ["and",
+      ["=", "b.tenant_id", ":tenantId"],
+      ["or", ["=", ":allApplicants", 1], ["=", "applicant", ":applicant"]],
+      ["or", ["=", ":exceptionId", {"value": ""}], ["=", "exception_id", ":exceptionId"]],
+      ["or", ["=", ":pendingOnly", 0], ["and", ["=", "state", {"value": "pending"}], ["=", "b.rule_rev", "l.rule_rev"], [">", "expires_ms", ":expiresMs"], ["<>", "applicant", ":applicant"]]],
+      ["<", "requested_ms", ":requestedMs"]
+    ],
+    "order": ["-requested_ms", "exception_id"],
+    "limit": 100
+  },
+  "budget.requestsAt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "allApplicants": "int", "applicant": "text", "exceptionId": "text", "pendingOnly": "int", "expiresMs": "int", "requestedMs": "int"},
+    "types": {"currentRule": "int"},
+    "select": [{"as": "exceptionId", "expr": "exception_id"}, "applicant", "purpose", {"as": "amountE8", "expr": "amount_e8"}, {"as": "expiresMs", "expr": "expires_ms"}, "state", "b.revision", {"as": "requestedMs", "expr": "requested_ms"}, {"as": "ruleRevision", "expr": "b.rule_rev"}, {"as": "currentRule", "expr": ["=", "b.rule_rev", "l.rule_rev"]}],
+    "from": {"table": "m_budget_exception", "as": "b"},
+    "joins": [{"from": {"table": "m_budget_ledger", "as": "l"}, "using": ["tenant_id"]}],
+    "where": ["and",
+      ["=", "b.tenant_id", ":tenantId"],
+      ["or", ["=", ":allApplicants", 1], ["=", "applicant", ":applicant"]],
+      ["or", ["=", ":exceptionId", {"value": ""}], ["=", "exception_id", ":exceptionId"]],
+      ["or", ["=", ":pendingOnly", 0], ["and", ["=", "state", {"value": "pending"}], ["=", "b.rule_rev", "l.rule_rev"], [">", "expires_ms", ":expiresMs"], ["<>", "applicant", ":applicant"]]],
+      ["=", "requested_ms", ":requestedMs"]
+    ],
+    "order": ["exception_id"]
+  },
+  "budget.ledger": {
+    "mode": "all",
+    "params": {"tenantId": "text", "reservedMs": "int"},
+    "select": ["c.origin_key", "c.purpose", "c.max_e8", "c.state", "c.price_rev", "c.reserved_ms", "r.amount_e8", "r.revision", "r.source"],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_settlement", "as": "s"}, "left": true, "using": ["tenant_id", "origin_key"]},
+      {"from": {"table": "m_usage_report", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "s.tenant_id"], ["=", "r.origin_key", "s.origin_key"], ["=", "r.revision", "s.report_rev"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["<", "c.reserved_ms", ":reservedMs"]],
+    "order": ["-c.reserved_ms", "c.origin_key"],
+    "limit": 100
+  },
+  "budget.ledgerAt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "reservedMs": "int"},
+    "select": ["c.origin_key", "c.purpose", "c.max_e8", "c.state", "c.price_rev", "c.reserved_ms", "r.amount_e8", "r.revision", "r.source"],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_settlement", "as": "s"}, "left": true, "using": ["tenant_id", "origin_key"]},
+      {"from": {"table": "m_usage_report", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "s.tenant_id"], ["=", "r.origin_key", "s.origin_key"], ["=", "r.revision", "s.report_rev"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.reserved_ms", ":reservedMs"]],
+    "order": ["c.origin_key"]
+  },
+  "budget.nextRule": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "types": {"last": "int?"},
+    "select": [{"as": "last", "expr": ["max", "revision"]}],
+    "from": "m_budget_rule",
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "budget.newQuota": {
+    "mode": "write",
+    "params": {"tenantId": "text", "revision": "int", "limitE8": "int"},
+    "insert": "m_budget_rule",
+    "values": {"tenant_id": ":tenantId", "revision": ":revision", "limit_e8": ":limitE8", "currency": {"value": "CNY"}}
+  },
+  "budget.setQuota": {
+    "mode": "write",
+    "params": {"ruleRev": "int", "tenantId": "text", "revision": "int", "spentE8": "int"},
+    "update": "m_budget_ledger",
+    "set": {"rule_rev": ":ruleRev", "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "revision", ":revision"], [">=", ["-", ":spentE8", "spent_e8"], "held_e8"]]
+  },
+  "budget.mineTotals": {
+    "mode": "one",
+    "params": {"tenantId": "text", "producer": "text"},
+    "types": {"calls": "int", "covered": "int", "heldE8": "int", "spentE8": "int"},
+    "select": [{"as": "calls", "expr": ["count"]}, {"as": "covered", "expr": ["count", ["case", null, [[["<>", "c.payer", "c.producer"], 1]], null]]}, {"as": "heldE8", "expr": ["coalesce", ["sum", ["case", null, [[["and", ["=", "c.payer", "c.producer"], ["in", "c.state", {"value": "held"}, {"value": "sent"}]], "c.max_e8"]], null]], 0]}, {"as": "spentE8", "expr": ["coalesce", ["sum", ["case", null, [[["and", ["=", "c.payer", "c.producer"], ["=", "c.state", {"value": "settled"}]], "r.amount_e8"]], null]], 0]}],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_settlement", "as": "s"}, "left": true, "using": ["tenant_id", "origin_key"]},
+      {"from": {"table": "m_usage_report", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "c.tenant_id"], ["=", "r.origin_key", "c.origin_key"], ["=", "r.revision", "s.report_rev"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.producer", ":producer"]]
+  },
+  "budget.mine": {
+    "mode": "all",
+    "params": {"tenantId": "text", "producer": "text", "reservedMs": "int"},
+    "types": {"covered": "int", "max_e8": "int?", "amount_e8": "int?"},
+    "select": ["c.origin_key", "c.purpose", "c.state", "c.reserved_ms", {"as": "covered", "expr": ["<>", "c.payer", "c.producer"]}, "c.price_rev", "c.rule_rev", {"as": "max_e8", "expr": ["case", null, [[["=", "c.payer", "c.producer"], "c.max_e8"]], null]}, {"as": "amount_e8", "expr": ["case", null, [[["=", "c.payer", "c.producer"], "r.amount_e8"]], null]}, "r.revision"],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_settlement", "as": "s"}, "left": true, "using": ["tenant_id", "origin_key"]},
+      {"from": {"table": "m_usage_report", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "c.tenant_id"], ["=", "r.origin_key", "c.origin_key"], ["=", "r.revision", "s.report_rev"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.producer", ":producer"], ["<", "c.reserved_ms", ":reservedMs"]],
+    "order": ["-c.reserved_ms", "c.origin_key"],
+    "limit": 100
+  },
+  "budget.mineAt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "producer": "text", "reservedMs": "int"},
+    "types": {"covered": "int", "max_e8": "int?", "amount_e8": "int?"},
+    "select": ["c.origin_key", "c.purpose", "c.state", "c.reserved_ms", {"as": "covered", "expr": ["<>", "c.payer", "c.producer"]}, "c.price_rev", "c.rule_rev", {"as": "max_e8", "expr": ["case", null, [[["=", "c.payer", "c.producer"], "c.max_e8"]], null]}, {"as": "amount_e8", "expr": ["case", null, [[["=", "c.payer", "c.producer"], "r.amount_e8"]], null]}, "r.revision"],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_settlement", "as": "s"}, "left": true, "using": ["tenant_id", "origin_key"]},
+      {"from": {"table": "m_usage_report", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "c.tenant_id"], ["=", "r.origin_key", "c.origin_key"], ["=", "r.revision", "s.report_rev"]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.producer", ":producer"], ["=", "c.reserved_ms", ":reservedMs"]],
+    "order": ["c.origin_key"]
+  }
+}

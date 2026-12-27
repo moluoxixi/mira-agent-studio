@@ -415,20 +415,3 @@ export class ReferenceNode {
     return { ...identity, state: result.state, resourceId, restoredRounds, checkpointVersion }
   }
 }
-
-if (import.meta.main) {
-  try {
-    const env = process.env
-    const node = new ReferenceNode({
-      base: env.MIRA_REFERENCE_BASE,
-      token: env.MIRA_REFERENCE_TOKEN,
-      slotDir: env.MIRA_REFERENCE_SLOT,
-      diskDir: env.MIRA_REFERENCE_DISK,
-      storageKey: env.MIRA_REFERENCE_STORAGE_KEY,
-    })
-    console.log(JSON.stringify((await node.once()) ?? { state: 'idle' }))
-  } catch {
-    console.error('参考节点未完成。请核对本机工作槽、原操作回执和持久副本。')
-    process.exitCode = 1
-  }
-}

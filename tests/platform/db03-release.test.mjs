@@ -1,4 +1,6 @@
 import { setTimeout as pause } from 'node:timers/promises'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -12,6 +14,215 @@ import {
   publish,
   route,
 } from './db03-journey.mjs'
+
+test('T50 | tied drafts and releases use scoped, revision-bound pages and filter active releases before limiting', async (t) => {
+  const { f, provider } = await journey(t, {
+    requireTests: false,
+    setup(f) {
+      allow(f, 'reader', 'agents', 'list save')
+      f.config.tenants[1].members[0].permissions.push('agents.list', 'agents.save')
+    },
+  })
+  const path = agents + 'list'
+  const probes = provider.calls.length
+  const drafts = { kind: 'drafts' }
+  const versions = { kind: 'versions' }
+  const active = { ...versions, state: 'active' }
+  assert.deepEqual(await f.ok(path, drafts), { ...drafts, items: [] })
+  await f.reject(403, 'FORBIDDEN', path, drafts, 'reviewer')
+  for (const bad of [
+    {},
+    { kind: 'all' },
+    { ...drafts, state: 'active' },
+    { ...versions, state: 'withdrawn' },
+    { ...versions, space: 'store' },
+    { ...versions, order: 'version' },
+    { ...versions, pageToken: '' },
+    ...[-1, 0.5, '20', null, Number.MAX_SAFE_INTEGER + 1].map((pageSize) => ({ ...drafts, pageSize })),
+  ])
+    await f.reject(400, 'INVALID_REQUEST', path, bad)
+
+  const create = (draftId, actor = 'admin', space = 'sales', agent = agentId) =>
+    f.ok(
+      '/api/action',
+      { ...saveDraft, draftId, agentId: agent, requestId: 'add-' + draftId, config: { tools: [] } },
+      actor,
+      space,
+    )
+  const ids = Array.from({ length: 41 }, (_, i) => 'd' + String(41 - i).padStart(2, '0'))
+  const published = []
+  for (const draftId of ids) {
+    const id = draftId === 'd21' ? 'other' : agentId
+    const info = await candidate(f, { draftId, agentId: id, skip: true })
+    const { version } = await publish(f, info)
+    published.push({ agentId: id, version, reviewId: info.reviewId })
+  }
+  published.sort((a, b) => b.agentId.localeCompare(a.agentId) || b.version - a.version)
+  const withdraw = ({ agentId, version }) =>
+    f.ok(agents + 'withdraw', { agentId, expectedRevision: version, requestId: 'stop-' + agentId + version })
+  for (const item of published.slice(0, 20)) await withdraw(item)
+  await create('d41', 'southAdmin')
+  await create('other-author', 'reader')
+  await create('other-space', 'admin', 'store', 'shop')
+  await create('archived')
+  await f.ok('/api/action', { ...saveDraft, draftId: 'archived', requestId: 'edit', expectedRevision: 1 })
+  await f.ok('/api/action', {
+    action: 'agent.delete',
+    agentId,
+    draftId: 'archived',
+    requestId: 'delete',
+    expectedRevision: 2,
+  })
+  await f.stop()
+  const ms = 1700000000123
+  f.sql((db) => {
+    db.prepare('UPDATE m_agent_draft SET changed_ms=?').run(ms)
+    db.prepare('UPDATE m_agent_release SET published_ms=?').run(ms)
+    const queries = readFileSync(join(f.dir, 'platform/v1/migrations/db03/release/statements.sql'), 'utf8')
+    for (const [key, index, args] of [
+      ['agent.drafts', 'ix_agent_draft_page', ['north', 'sales', 'admin', ms, 'd22', 21]],
+      ['agent.versions', 'ix_agent_release_page', ['north', 'sales', 'active', ms, agentId, 22, 21]],
+    ]) {
+      const sql = queries.split('-- name: ' + key + '\n')[1].split('-- name: ')[0]
+      const plan = db
+        .prepare('EXPLAIN QUERY PLAN ' + sql)
+        .all(...args)
+        .map((row) => row.detail)
+        .join(' | ')
+      t.diagnostic(key + ' ' + plan)
+      assert.ok(plan.includes(index))
+      assert.doesNotMatch(plan, /TEMP B-TREE FOR ORDER BY/)
+    }
+  }, false)
+  await f.start()
+  for (const [actor, scope, expected] of [
+    ['southAdmin', 'sales', 'd41'],
+    ['reader', 'sales', 'other-author'],
+    ['admin', 'store', 'other-space'],
+  ]) {
+    assert.deepEqual(
+      (await f.ok(path, drafts, actor, scope)).items.map((row) => row.draftId),
+      [expected],
+    )
+  }
+  const collect = async (query, sizes) => {
+    let pageToken, first
+    const result = []
+    for (const size of sizes) {
+      const page = await f.ok(path, { ...query, pageToken })
+      assert.equal(page.kind, query.kind)
+      assert.equal(page.items.length, size)
+      assert.deepEqual(
+        Object.keys(page).sort(),
+        page.nextPageToken ? ['items', 'kind', 'nextPageToken'] : ['items', 'kind'],
+      )
+      result.push(...page.items)
+      pageToken = page.nextPageToken
+      if (!first) first = pageToken
+    }
+    assert.equal(pageToken, undefined)
+    return { result, first }
+  }
+  const draftPage = await collect(drafts, [20, 20, 1])
+  assert.deepEqual(
+    draftPage.result,
+    ids.map((draftId) => ({
+      agentId: draftId === 'd21' ? 'other' : agentId,
+      draftId,
+      revision: 1,
+      sourceVersion: null,
+      title: saveDraft.title,
+      changedMs: ms,
+    })),
+  )
+  const releasePage = await collect({ ...versions, pageSize: 0 }, [20, 20, 1])
+  assert.deepEqual(
+    releasePage.result,
+    published.map((item, i) => ({
+      ...item,
+      title: saveDraft.title,
+      state: i < 20 ? 'withdrawn' : 'active',
+      publishedMs: ms,
+    })),
+  )
+  const filtered = await collect(active, [20, 1])
+  assert.deepEqual(filtered.result, releasePage.result.slice(20))
+  const last = filtered.result.at(-1)
+  const grant = await route(f, last.version, { agentId: last.agentId })
+  assert.equal(grant.version, last.version)
+  const token = draftPage.first
+  for (const [query, pageToken, actor, scope] of [
+    [drafts, token, 'southAdmin'],
+    [drafts, token, 'reader'],
+    [drafts, token, 'admin', 'store'],
+    [versions, token],
+    [drafts, releasePage.first],
+    [active, releasePage.first],
+    [versions, filtered.first],
+    [drafts, token + 'a'],
+  ])
+    await f.reject(400, 'INVALID_REQUEST', path, { ...query, pageToken }, actor, scope)
+  const prior = await f.ok(path, { ...versions, pageSize: 1 }, 'reader')
+  const next = { ...versions, pageToken: prior.nextPageToken }
+  assert.deepEqual((await f.ok(path, next, 'reader')).items, releasePage.result.slice(1, 21))
+  const member = { spaceId: 'sales', actor: 'reader' }
+  await f.ok('/api/v1/spaces/remove', { ...member, expectedRevision: 1, requestId: 'remove' })
+  await f.reject(403, 'FORBIDDEN', path, next, 'reader', 'sales')
+  await f.ok('/api/v1/spaces/add', { ...member, expectedRevision: 2, requestId: 'rejoin' })
+  await f.reject(400, 'INVALID_REQUEST', path, next, 'reader', 'sales')
+  assert.equal((await f.ok(path, versions, 'reader', 'sales')).items.length, 20)
+  await withdraw(published[20])
+  await f.reject(409, 'REVISION_CONFLICT', path, { ...active, pageToken: filtered.first })
+  await f.ok('/api/action', { ...saveDraft, draftId: 'd01', expectedRevision: 1, requestId: 'reorder' })
+  await f.reject(409, 'REVISION_CONFLICT', path, { ...drafts, pageToken: token })
+  for (let i = 0; i < 60; i++) await create('new-' + i)
+  assert.equal(
+    (await collect({ ...drafts, pageSize: 101 }, [100, 1])).result[0].draftId.startsWith('new-'),
+    true,
+  )
+  assert.equal(provider.calls.length, probes)
+})
+
+test('T50 | competing draft saves commit one revision, one body and one receipt and reject a stale replay', async (t) => {
+  const { f } = await journey(t, { setup: (f) => allow(f, 'reader', 'agents', 'save') })
+  await f.ok('/api/action', saveDraft)
+  const key = { agentId, draftId: saveDraft.draftId }
+  const attempts = ['window-a', 'window-b'].map((requestId) => ({
+    ...saveDraft,
+    requestId,
+    expectedRevision: 1,
+    config: { tools: [], prompt: requestId },
+  }))
+  await f.reject(403, 'FORBIDDEN', '/api/action', attempts[0], 'reader')
+  await f.reject(404, 'NOT_VISIBLE', '/api/action', attempts[0], 'admin', 'store')
+  const count = () =>
+    f.sql((db) =>
+      db
+        .prepare(
+          `SELECT
+    (SELECT COUNT(*) FROM m_agent_draft WHERE tenant_id='north' AND draft_id='first') AS revisions,
+    (SELECT COUNT(*) FROM m_audit_event WHERE tenant_id='north' AND action='agents.save') AS receipts,
+    (SELECT COUNT(*) FROM m_tenant_content WHERE tenant_id='north' AND purpose='agent') AS bodies`,
+        )
+        .get(),
+    )
+  const before = count()
+  const results = await Promise.all(attempts.map((body) => f.call('/api/action', body)))
+  const winner = results.findIndex((r) => r.status === 200)
+  assert.ok(winner >= 0)
+  assert.deepEqual(results[1 - winner], { status: 409, body: { code: 'REVISION_CONFLICT' } })
+  assert.equal(results[winner].body.revision, 2)
+  const saved = attempts[winner]
+  assert.deepEqual(await f.ok('/api/action', saved), results[winner].body)
+  await f.reject(409, 'SUBMISSION_CONFLICT', '/api/action', { ...saved, title: 'different' })
+  assert.deepEqual((await f.ok(agents + 'draft', key)).config, saved.config)
+  const after = count()
+  for (const field of ['revisions', 'receipts', 'bodies']) assert.equal(after[field], before[field] + 1)
+  await f.ok('/api/action', { ...key, action: 'agent.delete', expectedRevision: 2, requestId: 'archive' })
+  await f.reject(404, 'NOT_VISIBLE', '/api/action', saved)
+  await f.reject(404, 'NOT_VISIBLE', '/api/action', { ...saved, requestId: 'after', expectedRevision: 2 })
+  assert.deepEqual(await f.ok(agents + 'list', { kind: 'drafts' }), { kind: 'drafts', items: [] })
+})
 
 test('T25 + T10 | pinned isolated trial, revision fences, natural-person review and non-monotone release order', async (t) => {
   const { f, provider } = await journey(t)
@@ -151,9 +362,9 @@ test('T25 | editor suggests only authorized defaults and keeps the draft incompl
     { environmentId: 'stock', suiteId: 'E3', revision: 1, preferred: true },
   ])
   assert.equal(JSON.stringify(options).includes('connection'), false)
-  await f.ok('/api/action', { ...saveDraft, config: {} })
+  await f.ok('/api/action', { ...saveDraft, config: { tools: [] } })
   const input = { agentId, draftId: 'first' }
-  assert.deepEqual((await f.ok(agents + 'draft', input)).config, {})
+  assert.deepEqual((await f.ok(agents + 'draft', input)).config, { tools: [] })
   await f.reject(409, 'INCOMPLETE_DRAFT', '/api/run', {
     ...input,
     expectedRevision: 1,
@@ -523,6 +734,7 @@ test('T22 | editor binds live shared roles and referenced skills by local ID wit
     id: 'stock',
     title: '核对',
     expectedRevision: 0,
+    requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items: [] },
     manifest: '---\nname: stock\ndescription: 账本\n---\n内部台账',
     files: [],
     deleted: [],
@@ -568,7 +780,7 @@ test('T22 | editor binds live shared roles and referenced skills by local ID wit
   const role = await offer('soul', 'auditor', 'shared')
   const skill = await offer('skill', 'stock', 'reference')
   assert.deepEqual((await f.ok(agents + 'options', { agentId: 'outside' })).received, [])
-  const config = { soul: role.pin, skills: [skill.pin] }
+  const config = { soul: role.pin, skills: [skill.pin], tools: [] }
   const saved = await store('/api/action', { ...saveDraft, config })
   assert.equal(saved.revision, 1)
   const editor = await store(agents + 'draft', { agentId, draftId: 'first' })
@@ -751,5 +963,686 @@ test('T11 | narrowing at the source never restores a recipient opt-out or change
     },
     'admin',
     'store',
+  )
+})
+
+test('AI10/T59 | only exact reviewed bindings can be saved, strings, mixed lists, duplicates and 33 tools fail', async (t) => {
+  const { f } = await journey(t, { requireTests: false })
+  const { stockBinding } = await import('./db03-tool-samples.mjs')
+  const tool = stockBinding('stock_lookup')
+  const custom = {
+    ...tool,
+    name: 'other_service',
+    serviceId: 'branches',
+    parameters: [{ name: 'sku', choices: ['milk'] }],
+  }
+  const many = Array.from({ length: 33 }, (_, i) => ({
+    ...custom,
+    definitionDigest: String(i).padStart(43, 'A'),
+  }))
+  for (const [n, tools] of [
+    undefined,
+    ['stock_lookup'],
+    [tool, 'submit_outbound'],
+    [tool, tool],
+    many,
+    [{ ...tool, alias: 'stock' }],
+    [{ ...tool, toolVersion: 0 }],
+    [{ ...tool, policy: { ...tool.policy, effect: 'write' } }],
+    [{ ...tool, required: [] }],
+    [{ ...tool, fields: ['sku', 'sku'] }],
+    [{ ...tool, forbidden: ['stock.submit'] }, stockBinding('submit_outbound')],
+  ].entries())
+    await f.reject(400, 'INVALID_REQUEST', '/api/action', {
+      ...saveDraft,
+      requestId: 'malformed-' + n,
+      config: { ...baseConfig, tools },
+    })
+})
+
+test('T61 | 技能缺少必需来源仍可存助手草稿，试跑前阻断，旧版引用不随新版放宽', async (t) => {
+  const { f, provider } = await journey(t)
+  const item = {
+    id: 'available',
+    version: 1,
+    action: 'stock.read',
+    effect: 'read',
+    object: '库存',
+    grain: '门店商品',
+    scope: 'current',
+    freshnessSeconds: 600,
+    count: 1,
+    required: true,
+    allowManual: false,
+    inputs: [{ name: 'store', source: 'user' }],
+    outputs: [{ name: 'available', meaning: '可用量', unit: '件' }],
+    forbidden: ['stock.submit'],
+  }
+  const skill = {
+    requestId: 'requirements',
+    id: 'stock',
+    title: '补货建议',
+    expectedRevision: 0,
+    manifest: '---\nname: stock\ndescription: 补货建议\n---\n核验可用量。',
+    requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items: [item] },
+    files: [],
+    deleted: [],
+  }
+  await f.ok('/api/v1/skills/save', skill)
+  await f.ok('/api/v1/skills/publish', { requestId: 'stock', id: 'stock', expectedRevision: 1 })
+  const config = { ...baseConfig, skills: [{ id: 'stock', version: 1 }] }
+  await f.ok('/api/action', { ...saveDraft, config })
+  const calls = provider.calls.length
+  const trial = {
+    agentId,
+    draftId: saveDraft.draftId,
+    expectedRevision: 1,
+    question: '核对库存',
+    requestId: 'blocked',
+  }
+  await f.reject(409, 'SKILL_REQUIREMENTS_MISSING', '/api/run', trial)
+  await f.ok('/api/v1/skills/save', {
+    ...skill,
+    requestId: 'no-deps',
+    expectedRevision: 1,
+    requirements: { ...skill.requirements, items: [] },
+  })
+  await f.ok('/api/v1/skills/publish', { requestId: 'stock2', id: 'stock', expectedRevision: 2 })
+  await f.reject(409, 'SKILL_REQUIREMENTS_MISSING', '/api/run', { ...trial, requestId: 'blocked2' })
+  assert.equal(provider.calls.length, calls)
+  await f.ok('/api/action', {
+    ...saveDraft,
+    config: { ...baseConfig, skills: [{ id: 'stock', version: 2 }] },
+    requestId: 'replace',
+    expectedRevision: 1,
+  })
+  await f.ok('/api/run', { ...trial, requestId: 'trial', expectedRevision: 2 })
+  assert.equal(provider.calls.length, calls + 1)
+})
+
+import { accept, authoring, begin, creation, creationFixture, deliver, prepare } from './db03-creation.mjs'
+
+test('T68 | 两店补货逐项采纳且禁止下单，改收件人后只重写交付说明，手写角色和私有标识不出站', async (t) => {
+  const { f, read, provider } = await creationFixture(t)
+  const { stockBinding } = await import('./db03-tool-samples.mjs')
+  const { creationId } = begin
+  const goal = '每天整理北店和南店近 30 个完整营业日的净销量与库存，禁止下单，任务不提交采购单'
+  const suggestions = {
+    title: '双店补货建议',
+    prompt: '检查库存与净销量。',
+    instructions: '列出需要补货的商品。',
+  }
+  const support = {
+    questions: ['两个门店使用哪个时区？'],
+    requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: false, items: [] },
+    samples: [{ question: '缺销量时可以先下单吗？', contains: '不能下单' }],
+    resources: [{ kind: 'skill', query: '库存建议', reason: '按门店商品汇总净销量。' }],
+  }
+  provider.state.response = JSON.stringify({ ...suggestions, ...support })
+  await f.ok(creation + 'start', { ...begin, goal, forbidden: '' })
+  await f.ok(creation + 'generate', prepare)
+  await f.ok(creation + 'generate', deliver)
+  const ready = await read()
+  assert.deepEqual(ready.suggestions, suggestions)
+  assert.deepEqual(ready.support, support)
+  assert.equal(ready.forbidden, '禁止下单\n不提交采购单')
+  await f.ok(creation + 'accept', { ...accept, accepted: ['title', 'instructions'], rejected: ['prompt'] })
+  const draft = () => f.ok(agents + 'draft', authoring)
+  const initial = await draft()
+  const { brief } = initial.config
+  assert.equal(initial.config.prompt, undefined)
+  assert.equal(brief.instructions, suggestions.instructions)
+  assert.deepEqual(brief.source, { creationId, batch: 2 })
+  assert.deepEqual(brief.questions, support.questions)
+  assert.deepEqual(brief.schedule, 'pending')
+  assert.ok(brief.restrictions.includes('procurement.fulfill'))
+  assert.deepEqual((await f.ok(agents + 'samples', { agentId })).items, [])
+  const save = (config, requestId, expectedRevision = 1) => ({
+    ...saveDraft,
+    requestId,
+    expectedRevision,
+    config,
+  })
+  await f.reject(409, 'CREATION_REVIEW_REQUIRED', '/api/run', {
+    ...authoring,
+    expectedRevision: 1,
+    question: '试试',
+    requestId: 'trial',
+  })
+  for (const [i, config] of [
+    { tools: [] },
+    { ...initial.config, brief: { ...brief, source: { creationId: 'another', batch: 2 } } },
+    { ...initial.config, brief: { ...brief, restrictions: [], forbidden: '' } },
+    { ...initial.config, tools: [stockBinding('purchase_fulfillment')] },
+  ].entries())
+    await f.reject(409, 'CREATION_RESTRICTION', '/api/action', save(config, 'reject-' + i))
+  for (const [index, recipient] of [
+    { actor: 'node', epoch: 1 },
+    { actor: 'reader', epoch: 3 },
+    { actor: 'southAdmin', epoch: 1 },
+  ].entries())
+    await f.reject(
+      403,
+      'FORBIDDEN',
+      '/api/action',
+      save({ ...initial.config, brief: { ...brief, recipient } }, 'recipient-' + index),
+    )
+  await f.ok('/api/v1/souls/import', {
+    id: 'handwritten',
+    title: '手写角色',
+    requestId: 'manual',
+    body: '手写私有角色原文',
+    overwrite: false,
+    expectedRevision: 0,
+  })
+  await f.ok('/api/v1/souls/publish', { id: 'handwritten', requestId: 'publish', expectedRevision: 1 })
+  const { prompt, ...rest } = baseConfig
+  const config = {
+    ...rest,
+    soul: { id: 'handwritten', version: 1 },
+    brief: { ...brief, questions: [], schedule: 'manual', recipient: { actor: 'reader', epoch: 1 } },
+  }
+  await f.ok('/api/action', save(config, 'manual'))
+  await f.reject(409, 'REVISION_CONFLICT', '/api/action', save(config, 'conflict'))
+  const current = { ...config, brief: { ...config.brief, recipient: { actor: 'reviewer', epoch: 1 } } }
+  await f.ok('/api/action', save(current, 'recipient', 2))
+  await f.ok(creation + 'revise', {
+    creationId,
+    requestId: 'timezone',
+    expectedRevision: 4,
+    draftRevision: 3,
+    goal: '两店按北京时间，以近 30 个完整营业日净销量为准。',
+    forbidden: '',
+  })
+  assert.match((await read()).forbidden, /禁止下单/)
+  const instructions = '按门店和商品列出建议，面向值班复核人员。'
+  provider.state.response = JSON.stringify({ ...suggestions, instructions })
+  await f.ok(creation + 'generate', {
+    ...prepare,
+    requestId: 'again',
+    expectedRevision: 5,
+    focus: 'instructions',
+  })
+  await f.ok(creation + 'generate', { ...deliver, requestId: 'again-send', expectedRevision: 6, batch: 6 })
+  assert.deepEqual((await read()).suggestions, { instructions })
+  await f.ok(creation + 'accept', {
+    ...accept,
+    requestId: 'accept2',
+    batch: 6,
+    expectedRevision: 7,
+    draftRevision: 3,
+    accepted: ['instructions'],
+  })
+  await f.start()
+  assert.deepEqual((await draft()).config, {
+    ...current,
+    brief: { ...current.brief, instructions, source: { creationId, batch: 6 } },
+  })
+  assert.equal((await read()).state, 'completed')
+  assert.doesNotMatch(JSON.stringify(provider.calls), /手写私有角色原文|handwritten|reviewer|reader/)
+  assert.equal(provider.calls.length, 3)
+  assert.deepEqual((await f.ok(agents + 'reviewList')).items, [])
+  // Rejecting a focused alternative must leave the earlier confirmation intact.
+  provider.state.response = JSON.stringify({ instructions: '弃用这个版本。' })
+  await f.ok(creation + 'generate', {
+    ...prepare,
+    requestId: 'alternative',
+    expectedRevision: 8,
+    focus: 'instructions',
+  })
+  await f.ok(creation + 'generate', {
+    ...deliver,
+    requestId: 'alternative-send',
+    expectedRevision: 9,
+    batch: 9,
+  })
+  assert.equal((await read()).suggestions.instructions, '弃用这个版本。')
+  await f.ok(creation + 'accept', {
+    ...accept,
+    requestId: 'reject3',
+    batch: 9,
+    expectedRevision: 10,
+    draftRevision: 4,
+    accepted: [],
+    rejected: ['instructions'],
+  })
+  assert.ok((await read()).confirmed.includes('instructions'))
+  await f.ok(creation + 'generate', { ...prepare, requestId: 'general', expectedRevision: 11 })
+  await f.ok(creation + 'generate', {
+    ...deliver,
+    requestId: 'general-send',
+    expectedRevision: 12,
+    batch: 12,
+  })
+  assert.equal((await read()).state, 'completed')
+  assert.equal((await draft()).config.brief.instructions, instructions)
+  provider.state.response = JSON.stringify({ title: '只返回了名称' })
+  await f.ok(creation + 'generate', {
+    ...prepare,
+    requestId: 'missing-field',
+    expectedRevision: 13,
+    focus: 'instructions',
+  })
+  await f.ok(creation + 'generate', {
+    ...deliver,
+    requestId: 'missing-send',
+    expectedRevision: 14,
+    batch: 14,
+  })
+  assert.equal((await read()).state, 'failed')
+  assert.ok((await read()).confirmed.includes('instructions'))
+})
+
+test('T68 | 文本任务不强制推荐工具，模型不能写收件人、已确认依赖、调度或能力标识', async (t) => {
+  const { f, provider, read } = await creationFixture(t)
+  await f.ok(creation + 'start', { ...begin, goal: '帮忙润色文字', forbidden: '' })
+  const suggestion = { title: '文稿校正', prompt: '逐句润色文字。' }
+  let expectedRevision = 1
+  for (const bad of [
+    { recipient: 'admin' },
+    { schedule: 'daily' },
+    { tools: [] },
+    { resources: [{ kind: 'tool', query: '下单', reason: '必要', id: 'private' }] },
+    { requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items: [] } },
+    { samples: [{ question: '触发', contains: '提交', required: true }] },
+    { instructions: 'a'.repeat(2001) },
+    { questions: [''] },
+    { questions: ['重复', '重复'] },
+    undefined,
+  ]) {
+    provider.state.response = JSON.stringify({ ...suggestion, ...bad })
+    await f.ok(creation + 'generate', {
+      ...prepare,
+      requestId: 'prepare' + expectedRevision,
+      expectedRevision,
+    })
+    expectedRevision++
+    await f.ok(creation + 'generate', {
+      ...deliver,
+      requestId: 'deliver' + expectedRevision,
+      expectedRevision,
+      batch: expectedRevision,
+    })
+    expectedRevision++
+    assert.equal((await read()).state, bad ? 'failed' : 'ready')
+  }
+  await f.ok(creation + 'accept', {
+    ...accept,
+    accepted: ['title', 'prompt'],
+    expectedRevision,
+    batch: expectedRevision - 1,
+  })
+  const { config } = await f.ok(agents + 'draft', authoring)
+  assert.equal(config.prompt, suggestion.prompt)
+  assert.equal(config.brief.schedule, 'manual')
+  assert.deepEqual(config.tools, [])
+  assert.deepEqual(config.brief.restrictions, [])
+  await f.reject(409, 'CREATION_RESTRICTION', '/api/action', {
+    ...saveDraft,
+    agentId: 'forged',
+    draftId: 'forged',
+    config,
+  })
+})
+
+test('T68 | 角色和职责互斥，名称与正文边界，两个协作者可保存，第三个和继承禁令的读操作拒绝', async (t) => {
+  const { creationGrant, advice } = await import('./db03-creation.mjs')
+  const { readyRelease } = await import('./db03-journey.mjs')
+  const { startEnterprise } = await import('./db03-enterprise-fixture.mjs')
+  const { stockBinding } = await import('./db03-tool-samples.mjs')
+  const { f, provider } = await journey(t, {
+    capabilities: ['jobs', 'collaboration', 'enterprise', 'creation'],
+    async setup(f) {
+      await startEnterprise(t, f)
+      allow(f, 'admin', 'creation', 'start read generate accept')
+      for (const actor of ['admin', 'reader']) allow(f, actor, 'agents.collab', 'list read')
+    },
+  })
+  async function helper(id, tools = []) {
+    const release = await readyRelease(f, {
+      agentId: id,
+      draftId: id,
+      key: id,
+      purpose: 'delegate',
+      fields: tools.length ? ['text', 'delegate', 'tools', 'inventory'] : ['text', 'delegate'],
+      config: { ...baseConfig, tools },
+    })
+    return { agentId: id, basisId: release.basisId, version: release.version, required: true }
+  }
+  const first = await helper('first-review')
+  const second = await helper('second-review')
+  const inventory = await helper('stock-review', [stockBinding('stock_lookup')])
+  const prompt = '文'.repeat(6000)
+  const form = {
+    ...saveDraft,
+    title: '稿'.repeat(100),
+    config: { ...baseConfig, prompt, collaborators: [first, second] },
+  }
+  await f.ok('/api/action', form)
+  for (const [i, bad] of [
+    { title: form.title + '稿' },
+    { config: { ...form.config, prompt: prompt + '文' } },
+    { config: { ...form.config, soul: { id: 'soul', version: 1 } } },
+    { config: { ...form.config, collaborators: [first, second, inventory] } },
+  ].entries())
+    await f.reject(400, 'INVALID_REQUEST', '/api/action', {
+      ...form,
+      ...bad,
+      requestId: 'bad-' + i,
+      expectedRevision: 1,
+    })
+  await f.ok('/api/v1/connections/grant', {
+    ...creationGrant,
+    requestId: 'grant-creation',
+    expectedRevision: 0,
+    expiresMs: Date.now() + 3600000,
+  })
+  provider.state.response = JSON.stringify(advice)
+  await f.ok(creation + 'start', {
+    ...begin,
+    forbidden: '禁止查询库存',
+    draft: { ...begin.draft, revision: 1 },
+  })
+  await f.ok(creation + 'generate', prepare)
+  await f.ok(creation + 'generate', deliver)
+  await f.ok(creation + 'accept', { ...accept, draftRevision: 1 })
+  const { config } = await f.ok(agents + 'draft', authoring)
+  assert.deepEqual(config.collaborators, [first, second])
+  assert.equal(config.prompt, prompt)
+  await f.reject(409, 'CREATION_RESTRICTION', '/api/action', {
+    ...form,
+    requestId: 'indirect',
+    expectedRevision: 2,
+    config: { ...config, collaborators: [inventory] },
+  })
+  assert.equal((await f.ok(agents + 'draft', authoring)).revision, 2)
+})
+
+test('T68 | 无差异返回可重新匹配，尚待处理的建议、未发送、费用未知或取消时不可生成方案', async (t) => {
+  const { creationGrant } = await import('./db03-creation.mjs')
+  const { f, provider } = await journey(t, {
+    capabilities: ['creation', 'catalog', 'capabilities'],
+    setup(f) {
+      allow(f, 'admin', 'creation', 'start read generate accept cancel match plan')
+      allow(f, 'admin', 'capabilities', 'describe search')
+    },
+  })
+  const { creationId } = begin
+  await f.ok('/api/v1/connections/grant', {
+    ...creationGrant,
+    requestId: 'grant-creation',
+    expectedRevision: 0,
+    expiresMs: Date.now() + 3600000,
+  })
+  await f.ok('/api/action', saveDraft)
+  await f.ok(creation + 'start', { ...begin, draft: { ...begin.draft, revision: 1 } })
+  const request = (expectedRevision) => ({
+    creationId,
+    requestId: 'match' + expectedRevision,
+    expectedRevision,
+    query: '文字',
+    maxCostE8: 0,
+    requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items: [] },
+  })
+  const deny = (revision) => f.reject(409, 'REVISION_CONFLICT', creation + 'match', request(revision))
+  provider.state.response = JSON.stringify({ title: saveDraft.title, prompt: baseConfig.prompt })
+  await f.ok(creation + 'generate', prepare)
+  await deny(2)
+  await f.ok(creation + 'generate', deliver)
+  assert.equal((await f.ok(creation + 'read', { creationId })).state, 'completed')
+  const plan = await f.ok(creation + 'match', request(3))
+  assert.equal(plan.state, 'ready')
+  assert.equal(plan.calls, 0)
+  assert.deepEqual(await f.ok(creation + 'plan', { creationId }), plan)
+  provider.state.response = JSON.stringify({ title: '新建议' })
+  await f.ok(creation + 'generate', { ...prepare, requestId: 'prepare4', expectedRevision: 3 })
+  await f.ok(creation + 'generate', { ...deliver, requestId: 'deliver4', expectedRevision: 4, batch: 4 })
+  assert.equal((await f.ok(creation + 'read', { creationId })).state, 'ready')
+  await deny(5)
+  provider.state.response = null
+  await f.ok(creation + 'generate', { ...prepare, requestId: 'prepare6', expectedRevision: 5 })
+  await f.ok(creation + 'generate', { ...deliver, requestId: 'deliver6', expectedRevision: 6, batch: 6 })
+  assert.equal((await f.ok(creation + 'read', { creationId })).state, 'unknown')
+  await deny(7)
+  await f.ok(creation + 'cancel', { creationId, requestId: 'cancel', expectedRevision: 7 })
+  await deny(8)
+})
+
+import { upgradeScenario, upgradePath } from './db03-upgrades.mjs'
+
+test('T71 | 同一来源影响三个助手，忽略一个并断线恢复两稿，保留来源、试跑门槛和原默认与试点', async (t) => {
+  const gateway = []
+  const {
+    f,
+    list,
+    begin,
+    advance,
+    send,
+    publish: upgrade,
+    live,
+    frozen,
+  } = await upgradeScenario(t, {
+    agents: ['clerk', 'desk', 'salesperson'],
+    observe(path, body) {
+      if (path.endsWith('/onboarding')) gateway.push(body.op)
+    },
+  })
+  const source = live.clerk
+  const target = await candidate(f, { agentId, draftId: 'trial-route', config: baseConfig })
+  const trial = await route(f, (await publish(f, target)).version, {
+    key: 'trial-route',
+    fields: ['text', 'tools'],
+  })
+  await f.ok('/api/v1/deployments/setDefault', {
+    requestId: 'pin-default',
+    basisId: source.basisId,
+    expectedRevision: 0,
+  })
+  await f.ok('/api/v1/deployments/pilot', {
+    requestId: 'pin-pilot',
+    basisId: trial.basisId,
+    expectedRevision: 0,
+    members: ['reader'],
+    expiresMs: Date.now() + 180000,
+  })
+  const routeOf = (actor) => f.ok(agents + 'resolveRoute', { agentId }, actor)
+  const before = await Promise.all(['admin', 'reader'].map(routeOf))
+  assert.equal(before[0].basisId, source.basisId)
+  assert.equal(before[1].basisId, trial.basisId)
+  assert.deepEqual((await list()).items, [])
+  await upgrade(undefined, 0, { connectionId: 'coast', serviceId: 'coastal' })
+  assert.deepEqual((await list()).items, [])
+  const replacement = await upgrade()
+  const page = await list()
+  assert.deepEqual(
+    page.items.map((x) => x.key.agentId),
+    ['clerk', 'desk', 'salesperson'],
+  )
+  assert.equal(new Set(page.items.map((x) => x.key.eventId)).size, 1)
+  assert.ok(
+    page.items.every((x) => x.service.from === 1 && x.service.to === 2 && x.difference === 'compatible'),
+  )
+  assert.deepEqual((await list()).items, page.items)
+  assert.deepEqual((await send('list', {}, 'reader')).items, [])
+  await f.reject(403, 'FORBIDDEN', upgradePath, { step: 'list' }, 'reviewer')
+  const ignore = { requestId: 'ignore', key: page.items[2].key, reason: 'not_needed' }
+  assert.deepEqual(await send('ignore', ignore), { phase: 'ignored' })
+  assert.deepEqual(await send('ignore', ignore), { phase: 'ignored' })
+  await f.reject(409, 'SUBMISSION_CONFLICT', upgradePath, { step: 'ignore', ...ignore, reason: 'defer' })
+  const selected = (await list()).items
+  assert.equal(selected.length, 2)
+  const batch = await begin(selected, 'selected')
+  assert.deepEqual(await begin(selected, 'selected'), batch)
+  const query = { step: 'result', batchId: batch.batchId, slot: 0 }
+  const counts = () =>
+    f.sql((db) =>
+      db
+        .prepare(
+          `SELECT
+          (SELECT count(*) FROM m_audit_event WHERE action='creation.upgradeDrafts') AS receipts,
+          (SELECT count(*) FROM m_agent_draft) AS drafts,
+          (SELECT count(*) FROM m_upgrade_result) AS results`,
+        )
+        .get(),
+    )
+  const unprocessed = counts()
+  gateway.length = 0
+  await f.reject(409, 'DELIVERY_UNKNOWN', upgradePath, query)
+  await f.reject(400, 'INVALID_REQUEST', upgradePath, { ...query, requestId: 'first-upgrade' })
+  await f.reject(400, 'INVALID_REQUEST', upgradePath, { ...query, slot: batch.count })
+  assert.deepEqual(gateway, [])
+  assert.deepEqual(counts(), unprocessed)
+  const first = await advance(batch.batchId, 0, 'first-upgrade')
+  assert.equal(first.phase, 'created')
+  await f.start()
+  const history = await send('history')
+  assert.equal(history.items[0].batchId, batch.batchId)
+  assert.equal(history.items[0].processed, 1)
+  const recorded = counts()
+  gateway.length = 0
+  assert.deepEqual(await f.ok(upgradePath, query), first)
+  assert.deepEqual(gateway, ['lookup', 'readResult'])
+  assert.deepEqual(counts(), recorded)
+  assert.deepEqual(await advance(batch.batchId, 0, 'first-upgrade'), first)
+  await f.reject(409, 'SUBMISSION_CONFLICT', upgradePath, {
+    ...query,
+    step: 'advance',
+    slot: 1,
+    requestId: 'first-upgrade',
+  })
+  assert.deepEqual(await advance(batch.batchId, 0), first)
+  const second = await advance(batch.batchId, 1)
+  assert.equal(second.phase, 'created')
+  assert.notEqual(first.draftId, second.draftId)
+  for (const result of [first, second]) {
+    const key = { agentId: result.agentId, draftId: result.draftId }
+    const actual = await f.ok(agents + 'draft', key)
+    assert.equal(actual.revision, 1)
+    const [changed] = actual.config.tools
+    assert.equal(changed.serviceDigest, replacement.digest)
+    assert.equal(changed.definitionDigest, replacement.tools[0].definitionDigest)
+    assert.equal(changed.version, 2)
+    assert.deepEqual(changed.fields, ['sku', 'available'])
+    assert.deepEqual(changed.parameters, frozen.parameters)
+    assert.deepEqual(changed.policy, frozen.policy)
+    assert.deepEqual(changed.forbidden, frozen.forbidden)
+    const old = await f.ok(agents + 'draft', { agentId: key.agentId, draftId: key.agentId + '-original' })
+    assert.deepEqual(old.config.tools, [frozen])
+    const review = { ...key, expectedRevision: 1 }
+    assert.equal((await f.ok(agents + 'readiness', review)).needsTrial, true)
+    await f.reject(409, 'TEST_REQUIRED', agents + 'submit', {
+      ...review,
+      requestId: result.draftId,
+      reserve: false,
+    })
+  }
+  assert.deepEqual((await list()).items, [])
+  assert.deepEqual(await Promise.all(['admin', 'reader'].map(routeOf)), before)
+  const paths = (await f.ok(agents + 'available', {})).items
+  assert.deepEqual(paths.find((p) => p.basisId === source.basisId).tools, [frozen])
+  await f.stop()
+  f.sql((db) => {
+    const items = db
+      .prepare('SELECT phase,reason,draft_id FROM m_upgrade_decision WHERE tenant_id=? ORDER BY agent_id')
+      .all('north')
+    assert.deepEqual(
+      items.map((x) => [x.phase, x.reason]),
+      [
+        ['created', null],
+        ['created', null],
+        ['ignored', 'not_needed'],
+      ],
+    )
+    for (const { draft_id } of items.slice(0, 2))
+      assert.equal(
+        db
+          .prepare('SELECT source_version FROM m_agent_draft WHERE tenant_id=? AND draft_id=?')
+          .get('north', draft_id).source_version,
+        1,
+      )
+    const plan = db
+      .prepare(
+        'EXPLAIN QUERY PLAN SELECT agent_id,version FROM m_release_asset WHERE tenant_id=? AND kind=? AND asset_id=? AND asset_ver=?',
+      )
+      .all('north', 'tool', frozen.serviceDigest + '-' + frozen.definitionDigest, frozen.toolVersion)
+    assert.ok(plan.some((row) => row.detail.includes('ix_upgrade_asset')))
+  })
+})
+
+test('T71 | 技能升级只改所选的确切版本，新增业务要求停在待核，不替旧版扩权', async (t) => {
+  const { f } = await journey(t, {
+    requireTests: false,
+    capabilities: ['creation', 'capabilities', 'upgrade'],
+    setup(f) {
+      allow(f, 'admin', 'creation', 'upgradeDrafts')
+      allow(f, 'admin', 'capabilities', 'describe')
+    },
+  })
+  const skill = async (revision, items = []) => {
+    await f.ok('/api/v1/skills/save', {
+      requestId: 'stock-' + revision,
+      id: 'stock',
+      title: '补货建议',
+      expectedRevision: revision - 1,
+      manifest: '---\nname: stock\ndescription: 补货建议\n---\n核验可用量。第 ' + revision + ' 版。',
+      requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items },
+      files: [],
+      deleted: [],
+    })
+    await f.ok('/api/v1/skills/publish', {
+      requestId: 'open-' + revision,
+      id: 'stock',
+      expectedRevision: revision,
+    })
+  }
+  const send = (step, params = {}) => f.ok(upgradePath, { step, ...params })
+  const run = async (item, id) => {
+    const { batchId } = await send('start', { items: [item.key], requestId: 'start-' + id })
+    return send('advance', { batchId, slot: 0, requestId: 'advance-' + id })
+  }
+  await skill(1)
+  const config = { ...baseConfig, skills: [{ id: 'stock', version: 1 }] }
+  await publish(f, await candidate(f, { config }))
+  assert.equal((await send('list')).items.length, 0)
+  await skill(2)
+  const first = await send('list')
+  assert.equal(first.items.length, 1)
+  const [item] = first.items
+  assert.equal(item.kind, 'skill')
+  assert.equal(item.from, 1)
+  assert.equal(item.to, 2)
+  assert.equal(item.difference, 'compatible')
+  const draft = await run(item, 2)
+  assert.equal(draft.phase, 'created')
+  const upgraded = await f.ok(agents + 'draft', { agentId, draftId: draft.draftId })
+  assert.deepEqual(upgraded.config, { ...config, skills: [{ id: 'stock', version: 2 }] })
+  await skill(3, [
+    {
+      id: 'available',
+      version: 1,
+      action: 'stock.read',
+      effect: 'read',
+      object: '库存',
+      grain: '门店商品',
+      scope: 'current',
+      freshnessSeconds: 600,
+      count: 1,
+      required: true,
+      allowManual: false,
+      inputs: [{ name: 'store', source: 'user' }],
+      outputs: [{ name: 'available', meaning: '可用量', unit: '件' }],
+      forbidden: ['stock.submit'],
+    },
+  ])
+  const [newer] = (await send('list')).items
+  assert.equal(newer.from, 1)
+  assert.equal(newer.to, 3)
+  assert.equal(newer.difference, 'definition')
+  assert.equal((await run(newer, 3)).phase, 'review')
+  const old = await f.ok(agents + 'draft', { agentId, draftId: saveDraft.draftId })
+  assert.deepEqual(old.config, config)
+  assert.deepEqual(
+    (await f.ok(agents + 'draft', { agentId, draftId: draft.draftId })).config,
+    upgraded.config,
   )
 })

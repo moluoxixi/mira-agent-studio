@@ -12,24 +12,3 @@ export function csvText(rows: unknown[][]) {
     .join('\r\n')
   return '\ufeff' + content
 }
-export function tableData(text: string) {
-  const result: string[][] = []
-  let inside = false
-  for (const line of text.split('\n')) {
-    if (!line.includes('|')) {
-      if (inside) break
-      continue
-    }
-    const row = line
-      .trim()
-      .replace(/^\||\|$/g, '')
-      .split('|')
-      .map((s) => s.trim())
-    if (row.every((v) => /^:?-+:?$/.test(v))) continue
-    if (row.length > 1) {
-      inside = true
-      result.push(row)
-    }
-  }
-  return result.length >= 2 ? result : []
-}

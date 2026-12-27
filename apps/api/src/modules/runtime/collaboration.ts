@@ -5,12 +5,12 @@ import { Suspension, type Offer } from '../operations/public.ts'
 import type { Reservation } from '@mira/runner/sandbox'
 import { admit, beginExternal, endExternal } from '../billing/public.ts'
 import { messageRequest, readRequest, delegate, CancelRemote } from '../../protocols/public.ts'
-import { beginEgress, projectQuestion, projectReply } from '../connections/public.ts'
+import { beginEgress, projectQuestion, projectReply } from '../egress/public.ts'
 import type { DataField } from '@mira/domain/egress'
 import type { Origin } from '@mira/contracts/knowledge'
 import type { ResourceFile } from '@mira/contracts/files'
-import type { RunContext } from './context.ts'
-import type { Runtime } from './runtime.ts'
+import type { ChatRequest } from '@mira/contracts/sessions'
+import type { Execution, RunContext, Send } from './context.ts'
 
 export async function collaborate(
   ctx: RunContext,
@@ -19,7 +19,14 @@ export async function collaborate(
     draft: boolean
     slots?: Reservation
     children: Map<string, AbortController>
-    runChild: Runtime['run']
+    runChild: (
+      user: string,
+      request: ChatRequest,
+      signal: AbortSignal,
+      deliver: Send,
+      checkSession: () => void,
+      exec: Execution,
+    ) => Promise<void>
   },
 ) {
   const {

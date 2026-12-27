@@ -23,7 +23,8 @@ import { backupData, restoreData, verifiedSnapshot } from '../../../src/infrastr
 import { archiveProjection, restoreProjection } from '../../../src/infrastructure/storage/central-backup.ts'
 import { tables, recoveryTables } from '../../../src/infrastructure/storage/tables.ts'
 import { Envelope } from '../../../src/infrastructure/objects/objects.ts'
-import { recoveryApi, recoveryTick } from '../../../src/modules/recovery/recovery.ts'
+import { recoveryTick } from '../../../src/modules/recovery/recovery.ts'
+import { recoveryApi } from '../../../src/modules/recovery-drills/public.ts'
 import {
   appendErasure,
   assertRestoredCurrent,
@@ -32,11 +33,12 @@ import {
   withRecoveryLedger,
   trackGrantChanges,
   latestErasure,
-} from '../../../src/modules/recovery/recovery-ledger.ts'
+  currentChecks,
+  verifyDrill,
+} from '../../../src/modules/recovery-guard/public.ts'
 import { initNotify, notifyApi, tickNotify } from '../../../src/modules/inbox/notify.ts'
 import { claimJob } from '../../../src/modules/jobs/job-ownership.ts'
-import { eventPage } from '../../../src/modules/jobs/job-events.ts'
-import { currentChecks, verifyDrill } from '../../../src/modules/recovery/recovery-checks.ts'
+import { eventPage } from '../../../src/modules/job-events/public.ts'
 import { deliveryState, tickTerminal } from '../../../src/modules/jobs/terminal-notices.ts'
 import { candidates, expireCopies } from '../../../src/modules/recovery/recovery-copies.ts'
 import { defaultPlan, type RecoveryBoard } from '@mira/domain/recovery'

@@ -1,5 +1,5 @@
 import { publicProgress } from '../operations/public.ts'
-import { jobSourcesVisible } from '../knowledge/public.ts'
+import { jobSourcesVisible } from '../library-access/public.ts'
 import { emitEvent } from '../logs/public.ts'
 import { exportCheck } from '../governance/public.ts'
 import { type Action } from '@mira/domain/types'
@@ -9,13 +9,6 @@ import { type JobRepository } from './repository.ts'
 
 // A browser snapshot never authorizes a new download. Recheck the original
 // objects and issue only the requested projection, without unrelated fields.
-export function originalAttachment(repo: JobRepository, user: string, x: Action) {
-  const job = repo.viewJob(user, x)
-  const { team } = repo.store.space(user, job.team)
-  const denied = exportCheck(repo.store, team, user)(job, 'attachment')
-  allow(!denied, denied)
-  return required(job.files[number(x.index, 3, 0)])
-}
 export function exportContent(repo: JobRepository, user: string, x: Action, audit = true) {
   const { team, me } = repo.store.space(user, text(x.team))
   const kind = x.kind

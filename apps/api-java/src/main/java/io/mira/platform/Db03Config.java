@@ -2,6 +2,10 @@ package io.mira.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +22,8 @@ record Db03Config(
         Secrets secrets,
         JsonNode tenants,
         Map<String, String> environment) {
+
+    static final String BACKEND = "java";
 
     static Db03Config load(Path path, Map<String, String> env) throws IOException {
         var input = Json.object(Files.readAllBytes(path));
@@ -44,7 +50,7 @@ record Db03Config(
         for (var tenant : input.path("tenants")) {
             if (!tenants.add(Fields.id(tenant, "tenant"))) throw Failure.invalid();
         }
-        String verifier = Secrets.hash("DB03", Database.BACKEND, "sqlite", id, Boolean.toString(rehearsal), key);
+        String verifier = Secrets.hash("DB03", BACKEND, "sqlite", id, Boolean.toString(rehearsal), key);
         String journal = env.get("MIRA_DB03_JOURNAL_KEY");
         if (journal != null) {
             if (!journal.matches("[0-9a-f]{64}") || key.equals(journal)) throw Failure.invalid();

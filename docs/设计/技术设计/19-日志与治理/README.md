@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [18 用量与预算](../18-用量与预算/README.md)　/　下一章 [20 部署与恢复](../20-部署与恢复/README.md)　/　交互对应 [12 用量日志与恢复](../../交互设计/12-用量日志与恢复/README.md)
 
-**企业接入规则。** 区分本人确认、企业结果和产品发布审核。通知仅作提醒。审计、系统日志和运行记录分别授权，跳转时检查现权。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**企业接入规则。** 区分本人确认、企业结果和产品发布审核。通知仅作提醒。审计、系统日志和运行记录分别授权，跳转时检查现权。
 
 空间加入、角色、授权、停用与模式切换由 Mira 077 审计。G 的 203 分别记录入口、本次决定、适配包和命中或取得凭据的依据、受托链、原号、发件、观测和交付。只有内部调用通过受限追踪号关联，不把外部应用单据复制进 Mira 日志。
 
@@ -36,7 +36,7 @@
 
 服务入口日志记录规范化路由、请求编号、方法、状态和耗时。已断开的请求可记为 499。业务记录中的正文、工具入参、原始回包、连接地址和密钥不属于通用日志字段。有原始证据需求时回到按业务权限开放的页面。日志查询也要核对当前角色、任务、成员、工号和来源授权。
 
-可选追踪支持 OTLP HTTP 或直接接入 Langfuse，二者互斥。运行和协作分别构造追踪跨度。A2A 关联另由 `MIRA_A2A_TRACING` 控制。外部追踪中断不能改变业务回执状态。日志保留按类别配置，未配置时显示 90 天、归档、全部级别。预览处理范围后按批次归档或清理，失败重试要确认仍为同一范围。归档复核、业务数据保留和数据库备份分别处理。
+从「平台治理 → 系统日志」核对当前可见记录，从「运营分析 → 任务追溯」按任务定位。采集缺口须核原始任务或网关记录。外部追踪若另行部署，应限制接收范围，其故障不能改变业务回执状态。保留与恢复另核适用范围和审批。
 
 ## 02　变更影响如何传递
 
@@ -68,7 +68,7 @@
 
 企业提醒须同时满足部署端已登记路线、当前租户开启、本人同意且未过期。发送中、已送达、已阻止、未送达和待确认分别处理。收到通知只提供返回工作台的入口，真正完成业务操作必须在对应页面核验。
 
-### 企业运维与追溯（待实现）
+### 企业运维与追溯
 
 审计按租户记录操作者、适用空间、变更前后版本、结果和关联号。覆盖模式代次、收件与应用修订、直接成员变更、角色交接、停用与重授权、知识来源初次绑定、包升级、模板发布、环境选择及实例回收。敏感凭据、同步原文与查询正文不写入通用日志。跨企业查找和导出须拒绝，并保留受限的审计记录。
 
@@ -82,16 +82,15 @@
 
 ### 实现入口
 
-- [日志字段](../../../../packages/domain/src/logs.ts)　`packages/domain/src/logs.ts`
-- [日志查询](../../../../apps/api/src/modules/logs/logs-query.ts)　`apps/api/src/modules/logs/logs-query.ts`
-- [访问判断](../../../../apps/api/src/modules/logs/logs-access.ts)　`apps/api/src/modules/logs/logs-access.ts`
-- [归档和清理](../../../../apps/api/src/modules/logs/logs-retention.ts)　`apps/api/src/modules/logs/logs-retention.ts`
-- [可选追踪](../../../../apps/api/src/infrastructure/telemetry/telemetry.ts)　`apps/api/src/infrastructure/telemetry/telemetry.ts`
-- [影响分析](../../../../apps/api/src/modules/governance/impact-analysis.ts)　`apps/api/src/modules/governance/impact-analysis.ts`
-- [异常处置](../../../../apps/api/src/modules/governance/incident-api.ts)　`apps/api/src/modules/governance/incident-api.ts`
-- [首页汇总](../../../../apps/api/src/modules/inbox/inbox-home.ts)　`apps/api/src/modules/inbox/inbox-home.ts`
-- [交接表](../../../../apps/api/src/modules/inbox/inbox-handover.ts)　`apps/api/src/modules/inbox/inbox-handover.ts`
-- [提醒](../../../../apps/api/src/modules/inbox/notify.ts)　`apps/api/src/modules/inbox/notify.ts`
+- [任务追溯](../../../../apps/web/src/modules/management/runs/pages/platform/index.vue)　`apps/web/src/modules/management/runs/pages/platform/index.vue`
+- [审计日志](../../../../apps/web/src/modules/management/logs/pages/platform/index.vue)　`apps/web/src/modules/management/logs/pages/platform/index.vue`
+- [治理处置](../../../../apps/web/src/modules/management/governance/pages/platform/index.vue)　`apps/web/src/modules/management/governance/pages/platform/index.vue`
+- [站内提醒](../../../../apps/web/src/modules/workbench/inbox/pages/platform/index.vue)　`apps/web/src/modules/workbench/inbox/pages/platform/index.vue`
+- [Java 追溯](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceTrace.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceTrace.java`
+- [Hono 追溯](../../../../apps/api-hono/src/modules/governance/trace.ts)　`apps/api-hono/src/modules/governance/trace.ts`
+- [Java 提醒](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceReminders.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceReminders.java`
+- [Hono 提醒](../../../../apps/api-hono/src/modules/governance/reminders.ts)　`apps/api-hono/src/modules/governance/reminders.ts`
+- [治理回归](../../../../tests/platform/db03-governance.test.mjs)　`tests/platform/db03-governance.test.mjs`
 
 ---
 

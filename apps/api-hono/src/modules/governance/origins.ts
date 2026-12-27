@@ -1,10 +1,8 @@
 import { Database, hash, type Json } from '../core/public.ts'
 
-// The index lives only for this tenant and scan. A rejected reservation has no metered origin.
 export class Origins {
   private readonly db: Database
   private readonly tenant: string
-  private origins?: Map<string, string>
   constructor(db: Database, tenant: string) {
     this.db = db
     this.tenant = tenant
@@ -16,33 +14,29 @@ export class Origins {
     return !source.required || rights.has(String(source.required))
   }
 
-  private find(reference: string) {
-    if (!this.origins) {
-      this.origins = new Map()
-      for (const row of this.db.all('trace.origins', this.tenant)) {
-        const key = row.text('origin_key')
-        this.origins.set(hash(this.tenant, key), key)
-      }
-    }
-    return this.origins.get(reference)
-  }
   link(category: string, source: Json) {
     if (source.meterOrigin || source.jobId || source.unreserved) return
-    if (!category.startsWith('budget.') && category !== 'meter.pending') return
-    const key = category.startsWith('budget.') ? this.find(String(source.origin)) : String(source.origin)
-    if (!key) {
-      source.unreserved = true
-      return
-    }
-    const bill = this.db.one('budget.call', this.tenant, key)
+    const alert = category.startsWith('budget.')
+    if (!alert && category !== 'meter.pending') return
+    const reference = String(source.origin)
+    const bill = this.db.governance.traceCharge({
+      tenantId: this.tenant,
+      origin: alert ? null : reference,
+      reference: alert ? reference : null,
+    })
     // A later retry under the same origin must not retroactively fund a rejected request.
     const rejected = category === 'budget.limit' || category === 'budget.unpriced'
-    if (!bill || (rejected && bill.number('reserved_ms') > Number(source.occurredMs ?? 0))) {
+    if (
+      !bill ||
+      (alert && hash(this.tenant, bill.origin_key) !== reference) ||
+      (rejected && bill.reserved_ms > Number(source.occurredMs ?? 0))
+    ) {
       source.unreserved = true
       return
     }
+    const key = bill.origin_key
     source.meterOrigin = key
-    const purpose = bill.text('purpose')
+    const purpose = bill.purpose
     if (purpose.startsWith('enterprise.') && key.startsWith('enterprise/')) {
       source.required = 'enterprise.receipt'
       this.enterprise(source, key.slice('enterprise/'.length))
@@ -54,64 +48,65 @@ export class Origins {
       this.citation(source, key)
     } else {
       if (purpose.startsWith('model.')) source.required = 'models.use'
-      const owners = this.db.all('trace.executionOwner', this.tenant, key)
+      const owners = this.db.governance.traceExecutionOwner({ tenantId: this.tenant, origin: key })
       if (owners.length === 1)
-        Object.assign(source, { jobId: owners[0].text('job_id'), attemptId: owners[0].text('attempt_id') })
+        Object.assign(source, { jobId: owners[0].job_id, attemptId: owners[0].attempt_id })
     }
   }
 
   private enterprise(source: Json, outboxId: string) {
     const { db, tenant } = this
     if (!db.enabled('enterprise')) return
-    for (const step of db.all('trace.toolOwners', tenant)) {
-      const callId = step.text('call_id')
-      const out = db.one('enterprise.lookup', tenant, outboxId, callId)
-      if (!out || out.fields.consumed_ms == null) continue
-      const jobId = step.text('job_id')
-      if (db.one('enterprise.call', tenant, callId)?.fields.job_id !== jobId) continue
-      Object.assign(source, { jobId, outboxId, stepId: step.text('step_id'), callId })
-      const operation = out.fields.operation_id ?? step.fields.operation_id
-      if (operation != null) source.operationId = operation
-      const attempts = db.all('trace.sentAttempt', tenant, jobId, out.number('consumed_ms'))
-      if (attempts.length === 1) source.attemptId = attempts[0].text('attempt_id')
-      return
-    }
+    const out = db.enterprise.enterpriseBilledCall({ tenantId: tenant, outboxId })
+    if (!out) return
+    const jobId = out.job_id
+    const callId = out.call_id
+    const step = db.governance.traceToolOwner({ tenantId: tenant, callId, jobId })
+    if (!step) return
+    Object.assign(source, { jobId, outboxId, stepId: step.step_id, callId })
+    const operation = out.operation_id ?? step.operation_id
+    if (operation != null) source.operationId = operation
+    const attempts = db.governance.traceSentAttempt({ tenantId: tenant, job: jobId, sent: out.consumed_ms })
+    if (attempts.length === 1) source.attemptId = attempts[0].attempt_id
   }
 
   private delegation(source: Json, key: string) {
     const { db, tenant } = this
     if (!db.enabled('collaboration')) return
-    for (const job of db.all('trace.candidateJobs', tenant)) {
-      const jobId = job.text('job_id')
-      for (const child of db.all('collab.items', tenant, jobId)) {
-        if (key !== 'delegate-' + child.text('delegation_id') && key !== child.fields.child_run) continue
-        source.jobId = jobId
-        const root = db
-          .all('trace.attempts', tenant, jobId)
-          .find((a) => a.fields.run_id === child.fields.root_run)
-        if (root) source.attemptId = root.text('attempt_id')
-        return
-      }
-    }
+    const owners = db.collaboration.collabTraceOwners({
+      tenantId: tenant,
+      delegationId: key.startsWith('delegate-') ? key.slice('delegate-'.length) : null,
+      origin: key,
+    })
+    if (owners.length !== 1) return
+    const child = owners[0]
+    source.jobId = child.job_id
+    const root = db.governance
+      .traceAttempts({ tenantId: tenant, jobId: child.job_id })
+      .find((a) => a.run_id === child.root_run)
+    if (root) source.attemptId = root.attempt_id
   }
+
   private citation(source: Json, key: string) {
     const { db, tenant } = this
     if (!db.enabled('knowledge')) return
+    // Knowledge can be installed without jobs. Resolve only this use's candidates in batches.
+    const take = 50
+    let after = ''
     let owner: string | undefined
-    for (const job of db.all('trace.candidateJobs', tenant)) {
-      const jobId = job.text('job_id')
-      for (const citation of db.all('kb.chatSources', tenant, JSON.stringify([jobId]))) {
-        const use = db.one(
-          'kb.cite',
-          tenant,
-          citation.text('citation_id'),
-          job.text('actor'),
-          job.fields.space_id,
-        )
-        if (!use || use.fields.use_id !== key) continue
-        if (owner && owner !== jobId) return
-        owner = jobId
-      }
+    for (;;) {
+      const rows = db.knowledge.kbTraceJobs({ tenantId: tenant, useId: key, after, take })
+      if (!rows.length) break
+      const jobs = db.governance.traceCitationOwners({
+        tenantId: tenant,
+        actor: rows[0].actor,
+        spaceId: rows[0].space_id,
+        jobIds: JSON.stringify(rows.map((r) => r.job_id)),
+      })
+      if (jobs.length > 1 || (owner && jobs.length)) return
+      if (jobs.length) owner = jobs[0].job_id
+      if (rows.length < take) break
+      after = rows[rows.length - 1].job_id
     }
     if (owner) source.jobId = owner
   }

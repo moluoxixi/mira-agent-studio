@@ -1,8 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import type { RuntimeGrant } from '@mira/contracts/execution'
-import { fastRequest, openFast, type FastResource } from './fast.ts'
+import { fastRequest, openFast, type FastGateway, type FastResource } from './fast.ts'
 import { resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -147,7 +147,7 @@ export function makeRunner(
 }
 
 // Explicitly selected local rehearsal. This path has no Docker, KVM, cluster or remote credentials.
-export async function rehearsalFast(plan: RuntimeGrant, directory: string) {
+export async function rehearsalFast(plan: RuntimeGrant, prepare: () => string) {
   check(plan.provider === 'fast' && (plan.suiteId === 'E3' || plan.suiteId === 'E4') && !plan.reuse)
   const request = fastRequest({
     version: '1.3.0',
@@ -167,18 +167,20 @@ export async function rehearsalFast(plan: RuntimeGrant, directory: string) {
   }
   let item: FastResource | undefined
   let root = ''
-  const fast = openFast({
+  const allocatedAt = Date.now()
+  const gateway: FastGateway = {
     origin: 'local',
     async create(req) {
       check(!item && req.metadata['mira-request'] === plan.allocationId)
       const id = randomUUID()
-      root = mkdtempSync(resolve(directory, 'guest-'))
+      root = prepare()
+      check(root)
       item = {
         id,
         requestId: plan.allocationId,
         uid: randomUUID(),
         epoch: intent.epoch,
-        allocatedAt: Date.now(),
+        allocatedAt,
         expiresAt: intent.deadline,
         runtimeReady: true,
         dataPlaneReady: true,
@@ -195,9 +197,14 @@ export async function rehearsalFast(plan: RuntimeGrant, directory: string) {
       check(!existsSync(root))
       item = { ...item, runtimeReady: false, dataPlaneReady: false, stopped: true }
     },
-  })
+  }
+  // Only this synchronous local simulation has a single allocation instant.
+  // Verify identity at allocation, then check the real clock before handing off the empty reservation.
+  const fast = openFast(gateway, () => allocatedAt)
   const current = await fast.allocate(intent)
-  check(current, '资源待核对', 409)
+  const now = Date.now()
+  check(current && Number.isSafeInteger(now) && now >= current.allocatedAt, '资源待核对', 409)
+  if (now >= current.expiresAt - intent.saveReserveSeconds * 1000) return 'unallocated' as const
   return {
     root,
     providerReceipt: current.uid,

@@ -1,8 +1,17 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.conflict;
+import static io.mira.platform.DomainInput.found;
+import static io.mira.platform.DomainInput.object;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.mira.platform.Database.Row;
+
+import io.mira.platform.protocol.BoundedJson;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -11,11 +20,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.conflict;
-import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.object;
 
 /** An independent, loopback-only rehearsal receiver. A claimed delivery can only be queried. */
 final class Db03GovernanceReminders {
@@ -62,60 +66,103 @@ final class Db03GovernanceReminders {
         if (op.equals("notices.send") || op.equals("notices.receipt"))
             return deliver(actor, input, receiver, op.equals("notices.send"), false);
         if (!op.equals("notices.route") && !op.equals("notices.consent")) throw Failure.invalid();
-        return access.command(actor, op, input, () -> {
-            Fields.shape(input, "requestId", "channel", "enabled", "expectedRevision");
-            String tenant = actor.tenant();
-            boolean enabled = Fields.bool(input, "enabled");
-            long revision = DomainInput.expected(input);
-            Row route = db.one("reminder.route", tenant);
-            if (op.equals("notices.route")) {
-                if (revision != (route == null ? 0 : route.number("revision"))) throw conflict();
-                changed(db.update("reminder.setRoute", tenant, receiver.reference(), enabled ? 1 : 0, revision));
-            } else {
-                Row consent = db.one("reminder.consent", tenant, actor.actor());
-                if (revision != (consent == null ? 0 : consent.number("revision"))) throw conflict();
-                if (route == null || enabled && !enabled(route, receiver)) throw conflict();
-                long now = System.currentTimeMillis();
-                changed(db.update("reminder.setConsent", tenant, actor.actor(), route.number("revision"),
-                        enabled ? 1 : 0, enabled ? now + TERM : now, revision));
-            }
-            return Map.of("channel", "enterprise", "enabled", enabled, "revision", revision + 1);
-        });
+        return access.command(
+                actor,
+                op,
+                input,
+                () -> {
+                    Fields.shape(input, "requestId", "channel", "enabled", "expectedRevision");
+                    String tenant = actor.tenant();
+                    boolean enabled = Fields.bool(input, "enabled");
+                    long revision = Fields.expected(input);
+                    GovernanceStore.ReminderRouteView route =
+                            db.governance.read(new GovernanceStore.ReminderRoute(tenant));
+                    if (op.equals("notices.route")) {
+                        if (revision != (route == null ? 0 : route.revision())) throw conflict();
+                        changed(
+                                db.governance.write(
+                                        new GovernanceStore.ReminderSetRoute(
+                                                tenant,
+                                                receiver.reference(),
+                                                enabled ? 1 : 0,
+                                                revision)));
+                    } else {
+                        GovernanceStore.ReminderConsentView consent =
+                                db.governance.read(
+                                        new GovernanceStore.ReminderConsent(tenant, actor.actor()));
+                        if (revision != (consent == null ? 0 : consent.revision()))
+                            throw conflict();
+                        if (route == null || enabled && !enabled(route, receiver)) throw conflict();
+                        long now = System.currentTimeMillis();
+                        changed(
+                                db.governance.write(
+                                        new GovernanceStore.ReminderSetConsent(
+                                                tenant,
+                                                actor.actor(),
+                                                route.revision(),
+                                                enabled ? 1 : 0,
+                                                enabled ? now + TERM : now,
+                                                revision)));
+                    }
+                    return Map.of(
+                            "channel", "enterprise", "enabled", enabled, "revision", revision + 1);
+                });
     }
 
-    private static boolean enabled(Row route, Receiver receiver) {
-        return route != null && receiver != null && route.number("enabled") == 1
-                && receiver.reference().equals(route.text("receiver_ref"));
+    private static boolean enabled(GovernanceStore.ReminderRouteView route, Receiver receiver) {
+        return route != null
+                && receiver != null
+                && route.enabled() == 1
+                && receiver.reference().equals(route.receiver_ref());
     }
 
     private ObjectNode settings(Db03Actor actor, Receiver receiver) {
-        var route = db.one("reminder.route", actor.tenant());
-        var consent = db.one("reminder.consent", actor.tenant(), actor.actor());
+        var route = db.governance.read(new GovernanceStore.ReminderRoute(actor.tenant()));
+        var consent =
+                db.governance.read(
+                        new GovernanceStore.ReminderConsent(actor.tenant(), actor.actor()));
         boolean on = enabled(route, receiver);
-        boolean active = on && consent != null && consent.number("enabled") == 1
-                && consent.number("expires_ms") > System.currentTimeMillis()
-                && consent.number("route_revision") == route.number("revision");
-        return object().put("available", receiver != null).put("enabled", on).put("consent", active)
-                .put("revision", route == null ? 0 : route.number("revision"))
-                .put("consentRevision", consent == null ? 0 : consent.number("revision"))
-                .put("expiresMs", active ? consent.number("expires_ms") : 0);
+        boolean active =
+                on
+                        && consent != null
+                        && consent.enabled() == 1
+                        && consent.expires_ms() > System.currentTimeMillis()
+                        && consent.route_revision() == route.revision();
+        return object().put("available", receiver != null)
+                .put("enabled", on)
+                .put("consent", active)
+                .put("revision", route == null ? 0 : route.revision())
+                .put("consentRevision", consent == null ? 0 : consent.revision())
+                .put("expiresMs", active ? consent.expires_ms() : 0);
     }
 
     private Grant authorize(Db03Actor actor, Receiver receiver, String notice, boolean sending) {
         access.require(actor, "governance.inspect");
         access.require(actor, "notices.receipt");
         if (sending) access.require(actor, "notices.send");
-        found(db.one("notices.current", actor.tenant(), notice, actor.actor(), System.currentTimeMillis()));
+        found(
+                db.governance.read(
+                        new GovernanceStore.NoticesCurrent(
+                                actor.tenant(),
+                                notice,
+                                actor.actor(),
+                                System.currentTimeMillis())));
         var state = settings(actor, receiver);
         if (!state.path("consent").asBoolean()) throw Failure.forbidden();
         return new Grant(state.path("revision").asLong(), state.path("consentRevision").asLong());
     }
 
-    private Row current(Db03Actor actor, Receiver receiver, String notice, boolean sending) {
+    private GovernanceStore.ReminderItemView current(
+            Db03Actor actor, Receiver receiver, String notice, boolean sending) {
         var grant = authorize(actor, receiver, notice, sending);
-        Row item = found(db.one("reminder.item", actor.tenant(), notice, actor.actor()));
-        if (!item.text("receiver_ref").equals(receiver.reference()) || item.number("route_revision") != grant.route()
-                || item.number("consent_revision") != grant.consent()) throw Failure.forbidden();
+        GovernanceStore.ReminderItemView item =
+                found(
+                        db.governance.read(
+                                new GovernanceStore.ReminderItem(
+                                        actor.tenant(), notice, actor.actor())));
+        if (!item.receiver_ref().equals(receiver.reference())
+                || item.route_revision() != grant.route()
+                || item.consent_revision() != grant.consent()) throw Failure.forbidden();
         return item;
     }
 
@@ -123,39 +170,67 @@ final class Db03GovernanceReminders {
         if (send) Fields.shape(in, "requestId", "noticeId", "channel");
         else Fields.shape(in, "noticeId", "channel");
         String tenant = actor.tenant(), notice = Fields.id(in, "noticeId");
-        if (send) access.command(actor, automatic ? "notices.enterprise.auto" : "notices.send", "notices.send", in,
-                () -> current(actor, receiver, notice, true), () -> {
-                    var grant = authorize(actor, receiver, notice, true);
-                    db.update("reminder.prepare", tenant, notice, Database.id(), actor.actor(), receiver.reference(),
-                            grant.route(), grant.consent(), System.currentTimeMillis());
-                    return Map.of("deliveryId", current(actor, receiver, notice, true).text("delivery_id"));
-                });
+        if (send)
+            access.command(
+                    actor,
+                    automatic ? "notices.enterprise.auto" : "notices.send",
+                    "notices.send",
+                    in,
+                    () -> current(actor, receiver, notice, true),
+                    () -> {
+                        var grant = authorize(actor, receiver, notice, true);
+                        db.governance.write(
+                                new GovernanceStore.ReminderPrepare(
+                                        tenant,
+                                        notice,
+                                        Database.id(),
+                                        actor.actor(),
+                                        receiver.reference(),
+                                        grant.route(),
+                                        grant.consent(),
+                                        System.currentTimeMillis()));
+                        return Map.of(
+                                "deliveryId", current(actor, receiver, notice, true).delivery_id());
+                    });
         access.refreshIfExpiring(actor);
-        var delivery = db.transaction(() -> {
-            var item = current(actor, receiver, notice, send);
-            String state = item.text("state");
-            boolean claim = send && state.equals("prepared");
-            if (claim) {
-                db.requireRecovery();
-                changed(db.update("reminder.claim", tenant, notice));
-            }
-            return new Delivery(item.text("delivery_id"), claim, state);
-        });
+        var delivery =
+                db.transaction(
+                        () -> {
+                            var item = current(actor, receiver, notice, send);
+                            String state = item.state();
+                            boolean claim = send && state.equals("prepared");
+                            if (claim) {
+                                db.requireRecovery();
+                                changed(
+                                        db.governance.write(
+                                                new GovernanceStore.ReminderClaim(tenant, notice)));
+                            }
+                            return new Delivery(item.delivery_id(), claim, state);
+                        });
         if (delivery.send() || Set.of("unknown", "sending", "missing").contains(delivery.state())) {
             String state = exchange(actor, receiver, delivery);
-            db.transaction(() -> {
-                long now = System.currentTimeMillis();
-                db.update("reminder.observe", state, now, "delivered".equals(state) ? now : null,
-                        tenant, notice, delivery.id());
-                return null;
-            });
+            db.transaction(
+                    () -> {
+                        long now = System.currentTimeMillis();
+                        db.governance.write(
+                                new GovernanceStore.ReminderObserve(
+                                        state,
+                                        now,
+                                        "delivered".equals(state) ? now : null,
+                                        tenant,
+                                        notice,
+                                        delivery.id()));
+                        return null;
+                    });
         }
-        return db.transaction(() -> {
-            var row = current(actor, receiver, notice, send);
-            var result = object().put("deliveryId", row.text("delivery_id")).put("state", row.text("state"));
-            if (row.fields().get("delivered_ms") != null) result.put("deliveredMs", row.number("delivered_ms"));
-            return result;
-        });
+        return db.transaction(
+                () -> {
+                    var row = current(actor, receiver, notice, send);
+                    var result =
+                            object().put("deliveryId", row.delivery_id()).put("state", row.state());
+                    if (row.delivered_ms() != null) result.put("deliveredMs", row.delivered_ms());
+                    return result;
+                });
     }
 
     private String exchange(Db03Actor actor, Receiver receiver, Delivery delivery) {
@@ -170,7 +245,7 @@ final class Db03GovernanceReminders {
             var reply = BoundedJson.send(HTTP, request, 2000);
             Fields.shape(reply, "deliveryId", "state");
             if (!delivery.id().equals(Fields.id(reply, "deliveryId"))) return "unknown";
-            return DomainInput.choice(reply, "state", "delivered", "declined", "missing", "unknown");
+            return Fields.choice(reply, "state", "delivered", "declined", "missing", "unknown");
         } catch (Failure ignored) {
             return "unknown";
         }
@@ -181,14 +256,25 @@ final class Db03GovernanceReminders {
         var receiver = receiver(actor.tenant());
         if (receiver == null) return;
         try {
-            List<Row> pending = db.transaction(() -> {
-                var rights = access.permissions(actor);
-                if (!rights.containsAll(Set.of("governance.inspect", "notices.send", "notices.receipt"))
-                        || !settings(actor, receiver).path("consent").asBoolean()) return List.of();
-                return db.all("reminder.pending", actor.tenant(), actor.actor(), System.currentTimeMillis());
-            });
-            for (Row row : pending) {
-                String id = row.text("notice_id");
+            List<GovernanceStore.ReminderPendingView> pending =
+                    db.transaction(
+                            () -> {
+                                var rights = access.permissions(actor);
+                                if (!rights.containsAll(
+                                                Set.of(
+                                                        "governance.inspect",
+                                                        "notices.send",
+                                                        "notices.receipt"))
+                                        || !settings(actor, receiver).path("consent").asBoolean())
+                                    return List.of();
+                                return db.governance.list(
+                                        new GovernanceStore.ReminderPending(
+                                                actor.tenant(),
+                                                actor.actor(),
+                                                System.currentTimeMillis()));
+                            });
+            for (GovernanceStore.ReminderPendingView row : pending) {
+                String id = row.notice_id();
                 deliver(actor, object().put("channel", "enterprise").put("noticeId", id)
                         .put("requestId", "reminder-" + id), receiver, true, true);
             }

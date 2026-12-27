@@ -4,6 +4,7 @@ import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ why?: string | false; tip?: string }>()
 const id = useId()
+const actionId = id + '-action'
 const anchor = ref<HTMLElement>()
 const tooltip = ref<HTMLElement>()
 const visible = ref(false)
@@ -68,7 +69,8 @@ onBeforeUnmount(hide)
     ref="anchor"
     class="btn-holder"
     :tabindex="why ? 0 : undefined"
-    :aria-label="why || tip"
+    :role="why ? 'group' : undefined"
+    :aria-labelledby="why ? ($attrs.id as string) || actionId : undefined"
     :aria-describedby="why ? id : undefined"
     @mouseenter="pointer(true)"
     @mouseleave="pointer(false)"
@@ -79,6 +81,7 @@ onBeforeUnmount(hide)
     <button
       type="button"
       v-bind="$attrs"
+      :id="($attrs.id as string) || (why ? actionId : undefined)"
       :disabled="!!why"
       :aria-label="($attrs['aria-label'] as string) || tip || undefined"
       :aria-describedby="why ? id : ($attrs['aria-describedby'] as string)"

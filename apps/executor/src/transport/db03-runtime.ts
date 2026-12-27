@@ -12,7 +12,7 @@ import { acquireInstance } from '@mira/runner/instance'
 import { rehearsal } from '@mira/runner/rehearsal'
 import { checkGrant, checkReclaim, runtimeWindow } from '@mira/runner/runtime-wire'
 import { evidence } from '@mira/runner/worker-wire'
-import { lstatSync, mkdirSync } from 'node:fs'
+import { lstatSync, mkdirSync, mkdtempSync, rmdirSync } from 'node:fs'
 import { request, type IncomingMessage } from 'node:http'
 import { isAbsolute, join } from 'node:path'
 import { WorkerLog } from '../journal/worker-log.ts'
@@ -390,24 +390,26 @@ export async function runRuntimeOnce(config: Options, aliyun?: LocalAdapter) {
     try {
       allow((await authorize()) && clock.permitted(false))
       host = compute ? rehearsalHost(compute, key, grant, true) : undefined
-      if (aliyun) {
-        check(host)
-        const root = host.prepare()
-        const attached = await aliyun.attach(grant, root, command, authorize, host.closed)
-        if (attached === 'unallocated') {
-          clearInterval(pulse)
-          await renewing
-          allow(!grant.reuse && ticket.ownerEpoch === 1 && (await status()).state === 'creating')
-          allow(!lost.signal.aborted && clock.permitted(true))
-          host.cancelReservation(root)
-          const result = await command('observe', { outcome: 'unallocated', finalRefusal: true })
-          check(result.state === 'aborted')
-          confirmed = true
-          ledger.state(runId, 'released')
-          return result
-        }
-        resource = attached
-      } else resource = await rehearsalFast(grant, host?.folder ?? directory)
+      let reservation: string | undefined
+      const prepare = () => (reservation = host ? host.prepare() : mkdtempSync(join(directory, 'guest-')))
+      const attached = aliyun
+        ? await aliyun.attach(grant, prepare(), command, authorize, host?.closed)
+        : await rehearsalFast(grant, prepare)
+      if (attached === 'unallocated') {
+        clearInterval(pulse)
+        await renewing
+        allow(!grant.reuse && ticket.ownerEpoch === 1 && (await status()).state === 'creating')
+        allow(!lost.signal.aborted && clock.permitted(true))
+        check(reservation)
+        if (host) host.cancelReservation(reservation)
+        else rmdirSync(reservation)
+        const result = await command('observe', { outcome: 'unallocated', finalRefusal: true })
+        check(result.state === 'aborted')
+        confirmed = true
+        ledger.state(runId, 'released')
+        return result
+      }
+      resource = attached
       const { root, providerReceipt, expiresAt } = resource
       host?.opened(root, providerReceipt)
       clock.limit(expiresAt)

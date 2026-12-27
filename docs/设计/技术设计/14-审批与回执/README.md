@@ -28,6 +28,8 @@
 
 ### 一个原操作号，分别查平台进度和企业事实
 
+`jobs.list` 与 `enterprise.todo` 均省略 `registration`。自定义工具的 87 字符标识在两份列表中都显示为“企业工具”，不从摘要推导工具配置。读取详情时须核登记对象、工具标识和授权一致。`ready` 只表示待发送。仅[原单的未发只读查询](../10-对话与任务/README.md#什么时候需要用户回来处理)可凭明确标记取消，待审写入和已发查单仍走原业务处理。
+
 1. U 用获准助手查询库存，仓储按 U 可访问的仓库返回数据。确认“绿茶 2 箱”前展示来源、接收方、库存单位和影响。改仓库、数量或附件需重新确认。
 2. Mira 核对动作、空间、资源、意图及委托，登记稳定步骤键。按企业认可的单据行与发生批次，或受信的首次业务意图，先核是否同一次办理。独立 G 在首次发件前唯一绑定 `operationId` 和摘要，核对目标、交易证明与本次使用许可后代发。重复同键同文仅按权读原状态，异文冲突。换实例、换版、换计划或改入口均不另办同一笔。申请号未回也查原号，同一发生异文先停。另一次同文采购必须有独立发生依据和新确认。
 3. 仓储受理后由企业决定免审或交 V 审批。G 验来源、受众、原号、摘要和顺序，回调或查单均按来源修订保存，向相应 Mira 安装可靠投递。批准不等于执行。
@@ -59,21 +61,21 @@
 | 已出库，汇总中断 | 匹配原号与正式回执。无剩余步骤才可补记办结。仍需计算则恢复原会话，跳过已完成步骤 |
 | 取消与扣库竞争 | 平台取消和外部办理分别记录。撤销或冲正须由企业另行受理，关联原单并保留两份证据 |
 
-[原仓储联调记录](../../../../platform/v1/inventory.md)记载旧版路径。新验收要求隔离本次申报安装，在原工作台完成[独立验收](../../../../task/01-identity-and-space.md)和[企业接入专项验收](../../../../task/01-identity-and-space.md)。企业系统独立完成审批、扣减与查单，用企业库存变动笔数核验结果。
+在隔离安装中，按[身份与空间验收](../../../../task/01-identity-and-space.md)和[网关专项验收](../../../../task/02-mcp-gateway-and-reuse.md)核对各入口。企业审批、实际扣减与原号查单分别取证。演练记录不能替代真实仓储环境的验收。
 
-### 过渡实现入口
+### 实现入口
 
-以下源码只用于核查历史实现，不能作为目标授权依据。
-
-- [业务规则对象](../../../../packages/domain/src/business.ts)　`packages/domain/src/business.ts`
-- [发布审批](../../../../apps/api/src/modules/agents/commands.ts)　`apps/api/src/modules/agents/commands.ts`
-- [分配任务审批人](../../../../apps/api/src/modules/jobs/approvals.ts)　`apps/api/src/modules/jobs/approvals.ts`
-- [执行前复核](../../../../apps/api/src/modules/jobs/repository.ts)　`apps/api/src/modules/jobs/repository.ts`
-- [操作规则和限额](../../../../apps/api/src/modules/operations/business-policy.ts)　`apps/api/src/modules/operations/business-policy.ts`
-- [执行步骤](../../../../apps/api/src/modules/operations/program.ts)　`apps/api/src/modules/operations/program.ts`
-- [回执与核对](../../../../apps/api/src/modules/operations/operations.ts)　`apps/api/src/modules/operations/operations.ts`
-- [业务管理页面](../../../../apps/web/src/modules/management/business/index.vue)　`apps/web/src/modules/management/business/index.vue`
-- [审核页面](../../../../apps/web/src/modules/management/reviews/index.vue)　`apps/web/src/modules/management/reviews/index.vue`
+- [业务办理](../../../../apps/web/src/modules/management/business/pages/platform/index.vue)　`apps/web/src/modules/management/business/pages/platform/index.vue`
+- [业务待办](../../../../apps/web/src/modules/management/business/pending.ts)　`apps/web/src/modules/management/business/pending.ts`
+- [发布审核](../../../../apps/web/src/modules/management/reviews/pages/db03/index.vue)　`apps/web/src/modules/management/reviews/pages/db03/index.vue`
+- [网关审核](../../../../apps/web/src/modules/management/gateway/components/OrderReview/index.vue)　`apps/web/src/modules/management/gateway/components/OrderReview/index.vue`
+- [任务取消](../../../../apps/web/src/modules/workbench/tasks/pages/db03/index.vue)　`apps/web/src/modules/workbench/tasks/pages/db03/index.vue`
+- [Java 企业操作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Enterprise.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Enterprise.java`
+- [Hono 企业操作](../../../../apps/api-hono/src/modules/enterprise/service.ts)　`apps/api-hono/src/modules/enterprise/service.ts`
+- [Java 订单](../../../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)　`apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java`
+- [Hono 订单](../../../../apps/api-hono/src/modules/enterprise/orders.ts)　`apps/api-hono/src/modules/enterprise/orders.ts`
+- [网关发送](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
+- [原单回归](../../../../tests/platform/db03-enterprise.test.mjs)　`tests/platform/db03-enterprise.test.mjs`
 
 ---
 

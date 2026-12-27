@@ -1,13 +1,13 @@
 import { isEditor, type Action } from '@mira/domain/types'
 import { allow, check, credential, required } from '../../domain/core.ts'
 import { fetchContext, validateOperation } from '../mcp/public.ts'
-import { assertActive } from '../operations/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { assertActive } from '../operation-policy/public.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 // No live business traffic from the editor. For a real tool this endpoint
 // returns only the request projection, without URL, headers or credentials.
 export async function previewTool(
-  store: Store,
+  store: Workspace,
   user: string,
   x: Action,
   signal: AbortSignal,

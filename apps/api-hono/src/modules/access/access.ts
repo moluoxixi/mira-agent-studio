@@ -17,14 +17,9 @@ import {
   string,
   type Db03Actor,
   type Db03Config,
-  type Env,
   type Json,
-  type Row,
-  type Routes,
 } from '../core/public.ts'
 import { Delivery, consume, type DeliveryProof } from './delivery.ts'
-import { Identity, sessionCookie } from './identity.ts'
-import { Spaces } from './spaces.ts'
 
 type Member = { tenant: string; actor: string; space: string | null; node: boolean; permissions: Set<string> }
 type StaffValidator = (tenant: string, space: string, principal: string, grantId: string) => number
@@ -40,48 +35,56 @@ const staffActions = [
 ]
 const a2aActions = ['jobs.submit', 'jobs.read', 'jobs.cancel', 'models.use', 'a2a.inbound']
 const key = (tenant: string, actor: string) => tenant + ':' + actor
-const internal = (session: string) => /^(?:staff:|a2a:|w-)/.test(session)
 
-export class Db03Access {
+export function cookie(headers: Headers, name: string) {
+  const values = (headers.get('cookie') ?? '')
+    .split(';')
+    .map((x) => x.trim())
+    .filter((x) => x.startsWith(name + '='))
+  if (values.length > 1) throw Failure.unauthorized()
+  return values.length === 1 ? values[0].slice(name.length + 1) : null
+}
+export function sessionCookie(headers: Headers, rehearsal: boolean) {
+  const secure = cookie(headers, '__Host-mira')
+  const local = cookie(headers, 'mira_db03')
+  if (local !== null && (secure !== null || !rehearsal)) throw Failure.unauthorized()
+  return secure ?? local
+}
+
+export class AccessPolicy {
   readonly db: Database
   readonly config: Db03Config
-  readonly routes: Routes
   private readonly members = new Map<string, Member>()
   private readonly people = new Map<string, string>()
   private readonly workloads = new Map<string, Member>()
   private readonly events: Delivery
-  private readonly auth: Identity
-  private readonly spaces: Spaces
   private staffValidator?: StaffValidator
   private a2aValidator?: (actor: Db03Actor) => void
 
-  constructor(db: Database, _env?: Env) {
+  constructor(db: Database) {
     this.db = db
     this.config = db.config
     this.events = new Delivery(db.config)
     db.transaction(() => {
       for (const tenant of this.config.tenants) this.install(tenant)
     })
-    this.spaces = new Spaces(db, this)
-    this.routes = this.spaces.routes
-    this.auth = new Identity(db, this, this.spaces)
   }
   private install(company: Json) {
     const db = this.db
     const tenant = id(company, 'tenant')
     const oidc = company.oidc === undefined ? undefined : asObject(company.oidc)
     const issuer = oidc ? string(oidc, 'issuer') : 'unbound'
-    db.update('access.settingsInit', tenant)
-    const previous = db.one('identity.binding', tenant)
+    db.access.accessSettingsInit({ tenantId: tenant })
+    const previous = db.access.identityBinding({ tenantId: tenant })
     if (oidc) {
       const epoch = Object.hasOwn(oidc, 'epoch') ? positive(oidc, 'epoch') : 1
       const binding = hash(tenant, digest(oidc))
-      if (previous && previous.text('binding_id') !== binding) {
-        if (epoch <= previous.number('epoch')) throw Failure.invalid()
-        db.update('identity.retire', tenant)
-        db.update('identity.expire', Date.now(), tenant)
+      if (previous && previous.binding_id !== binding) {
+        if (epoch <= previous.epoch) throw Failure.invalid()
+        db.access.identityRetire({ tenantId: tenant })
+        db.access.identityExpire({ revokedMs: Date.now(), tenantId: tenant })
       }
-      db.update('access.bindingInit', tenant, binding, issuer, epoch)
+      db.access.accessBindingInit({ tenantId: tenant, bindingId: binding, issuerKey: issuer, epoch })
     } else if (previous) throw Failure.invalid()
     for (const raw of list(company, 'members', 100000)) {
       const user = asObject(raw)
@@ -122,14 +125,20 @@ export class Db03Access {
         if (!token || !/^[!-~]{32,}$/.test(token) || this.workloads.has(hash(token))) throw Failure.invalid()
         this.workloads.set(hash(token), member)
       }
-      db.update('access.memberInit', tenant, actor, node ? 'node' : issuer, subject, Number(node))
-      db.update('access.principalInit', tenant, actor, actor)
-      const live = db.one('access.current', tenant, actor)
+      db.access.accessMemberInit({
+        tenantId: tenant,
+        memberId: actor,
+        issuerKey: node ? 'node' : issuer,
+        subjectKey: subject,
+        node: Number(node),
+      })
+      db.access.accessPrincipalInit({ tenantId: tenant, principalId: actor, memberId: actor })
+      const live = db.access.accessCurrent({ tenantId: tenant, memberId: actor })
       if (
         live &&
-        (subject !== live.text('subject_key') ||
-          (node ? 'node' : issuer) !== live.text('issuer_key') ||
-          node !== (live.number('node') === 1))
+        (subject !== live.subject_key ||
+          (node ? 'node' : issuer) !== live.issuer_key ||
+          node !== (live.node === 1))
       )
         throw Failure.invalid()
     }
@@ -137,14 +146,23 @@ export class Db03Access {
       if (!this.rehearsal()) throw Failure.invalid()
       const seed = asObject(item)
       const space = id(seed, 'spaceId')
-      if (!db.update('access.seedSpace', tenant, space, string(seed, 'name'))) continue
+      if (!db.access.accessSeedSpace({ tenantId: tenant, spaceId: space, name: string(seed, 'name') }))
+        continue
       const owner = id(seed, 'owner')
       if (!this.knownHuman(tenant, owner)) throw Failure.invalid()
       for (const actor of ids(seed, 'members', 100000)) {
         if (!this.members.has(key(tenant, actor))) throw Failure.invalid()
-        db.update('access.seedMembership', tenant, space, actor, owner === actor ? 'owner' : 'member')
+        db.access.accessSeedMembership({
+          tenantId: tenant,
+          spaceId: space,
+          memberId: actor,
+          role: owner === actor ? 'owner' : 'member',
+        })
       }
-      if (!db.one('access.space', tenant, space, owner, Date.now())) throw Failure.invalid()
+      if (
+        !db.access.accessSpace({ tenantId: tenant, spaceId: space, memberId: owner, validUntil: Date.now() })
+      )
+        throw Failure.invalid()
     }
   }
   rehearsal() {
@@ -156,22 +174,6 @@ export class Db03Access {
   consume(kind: 'identity' | 'space' | 'a2a', proof: DeliveryProof) {
     consume(this.db, kind, proof)
   }
-  tenantChoice(actor: Db03Actor, action: string) {
-    return this.auth.tenantChoice(actor, action)
-  }
-  identity(request: Request, input?: Json) {
-    return this.auth.handle(request, input)
-  }
-  refresh(request: Request) {
-    return this.auth.refresh(request)
-  }
-  assignment(tenant: string, space: string, assignment: string) {
-    return this.auth.assignment(tenant, space, assignment)
-  }
-  handle(actor: Db03Actor, operation: string, input: Json) {
-    return this.spaces.handle(actor, operation, input)
-  }
-
   authenticate(headers: Headers): Db03Actor {
     const cookie = sessionCookie(headers, this.rehearsal())
     const auth = headers.get('authorization')
@@ -185,16 +187,16 @@ export class Db03Access {
       member = this.workloads.get(token)
       if (!member) throw Failure.unauthorized()
       sessionId = 'w-' + token
-      const live = this.db.one('access.current', member.tenant, member.actor)
+      const live = this.db.access.accessCurrent({ tenantId: member.tenant, memberId: member.actor })
       if (!live) throw Failure.forbidden()
-      identityEpoch = live.number('identity_epoch')
+      identityEpoch = live.identity_epoch
     } else {
-      const row = this.db.one('access.session', hash(cookie!), Date.now())
+      const row = this.db.access.accessSession({ tokenHash: hash(cookie!), expiresMs: Date.now() })
       if (!row) throw Failure.unauthorized()
-      member = this.members.get(key(row.text('tenant_id'), row.text('member_id')))
+      member = this.members.get(key(row.tenant_id, row.member_id))
       if (!member || member.node) throw Failure.unauthorized()
-      sessionId = row.text('session_id')
-      identityEpoch = row.number('identity_epoch')
+      sessionId = row.session_id
+      identityEpoch = row.identity_epoch
     }
     const selected = headers.get('x-mira-space')
     let space = selected ?? member.space
@@ -202,7 +204,15 @@ export class Db03Access {
       if (member.node) throw Failure.forbidden()
       space = null
     }
-    if (space !== null && !this.db.one('access.space', member.tenant, space, member.actor, Date.now())) {
+    if (
+      space !== null &&
+      !this.db.access.accessSpace({
+        tenantId: member.tenant,
+        spaceId: space,
+        memberId: member.actor,
+        validUntil: Date.now(),
+      })
+    ) {
       if (selected !== null) throw Failure.forbidden()
       space = null
     }
@@ -238,8 +248,8 @@ export class Db03Access {
         throw Failure.forbidden()
       return new Set(staffActions.filter((action) => !member || member.permissions.has(action)))
     }
-    const row = this.db.one('access.current', actor.tenant, actor.actor)
-    if (!member || actor.node !== member.node || !row || row.number('identity_epoch') !== actor.identityEpoch)
+    const row = this.db.access.accessCurrent({ tenantId: actor.tenant, memberId: actor.actor })
+    if (!member || actor.node !== member.node || !row || row.identity_epoch !== actor.identityEpoch)
       throw Failure.forbidden()
     let actions = new Set(member.permissions)
     if (actor.sessionId.startsWith('a2a:')) {
@@ -249,21 +259,15 @@ export class Db03Access {
     } else if (actor.sessionId.startsWith('w-')) {
       if (this.workloads.get(actor.sessionId.slice(2)) !== member) throw Failure.unauthorized()
     } else {
-      const live = this.db.one(
-        'access.live',
-        actor.tenant,
-        actor.actor,
-        actor.sessionId,
-        actor.identityEpoch,
-        Date.now(),
-      )
-      if (!live || live.number('rights_until') <= Date.now()) throw Failure.unauthorized()
-      actions = new Set(
-        live
-          .text('granted')
-          .split(',')
-          .filter((action) => actions.has(action)),
-      )
+      const live = this.db.access.accessLive({
+        tenantId: actor.tenant,
+        memberId: actor.actor,
+        sessionId: actor.sessionId,
+        identityEpoch: actor.identityEpoch,
+        expiresMs: Date.now(),
+      })
+      if (!live || live.rights_until <= Date.now()) throw Failure.unauthorized()
+      actions = new Set(live.granted.split(',').filter((action) => actions.has(action)))
     }
     if (actor.space !== null) this.member(actor, actor.space)
     return actions
@@ -272,17 +276,24 @@ export class Db03Access {
     if (!this.permissions(actor).has(permission)) throw Failure.forbidden()
   }
   member(actor: Db03Actor, spaceId: string) {
-    const row = this.db.one('access.space', actor.tenant, spaceId, actor.actor, Date.now())
+    const row = this.db.access.accessSpace({
+      tenantId: actor.tenant,
+      spaceId,
+      memberId: actor.actor,
+      validUntil: Date.now(),
+    })
     if (!row) throw Failure.forbidden()
-    return row.number('membership_epoch')
+    return row.membership_epoch
+  }
+  // Only after the caller verifies the live membership and identity in the same transaction.
+  configuredForMember(tenant: string, member: string, rights: readonly string[]) {
+    const account = this.members.get(key(tenant, member))
+    return !!account && !account.node && rights.every((right) => account.permissions.has(right))
   }
   eligible(tenant: string, member: string, permission: string) {
-    const value = this.members.get(key(tenant, member))
     return (
-      !!value &&
-      !value.node &&
-      value.permissions.has(permission) &&
-      !!this.db.one('access.current', tenant, member)
+      this.configuredForMember(tenant, member, [permission]) &&
+      !!this.db.access.accessCurrent({ tenantId: tenant, memberId: member })
     )
   }
   person(tenant: string, actor: string) {
@@ -292,21 +303,6 @@ export class Db03Access {
   }
   knownHuman(tenant: string, actor: string) {
     return this.people.has(key(tenant, actor))
-  }
-  async refreshIfExpiring(actor: Db03Actor) {
-    if (this.db.inTransaction()) throw Failure.forbidden()
-    if (internal(actor.sessionId)) return
-    const now = Date.now()
-    const live = this.db.transaction(() =>
-      this.db.one('access.live', actor.tenant, actor.actor, actor.sessionId, actor.identityEpoch, now),
-    )
-    if (!live) throw Failure.unauthorized()
-    if (live.number('rights_until') <= now + 2000) await this.refreshPrincipal(actor)
-  }
-  async refreshPrincipal(actor: Db03Actor) {
-    if (this.db.inTransaction()) throw Failure.forbidden()
-    if (!internal(actor.sessionId)) await this.auth.refreshPrincipal(actor)
-    this.db.transaction(() => this.permissions(actor))
   }
   registerStaffValidator(validate: StaffValidator) {
     if (this.staffValidator) throw Failure.invalid()
@@ -318,13 +314,18 @@ export class Db03Access {
   }
   staff(tenant: string, space: string, principal: string, grantId: string): Db03Actor {
     if (!this.staffValidator || !space || !/^[a-zA-Z0-9_-]{1,96}$/.test(grantId)) throw Failure.forbidden()
-    const row = this.db.one('access.current', tenant, principal)
-    const relation = this.db.one('access.space', tenant, space, principal, Date.now())
+    const row = this.db.access.accessCurrent({ tenantId: tenant, memberId: principal })
+    const relation = this.db.access.accessSpace({
+      tenantId: tenant,
+      spaceId: space,
+      memberId: principal,
+      validUntil: Date.now(),
+    })
     if (
       !row ||
       !relation ||
-      row.number('node') !== 0 ||
-      (row.text('issuer_key') !== 'staff' && !this.members.has(key(tenant, principal)))
+      row.node !== 0 ||
+      (row.issuer_key !== 'staff' && !this.members.has(key(tenant, principal)))
     )
       throw Failure.forbidden()
     const grant = this.staffValidator(tenant, space, principal, grantId)
@@ -334,15 +335,28 @@ export class Db03Access {
       space,
       actor: principal,
       node: false,
-      identityEpoch: row.number('identity_epoch'),
-      sessionId: ['staff', grantId, grant, relation.number('membership_epoch')].join(':'),
+      identityEpoch: row.identity_epoch,
+      sessionId: ['staff', grantId, grant, relation.membership_epoch].join(':'),
     }
+  }
+  resourceCommand<T extends object>(
+    actor: Db03Actor,
+    action: string,
+    input: Json,
+    work: (() => T) | null,
+    permission = action,
+    recheck?: (receipt: Json) => void,
+  ): T {
+    if (!('lookupOnly' in input)) return this.command(actor, action, input, work, permission, recheck)
+    const { lookupOnly, ...original } = input
+    if (lookupOnly !== true) throw Failure.invalid()
+    return this.command<T>(actor, action, original, null, permission, recheck)
   }
   command<T extends object>(
     actor: Db03Actor,
     action: string,
     input: Json,
-    work: () => T,
+    work: (() => T) | null,
     permission = action,
     recheck?: (receipt: Json) => void,
   ): T {
@@ -355,14 +369,20 @@ export class Db03Access {
         actor.space === null ? '-' : String(this.member(actor, actor.space)),
         digest(input),
       )
-      const prior = this.db.one('access.receipt', actor.tenant, actor.actor, action, request)
+      const prior = this.db.access.accessReceipt({
+        tenantId: actor.tenant,
+        actor: actor.actor,
+        action,
+        requestId: request,
+      })
       if (prior) {
-        if (fingerprint !== prior.text('digest')) throw new Failure(409, 'SUBMISSION_CONFLICT')
+        if (fingerprint !== prior.digest) throw new Failure(409, 'SUBMISSION_CONFLICT')
         const scope = hash('command', actor.tenant, actor.actor, action, request, fingerprint)
-        const receipt = this.config.secrets.open(scope, prior.bytes('receipt'), prior.text('receipt_hash'))
+        const receipt = this.config.secrets.open(scope, prior.receipt, prior.receipt_hash)
         recheck?.(receipt)
         return receipt as T
       }
+      if (!work) throw new Failure(409, 'DELIVERY_UNKNOWN')
       if (!['spaces.remove', 'spaces.mode.cancel', 'budget.correct'].includes(action))
         this.db.requireRecovery()
       const result = work()
@@ -374,17 +394,16 @@ export class Db03Access {
     const bytes = Buffer.from(JSON.stringify(asObject(result)))
     const scope = hash('command', tenant, actor, action, request, fingerprint)
     if (
-      this.db.update(
-        'access.audit',
-        tenant,
+      this.db.access.accessAudit({
+        tenantId: tenant,
         actor,
         action,
-        request,
-        fingerprint,
-        this.config.secrets.seal(scope, bytes),
-        sha256(bytes),
-        Date.now(),
-      ) !== 1
+        requestId: request,
+        digest: fingerprint,
+        receipt: this.config.secrets.seal(scope, bytes),
+        receiptHash: sha256(bytes),
+        occurredMs: Date.now(),
+      }) !== 1
     )
       throw Failure.unavailable()
   }
@@ -394,31 +413,22 @@ export class Db03Access {
   content(actor: Db03Actor, purpose: string, id: string) {
     return this.load(actor.tenant, purpose, id)
   }
-  history(
-    name:
-      | 'access.auditList'
-      | 'budget.ledger'
-      | 'budget.alerts'
-      | 'budget.baselines'
-      | 'budget.requests'
-      | 'budget.mine'
-      | 'log.read',
-    tenant: string,
+  history<T>(
     input: Json,
-    reference: (row: Row) => string,
-    ...filters: (string | number)[]
+    earlier: (before: number) => T[],
+    at: (before: number) => T[],
+    reference: (row: T) => string,
   ) {
     only(input, 'before', 'after')
     const before = Object.hasOwn(input, 'before') ? positive(input, 'before') : Number.MAX_SAFE_INTEGER
-    if (!Object.hasOwn(input, 'after')) return this.db.all(name, tenant, ...filters, before)
+    if (!Object.hasOwn(input, 'after')) return earlier(before)
     if (!Object.hasOwn(input, 'before')) throw Failure.invalid()
     const after = id(input, 'after')
-    const same = this.db.all(name + 'At', tenant, ...filters, before)
+    const same = at(before)
     const index = same.findIndex((row) => reference(row) === after)
     if (index === -1) throw Failure.mismatch()
     const rows = same.slice(index + 1, index + 101)
-    if (rows.length < 100)
-      rows.push(...this.db.all(name, tenant, ...filters, before).slice(0, 100 - rows.length))
+    if (rows.length < 100) rows.push(...earlier(before).slice(0, 100 - rows.length))
     return rows
   }
   store(tenant: string, purpose: string, value: object) {
@@ -426,17 +436,22 @@ export class Db03Access {
     const id = Database.id()
     const bytes = Buffer.from(JSON.stringify(asObject(value)))
     const payload = this.config.secrets.seal(hash('content', tenant, purpose, id), bytes)
-    if (this.db.update('core.put', tenant, id, purpose, sha256(bytes), payload, Date.now()) !== 1)
+    if (
+      this.db.core.corePut({
+        tenantId: tenant,
+        contentId: id,
+        purpose,
+        digest: sha256(bytes),
+        payload,
+        createdMs: Date.now(),
+      }) !== 1
+    )
       throw Failure.unavailable()
     return id
   }
   load(tenant: string, purpose: string, id: string) {
-    const row = found(this.db.one('core.get', tenant, purpose, id))
-    return this.config.secrets.open(
-      hash('content', tenant, purpose, id),
-      row.bytes('payload'),
-      row.text('digest'),
-    )
+    const row = found(this.db.core.coreGet({ tenantId: tenant, purpose, contentId: id }))
+    return this.config.secrets.open(hash('content', tenant, purpose, id), row.payload, row.digest)
   }
   handover(
     actor: Db03Actor,
@@ -448,24 +463,24 @@ export class Db03Access {
     request: string,
   ) {
     if (!this.db.inTransaction() || revision <= 0 || !from || from === to) throw Failure.invalid()
-    if (this.db.one('access.current', actor.tenant, to)?.number('node') !== 0) throw Failure.forbidden()
+    if (this.db.access.accessCurrent({ tenantId: actor.tenant, memberId: to })?.node !== 0)
+      throw Failure.forbidden()
     const id = Database.id()
     const scope = this.putContent(actor, 'handover.scope', { kind, resourceId, from, to, revision })
     changed(
-      this.db.update(
-        'access.handover',
-        actor.tenant,
-        id,
+      this.db.access.accessHandover({
+        tenantId: actor.tenant,
+        handoverId: id,
         kind,
         resourceId,
-        from,
-        to,
+        fromMember: from,
+        toMember: to,
         revision,
-        actor.actor,
-        request,
-        scope,
-        Date.now(),
-      ),
+        operator: actor.actor,
+        requestId: request,
+        contentId: scope,
+        occurredMs: Date.now(),
+      }),
     )
     return id
   }

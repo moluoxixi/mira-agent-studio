@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
-import { rpc, card, messageRequest } from '../../../src/protocols/a2a.ts'
+import { card, messageRequest } from '../../../src/protocols/a2a.ts'
+import { rpc } from '../../../src/protocols/a2a-rpc.ts'
 import { AgentCard, Task, TaskState } from '@a2a-js/sdk'
 import { AppError } from '../../../src/domain/core.ts'
 import { denied, until, fixture } from '../../helpers/workspace.ts'
@@ -52,10 +53,38 @@ test('A2A 委派继承发起者权限，关联独立运行记录，限制传递�
       }),
     /循环/,
   )
-  assert.equal(AgentCard.fromJSON(card(t1, me, parent, 'http://localhost')).version, '1.0.0')
+  const description = AgentCard.fromJSON(card(t1, me, parent, 'http://localhost'))
+  assert.equal(description.version, '1.0.0')
+  assert.deepEqual(Object.keys(description.securitySchemes), ['session'])
+  assert.deepEqual(
+    description.securityRequirements.map((r) => Object.keys(r.schemes)),
+    [['session']],
+  )
   publish(child, 1, 'private')
   assert.throws(() => send({ agent: parent }, reader), denied)
   assert.throws(() => send({ agent: parent }, user), /版本/)
+})
+
+test('A2A 拒绝无效请求和缺失的消息，保留合法请求编号且不创建任务', async (t) => {
+  const { db, team, user, jobs, a } = fixture(t)
+  const { team: space, me } = db.space(user, team)
+  const call = (value: unknown) => rpc(jobs, space, me, a.id, value, t.signal)
+  for (const request of [null, [], { jsonrpc: '2.0', id: {} }]) {
+    const reply = await call(request)
+    assert.ok(reply && 'error' in reply)
+    assert.equal(reply.id, null)
+    assert.equal(reply.error.code, -32600)
+  }
+  for (const [params, code] of [
+    [[], -32001],
+    [{ message: {} }, -32602],
+  ] as const) {
+    const reply = await call({ jsonrpc: '2.0', method: 'SendMessage', id: 0, params })
+    assert.ok(reply && 'error' in reply)
+    assert.equal(reply.id, 0)
+    assert.equal(reply.error.code, code)
+  }
+  assert.equal(jobs.list(user, { op: 'list', team }).jobs.length, 0)
 })
 
 test('A2A 1.0 协议的发送、去重、读取、列表与取消遵守调用身份', async (t) => {

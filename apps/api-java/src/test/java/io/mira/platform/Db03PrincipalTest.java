@@ -1,6 +1,13 @@
 package io.mira.platform;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import com.sun.net.httpserver.HttpServer;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Json;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -11,9 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class Db03PrincipalTest {
     @TempDir Path dir;
@@ -54,24 +58,55 @@ class Db03PrincipalTest {
                 """.formatted(host, host)), Map.of("DATA", "a".repeat(64), "LOCAL", "b".repeat(64)));
             try (var db = Database.open(Db03InstallationTest.CONTRACT, dir.resolve("access.db"), config)) {
                 var access = new Db03Access(db, config);
-                var actor = db.transaction(() -> {
-                    var id = Database.id();
-                    var binding = db.one("identity.binding", "north");
-                    long epoch = db.one("access.current", "north", "person").number("identity_epoch");
-                    String ref = access.store("north", "oidc.sid", DomainInput.object().put("sid", "same-device"));
-                    db.update("identity.login", "north", "person", id, binding.text("binding_id"), epoch,
-                            Secrets.hash("test"), Secrets.hash("same-device"), System.currentTimeMillis() + 60_000,
-                            ref, "jobs.submit", 1, 1);
-                    return new Db03Actor("north", "person", null, id, epoch, false);
-                });
+                var actor =
+                        db.transaction(
+                                () -> {
+                                    var id = Database.id();
+                                    var binding =
+                                            db.access.read(
+                                                    new AccessStore.IdentityBinding("north"));
+                                    long epoch =
+                                            db.access
+                                                    .read(
+                                                            new AccessStore.AccessCurrent(
+                                                                    "north", "person"))
+                                                    .identity_epoch();
+                                    String ref =
+                                            access.store(
+                                                    "north",
+                                                    "oidc.sid",
+                                                    DomainInput.object().put("sid", "same-device"));
+                                    db.access.write(
+                                            new AccessStore.IdentityLogin(
+                                                    "north",
+                                                    "person",
+                                                    id,
+                                                    binding.binding_id(),
+                                                    epoch,
+                                                    Secrets.hash("test"),
+                                                    Secrets.hash("same-device"),
+                                                    System.currentTimeMillis() + 60_000,
+                                                    ref,
+                                                    "jobs.submit",
+                                                    1,
+                                                    1));
+                                    return new Db03Actor("north", "person", null, id, epoch, false);
+                                });
                 assertThrows(Failure.class, () -> db.transaction(() -> access.permissions(actor)));
                 access.refreshPrincipal(actor);
                 assertEquals(List.of("jobs.read"), db.transaction(() -> List.copyOf(access.permissions(actor))));
                 var other = new Db03Actor("north", "person", null, "another-session", actor.identityEpoch(), false);
                 assertThrows(Failure.class, () -> access.refreshPrincipal(other));
                 assertEquals(1, count.get());
-                revoke.set(() -> db.transaction(() ->
-                        db.update("identity.logout", System.currentTimeMillis(), "north", Secrets.hash("test"))));
+                revoke.set(
+                        () ->
+                                db.transaction(
+                                        () ->
+                                                db.access.write(
+                                                        new AccessStore.IdentityLogout(
+                                                                System.currentTimeMillis(),
+                                                                "north",
+                                                                Secrets.hash("test")))));
                 assertThrows(Failure.class, () -> access.refreshPrincipal(actor));
                 assertThrows(Failure.class, () -> access.refreshPrincipal(actor));
                 assertThrows(Failure.class, () -> db.transaction(() -> access.permissions(actor)));

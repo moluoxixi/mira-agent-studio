@@ -1,7 +1,6 @@
 import { resolve } from 'node:path'
 import { backupCli } from '../apps/api/src/modules/recovery/public.ts'
-import { PostgresControl } from '../apps/api/src/infrastructure/storage/postgres.ts'
-import { closeStorage } from '../apps/api/src/infrastructure/storage/storage.ts'
+import { closeStorage, openCentral } from '../apps/api/src/infrastructure/storage/storage.ts'
 import { restoreCentral } from '../apps/api/src/infrastructure/storage/central-backup.ts'
 import { AppError, check } from '@mira/runner/guards'
 import { loadSecrets } from '../apps/api/src/infrastructure/config/secrets.ts'
@@ -10,7 +9,7 @@ try {
   await loadSecrets()
   const [mode, source] = process.argv.slice(2)
   if (mode === 'backup') {
-    const store = await PostgresControl.open()
+    const store = await openCentral()
     try {
       const result = await backupCli(store)
       check(result.outcome.ok, result.outcome.message)

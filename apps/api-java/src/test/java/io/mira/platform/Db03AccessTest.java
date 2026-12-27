@@ -3,6 +3,9 @@ package io.mira.platform;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Json;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -22,6 +25,27 @@ class Db03AccessTest {
              "tenants":[{"tenant":"north","budgetE8":100,"members":[
              {"actor":"a","tokenEnv":"USER","permissions":["test.write"]}]}]}
             """), Map.of("DATA","a".repeat(64), "USER", TOKEN));
+    }
+
+    @Test
+    void rejectionRunsOnceAfterRollbackAndCannotBeInstalledByALockAlone() throws Exception {
+        try (var db = Database.open(Db03InstallationTest.CONTRACT, folder.resolve("audit.db"), config())) {
+            var actions = new java.util.ArrayList<String>();
+            synchronized (db) {
+                assertThrows(Failure.class, () -> db.afterRejection(() -> actions.add("outside")));
+            }
+            db.transaction(() -> {
+                db.afterRejection(() -> actions.add("committed"));
+                return null;
+            });
+            assertThrows(Failure.class, () -> db.transaction(() -> {
+                db.afterRollback(() -> actions.add("rollback"));
+                db.afterRejection(() -> actions.add("rejection"));
+                throw Failure.forbidden();
+            }));
+            assertThrows(Failure.class, () -> db.deny(() -> { throw Failure.forbidden(); }));
+            assertEquals(java.util.List.of("rollback", "rejection"), actions);
+        }
     }
 
     @Test
@@ -66,12 +90,15 @@ class Db03AccessTest {
         try (var db = Database.open(Db03InstallationTest.CONTRACT, folder.resolve("work.db"), config)) {
             var access = new Db03Access(db, config);
             var revision = new AtomicInteger(1);
-            db.transaction(() -> {
-                db.update("access.memberInit", "north", "position", "staff", "staff1", 0);
-                db.update("space.create", "north", "store", "门店");
-                db.update("space.add", "north", "store", "position");
-                return null;
-            });
+            db.transaction(
+                    () -> {
+                        db.access.write(
+                                new AccessStore.AccessMemberInit(
+                                        "north", "position", "staff", "staff1", 0));
+                        db.access.write(new AccessStore.SpaceCreate("north", "store", "门店"));
+                        db.access.write(new AccessStore.SpaceAdd("north", "store", "position"));
+                        return null;
+                    });
             assertThrows(Failure.class, () -> access.staff("north", "store", "position", "grant"));
             access.registerStaffValidator((tenant, space, principal, grantId) -> {
                 if (!"grant".equals(grantId)) throw Failure.forbidden();

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { uid } from '../../../src/domain/core.ts'
 import { confirmEmployeeTrial } from '../../../../../tests/helpers/employee-trial.ts'
-import { egressApi } from '../../../src/modules/connections/egress.ts'
+import { egressApi } from '../../../src/modules/egress/public.ts'
 import { denied, setup } from '../../helpers/employees.ts'
 
 test('试岗也走双人审批，数字员工和普通成员不计入两位有资格的发布人', async (t) => {

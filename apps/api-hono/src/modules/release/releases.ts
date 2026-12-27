@@ -1,9 +1,12 @@
+import { TrialJudge } from './trial-check.ts'
+import { bindingKey, isToolSet } from '@mira/contracts/tool-binding'
+import { recordCapability, localFact, withdrawCapabilities } from '../capabilities/public.ts'
+import type { Views } from '../core/public.ts'
 import { requiresTwoReviews } from '@mira/contracts/agent-studio'
 import {
   Database,
   Failure,
   type Db03Actor,
-  type Row,
   type Json,
   type Routes,
   amount,
@@ -16,7 +19,6 @@ import {
   found,
   hash,
   id,
-  ids,
   list,
   positive,
   revision,
@@ -30,7 +32,8 @@ import { plain } from '../content/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import type { Db03Runtime } from '../runtime/public.ts'
 import type { Db03Model, ModelBinding } from '../model/public.ts'
-import { binding, type Db03Agents } from './agents.ts'
+import type { Db03Agents } from './agents.ts'
+import { binding } from './agent-content.ts'
 
 function checkSamples(input: Json, revision: number) {
   if ('expectedSampleRevision' in input && amount(input, 'expectedSampleRevision') !== revision)
@@ -44,6 +47,8 @@ type Trial = {
   expected: string | null
   prompt: string
   model: ModelBinding
+  judge?: TrialJudge
+  sampleRevision: number
   stream: boolean
 }
 export type TrialDelivery = {
@@ -53,21 +58,21 @@ export type TrialDelivery = {
 }
 export type TrialCall = (delivery?: TrialDelivery) => Promise<Json>
 const maxAge = 86400000
-function summary(row: Row) {
+function summary(row: Views['AgentCandidateView']) {
   return {
-    reviewId: row.text('review_id'),
-    digest: row.text('digest'),
-    agentId: row.text('agent_id'),
-    draftId: row.text('draft_id'),
-    draftRevision: row.number('draft_rev'),
-    author: row.text('author'),
-    title: row.text('title'),
-    revision: row.number('revision'),
-    state: row.text('state'),
-    verified: row.number('verified') === 1,
-    votesRequired: row.number('votes'),
-    ...(row.fields.reserved_version != null ? { reservedVersion: row.number('reserved_version') } : {}),
-    ...(row.fields.published_version != null ? { version: row.number('published_version') } : {}),
+    reviewId: row.review_id,
+    digest: row.digest,
+    agentId: row.agent_id,
+    draftId: row.draft_id,
+    draftRevision: row.draft_rev,
+    author: row.author,
+    title: row.title,
+    revision: row.revision,
+    state: row.state,
+    verified: row.verified === 1,
+    votesRequired: row.votes,
+    ...(row.reserved_version != null ? { reservedVersion: row.reserved_version } : {}),
+    ...(row.published_version != null ? { version: row.published_version } : {}),
   }
 }
 export class Db03Releases {
@@ -90,16 +95,16 @@ export class Db03Releases {
     for (const tenant of db.config.tenants)
       this.required.set(id(tenant, 'tenant'), !('requireTests' in tenant) || bool(tenant, 'requireTests'))
     for (const tenant of this.required.keys()) {
-      for (const row of db.all('agent.interrupted', tenant)) {
+      for (const row of db.release.agentInterrupted({ tenantId: tenant })) {
         const owner = {
           tenant,
-          actor: row.text('actor'),
-          space: row.text('space_id'),
+          actor: row.actor,
+          space: row.space_id,
           sessionId: '',
           identityEpoch: 0,
           node: false,
         }
-        db.transaction(() => this.finish(owner, row.text('run_id'), row.text('allocation_id'), 'failed'))
+        db.transaction(() => this.finish(owner, row.run_id, row.allocation_id, 'failed'))
       }
     }
   }
@@ -113,22 +118,27 @@ export class Db03Releases {
         access.require(a, 'agents.submit')
         const agent = id(input, 'agentId')
         const row = this.agents.draft(a, agent, id(input, 'draftId'))
-        revision(input, row.number('draft_rev'))
-        const samples = this.agents.samples(a, agent)
-        const config = this.agents.config(a, row)
+        revision(input, row.draft_rev)
+        const samples = this.agents.samples(a, agent, row.author)
+        const config = this.agents.assets.config(a, row)
         const evidence = this.agents.evidence(a, row, config, samples.revision)
         const status = this.check(a, row, samples, config, evidence)
         const pending = this.inProgress(a, row, evidence)
         return pending
           ? {
               ...status,
-              review: summary(found(db.one('agent.candidate', a.tenant, s, pending.text('review_id')))),
+              review: summary(
+                found(
+                  db.release.agentCandidate({ tenantId: a.tenant, spaceId: s, reviewId: pending.review_id }),
+                ),
+              ),
             }
           : status
       })
     }
     if (
-      ['agents.trial', 'agents.submit', 'agents.publish'].includes(op) ||
+      (op === 'agents.trial' && !('lookupOnly' in input)) ||
+      ['agents.submit', 'agents.publish'].includes(op) ||
       (op === 'agents.decide' && input.decision === 'approved')
     )
       await this.agents.refreshTools(a, op, input)
@@ -138,17 +148,17 @@ export class Db03Releases {
         shape(input)
         access.require(a, op)
         const person = access.person(a.tenant, a.actor)
-        const items = db.all('agent.candidates', a.tenant, s).map((row) => {
-          const votes = db.all('agent.votes', a.tenant, row.text('review_id'))
-          const config = this.agents.config(a, row)
+        const items = db.release.agentCandidates({ tenantId: a.tenant, spaceId: s }).map((row) => {
+          const votes = db.release.agentVotes({ tenantId: a.tenant, reviewId: row.review_id })
+          const config = this.agents.assets.config(a, row)
           return {
             ...summary(row),
             votesCast: votes.length,
             canDecide:
-              row.text('state') === 'pending' &&
+              row.state === 'pending' &&
               access.permissions(a).has('agents.decide') &&
-              person !== access.person(a.tenant, row.text('author')) &&
-              !votes.some((v) => v.text('person_hash') === person),
+              person !== access.person(a.tenant, row.author) &&
+              !votes.some((v) => v.person_hash === person),
             delivery: string(config, 'delivery'),
             execution: string(config, 'execution'),
             knowledge: 'knowledgeRevision' in config,
@@ -156,7 +166,7 @@ export class Db03Releases {
             inventoryReviewers: Array.isArray(config.collaborators)
               ? config.collaborators.filter((edge) => asObject(edge).inventory === true).length
               : 0,
-            tools: 'tools' in config ? ids(config, 'tools', 32) : [],
+            tools: config.tools,
           }
         })
         return { items }
@@ -168,7 +178,10 @@ export class Db03Releases {
         const agent = id(input, 'agentId'),
           version = positive(input, 'expectedRevision')
         this.agents.ownSpace(a, agent)
-        changed(db.update('agent.withdraw', Date.now(), a.tenant, agent, version))
+        changed(
+          db.release.agentWithdraw({ withdrawnMs: Date.now(), tenantId: a.tenant, agentId: agent, version }),
+        )
+        withdrawCapabilities(db, a, space(a), 'agent', agent, version)
         return { agentId: agent, version, state: 'withdrawn' }
       }
       return this.review(a, op, input)
@@ -176,7 +189,16 @@ export class Db03Releases {
   }
 
   private trial(a: Db03Actor, input: Json): TrialCall {
-    write(input, 'agentId', 'draftId', 'question', 'sampleId', 'delivery', 'expectedSampleRevision')
+    write(
+      input,
+      'agentId',
+      'draftId',
+      'question',
+      'sampleId',
+      'delivery',
+      'expectedSampleRevision',
+      'lookupOnly',
+    )
     if ('sampleId' in input === 'question' in input) throw Failure.invalid()
     const { db, access, agents, runtime } = this,
       s = space(a),
@@ -184,12 +206,12 @@ export class Db03Releases {
     const agent = id(input, 'agentId'),
       draftId = id(input, 'draftId')
     let pending: Trial | undefined
-    const { runId } = access.command(a, 'agents.trial', input, () => {
+    const { runId } = access.resourceCommand(a, 'agents.trial', input, () => {
       const row = agents.draft(a, agent, draftId),
-        rev = row.number('draft_rev')
+        rev = row.draft_rev
       revision(input, rev)
-      const config = agents.config(a, row),
-        samples = agents.samples(a, agent)
+      const config = agents.assets.config(a, row),
+        samples = agents.samples(a, agent, row.author)
       checkSamples(input, samples.revision)
       const evidence = agents.evidence(a, row, config, samples.revision)
       const mode =
@@ -197,34 +219,56 @@ export class Db03Releases {
       const sampleId = 'sampleId' in input ? id(input, 'sampleId') : ''
       const sample = sampleId ? found(samples.items.find((item) => item.id === sampleId)) : null
       const question = sample ? string(sample, 'question') : plain(text(input, 'question', 5000), 5000)
-      const prompt = agents.instructions(a, s, config) + '\n\n' + question
+      const prompt = agents.assets.instructions(a, s, config) + '\n\n' + question
       const run = Database.id(),
         environment = id(config, 'environmentId')
       const envRev = runtime.requireEnvironment(a, environment),
         now = Date.now()
-      changed(db.update('test.start', t, run, 'candidate', draftId, rev, evidence, a.actor, s, now))
       changed(
-        db.update(
-          'agent.trial',
-          t,
-          run,
+        db.model.testStart({
+          tenantId: t,
+          runId: run,
+          kind: 'candidate',
+          targetId: draftId,
+          targetRev: rev,
+          digest: evidence,
+          actor: a.actor,
+          spaceId: s,
+          createdMs: now,
+        }),
+      )
+      changed(
+        db.release.agentTrial({
+          tenantId: t,
+          runId: run,
           draftId,
-          rev,
-          samples.revision,
+          draftRev: rev,
+          sampleRev: samples.revision,
           sampleId,
-          sample ? digest(sample) : hash(question),
-          mode,
+          fingerprint: sample ? digest(sample) : hash(question),
+          delivery: mode,
           evidence,
-        ),
+        }),
       )
       const allocation = runtime.isolated(a, run, environment, 'trial', agent)
-      changed(db.update('test.allocate', t, run, allocation, environment, envRev, now))
+      changed(
+        db.model.testAllocate({
+          tenantId: t,
+          runId: run,
+          allocationId: allocation,
+          environmentId: environment,
+          revision: envRev,
+          createdMs: now,
+        }),
+      )
       pending = {
         runId: run,
         allocation,
         fingerprint: evidence,
+        sampleRevision: samples.revision,
         expected: sample ? string(sample, 'contains') : null,
         prompt,
+        ...(sample?.check ? { judge: agents.judge(a, sample, run, config) } : {}),
         model: binding(s, agent, config),
         stream: mode === 'stream',
       }
@@ -233,11 +277,18 @@ export class Db03Releases {
     const result = () =>
       db.transaction(() => {
         access.require(a, 'agents.trial')
-        agents.draft(a, agent, draftId)
-        const row = found(db.one('agent.result', t, runId, a.actor, s))
-        const result: Json = { runId, state: row.text('state'), delivery: row.text('delivery') }
-        if (row.fields.proof_id != null)
-          result.answer = access.content(a, 'test-result', row.text('proof_id')).answer
+        const draft = agents.draft(a, agent, draftId)
+        if ('lookupOnly' in input) {
+          revision(input, draft.draft_rev)
+          checkSamples(input, agents.samples(a, agent, draft.author).revision)
+        }
+        const row = found(db.release.agentResult({ tenantId: t, runId, actor: a.actor, spaceId: s }))
+        const result: Json = { runId, state: row.state, delivery: row.delivery }
+        if (row.proof_id != null) {
+          const proof = access.content(a, 'test-result', row.proof_id)
+          result.answer = proof.answer
+          if (proof.report) result.report = proof.report
+        }
         return result
       })
     if (!pending) {
@@ -253,30 +304,75 @@ export class Db03Releases {
 
   private async run(a: Db03Actor, input: Json, trial: Trial, delivery?: TrialDelivery) {
     const { agents, access, db } = this
-    const recheck = () => {
+    const { judge } = trial
+    const validate = (live = true) => {
       access.require(a, 'agents.trial')
       const row = agents.draft(a, trial.model.agent, id(input, 'draftId'))
-      revision(input, row.number('draft_rev'))
-      const samples = agents.samples(a, trial.model.agent)
-      if (trial.fingerprint !== agents.evidence(a, row, agents.config(a, row), samples.revision))
+      revision(input, row.draft_rev)
+      const samples = agents.samples(a, trial.model.agent, row.author)
+      const active = found(
+        db.runtime.runtimeByOwner({ tenantId: a.tenant, ownerId: a.actor, runId: trial.allocation }),
+      )
+      if (
+        active.expires_ms <= Date.now() ||
+        active.outcome != null ||
+        samples.revision !== trial.sampleRevision
+      )
         throw conflict()
+      if (
+        live &&
+        trial.fingerprint !== agents.evidence(a, row, agents.assets.config(a, row), samples.revision)
+      )
+        throw conflict()
+    }
+    // A model response may outlast the short gateway snapshot. Do not forward partial
+    // structured answers. Fetch live authorization before each next step and receipt.
+    const recheck = () => validate(!judge)
+    const refresh = async () => {
+      await agents.refreshTools(a, 'agents.trial', input, true)
+      db.transaction(() => validate())
     }
     let answer: string | undefined,
       state = 'failed'
     try {
       delivery?.started(trial.runId, trial.stream ? 'stream' : 'whole')
-      const generated = await this.models.generate(
-        a,
-        trial.runId,
-        'trial',
-        trial.model,
-        trial.prompt,
-        recheck,
-        trial.stream ? (answer) => delivery?.snapshot(answer) : null,
-      )
+      if (judge?.ok) {
+        const plan = await this.models.generate(
+          a,
+          hash('trial.plan', trial.runId),
+          'trial',
+          trial.model,
+          trial.prompt + judge.planPrompt(),
+          recheck,
+        )
+        await refresh()
+        judge.read(plan)
+      }
+      let generated = '隔离试跑未通过，请查看核对结果。'
+      if (!judge || judge.ok) {
+        generated = await this.models.generate(
+          a,
+          trial.runId,
+          'trial',
+          trial.model,
+          trial.prompt + (judge?.rowsPrompt() ?? ''),
+          recheck,
+          trial.stream
+            ? (value) => {
+                if (!judge) delivery?.snapshot(value)
+              }
+            : null,
+        )
+        if (judge) {
+          await refresh()
+          judge.grade(generated)
+          if (trial.stream) delivery?.snapshot(generated)
+        }
+      }
       if (delivery && !(await delivery.received(generated))) return
+      if (judge && delivery) await refresh()
       answer = generated
-      if (trial.expected === null || answer.includes(trial.expected)) state = 'verified'
+      if (judge ? judge.ok : trial.expected === null || answer.includes(trial.expected)) state = 'verified'
     } catch (error) {
       if (!(error instanceof Failure)) throw error
       if (error.code === 'DELIVERY_UNKNOWN') state = 'unknown'
@@ -285,30 +381,36 @@ export class Db03Releases {
       db.transaction(() => {
         if (answer !== undefined) {
           try {
-            recheck()
-            const active = found(db.one('runtime.byOwner', a.tenant, a.actor, trial.allocation))
-            if (active.number('expires_ms') <= Date.now() || active.fields.outcome != null) throw conflict()
+            validate()
           } catch (error) {
             if (!(error instanceof Failure)) throw error
             return this.finish(a, trial.runId, trial.allocation, 'rejected')
           }
         }
-        this.finish(a, trial.runId, trial.allocation, state, answer)
+        this.finish(a, trial.runId, trial.allocation, state, answer, judge)
       })
     }
   }
 
-  private finish(a: Db03Actor, runId: string, allocation: string, state: string, answer?: string) {
-    const proof = answer === undefined ? null : this.access.putContent(a, 'test-result', { answer })
+  private finish(
+    a: Db03Actor,
+    runId: string,
+    allocation: string,
+    state: string,
+    answer?: string,
+    judge?: TrialJudge,
+  ) {
+    const proof =
+      answer === undefined ? null : this.access.putContent(a, 'test-result', { answer, ...judge?.evidence() })
     const now = Date.now()
-    changed(this.db.update('test.finish', state, now, proof, a.tenant, runId))
-    changed(this.db.update('test.release', now, a.tenant, runId))
+    changed(this.db.model.testFinish({ state, finishedMs: now, proofId: proof, tenantId: a.tenant, runId }))
+    changed(this.db.model.testRelease({ releasedMs: now, tenantId: a.tenant, runId }))
     this.runtime.releaseIsolated(a, allocation, state === 'verified')
   }
 
   private verified(
     a: Db03Actor,
-    draft: Row,
+    draft: Views['AgentCandidateView'] | Views['AgentDraftView'],
     samples: ReturnType<Db03Agents['samples']>,
     config: Json,
     evidence: string,
@@ -320,34 +422,43 @@ export class Db03Releases {
 
   private check(
     a: Db03Actor,
-    draft: Row,
+    draft: Views['AgentCandidateView'] | Views['AgentDraftView'],
     samples: ReturnType<Db03Agents['samples']>,
     config: Json,
     evidence: string,
   ) {
-    const required = this.required.get(a.tenant) ?? true
-    const proofs = this.db.all(
-      'agent.evidence',
-      a.tenant,
-      draft.text('draft_id'),
-      draft.number('draft_rev'),
-      samples.revision,
-      string(config, 'delivery'),
+    const required =
+      (this.required.get(a.tenant) ?? true) ||
+      (this.db.enabled('upgrade') &&
+        !!this.db.upgrade.upgradeTrial({ tenantId: a.tenant, spaceId: space(a), draftId: draft.draft_id }))
+    const proofs = this.db.release.agentEvidence({
+      tenantId: a.tenant,
+      draftId: draft.draft_id,
+      draftRev: draft.draft_rev,
+      sampleRev: samples.revision,
+      delivery: string(config, 'delivery'),
       evidence,
-      a.space,
-      Date.now() - maxAge,
-    )
+      spaceId: space(a),
+      finishedMs: Date.now() - maxAge,
+    })
     let missingRequired = 0
     for (const sample of samples.items) {
       if (!(sample.required ?? required)) continue
       const fingerprint = digest(sample)
       if (
-        !proofs.some((row) => row.text('sample_id') === sample.id && row.text('fingerprint') === fingerprint)
+        !proofs.some(
+          (row) =>
+            row.proof_id !== null &&
+            row.sample_id === sample.id &&
+            row.fingerprint === fingerprint &&
+            (!sample.check ||
+              TrialJudge.verified(this.access.content(a, 'test-result', row.proof_id), row.run_id, sample)),
+        )
       )
         missingRequired++
     }
     return {
-      draftRevision: draft.number('draft_rev'),
+      draftRevision: draft.draft_rev,
       sampleRevision: samples.revision,
       delivery: config.delivery,
       missingRequired,
@@ -357,21 +468,27 @@ export class Db03Releases {
   }
 
   private allocate(a: Db03Actor, agent: string) {
-    const next = this.agents.ownSpace(a, agent).number('next_version')
-    changed(this.db.update('agent.number', a.tenant, a.space, agent, next))
+    const next = this.agents.ownSpace(a, agent).next_version
+    changed(
+      this.db.release.agentNumber({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        agentId: agent,
+        nextVersion: next,
+      }),
+    )
     return next
   }
 
-  private inProgress(a: Db03Actor, row: Row, evidence: string) {
-    return this.db.one(
-      'agent.reviewInProgress',
-      a.tenant,
-      a.space,
-      a.actor,
-      row.text('draft_id'),
-      row.number('draft_rev'),
+  private inProgress(a: Db03Actor, row: Views['AgentDraftView'], evidence: string) {
+    return this.db.release.agentReviewInProgress({
+      tenantId: a.tenant,
+      spaceId: space(a),
+      author: a.actor,
+      draftId: row.draft_id,
+      draftRev: row.draft_rev,
       evidence,
-    )
+    })
   }
 
   private submit(a: Db03Actor, input: Json) {
@@ -381,9 +498,9 @@ export class Db03Releases {
       agent = id(input, 'agentId'),
       draft = id(input, 'draftId')
     const row = agents.draft(a, agent, draft)
-    revision(input, row.number('draft_rev'))
-    const samples = agents.samples(a, agent),
-      config = agents.config(a, row)
+    revision(input, row.draft_rev)
+    const samples = agents.samples(a, agent, row.author),
+      config = agents.assets.config(a, row)
     checkSamples(input, samples.revision)
     const evidence = agents.evidence(a, row, config, samples.revision)
     const verified = this.verified(a, row, samples, config, evidence)
@@ -394,25 +511,35 @@ export class Db03Releases {
       reserved = this.allocate(a, agent)
     }
     const review = Database.id(),
-      votes = requiresTwoReviews('tools' in config ? ids(config, 'tools', 32) : []) ? 2 : 1
+      votes = isToolSet(config.tools) && requiresTwoReviews(config.tools) ? 2 : 1
     const stamp = hash(evidence, String(verified), String(reserved), String(votes))
-    changed(db.update('review.start', t, review, a.space, 'agent', agent, stamp, a.actor, Date.now()))
     changed(
-      db.update(
-        'agent.submit',
-        t,
-        review,
-        draft,
-        row.number('draft_rev'),
-        agent,
-        reserved,
-        samples.revision,
-        evidence,
-        verified ? 1 : 0,
-        votes,
-      ),
+      db.content.reviewStart({
+        tenantId: t,
+        reviewId: review,
+        spaceId: space(a),
+        kind: 'agent',
+        target: agent,
+        digest: stamp,
+        author: a.actor,
+        submittedMs: Date.now(),
+      }),
     )
-    return summary(found(db.one('agent.candidate', t, a.space, review)))
+    changed(
+      db.release.agentSubmit({
+        tenantId: t,
+        reviewId: review,
+        draftId: draft,
+        draftRev: row.draft_rev,
+        agentId: agent,
+        reservedVersion: reserved,
+        sampleRev: samples.revision,
+        evidence,
+        verified: verified ? 1 : 0,
+        votes,
+      }),
+    )
+    return summary(found(db.release.agentCandidate({ tenantId: t, spaceId: space(a), reviewId: review })))
   }
 
   private review(a: Db03Actor, op: string, input: Json) {
@@ -422,102 +549,122 @@ export class Db03Releases {
       t = a.tenant,
       s = space(a),
       review = id(input, 'reviewId')
-    const row = found(db.one('agent.candidate', t, s, review))
-    const next = revision(input, row.number('revision'))
-    if (row.text('digest') !== string(input, 'digest') || row.fields.published_version != null)
-      throw conflict()
+    const row = found(db.release.agentCandidate({ tenantId: t, spaceId: s, reviewId: review }))
+    const next = revision(input, row.revision)
+    if (row.digest !== string(input, 'digest') || row.published_version != null) throw conflict()
     const now = Date.now()
-    if (op === 'agents.cancel') changed(db.update('agent.cancel', now, t, review, a.actor))
+    if (op === 'agents.cancel')
+      changed(db.release.agentCancel({ decidedMs: now, tenantId: t, reviewId: review, author: a.actor }))
     else if (op === 'agents.decide') {
-      if (row.text('state') !== 'pending') throw conflict()
+      if (row.state !== 'pending') throw conflict()
       const person = access.person(t, a.actor),
-        votes = db.all('agent.votes', t, review)
-      if (
-        person === access.person(t, row.text('author')) ||
-        votes.some((v) => v.text('person_hash') === person)
-      )
+        votes = db.release.agentVotes({ tenantId: t, reviewId: review })
+      if (person === access.person(t, row.author) || votes.some((v) => v.person_hash === person))
         throw Failure.forbidden()
       const decision = choice(input, 'decision', 'approved', 'rejected')
       if (decision === 'approved') this.recheck(a, row)
-      changed(db.update('agent.vote', t, review, a.actor, person, access.member(a, s), decision, now))
-      if (decision === 'rejected' || votes.length + 1 === row.number('votes'))
+      changed(
+        db.release.agentVote({
+          tenantId: t,
+          reviewId: review,
+          reviewer: a.actor,
+          personHash: person,
+          membershipEpoch: access.member(a, s),
+          decision,
+          votedMs: now,
+        }),
+      )
+      if (decision === 'rejected' || votes.length + 1 === row.votes)
         changed(
-          db.update(
-            'review.decide',
-            decision,
-            a.actor,
-            now,
-            t,
-            s,
-            review,
-            'agent',
-            row.text('digest'),
-            a.actor,
-          ),
+          db.content.reviewDecide({
+            state: decision,
+            reviewer: a.actor,
+            decidedMs: now,
+            tenantId: t,
+            spaceId: s,
+            reviewId: review,
+            kind: 'agent',
+            digest: row.digest,
+            author: a.actor,
+          }),
         )
     } else if (op === 'agents.publish') this.publish(a, row, review, now)
     else throw Failure.invisible()
-    changed(db.update('agent.advance', t, review, next - 1))
-    return summary(found(db.one('agent.candidate', t, s, review)))
+    changed(db.release.agentAdvance({ tenantId: t, reviewId: review, revision: next - 1 }))
+    return summary(found(db.release.agentCandidate({ tenantId: t, spaceId: s, reviewId: review })))
   }
 
-  private publish(a: Db03Actor, row: Row, review: string, now: number) {
+  private publish(a: Db03Actor, row: Views['AgentCandidateView'], review: string, now: number) {
     const { db, access } = this,
       t = a.tenant,
       s = space(a)
-    if (row.text('state') !== 'approved') throw conflict()
-    if (a.actor !== row.text('author')) throw Failure.forbidden()
-    const votes = db.all('agent.votes', t, review)
-    if (votes.length !== row.number('votes')) throw conflict()
+    if (row.state !== 'approved') throw conflict()
+    if (a.actor !== row.author) throw Failure.forbidden()
+    const votes = db.release.agentVotes({ tenantId: t, reviewId: review })
+    if (votes.length !== row.votes) throw conflict()
     for (const vote of votes) {
-      const reviewer = vote.text('reviewer'),
-        member = db.one('grant.member', t, s, reviewer)
+      const reviewer = vote.reviewer,
+        member = db.release.grantMember({ tenantId: t, spaceId: s, memberId: reviewer })
       if (
         !member ||
-        vote.number('membership_epoch') !== member.number('membership_epoch') ||
-        vote.text('decision') !== 'approved' ||
+        vote.membership_epoch !== member.membership_epoch ||
+        vote.decision !== 'approved' ||
         !access.eligible(t, reviewer, 'agents.decide') ||
-        access.person(t, reviewer) !== vote.text('person_hash') ||
-        access.person(t, a.actor) === vote.text('person_hash')
+        access.person(t, reviewer) !== vote.person_hash ||
+        access.person(t, a.actor) === vote.person_hash
       )
         throw Failure.forbidden()
     }
     const config = this.recheck(a, row),
-      agent = row.text('agent_id')
-    const version =
-      row.fields.reserved_version == null ? this.allocate(a, agent) : row.number('reserved_version')
+      agent = row.agent_id
+    const version = row.reserved_version == null ? this.allocate(a, agent) : row.reserved_version
     const model = binding(s, agent, config)
     this.models.authorize(a, model, 'chat')
     const env = id(config, 'environmentId'),
       envRev = this.runtime.requireEnvironment(a, env)
     changed(
-      db.update(
-        'agent.publish',
-        t,
-        agent,
+      db.release.agentPublish({
+        tenantId: t,
+        agentId: agent,
         version,
-        review,
-        row.text('title'),
-        row.text('content_id'),
-        row.text('draft_digest'),
-        a.actor,
-        access.member(a, s),
-        a.identityEpoch,
-        model.id,
-        model.version,
-        env,
-        envRev,
-        now,
-      ),
+        reviewId: review,
+        title: row.title,
+        contentId: row.content_id,
+        digest: row.draft_digest,
+        publisher: a.actor,
+        memberEpoch: access.member(a, s),
+        identityEpoch: a.identityEpoch,
+        modelId: model.id,
+        modelVer: model.version,
+        environmentId: env,
+        environmentRev: envRev,
+        publishedMs: now,
+      }),
     )
+    if (db.enabled('capabilities'))
+      recordCapability(
+        db,
+        localFact(db, a, 'agent', agent, version, row.title, row.draft_digest),
+        true,
+        false,
+        now,
+      )
     const dependency = (type: string, key: string, rev: number) =>
       changed(
-        db.update('agent.dependency', t, agent, version, type, key, rev, hash(s, type, key, String(rev))),
+        db.release.agentDependency({
+          tenantId: t,
+          agentId: agent,
+          version,
+          kind: type,
+          assetId: key,
+          assetVer: rev,
+          digest: hash(s, type, key, String(rev)),
+        }),
       )
     dependency('environment', env, envRev)
     dependency('model', model.id, model.version)
     if (Array.isArray(config.collaborators) && config.collaborators.length)
-      this.agents.collaboration().freeze(a, agent, version, config)
+      this.agents.collaborators.freeze(a, agent, version, config)
     if ('soul' in config) {
       const soul = asObject(config.soul)
       dependency('soul', id(soul, 'id'), positive(soul, 'version'))
@@ -527,18 +674,19 @@ export class Db03Releases {
         const skill = asObject(item)
         dependency('skill', id(skill, 'id'), positive(skill, 'version'))
       }
-    if ('tools' in config) for (const tool of ids(config, 'tools', 32)) dependency('tool', tool, 1)
+    if (!isToolSet(config.tools)) throw Failure.invalid()
+    for (const tool of config.tools) dependency('tool', bindingKey(tool), tool.toolVersion)
     if ('knowledgeRevision' in config)
       dependency('knowledge', 'tenant', positive(config, 'knowledgeRevision'))
   }
 
-  private recheck(a: Db03Actor, row: Row) {
-    if (row.number('archived') !== 0 || Date.now() >= row.number('submitted_ms') + maxAge) throw conflict()
-    const config = this.agents.config(a, row),
-      samples = this.agents.samples(a, row.text('agent_id'))
+  private recheck(a: Db03Actor, row: Views['AgentCandidateView']) {
+    if (row.archived !== 0 || Date.now() >= row.submitted_ms + maxAge) throw conflict()
+    const config = this.agents.assets.config(a, row),
+      samples = this.agents.samples(a, row.agent_id, row.author)
     const current = this.agents.evidence(a, row, config, samples.revision)
-    if (row.text('evidence') !== current) throw new Failure(409, 'STALE_CANDIDATE')
-    if (this.verified(a, row, samples, config, current) !== (row.number('verified') === 1)) throw conflict()
+    if (row.evidence !== current) throw new Failure(409, 'STALE_CANDIDATE')
+    if (this.verified(a, row, samples, config, current) !== (row.verified === 1)) throw conflict()
     return config
   }
 }

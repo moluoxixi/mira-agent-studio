@@ -4,11 +4,11 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [16 资源广场与分发](../16-资源广场与分发/README.md)　/　下一章 [18 用量与预算](../18-用量与预算/README.md)　/　交互对应 [10 资源广场与授权](../../交互设计/10-资源广场与授权/README.md) · [12 用量日志与恢复](../../交互设计/12-用量日志与恢复/README.md)
 
-**企业接入规则。** 按租户、主体和对象分区，读取、转发与下载重验现权。旧团队路径只作历史审核证据，不能作为当前入口或越过企业边界。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**企业接入规则。** 按租户、主体和对象分区，读取、转发与下载重验现权。任务附件、专项原件、技能包和个人网页分别维护来源、用途和保留条件。
 
 **业务库决定一项内容归谁、和哪一版任务有关、现在能否读取。文件存储保存与这些记录对应的字节。** 同一份文件可能有提取正文、原件、文档版本、运行引用和导出副本。它们的用途和删除时间不同。
 
-**来源与交付。** 原件、片段、向量、摘要、记忆、附件、图表、预览、会话历史及导出各自保留必要的来源版本和用途关系，关联实际消费版、授权路径与接收方。后续换版、跨空间转送、存入共享盘、生成网页与回放均是新的使用或交付。共享助手的运行权不含这些权利。按[资料边界](../09-模型与连接/README.md#data-policy)逐项处理，来源被撤回时可证分离才重建，不可分离则整体隔离。 选取历史材料时先核可否转作本次输入，再按新派工、目标版、用途、模型和接收方过滤，最后才截取。可读原件不授予转用途或独立复制权。受限文件名、哈希对应关系与推导值也按来源限制。
+**来源与交付。** 原件、片段、向量、摘要、记忆、附件、图表、预览、会话历史及导出各自保留必要的来源版本和用途关系，关联实际消费版、授权路径与接收方。后续换版、跨空间转送、存入共享盘、生成网页与回放均是新的使用或交付。共享助手的运行权不含这些权利。按[资料边界](../09-模型与连接/README.md#资料从检索到最终交付的限制)逐项处理，来源被撤回时可证分离才重建，不可分离则整体隔离。 选取历史材料时先核可否转作本次输入，再按新派工、目标版、用途、模型和接收方过滤，最后才截取。可读原件不授予转用途或独立复制权。受限文件名、哈希对应关系与推导值也按来源限制。
 
 ## 01　任务记录的关联关系
 
@@ -18,27 +18,25 @@
 
 | 数据类别 | 长期记录 | 关联方式 |
 | --- | --- | --- |
-| 账号与成员 | `accounts`、`memberships`、`sessions`、`federation` | 账号可加入多个团队。请求根据会话和当前成员关系确定身份 |
-| 配置与发布 | `spaces` 保存团队聚合内容，包括角色库、技能版本、Agent、工具、服务与规则 | Agent 的草稿、发布和试点用各自的修订。真实业务连接另存 `connections` |
-| 技能与知识 | `skillFiles`、`skillDrafts`、`documents`、`policyLinks` | 按团队、资源、路径或版本定位。全文检索索引可由权威正文重新建立 |
-| 对话与任务 | `conversations`、`jobs`、`jobLeases`、`jobEvents` | 对话包含多轮任务，每项任务有尝试、执行权和单调事件序号 |
-| 运行与业务 | `runs`、`operations`、`billingCalls` | 任务关联主运行和子运行。动作按业务操作编号核对，费用以调用记录归集 |
-| 岗位 | `staffCases`、`staffMemories`、`staffPlans` | 同一工号按岗位或当前个人范围关联，事项可关联多个任务 |
-| 文件引用 | `fileAssets` | 按团队、上传者、业务种类、目标、具体位置和摘要定位。浏览器只提交业务标识 |
+| 身份与成员 | `m_login_session`、`m_member`、`m_space_member` | 从当前会话、主体与空间成员状态核实访问范围 |
+| 配置与发布 | `m_agent_draft`、`m_agent_candidate`、`m_agent_release` | 分别追踪稿件修订、送审候选和发布版本 |
+| 技能与知识 | `m_skill_version`、`m_skill_file`、`m_kb_binding`、`m_citation` | 技能按版本和路径读取，知识按来源、引用与现权核实 |
+| 对话与任务 | `m_conversation`、`m_job`、`m_job_attempt`、`m_task_event` | 会话含多轮，任务含多次尝试，事件序号在任务内递增 |
+| 运行与业务 | `m_execution_run`、`m_enterprise_call`、`m_metered_call` | 运行、业务单和计费调用按各自稳定编号核对 |
+| 岗位 | `m_staff_case`、`m_staff_memory`、`m_staff_trigger` | 同一工号下按事项、授权和触发规则跟踪 |
+| 文件引用 | `m_file_asset`、`m_file_use` | 按租户、上传人、空间、文件标识、摘要与任务内顺序核实 |
 
-图中箭头是业务关联。并非每条关系都用数据库外键实现。很多配置作为团队对象内的版本化字段保存，独立记录用于高频查询、事件、用量、跨团队分发与文件读取。查询时还要结合当前权限投影。
+图中箭头表示业务关联。各域按 DB03 安装清单有序建表，跨域只按当前权限读取所需内容。用户能看到一项任务，不代表可以下载该任务涉及的全部原件。
 
 ## 02　业务库与文件存储
 
 ![业务库与文件存储](02-业务库与文件存储.svg)
 
-### 三种持久化配置
+### 业务记录、原件与外部来源
 
-1. 本机模式使用 SQLite 持久保存业务记录与索引。普通附件在浏览器抽取文字后送入应用，不会因为可以读到文字就具备原件下载能力。
-2. 中心模式以 PostgreSQL 保存加密记录。一个控制进程持有写入权，在内存中使用 SQLite 业务投影和 FTS5 索引。启动时还原并重建索引，关键响应等待中心写入确认。只有数据库、未配置对象存储时仍以提取文字为主。
-3. 组合启用 PostgreSQL 与 S3 兼容存储后，业务原件、知识正文和任务文本包可按策略放入私有对象存储。分别记录位置、长度与摘要。不能单独配置 S3 就把业务归属交给文件桶。Redis 队列只保存调度所需信息。
-
-普通聊天回答保留在业务库。文件型文稿和附属正文按任务关联，工具、证据和协作结果中的较大文本按 UTF-8 字节阈值处理，单段达到 4 KiB 可随资源包外存。原件与导出件按读取或备份需要加载。中心模式启动仍需恢复正文与索引，实际容量要考虑内存投影及重新加载时间。
+1. 当前 DB03 独立安装以 SQLite 保存业务记录、文件引用与索引。每个安装维护独立控制库和见证。
+2. 普通任务原件在 `m_file_asset` 记录媒体类型、字节数和摘要，经 `content_id` 关联租户内容。`m_file_use` 固定任务内顺序和摘要。文字提取与原件授权分开核对。
+3. 外部知识产品保管文档与解析索引，Mira 按固定来源核对获准引用。沙箱工作区、私有对象和外部副本另按各自策略核验。部署存储和恢复见[独立安装边界](../20-部署与恢复/README.md#可以独立选择的组件)。
 
 ## 03　上传原件到按需下载
 
@@ -46,17 +44,17 @@
 
 ### 文件如何进入任务
 
-浏览器支持可提取文字的 PDF、DOCX、XLSX、Markdown、TXT、CSV、JSON、日志和 TSV。单份文件最多 10 MiB，PDF 最多 150 页。工作台每轮最多 4 份，知识导入一次最多 16 份。每份提取文字最多 10 万字，正式任务合计最多 12 万字。没有可复制文字的扫描页面不会自动变成有效正文，未配置 OCR 的情况下应先提供可读文本。
+普通对话每轮最多 4 份附件，每份非空且不超过 10 MiB。PDF、DOCX、XLSX 由浏览器先提取文字。不能从扫描件提取有效内容时，需另提供可读文本。13 份原件的分批报表使用独立材料清单。
 
-选择文件先在浏览器预览。启用原件存储时，提交前用 `POST /api/files/upload` 逐份上传。服务端核对用途、团队、登录、文件名和大小，流式写入并计算真实文件摘要。临时引用有效 15 分钟，仅能绑定到本次登录者在同团队的相应用途。业务提交成功后把临时引用绑定到任务位置或文档版本。
+`uploadJobFile` 把原件按 384 KiB 分块编码，经 `POST /api/v1/jobs/upload` 一次提交请求号、文件名、类型、字节块和可选提取文字。切换账号或空间后须重新选择文件。核对响应中的 `fileId` 和大小后，普通任务以 `fileIds` 关联，专项清单还要通过 `POST /api/v1/intakes/upload` 核实本批次。
 
-重复请求除了文字，还需核对原件摘要。同名且提取文字相同的两个文件可能含不同的隐藏信息。上传中断、关闭操作或未绑定时，用 `discard` 清理本次未提交引用，超时还有独立清理。提取文本摘要用于绑定文本，字节摘要用于核对原件。两者都不能保证提取内容完整反映了版面或隐藏信息。
+同名、提取文字相同的文件也可能包含不同的原始信息。回读原件时按归属、授权和摘要核对。上传完成只说明文件已接收，是否用于本轮任务以受理记录为准。
 
 ### 读取、复制和导出
 
-原件交付从业务对象反查上传者。即使主管、审批人或知识读者有权读正文，也不能据此取走他人上传的原件。下载原件须由上传人发起，仍能看见对应任务、岗位事项或知识版本，并且具备当前导出资格。
+从任务详情的「引用与原件」读取文件或来源。核对当前主体、任务、文件标识和摘要。查看正文、阅读知识引用、下载原件和导出会话分别核权。
 
-回答、附件文字、生成文稿分开授权。普通本人对话与使用业务工具、协作、受控知识、专属技能、岗位材料的受限结果适用不同规则。整段对话逐条检查。跨到无权导出的回答时停止。团队设为只读可暂停全员下载和产品内复制，已有查看权按原规则判断。导出规则按真人成员和 Agent 配置，指定类型、期限和用途。导出副本按用户、对象、格式及来源摘要复核，最多复用一小时。
+导出会话逐轮核对允许交付的范围。切换账号、任务或授权路径后作废旧下载请求，不得以此前的预览和浏览器缓存替代来源核验。
 
 ## 04　数据到期与清理
 
@@ -82,7 +80,7 @@
 
 **租户级保留。** 由有权的租户管理员按上述七类配置。保全、提交与企业办理依据、未决回执、费用争议和在途恢复须逐项核对。持久工作区独立管理容量、版本和期限。后续分层归档仍需证明现权、可恢复性与删除传播。启用分批材料或网页发布须另验相应分支，常规清理不依赖这些入口。
 
-### 会话工作区与专项原件（待实现）
+### 会话工作区与专项原件
 
 实例回收、会话工作区保留、正式文件保存分别记账。原会话保存不可变的已提交版本，按同一清单封存用户文件、受控的引擎历史和位置证据，分区授权。运行凭据、启动配置、缓存和旧锁不随盘重用。防止链接越界。后续写入即使断电也不污染已提交版本，恢复同时核对新增、修改和删除。只有文件不能证明恢复对话。详见[运行环境](../11-运行环境/README.md)。
 
@@ -129,13 +127,13 @@ AI 可以写 HTML、CSS 和 JavaScript。自由代码一旦读到库存，就可
 | --- | --- | --- |
 | 个人预览 | 登录的作者本人 | 新保存生成新版本，不改变已分享或已发布的内容 |
 | 匿名分享（待定） | 任何持链接者，包括被转发的陌生人。只看独立静态样张，不能调用企业 MCP | 使用难猜的随机令牌，只存摘要，逐次查有效期与撤销状态。更新须换链接，旧链接失效 |
-| 空间发布（待定） | 指定空间限获准对象。公共空间建议限经确认的本企业登录成员，企业边界不明时关闭 | 按空间单独授权。更新只替换选定空间的版本，撤回移除入口并阻断旧地址，不影响其他空间或分享 |
+| 空间发布 | 指定空间限获准对象。公共空间建议限经确认的本企业登录成员，企业边界不明时关闭 | 按空间单独授权。更新只替换选定空间的版本，撤回移除入口并阻断旧地址，不影响其他空间或分享 |
 
 分享和每个空间各自冻结版本、内容摘要与范围。提交时核对本人操作权限，生效前再核对来源和目标。若需审批，审批只覆盖这份内容和受众，变更须重新确认。切换时比对原版本和授权修订，成功才整体生效。失败或驳回不扩大权限，旧版仅在仍获准时可用。同一操作编号和内容重复提交返回原结果，内容不同则拒绝。超时先查状态，迟到的更新不能恢复已撤销的入口。
 
 收回权限时先使授权失效并更新修订号，再清理目录和缓存。页面、素材与查询响应禁止浏览器和共享缓存留存，服务端缓存命中也要复核。已打开页面收到变更通知或重新聚焦时重验，断线无法确认时遮住内容。下一次请求和在途交付均须读取最新状态。截图、下载和已被看到的内容无法保证追回。
 
-### 用库存看板验收（待实现）
+### 用库存看板验收
 
 | 试一试 | 应看到的结果 |
 | --- | --- |
@@ -199,21 +197,22 @@ AI 可以写 HTML、CSS 和 JavaScript。自由代码一旦读到库存，就可
 
 建议首期只读。缺历史不画趋势，缺可用库存不拿账面库存代替。无权、待核与故障分别提示申请、等待或重查。收权即清空表格、卡片、图表和派生摘要，丢弃迟到结果，不回填样例或旧值。
 
-**仅为设计，未开发或联调真实模型与 MCP。** 仍需逐轮核对生成、改卡片、标红、手改和撤销，验证冲突、断网和丢失回执时访客只见完整版本。隔离方案、休眠时限和版本保留期待定。
+**核验边界。** 本地可用私有草稿、版本预览、授权投放和回环库存样本验证访问隔离。真实模型与企业 MCP 联验、独立部署域和实际存储策略需另行核实。演练须逐轮检查手改、冲突、断线与回执丢失后访客可见的完整版本。
 
 ### 实现入口
 
-- [中心持久化清单](../../../../apps/api/src/infrastructure/storage/tables.ts)　`apps/api/src/infrastructure/storage/tables.ts`
-- [业务数据库](../../../../apps/api/src/infrastructure/storage/store.ts)　`apps/api/src/infrastructure/storage/store.ts`
-- [中心存储](../../../../apps/api/src/infrastructure/storage/postgres.ts)　`apps/api/src/infrastructure/storage/postgres.ts`
-- [对象读取](../../../../apps/api/src/infrastructure/objects/objects.ts)　`apps/api/src/infrastructure/objects/objects.ts`
 - [浏览器提取](../../../../apps/web/src/utils/files/extract.ts)　`apps/web/src/utils/files/extract.ts`
-- [上传与绑定](../../../../apps/api/src/modules/files/file-assets.ts)　`apps/api/src/modules/files/file-assets.ts`
-- [任务资源包](../../../../apps/api/src/modules/files/resource-bundle.ts)　`apps/api/src/modules/files/resource-bundle.ts`
-- [文件交付](../../../../apps/api/src/modules/files/file-delivery.ts)　`apps/api/src/modules/files/file-delivery.ts`
-- [现有应用网关复核](../../../../apps/api/src/modules/gateway/server-protocol.ts)　`apps/api/src/modules/gateway/server-protocol.ts`
-- [导出策略](../../../../apps/api/src/modules/governance/export-policy.ts)　`apps/api/src/modules/governance/export-policy.ts`
-- [保留计划](../../../../apps/api/src/modules/retention/retention-plan.ts)　`apps/api/src/modules/retention/retention-plan.ts`
+- [Java 附件](../../../../apps/api-java/src/main/java/io/mira/platform/Db03JobFiles.java)　`apps/api-java/src/main/java/io/mira/platform/Db03JobFiles.java`
+- [Hono 附件](../../../../apps/api-hono/src/modules/jobs/files.ts)　`apps/api-hono/src/modules/jobs/files.ts`
+- [Java 工作区](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeWorkspace.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeWorkspace.java`
+- [Hono 工作区](../../../../apps/api-hono/src/modules/runtime/workspace.ts)　`apps/api-hono/src/modules/runtime/workspace.ts`
+- [材料准备](../../../../apps/web/src/modules/resources/authoring/pages/platform/IntakeDesk.vue)　`apps/web/src/modules/resources/authoring/pages/platform/IntakeDesk.vue`
+- [个人网页](../../../../apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue)　`apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue`
+- [隔离外框](../../../../apps/web/public/site-frame.html)　`apps/web/public/site-frame.html`
+- [Java 看板编辑](../../../../apps/api-java/src/main/java/io/mira/platform/Db03AuthoringEdit.java)　`apps/api-java/src/main/java/io/mira/platform/Db03AuthoringEdit.java`
+- [Hono 看板编辑](../../../../apps/api-hono/src/modules/authoring/edit.ts)　`apps/api-hono/src/modules/authoring/edit.ts`
+- [网页回归](../../../../tests/platform/db03-sites.test.mjs)　`tests/platform/db03-sites.test.mjs`
+- [材料回归](../../../../tests/platform/db03-intake.test.mjs)　`tests/platform/db03-intake.test.mjs`
 
 ---
 

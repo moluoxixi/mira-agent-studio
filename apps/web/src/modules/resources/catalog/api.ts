@@ -1,8 +1,9 @@
-import { endpoint } from '../../../utils/request/session'
-
-export const requestCatalog = endpoint('catalog')
-
 export const catalogApi = {
+  search: '/api/v1/capabilities/search',
+  describe: '/api/v1/capabilities/describe',
+  terms: '/api/v1/capabilities/terms',
+  reviewDescription: '/api/v1/capabilities/reviewDescription',
+  repair: '/api/v1/capabilities/repair',
   offers: '/api/v1/catalog/list',
   submit: '/api/v1/catalog/submit',
   review: '/api/v1/catalog/review',

@@ -1,3 +1,4 @@
+import { gatewayQueries } from './repository.generated.ts'
 import { ZodError } from 'zod'
 import { Denied, ensure, seconds, sha } from '../../shared/src/authority.ts'
 import { type Policy, type Principal, writes, windowSeconds } from './config.ts'
@@ -75,7 +76,7 @@ export class Credentials {
           token,
           evidence.scope,
           evidence.seconds,
-          Number(this.journal.db.prepare('SELECT coalesce(max(sequence),0) n FROM authority').get()?.n),
+          Number(gatewayQueries(this.journal.db).getAuthorityN({})?.n),
         )
       : { claims: await this.authority.inspect(token, cfg.resource), deadline: Infinity }
     // A supplied stable number does not replace the subject binding.
@@ -94,7 +95,7 @@ export class Credentials {
       'credential_mismatch',
     )
     ensure(
-      !this.journal.db.prepare('SELECT 1 FROM blocked WHERE id=?').get(sha(token)),
+      !gatewayQueries(this.journal.db).hasBlockedByIdForVerify({ id: sha(token) }),
       403,
       'credential_revoked',
     )

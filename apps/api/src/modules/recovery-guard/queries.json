@@ -1,0 +1,261 @@
+{
+  "getRecoverySettingsBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "recoverySettings",
+    "where": ["=", "id", ":id"]
+  },
+  "saveRecoverySettings": {
+    "mode": "run",
+    "params": {"id": "text", "body": "text"},
+    "insert": "recoverySettings",
+    "values": {"id": ":id", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"body": "excluded.body"}}
+  },
+  "getRecoveryErasuresId": {
+    "mode": "get",
+    "params": {},
+    "select": ["id"],
+    "from": "recoveryErasures",
+    "order": ["-rowid"],
+    "limit": 1
+  },
+  "getSpacesBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "spaces",
+    "where": ["=", "id", ":id"]
+  },
+  "addRecoveryErasures": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int", "token": "text"},
+    "insert": "recoveryErasures",
+    "values": {"id": ":id", "at": ":at", "token": ":token"}
+  },
+  "getAccountsLoginSecretById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["login", "secret"],
+    "from": "accounts",
+    "where": ["and",
+      ["=", "id", ":id"],
+      ["exists", {"select": [{"as": "present", "expr": 1}], "from": "memberships", "where": ["=", "user", "accounts.id"]}]
+    ]
+  },
+  "hasFederationByIssuerUser": {
+    "mode": "get",
+    "params": {"issuer": "text", "user": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "federation",
+    "where": ["and", ["=", "issuer", ":issuer"], ["=", "user", ":user"]],
+    "types": {"present": "int"}
+  },
+  "scanAccounts": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "name", "login", "secret"],
+    "from": "accounts",
+    "order": ["rowid"]
+  },
+  "scanMembershipsUserTeam": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["user", "team"],
+    "from": "memberships",
+    "order": ["rowid"]
+  },
+  "scanFederation": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["issuer", "subject", "user"],
+    "from": "federation",
+    "order": ["rowid"]
+  },
+  "scanConnections": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "body", "secret"],
+    "from": "connections",
+    "order": ["rowid"]
+  },
+  "scanBillingEntries": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["team", "kind", "id", "at", "body"],
+    "from": "billingEntries",
+    "order": ["rowid"]
+  },
+  "scanStaffMemories": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "employee", "lane", "body"],
+    "from": "staffMemories",
+    "order": ["rowid"]
+  },
+  "scanDocuments": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["team", "service", "doc", "v", "body", "meta"],
+    "from": "documents",
+    "order": ["rowid"]
+  },
+  "scanGatewayReceipts": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "app", "grantId", "operation", "body"],
+    "from": "gatewayReceipts",
+    "order": ["rowid"]
+  },
+  "scanSpacesBody": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["body"],
+    "from": "spaces",
+    "order": ["rowid"]
+  },
+  "scanBillingCalls": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "run", "root", "at", "body"],
+    "from": "billingCalls",
+    "order": ["rowid"]
+  },
+  "scanJobs": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "user", "session", "body"],
+    "from": "jobs",
+    "order": ["rowid"]
+  },
+  "scanOperations": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "job", "at", "request", "body"],
+    "from": "operations",
+    "order": ["rowid"]
+  },
+  "scanNoticeDeliveries": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "user", "scope", "item", "at", "status", "attempts", "revision"],
+    "from": "noticeDeliveries",
+    "order": ["rowid"]
+  },
+  "scanTerminalNotices": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "team", "user", "job", "attempt", "seq", "terminal", "stamp", "state", "tries", "due", "updated"],
+    "from": "terminalNotices",
+    "order": ["id"]
+  },
+  "hasJobsByStatus": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "jobs",
+    "where": ["=", "status", {"value": "running"}],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasRuns": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "runs",
+    "where": ["=", ["json_extract", "body", {"value": "$.status"}], {"value": "running"}],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasNoticeDeliveriesByStatus": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "noticeDeliveries",
+    "where": ["=", "status", {"value": "sending"}],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasTerminalNoticesByState": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "terminalNotices",
+    "where": ["in", "state", {"value": "sending"}, {"value": "query"}],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasJobLeases": {
+    "mode": "get",
+    "params": {"until": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "jobLeases",
+    "where": [">", "until", ":until"],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasOperations": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "operations",
+    "where": ["in", ["json_extract", "body", {"value": "$.state"}], {"value": "sending"}, {"value": "unknown"}, {"value": "accepted"}],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "getVerifyDrill": {
+    "mode": "get",
+    "params": {},
+    "union": [{"select": [{"as": "present", "expr": 1}], "from": "noticeRoutes"}, {"select": [{"as": "present", "expr": 1}], "from": "noticeDeliveries", "where": ["=", "status", {"value": "sending"}]}],
+    "all": true,
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasTerminalNoticesByStateForVerifyDrill": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "terminalNotices",
+    "where": ["or", ["not", ["in", "state", {"value": "done"}, {"value": "blocked"}]], ["is", "state", null]],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasJobEvents": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "jobEvents",
+    "having": ["or", ["<", ["min", "seq"], 1], ["<>", ["+", ["-", ["max", "seq"], ["min", "seq"]], 1], ["count"]]],
+    "group": ["team", "job"],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasJobEventsById": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": {"table": "jobEvents", "as": "e"},
+    "joins": [{"from": {"table": "jobs", "as": "j"}, "left": true, "on": ["and", ["=", "e.team", "j.team"], ["=", "e.job", "j.id"]]}],
+    "where": ["or", ["is", "j.id", null], ["is not", ["json_extract", "e.body", {"value": "$.job"}], "e.job"], ["is not", ["json_extract", "e.body", {"value": "$.session"}], "j.session"], ["is not", ["json_extract", "e.body", {"value": "$.seq"}], "e.seq"]],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasJobLeasesForVerifyDrill": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "jobLeases",
+    "where": ["<>", "until", 0],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "getVerifyDrillForVerifyDrill": {
+    "mode": "get",
+    "params": {},
+    "union": [{"union": [{"union": [{"union": [{"union": [{"select": [{"as": "present", "expr": 1}], "from": "sessions"}, {"select": [{"as": "present", "expr": 1}], "from": "invites"}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "jobs", "where": ["or", ["in", "status", {"value": "approval"}, {"value": "running"}, {"value": "scheduled"}, {"value": "queued"}], ["and", ["=", "status", {"value": "paused"}], ["or", ["is not", ["json_extract", "body", {"value": "$.approvalSeal"}], null], ["is not", ["json_extract", "body", {"value": "$.approvedBy"}], null]]]]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "staffPlans", "where": ["or", ["is not", "due", null], ["=", ["json_extract", "body", {"value": "$.active"}], 1]]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "quality", "where": ["and", ["=", "kind", {"value": "policy"}], ["is not", "due", null]]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "operations", "where": ["=", ["json_extract", "body", {"value": "$.state"}], {"value": "sending"}]}],
+    "all": true,
+    "limit": 1,
+    "types": {"present": "int"}
+  }
+}

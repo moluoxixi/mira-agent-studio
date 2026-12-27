@@ -12,7 +12,7 @@ type Config<T> = WarmOptions & {
   release: (value: T) => Promise<void>
   healthy: (value: T) => Promise<boolean>
 }
-export function roomForIdle(path: string) {
+function roomForIdle(path: string) {
   return freemem() >= 512 * 1024 * 1024 && loadavg()[0] < availableParallelism() && spaceAvailable(path)
 }
 // A clean container hasn't received a user, prompt, engine or workspace.

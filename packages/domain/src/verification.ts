@@ -1,18 +1,8 @@
 import type { RowRange, DataVerification } from '@mira/contracts/verification'
-export type {
-  Metric,
-  StateField,
-  Field,
-  Measure,
-  CheckedRow,
-  RowRange,
-  TableVerification,
-  FactCheck,
-  DataVerification,
-} from '@mira/contracts/verification'
+export type { RowRange, DataVerification } from '@mira/contracts/verification'
 import type { Verification } from '@mira/contracts/quality'
 
-export const verdictLabel: Record<Verification['status'], string> = {
+const verdictLabel: Record<Verification['status'], string> = {
   verified: '已核验',
   wrong: '发现错误',
   unknown: '无法核验',

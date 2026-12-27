@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionPolicy, warehouseAction } from '@mira/contracts/tool-policy'
 import { ref, computed, onMounted } from 'vue'
 import { Database, RefreshCw, ShieldCheck, ExternalLink } from '@lucide/vue'
 import { useOperation } from '../../../../../composables/useOperation.ts'
@@ -6,6 +7,9 @@ import { can } from '../../../../../utils/request/platform.ts'
 import { go } from '../../../../../router/navigation.ts'
 import { fieldLabels, toolLabels } from '../../../../management/business/public.ts'
 import { gatewayPermissions } from '../../../../management/gateway/public.ts'
+import { CreationPanel, DependencyPanel } from '../../../../workbench/agent/ui'
+import { CapabilitySearch } from '../../../catalog/ui'
+import OnboardingPanel from '../../components/OnboardingPanel/index.vue'
 import { visibleTools } from '../../client.ts'
 const { busy, error, run } = useOperation()
 const catalog = ref<Awaited<ReturnType<typeof visibleTools>>>()
@@ -29,13 +33,17 @@ onMounted(reload)
     <div class="p-heading">
       <div>
         <h1>MCP 服务</h1>
-        <p>查看本工作空间可用的仓储工具和返回字段。</p>
+        <p>查看和接入当前工作空间获准使用的工具。</p>
       </div>
       <Btn class="secondary" :why="busy && '正在读取清单，完成后可刷新'" @click="reload"
         ><RefreshCw />刷新</Btn
       >
     </div>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
+    <CapabilitySearch kind="tool" purpose="browse" />
+    <CreationPanel kind="mcp" />
+    <DependencyPanel kind="tool" />
+    <OnboardingPanel v-if="can('onboarding.readResult')" />
     <section class="p-panel p-stack" aria-label="仓储服务">
       <div class="p-between">
         <h2 class="p-row">
@@ -69,7 +77,7 @@ onMounted(reload)
           <span class="p-muted">{{
             item.tool === 'purchase_fulfillment'
               ? '写入 · 分三步确认'
-              : item.tool === 'submit_outbound' || item.tool === 'cancel_outbound'
+              : actionPolicy(warehouseAction(item.tool)).intent
                 ? '写入 · 须本人确认'
                 : '只读'
           }}</span>

@@ -1,5 +1,8 @@
+import { bindingKey, isToolSet } from '@mira/contracts/tool-binding'
+import type { Views } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -18,12 +21,11 @@ import {
   write,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 
 export type StaffJobs = {
   submit(a: Db03Actor, input: Json, channel: 'staff'): Json
-  requireJob(a: Db03Actor, jobId: string): Row
+  requireJob(a: Db03Actor, jobId: string): Views['JobGetView']
   answer(a: Db03Actor, jobId: string): Json
   staffResult(requester: Db03Actor, assignee: Db03Actor, jobId: string): Json
   staffReceipt(a: Db03Actor, jobId: string): void
@@ -37,8 +39,12 @@ export type StaffDeployments = {
     basisId: string,
     purpose: 'staff',
     continuing: boolean,
-  ): { agent: string; version: number; id: string; basis: Row; config: Json }
-  visible(a: Db03Actor, agent: string | null, purpose: 'staff'): { basis: Row; summary: () => Json }[]
+  ): { agent: string; version: number; id: string; basis: Views['GrantGetView']; config: Json }
+  visible(
+    a: Db03Actor,
+    agent: string | null,
+    purpose: 'staff',
+  ): { basis: Views['GrantGetView']; summary: () => Json }[]
 }
 export function records(config: Json, key: string) {
   return key in config ? list(config, key, 100000).map(asObject) : []
@@ -53,25 +59,25 @@ export function sameActor(a: Db03Actor, b: Db03Actor) {
     a.sessionId === b.sessionId
   )
 }
-export function summary(staff: Row) {
+export function summary(staff: Views['StaffGetView']) {
   return {
-    staffId: staff.text('staff_id'),
-    title: staff.text('title'),
-    state: staff.text('state'),
-    revision: staff.number('revision'),
-    supervisor: staff.text('supervisor'),
+    staffId: staff.staff_id,
+    title: staff.title,
+    state: staff.state,
+    revision: staff.revision,
+    supervisor: staff.supervisor,
   }
 }
 
-function contract(basis: Row) {
+function contract(basis: Views['GrantGetView']) {
   return hash(
-    basis.text('basis_id'),
-    basis.text('agent_id'),
-    String(basis.number('version')),
-    basis.text('target_id'),
-    basis.text('accepted_fields'),
-    basis.text('payer'),
-    String(basis.number('grant_rev')),
+    basis.basis_id,
+    basis.agent_id,
+    String(basis.version),
+    basis.target_id,
+    requiredColumn(basis.accepted_fields),
+    basis.payer,
+    String(basis.grant_rev),
   )
 }
 function location(tenant: string, space: string, key: string) {
@@ -113,35 +119,37 @@ export class StaffDirectory {
   }
 
   profile(a: Db03Actor, staff: string) {
-    return found(this.db.one('staff.get', a.tenant, space(a), staff))
+    return found(this.db.staff.staffGet({ tenantId: a.tenant, spaceId: space(a), staffId: staff }))
   }
   assignment(a: Db03Actor, key: string) {
-    return found(this.db.one('staff.assignment', a.tenant, key, space(a)))
+    return found(this.db.staff.staffAssignment({ tenantId: a.tenant, assignmentId: key, spaceId: space(a) }))
   }
 
   private member(tenant: string, scope: string, member: string) {
-    const person = this.db.one('access.current', tenant, member)
-    const registration = this.db.one('access.space', tenant, scope, member, Date.now())
-    if (!person || person.number('node') !== 0 || !registration) throw Failure.forbidden()
-    return { epoch: person.number('identity_epoch'), membership: registration.number('membership_epoch') }
+    const person = this.db.access.accessCurrent({ tenantId: tenant, memberId: member })
+    const registration = this.db.access.accessSpace({
+      tenantId: tenant,
+      spaceId: scope,
+      memberId: member,
+      validUntil: Date.now(),
+    })
+    if (!person || person.node !== 0 || !registration) throw Failure.forbidden()
+    return { epoch: person.identity_epoch, membership: registration.membership_epoch }
   }
   supervisor(tenant: string, scope: string, member: string) {
     if (!this.access.eligible(tenant, member, 'staff.supervise')) throw Failure.forbidden()
     return this.member(tenant, scope, member)
   }
 
-  activeSupervisor(staff: Row) {
-    const person = this.supervisor(staff.text('tenant_id'), staff.text('space_id'), staff.text('supervisor'))
-    if (
-      person.epoch !== staff.number('supervisor_epoch') ||
-      person.membership !== staff.number('supervisor_membership')
-    )
+  activeSupervisor(staff: Views['StaffGetView']) {
+    const person = this.supervisor(staff.tenant_id, staff.space_id, staff.supervisor)
+    if (person.epoch !== staff.supervisor_epoch || person.membership !== staff.supervisor_membership)
       throw Failure.forbidden()
   }
 
-  requireSupervisor(a: Db03Actor, staff: Row) {
+  requireSupervisor(a: Db03Actor, staff: Views['StaffGetView']) {
     this.access.require(a, 'staff.supervise')
-    if (a.actor !== staff.text('supervisor')) throw Failure.forbidden()
+    if (a.actor !== staff.supervisor) throw Failure.forbidden()
     this.activeSupervisor(staff)
   }
 
@@ -165,7 +173,8 @@ export class StaffDirectory {
       for (const key of this.principals.keys()) {
         if (!key.startsWith(prefix)) continue
         const code = key.slice(prefix.length)
-        if (!this.db.one('staff.get', a.tenant, scope, code)) staffIds.push(code)
+        if (!this.db.staff.staffGet({ tenantId: a.tenant, spaceId: scope, staffId: code }))
+          staffIds.push(code)
       }
       for (const tenant of this.access.config.tenants) {
         if (tenant.tenant !== a.tenant) continue
@@ -173,7 +182,12 @@ export class StaffDirectory {
           const member = id(person, 'actor')
           if (
             this.access.eligible(a.tenant, member, 'staff.supervise') &&
-            this.db.one('access.space', a.tenant, scope, member, Date.now())
+            this.db.access.accessSpace({
+              tenantId: a.tenant,
+              spaceId: scope,
+              memberId: member,
+              validUntil: Date.now(),
+            })
           )
             supervisors.push(member)
         }
@@ -181,7 +195,7 @@ export class StaffDirectory {
     }
     if (allowed.has('staff.assign')) {
       for (const deployment of this.deployments.visible(a, null, 'staff'))
-        if (deployment.basis.text('target_kind') !== 'member') releases.push(deployment.summary())
+        if (deployment.basis.target_kind !== 'member') releases.push(deployment.summary())
     }
     if (allowed.has('staff.plan')) {
       for (const [key, actor] of this.sources)
@@ -201,40 +215,55 @@ export class StaffDirectory {
     const principal = this.principals.get(location(tenant, scope, staff))
     if (!principal || principal === boss) throw Failure.forbidden()
     const person = this.supervisor(tenant, scope, boss)
-    if (this.db.one('staff.get', tenant, scope, staff)) throw conflict()
-    changed(this.db.update('access.memberInit', tenant, principal, 'staff', staff, 0))
-    changed(this.db.update('access.principalInit', tenant, principal, principal))
-    changed(this.db.update('access.seedMembership', tenant, scope, principal, 'member'))
+    if (this.db.staff.staffGet({ tenantId: tenant, spaceId: scope, staffId: staff })) throw conflict()
+    changed(
+      this.db.access.accessMemberInit({
+        tenantId: tenant,
+        memberId: principal,
+        issuerKey: 'staff',
+        subjectKey: staff,
+        node: 0,
+      }),
+    )
+    changed(
+      this.db.access.accessPrincipalInit({ tenantId: tenant, principalId: principal, memberId: principal }),
+    )
+    changed(
+      this.db.access.accessSeedMembership({
+        tenantId: tenant,
+        spaceId: scope,
+        memberId: principal,
+        role: 'member',
+      }),
+    )
     const now = Date.now()
     changed(
-      this.db.update(
-        'staff.create',
-        tenant,
-        scope,
-        staff,
-        principal,
-        text(input, 'title', 100),
-        boss,
-        person.epoch,
-        person.membership,
-        now,
-        now,
-      ),
+      this.db.staff.staffCreate({
+        tenantId: tenant,
+        spaceId: scope,
+        staffId: staff,
+        principalId: principal,
+        title: text(input, 'title', 100),
+        supervisor: boss,
+        supervisorEpoch: person.epoch,
+        supervisorMembership: person.membership,
+        createdMs: now,
+        updatedMs: now,
+      }),
     )
     return summary(this.profile(a, staff))
   }
 
-  state(row: Row, next: string, verified: string | null) {
+  state(row: Views['StaffGetView'], next: string, verified: string | null) {
     changed(
-      this.db.update(
-        'staff.state',
-        next,
-        verified,
-        Date.now(),
-        row.text('tenant_id'),
-        row.text('staff_id'),
-        row.number('revision'),
-      ),
+      this.db.staff.staffState({
+        state: next,
+        hiredCase: verified,
+        updatedMs: Date.now(),
+        tenantId: row.tenant_id,
+        staffId: row.staff_id,
+        revision: row.revision,
+      }),
     )
   }
 
@@ -243,57 +272,62 @@ export class StaffDirectory {
     const staff = id(input, 'staffId'),
       mode = choice(input, 'mode', 'position', 'delegated')
     const row = this.profile(a, staff)
-    revision(input, row.number('revision'))
+    revision(input, row.revision)
     this.activeSupervisor(row)
     const personal = mode === 'delegated'
-    if (personal ? row.text('state') !== 'active' : !['trial', 'active'].includes(row.text('state')))
+    if (personal ? row.state !== 'active' : !['trial', 'active'].includes(row.state))
       throw Failure.forbidden()
     if (!personal) this.requireSupervisor(a, row)
-    const actor = personal ? a.actor : row.text('principal_id')
+    const actor = personal ? a.actor : row.principal_id
     const person = this.member(a.tenant, space(a), actor)
     const selection = this.deployments.current(a, id(input, 'basisId'), 'staff', false),
       basis = selection.basis
     if (
-      row.text('state') === 'trial' &&
+      row.state === 'trial' &&
       Array.isArray(selection.config.collaborators) &&
       selection.config.collaborators.length
     )
       throw Failure.forbidden()
     if (
-      basis.text('target_kind') === 'member' ||
+      basis.target_kind === 'member' ||
       selection.agent !== id(input, 'agentId') ||
       selection.version !== positive(input, 'version')
     )
       throw Failure.forbidden()
     const expires = positive(input, 'expiresMs'),
       now = Date.now()
-    if (expires <= now || expires > basis.number('expires_ms')) throw Failure.invalid()
-    this.db.update('staff.replace', a.tenant, staff, mode, actor, selection.agent)
+    if (expires <= now || expires > basis.expires_ms) throw Failure.invalid()
+    this.db.staff.staffReplace({
+      tenantId: a.tenant,
+      staffId: staff,
+      mode,
+      principalId: actor,
+      agentId: selection.agent,
+    })
     const assignment = Database.id()
     changed(
-      this.db.update(
-        'staff.assign',
-        a.tenant,
-        assignment,
-        staff,
-        a.space,
+      this.db.staff.staffAssign({
+        tenantId: a.tenant,
+        assignmentId: assignment,
+        staffId: staff,
+        spaceId: space(a),
         mode,
-        actor,
-        person.epoch,
-        person.membership,
-        row.text('supervisor'),
-        selection.id,
-        selection.agent,
-        selection.version,
-        basis.number('grant_rev'),
-        contract(basis),
-        a.actor,
-        now,
-        expires,
-      ),
+        principalId: actor,
+        identityEpoch: person.epoch,
+        membershipEpoch: person.membership,
+        supervisor: row.supervisor,
+        basisId: selection.id,
+        agentId: selection.agent,
+        version: selection.version,
+        grantRev: basis.grant_rev,
+        contractHash: contract(basis),
+        creator: a.actor,
+        validFrom: now,
+        expiresMs: expires,
+      }),
     )
     this.executor(this.assignment(a, assignment), true)
-    this.state(row, row.text('state'), null)
+    this.state(row, row.state, null)
     return {
       ...summary(this.profile(a, staff)),
       assignmentId: assignment,
@@ -307,26 +341,30 @@ export class StaffDirectory {
   revoke(a: Db03Actor, input: Json) {
     write(input, 'assignmentId')
     const role = this.assignment(a, id(input, 'assignmentId')),
-      row = this.profile(a, role.text('staff_id'))
-    revision(input, row.number('revision'))
+      row = this.profile(a, role.staff_id)
+    revision(input, row.revision)
     this.authorize(a, row, role)
-    changed(this.db.update('staff.revoke', a.tenant, role.text('assignment_id')))
-    this.db.update('staff.stopPlan', a.tenant, role.text('assignment_id'))
+    changed(this.db.staff.staffRevoke({ tenantId: a.tenant, assignmentId: role.assignment_id }))
+    this.db.staff.staffStopPlan({ tenantId: a.tenant, assignmentId: role.assignment_id })
     const now = Date.now()
-    this.db.update('staff.expireCases', now, a.tenant, now)
-    this.state(row, row.text('state'), null)
-    return summary(this.profile(a, role.text('staff_id')))
+    this.db.staff.staffExpireCases({ updatedMs: now, tenantId: a.tenant, expiresMs: now })
+    this.state(row, row.state, null)
+    return summary(this.profile(a, role.staff_id))
   }
 
-  authorize(a: Db03Actor, row: Row, role: Row) {
-    if (row.text('staff_id') !== role.text('staff_id')) throw Failure.forbidden()
-    if (role.text('mode') === 'position') this.requireSupervisor(a, row)
-    else if (a.actor !== role.text('principal_id')) throw Failure.forbidden()
+  authorize(a: Db03Actor, row: Views['StaffGetView'], role: Views['StaffAssignmentView']) {
+    if (row.staff_id !== role.staff_id) throw Failure.forbidden()
+    if (role.mode === 'position') this.requireSupervisor(a, row)
+    else if (a.actor !== role.principal_id) throw Failure.forbidden()
   }
 
-  personalGrant(a: Db03Actor, row: Row) {
-    for (const role of this.db.all('staff.assignments', a.tenant, row.text('staff_id'), Date.now())) {
-      if (role.text('mode') === 'delegated' && role.text('principal_id') === a.actor) {
+  personalGrant(a: Db03Actor, row: Views['StaffGetView']) {
+    for (const role of this.db.staff.staffAssignments({
+      tenantId: a.tenant,
+      staffId: row.staff_id,
+      expiresMs: Date.now(),
+    })) {
+      if (role.mode === 'delegated' && role.principal_id === a.actor) {
         this.executor(role, true)
         return
       }
@@ -337,34 +375,36 @@ export class StaffDirectory {
   // Both initial dispatch and recovery revalidate the current human and
   // position epochs. Never substitute a scheduler's or supervisor's login.
   private validateGrant(tenant: string, scope: string, actor: string, assignment: string) {
-    const role = found(this.db.one('staff.assignment', tenant, assignment, scope))
-    const row = found(this.db.one('staff.get', tenant, scope, role.text('staff_id')))
+    const role = found(
+      this.db.staff.staffAssignment({ tenantId: tenant, assignmentId: assignment, spaceId: scope }),
+    )
+    const row = found(this.db.staff.staffGet({ tenantId: tenant, spaceId: scope, staffId: role.staff_id }))
     this.activeSupervisor(row)
     const now = Date.now(),
       identity = this.member(tenant, scope, actor)
-    const registration = location(tenant, scope, row.text('staff_id'))
-    const basis = found(this.db.one('grant.get', tenant, role.text('basis_id')))
-    const position = role.text('mode') === 'position'
+    const registration = location(tenant, scope, row.staff_id)
+    const basis = found(this.db.release.grantGet({ tenantId: tenant, basisId: role.basis_id }))
+    const position = role.mode === 'position'
     if (
-      this.principals.get(registration) !== row.text('principal_id') ||
-      actor !== role.text('principal_id') ||
-      role.text('supervisor') !== row.text('supervisor') ||
-      position !== (actor === row.text('principal_id')) ||
+      this.principals.get(registration) !== row.principal_id ||
+      actor !== role.principal_id ||
+      role.supervisor !== row.supervisor ||
+      position !== (actor === row.principal_id) ||
       (!position && !this.access.eligible(tenant, actor, 'staff.assign')) ||
-      identity.epoch !== role.number('identity_epoch') ||
-      identity.membership !== role.number('membership_epoch') ||
-      now < role.number('valid_from') ||
-      now >= role.number('expires_ms') ||
-      role.text('state') === 'revoked' ||
-      !(row.text('state') === 'active' || (position && row.text('state') === 'trial')) ||
-      contract(basis) !== role.text('contract_hash')
+      identity.epoch !== role.identity_epoch ||
+      identity.membership !== role.membership_epoch ||
+      now < role.valid_from ||
+      now >= role.expires_ms ||
+      role.state === 'revoked' ||
+      !(row.state === 'active' || (position && row.state === 'trial')) ||
+      contract(basis) !== role.contract_hash
     )
       throw Failure.forbidden()
-    return role.number('revision')
+    return role.revision
   }
 
-  canPurchase(role: Row) {
-    if (role.text('mode') !== 'position') return false
+  canPurchase(role: Views['StaffAssignmentView']) {
+    if (role.mode !== 'position') return false
     try {
       this.requireInventory(role, 'purchase_fulfillment')
       return true
@@ -374,33 +414,23 @@ export class StaffDirectory {
     }
   }
 
-  requireInventory(role: Row, tool = 'stock_lookup') {
+  requireInventory(role: Views['StaffAssignmentView'], tool = 'stock_lookup') {
     const who = this.executor(role, true)
-    const route = this.deployments.current(who, role.text('basis_id'), 'staff', false)
+    const route = this.deployments.current(who, role.basis_id, 'staff', false)
     this.access.require(who, 'enterprise.write')
     this.access.require(who, 'enterprise.receipt')
-    const fields = route.basis.text(
-      route.basis.fields.accepted_fields == null ? 'allowed_fields' : 'accepted_fields',
-    )
-    if (
-      !fields.split(',').includes('tools') ||
-      !Array.isArray(route.config.tools) ||
-      !route.config.tools.includes(tool)
-    )
-      throw Failure.forbidden()
+    const fields = route.basis.accepted_fields ?? route.basis.allowed_fields
+    if (!fields.split(',').includes('tools') || !isToolSet(route.config.tools)) throw Failure.forbidden()
+    const binding = route.config.tools.find((t) => bindingKey(t) === tool)
+    if (!binding) throw Failure.forbidden()
+    return binding
   }
 
-  executor(role: Row, fresh: boolean) {
-    if (fresh && role.text('state') !== 'current') throw Failure.forbidden()
-    const actor = this.access.staff(
-      role.text('tenant_id'),
-      role.text('space_id'),
-      role.text('principal_id'),
-      role.text('assignment_id'),
-    )
-    const selection = this.deployments.current(actor, role.text('basis_id'), 'staff', !fresh)
-    if (selection.version !== role.number('version') || selection.agent !== role.text('agent_id'))
-      throw Failure.forbidden()
+  executor(role: Views['StaffAssignmentView'], fresh: boolean) {
+    if (fresh && role.state !== 'current') throw Failure.forbidden()
+    const actor = this.access.staff(role.tenant_id, role.space_id, role.principal_id, role.assignment_id)
+    const selection = this.deployments.current(actor, role.basis_id, 'staff', !fresh)
+    if (selection.version !== role.version || selection.agent !== role.agent_id) throw Failure.forbidden()
     return actor
   }
 }

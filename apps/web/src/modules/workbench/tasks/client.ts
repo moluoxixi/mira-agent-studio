@@ -1,5 +1,5 @@
 import { isJob, type JobSummary } from '@mira/contracts/platform'
-import { jobStream, post, principal, requestId } from '../../../utils/request/platform.ts'
+import { jobStream, PlatformError, post, principal, requestId } from '../../../utils/request/platform.ts'
 import {
   confirmedRoute,
   type FirstTurn,
@@ -15,18 +15,17 @@ import {
 } from '@mira/contracts/jobs/platform'
 import { jobLabel } from './status.ts'
 import { jobEndpoints } from './api.ts'
+import { isListedJob, validJobRegistration } from '../../management/business/public.ts'
 
 export async function platformJobs() {
   const result = await post<{ items: JobSummary[] }>(jobEndpoints.list)
-  if (!Array.isArray(result.items) || !result.items.every(isJob)) throw Error('任务清单不完整')
+  if (!Array.isArray(result.items) || !result.items.every(isListedJob)) throw Error('任务清单不完整')
   return result.items
 }
 
-export async function uploadJobFile(file: File, key: string = requestId()) {
-  if (!file.size || file.size > 10 * 1024 * 1024) throw Error('请选择非空文件，单份上限为 10 MB')
-  const initial = principal.value
+async function prepareUpload(file: File) {
   const extracted = /\.(pdf|xlsx|docx)$/i.test(file.name)
-    ? (await (await import('../../../utils/files/extract.ts')).extractFile(file)).text
+    ? await (await import('../../../utils/files/extract.ts')).extractFile(file)
     : undefined
   const bytes = new Uint8Array(await file.arrayBuffer())
   const block = 384 * 1024
@@ -37,15 +36,27 @@ export async function uploadJobFile(file: File, key: string = requestId()) {
     for (let i = 0; i < data.length; i += 8192) binary += String.fromCharCode(...data.subarray(i, i + 8192))
     chunks.push(btoa(binary))
   }
-  if (!initial || initial !== principal.value) throw Error('账号或空间已切换，请重新选择附件')
-  const result = await post(jobEndpoints.upload, {
-    requestId: key,
-    name: file.name,
-    mediaType: file.type || 'application/octet-stream',
-    chunks,
-    extracted,
+  return { name: file.name, mediaType: file.type || 'application/octet-stream', chunks, extracted }
+}
+
+export async function uploadJobFile(file: File, key: string = requestId(), expectedDigest?: string) {
+  if (!file.size || file.size > 10 * 1024 * 1024) throw Error('请选择非空文件，单份上限为 10 MB')
+  const initial = principal.value
+  const payload = await prepareUpload(file).catch((error: unknown) => {
+    if (error instanceof DOMException || error instanceof TypeError)
+      throw Error(file.name + ' 无法读取或提取正文，请重新选择附件')
+    throw error
   })
-  if (typeof result.fileId !== 'string' || result.size !== file.size) throw Error('附件回执不完整')
+  if (!initial || initial !== principal.value) throw Error('账号或空间已切换，请重新选择附件')
+  const result = await post<JobFile>(jobEndpoints.upload, { requestId: key, ...payload })
+  if (
+    !isJobFile(result) ||
+    result.name !== payload.name ||
+    result.mediaType !== payload.mediaType ||
+    result.size !== file.size ||
+    (expectedDigest !== undefined && result.digest !== expectedDigest)
+  )
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return result.fileId
 }
 
@@ -56,7 +67,7 @@ export type Submission = {
   citationIds?: string[]
   due?: number
   needsInput?: boolean
-  tool?: string
+  tool?: import('@mira/contracts/tool-binding').ToolBinding
 } & ({ sessionId: string; expectedRound: number } | (FirstTurn & { recipient?: string }))
 
 export async function submitJob(input: Submission, signal?: AbortSignal) {
@@ -91,7 +102,8 @@ export async function submitJob(input: Submission, signal?: AbortSignal) {
 
 export async function readJob(jobId: string, signal?: AbortSignal) {
   const job = await post<JobDetail>(jobEndpoints.read, { jobId }, signal)
-  if (!isJobDetail(job) || job.jobId !== jobId) throw Error('任务详情不完整，请刷新核对')
+  if (!isJobDetail(job) || job.jobId !== jobId || !validJobRegistration(job))
+    throw Error('任务详情不完整，请刷新核对')
   return job
 }
 
@@ -198,7 +210,12 @@ export async function jobCommand(
     expectedRevision: job.revision,
     ...extra,
   })
-  if (!isJob(updated) || updated.jobId !== job.jobId || updated.revision <= job.revision)
+  if (
+    !isJob(updated) ||
+    updated.jobId !== job.jobId ||
+    updated.revision <= job.revision ||
+    (op === 'cancel' && job.cancelReadyRead && (!isListedJob(updated) || updated.state !== 'cancelled'))
+  )
     throw Error('未确认任务的新状态，请刷新核对')
   return updated
 }

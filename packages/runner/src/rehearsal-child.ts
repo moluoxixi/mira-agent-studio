@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
-import { validateCommand, type Command } from './runtime-protocol.ts'
+import { validateCommand } from './runtime-protocol.ts'
 import { acquireInstance } from './instance.ts'
 
 const stdin = createInterface({ input: process.stdin, crlfDelay: Infinity })[Symbol.asyncIterator]()
@@ -16,7 +16,7 @@ async function read() {
 async function take(seq: number) {
   const data: unknown = await read()
   validateCommand(data, seq, 1)
-  return data as Command
+  return data
 }
 async function run() {
   delete process.env.__CF_USER_TEXT_ENCODING

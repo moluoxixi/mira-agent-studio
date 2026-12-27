@@ -15,12 +15,12 @@
 - [Java 保存](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeWorkspace.java)与 [Hono 保存](../../apps/api-hono/src/modules/runtime/workspace.ts)登记候选。[Java 结案](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java)与 [Hono 结案](../../apps/api-hono/src/modules/runtime/turns.ts)在释放或交还时推进可见版本头。[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)显示待核和版本缺口。
 - [文件集回归](../../packages/runner/src/checkpoint.test.ts)验证损坏、链接与超额拒绝。[跨节点恢复](../../tests/platform/harness-resume.test.mjs)和[封存回执丢失](../../tests/platform/aliyun-custody.test.mjs)验证缺口阻断。按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 SA13–18、SA37–41 复验。
 
-[旧工作区](../../tests/platform/workspace.test.mjs)与[参考节点](../../tests/platform/reference-node.test.mjs)仅验证兼容路径。真实挂载与跨机存储分别由 T19、T17 验收。
+[参考节点](../../tests/platform/reference-node.test.mjs)只验独立目录、单槽单写和未知文件保护。真实挂载与跨机存储分别由 T19、T17 验收。
 
 ## 存储、接口与约束
 
 - `109–112` 定位工作区、独占副本、挂载或传输请求、唯一可提交写权，`113–117` 保存版本、提交头、等待证据、恢复检查和保全。先封写并静止所有后代，独立回读候选，核版本、长度、摘要、删除项与原生位置。
-- `freeze/save` 复核双租约、写入代次和旧头，原子推进版本。提交版本与释放分开。`RuntimeJobs.saved` 不无条件建销毁意图，`Workspace` 不把物理卸载当成提交版本的唯一证明。默认保存后释放，T42 才开放合格交还。回包丢失按原键读结果。`mount` 或导入先到全新暂存目录，整版通过后切换。固定 `/mnt/mira/workspace` 为 cwd，同级 `artifacts`、`harness` 分权，版本库对来宾不可见。
+- `freeze/save` 复核双租约、写入代次和旧头，原子推进版本。提交版本与释放分开。物理卸载不能单独证明版本已提交。保存后默认释放，仅符合 [T42](T42-aliyun-custody.md) 的短留条件才可交还。回包丢失按原键读结果。`mount` 或导入先到全新暂存目录，整版通过后切换。固定 `/mnt/mira/workspace` 为 cwd，同级 `artifacts`、`harness` 分权，版本库对来宾不可见。
 - 跨节点先隔离旧写者，校验当前授权与来源再导入。原生位置、文件版本和业务步骤不得混用，恢复本身不触发模型或取票。
 
 ## 必测正反例
@@ -37,7 +37,7 @@
 set -e
 mvn -f apps/api-java/pom.xml test
 npm run platform:verify
-node --test tests/platform/workspace.test.mjs tests/platform/reference-node.test.mjs
+node --test packages/runner/src/checkpoint.test.ts tests/platform/harness-resume.test.mjs tests/platform/reference-node.test.mjs
 npm run test:runner && npm run test:executor
 npm run test:integration
 npm run test:architecture

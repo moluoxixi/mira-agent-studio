@@ -1,3 +1,4 @@
+import { knowledgeQueries } from './repository.generated.ts'
 import type { Origin } from '@mira/contracts/knowledge'
 import { isLibrary } from '@mira/domain/knowledge'
 import {
@@ -14,9 +15,8 @@ import type { Service } from '@mira/contracts/mcp'
 import type { Space } from '@mira/domain/types'
 import { allow, fingerprint, required } from '@mira/runner/guards'
 import { splitText } from './knowledge.ts'
-import { libraryScope, sourcesAvailable } from './library-access.ts'
-import { original } from './policy-doc-source.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { libraryScope, sourcesAvailable, original } from '../library-access/public.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 type Rule = { source: Space; library: Service; local: Service; rule: PolicyDocument }
 type Basis = Rule & { edition: PolicyEdition; line: string; citation: PolicyCitation }
@@ -26,16 +26,21 @@ export const sentences = (s: string) =>
     .split(/[。！？!?；;\n]+/)
     .map((x) => x.trim())
     .filter(Boolean)
-export function paragraph(store: Store, team: string, library: string, doc: string, v: number, part: number) {
+export function paragraph(
+  store: Workspace,
+  team: string,
+  library: string,
+  doc: string,
+  v: number,
+  part: number,
+) {
   const row = required(
-    store.db
-      .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-      .get(team, library, doc, v),
+    knowledgeQueries(store.db).getDocumentsBodyByTeamServiceDoc({ team, service: library, doc, v }),
     '无法核实该版本原文',
   )
   return required(splitText(String(row.body))[part - 1], '未找到这个段落')
 }
-export function currentBasis(store: Store, r: Rule, at = Date.now()): Basis | undefined {
+function currentBasis(store: Workspace, r: Rule, at = Date.now()): Basis | undefined {
   const e = effectiveEdition(r.rule, at)
   if (!e) return
   const line = required(
@@ -82,8 +87,8 @@ function assigned(team: Space, who?: string) {
     required(team.members.find((m) => m.role === 'owner')).id
   )
 }
-export function recordIssue(
-  store: Store,
+function recordIssue(
+  store: Workspace,
   r: { source: Space; library: Service; rule?: PolicyDocument },
   q: string,
   reason: PolicyIssue['reason'],
@@ -93,7 +98,7 @@ export function recordIssue(
   // Only the approved topic and a one-way grouping key leave the caller's context.
   // Do not persist prompts, answers, user IDs, delegation IDs or unapproved excerpts.
   const id = fingerprint([source.id, library.id, rule?.doc, reason, normalize(q).toLowerCase()])
-  const row = store.db.prepare('SELECT body FROM policyIssues WHERE team=? AND id=?').get(source.id, id)
+  const row = knowledgeQueries(store.db).getPolicyIssuesBodyByTeamId({ team: source.id, id })
   const was = row && (JSON.parse(String(row.body)) as PolicyIssue)
   const now = Date.now()
   const issue: PolicyIssue = {
@@ -108,9 +113,12 @@ export function recordIssue(
     count: (was?.count || 0) + 1,
     ...(was?.result ? { result: was.result, resolvedBy: was.resolvedBy } : {}),
   }
-  store.db
-    .prepare('INSERT INTO policyIssues VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
-    .run(id, source.id, library.id, JSON.stringify(issue))
+  knowledgeQueries(store.db).savePolicyIssues({
+    id,
+    team: source.id,
+    library: library.id,
+    body: JSON.stringify(issue),
+  })
   store.touch(source.id)
 }
 function amounts(line: string) {
@@ -144,7 +152,12 @@ function fingerprintRule(b: Basis) {
 }
 // A second document may contradict a saved clause without changing its own
 // version. Only compare rules the same principals can still use.
-export function conflictingMemoryRule(store: Store, team: Space, principals: string[], origins: Origin[]) {
+export function conflictingMemoryRule(
+  store: Workspace,
+  team: Space,
+  principals: string[],
+  origins: Origin[],
+) {
   const formal = origins.filter((o) => o.topic && o.scope)
   if (!formal.length) return false
   try {
@@ -212,7 +225,7 @@ function missingCoverage(q: string, candidates: Rule[], current: Basis[]) {
 }
 
 export function assertPolicyCurrent(
-  store: Store,
+  store: Workspace,
   team: Space,
   principals: string[],
   origins: Origin[] = [],
@@ -292,7 +305,7 @@ function outcome(findings: PolicyFinding[]): PolicyVerification {
   }
 }
 
-export function missingPolicy(store: Store, team: Space, library: Service, question: string) {
+export function missingPolicy(store: Workspace, team: Space, library: Service, question: string) {
   const source = library.policy?.link ? original(library) : { team, service: library }
   recordIssue(store, { source: source.team, library: source.service }, question, 'missing')
   return outcome([unknown('本库缺少经批准的适用制度，请联系知识负责人补录。')])
@@ -382,7 +395,7 @@ function compare(b: Basis, question: string, answer: string, scopes: string[]): 
 }
 
 export function verifyPolicyAnswer(
-  store: Store,
+  store: Workspace,
   team: Space,
   principals: string[],
   question: string,

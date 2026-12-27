@@ -1,3 +1,17 @@
+.brand {
+  font-size: 20px;
+  font-weight: 730;
+  letter-spacing: -0.9px;
+  gap: 10px;
+  color: #1a1c2b;
+}
+.brand b {
+  font-weight: 550;
+}
+.brand img {
+  width: 32px;
+  height: 32px;
+}
 .platform-workbench {
   --soft: #646b7e;
   --accent: #5941cf;

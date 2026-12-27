@@ -1,3 +1,4 @@
+import { gatewayQueries } from './repository.generated.ts'
 import { z } from 'zod'
 import { basic, ensure, id, key, secret, sha } from '../../shared/src/authority.ts'
 import type { Config, Opening, Principal } from './config.ts'
@@ -146,9 +147,11 @@ export async function fulfillment(
   const digest = sha(JSON.stringify(i.args)),
     requestHash = sha(raw)
   const read = (name: string) =>
-    j.db
-      .prepare('SELECT * FROM procurement_operations WHERE origin=? AND job=? AND step=?')
-      .get(install.id, i.jobId, name) as unknown as Order | undefined
+    gatewayQueries(j.db).getProcurementOperationsByOriginJobStep({
+      origin: install.id,
+      job: i.jobId,
+      step: name,
+    }) as unknown as Order | undefined
   const order = j.write(() => {
     recheck()
     const before = predecessor[i.step]
@@ -168,15 +171,23 @@ export async function fulfillment(
     if (!row) {
       ensure(!i.operationId && !i.probe, 409, 'unknown_operation')
       ensure(
-        !j.db
-          .prepare('SELECT 1 FROM procurement_operations WHERE reference=? AND step=?')
-          .get(sha(i.args.reference), i.step),
+        !gatewayQueries(j.db).hasProcurementOperationsByReferenceStep({
+          reference: sha(i.args.reference),
+          step: i.step,
+        }),
         409,
         'reference_conflict',
       )
-      j.db
-        .prepare("INSERT INTO procurement_operations VALUES(?,?,?,?,?,?,?,?,'prepared',0,0)")
-        .run(secret(), install.id, owner, i.jobId, i.step, sha(i.args.reference), digest, i.callId)
+      gatewayQueries(j.db).addProcurementOperations({
+        operation: secret(),
+        origin: install.id,
+        owner,
+        job: i.jobId,
+        step: i.step,
+        reference: sha(i.args.reference),
+        arguments: digest,
+        call: i.callId,
+      })
       row = read(i.step)!
     }
     ensure(
@@ -248,15 +259,22 @@ export async function fulfillment(
   if (!i.probe)
     j.write(() => {
       valid()
-      const transition = j.db
-        .prepare(
-          "UPDATE procurement_operations SET status='sending',intent=? WHERE operation=? AND intent=? AND status=?",
-        )
-        .run(i.intentRevision, order.operation, order.intent, order.status)
+      const transition = gatewayQueries(j.db).updateProcurementOperationsStatusIntentByOperationIntentStatus({
+        intent: i.intentRevision,
+        operation: order.operation,
+        previousIntent: order.intent,
+        status: order.status,
+      })
       ensure(transition.changes === 1, 409, 'already_dispatched')
-      j.db
-        .prepare('INSERT INTO procurement_dispatches VALUES(?,?,?,?,?,?,?)')
-        .run(i.permitId, order.operation, i.attemptId, i.intentRef, i.intentRevision, requestHash, Date.now())
+      gatewayQueries(j.db).addProcurementDispatches({
+        permit: i.permitId,
+        operation: order.operation,
+        attempt: i.attemptId,
+        intent: i.intentRef,
+        revision: i.intentRevision,
+        digest: requestHash,
+        sentMs: Date.now(),
+      })
       j.audit('procurement_send', order.operation, i.step)
     })
   valid()
@@ -303,9 +321,11 @@ export async function fulfillment(
       response.revision > current.revision &&
       !['done', 'rejected', 'not_delivered'].includes(current.status)
     ) {
-      j.db
-        .prepare('UPDATE procurement_operations SET status=?,revision=? WHERE operation=?')
-        .run(response.status, response.revision, order.operation)
+      gatewayQueries(j.db).updateProcurementOperationsStatusRevisionByOperation({
+        status: response.status,
+        revision: response.revision,
+        operation: order.operation,
+      })
       j.audit('procurement_receipt', order.operation, response.status)
     }
     return view(read(i.step)!)

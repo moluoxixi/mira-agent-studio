@@ -1,13 +1,18 @@
+import { storageQueries } from './repository.generated.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { randomBytes } from 'node:crypto'
 import { mkdir, open, unlink } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { check, AppError } from '@mira/runner/guards'
-import { PostgresControl } from './postgres.ts'
 import { tables, recoveryTables } from './tables.ts'
-import { closeStorage } from './storage.ts'
+import { closeStorage, openCentral } from './storage.ts'
 import { pauseRestored, verifiedSnapshot } from './backup.ts'
-import { checkRecoveryGuard, registerGuard, latestErasure, inventory } from '../../modules/recovery/public.ts'
+import {
+  checkRecoveryGuard,
+  registerGuard,
+  latestErasure,
+  inventory,
+} from '../../modules/recovery-guard/public.ts'
 import type { Asset } from '../../modules/files/public.ts'
 import { Envelope, fileHash } from '../objects/objects.ts'
 import type { Store } from './store.ts'
@@ -22,7 +27,7 @@ const source = (db: DatabaseSync, table: string) =>
 // The offline CLI owns the installation lock. An online backup must reuse the
 // existing owner instead of trying to acquire a second PostgreSQL lock.
 export async function archiveCentral(folder: string) {
-  const store = await PostgresControl.open()
+  const store = await openCentral()
   try {
     return await archiveProjection(store, folder)
   } finally {
@@ -34,10 +39,7 @@ export async function archiveProjection(
   folder: string,
   expires = Date.now() + defaultPlan('central').keepDays * 86400000,
 ) {
-  check(
-    store.db.prepare('SELECT 1 FROM accounts LIMIT 1').get(),
-    '未找到账号，请确认备份源的 MIRA_STORAGE_ID',
-  )
+  check(storageQueries(store.db).hasAccounts({}), '未找到账号，请确认备份源的 MIRA_STORAGE_ID')
   check(
     recoveryTables.every((t) => (durable as readonly string[]).includes(t)),
     '中心存储尚未接入恢复记录',
@@ -242,12 +244,12 @@ async function readLocal(input: string, put: ReturnType<typeof insertRows>) {
 // Both the drill and the real empty-installation restore use this transaction.
 // An isolated projection never connects to PostgreSQL, Redis or object storage.
 export async function restoreProjection(store: Store, input: string, local = false, live?: DatabaseSync) {
-  check(!store.db.prepare('SELECT 1 FROM accounts LIMIT 1').get(), '恢复目标已有数据', 409)
+  check(!storageQueries(store.db).hasAccounts({}), '恢复目标已有数据', 409)
   store.db.exec('BEGIN IMMEDIATE')
   try {
     const put = insertRows(store)
     const count = await (local ? readLocal(input, put) : readArchive(input, put, store))
-    check(store.db.prepare('SELECT 1 FROM accounts LIMIT 1').get(), '快照不存在可恢复的账号')
+    check(storageQueries(store.db).hasAccounts({}), '快照不存在可恢复的账号')
     checkRecoveryGuard(store.db, dirname(input), live, !local)
     store.registry.verifySecrets()
     // The same reset clears noticeRoutes for both an encrypted restore and
@@ -264,7 +266,7 @@ export async function restoreProjection(store: Store, input: string, local = fal
 }
 
 export async function restoreCentral(input: string, local = false) {
-  const store = await PostgresControl.open()
+  const store = await openCentral()
   try {
     await store.control!.checkEmpty()
     const result = await restoreProjection(store, input, local)

@@ -1,3 +1,4 @@
+import { stockBinding } from '../platform/db03-tool-samples.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -124,6 +125,7 @@ async function internal(t, reuseMode, readReuseSeconds) {
       mode: 'user',
       action: 'stock.read',
       tool,
+      registration: stockBinding(tool),
       args: lookup,
       intentRef: callId,
       intentRevision: 0,
@@ -197,4 +199,95 @@ test('T08 一次执行连续 500 笔读取，每笔最终回验与仓储实收�
   const { invoke, reconcile } = await internal(t, 'C', 300)
   for (let i = 1; i <= 500; i++) await invoke(i)
   reconcile(500, 1)
+})
+
+import { onboard, form, publishInput, onboarding } from './onboarding.mjs'
+test('T57 服务资格、内部发现和原操作人权限分别核验', async (t) => {
+  const { ok, f, s } = await onboard(t, { backend: 'hono' })
+  const released = await ok('publishService', publishInput(await ok('verifyTools', form())))
+  const address = { serviceId: released.serviceId, version: released.version }
+  assert.equal((await ok('readResult', address, 'reader')).digest, released.digest)
+  assert.equal((await f.call(onboarding + 'readResult', address, 'reviewer')).status, 404)
+  assert.equal((await f.call(onboarding + 'readResult', { ...address, version: 2 }, 'reader')).status, 404)
+  assert.equal(
+    (await f.call(onboarding + 'readResult', { requestId: released.requestId }, 'reader')).status,
+    404,
+  )
+  assert.equal((await f.call(onboarding + 'readResult', { sources: true }, 'reader')).status, 403)
+  assert.equal((await f.call(onboarding + 'verifyTools', form(), 'reader')).status, 403)
+  assert.equal((await f.call(onboarding + 'readResult', { after: 0 }, 'admin')).status, 400)
+  const source = s.cfg.installations[0]
+  const read = async (input, op = 'events', actor = 'reader') =>
+    browser().go(
+      s.g + '/gateway/v1/onboarding',
+      {
+        op,
+        tenant: 'north',
+        space: 'sales',
+        actor,
+        identityEpoch: 1,
+        membershipEpoch: 1,
+        session: random(),
+        input,
+      },
+      { authorization: basic(source.id, source.secret), origin: null },
+      true,
+    )
+  const requested = { references: [address] }
+  const visible = await read(requested, 'lookup')
+  assert.equal(visible.status, 200)
+  assert.equal(visible.data.items[0].digest, released.digest)
+  assert.equal(visible.data.items[0].tools[0].title, released.tools[0].title)
+  assert.doesNotMatch(
+    JSON.stringify(visible.data),
+    /instructions|routeDigest|parameters|connectionId|token|address/,
+  )
+  assert.deepEqual((await read(requested, 'lookup', 'reviewer')).data, { items: [] })
+  assert.equal((await read({ references: [address, address] }, 'lookup')).status, 400)
+  assert.equal((await read({ references: [{ ...address, space: 'store' }] }, 'lookup')).status, 400)
+  const initial = await read({ after: 0 })
+  assert.equal(initial.status, 200)
+  const { sourceEpoch, events } = initial.data
+  assert.equal(events.length, 1)
+  assert.equal(events[0].digest, released.digest)
+  assert.deepEqual(
+    events[0].tools,
+    released.tools.map(({ name, title, toolVersion, definitionDigest }) => ({
+      name,
+      title,
+      toolVersion,
+      definitionDigest,
+    })),
+  )
+  assert.deepEqual((await read({ after: 1, sourceEpoch })).data.events, [])
+  assert.equal((await read({ after: 1, sourceEpoch: random() })).status, 409)
+})
+
+test('T67 业务口径只由 G 注册表出具，遵循实际发布字段范围', async (t) => {
+  const { ok, f } = await onboard(t, { backend: 'hono', business: true })
+  const request = form()
+  const tool = request.tools[0]
+  const invalid = { ...request, requestId: random(), tools: [{ ...tool, business: { costE8: 0 } }] }
+  assert.equal((await f.call(onboarding + 'verifyTools', invalid)).status, 400)
+  const checked = await ok('verifyTools', { ...request, tools: [{ ...tool, fields: ['sku'] }] })
+  const expected = {
+    object: '库存',
+    grain: '门店商品',
+    vocabularyRevision: 1,
+    ageSeconds: 0,
+    count: 2,
+    pageSize: 2,
+    complete: true,
+    costE8: 7,
+    outputs: [{ name: 'sku', unit: '编码', meaning: '商品编码' }],
+  }
+  assert.deepEqual(checked.tools[0].business, expected)
+  const published = await ok('publishService', publishInput(checked))
+  const result = await ok(
+    'readResult',
+    { serviceId: published.serviceId, version: published.version },
+    'reader',
+  )
+  assert.deepEqual(result.tools[0].business, expected)
+  assert.equal(result.tools[0].definitionDigest, checked.tools[0].definitionDigest)
 })

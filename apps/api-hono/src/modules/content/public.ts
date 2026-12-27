@@ -1,4 +1,11 @@
+import { isBrief } from '@mira/contracts/agent-brief'
+import { recordCapability, localFact, offerFact } from '../capabilities/public.ts'
+import { isSkillRequirements, skillRequirementsFile } from '@mira/contracts/skills'
+import { matchRequirements, supplyMismatch, type SkillEvidence } from '@mira/domain/skill-requirements'
+import { brokenSkillLinks } from '@mira/domain/skill-links'
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -23,11 +30,9 @@ import {
   type Db03Actor,
   type Json,
   type Routes,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
-import { bytes, merge, packageFiles, plain, publish } from './skill-package.ts'
+import { bytes, merge, packageFiles, plain, publish, validateSkillFiles } from './skill-package.ts'
 export { plain } from './skill-package.ts'
 
 function files(snapshot: Json) {
@@ -35,19 +40,20 @@ function files(snapshot: Json) {
   if ('body' in snapshot) tree.set('SOUL.md', snapshot.body)
   else {
     tree.set('SKILL.md', snapshot.manifest)
+    tree.set(skillRequirementsFile, snapshot.requirements)
     for (const file of packageFiles(snapshot)) tree.set(string(file, 'name'), file)
   }
   return tree
 }
-function owner(a: Db03Actor, r: Row | null) {
-  if (r && r.text('author') !== a.actor) throw Failure.forbidden()
+function owner(a: Db03Actor, r: Views['SoulLatestView'] | null) {
+  if (r && r.author !== a.actor) throw Failure.forbidden()
 }
-function receipt(r: Row) {
+function receipt(r: Views['CatalogTransferView']) {
   return {
-    transferId: r.text('transfer_id'),
-    localId: r.text('local_id'),
-    mode: r.text('delivery_mode'),
-    state: r.text('state'),
+    transferId: r.transfer_id,
+    localId: r.local_id,
+    mode: r.delivery_mode,
+    state: r.state,
   }
 }
 
@@ -60,7 +66,7 @@ export class Db03Content {
   private readonly db: Database
   private readonly access: Db03Access
 
-  constructor(db: Database, access: Db03Access, _budget: Db03Budget) {
+  constructor(db: Database, access: Db03Access) {
     this.db = db
     this.access = access
   }
@@ -69,7 +75,7 @@ export class Db03Content {
     space(a)
     if (a.node) throw Failure.forbidden()
     const kind = op.startsWith('souls.') ? 'soul' : 'skill'
-    const command = (work: () => object) => this.access.command(a, op, input, work)
+    const command = (work: () => object) => this.access.resourceCommand(a, op, input, work)
     switch (op) {
       case 'souls.save':
       case 'souls.import':
@@ -104,13 +110,13 @@ export class Db03Content {
       case 'souls.list':
       case 'skills.list': {
         shape(input)
-        const rows =
-          op === 'catalog.list'
-            ? this.db.all('catalog.list', t, s, s)
-            : this.db.all(kind + '.list', t, s, a.actor)
-        if (op === 'catalog.list')
-          return { items: rows.map((row) => ({ ...row.fields, portable: this.copyPaths(a, row) })) }
-        return { items: rows.map((row) => ({ ...row.fields, imported: row.number('imported') === 1 })) }
+        if (op === 'catalog.list') {
+          const offers = this.db.content.catalogList({ tenantId: t, spaceId: s })
+          return { items: offers.map((row) => ({ ...row, portable: this.copyPaths(a, row) })) }
+        }
+        const query = { tenantId: t, spaceId: s, author: a.actor }
+        const rows = kind === 'skill' ? this.db.content.skillList(query) : this.db.content.soulList(query)
+        return { items: rows.map((row) => ({ ...row, imported: row.imported === 1 })) }
       }
       case 'catalog.resolve': {
         shape(input, 'kind', 'id', 'version')
@@ -121,12 +127,20 @@ export class Db03Content {
           id(input, 'id'),
           positive(input, 'version'),
         )
-        return { version: row.number('revision'), title: row.text('title'), digest: row.text('digest') }
+        return { version: row.revision, title: row.title, digest: row.digest }
       }
       case 'souls.draft':
       case 'skills.draft': {
         shape(input, 'id')
-        return this.original(a, kind, found(this.db.one(kind + '.latest', t, s, id(input, 'id'))))
+        return this.original(
+          a,
+          kind,
+          found(
+            kind === 'skill'
+              ? this.db.content.skillLatest({ tenantId: t, spaceId: s, assetId: id(input, 'id') })
+              : this.db.content.soulLatest({ tenantId: t, spaceId: s, assetId: id(input, 'id') }),
+          ),
+        )
       }
       case 'souls.read':
       case 'souls.export':
@@ -156,44 +170,77 @@ export class Db03Content {
   }
 
   private version(a: Db03Actor, kind: string, key: string, version: number) {
-    return found(this.db.one(kind + '.version', a.tenant, a.space, key, version))
+    return found(
+      kind === 'skill'
+        ? this.db.content.skillVersion({
+            tenantId: a.tenant,
+            spaceId: space(a),
+            assetId: key,
+            revision: version,
+          })
+        : this.db.content.soulVersion({
+            tenantId: a.tenant,
+            spaceId: space(a),
+            assetId: key,
+            revision: version,
+          }),
+    )
   }
 
-  private copyPaths(a: Db03Actor, item: Row) {
-    if (item.text('kind') !== 'skill' || item.text('mode') !== 'copy') return []
-    const key = item.text('itemId')
-    const local = a.space === item.text('source') || item.fields.received === 'installed'
-    let offer: Row
+  private copyPaths(a: Db03Actor, item: Views['CatalogListView']) {
+    if (item.kind !== 'skill' || item.mode !== 'copy') return []
+    const key = item.itemId
+    const local = a.space === item.source || item.received === 'installed'
+    let offer: Views['CatalogGetView']
     try {
-      offer = local ? found(this.db.one('catalog.get', a.tenant, key)) : this.allowed(a, space(a), key)
+      offer = local
+        ? found(this.db.content.catalogGet({ tenantId: a.tenant, itemId: key }))
+        : this.allowed(a, space(a), key)
     } catch (error) {
       if (error instanceof Failure && [403, 404].includes(error.status)) return []
       throw error
     }
     // Project only approved paths, never the archived source, file contents or storage pointers.
-    const snapshot = this.access.content(a, 'portable', offer.text('portable_id'))
+    const snapshot = this.access.content(a, 'portable', offer.portable_id)
     return packageFiles(snapshot).map((file) => string(file, 'name'))
   }
 
-  private original(a: Db03Actor, kind: string, r: Row): Json {
+  private original(a: Db03Actor, kind: string, r: Views['SoulLatestView']): Json {
     owner(a, r)
     this.access.require(a, kind + 's.read')
     return {
-      ...this.access.content(a, kind, r.text('content_id')),
-      revision: r.number('revision'),
-      title: r.text('title'),
-      state: r.text('state'),
+      ...this.access.content(a, kind, r.content_id),
+      revision: r.revision,
+      title: r.title,
+      state: r.state,
     }
   }
 
-  private save(a: Db03Actor, kind: string, input: Json, importing: boolean) {
+  skillDraft(a: Db03Actor, assetId: string) {
+    this.access.require(a, 'skills.save')
+    this.access.require(a, 'skills.draft')
+    const row = found(this.db.content.skillLatest({ tenantId: a.tenant, spaceId: space(a), assetId }))
+    const document = this.original(a, 'skill', row)
+    return { id: assetId, revision: row.revision, digest: row.digest, document }
+  }
+
+  saveCreation(a: Db03Actor, input: Json) {
+    this.access.require(a, 'skills.save')
+    this.save(a, 'skill', input, false, true)
+    return this.skillDraft(a, id(input, 'id'))
+  }
+
+  private save(a: Db03Actor, kind: string, input: Json, importing: boolean, assisted = false) {
     const key = id(input, 'id'),
       title = plain(text(input, 'title', 100), 100)
-    const row = this.db.one(kind + '.latest', a.tenant, a.space, key)
+    const row =
+      kind === 'skill'
+        ? this.db.content.skillLatest({ tenantId: a.tenant, spaceId: space(a), assetId: key })
+        : this.db.content.soulLatest({ tenantId: a.tenant, spaceId: space(a), assetId: key })
     owner(a, row)
-    const rev = revision(input, row?.number('revision') ?? 0)
-    const transfer = this.db.one('catalog.transfer', a.tenant, a.space, key)
-    if (transfer && transfer.text('delivery_mode') !== 'copy') throw Failure.forbidden()
+    const rev = revision(input, row?.revision ?? 0)
+    const transfer = this.db.content.catalogTransfer({ tenantId: a.tenant, spaceId: space(a), localId: key })
+    if (transfer && transfer.delivery_mode !== 'copy') throw Failure.forbidden()
     let data: Json
     if (kind === 'soul') {
       if (importing) {
@@ -202,13 +249,22 @@ export class Db03Content {
       } else write(input, 'id', 'title', 'body')
       data = { body: plain(text(input, 'body', 6000), 6000) }
     } else {
-      write(input, 'id', 'title', 'manifest', 'files', 'deleted')
+      write(input, 'id', 'title', 'manifest', 'requirements', 'files', 'deleted')
       data = merge(
         row ? this.original(a, kind, row) : null,
         string(input, 'manifest'),
+        input.requirements,
         list(input, 'files', 64),
         list(input, 'deleted', 64),
       )
+      if (assisted) {
+        validateSkillFiles(data)
+        const files = packageFiles(data).map((f) => ({
+          name: string(f, 'name'),
+          ...('text' in f && { text: string(f, 'text') }),
+        }))
+        if (brokenSkillLinks(string(data, 'manifest'), files).length) throw Failure.invalid()
+      }
     }
     return this.store(a, kind, key, rev, title, data)
   }
@@ -217,7 +273,29 @@ export class Db03Content {
     const sum = digest(data),
       content = this.access.putContent(a, kind, data)
     changed(
-      this.db.update(kind + '.save', a.tenant, a.space, key, rev, a.actor, title, content, sum, Date.now()),
+      kind === 'skill'
+        ? this.db.content.skillSave({
+            tenantId: a.tenant,
+            spaceId: space(a),
+            assetId: key,
+            revision: rev,
+            author: a.actor,
+            title,
+            contentId: content,
+            digest: sum,
+            createdMs: Date.now(),
+          })
+        : this.db.content.soulSave({
+            tenantId: a.tenant,
+            spaceId: space(a),
+            assetId: key,
+            revision: rev,
+            author: a.actor,
+            title,
+            contentId: content,
+            digest: sum,
+            createdMs: Date.now(),
+          }),
     )
     return { id: key, revision: rev, digest: sum }
   }
@@ -225,73 +303,100 @@ export class Db03Content {
   private release(a: Db03Actor, kind: string, input: Json) {
     write(input, 'id')
     const key = id(input, 'id'),
-      draft = found(this.db.one(kind + '.latest', a.tenant, a.space, key))
+      draft = found(
+        kind === 'skill'
+          ? this.db.content.skillLatest({ tenantId: a.tenant, spaceId: space(a), assetId: key })
+          : this.db.content.soulLatest({ tenantId: a.tenant, spaceId: space(a), assetId: key }),
+      )
     owner(a, draft)
-    const version = draft.number('revision')
+    const version = draft.revision
     revision(input, version)
-    if (draft.text('state') !== 'draft') throw conflict()
+    if (draft.state !== 'draft') throw conflict()
     this.freeze(a, kind, key, draft)
-    return { id: key, version, digest: draft.text('digest') }
+    return { id: key, version, digest: draft.digest }
   }
 
-  private freeze(a: Db03Actor, kind: string, key: string, draft: Row) {
+  private freeze(a: Db03Actor, kind: string, key: string, draft: Views['SoulLatestView']) {
     const now = Date.now(),
-      rev = draft.number('revision'),
+      rev = draft.revision,
       t = a.tenant,
-      s = a.space
+      s = space(a)
     if (kind === 'skill') {
-      const data = this.access.content(a, kind, draft.text('content_id'))
+      const data = this.access.content(a, kind, draft.content_id)
       const { slug } = publish(data)
       changed(
-        this.db.update(
-          'skill.freeze',
-          t,
-          s,
-          key,
-          rev,
-          draft.text('content_id'),
+        this.db.content.skillFreeze({
+          tenantId: t,
+          spaceId: s,
+          assetId: key,
+          revision: rev,
+          contentId: draft.content_id,
           slug,
-          draft.text('digest'),
-          now,
-        ),
+          digest: draft.digest,
+          publishedMs: now,
+        }),
       )
       for (const file of packageFiles(data)) {
         const data = bytes(file)
         changed(
-          this.db.update(
-            'skill.file',
-            t,
-            s,
-            key,
-            rev,
-            hash(string(file, 'name')),
-            'encoding' in file ? 'base64' : 'utf8',
-            data.length,
-            sha256(data),
-          ),
+          this.db.content.skillFile({
+            tenantId: t,
+            spaceId: s,
+            assetId: key,
+            revision: rev,
+            pathHash: hash(string(file, 'name')),
+            encoding: 'encoding' in file ? 'base64' : 'utf8',
+            sizeBytes: data.length,
+            digest: sha256(data),
+          }),
         )
       }
       changed(
-        this.db.update(
-          'skill.receipt',
-          t,
-          Database.id(),
-          s,
-          a.actor,
-          draft.text('content_id'),
-          draft.text('digest'),
-          now,
-        ),
+        this.db.content.skillReceipt({
+          tenantId: t,
+          receiptId: Database.id(),
+          spaceId: s,
+          actor: a.actor,
+          contentId: draft.content_id,
+          digest: draft.digest,
+          receivedMs: now,
+        }),
       )
     }
-    changed(this.db.update(kind + '.publish', now, t, s, key, rev, a.actor))
+    changed(
+      kind === 'skill'
+        ? this.db.content.skillPublish({
+            publishedMs: now,
+            tenantId: t,
+            spaceId: s,
+            assetId: key,
+            revision: rev,
+            author: a.actor,
+          })
+        : this.db.content.soulPublish({
+            publishedMs: now,
+            tenantId: t,
+            spaceId: s,
+            assetId: key,
+            revision: rev,
+            author: a.actor,
+          }),
+    )
+    if (this.db.enabled('capabilities'))
+      recordCapability(
+        this.db,
+        localFact(this.db, a, kind, key, rev, draft.title, draft.digest),
+        true,
+        false,
+        now,
+      )
   }
 
   private submit(a: Db03Actor, input: Json) {
     write(input, 'kind', 'id', 'version', 'mode', 'target', 'expiresMs', 'portable')
     revision(input, 0)
     const t = a.tenant,
-      s = a.space,
+      s = space(a),
       kind = choice(input, 'kind', 'soul', 'skill'),
       mode = choice(input, 'mode', 'reference', 'shared', 'copy')
     const target = id(input, 'target'),
@@ -300,8 +405,9 @@ export class Db03Content {
       expires = positive(input, 'expiresMs')
     this.access.require(a, kind + 's.grant')
     const now = Date.now()
-    if (expires <= now || !this.db.one('catalog.active', t, target)) throw Failure.invalid()
-    if (this.db.one('catalog.transfer', t, s, key)) throw Failure.forbidden()
+    if (expires <= now || !this.db.content.catalogActive({ tenantId: t, spaceId: target }))
+      throw Failure.invalid()
+    if (this.db.content.catalogTransfer({ tenantId: t, spaceId: s, localId: key })) throw Failure.forbidden()
     const asset = this.version(a, kind, key, version)
     owner(a, asset)
     let portable: Json = {}
@@ -316,38 +422,74 @@ export class Db03Content {
       } else {
         const available = files(snapshot)
         const selected = allowedFiles.map((name) => {
-          if (typeof name !== 'string' || name === 'SKILL.md' || !available.has(name)) throw Failure.invalid()
+          if (
+            typeof name !== 'string' ||
+            name === 'SKILL.md' ||
+            name === skillRequirementsFile ||
+            !available.has(name)
+          )
+            throw Failure.invalid()
           return available.get(name)
         })
-        portable = merge(null, string(snapshot, 'manifest'), selected, [])
+        portable = merge(null, string(snapshot, 'manifest'), snapshot.requirements, selected, [])
         publish(portable)
       }
     }
     const item = Database.id(),
       review = Database.id(),
       grant = Database.id()
-    const sum = hash(asset.text('digest'), target, mode, digest(input))
-    changed(this.db.update('review.start', t, review, s, 'transfer', item, sum, a.actor, now))
-    changed(this.db.update('policy.start', t, grant, kind, item, mode, 'pending'))
-    changed(this.db.update('policy.grant', t, grant, grant, 'space', target, 'pending', now, expires))
+    const sum = hash(asset.digest, target, mode, digest(input))
     changed(
-      this.db.update(
-        'catalog.submit',
-        t,
-        item,
-        review,
-        s,
+      this.db.content.reviewStart({
+        tenantId: t,
+        reviewId: review,
+        spaceId: s,
+        kind: 'transfer',
+        target: item,
+        digest: sum,
+        author: a.actor,
+        submittedMs: now,
+      }),
+    )
+    changed(
+      this.db.content.policyStart({
+        tenantId: t,
+        policyId: grant,
+        resourceKind: kind,
+        resourceId: item,
+        action: mode,
+        state: 'pending',
+      }),
+    )
+    changed(
+      this.db.content.policyGrant({
+        tenantId: t,
+        grantId: grant,
+        policyId: grant,
+        targetKind: 'space',
+        targetId: target,
+        state: 'pending',
+        validFrom: now,
+        expiresMs: expires,
+      }),
+    )
+    changed(
+      this.db.content.catalogSubmit({
+        tenantId: t,
+        itemId: item,
+        reviewId: review,
+        spaceId: s,
         kind,
-        key,
-        version,
-        asset.text('digest'),
-        asset.text('title'),
-        target,
-        mode,
-        grant,
-        this.access.putContent(a, 'portable', portable),
-        expires,
-      ),
+        assetId: key,
+        revision: version,
+        assetDigest: asset.digest,
+        title: asset.title,
+        targetId: target,
+        deliveryMode: mode,
+        grantId: grant,
+        portableId: this.access.putContent(a, 'portable', portable),
+        expiresMs: expires,
+      }),
     )
     return { itemId: item, revision: 1, digest: sum }
   }
@@ -356,55 +498,78 @@ export class Db03Content {
     if (withdraw) write(input, 'itemId')
     else write(input, 'itemId', 'digest', 'decision')
     const t = a.tenant,
-      s = a.space,
+      s = space(a),
       item = id(input, 'itemId'),
-      row = found(this.db.one('catalog.get', t, item))
-    if (s !== row.text('space_id')) throw Failure.forbidden()
-    const next = revision(input, row.number('item_rev')),
+      row = found(this.db.content.catalogGet({ tenantId: t, itemId: item }))
+    if (s !== row.space_id) throw Failure.forbidden()
+    const next = revision(input, row.item_rev),
       now = Date.now()
     const state = withdraw ? 'withdrawn' : choice(input, 'decision', 'approved', 'rejected')
     if (!withdraw) {
-      if (this.access.person(t, a.actor) === this.access.person(t, row.text('author')))
-        throw Failure.forbidden()
-      if (now >= row.number('expires_ms') || row.text('digest') !== string(input, 'digest')) throw conflict()
+      if (this.access.person(t, a.actor) === this.access.person(t, row.author)) throw Failure.forbidden()
+      if (now >= row.expires_ms || row.digest !== string(input, 'digest')) throw conflict()
       changed(
-        this.db.update(
-          'review.decide',
+        this.db.content.reviewDecide({
           state,
-          a.actor,
-          now,
-          t,
-          s,
-          row.text('review_id'),
-          'transfer',
-          row.text('digest'),
-          a.actor,
-        ),
+          reviewer: a.actor,
+          decidedMs: now,
+          tenantId: t,
+          spaceId: s,
+          reviewId: row.review_id,
+          kind: 'transfer',
+          digest: row.digest,
+          author: a.actor,
+        }),
       )
     }
-    changed(this.db.update('catalog.change', state, t, s, item, next - 1, withdraw ? 'approved' : 'pending'))
+    changed(
+      this.db.content.catalogChange({
+        state,
+        tenantId: t,
+        spaceId: s,
+        itemId: item,
+        itemRev: next - 1,
+        previousState: withdraw ? 'approved' : 'pending',
+      }),
+    )
     const policy = state === 'approved' ? 'active' : 'revoked',
       from = withdraw ? 'active' : 'pending'
-    changed(this.db.update('policy.change', policy, t, row.text('policy_id'), row.number('policy_rev'), from))
     changed(
-      this.db.update('policy.changeGrant', policy, t, row.text('grant_id'), row.number('grant_rev'), from),
+      this.db.content.policyChange({
+        state: policy,
+        tenantId: t,
+        policyId: row.policy_id,
+        policyRev: row.policy_rev,
+        previousState: from,
+      }),
     )
-    if (withdraw) this.db.update('catalog.revoke', t, item)
+    changed(
+      this.db.content.policyChangeGrant({
+        state: policy,
+        tenantId: t,
+        grantId: row.grant_id,
+        grantRev: row.grant_rev,
+        previousState: from,
+      }),
+    )
+    if (withdraw) this.db.content.catalogRevoke({ tenantId: t, itemId: item })
+    if (this.db.enabled('capabilities') && state !== 'rejected')
+      recordCapability(this.db, offerFact(this.db, a, row), !withdraw, false, now)
     return { itemId: item, revision: next, state }
   }
 
-  private allowed(a: Db03Actor, target: string, item: string) {
-    const row = found(this.db.one('catalog.get', a.tenant, item)),
+  allowed(a: Db03Actor, target: string, item: string) {
+    const row = found(this.db.content.catalogGet({ tenantId: a.tenant, itemId: item })),
       now = Date.now()
     if (
-      row.text('target_id') !== target ||
-      row.text('state') !== 'approved' ||
-      row.text('review_state') !== 'approved' ||
-      row.text('grant_state') !== 'active' ||
-      row.text('policy_state') !== 'active' ||
-      now < row.number('valid_from') ||
-      now >= Math.min(row.number('grant_end'), row.number('expires_ms')) ||
-      !this.db.one('catalog.active', a.tenant, row.text('space_id'))
+      row.target_id !== target ||
+      row.state !== 'approved' ||
+      row.review_state !== 'approved' ||
+      row.grant_state !== 'active' ||
+      row.policy_state !== 'active' ||
+      now < row.valid_from ||
+      now >= Math.min(row.grant_end, row.expires_ms) ||
+      !this.db.content.catalogActive({ tenantId: a.tenant, spaceId: row.space_id })
     )
       throw Failure.forbidden()
     return row
@@ -416,22 +581,43 @@ export class Db03Content {
       t = a.tenant,
       s = space(a)
     const row = this.allowed(a, s, item)
-    revision(input, row.number('item_rev'))
-    if (row.text('digest') !== string(input, 'digest')) throw conflict()
-    const prior = this.db.one('catalog.accepted', t, s, item)
+    revision(input, row.item_rev)
+    if (row.digest !== string(input, 'digest')) throw conflict()
+    const prior = this.db.content.catalogAccepted({ tenantId: t, spaceId: s, itemId: item })
     if (prior) return receipt(prior)
-    const mode = row.text('delivery_mode'),
-      kind = row.text('kind'),
+    const mode = row.delivery_mode,
+      kind = row.kind,
       local = Database.id()
     if (mode === 'copy') {
       this.access.require(a, kind + 's.save')
       this.access.require(a, kind + 's.publish')
-      const portable = this.access.content(a, 'portable', row.text('portable_id'))
-      this.store(a, kind, local, 1, row.text('title'), portable)
-      this.freeze(a, kind, local, found(this.db.one(kind + '.latest', t, s, local)))
+      const portable = this.access.content(a, 'portable', row.portable_id)
+      this.store(a, kind, local, 1, row.title, portable)
+      this.freeze(
+        a,
+        kind,
+        local,
+        found(
+          kind === 'skill'
+            ? this.db.content.skillLatest({ tenantId: t, spaceId: s, assetId: local })
+            : this.db.content.soulLatest({ tenantId: t, spaceId: s, assetId: local }),
+        ),
+      )
     }
-    changed(this.db.update('catalog.accept', t, Database.id(), item, s, a.actor, local, mode, Date.now()))
-    return receipt(found(this.db.one('catalog.accepted', t, s, item)))
+    changed(
+      this.db.content.catalogAccept({
+        tenantId: t,
+        transferId: Database.id(),
+        itemId: item,
+        spaceId: s,
+        receiver: a.actor,
+        localId: local,
+        deliveryMode: mode,
+        receivedMs: Date.now(),
+      }),
+    )
+    if (this.db.enabled('capabilities')) recordCapability(this.db, offerFact(this.db, a, row), true, true)
+    return receipt(found(this.db.content.catalogAccepted({ tenantId: t, spaceId: s, itemId: item })))
   }
 
   received(a: Db03Actor) {
@@ -439,15 +625,14 @@ export class Db03Content {
     const items: Json[] = []
     if (!permissions.has('catalog.list') || !permissions.has('catalog.resolve')) return items
     const target = space(a)
-    for (const row of this.db.all('catalog.list', a.tenant, target, target)) {
-      if (row.text('target') !== target || row.fields.received !== 'installed' || row.text('mode') === 'copy')
-        continue
-      const id = row.text('localId'),
-        kind = row.text('kind'),
-        version = row.number('version')
+    for (const row of this.db.content.catalogList({ tenantId: a.tenant, spaceId: target })) {
+      if (row.target !== target || row.received !== 'installed' || row.mode === 'copy') continue
+      const id = row.localId,
+        kind = row.kind,
+        version = row.version
       try {
-        const asset = this.resolve(a, target, kind, id, version)
-        items.push({ id, kind, version, mode: row.text('mode'), title: asset.text('title') })
+        const asset = this.resolve(a, target, kind, requiredColumn(id), version)
+        items.push({ id, kind, version, mode: row.mode, title: asset.title })
       } catch (error) {
         if (!(error instanceof Failure) || error.status >= 500) throw error
       }
@@ -457,24 +642,107 @@ export class Db03Content {
 
   private resolve(a: Db03Actor, source: string, kind: string, key: string, version: number) {
     if (kind !== 'skill' && kind !== 'soul') throw Failure.invalid()
-    const transfer = this.db.one('catalog.transfer', a.tenant, source, key)
-    if (!transfer || transfer.text('delivery_mode') === 'copy')
-      return found(this.db.one(kind + '.version', a.tenant, source, key, version))
-    if (transfer.text('state') !== 'installed') throw Failure.forbidden()
-    const item = this.allowed(a, source, transfer.text('item_id'))
-    if (version !== item.number('revision') || kind !== item.text('kind')) throw Failure.forbidden()
+    const transfer = this.db.content.catalogTransfer({ tenantId: a.tenant, spaceId: source, localId: key })
+    if (!transfer || transfer.delivery_mode === 'copy')
+      return found(
+        kind === 'skill'
+          ? this.db.content.skillVersion({
+              tenantId: a.tenant,
+              spaceId: source,
+              assetId: key,
+              revision: version,
+            })
+          : this.db.content.soulVersion({
+              tenantId: a.tenant,
+              spaceId: source,
+              assetId: key,
+              revision: version,
+            }),
+      )
+    if (transfer.state !== 'installed') throw Failure.forbidden()
+    const item = this.allowed(a, source, transfer.item_id)
+    if (version !== item.revision || kind !== item.kind) throw Failure.forbidden()
     const row = found(
-      this.db.one(kind + '.version', a.tenant, item.text('space_id'), item.text('asset_id'), version),
+      kind === 'skill'
+        ? this.db.content.skillVersion({
+            tenantId: a.tenant,
+            spaceId: item.space_id,
+            assetId: item.asset_id,
+            revision: version,
+          })
+        : this.db.content.soulVersion({
+            tenantId: a.tenant,
+            spaceId: item.space_id,
+            assetId: item.asset_id,
+            revision: version,
+          }),
     )
-    if (item.text('asset_digest') !== row.text('digest')) throw conflict()
+    if (item.asset_digest !== row.digest) throw conflict()
     return row
   }
 
-  context(a: Db03Actor, source: string, kind: string, binding: unknown): string {
+  // Drafts can remain incomplete. Check each pin without rendering any protected content.
+  checkReferences(a: Db03Actor, config: Json) {
+    if ('soul' in config) {
+      const soul = asObject(config.soul)
+      this.resolve(a, space(a), 'soul', id(soul, 'id'), positive(soul, 'version'))
+    }
+    if ('skills' in config)
+      for (const item of list(config, 'skills', 32)) {
+        const pin = asObject(item)
+        const row = this.resolve(a, space(a), 'skill', id(pin, 'id'), positive(pin, 'version'))
+        if (isBrief(config.brief) && config.brief.restrictions.length) {
+          const { restrictions } = config.brief
+          const { requirements } = this.access.content(a, 'skill', row.content_id)
+          if (!isSkillRequirements(requirements)) throw Failure.invalid()
+          if (requirements.items.some((item) => item.required && restrictions.includes(item.action)))
+            throw new Failure(409, 'CREATION_RESTRICTION')
+        }
+      }
+  }
+
+  soulContext(a: Db03Actor, source: string, binding: unknown) {
+    return string(this.snapshot(a, source, 'soul', binding), 'body')
+  }
+
+  dependencySkill(a: Db03Actor, binding: Json) {
+    this.access.require(a, 'catalog.resolve')
+    const data = this.snapshot(a, space(a), 'skill', binding)
+    if (!isSkillRequirements(data.requirements) || !data.requirements.confirmed) throw Failure.forbidden()
+    return data.requirements
+  }
+
+  skillContext(
+    a: Db03Actor,
+    source: string,
+    binding: unknown,
+    config: Json,
+    supplies: readonly SkillEvidence[],
+  ) {
+    const data = this.snapshot(a, source, 'skill', binding)
+    const declaration = data.requirements
+    if (!isSkillRequirements(declaration)) throw Failure.invalid()
+    const blocked = new Set<string>(declaration.items.flatMap((row) => row.forbidden))
+    for (const item of list(config, 'tools', 32)) {
+      const action = string(asObject(asObject(item).policy), 'action')
+      if (blocked.has(action)) throw new Failure(409, 'SKILL_ACTION_FORBIDDEN')
+    }
+    const selected: Record<string, SkillEvidence> = Object.create(null)
+    for (const row of declaration.items) {
+      const matches = supplies.filter(
+        (proof) => !supplyMismatch(row, declaration.vocabularyRevision, source, proof),
+      )
+      if (matches.length === 1) selected[row.id] = matches[0]
+    }
+    if (matchRequirements(declaration, source, selected).some((issue) => issue.required))
+      throw new Failure(409, 'SKILL_REQUIREMENTS_MISSING')
+    return publish(data).context
+  }
+
+  private snapshot(a: Db03Actor, source: string, kind: string, binding: unknown) {
     const pin = asObject(binding)
     shape(pin, 'id', 'version')
     const row = this.resolve(a, source, kind, id(pin, 'id'), positive(pin, 'version'))
-    const data = this.access.content(a, kind, row.text('content_id'))
-    return kind === 'skill' ? publish(data).context : string(data, 'body')
+    return this.access.content(a, kind, row.content_id)
   }
 }

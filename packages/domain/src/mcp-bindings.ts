@@ -1,6 +1,5 @@
 import type { AgentConfig } from '@mira/contracts/agents'
 import type { Service, Capability, McpServer, McpTool } from '@mira/contracts/mcp'
-import { environmentIssue, environmentsOf } from './execution.ts'
 import { isLibrary, toolBindings } from './knowledge.ts'
 import { matchingTool, routeFor, routeServer } from './mcp-servers.ts'
 import type { Space } from './types.ts'
@@ -66,24 +65,7 @@ export function bindingState(config: AgentConfig, { s, c, server }: McpChoice) {
   if (via?.server !== server?.id) return 'elsewhere'
   return !via || via.definition === c.definition ? 'checked' : 'stale'
 }
-export function choiceIssue(team: Space, config: AgentConfig, option: McpChoice) {
-  const { s, c, server } = option
-  if (server && !server.enabled) return '服务已停用，请联系管理员启用'
-  if (!s.enabled || !s.allowed.includes(c.id)) return '请管理员先在工具来源启用并授权'
-  if (bindingState(config, option) === 'elsewhere') {
-    const route = routeFor(
-      config.services.find((b) => b.id === s.id),
-      c.id,
-    )
-    const name = team.mcpServers?.find((g) => g.id === route?.server)?.name || s.name
-    return '此工具已通过「' + name + '」绑定，请先移除原绑定再切换'
-  }
-  const engine = environmentsOf(team).find((e) => e.id === (config.environment || 'standard'))
-  return engine?.enabled
-    ? environmentIssue(engine, undefined, [{ service: s, caps: [c] }])
-    : '请先选择已启用的运行环境'
-}
-export function removeChoice(config: AgentConfig, source: string, id: string) {
+function removeChoice(config: AgentConfig, source: string, id: string) {
   const link = config.services.find((b) => b.id === source)
   if (!link) return
   link.caps = link.caps.filter((c) => c !== id)

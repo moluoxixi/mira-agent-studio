@@ -1,11 +1,13 @@
 import { tables } from './tables.ts'
-import { assertRestoredCurrent } from '../../modules/recovery/public.ts'
+import { assertRestoredCurrent } from '../../modules/recovery-guard/public.ts'
 import { Client, type ClientConfig } from 'pg'
 import { check, AppError } from '@mira/runner/guards'
 import { Envelope, Objects } from '../objects/objects.ts'
 import { attach, split, type Row, type Asset } from '../../modules/files/public.ts'
-import { Store } from './store.ts'
+import { storageId } from '../config/storage.ts'
 import type { DatabaseSync } from 'node:sqlite'
+
+type Projection = { db: DatabaseSync; knowledge: { rebuild(): void }; purgeExpired(): void }
 
 type Table = (typeof tables)[number]
 type Change = { relation: Table; ordinal: number; row?: Row }
@@ -36,11 +38,6 @@ function config(): ClientConfig {
     keepAlive: true,
     application_name: 'mira-web',
   }
-}
-export function storageId() {
-  const id = process.env.MIRA_STORAGE_ID
-  check(id && /^[a-z][a-z0-9-]{1,46}$/.test(id), '请指定独立的 MIRA_STORAGE_ID，使用小写字母、数字和短横线')
-  return id
 }
 
 function watch(db: DatabaseSync) {
@@ -130,22 +127,19 @@ export class PostgresControl {
   assertOnline() {
     if (this.problem || this.closed) throw offline()
   }
-  static async open() {
-    const store = new Store(':memory:')
+  static async attach(store: Projection) {
     let owner: PostgresControl | undefined
     try {
       owner = new PostgresControl(store.db)
       await owner.connect(store)
-      store.control = owner
-      return store
+      return owner
     } catch (e) {
       await owner?.stop()
-      store.db.close()
       if (e instanceof AppError) throw e
       throw new AppError('无法读取中心存储，请检查 PostgreSQL、对象存储和主密钥配置', 503)
     }
   }
-  private async connect(store: Store) {
+  private async connect(store: Projection) {
     this.db.exec('PRAGMA temp_store=MEMORY')
     await this.pg.connect()
     const locked = await this.pg.query(
@@ -351,13 +345,6 @@ export class PostgresControl {
       this.uploading.add(ref)
     })
     return blobs.upload(ref, source, size, signal)
-  }
-  async discard(team: string, id: string) {
-    if (!this.blobs) return
-    const ref = this.blobs.fileReference(team, id)
-    if (!this.uploading.delete(ref)) return
-    this.gcPending = true
-    if (!this.closed && !this.problem) await this.serial(() => this.collect())
   }
   async download(file: Asset, signal?: AbortSignal) {
     this.assertOnline()

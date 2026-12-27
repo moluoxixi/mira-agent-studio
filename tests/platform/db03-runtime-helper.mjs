@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const keys = new WeakMap()
-export function nodeConfig(f, node = 'node') {
+function nodeConfig(f, node = 'node') {
   if (!keys.has(f)) keys.set(f, randomBytes(32).toString('hex'))
   const directory = join(f.dir, node)
   const vault = join(f.dir, 'vault')

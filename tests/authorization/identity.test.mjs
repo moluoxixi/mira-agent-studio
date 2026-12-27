@@ -451,3 +451,66 @@ test('T49 多个登录应用共享人员时，不给未声明动作清单的应�
     assert.deepEqual(access.data.allow, [])
   }
 })
+
+test('AI07 · 管理员按账号翻页，只取本页人员、分配和可恢复应用，操作后复核原页', async (t) => {
+  const issuer = await origin()
+  const cfg = authority(issuer, data(t), [
+    { id: 'app', name: '仓库', secret: random(), redirect: (await origin()) + '/cb', scopes: ['openid'] },
+  ])
+  cfg.directory = {
+    applications: [
+      {
+        appId: 'app',
+        version: 1,
+        actions: ['read'],
+        roles: [{ id: 'viewer', allow: ['read'] }],
+        assignments: [{ id: 'last', subject: 'p20', role: 'viewer' }],
+      },
+    ],
+  }
+  const password = random()
+  await initialize(cfg, [
+    { id: 'admin', name: '管理员', password, clients: [], actions: ['iam.admin'] },
+    ...Array.from({ length: 21 }, (_, i) => {
+      const id = 'p' + String(21 - i).padStart(2, '0')
+      return { id, name: '职员' + id, password: random(), clients: ['app'], actions: [] }
+    }),
+  ])
+  const service = await serveIdentity(cfg)
+  t.after(service.close)
+  const ui = browser()
+  const first = issuer + '/admin'
+  const next = first + '?after=p19'
+  const submit = async (url, fields) => {
+    const { body } = await ui.go(url)
+    return ui.go(url, { csrf: body.match(/name="csrf" value="([^"]+)"/)[1], ...fields })
+  }
+  assert.doesNotMatch((await ui.go(next)).body, /职员/)
+  assert.equal((await submit(first, { action: 'login', account: 'admin', password })).status, 303)
+  const one = await ui.go(first)
+  assert.equal(one.status, 200)
+  assert.equal(one.body.match(/职员/g)?.length, 19)
+  assert.match(one.body, /href="\/admin\?after=p19"/)
+  assert.ok(one.body.indexOf('下一页') < one.body.indexOf('职员p01'))
+  assert.ok(one.body.lastIndexOf('下一页') > one.body.indexOf('职员p19'))
+  assert.doesNotMatch(one.body, /职员p20|撤销 app 的角色 viewer/)
+  const two = await ui.go(next)
+  assert.deepEqual(two.body.match(/职员p\d+/g), ['职员p20', '职员p21'])
+  assert.match(two.body, /撤销 app 的角色 viewer/)
+  assert.doesNotMatch(two.body, /下一页/)
+  const revoke = { subject: 'p20', client: 'app', action: 'revoke' }
+  assert.equal((await submit(next, revoke)).location, next)
+  assert.doesNotMatch((await ui.go(first)).body, /恢复 仓库 准入/)
+  const revoked = (await ui.go(next)).body
+  assert.match(revoked, /恢复 仓库 准入/)
+  assert.doesNotMatch(revoked, /<select name="client"><\/select>/)
+  assert.equal((await submit(next, { ...revoke, action: 'restore' })).location, next)
+  assert.doesNotMatch((await ui.go(next)).body, /恢复 仓库 准入/)
+  assert.equal((await submit(next, { ...revoke, action: 'restore' })).status, 409)
+  for (const bad of ['?after=x&after=y', '?after=%22', '?after=', '?before=p20']) {
+    assert.equal((await ui.go(first + bad)).status, 400)
+  }
+  assert.match((await ui.go(first + '?after=p21')).body, /返回首页/)
+  assert.equal((await submit(next, { action: 'exit' })).location, first)
+  assert.doesNotMatch((await ui.go(next)).body, /职员/)
+})

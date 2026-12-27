@@ -1,0 +1,879 @@
+{
+  "quality.feedback": {
+    "mode": "write",
+    "params": {"tenantId": "text", "feedbackId": "text", "jobId": "text", "attemptId": "text", "actor": "text", "category": "text", "contentId": "text", "createdMs": "int"},
+    "insert": "m_answer_feedback",
+    "values": {"tenant_id": ":tenantId", "feedback_id": ":feedbackId", "job_id": ":jobId", "attempt_id": ":attemptId", "actor": ":actor", "category": ":category", "content_id": ":contentId", "created_ms": ":createdMs"}
+  },
+  "quality.open": {
+    "mode": "write",
+    "params": {"tenantId": "text", "caseId": "text", "feedbackId": "text", "agentId": "text", "version": "int", "basisId": "text"},
+    "insert": "m_quality_case",
+    "values": {"tenant_id": ":tenantId", "case_id": ":caseId", "feedback_id": ":feedbackId", "agent_id": ":agentId", "version": ":version", "basis_id": ":basisId", "state": {"value": "open"}, "revision": 1}
+  },
+  "quality.case": {
+    "mode": "one",
+    "params": {"tenantId": "text", "caseId": "text"},
+    "select": ["c.tenant_id", "c.case_id", "c.feedback_id", "c.agent_id", "c.version", "c.basis_id", "c.state", "c.revision", "f.actor", "f.job_id", "f.attempt_id", "f.category"],
+    "from": {"table": "m_quality_case", "as": "c"},
+    "joins": [{"from": {"table": "m_answer_feedback", "as": "f"}, "using": ["tenant_id", "feedback_id"]}],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.case_id", ":caseId"]]
+  },
+  "quality.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text", "actor": "text"},
+    "select": [{"as": "caseId", "expr": "c.case_id"}, "c.version", "c.state", "c.revision", "f.category", {"as": "attemptId", "expr": "f.attempt_id"}, {"as": "createdMs", "expr": "f.created_ms"}],
+    "from": {"table": "m_quality_case", "as": "c"},
+    "joins": [{"from": {"table": "m_answer_feedback", "as": "f"}, "using": ["tenant_id", "feedback_id"]}],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "f.job_id", ":jobId"], ["=", "f.actor", ":actor"]],
+    "order": ["-f.created_ms", "c.case_id"],
+    "limit": 100
+  },
+  "quality.revise": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "caseId": "text", "revision": "int"},
+    "update": "m_quality_case",
+    "set": {"state": ":state", "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "case_id", ":caseId"], ["=", "revision", ":revision"]]
+  },
+  "quality.assess": {
+    "mode": "write",
+    "params": {"tenantId": "text", "caseId": "text", "revision": "int", "operator": "text", "decision": "text", "score": "int?", "sampleRef": "text?", "createdMs": "int"},
+    "insert": "m_assessment",
+    "values": {"tenant_id": ":tenantId", "case_id": ":caseId", "revision": ":revision", "operator": ":operator", "decision": ":decision", "score": ":score", "sample_ref": ":sampleRef", "created_ms": ":createdMs"}
+  },
+  "verification.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "batchId": "text", "jobId": "text", "attemptId": "text", "actor": "text", "fileId": "text?", "sourceDigest": "text", "answerDigest": "text", "sheet": "text", "ruleVersion": "text", "firstRow": "int", "lastRow": "int", "nextRow": "int", "totalRows": "int", "createdMs": "int"},
+    "insert": "m_verify_batch",
+    "values": {"tenant_id": ":tenantId", "batch_id": ":batchId", "job_id": ":jobId", "attempt_id": ":attemptId", "actor": ":actor", "file_id": ":fileId", "source_digest": ":sourceDigest", "answer_digest": ":answerDigest", "sheet": ":sheet", "rule_version": ":ruleVersion", "first_row": ":firstRow", "last_row": ":lastRow", "next_row": ":nextRow", "total_rows": ":totalRows", "revision": 0, "created_ms": ":createdMs"}
+  },
+  "verification.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "batchId": "text", "actor": "text"},
+    "select": ["tenant_id", "batch_id", "job_id", "attempt_id", "actor", "file_id", "source_digest", "answer_digest", "sheet", "rule_version", "first_row", "last_row", "next_row", "total_rows", "revision", "created_ms"],
+    "from": "m_verify_batch",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "batch_id", ":batchId"], ["=", "actor", ":actor"]]
+  },
+  "verification.advance": {
+    "mode": "write",
+    "params": {"nextRow": "int", "tenantId": "text", "batchId": "text", "revision": "int", "previousNextRow": "int"},
+    "update": "m_verify_batch",
+    "set": {"next_row": ":nextRow", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "batch_id", ":batchId"],
+      ["=", "revision", ":revision"],
+      ["=", "next_row", ":previousNextRow"]
+    ]
+  },
+  "verification.fact": {
+    "mode": "write",
+    "params": {"tenantId": "text", "batchId": "text", "dataRow": "int", "sourceRow": "int", "revision": "int", "state": "text", "reason": "text", "contentId": "text?", "createdMs": "int"},
+    "insert": "m_verify_fact",
+    "values": {"tenant_id": ":tenantId", "batch_id": ":batchId", "data_row": ":dataRow", "source_row": ":sourceRow", "revision": ":revision", "state": ":state", "reason": ":reason", "content_id": ":contentId", "created_ms": ":createdMs"},
+    "conflict": {}
+  },
+  "verification.rows": {
+    "mode": "all",
+    "params": {"tenantId": "text", "batchId": "text", "dataRow": "int"},
+    "select": [{"as": "dataRow", "expr": "data_row"}, {"as": "sourceRow", "expr": "source_row"}, "revision", "state", "reason"],
+    "from": {"table": "m_verify_fact", "as": "f"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "batch_id", ":batchId"],
+      [">", "data_row", ":dataRow"],
+      ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_verify_fact", "as": "newer"}, "where": ["and", ["=", "newer.tenant_id", "f.tenant_id"], ["=", "newer.batch_id", "f.batch_id"], ["=", "newer.data_row", "f.data_row"], [">", "newer.revision", "f.revision"]]}]]
+    ],
+    "order": ["data_row"],
+    "limit": 100
+  },
+  "verification.counts": {
+    "mode": "all",
+    "params": {"tenantId": "text", "batchId": "text"},
+    "types": {"total": "int"},
+    "select": ["state", {"as": "total", "expr": ["count"]}],
+    "from": {"table": "m_verify_fact", "as": "f"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "batch_id", ":batchId"],
+      ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_verify_fact", "as": "newer"}, "where": ["and", ["=", "newer.tenant_id", "f.tenant_id"], ["=", "newer.batch_id", "f.batch_id"], ["=", "newer.data_row", "f.data_row"], [">", "newer.revision", "f.revision"]]}]]
+    ],
+    "group": ["state"]
+  },
+  "governance.policy": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "insert": "m_log_policy",
+    "values": {"tenant_id": ":tenantId", "retention_days": 90, "archive": 1, "revision": 1},
+    "conflict": {}
+  },
+  "governance.batch": {
+    "mode": "write",
+    "params": {"tenantId": "text", "batchId": "text", "scannedMs": "int", "operator": "text"},
+    "insert": "m_log_batch",
+    "values": {"tenant_id": ":tenantId", "batch_id": ":batchId", "scanned_ms": ":scannedMs", "operator": ":operator"}
+  },
+  "governance.scan": {
+    "mode": "all",
+    "params": {"tenantId": "text", "sentMs": "int"},
+    "types": {"category": "text", "expected": "int?", "observed": "int?"},
+    "with": [
+      {"name": "scope", "fields": ["tenant_id"], "values": [":tenantId"]},
+      {"name": "events", "query": {"select": ["j.tenant_id", "j.job_id", "j.updated_ms", "j.first_seq", "j.last_seq", {"as": "actual", "expr": ["count", "t.seq"]}], "from": {"table": "m_job", "as": "j"}, "joins": [{"from": "scope", "using": ["tenant_id"]}, {"from": {"table": "m_task_event", "as": "t"}, "left": true, "on": ["and", ["=", "t.tenant_id", "j.tenant_id"], ["=", "t.job_id", "j.job_id"], ["between", "t.seq", "j.first_seq", "j.last_seq"]]}], "group": ["j.tenant_id", "j.job_id"]}}
+    ],
+    "union": [{"union": [{"union": [{"select": [{"as": "category", "expr": ["||", {"value": "budget."}, "kind"]}, {"as": "source", "expr": "alert_id"}, {"as": "origin", "expr": "origin_ref"}, {"as": "occurred", "expr": "created_ms"}, {"as": "expected", "expr": null}, {"as": "observed", "expr": null}], "from": "m_usage_alert", "joins": [{"from": "scope", "using": ["tenant_id"]}]}, {"select": [{"value": "meter.pending"}, "origin_key", "origin_key", "sent_ms", null, null], "from": "m_metered_call", "joins": [{"from": "scope", "using": ["tenant_id"]}], "where": ["and", ["=", "state", {"value": "sent"}], ["<=", "sent_ms", ":sentMs"]]}], "all": true}, {"select": [["||", {"value": "job."}, "state"], "job_id", "attempt_id", "updated_ms", null, null], "from": "m_job", "joins": [{"from": "scope", "using": ["tenant_id"]}], "where": ["in", "state", {"value": "unknown"}, {"value": "enterprise_pending"}]}], "all": true}, {"select": [{"value": "log.gap"}, "job_id", "job_id", "updated_ms", ["+", ["-", "last_seq", "first_seq"], 1], "actual"], "from": "events", "where": ["<", "actual", ["+", ["-", "last_seq", "first_seq"], 1]]}],
+    "all": true
+  },
+  "governance.event": {
+    "mode": "write",
+    "params": {"tenantId": "text", "batchId": "text", "traceId": "text", "category": "text", "occurredMs": "int"},
+    "insert": "m_log_event",
+    "values": {"tenant_id": ":tenantId", "batch_id": ":batchId", "trace_id": ":traceId", "category": ":category", "occurred_ms": ":occurredMs"},
+    "conflict": {}
+  },
+  "governance.gap": {
+    "mode": "write",
+    "params": {"tenantId": "text", "traceId": "text", "expectedCount": "int", "observedCount": "int"},
+    "insert": "m_log_gap",
+    "values": {"tenant_id": ":tenantId", "trace_id": ":traceId", "expected_count": ":expectedCount", "observed_count": ":observedCount"}
+  },
+  "governance.cursor": {
+    "mode": "write",
+    "params": {"tenantId": "text", "scannedMs": "int", "batchId": "text"},
+    "insert": "m_scan_cursor",
+    "values": {"tenant_id": ":tenantId", "scope": {"value": "control"}, "scanned_ms": ":scannedMs", "batch_id": ":batchId"},
+    "conflict": {"keys": ["tenant_id", "scope"], "set": {"scanned_ms": "excluded.scanned_ms", "batch_id": "excluded.batch_id"}, "where": ["<=", "scanned_ms", "excluded.scanned_ms"]}
+  },
+  "governance.impact": {
+    "mode": "write",
+    "params": {"tenantId": "text", "impactId": "text", "traceId": "text", "sourceRef": "text"},
+    "insert": "m_change_impact",
+    "values": {"tenant_id": ":tenantId", "impact_id": ":impactId", "trace_id": ":traceId", "source_ref": ":sourceRef"}
+  },
+  "governance.review": {
+    "mode": "write",
+    "params": {"tenantId": "text", "impactId": "text", "revision": "int", "reviewer": "text", "decision": "text", "occurredMs": "int"},
+    "insert": "m_impact_review",
+    "values": {"tenant_id": ":tenantId", "impact_id": ":impactId", "revision": ":revision", "reviewer": ":reviewer", "decision": ":decision", "occurred_ms": ":occurredMs"}
+  },
+  "governance.open": {
+    "mode": "write",
+    "params": {"tenantId": "text", "incidentId": "text", "impactId": "text", "owner": "text", "updatedMs": "int"},
+    "insert": "m_incident",
+    "values": {"tenant_id": ":tenantId", "incident_id": ":incidentId", "impact_id": ":impactId", "owner": ":owner", "revision": 1, "state": {"value": "open"}, "updated_ms": ":updatedMs"}
+  },
+  "governance.fact": {
+    "mode": "write",
+    "params": {"tenantId": "text", "incidentId": "text", "revision": "int", "actor": "text", "decision": "text", "occurredMs": "int"},
+    "insert": "m_incident_fact",
+    "values": {"tenant_id": ":tenantId", "incident_id": ":incidentId", "revision": ":revision", "actor": ":actor", "decision": ":decision", "occurred_ms": ":occurredMs"}
+  },
+  "governance.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "owner": "text", "incidentId": "text"},
+    "select": [{"as": "incidentId", "expr": "i.incident_id"}, "i.revision", "i.state", {"as": "updatedMs", "expr": "i.updated_ms"}, {"as": "traceId", "expr": "e.trace_id"}, "e.category", {"as": "latest", "expr": "f.decision"}],
+    "from": {"table": "m_incident", "as": "i"},
+    "joins": [
+      {"from": {"table": "m_change_impact", "as": "c"}, "using": ["tenant_id", "impact_id"]},
+      {"from": {"table": "m_incident_fact", "as": "f"}, "on": ["and", ["=", "f.tenant_id", "i.tenant_id"], ["=", "f.incident_id", "i.incident_id"], ["=", "f.revision", "i.revision"]]},
+      {"from": {"table": "m_log_event", "as": "e"}, "using": ["tenant_id", "trace_id"]}
+    ],
+    "where": ["and", ["=", "i.tenant_id", ":tenantId"], ["=", "i.owner", ":owner"], [">", "i.incident_id", ":incidentId"]],
+    "order": ["i.incident_id"],
+    "limit": 100
+  },
+  "governance.incident": {
+    "mode": "one",
+    "params": {"tenantId": "text", "incidentId": "text", "owner": "text"},
+    "select": ["i.tenant_id", "i.incident_id", "i.impact_id", "i.owner", "i.revision", "i.state", "i.updated_ms", "c.source_ref", "e.trace_id", "e.category", "e.occurred_ms", "g.expected_count", "g.observed_count"],
+    "from": {"table": "m_incident", "as": "i"},
+    "joins": [
+      {"from": {"table": "m_change_impact", "as": "c"}, "using": ["tenant_id", "impact_id"]},
+      {"from": {"table": "m_log_event", "as": "e"}, "using": ["tenant_id", "trace_id"]},
+      {"from": {"table": "m_log_gap", "as": "g"}, "left": true, "using": ["tenant_id", "trace_id"]}
+    ],
+    "where": ["and", ["=", "i.tenant_id", ":tenantId"], ["=", "i.incident_id", ":incidentId"], ["=", "i.owner", ":owner"]]
+  },
+  "governance.facts": {
+    "mode": "all",
+    "params": {"tenantId": "text", "incidentId": "text"},
+    "select": ["revision", "decision", "actor", {"as": "occurredMs", "expr": "occurred_ms"}],
+    "from": "m_incident_fact",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "incident_id", ":incidentId"]],
+    "order": ["revision"]
+  },
+  "governance.advance": {
+    "mode": "write",
+    "params": {"owner": "text", "state": "text", "updatedMs": "int", "tenantId": "text", "incidentId": "text", "previousOwner": "text", "revision": "int"},
+    "update": "m_incident",
+    "set": {"owner": ":owner", "state": ":state", "updated_ms": ":updatedMs", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "incident_id", ":incidentId"],
+      ["=", "owner", ":previousOwner"],
+      ["=", "revision", ":revision"],
+      ["<>", "state", {"value": "resolved"}]
+    ]
+  },
+  "governance.export": {
+    "mode": "write",
+    "params": {"tenantId": "text", "exportId": "text", "actor": "text", "incidentId": "text", "contentId": "text", "createdMs": "int", "expiresMs": "int"},
+    "insert": "m_export_job",
+    "values": {"tenant_id": ":tenantId", "export_id": ":exportId", "actor": ":actor", "incident_id": ":incidentId", "content_id": ":contentId", "created_ms": ":createdMs", "expires_ms": ":expiresMs", "retired_ms": null}
+  },
+  "notices.intent": {
+    "mode": "write",
+    "params": {"tenantId": "text", "noticeId": "text", "recipient": "text", "incidentId": "text", "incidentRev": "int", "createdMs": "int", "expiresMs": "int"},
+    "insert": "m_notice_intent",
+    "values": {"tenant_id": ":tenantId", "notice_id": ":noticeId", "recipient": ":recipient", "incident_id": ":incidentId", "incident_rev": ":incidentRev", "created_ms": ":createdMs", "expires_ms": ":expiresMs"},
+    "conflict": {}
+  },
+  "notices.list": {
+    "mode": "all",
+    "params": {"beforeMs": "int?", "afterId": "text", "tenantId": "text", "recipient": "text", "expiresMs": "int"},
+    "types": {"seen": "int"},
+    "with": [{"name": "cursor", "fields": ["before_ms", "after_id"], "values": [":beforeMs", ":afterId"]}],
+    "select": [{"as": "noticeId", "expr": "n.notice_id"}, {"as": "incidentId", "expr": "n.incident_id"}, {"as": "revision", "expr": "n.incident_rev"}, {"as": "expiresMs", "expr": "n.expires_ms"}, {"as": "createdMs", "expr": "n.created_ms"}, {"as": "seen", "expr": ["is not", "s.seen_ms", null]}, {"as": "latest", "expr": "f.decision"}],
+    "from": {"table": "m_notice_intent", "as": "n"},
+    "joins": [
+      {"from": {"table": "m_incident", "as": "i"}, "using": ["tenant_id", "incident_id"]},
+      {"from": {"table": "m_incident_fact", "as": "f"}, "on": ["and", ["=", "f.tenant_id", "i.tenant_id"], ["=", "f.incident_id", "i.incident_id"], ["=", "f.revision", "i.revision"]]},
+      {"from": {"table": "m_inbox_seen", "as": "s"}, "left": true, "using": ["tenant_id", "notice_id", "recipient"]},
+      {"from": "cursor", "cross": true}
+    ],
+    "where": ["and",
+      ["=", "n.tenant_id", ":tenantId"],
+      ["=", "n.recipient", ":recipient"],
+      [">", "n.expires_ms", ":expiresMs"],
+      ["=", "i.owner", "n.recipient"],
+      ["or", ["is", "cursor.before_ms", null], ["<", "n.created_ms", "cursor.before_ms"], ["and", ["=", "n.created_ms", "cursor.before_ms"], [">", "n.notice_id", "cursor.after_id"]]],
+      ["=", "i.revision", "n.incident_rev"],
+      ["<>", "i.state", {"value": "resolved"}]
+    ],
+    "order": ["-n.created_ms", "n.notice_id"],
+    "limit": 100
+  },
+  "notices.current": {
+    "mode": "one",
+    "params": {"tenantId": "text", "noticeId": "text", "recipient": "text", "expiresMs": "int"},
+    "select": ["n.incident_id", "n.incident_rev"],
+    "from": {"table": "m_notice_intent", "as": "n"},
+    "joins": [{"from": {"table": "m_incident", "as": "i"}, "using": ["tenant_id", "incident_id"]}],
+    "where": ["and",
+      ["=", "n.tenant_id", ":tenantId"],
+      ["=", "n.notice_id", ":noticeId"],
+      ["=", "n.recipient", ":recipient"],
+      [">", "n.expires_ms", ":expiresMs"],
+      ["=", "i.owner", "n.recipient"],
+      ["=", "i.revision", "n.incident_rev"],
+      ["<>", "i.state", {"value": "resolved"}]
+    ]
+  },
+  "notices.seen": {
+    "mode": "write",
+    "params": {"tenantId": "text", "noticeId": "text", "recipient": "text", "seenMs": "int"},
+    "insert": "m_inbox_seen",
+    "values": {"tenant_id": ":tenantId", "notice_id": ":noticeId", "recipient": ":recipient", "seen_ms": ":seenMs"},
+    "conflict": {}
+  },
+  "notices.routeGet": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "select": ["revision"],
+    "from": "m_notification_route",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "channel", {"value": "inbox"}]]
+  },
+  "notices.route": {
+    "mode": "write",
+    "params": {"tenantId": "text", "enabled": "int", "revision": "int"},
+    "insert": "m_notification_route",
+    "values": {"tenant_id": ":tenantId", "channel": {"value": "inbox"}, "enabled": ":enabled", "revision": 1},
+    "conflict": {"keys": ["tenant_id", "channel"], "set": {"enabled": "excluded.enabled", "revision": ["+", "revision", 1]}, "where": ["=", "revision", ":revision"]}
+  },
+  "notices.consentGet": {
+    "mode": "one",
+    "params": {"tenantId": "text", "actor": "text"},
+    "select": ["revision"],
+    "from": "m_notification_consent",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "actor", ":actor"], ["=", "channel", {"value": "inbox"}]]
+  },
+  "notices.consent": {
+    "mode": "write",
+    "params": {"tenantId": "text", "actor": "text", "enabled": "int", "revision": "int"},
+    "insert": "m_notification_consent",
+    "values": {"tenant_id": ":tenantId", "actor": ":actor", "channel": {"value": "inbox"}, "enabled": ":enabled", "revision": 1},
+    "conflict": {"keys": ["tenant_id", "actor", "channel"], "set": {"enabled": "excluded.enabled", "revision": ["+", "revision", 1]}, "where": ["=", "revision", ":revision"]}
+  },
+  "notices.allowed": {
+    "mode": "one",
+    "params": {"tenantId": "text", "actor": "text"},
+    "select": ["r.enabled"],
+    "from": {"table": "m_notification_route", "as": "r"},
+    "joins": [{"from": {"table": "m_notification_consent", "as": "c"}, "using": ["tenant_id", "channel"]}],
+    "where": ["and",
+      ["=", "r.tenant_id", ":tenantId"],
+      ["=", "r.channel", {"value": "inbox"}],
+      ["=", "r.enabled", 1],
+      ["=", "c.actor", ":actor"],
+      ["=", "c.enabled", 1]
+    ]
+  },
+  "notices.delivery": {
+    "mode": "write",
+    "params": {"tenantId": "text", "noticeId": "text", "deliveryId": "text", "deliveredMs": "int"},
+    "insert": "m_notice_delivery",
+    "values": {"tenant_id": ":tenantId", "notice_id": ":noticeId", "channel": {"value": "inbox"}, "delivery_id": ":deliveryId", "state": {"value": "delivered"}, "delivered_ms": ":deliveredMs"},
+    "conflict": {}
+  },
+  "notices.receipt": {
+    "mode": "one",
+    "params": {"tenantId": "text", "noticeId": "text"},
+    "select": [{"as": "deliveryId", "expr": "delivery_id"}, "state", {"as": "deliveredMs", "expr": "delivered_ms"}],
+    "from": "m_notice_delivery",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "notice_id", ":noticeId"], ["=", "channel", {"value": "inbox"}]]
+  },
+  "recovery.policy": {
+    "mode": "one",
+    "params": {"tenantId": "text", "category": "text"},
+    "select": ["tenant_id", "category", "days", "automatic", "revision", "updated_ms", "next_check_ms", "operator"],
+    "from": "m_retention_policy",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "category", ":category"]]
+  },
+  "recovery.set": {
+    "mode": "write",
+    "params": {"tenantId": "text", "category": "text", "days": "int", "automatic": "int", "updatedMs": "int", "nextCheckMs": "int", "operator": "text", "revision": "int"},
+    "insert": "m_retention_policy",
+    "values": {"tenant_id": ":tenantId", "category": ":category", "days": ":days", "automatic": ":automatic", "revision": 1, "updated_ms": ":updatedMs", "next_check_ms": ":nextCheckMs", "operator": ":operator"},
+    "conflict": {"keys": ["tenant_id", "category"], "set": {"days": "excluded.days", "automatic": "excluded.automatic", "revision": ["+", "revision", 1], "updated_ms": "excluded.updated_ms", "next_check_ms": "excluded.next_check_ms", "operator": "excluded.operator"}, "where": ["=", "revision", ":revision"]}
+  },
+  "recovery.plans": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": ["category", "days", "automatic", "revision"],
+    "from": "m_retention_policy",
+    "where": ["=", "tenant_id", ":tenantId"],
+    "order": ["category"]
+  },
+  "recovery.due": {
+    "mode": "all",
+    "params": {"tenantId": "text", "nextCheckMs": "int"},
+    "select": ["tenant_id", "category", "days", "automatic", "revision", "updated_ms", "next_check_ms", "operator"],
+    "from": "m_retention_policy",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "automatic", 1], ["<=", "next_check_ms", ":nextCheckMs"]]
+  },
+  "recovery.delay": {
+    "mode": "write",
+    "params": {"nextCheckMs": "int", "tenantId": "text", "category": "text", "revision": "int", "previousNextCheckMs": "int"},
+    "update": "m_retention_policy",
+    "set": {"next_check_ms": ":nextCheckMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "category", ":category"],
+      ["=", "revision", ":revision"],
+      ["<=", "next_check_ms", ":previousNextCheckMs"]
+    ]
+  },
+  "recovery.work": {
+    "mode": "write",
+    "params": {"tenantId": "text", "workId": "text", "category": "text", "actor": "text", "policyRev": "int", "digest": "text", "createdMs": "int", "expiresMs": "int"},
+    "insert": "m_retention_work",
+    "values": {"tenant_id": ":tenantId", "work_id": ":workId", "category": ":category", "actor": ":actor", "policy_rev": ":policyRev", "digest": ":digest", "created_ms": ":createdMs", "expires_ms": ":expiresMs", "completed_ms": null, "removed": 0}
+  },
+  "recovery.plan": {
+    "mode": "one",
+    "params": {"tenantId": "text", "workId": "text", "actor": "text"},
+    "select": ["tenant_id", "work_id", "category", "actor", "policy_rev", "digest", "created_ms", "expires_ms", "completed_ms", "removed"],
+    "from": "m_retention_work",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "work_id", ":workId"], ["=", "actor", ":actor"]]
+  },
+  "recovery.complete": {
+    "mode": "write",
+    "params": {"completedMs": "int?", "removed": "int", "tenantId": "text", "workId": "text", "expiresMs": "int"},
+    "update": "m_retention_work",
+    "set": {"completed_ms": ":completedMs", "removed": ":removed"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "work_id", ":workId"], ["is", "completed_ms", null], [">", "expires_ms", ":expiresMs"]]
+  },
+  "recovery.hold": {
+    "mode": "write",
+    "params": {"tenantId": "text", "holdId": "text", "scope": "text", "objectId": "text", "actor": "text", "reason": "text", "createdMs": "int"},
+    "insert": "m_incident_hold",
+    "values": {"tenant_id": ":tenantId", "hold_id": ":holdId", "scope": ":scope", "object_id": ":objectId", "actor": ":actor", "reason": ":reason", "created_ms": ":createdMs", "released_ms": null, "released_by": null, "revision": 1},
+    "conflict": {}
+  },
+  "recovery.release": {
+    "mode": "write",
+    "params": {"releasedMs": "int?", "releasedBy": "text?", "tenantId": "text", "holdId": "text", "revision": "int"},
+    "update": "m_incident_hold",
+    "set": {"released_ms": ":releasedMs", "released_by": ":releasedBy", "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "hold_id", ":holdId"], ["=", "revision", ":revision"], ["is", "released_ms", null]]
+  },
+  "recovery.holds": {
+    "mode": "all",
+    "params": {"tenantId": "text", "createdMs": "int", "holdId": "text"},
+    "select": [{"as": "holdId", "expr": "hold_id"}, {"as": "category", "expr": "scope"}, {"as": "objectId", "expr": "object_id"}, "reason", "revision", {"as": "createdMs", "expr": "created_ms"}],
+    "from": "m_incident_hold",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["is", "released_ms", null],
+      [">", ["tuple", "created_ms", "hold_id"], ["tuple", ":createdMs", ":holdId"]]
+    ],
+    "order": ["created_ms", "hold_id"],
+    "limit": 101
+  },
+  "recovery.holdCursor": {
+    "mode": "one",
+    "params": {"tenantId": "text", "createdMs": "int", "holdId": "text"},
+    "types": {"present": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "m_incident_hold",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "created_ms", ":createdMs"], ["=", "hold_id", ":holdId"]]
+  },
+  "recovery.retained": {
+    "mode": "all",
+    "params": {"tenantId": "text", "scope": "text", "objectId": "text"},
+    "select": ["hold_id"],
+    "from": "m_incident_hold",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "scope", ":scope"], ["=", "object_id", ":objectId"], ["is", "released_ms", null]],
+    "order": ["hold_id"]
+  },
+  "recovery.files": {
+    "mode": "all",
+    "params": {"tenantId": "text", "createdMs": "int"},
+    "types": {"purpose": "text", "bound": "int", "shared": "int"},
+    "select": [{"as": "object_id", "expr": "f.file_id"}, "f.content_id", {"as": "purpose", "expr": {"value": "file"}}, "f.digest", "f.created_ms", {"as": "bound", "expr": ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_file_use", "as": "u"}, "where": ["and", ["=", "u.tenant_id", "f.tenant_id"], ["=", "u.file_id", "f.file_id"]]}]}, {"as": "shared", "expr": ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_file_asset", "as": "other"}, "where": ["and", ["=", "other.tenant_id", "f.tenant_id"], ["<>", "other.file_id", "f.file_id"], ["=", "other.content_id", "f.content_id"]]}]}],
+    "from": {"table": "m_file_asset", "as": "f"},
+    "where": ["and", ["=", "f.tenant_id", ":tenantId"], ["<=", "f.created_ms", ":createdMs"]],
+    "order": ["f.file_id"]
+  },
+  "recovery.evidence": {
+    "mode": "all",
+    "params": {"tenantId": "text", "category": "text", "cutoff": "int"},
+    "types": {"bound": "int", "shared": "int"},
+    "with": [
+      {"name": "scope", "fields": ["tenant_id", "category", "cutoff"], "values": [":tenantId", ":category", ":cutoff"]},
+      {"name": "refs", "query": {"union": [{"union": [{"union": [{"select": [{"as": "ref", "expr": "r.content_id"}], "from": {"table": "m_answer_snapshot", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}, {"select": [{"as": "ref", "expr": "r.content_id"}], "from": {"table": "m_runtime_input", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}], "all": true}, {"select": [{"as": "ref", "expr": "r.sample_ref"}], "from": {"table": "m_assessment", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}], "all": true}, {"select": [{"as": "ref", "expr": "r.sample_ref"}], "from": {"table": "m_quality_run", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}], "all": true}}
+    ],
+    "select": [{"as": "object_id", "expr": "c.content_id"}, "c.content_id", "c.purpose", "c.digest", "c.created_ms", {"as": "bound", "expr": [">", ["count", "refs.ref"], 0]}, {"as": "shared", "expr": [">", ["count", "refs.ref"], 1]}],
+    "from": {"table": "m_tenant_content", "as": "c"},
+    "joins": [{"from": "scope", "using": ["tenant_id"]}, {"from": "refs", "left": true, "on": ["=", "refs.ref", "c.content_id"]}],
+    "where": ["and",
+      ["<=", "c.created_ms", "scope.cutoff"],
+      [">", ["length", "c.payload"], 0],
+      ["or", ["and", ["=", "scope.category", {"value": "chats"}], ["in", "c.purpose", {"value": "answer"}, {"value": "job-input"}]], ["and", ["=", "scope.category", {"value": "samples"}], ["=", "c.purpose", {"value": "quality.synthetic"}]]]
+    ],
+    "group": ["c.content_id"],
+    "order": ["c.content_id"]
+  },
+  "recovery.eraseUnlinked": {
+    "mode": "write",
+    "params": {"tenantId": "text", "contentId": "text", "purpose": "text", "digest": "text"},
+    "delete": "m_tenant_content",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "content_id", ":contentId"],
+      ["=", "purpose", ":purpose"],
+      ["=", "digest", ":digest"],
+      ["in", "purpose", {"value": "answer"}, {"value": "job-input"}, {"value": "quality.synthetic"}, {"value": "staff.memory"}, {"value": "enterprise-arguments"}, {"value": "enterprise-outcome"}, {"value": "kb-doc"}, {"value": "kb-result"}, {"value": "citation"}]
+    ]
+  },
+  "recovery.uncertain": {
+    "mode": "one",
+    "params": {"tenantId": "text", "nowMs": "int"},
+    "types": {"pending": "int"},
+    "with": [{"name": "scope", "fields": ["tenant_id", "now_ms"], "values": [":tenantId", ":nowMs"]}],
+    "select": [{"as": "pending", "expr": ["or", ["exists", {"select": [{"as": "present", "expr": 1}], "from": "m_job", "joins": [{"from": "scope", "using": ["tenant_id"]}], "where": ["not", ["in", "state", {"value": "succeeded"}, {"value": "failed"}, {"value": "cancelled"}, {"value": "rejected"}]]}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": "m_metered_call", "joins": [{"from": "scope", "using": ["tenant_id"]}], "where": ["in", "state", {"value": "sent"}, {"value": "held"}]}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": "m_budget_exception", "joins": [{"from": "m_budget_ledger", "using": ["tenant_id", "rule_rev"]}, {"from": "scope", "using": ["tenant_id"]}], "where": ["and", ["=", "state", {"value": "pending"}], [">", "expires_ms", "now_ms"]]}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": "m_review_request", "joins": [{"from": "scope", "using": ["tenant_id"]}], "where": ["=", "state", {"value": "pending"}]}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": "m_reminder_dispatch", "joins": [{"from": "scope", "using": ["tenant_id"]}], "where": ["in", "state", {"value": "prepared"}, {"value": "sending"}, {"value": "unknown"}, {"value": "missing"}]}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": "m_incident_hold", "joins": [{"from": "scope", "using": ["tenant_id"]}], "where": ["and", ["=", "reason", {"value": "billing"}], ["is", "released_ms", null]]}]]}]
+  },
+  "recovery.unbind": {
+    "mode": "write",
+    "params": {"tenantId": "text", "fileId": "text", "contentId": "text", "digest": "text"},
+    "delete": "m_file_asset",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "file_id", ":fileId"],
+      ["=", "content_id", ":contentId"],
+      ["=", "digest", ":digest"],
+      ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": "m_file_use", "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "file_id", ":fileId"]]}]]
+    ]
+  },
+  "recovery.erase": {
+    "mode": "write",
+    "params": {"tenantId": "text", "contentId": "text"},
+    "delete": "m_tenant_content",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "content_id", ":contentId"], ["=", "purpose", {"value": "file"}]]
+  },
+  "recovery.gc": {
+    "mode": "write",
+    "params": {"tenantId": "text", "objectId": "text", "category": "text", "workId": "text", "objectDigest": "text", "removedMs": "int"},
+    "insert": "m_object_gc",
+    "values": {"tenant_id": ":tenantId", "object_id": ":objectId", "category": ":category", "work_id": ":workId", "object_digest": ":objectDigest", "removed_ms": ":removedMs"}
+  },
+  "verification.batches": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text", "actor": "text", "attemptId": "text"},
+    "select": [{"as": "batchId", "expr": "batch_id"}, "revision", {"as": "firstRow", "expr": "first_row"}, {"as": "lastRow", "expr": "last_row"}, {"as": "nextRow", "expr": "next_row"}, {"as": "sheet", "expr": "sheet"}, {"as": "fileId", "expr": "file_id"}, {"as": "totalRows", "expr": "total_rows"}, {"as": "createdMs", "expr": "created_ms"}],
+    "from": "m_verify_batch",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "job_id", ":jobId"], ["=", "actor", ":actor"], ["=", "attempt_id", ":attemptId"]],
+    "order": ["-created_ms", "batch_id"],
+    "limit": 100
+  },
+  "notices.settings": {
+    "mode": "one",
+    "params": {"actor": "text", "tenantId": "text"},
+    "types": {"consent": "int", "consentRevision": "int"},
+    "select": [{"as": "enabled", "expr": "r.enabled"}, {"as": "revision", "expr": "r.revision"}, {"as": "consent", "expr": ["coalesce", "c.enabled", 0]}, {"as": "consentRevision", "expr": ["coalesce", "c.revision", 0]}],
+    "from": {"table": "m_notification_route", "as": "r"},
+    "joins": [
+      {"from": {"table": "m_notification_consent", "as": "c"}, "left": true, "on": ["and", ["=", "c.tenant_id", "r.tenant_id"], ["=", "c.channel", "r.channel"], ["=", "c.actor", ":actor"]]}
+    ],
+    "where": ["and", ["=", "r.tenant_id", ":tenantId"], ["=", "r.channel", {"value": "inbox"}]]
+  },
+  "quality.evaluation": {
+    "mode": "one",
+    "params": {"tenantId": "text", "caseId": "text"},
+    "select": ["c.tenant_id", "c.case_id", "c.feedback_id", "c.agent_id", "c.version", "c.basis_id", "c.state", "c.revision", "f.actor", "f.job_id", "f.attempt_id", "f.content_id", "f.category", "d.decision", "d.score", "s.sample_ref"],
+    "from": {"table": "m_quality_case", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_answer_feedback", "as": "f"}, "using": ["tenant_id", "feedback_id"]},
+      {"from": {"table": "m_assessment", "as": "d"}, "left": true, "on": ["and", ["=", "d.tenant_id", "c.tenant_id"], ["=", "d.case_id", "c.case_id"], ["=", "d.revision", 2]]},
+      {"from": {"table": "m_assessment", "as": "s"}, "left": true, "on": ["and", ["=", "s.tenant_id", "c.tenant_id"], ["=", "s.case_id", "c.case_id"], ["=", "s.revision", 3]]}
+    ],
+    "where": ["and", ["=", "c.tenant_id", ":tenantId"], ["=", "c.case_id", ":caseId"]]
+  },
+  "quality.plan": {
+    "mode": "write",
+    "params": {"tenantId": "text", "caseId": "text", "revision": "int", "originKey": "text", "operator": "text", "sampleRef": "text", "rule": "text", "targetJobId": "text", "targetAttemptId": "text", "agentId": "text", "version": "int", "releaseDigest": "text", "environmentId": "text", "environmentRev": "int", "modelId": "text", "modelVer": "int", "grantRev": "int", "createdMs": "int"},
+    "insert": "m_quality_run",
+    "values": {"tenant_id": ":tenantId", "case_id": ":caseId", "revision": ":revision", "origin_key": ":originKey", "operator": ":operator", "sample_ref": ":sampleRef", "rule": ":rule", "target_job_id": ":targetJobId", "target_attempt_id": ":targetAttemptId", "agent_id": ":agentId", "version": ":version", "release_digest": ":releaseDigest", "environment_id": ":environmentId", "environment_rev": ":environmentRev", "model_id": ":modelId", "model_ver": ":modelVer", "grant_rev": ":grantRev", "created_ms": ":createdMs", "state": {"value": "pending"}, "finished_ms": null}
+  },
+  "quality.runForVersion": {
+    "mode": "one",
+    "params": {"tenantId": "text", "caseId": "text", "version": "int"},
+    "select": ["tenant_id", "case_id", "revision", "origin_key", "operator", "sample_ref", "rule", "target_job_id", "target_attempt_id", "agent_id", "version", "release_digest", "environment_id", "environment_rev", "model_id", "model_ver", "grant_rev", "created_ms", "state", "finished_ms"],
+    "from": "m_quality_run",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "case_id", ":caseId"], ["=", "version", ":version"]]
+  },
+  "quality.runs": {
+    "mode": "all",
+    "params": {"tenantId": "text", "caseId": "text"},
+    "select": ["tenant_id", "case_id", "revision", "origin_key", "operator", "sample_ref", "rule", "target_job_id", "target_attempt_id", "agent_id", "version", "release_digest", "environment_id", "environment_rev", "model_id", "model_ver", "grant_rev", "created_ms", "state", "finished_ms"],
+    "from": "m_quality_run",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "case_id", ":caseId"]],
+    "order": ["revision"]
+  },
+  "quality.complete": {
+    "mode": "write",
+    "params": {"state": "text", "finishedMs": "int?", "tenantId": "text", "caseId": "text", "revision": "int"},
+    "update": "m_quality_run",
+    "set": {"state": ":state", "finished_ms": ":finishedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "case_id", ":caseId"], ["=", "revision", ":revision"], ["=", "state", {"value": "pending"}]]
+  },
+  "trace.search": {
+    "mode": "all",
+    "params": {"tenantId": "text", "actor": "text", "space": "text?", "kind": "text", "value": "text", "after": "text"},
+    "with": [
+      {"name": "q", "fields": ["tenant", "actor", "space", "kind", "value", "after"], "values": [":tenantId", ":actor", ":space", ":kind", ":value", ":after"]}
+    ],
+    "select": ["j.job_id"],
+    "from": {"table": "m_job", "as": "j"},
+    "joins": [
+      {"from": {"table": "m_submission", "as": "s"}, "using": ["tenant_id", "job_id"]},
+      {"from": {"table": "m_asset_access", "as": "a"}, "on": ["and", ["=", "a.tenant_id", "j.tenant_id"], ["=", "a.basis_id", "j.basis_id"]]},
+      {"from": "q", "on": 1}
+    ],
+    "where": ["and",
+      ["=", "j.tenant_id", "q.tenant"],
+      ["=", "j.actor", "q.actor"],
+      ["is", "j.space_id", "q.space"],
+      [">", "j.job_id", "q.after"],
+      ["or", ["and", ["=", "q.kind", {"value": "job"}], ["=", "j.job_id", "q.value"]], ["and", ["=", "q.kind", {"value": "basis"}], ["=", "j.basis_id", "q.value"]], ["and", ["=", "q.kind", {"value": "grant"}], ["=", "a.grant_id", "q.value"]], ["and", ["=", "q.kind", {"value": "submission"}], ["=", "s.submission_id", "q.value"]], ["and", ["=", "q.kind", {"value": "attempt"}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_job_attempt", "as": "u"}, "where": ["and", ["=", "u.tenant_id", "j.tenant_id"], ["=", "u.job_id", "j.job_id"], ["=", "u.attempt_id", "q.value"]]}]], ["and", ["in", "q.kind", {"value": "call"}, {"value": "operation"}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_task_step", "as": "p"}, "where": ["and", ["=", "p.tenant_id", "j.tenant_id"], ["=", "p.job_id", "j.job_id"], ["=", ["case", "q.kind", [[{"value": "call"}, "p.call_id"]], "p.operation_id"], "q.value"]]}]]]
+    ],
+    "order": ["j.job_id"]
+  },
+  "trace.source": {
+    "mode": "one",
+    "params": {"tenantId": "text", "owner": "text", "traceId": "text"},
+    "select": ["c.source_ref", "e.category"],
+    "from": {"table": "m_incident", "as": "i"},
+    "joins": [
+      {"from": {"table": "m_change_impact", "as": "c"}, "using": ["tenant_id", "impact_id"]},
+      {"from": {"table": "m_log_event", "as": "e"}, "using": ["tenant_id", "trace_id"]}
+    ],
+    "where": ["and", ["=", "i.tenant_id", ":tenantId"], ["=", "i.owner", ":owner"], ["=", "c.trace_id", ":traceId"]]
+  },
+  "trace.basis": {
+    "mode": "one",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "select": ["s.submission_id", "a.grant_id", "a.grant_rev"],
+    "from": {"table": "m_job", "as": "j"},
+    "joins": [
+      {"from": {"table": "m_submission", "as": "s"}, "using": ["tenant_id", "job_id"]},
+      {"from": {"table": "m_asset_access", "as": "a"}, "on": ["and", ["=", "a.tenant_id", "j.tenant_id"], ["=", "a.basis_id", "j.basis_id"]]}
+    ],
+    "where": ["and", ["=", "j.tenant_id", ":tenantId"], ["=", "j.job_id", ":jobId"]]
+  },
+  "trace.attempts": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "select": ["a.attempt_id", "a.attempt_no", "a.state", "r.run_id", {"as": "run_state", "expr": "r.state"}, "r.started_ms", "i.resource_key", "m.origin", {"as": "model_state", "expr": "m.state"}, "m.model_id", "m.model_ver", "m.created_ms", "d.phase", "d.updated_ms"],
+    "from": {"table": "m_job_attempt", "as": "a"},
+    "joins": [
+      {"from": {"table": "m_job", "as": "j"}, "using": ["tenant_id", "job_id"]},
+      {"from": {"table": "m_agent_release", "as": "p"}, "on": ["and", ["=", "p.tenant_id", "j.tenant_id"], ["=", "p.agent_id", "j.agent_id"], ["=", "p.version", "j.version"]]},
+      {"from": {"table": "m_agent", "as": "g"}, "on": ["and", ["=", "g.tenant_id", "p.tenant_id"], ["=", "g.agent_id", "p.agent_id"]]},
+      {"from": {"table": "m_runtime_queue", "as": "q"}, "left": true, "on": ["and", ["=", "q.tenant_id", "a.tenant_id"], ["=", "q.job_id", "a.execution_id"], ["=", "q.space_id", "g.space_id"], ["=", "q.environment_id", "p.environment_id"], ["is", "q.consumer_space", "j.space_id"]]},
+      {"from": {"table": "m_execution_run", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "q.tenant_id"], ["=", "r.job_id", "q.job_id"], ["=", "r.space_id", "q.space_id"]]},
+      {"from": {"table": "m_runtime_instance", "as": "i"}, "left": true, "on": ["and", ["=", "i.tenant_id", "r.tenant_id"], ["=", "i.space_id", "r.space_id"], ["=", "i.run_id", "r.run_id"]]},
+      {"from": {"table": "m_model_delivery", "as": "m"}, "left": true, "on": ["and", ["=", "m.tenant_id", "a.tenant_id"], ["=", "m.origin", ["||", {"value": "job-"}, "a.attempt_id"]]]},
+      {"from": {"table": "m_answer_snapshot", "as": "d"}, "left": true, "on": ["and", ["=", "d.tenant_id", "a.tenant_id"], ["=", "d.job_id", "a.job_id"], ["=", "d.attempt_id", "a.attempt_id"]]}
+    ],
+    "where": ["and", ["=", "a.tenant_id", ":tenantId"], ["=", "a.job_id", ":jobId"]],
+    "order": ["a.attempt_no"]
+  },
+  "trace.steps": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "select": ["step_id", "kind", "call_id", "operation_id", "state"],
+    "from": "m_task_step",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "job_id", ":jobId"],
+      ["in", "step_id", {"value": "tool"}, {"value": "purchase"}, {"value": "reserve"}, {"value": "ship"}]
+    ],
+    "order": [{"expr": ["case", "step_id", [[{"value": "reserve"}, 2], [{"value": "ship"}, 3]], 1], "desc": false}]
+  },
+  "trace.alerts": {
+    "mode": "all",
+    "params": {"tenantId": "text", "originRefs": "text"},
+    "select": ["kind", "origin_ref", "alert_id"],
+    "from": "m_usage_alert",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["in", "origin_ref", ["query", {"select": ["value"], "from": {"each": ":originRefs"}}]]]
+  },
+  "trace.incidents": {
+    "mode": "all",
+    "params": {"tenantId": "text", "owner": "text", "traceIds": "text"},
+    "select": ["i.incident_id", "i.state", "e.category", "e.trace_id", "e.occurred_ms"],
+    "from": {"table": "m_incident", "as": "i"},
+    "joins": [
+      {"from": {"table": "m_change_impact", "as": "c"}, "using": ["tenant_id", "impact_id"]},
+      {"from": {"table": "m_log_event", "as": "e"}, "using": ["tenant_id", "trace_id"]}
+    ],
+    "where": ["and",
+      ["=", "i.tenant_id", ":tenantId"],
+      ["=", "i.owner", ":owner"],
+      ["in", "e.trace_id", ["query", {"select": ["value"], "from": {"each": ":traceIds"}}]]
+    ],
+    "order": ["e.occurred_ms", "i.incident_id"]
+  },
+  "trace.notices": {
+    "mode": "all",
+    "params": {"tenantId": "text", "incidentId": "text", "recipient": "text"},
+    "select": ["n.notice_id", "n.created_ms", "n.expires_ms", "s.seen_ms", {"as": "inbox_state", "expr": "d.state"}, {"as": "external_state", "expr": "r.state"}],
+    "from": {"table": "m_notice_intent", "as": "n"},
+    "joins": [
+      {"from": {"table": "m_inbox_seen", "as": "s"}, "left": true, "using": ["tenant_id", "notice_id", "recipient"]},
+      {"from": {"table": "m_notice_delivery", "as": "d"}, "left": true, "on": ["and", ["=", "d.tenant_id", "n.tenant_id"], ["=", "d.notice_id", "n.notice_id"], ["=", "d.channel", {"value": "inbox"}]]},
+      {"from": {"table": "m_reminder_dispatch", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "n.tenant_id"], ["=", "r.notice_id", "n.notice_id"]]}
+    ],
+    "where": ["and", ["=", "n.tenant_id", ":tenantId"], ["=", "n.incident_id", ":incidentId"], ["=", "n.recipient", ":recipient"]],
+    "order": ["n.created_ms", "n.notice_id"]
+  },
+  "trace.export": {
+    "mode": "write",
+    "params": {"tenantId": "text", "exportId": "text", "actor": "text", "jobId": "text", "digest": "text", "createdMs": "int"},
+    "insert": "m_trace_export",
+    "values": {"tenant_id": ":tenantId", "export_id": ":exportId", "actor": ":actor", "job_id": ":jobId", "digest": ":digest", "created_ms": ":createdMs"}
+  },
+  "trace.pending": {
+    "mode": "all",
+    "params": {"tenantId": "text", "actor": "text", "spaceId": "text?", "jobId": "text"},
+    "select": ["job_id"],
+    "from": "m_job",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "actor", ":actor"],
+      ["is", "space_id", ":spaceId"],
+      [">", "job_id", ":jobId"],
+      ["in", "state", {"value": "confirm"}, {"value": "ready"}, {"value": "interaction_required"}, {"value": "receipt"}, {"value": "enterprise_pending"}, {"value": "needs_input"}, {"value": "unknown"}, {"value": "waiting"}]
+    ],
+    "order": ["job_id"]
+  },
+  "reminder.route": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "select": ["tenant_id", "receiver_ref", "enabled", "revision"],
+    "from": "m_reminder_route",
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "reminder.setRoute": {
+    "mode": "write",
+    "params": {"tenantId": "text", "receiverRef": "text", "enabled": "int", "revision": "int"},
+    "insert": "m_reminder_route",
+    "values": {"tenant_id": ":tenantId", "receiver_ref": ":receiverRef", "enabled": ":enabled", "revision": 1},
+    "conflict": {"keys": ["tenant_id"], "set": {"receiver_ref": "excluded.receiver_ref", "enabled": "excluded.enabled", "revision": ["+", "revision", 1]}, "where": ["=", "revision", ":revision"]}
+  },
+  "reminder.consent": {
+    "mode": "one",
+    "params": {"tenantId": "text", "actor": "text"},
+    "select": ["tenant_id", "actor", "route_revision", "enabled", "expires_ms", "revision"],
+    "from": "m_reminder_consent",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "actor", ":actor"]]
+  },
+  "reminder.setConsent": {
+    "mode": "write",
+    "params": {"tenantId": "text", "actor": "text", "routeRevision": "int", "enabled": "int", "expiresMs": "int", "revision": "int"},
+    "insert": "m_reminder_consent",
+    "values": {"tenant_id": ":tenantId", "actor": ":actor", "route_revision": ":routeRevision", "enabled": ":enabled", "expires_ms": ":expiresMs", "revision": 1},
+    "conflict": {"keys": ["tenant_id", "actor"], "set": {"enabled": "excluded.enabled", "route_revision": "excluded.route_revision", "expires_ms": "excluded.expires_ms", "revision": ["+", "revision", 1]}, "where": ["=", "revision", ":revision"]}
+  },
+  "reminder.item": {
+    "mode": "one",
+    "params": {"tenantId": "text", "noticeId": "text", "recipient": "text"},
+    "select": ["tenant_id", "notice_id", "delivery_id", "recipient", "receiver_ref", "route_revision", "consent_revision", "state", "created_ms", "checked_ms", "delivered_ms"],
+    "from": "m_reminder_dispatch",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "notice_id", ":noticeId"], ["=", "recipient", ":recipient"]]
+  },
+  "reminder.prepare": {
+    "mode": "write",
+    "params": {"tenantId": "text", "noticeId": "text", "deliveryId": "text", "recipient": "text", "receiverRef": "text", "routeRevision": "int", "consentRevision": "int", "createdMs": "int"},
+    "insert": "m_reminder_dispatch",
+    "values": {"tenant_id": ":tenantId", "notice_id": ":noticeId", "delivery_id": ":deliveryId", "recipient": ":recipient", "receiver_ref": ":receiverRef", "route_revision": ":routeRevision", "consent_revision": ":consentRevision", "state": {"value": "prepared"}, "created_ms": ":createdMs", "checked_ms": null, "delivered_ms": null},
+    "conflict": {"keys": ["tenant_id", "notice_id"]}
+  },
+  "reminder.claim": {
+    "mode": "write",
+    "params": {"tenantId": "text", "noticeId": "text"},
+    "update": "m_reminder_dispatch",
+    "set": {"state": {"value": "sending"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "notice_id", ":noticeId"], ["=", "state", {"value": "prepared"}]]
+  },
+  "reminder.observe": {
+    "mode": "write",
+    "params": {"state": "text", "checkedMs": "int?", "deliveredMs": "int?", "tenantId": "text", "noticeId": "text", "deliveryId": "text"},
+    "update": "m_reminder_dispatch",
+    "set": {"state": ":state", "checked_ms": ":checkedMs", "delivered_ms": ":deliveredMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "notice_id", ":noticeId"],
+      ["=", "delivery_id", ":deliveryId"],
+      ["in", "state", {"value": "sending"}, {"value": "unknown"}, {"value": "missing"}]
+    ]
+  },
+  "reminder.pending": {
+    "mode": "all",
+    "params": {"tenantId": "text", "recipient": "text", "expiresMs": "int"},
+    "select": ["n.notice_id"],
+    "from": {"table": "m_notice_intent", "as": "n"},
+    "joins": [
+      {"from": {"table": "m_incident", "as": "i"}, "using": ["tenant_id", "incident_id"]},
+      {"from": {"table": "m_reminder_dispatch", "as": "r"}, "left": true, "using": ["tenant_id", "notice_id"]}
+    ],
+    "where": ["and",
+      ["=", "n.tenant_id", ":tenantId"],
+      ["=", "n.recipient", ":recipient"],
+      [">", "n.expires_ms", ":expiresMs"],
+      ["=", "i.owner", "n.recipient"],
+      ["=", "i.revision", "n.incident_rev"],
+      ["<>", "i.state", {"value": "resolved"}],
+      ["is", "r.notice_id", null]
+    ],
+    "order": ["n.created_ms", "n.notice_id"],
+    "limit": 3
+  },
+  "trace.charge": {
+    "mode": "one",
+    "params": {"tenantId": "text", "origin": "text?", "reference": "text?"},
+    "select": ["origin_key", "purpose", "reserved_ms"],
+    "from": "m_metered_call",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "origin_key", ["coalesce", ":origin", ["query", {
+        "select": ["origin_key"],
+        "from": "m_metered_call",
+        "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin_ref", ":reference"]]
+      }]]]
+    ]
+  },
+  "trace.executionOwner": {
+    "mode": "all",
+    "params": {"tenantId": "text", "origin": "text"},
+    "with": [{"name": "scope", "fields": ["tenant", "origin"], "values": [":tenantId", ":origin"]}],
+    "union": [{"select": ["a.job_id", "a.attempt_id"], "from": {"table": "m_job_attempt", "as": "a"}, "joins": [{"from": {"table": "scope", "as": "z"}, "on": ["=", "a.tenant_id", "z.tenant"]}, {"from": {"table": "m_model_delivery", "as": "m"}, "on": ["and", ["=", "m.tenant_id", "a.tenant_id"], ["=", "m.origin", "z.origin"], ["=", "m.origin", ["||", {"value": "job-"}, "a.attempt_id"]]]}]}, {"select": ["a.job_id", "a.attempt_id"], "from": {"table": "scope", "as": "z"}, "joins": [{"from": {"table": "m_runtime_instance", "as": "i"}, "on": ["and", ["=", "i.tenant_id", "z.tenant"], ["=", "i.resource_key", "z.origin"]]}, {"from": {"table": "m_execution_run", "as": "r"}, "using": ["tenant_id", "space_id", "run_id"]}, {"from": {"table": "m_runtime_queue", "as": "q"}, "using": ["tenant_id", "space_id", "job_id"]}, {"from": {"table": "m_job_attempt", "as": "a"}, "on": ["and", ["=", "a.tenant_id", "q.tenant_id"], ["=", "a.execution_id", "q.job_id"]]}, {"from": {"table": "m_job", "as": "j"}, "on": ["and", ["=", "j.tenant_id", "a.tenant_id"], ["=", "j.job_id", "a.job_id"], ["is", "j.space_id", "q.consumer_space"]]}, {"from": {"table": "m_agent_release", "as": "p"}, "on": ["and", ["=", "p.tenant_id", "j.tenant_id"], ["=", "p.agent_id", "j.agent_id"], ["=", "p.version", "j.version"], ["=", "p.environment_id", "q.environment_id"]]}, {"from": {"table": "m_agent", "as": "g"}, "on": ["and", ["=", "g.tenant_id", "p.tenant_id"], ["=", "g.agent_id", "p.agent_id"], ["=", "g.space_id", "q.space_id"]]}]}],
+    "all": false
+  },
+  "trace.toolOwner": {
+    "mode": "one",
+    "params": {"tenantId": "text", "callId": "text", "jobId": "text"},
+    "select": ["step_id", "operation_id"],
+    "from": "m_task_step",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "call_id", ":callId"],
+      ["=", "job_id", ":jobId"],
+      ["in", "step_id", {"value": "tool"}, {"value": "purchase"}, {"value": "reserve"}, {"value": "ship"}]
+    ]
+  },
+  "trace.sentAttempt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "job": "text", "sent": "int"},
+    "with": [
+      {"name": "scope", "fields": ["tenant", "job", "sent"], "values": [":tenantId", ":job", ":sent"]},
+      {"name": "events", "query": {"select": ["e.attempt_id", "e.occurred_ms"], "from": {"table": "m_task_event", "as": "e"}, "joins": [{"from": {"table": "scope", "as": "z"}, "on": ["and", ["=", "e.tenant_id", "z.tenant"], ["=", "e.job_id", "z.job"], ["<=", "e.occurred_ms", "z.sent"]]}]}}
+    ],
+    "select": ["attempt_id"],
+    "distinct": true,
+    "from": "events",
+    "where": ["=", "occurred_ms", ["query", {"select": [["max", "occurred_ms"]], "from": "events"}]],
+    "limit": 2
+  },
+  "trace.citationOwners": {
+    "mode": "all",
+    "params": {"tenantId": "text", "actor": "text", "spaceId": "text", "jobIds": "text"},
+    "select": ["j.job_id"],
+    "from": {"each": ":jobIds", "as": "k"},
+    "joins": [{"cross": true, "from": {"table": "m_job", "as": "j"}}],
+    "where": ["and",
+      ["=", "j.tenant_id", ":tenantId"],
+      ["=", "j.job_id", "k.value"],
+      ["=", "j.actor", ":actor"],
+      ["=", "j.space_id", ":spaceId"]
+    ],
+    "limit": 2
+  },
+  "log.read": {
+    "mode": "all",
+    "params": {"tenantId": "text", "occurredMs": "int"},
+    "select": [{"as": "traceId", "expr": "e.trace_id"}, {"as": "occurredMs", "expr": "e.occurred_ms"}, "e.category", "i.state"],
+    "from": {"table": "m_log_event", "as": "e"},
+    "joins": [
+      {"from": {"table": "m_change_impact", "as": "c"}, "using": ["tenant_id", "trace_id"]},
+      {"from": {"table": "m_incident", "as": "i"}, "using": ["tenant_id", "impact_id"]}
+    ],
+    "where": ["and", ["=", "e.tenant_id", ":tenantId"], ["<", "e.occurred_ms", ":occurredMs"]],
+    "order": ["-e.occurred_ms", "e.trace_id"],
+    "limit": 100
+  },
+  "log.readAt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "occurredMs": "int"},
+    "select": [{"as": "traceId", "expr": "e.trace_id"}, {"as": "occurredMs", "expr": "e.occurred_ms"}, "e.category", "i.state"],
+    "from": {"table": "m_log_event", "as": "e"},
+    "joins": [
+      {"from": {"table": "m_change_impact", "as": "c"}, "using": ["tenant_id", "trace_id"]},
+      {"from": {"table": "m_incident", "as": "i"}, "using": ["tenant_id", "impact_id"]}
+    ],
+    "where": ["and", ["=", "e.tenant_id", ":tenantId"], ["=", "e.occurred_ms", ":occurredMs"]],
+    "order": ["e.trace_id"]
+  },
+  "log.export": {
+    "mode": "one",
+    "params": {"tenantId": "text", "traceId": "text"},
+    "select": [{"as": "traceId", "expr": "e.trace_id"}, {"as": "occurredMs", "expr": "e.occurred_ms"}, "e.category", "i.state"],
+    "from": {"table": "m_log_event", "as": "e"},
+    "joins": [
+      {"from": {"table": "m_change_impact", "as": "c"}, "using": ["tenant_id", "trace_id"]},
+      {"from": {"table": "m_incident", "as": "i"}, "using": ["tenant_id", "impact_id"]}
+    ],
+    "where": ["and", ["=", "e.tenant_id", ":tenantId"], ["=", "e.trace_id", ":traceId"]]
+  }
+}

@@ -5,17 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Json;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class Db03RuntimeTest {
     @TempDir Path folder;
 
-    private Db03Config profile(Path file, String token) throws Exception {
+    private Db03Config profile(String token) throws Exception {
         return Db03Config.load(Files.writeString(folder.resolve("profile.json"), """
                 {"schemaVersion":"DB03","dialect":"sqlite","installationId":"trial","keyEnv":"DATA",
                  "capabilities":["access","budget","runtime"],"rehearsal":true,
@@ -27,15 +31,35 @@ class Db03RuntimeTest {
                  {"actor":"two","node":true,"tokenEnv":"SECOND","permissions":["runtime.claim","runtime.observe",
                  "runtime.mount","runtime.context","runtime.release","runtime.renew"],"space":"shop"}],
                  "spaces":[{"spaceId":"shop","name":"shop","owner":"alice","members":["alice","one","two"]}]}]}
-                """), Map.of("DATA","a".repeat(64), "USER",token, "MIRA_PLATFORM_DB",file.toString(),
+                """), Map.of("DATA","a".repeat(64), "USER",token,
                          "FIRST","c".repeat(64),"SECOND","d".repeat(64)));
+    }
+
+    @Test
+    void rehearsalWithoutBusinessJobsCannotQueueProductionWork() throws Exception {
+        var file = folder.resolve("rehearsal.db");
+        String token = "b".repeat(64);
+        var config = profile(token);
+        try (var db = Database.open(Db03InstallationTest.CONTRACT, file, config)) {
+            var access = new Db03Access(db, config);
+            var budget = new Db03Budget(db, access);
+            var runtime = new Db03Runtime(db, access, budget);
+            var owner = access.authenticate("Bearer " + token, null, null);
+            var failure = assertThrows(Failure.class, () -> db.transaction(() -> {
+                // Reject before dereferencing a deployment in a rehearsal-only installation.
+                runtime.enqueue(owner, null, "job", "session");
+                return null;
+            }));
+            assertEquals("CAPABILITY_UNAVAILABLE", failure.code);
+            assertEquals(0L, budget.balance(owner).get("heldE8"));
+        }
     }
 
     @Test
     void failedLeaseTransfersBothPermitsButNeverCreatesAnotherAllocation() throws Exception {
         Path file = folder.resolve("lease.db");
         String token = "b".repeat(64);
-        Db03Config config = profile(file,token);
+        Db03Config config = profile(token);
         try (var db = Database.open(Db03InstallationTest.CONTRACT,file,config)) {
             var access = new Db03Access(db,config);
             var budget = new Db03Budget(db,access);
@@ -99,7 +123,7 @@ class Db03RuntimeTest {
     private void cleanupAfterTakeover(boolean frozen) throws Exception {
         Path file = folder.resolve("handoff.db");
         String token = "b".repeat(64);
-        Db03Config config = profile(file,token);
+        Db03Config config = profile(token);
         try (var db = Database.open(Db03InstallationTest.CONTRACT,file,config)) {
             var access = new Db03Access(db,config);
             var budget = new Db03Budget(db,access);
@@ -155,7 +179,7 @@ class Db03RuntimeTest {
     void isolatedWorkersHoldSeparateResourcesAndSettleOnlyOnCleanup() throws Exception {
         String token = "b".repeat(64);
         Path file = folder.resolve("control.db");
-        Db03Config config = profile(file,token);
+        Db03Config config = profile(token);
         try (var db = Database.open(Db03InstallationTest.CONTRACT, file, config)) {
             var access = new Db03Access(db, config);
             var budget = new Db03Budget(db, access);

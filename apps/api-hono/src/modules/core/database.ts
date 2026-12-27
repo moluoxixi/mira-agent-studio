@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { DatabaseSync, type StatementSync, type SQLOutputValue } from 'node:sqlite'
@@ -5,31 +6,9 @@ import { absolute, configure, type Db03Config } from './config.ts'
 import { Failure, hash, type Env, type Json, type SqlValue } from './input.ts'
 import { Lease, identity, realFile } from './lease.ts'
 import { initialize, install, loadPlan } from './migrations.ts'
+import { Repositories, type Fields, type Projection } from './repositories.ts'
 import { Witness } from './witness.ts'
 
-export class Row {
-  readonly fields: Record<string, SqlValue>
-  constructor(values: Record<string, SQLOutputValue>) {
-    this.fields = Object.fromEntries(
-      Object.entries(values).map(([key, value]) => [key, typeof value === 'bigint' ? Number(value) : value]),
-    )
-  }
-  text(name: string) {
-    const value = this.fields[name]
-    if (typeof value !== 'string') throw Failure.unavailable()
-    return value
-  }
-  number(name: string) {
-    const value = this.fields[name]
-    if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw Failure.unavailable()
-    return value
-  }
-  bytes(name: string) {
-    const value = this.fields[name]
-    if (!(value instanceof Uint8Array)) throw Failure.unavailable()
-    return Buffer.from(value)
-  }
-}
 function bind(value: SqlValue) {
   if (value === null || typeof value === 'string' || value instanceof Uint8Array) return value
   if (typeof value !== 'number' || !Number.isSafeInteger(value)) throw Failure.invalid()
@@ -41,7 +20,27 @@ function encoded(value: SqlValue) {
   return value
 }
 
-export class Database {
+function project<T extends Fields>(row: Record<string, SQLOutputValue>, fields: T): Projection<T> {
+  if (Object.keys(row).length !== Object.keys(fields).length) throw Failure.unavailable()
+  for (const [key, type] of Object.entries(fields)) {
+    const value = row[key]
+    if (value === null && type.endsWith('?')) continue
+    if (type.startsWith('text') && typeof value === 'string') continue
+    if (type.startsWith('blob') && value instanceof Uint8Array) {
+      row[key] = Buffer.from(value)
+      continue
+    }
+    if (type.startsWith('int') && typeof value === 'bigint' && Number.isSafeInteger(Number(value))) {
+      row[key] = Number(value)
+      continue
+    }
+    throw Failure.unavailable()
+  }
+  return Object.freeze(row) as Projection<T>
+}
+
+export class Database extends Repositories {
+  private readonly tenants: ReadonlySet<unknown>
   readonly config: Db03Config
   private readonly store: DatabaseSync
   private readonly lease: Lease
@@ -64,6 +63,8 @@ export class Database {
     config: Db03Config,
     sql: Map<string, string>,
   ) {
+    super()
+    this.tenants = new Set(config.tenants.map((item) => item.tenant))
     this.store = store
     this.lease = lease
     this.file = file
@@ -91,17 +92,16 @@ export class Database {
       const db = new Database(store, lock, file, config, plan.statements)
       let create = fresh
       if (!fresh && access) {
-        const writer = db.one('installation')
-        if (writer?.text('backend') !== 'hono' || writer.text('verifier_ref') !== config.verifier)
-          throw Failure.unavailable()
-        create = !writer.text('capabilities').split(',').includes('access')
+        const writer = db.core.installation()
+        if (writer?.backend !== 'hono' || writer.verifier_ref !== config.verifier) throw Failure.unavailable()
+        create = !writer.capabilities.split(',').includes('access')
         if (create) Witness.location(file, config, true)
         else {
           witness = new Witness(file, config, false)
           witness.verify(db)
         }
       }
-      db.epoch = install(store, plan, config, fresh)
+      db.epoch = install(store, plan, config, fresh, db.core)
       if (access && create) {
         witness = new Witness(file, config, true)
         witness.verify(db)
@@ -157,13 +157,13 @@ export class Database {
     this.store.exec('BEGIN IMMEDIATE')
     let committed = false
     try {
-      const active = this.one('installation')
+      const active = this.core.installation()
       if (
-        active?.text('backend') !== 'hono' ||
-        active.number('format_no') !== 3 ||
-        active.number('writer_epoch') !== this.epoch ||
-        active.text('verifier_ref') !== this.config.verifier ||
-        active.text('state') !== 'serving'
+        active?.backend !== 'hono' ||
+        active.format_no !== 3 ||
+        active.writer_epoch !== this.epoch ||
+        active.verifier_ref !== this.config.verifier ||
+        active.state !== 'serving'
       )
         throw Failure.unavailable()
       const result = work()
@@ -203,7 +203,15 @@ export class Database {
       this.rollback = []
     }
   }
+  private readonly counters = new AsyncLocalStorage<{ queries: number }>()
+
+  measure<T>(counter: { queries: number }, work: () => T): T {
+    return this.counters.run(counter, work)
+  }
+
   private statement(name: string, count: number) {
+    const counter = this.counters.getStore()
+    if (counter) counter.queries++
     const sql = this.sql.get(name)
     if (!sql || (sql.match(/\?/g)?.length ?? 0) !== count) throw Failure.unavailable()
     let result = this.prepared.get(name)
@@ -213,7 +221,53 @@ export class Database {
     }
     return result
   }
-  update(name: string, ...values: SqlValue[]) {
+  private validate(signature: string, values: SqlValue[]) {
+    if (!signature && !values.length) return
+    const types = signature.split(' ')
+    if (types.length !== values.length) throw Failure.unavailable()
+    for (const [i, type] of types.entries()) {
+      const value = values[i]
+      if (value === null && type.endsWith('?')) continue
+      if (type === 'tenant' && typeof value === 'string' && value.trim() && this.tenants.has(value)) continue
+      if (type === 'installation' && this.config.installationId === value) continue
+      if (
+        type === 'limit' &&
+        typeof value === 'number' &&
+        value > 0 &&
+        value <= 101 &&
+        Number.isSafeInteger(value)
+      )
+        continue
+      if (type.startsWith('text') && typeof value === 'string') continue
+      if (type.startsWith('blob') && value instanceof Uint8Array) continue
+      if (type.startsWith('int') && Number.isSafeInteger(value)) continue
+      throw Failure.invalid()
+    }
+  }
+  protected readBound<T extends Fields>(name: string, signature: string, values: SqlValue[], fields: T) {
+    this.validate(signature, values)
+    const statement = this.statement(name, values.length)
+    statement.setReadBigInts(true)
+    let result: Projection<T> | null = null
+    for (const row of statement.iterate(...values.map(bind))) {
+      if (result) throw Failure.unavailable()
+      result = project(row, fields)
+    }
+    return result
+  }
+  protected listBound<T extends Fields>(name: string, signature: string, values: SqlValue[], fields: T) {
+    this.validate(signature, values)
+    const statement = this.statement(name, values.length)
+    statement.setReadBigInts(true)
+    const result: Projection<T>[] = []
+    for (const row of statement.iterate(...values.map(bind))) {
+      if (result.length === 10_000) throw Failure.unavailable()
+      result.push(project(row, fields))
+    }
+    return result
+  }
+  protected writeBound(name: string, signature: string, values: SqlValue[]) {
+    this.validate(signature, values)
     if (!this.inTransaction()) throw Failure.unavailable()
     const written = Number(this.statement(name, values.length).run(...values.map(bind)).changes)
     if (written && this.witness) {
@@ -229,16 +283,6 @@ export class Database {
       })
     }
     return written
-  }
-  all(name: string, ...values: SqlValue[]) {
-    return this.statement(name, values.length)
-      .all(...values.map(bind))
-      .map((value) => new Row(value))
-  }
-  one(name: string, ...values: SqlValue[]) {
-    const rows = this.all(name, ...values)
-    if (rows.length > 1) throw Failure.unavailable()
-    return rows[0] ?? null
   }
   close() {
     if (this.closed) return

@@ -1,7 +1,7 @@
+import { smallJson } from '../../infrastructure/upstream.ts'
 // Opt-in contract for a separate acceptance environment. Trust anchors and subject mappings
 // are deployment configuration, never application form fields. No production routes.
 import { allow, AppError, check, fingerprint } from '@mira/runner/guards'
-import { smallJson } from '../connections/public.ts'
 import {
   audiences,
   gatewayKinds,

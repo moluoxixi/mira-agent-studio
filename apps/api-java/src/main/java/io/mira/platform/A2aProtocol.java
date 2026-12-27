@@ -1,18 +1,23 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.object;
+import static io.mira.platform.DomainInput.text;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.mira.platform.assets.SkillPackage;
+
+import io.mira.platform.assets.PlainText;
 import io.mira.platform.model.ModelTarget;
+import io.mira.platform.protocol.BoundedJson;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.Set;
-
-import static io.mira.platform.DomainInput.object;
-import static io.mira.platform.DomainInput.text;
 
 final class A2aProtocol {
     private static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
@@ -32,9 +37,9 @@ final class A2aProtocol {
 
     static Card inspect(ModelTarget target) {
         var card = BoundedJson.send(HTTP, request(target, "/.well-known/agent-card.json").GET().build(), target.timeoutMs());
-        String name = SkillPackage.plain(text(card, "name", 120), 120);
-        String version = SkillPackage.plain(text(card, "version", 60), 60);
-        var interfaces = DomainInput.list(card, "supportedInterfaces", 12);
+        String name = PlainText.require(text(card, "name", 120), 120);
+        String version = PlainText.require(text(card, "version", 60), 60);
+        var interfaces = Fields.list(card, "supportedInterfaces", 12);
         boolean found = false;
         for (var item : interfaces) {
             if (!"JSONRPC".equals(item.path("protocolBinding").textValue())
@@ -44,21 +49,21 @@ final class A2aProtocol {
             found = true;
         }
         if (!found || !plain(card, "defaultInputModes") || !plain(card, "defaultOutputModes")) throw Failure.malformed();
-        return new Card(name, version, Db03Access.digest(card), card);
+        return new Card(name, version, Secrets.digest(card), card);
     }
 
     private static boolean plain(JsonNode node, String name) {
-        return DomainInput.list(node, name, 20).stream().anyMatch(item -> "text/plain".equals(item.textValue()));
+        return Fields.list(node, name, 20).stream().anyMatch(item -> "text/plain".equals(item.textValue()));
     }
 
     static String message(JsonNode node) {
         StringBuilder result = new StringBuilder();
-        for (var part : DomainInput.list(node, "parts", 16)) {
+        for (var part : Fields.list(node, "parts", 16)) {
             Fields.shape(part, "text");
             if (!result.isEmpty()) result.append('\n');
             result.append(text(part, "text", 10000));
         }
-        return SkillPackage.plain(result.toString(), 10000);
+        return PlainText.require(result.toString(), 10000);
     }
 
     static Outcome task(JsonNode task) {
@@ -74,8 +79,8 @@ final class A2aProtocol {
         String output = null;
         if (state.equals("done")) {
             if (task.has("artifacts") && !task.path("artifacts").isEmpty()) {
-                var parts = DomainInput.list(task, "artifacts", 16).stream().map(A2aProtocol::message).toList();
-                output = SkillPackage.plain(String.join("\n", parts), 10000);
+                var parts = Fields.list(task, "artifacts", 16).stream().map(A2aProtocol::message).toList();
+                output = PlainText.require(String.join("\n", parts), 10000);
             } else {
                 output = message(task.path("status").path("message"));
             }

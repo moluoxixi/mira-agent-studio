@@ -2,7 +2,7 @@ package io.mira.platform.model;
 
 import com.fasterxml.jackson.databind.json.JsonMapper;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.ai.openai.api.OpenAiApi.ChatCompletionMessage;
@@ -38,10 +38,6 @@ public final class OpenAiChat {
         public String toString() {
             return "Result[tokens=" + tokens + ",complete=" + complete + "]";
         }
-    }
-
-    public static Result generate(ModelTarget target, String origin, String model, String prompt, int maxOutput) {
-        return generate(target, origin, model, prompt, maxOutput, null);
     }
 
     public static Result generate(ModelTarget target, String origin, String model, String prompt, int maxOutput,
@@ -81,9 +77,8 @@ public final class OpenAiChat {
                     "model", model, "messages", List.of(new ChatCompletionMessage(prompt, ChatCompletionMessage.Role.USER)),
                     "max_tokens", maxOutput, "n", 1, "stream", false), ChatCompletionRequest.class);
             var response = api.chatCompletionEntity(request).getBody();
-            if (response == null || !model.equals(response.model()) || response.usage() == null) throw Failure.malformed();
-            var usage = response.usage();
-            validateUsage(usage);
+            if (response == null || !model.equals(response.model())) throw Failure.malformed();
+            var usage = requireUsage(response.usage());
             if (response.choices() == null || response.choices().size() != 1
                     || usage.completionTokens() > maxOutput) return new Result("", usage.totalTokens(), false);
             var choice = response.choices().getFirst();
@@ -101,10 +96,11 @@ public final class OpenAiChat {
         }
     }
 
-    private static void validateUsage(OpenAiApi.Usage usage) {
+    private static OpenAiApi.Usage requireUsage(OpenAiApi.Usage usage) {
         if (usage == null || usage.totalTokens() == null || usage.promptTokens() == null || usage.promptTokens() < 0
                 || usage.completionTokens() == null || usage.completionTokens() < 0
                 || usage.totalTokens() != (long) usage.promptTokens() + usage.completionTokens()) throw Failure.malformed();
+        return usage;
     }
 
     private static byte[] read(InputStream input, int timeoutMs) {
@@ -172,18 +168,23 @@ public final class OpenAiChat {
         }
 
         Result finish(int maxOutput) {
-            validateUsage(usage);
-            if (!stopped || answer.toString().isBlank() || usage.completionTokens() > maxOutput)
-                return new Result("", usage.totalTokens(), false);
-            return new Result(answer.toString(), usage.totalTokens(), true);
+            var verified = requireUsage(usage);
+            if (!stopped || answer.toString().isBlank() || verified.completionTokens() > maxOutput)
+                return new Result("", verified.totalTokens(), false);
+            return new Result(answer.toString(), verified.totalTokens(), true);
         }
     }
 
     private record Reply(HttpStatusCode status, HttpHeaders headers, byte[] body) implements ClientHttpResponse {
+        @Override
         public HttpStatusCode getStatusCode() { return status; }
+        @Override
         public String getStatusText() { return ""; }
+        @Override
         public HttpHeaders getHeaders() { return headers; }
+        @Override
         public InputStream getBody() throws IOException { return new ByteArrayInputStream(body); }
+        @Override
         public void close() {}
     }
 }

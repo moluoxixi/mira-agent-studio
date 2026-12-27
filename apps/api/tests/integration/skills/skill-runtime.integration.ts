@@ -1,4 +1,4 @@
-import { egressApi } from '../../../src/modules/connections/egress.ts'
+import { egressApi } from '../../../src/modules/egress/public.ts'
 import { options } from '@mira/domain/egress'
 import { confirmEmployeeTrial } from '../../../../../tests/helpers/employee-trial.ts'
 import assert from 'node:assert/strict'

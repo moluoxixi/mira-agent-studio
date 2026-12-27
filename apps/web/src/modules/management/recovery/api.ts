@@ -1,7 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestRecovery = endpoint('recovery')
-
 export const platformApi = {
   status: '/api/v1/recovery/status',
   policy: '/api/v1/recovery/policy',

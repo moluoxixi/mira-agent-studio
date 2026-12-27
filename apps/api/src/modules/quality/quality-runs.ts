@@ -17,6 +17,7 @@ import {
   type ReviewQuestion,
 } from '@mira/domain/quality-report'
 import {
+  privateScope,
   allow,
   check,
   fingerprint,
@@ -28,10 +29,9 @@ import {
 } from '../../domain/core.ts'
 import { admit, beginCall, endCall } from '../billing/public.ts'
 import type { Generate } from '../models/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
-import { assertActive } from '../operations/public.ts'
-import { privateScope } from '../staff/public.ts'
-import { reviewers } from '../agents/public.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
+import { assertActive } from '../operation-policy/public.ts'
+import { reviewers } from '../../domain/agent-releases.ts'
 import {
   audit,
   cleanQuestion,
@@ -165,7 +165,7 @@ export async function invoke(
 }
 
 // Two attempts, one idempotency key and a fresh ledger for each question.
-export function simulate(rule: Extract<CheckRule, { kind: 'tool' }>): Receipt {
+function simulate(rule: Extract<CheckRule, { kind: 'tool' }>): Receipt {
   const ledger = new Map<string, string>()
   for (let attempt = 0; attempt < 2; attempt++)
     if (rule.status !== '拒绝' && !ledger.has(rule.key)) ledger.set(rule.key, rule.operation)
@@ -179,7 +179,7 @@ function configAt(agent: Agent, v: number | null) {
         '找不到发布版本',
       ).config
 }
-export function manifest(ctx: Context, checks: Question[]) {
+function manifest(ctx: Context, checks: Question[]) {
   return {
     suite: fingerprint(checks.map((c) => [c.id, c.question])),
     data: fingerprint(
@@ -278,7 +278,7 @@ export function reviewQuestions(ctx: Context, id: string): ReviewQuestion[] {
   return result
 }
 const active = new WeakMap<
-  Store,
+  Workspace,
   Map<string, { by: string; stop: AbortController; progress: TrialProgress }>
 >()
 export function batchProgress(ctx: Context, x: Action) {

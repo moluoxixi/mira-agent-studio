@@ -1,3 +1,4 @@
+import { warehouseBinding, type WarehouseTool } from '@mira/contracts/tool-binding'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -136,6 +137,10 @@ for (const early of [true, false]) {
         if (revoked) throw Failure.invisible()
       }
       api.attach({
+        toolBinding(_user, _job, tool) {
+          requireJob()
+          return warehouseBinding(tool as WarehouseTool, 'workbench', 'sales')
+        },
         purchaseState() {
           throw Failure.forbidden()
         },
@@ -243,3 +248,47 @@ for (const early of [true, false]) {
     },
   )
 }
+
+test('Purchase dispatch requires the original job and replay rechecks receipt access', async (t) => {
+  const { api, actor, db } = installation(t)
+  let revoked = false
+  const state: Json = { purchaseStep: 'purchase', state: 'waiting', attemptId: 'attempt' }
+  api.attach({
+    toolBinding() {
+      throw Failure.forbidden()
+    },
+    purchaseState: () => state,
+    requireTool() {
+      assert.ok(db.inTransaction())
+    },
+    requireReceipt() {
+      assert.ok(db.inTransaction())
+      if (revoked) throw Failure.invisible()
+    },
+    toolResult(_user, _job, call) {
+      state.callId = call
+    },
+  })
+  const prepare = {
+    requestId: 'start',
+    jobId: 'job',
+    tool: 'purchase_fulfillment',
+    step: 'purchase',
+    ordinal: 1,
+    args: { reference: 'PO-01', sku: 'MILK-01', quantity: 2, destination: 'shop' },
+  }
+  const draft = asObject(await api.handle(actor, 'enterprise.prepare', prepare))
+  const call = { id: id(draft, 'id') }
+  const confirm = { ...call, requestId: 'confirm', decision: 'confirm', expectedRevision: 1 }
+  const ready = asObject(await api.handle(actor, 'enterprise.confirm', confirm))
+  assert.equal(ready.status, 'ready')
+  assert.deepEqual(await api.handle(actor, 'enterprise.receipt', call), ready)
+  for (const op of ['enterprise.dispatch', 'enterprise.continue'])
+    await assert.rejects(api.handle(actor, op, call), { code: 'FORBIDDEN' })
+  state.state = 'running'
+  await assert.rejects(api.purchaseExecute(actor, 'job', 'another-attempt'), { code: 'REVISION_CONFLICT' })
+  revoked = true
+  await assert.rejects(api.handle(actor, 'enterprise.prepare', prepare), { code: 'NOT_VISIBLE' })
+  await assert.rejects(api.handle(actor, 'enterprise.confirm', confirm), { code: 'NOT_VISIBLE' })
+  await assert.rejects(api.handle(actor, 'enterprise.receipt', call), { code: 'NOT_VISIBLE' })
+})

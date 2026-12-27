@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { searchLibrary } from '../../../src/modules/knowledge/knowledge.ts'
-import { egressApi } from '../../../src/modules/connections/egress.ts'
+import { egressApi } from '../../../src/modules/egress/public.ts'
 import { allowDestination } from '../../../../../tests/fixtures/allow-destination.ts'
 import { fixture, denied } from '../../helpers/workspace.ts'
 import { libraryGrant, providerProfile } from '@mira/domain/knowledge'

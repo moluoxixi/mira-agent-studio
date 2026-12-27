@@ -1,6 +1,6 @@
 package io.mira.platform.knowledge;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 public record Hit(String documentId, String chunkId, String title, String text, double score) {
     public Hit {

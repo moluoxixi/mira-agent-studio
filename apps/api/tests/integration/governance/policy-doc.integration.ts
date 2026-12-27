@@ -17,7 +17,7 @@ import {
   sourcesAvailable,
   jobSourcesCurrent,
   jobSourcesVisible,
-} from '../../../src/modules/knowledge/library-access.ts'
+} from '../../../src/modules/library-access/public.ts'
 import { searchLibrary } from '../../../src/modules/knowledge/knowledge.ts'
 import { switchIndex } from '../../../src/modules/knowledge/knowledge-index.ts'
 import type { Action } from '@mira/domain/types'

@@ -3,6 +3,8 @@ package io.mira.platform;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import io.mira.platform.protocol.Failure;
+
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;

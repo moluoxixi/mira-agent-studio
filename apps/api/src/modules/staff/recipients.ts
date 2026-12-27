@@ -1,10 +1,11 @@
+import { privateScope } from '../../domain/core.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
-import type { Employee } from '@mira/domain/staff'
+import type { Employee, StaffCase } from '@mira/domain/staff'
 import type { StaffRecipient } from '@mira/contracts/staff'
 import { allow, check } from '@mira/runner/guards'
-import { type CaseFile } from './staff-data.ts'
-import { current, manages, person, privateScope, recipients } from './staff-policy.ts'
+import { recipients } from './staff-policy.ts'
+import { current, manages, person } from '../../domain/staff-access.ts'
 
 // Keep access epochs in storage only. A member who left and rejoined does not
 // regain old deliveries by having the same account id.
@@ -13,7 +14,7 @@ export function bindRecipients(
   team: Space,
   e: Employee,
   input: unknown,
-  lane: CaseFile['lane'],
+  lane: StaffCase['lane'],
   by: Member,
   granted: BoundRecipient[] = [],
 ) {
@@ -37,7 +38,7 @@ export function currentRecipients(team: Space, e: Employee, bindings: BoundRecip
     .map(({ id, level }) => ({ id, level }))
 }
 export function stalePersonal(
-  c: Pick<CaseFile, 'lane' | 'delegatedUntil' | 'deadline'>,
+  c: Pick<StaffCase, 'lane' | 'delegatedUntil' | 'deadline'>,
   e: Employee,
   now = Date.now(),
 ) {

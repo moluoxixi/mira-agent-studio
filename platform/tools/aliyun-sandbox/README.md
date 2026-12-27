@@ -18,7 +18,7 @@ npm run platform:mock:aliyun -- 53162
 npm run platform:probe:aliyun -- /path/to/client.json
 node --test tests/platform/aliyun-sandbox.test.mjs
 npm run platform:build:java
-node --test tests/platform/aliyun-recovery.test.mjs
+node --test tests/platform/harness-resume.test.mjs tests/platform/aliyun-custody.test.mjs
 ```
 
 探针会创建实例、写入随机标记并读回，删除实例后另建一个，重新挂载并逐字节比对，验证原地址已不能读取。演练卷只保留到模拟进程退出。正常按 Ctrl+C 会清理本次生成且未经修改的配置文件。进程异常结束后需按启动时的路径核对残留，重启产生新密钥。
@@ -82,5 +82,5 @@ done
 ## 与任务、审批和会话的关系
 
 - [试验客户端](trial.mjs)只接受本机地址、临时模拟密钥和模拟响应头。用[元数据](https://help.aliyun.com/zh/agent-sandbox/metadata)标记运行、实例申请与工作区。响应丢失后查完所有页，只接管唯一且模板、卷、网络声明、状态均符合的实例。零个、多个或查不全都停止。模拟客户端重启后调用 `recover` 会在唯一匹配后连接。连接可能恢复实例，生产核对阶段只允许列表和详情，取得执行通道另核当前持有人与租约。同一客户端禁止从恢复查空转为重发。多进程去重仍需控制库中的持久申请和互斥。
-- [恢复用例](../../../tests/platform/aliyun-recovery.test.mjs)按[现有夹具](../../../tests/platform/fixture.mjs)仅在 Java v1 上演练标为 Codex、DSH 的两种绑定。本段不计入 Hono 证据。第一轮保存加密副本，再终止实例、清空暂存目录并重启控制服务。第二轮沿用同一个 session，等待审批时没有实例。审批后新实例从卷读取并核对首版摘要，生成第二版。运行号、实例号和业务操作号分开。[业务回执](../../v1/inventory.md)只按原业务编号核对。
+- [会话恢复](../../../tests/platform/harness-resume.test.mjs)和[实例与挂载](../../../tests/platform/aliyun-custody.test.mjs)在独立 DB03 安装上使用本机隔离样本。
 - 模拟卷不保证多写入者互斥、真实存储一致性、权限隔离或故障恢复。命名卷演练沿用[参考节点](../../v1/reference-node.md)的副本协议，DB03 回环另用独立执行器。两者均未向云实例注入原生 Codex 或 DSH 会话。挂载、内存状态、命令执行、真实线程恢复和账单均未通过云端实机验收。**等待其他系统完成阿里云对接并另行通知后才启动云端联调**。届时按[环境准入](../../v1/environments.md)逐个核实账号、地域、模板、数据通道、AgenticFS 接入点、执行器和清理权限。

@@ -51,10 +51,39 @@ function targetOf(file: string, id: string) {
   return dir ? dir + '/src' + specifier.slice(name.length) : specifier
 }
 
+// One syntax tree covers value imports, types, re-exports and literal lazy loads.
+function imports(source: string) {
+  const names: string[] = []
+  function add(node?: ts.Node) {
+    if (node && ts.isStringLiteralLike(node)) names.push(node.text)
+  }
+  function visit(node: ts.Node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) add(node.moduleSpecifier)
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) add(node.argument.literal)
+    else if (ts.isExternalModuleReference(node)) add(node.expression)
+    else if (ts.isCallExpression(node)) {
+      const target = node.expression
+      if (
+        target.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(target) && target.text === 'require') ||
+        (ts.isPropertyAccessExpression(target) &&
+          ts.isMetaProperty(target.expression) &&
+          target.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+          target.name.text === 'resolve')
+      )
+        add(node.arguments[0])
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile('module.ts', source, ts.ScriptTarget.Latest))
+  return names
+}
+
+const modules = new Map<string, Set<string>>()
 const edges: { file: string; target: string; specifier: string }[] = []
 const components = new Map<string, SFCDescriptor>()
 const wildcards: string[] = []
-for (const file of ['apps', 'packages', 'scripts', 'tests'].flatMap(sources)) {
+for (const file of ['apps', 'packages', 'scripts', 'tests', 'services', 'platform/tools'].flatMap(sources)) {
   let source = readFileSync(resolve(root, file), 'utf8')
   if (file.endsWith('.vue')) {
     const { descriptor, errors } = parse(source, { filename: file })
@@ -63,16 +92,68 @@ for (const file of ['apps', 'packages', 'scripts', 'tests'].flatMap(sources)) {
     source = [descriptor.script?.content, descriptor.scriptSetup?.content].join('\n')
   }
   if (/\/(?:ui|public)\.ts$/.test(file) && /\bexport\s+\*/.test(source)) wildcards.push(file)
-  // Include resources served directly from an installed dependency (e.g. PDF CMaps).
-  for (const [, specifier] of source.matchAll(/\bimport\.meta\.resolve\(\s*['"]([^'"]+)['"]\s*\)/g)) {
-    edges.push({ file, specifier, target: targetOf(file, specifier) })
-  }
-  // Include re-exports, import types, lazy routes and literal require() calls.
-  for (const { fileName: specifier } of ts.preProcessFile(source, true, true).importedFiles) {
-    edges.push({ file, specifier, target: targetOf(file, specifier) })
+  const targets = new Set<string>()
+  if (!testing(file) && !file.endsWith('.d.ts')) modules.set(file, targets)
+  for (const specifier of imports(source)) {
+    const target = targetOf(file, specifier)
+    edges.push({ file, specifier, target })
+    targets.add(target)
   }
 }
 const runtime = edges.filter(({ file }) => !testing(file))
+function assertAcyclic(graph: Map<string, Set<string>>) {
+  const done = new Set<string>()
+  const visiting = new Set<string>()
+  const cycles: string[] = []
+  function visit(file: string) {
+    if (done.has(file)) return
+    if (visiting.has(file)) {
+      const path = [...visiting]
+      cycles.push([...path.slice(path.indexOf(file)), file].join(' → '))
+      return
+    }
+    visiting.add(file)
+    for (const name of graph.get(file) ?? []) {
+      const to = [name, name + '.ts', name + '.vue', name + '/index.ts'].find((candidate) =>
+        graph.has(candidate),
+      )
+      if (to) visit(to)
+    }
+    visiting.delete(file)
+    done.add(file)
+  }
+  for (const file of graph.keys()) visit(file)
+  assert.deepEqual(cycles, [])
+}
+
+test('依赖图覆盖类型、值转导、延迟加载和字面量 require', () => {
+  const source = [
+    "import type { A } from './a.ts'",
+    "export type { B } from './b.ts'",
+    "import { type C } from './c.ts'",
+    "export { type D, x } from './d.ts'",
+    "import('./e.ts')",
+    "import './f.ts'",
+    "require('./g.ts')",
+    "type H = import('./h.ts').H",
+    "export * as tools from './i.ts'",
+    "require?.('./j.ts')",
+    "require<K>('./k.ts')",
+    "import.meta.resolve('./l.ts')",
+    "import m = require('./m.ts')",
+    "/* import './unused.ts' */",
+    'const example = "require(\'./unused.ts\')"',
+  ].join(';')
+  assert.deepEqual(
+    imports(source),
+    Array.from('abcdefghijklm', (name) => './' + name + '.ts'),
+  )
+})
+
+test('所有生产模块连同类型依赖保持单向', () => {
+  assertAcyclic(modules)
+})
+
 test('共享协议独立于界面、服务和运行环境，前后端不跨目录引用', () => {
   assert.deepEqual(
     runtime.filter(({ file, target, specifier }) => {
@@ -141,7 +222,6 @@ function crossesWebBoundary(file: string, target: string) {
   const shell = file === 'App.vue' || file === 'main.ts' || file.startsWith('layouts/')
   if (target === 'App.vue' || target === 'main.ts' || target.startsWith('layouts/')) return !shell
   if (!to) return false
-  if (file === 'App.vue' && target === 'modules/settings/access/index.vue') return false
   const path = target.slice(to.length)
   if (from !== to) return !(shell || from) || !/^(?:public|ui)(?:\.ts)?$/.test(path)
   if (/^(?:pages\/[^/]+\/)?index\.vue$/.test(path)) return file !== to + 'route.ts'
@@ -151,8 +231,8 @@ function crossesWebBoundary(file: string, target: string) {
 
 test('工作台跨模块只走公开入口，子页私有实现不被外部引用', () => {
   const agent = 'modules/workbench/agent/'
-  const editor = agent + 'pages/editor/'
-  const component = editor + 'components/AgentBasics/index.vue'
+  const editor = agent + 'pages/db03/'
+  const component = editor + 'components/DraftEditor/index.vue'
   assert.equal(crossesWebBoundary(editor + 'index.vue', component), false)
   assert.equal(crossesWebBoundary(agent + 'index.vue', component), true)
   assert.equal(crossesWebBoundary(agent + 'pages/use/index.vue', component), true)
@@ -160,7 +240,7 @@ test('工作台跨模块只走公开入口，子页私有实现不被外部引�
   assert.equal(crossesWebBoundary(component, editor + 'index.vue'), true)
   assert.equal(crossesWebBoundary('modules/resources/agent/index.vue', agent + 'client'), true)
   assert.equal(crossesWebBoundary('modules/resources/agent/index.vue', agent + 'ui'), false)
-  assert.equal(crossesWebBoundary('composables/useWorkspace.ts', agent + 'public'), true)
+  assert.equal(crossesWebBoundary('composables/useOperation.ts', agent + 'public'), true)
 
   assert.deepEqual(
     runtime.filter(
@@ -169,6 +249,36 @@ test('工作台跨模块只走公开入口，子页私有实现不被外部引�
         target.startsWith(web) &&
         crossesWebBoundary(file.slice(web.length), target.slice(web.length)),
     ),
+    [],
+  )
+})
+
+test('工作台生产源码只能从主入口和正式模块路由到达，不引用旧会话或旧请求', () => {
+  const files = new Set(sources(web).filter((file) => !testing(file)))
+  const graph = new Map<string, string[]>()
+  for (const { file, target } of runtime) {
+    if (!files.has(file) || !target.startsWith(web)) continue
+    const resolved = [target, target + '.ts', target + '.vue'].find((p) => files.has(p))
+    if (resolved) graph.set(file, [...(graph.get(file) ?? []), resolved])
+  }
+  const reachable = new Set([web + 'main.ts'])
+  for (const file of files) {
+    const source = readFileSync(resolve(root, file), 'utf8')
+    if (file.endsWith('/route.ts')) {
+      assert.match(source, /export const platform\b/, file)
+      assert.doesNotMatch(source, /export default\b/, file)
+      reachable.add(file)
+    }
+    assert.doesNotMatch(
+      source,
+      /\b(?:useWorkspace|useSession|miraTeam|routeTeam)\b|X-Mira-Team|utils\/request\/(?:session|enterprise)\b/,
+      file,
+    )
+    assert.doesNotMatch(source, /['"` ]\/api\/(?!v1\/|(?:action|run|jobs|oidc|logout)\b)/, file)
+  }
+  for (const file of reachable) for (const target of graph.get(file) ?? []) reachable.add(target)
+  assert.deepEqual(
+    [...files].filter((file) => !reachable.has(file)),
     [],
   )
 })
@@ -186,10 +296,7 @@ test('工作台按入口、布局、模块和公共目录放置文件，业务�
       /^(?:App\.vue$|main\.ts$|modules\/[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*\/|(?:layouts|components|composables|utils|router|permissions|types|constants)\/)/,
       file,
     )
-    if (
-      /^modules\/[^/]+\/[^/]+\/(?:pages\/[^/]+\/)?index\.vue$/.test(path) &&
-      path !== 'modules/settings/access/index.vue'
-    )
+    if (/^modules\/[^/]+\/[^/]+\/(?:pages\/[^/]+\/)?index\.vue$/.test(path))
       assert.ok(registered.has(file), file + ' 缺少模块路由')
     if (file.endsWith('.vue') && path.includes('components/'))
       assert.match(path, /components\/[A-Z]\w*\/index\.vue$/, file)

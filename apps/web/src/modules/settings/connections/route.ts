@@ -1,16 +1,5 @@
+import type { PlatformRoute } from '../../../router/routes'
 import { Plug } from '@lucide/vue'
-import type { Route, PlatformRoute } from '../../../router/routes'
-import { canConnect } from './permission.ts'
-
-export default [
-  {
-    key: 'connections',
-    load: () => import('./index.vue'),
-    allow: canConnect,
-    activeMenu: 'models',
-    title: '连接管理',
-  },
-] satisfies Route[]
 
 export const platform = [
   {

@@ -1,0 +1,775 @@
+{
+  "sourceSha256": "320d0c00b62f6809246208e69d14ab24a6c0ffc99f907ef484074262db0d6183",
+  "formalDirectory": "本地能力匹配-20261227-2",
+  "formalSummary": "summary-7cd56526ebca.json",
+  "formalSha256": "e3ac2bc4353834cd16366458da6cdf0ea002c5e22b25fd397651ce20d97d1e42",
+  "formalManifestSha256": "aa559a006e0611ca2b7d26011847df8fd2956747f09a8fab086b0607388d9f97",
+  "questionsSha256": "dcc742fae10b53b0a5c5eb694c6258fae21db123bd20b58ac1449c0b3c99004a",
+  "labelsSha256": "750ab2d2bdf25fb5be7f55bcaab48ea6f7e3f286cdcaca9384cb18758957d93e",
+  "fromSameFrozenQuestions": true,
+  "programmaticOnly": true,
+  "directory": "本地工程检查-20261228/公开检索",
+  "gate": {
+    "started": "Sun Dec 27 18:07:51 UTC 2026",
+    "finished": "Sun Dec 27 18:18:46 UTC 2026",
+    "exitCode": 0
+  },
+  "installations": 4,
+  "boots": 8,
+  "filesSha256": {
+    "check.py": "02783bf6a3992dd436ee70ccea544ff11fa978ccb8b2fc7dcfa1af2f9af8afff",
+    "order.mjs": "28d73dd275b8c26a23340c77d3dfbc18929114ef60e95a5fa4d28a54b9837912",
+    "pressure.py": "a5ad4e92c1753b9ff6dd523676c3f66abc33389abd6bf652761f16604a28cce1",
+    "run.mjs": "12cb69ed3b72d0974b60171347a2de165c5067eda706ba66d03e7b139cf550ed",
+    "实测/hono-10000.json": "7c3c7236373e0f6e3a08ddf7089f31b7ac644514f323c88aa66e52387c8ca459",
+    "实测/hono-10000.jsonl": "cdd75ae18695d27a779775238367d80e19e662257185a94895da2a707025ac8a",
+    "实测/hono-100000.json": "a80699fc7cc683f11fb47f9a69c169e74de96fcd70af8959a1ce7a5d231d586e",
+    "实测/hono-100000.jsonl": "d855e4334fb6f865a33a9e74da34fb50ef81ff6a97905b755fd897c242fdd42a",
+    "实测/java-10000.json": "ffcadf0a81f0404e3059dfa62ee012fa81f5c29dfec7bb4e1535be545ca2292c",
+    "实测/java-10000.jsonl": "cdd75ae18695d27a779775238367d80e19e662257185a94895da2a707025ac8a",
+    "实测/java-100000.json": "761ef685ffc19e5655162b272329e0018896757ecfcb252b6e300b17558b5c2a",
+    "实测/java-100000.jsonl": "d855e4334fb6f865a33a9e74da34fb50ef81ff6a97905b755fd897c242fdd42a",
+    "实测/pin.json": "23efee8969cd61bd847dedcc2080eb6db0417ea292cf4c17f17bdb0af4eeb44d",
+    "实测/同分核对.json": "ce6adeb3c00a9244da468be5c272169d732e63c39f340d52acb734487f77eeea",
+    "实测/启动核对.json": "906263c763e0444bb6fe5b09dd9b1ec203b11338b6c2814f6575af5d293740ad",
+    "实测/检索核对.json": "3d766eff0444aacdaf8cac5c2bd4ac798364efb1976702e207c448c9f2d22bc8",
+    "本轮压力覆盖.json": "7b22b425e208f679669195f0ea6c133ac7c85bd9704829f4f3a785db42118ec0",
+    "首次压力覆盖.json": "7a3a2e474ddc1a24ec0bb1fd512f024763797310fec8142748f6e69122c1c3e1"
+  },
+  "scope": "按原题和原身份使用产品公开检索，分别查全类型首页十项、限定工具首页四十项。准确率只算前十，覆盖不全算未通过。目录展示不构成采纳或执行。压力覆盖按原件另计。",
+  "searchRequests": 16000,
+  "perGroup": {
+    "java-10000": {
+      "all": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      },
+      "tools": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      }
+    },
+    "hono-10000": {
+      "all": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      },
+      "tools": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      }
+    },
+    "java-100000": {
+      "all": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      },
+      "tools": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      }
+    },
+    "hono-100000": {
+      "all": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      },
+      "tools": {
+        "metrics": {
+          "combinationTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "hasQuestionOnClarify": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleFirst": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          },
+          "singleTop10": {
+            "hits": 400,
+            "questions": 400,
+            "wilson95": [
+              0.990488,
+              1.0
+            ]
+          }
+        },
+        "observed": {
+          "coverageIncomplete": 0,
+          "lexicalWritePresent": 150,
+          "lexicalWriteFirst": 0,
+          "noItems": 0
+        }
+      }
+    }
+  },
+  "comparison": {
+    "10000/all": {
+      "differentSets": 0,
+      "differentOrderOrSet": 0
+    },
+    "10000/tools": {
+      "differentSets": 0,
+      "differentOrderOrSet": 0
+    },
+    "100000/all": {
+      "differentSets": 0,
+      "differentOrderOrSet": 0
+    },
+    "100000/tools": {
+      "differentSets": 0,
+      "differentOrderOrSet": 0
+    }
+  },
+  "pressure": {
+    "reportSha256": "e3ac2bc4353834cd16366458da6cdf0ea002c5e22b25fd397651ce20d97d1e42",
+    "freezeSha256": "c1f463fbf5eec9247133ef3a1188c9551825f1fbb48c1bcb40304c6befab8976",
+    "method": "压力样本逐题按原题号去重，不含 prime。EveryResponse 要求每次响应均命中，AnyResponse 指至少一次，AllComplete 还要求每次覆盖完整。组合须同页包含一整套。排名取全类型第一页，含仅可发现项。仅统计实际抽到的题，不用于替代 2,000 道独立检索复核。",
+    "groups": {
+      "java-10000": {
+        "partialComparedToComplete": [
+          {
+            "task": "q9875b7de5e109c92",
+            "kind": "clarify",
+            "requestId": "updating-10-1-617",
+            "completePages": 1,
+            "difference": "same"
+          },
+          {
+            "task": "qc2f75236a354c260",
+            "kind": "none",
+            "requestId": "updating-30-2-537",
+            "completePages": 1,
+            "difference": "orderOnly"
+          },
+          {
+            "task": "q6ade2c8ab0a6bb6a",
+            "kind": "none",
+            "requestId": "updating-30-3-306",
+            "completePages": 1,
+            "difference": "orderOnly"
+          },
+          {
+            "task": "qdd9b9377bfa45ea1",
+            "kind": "clarify",
+            "requestId": "updating-30-3-921",
+            "completePages": 1,
+            "difference": "same"
+          }
+        ],
+        "requestsByStage": {
+          "cold": 9000,
+          "warm": 9000,
+          "updating": 9000
+        },
+        "incompleteByStage": {
+          "updating": 4
+        },
+        "incompleteTasks": 4,
+        "unique": 1598,
+        "uniqueByQuestion": {
+          "clarify": 326,
+          "combination": 306,
+          "none": 320,
+          "partial": 314,
+          "single": 332
+        },
+        "notSampledByQuestion": {
+          "clarify": 74,
+          "combination": 94,
+          "none": 80,
+          "partial": 86,
+          "single": 68
+        },
+        "repeats": {
+          "min": 9,
+          "max": 27
+        },
+        "differentFirstAcrossRepeats": 0,
+        "observed": {
+          "combinationTop10AllComplete": 306,
+          "combinationTop10EveryResponse": 306,
+          "combinationUnique": 306,
+          "singleFirstAllComplete": 332,
+          "singleFirstAnyResponse": 332,
+          "singleFirstEveryResponse": 332,
+          "singleTop10AllComplete": 332,
+          "singleTop10EveryResponse": 332,
+          "singleUnique": 332
+        },
+        "queriesWithAnyMiss": 0,
+        "rowsWithAnyMiss": 0,
+        "evidenceSha256": "3aea592bb35f62b53533ccf819b2178e864730e62040dd5123d092373af263ad"
+      },
+      "hono-10000": {
+        "partialComparedToComplete": [
+          {
+            "task": "q6ade2c8ab0a6bb6a",
+            "kind": "none",
+            "requestId": "updating-30-3-306",
+            "completePages": 1,
+            "difference": "orderOnly"
+          },
+          {
+            "task": "qdd9b9377bfa45ea1",
+            "kind": "clarify",
+            "requestId": "updating-30-3-921",
+            "completePages": 1,
+            "difference": "same"
+          }
+        ],
+        "requestsByStage": {
+          "cold": 9000,
+          "warm": 9000,
+          "updating": 9000
+        },
+        "incompleteByStage": {
+          "updating": 2
+        },
+        "incompleteTasks": 2,
+        "unique": 1598,
+        "uniqueByQuestion": {
+          "clarify": 326,
+          "combination": 306,
+          "none": 320,
+          "partial": 314,
+          "single": 332
+        },
+        "notSampledByQuestion": {
+          "clarify": 74,
+          "combination": 94,
+          "none": 80,
+          "partial": 86,
+          "single": 68
+        },
+        "repeats": {
+          "min": 9,
+          "max": 27
+        },
+        "differentFirstAcrossRepeats": 0,
+        "observed": {
+          "combinationTop10AllComplete": 306,
+          "combinationTop10EveryResponse": 306,
+          "combinationUnique": 306,
+          "singleFirstAllComplete": 332,
+          "singleFirstAnyResponse": 332,
+          "singleFirstEveryResponse": 332,
+          "singleTop10AllComplete": 332,
+          "singleTop10EveryResponse": 332,
+          "singleUnique": 332
+        },
+        "queriesWithAnyMiss": 0,
+        "rowsWithAnyMiss": 0,
+        "evidenceSha256": "447a9964939692edc0e9b321cf2ab6ad6b803e176e133077df009c00bb5ef261"
+      },
+      "java-100000": {
+        "partialComparedToComplete": [],
+        "requestsByStage": {
+          "cold": 9000,
+          "warm": 9000,
+          "updating": 9000
+        },
+        "incompleteByStage": {},
+        "incompleteTasks": 0,
+        "unique": 1598,
+        "uniqueByQuestion": {
+          "clarify": 326,
+          "combination": 306,
+          "none": 320,
+          "partial": 314,
+          "single": 332
+        },
+        "notSampledByQuestion": {
+          "clarify": 74,
+          "combination": 94,
+          "none": 80,
+          "partial": 86,
+          "single": 68
+        },
+        "repeats": {
+          "min": 9,
+          "max": 27
+        },
+        "differentFirstAcrossRepeats": 0,
+        "observed": {
+          "combinationTop10AllComplete": 306,
+          "combinationTop10EveryResponse": 306,
+          "combinationUnique": 306,
+          "singleFirstAllComplete": 332,
+          "singleFirstAnyResponse": 332,
+          "singleFirstEveryResponse": 332,
+          "singleTop10AllComplete": 332,
+          "singleTop10EveryResponse": 332,
+          "singleUnique": 332
+        },
+        "queriesWithAnyMiss": 0,
+        "rowsWithAnyMiss": 0,
+        "evidenceSha256": "a187d8fe4e268b3b6630577ea38fee59a0ff4e67bd2b0f3a9384bd7dc72027c7"
+      },
+      "hono-100000": {
+        "partialComparedToComplete": [],
+        "requestsByStage": {
+          "cold": 9000,
+          "warm": 9000,
+          "updating": 9000
+        },
+        "incompleteByStage": {},
+        "incompleteTasks": 0,
+        "unique": 1598,
+        "uniqueByQuestion": {
+          "clarify": 326,
+          "combination": 306,
+          "none": 320,
+          "partial": 314,
+          "single": 332
+        },
+        "notSampledByQuestion": {
+          "clarify": 74,
+          "combination": 94,
+          "none": 80,
+          "partial": 86,
+          "single": 68
+        },
+        "repeats": {
+          "min": 9,
+          "max": 27
+        },
+        "differentFirstAcrossRepeats": 0,
+        "observed": {
+          "combinationTop10AllComplete": 306,
+          "combinationTop10EveryResponse": 306,
+          "combinationUnique": 306,
+          "singleFirstAllComplete": 332,
+          "singleFirstAnyResponse": 332,
+          "singleFirstEveryResponse": 332,
+          "singleTop10AllComplete": 332,
+          "singleTop10EveryResponse": 332,
+          "singleUnique": 332
+        },
+        "queriesWithAnyMiss": 0,
+        "rowsWithAnyMiss": 0,
+        "evidenceSha256": "552b5491e7f8f4fffa1d8e4c98ee29c03f76024c73ccb02186d924febdb33bb1"
+      }
+    }
+  },
+  "equalScoreReview": {
+    "10000/all": {
+      "tasks": 2000,
+      "pagesWithTies": 550,
+      "tiesAtFirst": 100,
+      "differentOrder": 0,
+      "onlySameTitleReordered": 0,
+      "differentFirst": 0,
+      "firstChangesByKind": {}
+    },
+    "10000/tools": {
+      "tasks": 2000,
+      "pagesWithTies": 150,
+      "tiesAtFirst": 150,
+      "differentOrder": 0,
+      "onlySameTitleReordered": 0,
+      "differentFirst": 0,
+      "firstChangesByKind": {}
+    },
+    "100000/all": {
+      "tasks": 2000,
+      "pagesWithTies": 2000,
+      "tiesAtFirst": 332,
+      "differentOrder": 0,
+      "onlySameTitleReordered": 0,
+      "differentFirst": 0,
+      "firstChangesByKind": {}
+    },
+    "100000/tools": {
+      "tasks": 2000,
+      "pagesWithTies": 150,
+      "tiesAtFirst": 150,
+      "differentOrder": 0,
+      "onlySameTitleReordered": 0,
+      "differentFirst": 0,
+      "firstChangesByKind": {}
+    }
+  },
+  "prior": {
+    "source": "8ae3c3e4ebf86d0c24543892b0993e22017fc258233c796ca9b0b86aaa4ca09c",
+    "formalSummary": "summary-c67fc298bfc0.json",
+    "groupOrder": {
+      "10000/all": {
+        "tasks": 2000,
+        "differentOrder": 287,
+        "onlySameTitleReordered": 81,
+        "differentFirst": 52,
+        "firstChangesByKind": {
+          "single": 25,
+          "partial": 27
+        }
+      },
+      "10000/tools": {
+        "tasks": 2000,
+        "differentOrder": 81,
+        "onlySameTitleReordered": 81,
+        "differentFirst": 81,
+        "firstChangesByKind": {
+          "none": 29,
+          "single": 25,
+          "partial": 27
+        }
+      },
+      "100000/all": {
+        "tasks": 2000,
+        "differentOrder": 1949,
+        "onlySameTitleReordered": 1662,
+        "differentFirst": 194,
+        "firstChangesByKind": {
+          "clarify": 149,
+          "single": 25,
+          "partial": 20
+        }
+      },
+      "100000/tools": {
+        "tasks": 2000,
+        "differentOrder": 65,
+        "onlySameTitleReordered": 65,
+        "differentFirst": 65,
+        "firstChangesByKind": {
+          "none": 20,
+          "single": 25,
+          "partial": 20
+        }
+      }
+    },
+    "archive": "本地工程检查-20261227",
+    "sameFreezeExceptBaseline": true,
+    "byQuestion": {
+      "java-10000": {
+        "all": {
+          "orderChanged": 271,
+          "firstChanged": 50,
+          "otherChanges": 0
+        },
+        "tools": {
+          "orderChanged": 71,
+          "firstChanged": 71,
+          "otherChanges": 0
+        }
+      },
+      "hono-10000": {
+        "all": {
+          "orderChanged": 270,
+          "firstChanged": 42,
+          "otherChanges": 0
+        },
+        "tools": {
+          "orderChanged": 66,
+          "firstChanged": 66,
+          "otherChanges": 0
+        }
+      },
+      "java-100000": {
+        "all": {
+          "orderChanged": 1954,
+          "firstChanged": 198,
+          "otherChanges": 0
+        },
+        "tools": {
+          "orderChanged": 74,
+          "firstChanged": 74,
+          "otherChanges": 0
+        }
+      },
+      "hono-100000": {
+        "all": {
+          "orderChanged": 1966,
+          "firstChanged": 196,
+          "otherChanges": 0
+        },
+        "tools": {
+          "orderChanged": 77,
+          "firstChanged": 77,
+          "otherChanges": 0
+        }
+      }
+    }
+  }
+}

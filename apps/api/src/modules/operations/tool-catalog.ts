@@ -1,6 +1,22 @@
-import type { Offer } from './program.ts'
+import type { StageKind } from '@mira/contracts/execution'
+import type { ResourceFile } from '@mira/contracts/files'
 import type { TaskStep } from '@mira/domain/execution'
 import { check } from '@mira/runner/guards'
+
+export type Offer = {
+  description?: string
+  repeatable?: boolean
+  service?: string
+  tool?: string
+  id: string
+  kind: StageKind
+  label: string
+  binding: string
+  help?: unknown
+  approval?: boolean
+  validate?: (args: Record<string, unknown>) => void
+  execute: (step: TaskStep, save: () => Promise<void>) => Promise<ResourceFile[]>
+}
 
 const label = (o: Offer) => (o.kind === 'library' ? '检索知识库 · ' + o.label : o.label)
 export function availableOffers(offers: Offer[], outcomes: TaskStep[]) {

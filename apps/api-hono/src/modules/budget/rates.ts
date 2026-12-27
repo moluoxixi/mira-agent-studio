@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Database,
   Failure,
@@ -16,7 +17,6 @@ import {
   text,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 
@@ -55,9 +55,9 @@ export type Subjects = {
   job: string | null
   staff: string | null
 }
-function matches(actor: Db03Actor, rule: Row, purpose: string, subjects: Subjects) {
-  const target = rule.text('subject'),
-    kind = rule.text('dimension')
+function matches(actor: Db03Actor, rule: Views['BudgetRulesView'], purpose: string, subjects: Subjects) {
+  const target = rule.subject,
+    kind = rule.dimension
   const scopes: Record<string, (string | null)[]> = {
     tenant: [actor.tenant],
     space: [actor.space],
@@ -120,31 +120,30 @@ export class Rates {
       const maximum = amount(limit, 'limitE8')
       const resource = resources.has(scope)
       if (resource && target !== '*') id(limit, 'subject')
-      db.update(
-        'budget.scope',
-        tenant,
+      db.budget.budgetScope({
+        tenantId: tenant,
         revision,
-        maximum,
-        resource ? 'tenant' : scope,
-        target,
+        limitE8: maximum,
+        dimension: resource ? 'tenant' : scope,
+        subject: target,
         period,
-        resource ? scope : null,
-      )
+        resourceKind: resource ? scope : null,
+      })
       this.installThreshold(tenant, revision, threshold)
-      const saved = found(db.one('budget.ruleGet', tenant, revision))
+      const saved = found(db.budget.budgetRuleGet({ tenantId: tenant, revision }))
       if (
-        saved.number('limit_e8') !== maximum ||
-        saved.text('period') !== period ||
-        saved.text('dimension') !== scope ||
-        saved.text('subject') !== target
+        saved.limit_e8 !== maximum ||
+        saved.period !== period ||
+        saved.dimension !== scope ||
+        saved.subject !== target
       )
         throw Failure.invalid()
     }
-    if (db.all('budget.rules', tenant).length + 1 !== rules.size) throw Failure.invalid()
+    if (db.budget.budgetRules({ tenantId: tenant }).length + 1 !== rules.size) throw Failure.invalid()
   }
   private installThreshold(tenant: string, revision: number, threshold: number) {
-    this.db.update('budget.threshold', tenant, revision, threshold)
-    if (this.db.one('budget.thresholdGet', tenant, revision)?.number('threshold') !== threshold)
+    this.db.budget.budgetThreshold({ tenantId: tenant, ruleRev: revision, threshold })
+    if (this.db.budget.budgetThresholdGet({ tenantId: tenant, ruleRev: revision })?.threshold !== threshold)
       throw Failure.invalid()
   }
   cap(
@@ -152,29 +151,43 @@ export class Rates {
     purpose: string,
     origin: string,
     max: number,
-    ledger: Row,
+    ledger: Views['BudgetBalanceView'],
     now: number,
     alreadyHeld: boolean,
     subjects: Subjects,
   ) {
     const { db } = this,
       { tenant } = actor
-    for (const rule of db.all('budget.rules', tenant)) {
+    for (const rule of db.budget.budgetRules({ tenantId: tenant })) {
       for (const target of matches(actor, rule, purpose, subjects)) {
         const { formatter } = found(this.tenants.get(tenant))
-        const [start, end] = periodWindow(formatter, rule.text('period'), now)
+        const [start, end] = periodWindow(formatter, rule.period, now)
         const used = found(
-          db.one('budget.scopeUsage', rule.text('dimension'), target, tenant, start, end, origin),
-        ).number('amount')
-        this.checkLimit(actor, origin, rule.number('revision'), rule.number('limit_e8'), used, max)
+          db.budget.budgetScopeUsage({
+            kind: rule.dimension,
+            target,
+            tenantId: tenant,
+            fromMs: start,
+            untilMs: end,
+            originKey: origin,
+          }),
+        ).amount
+        this.checkLimit(actor, origin, rule.revision, rule.limit_e8, used, max)
       }
     }
-    const rule = ledger.number('rule_rev')
-    const extra = found(db.one('budget.additional', tenant, rule, actor.actor, purpose, now, 0)).number(
-      'amount',
-    )
-    const limit = extra + ledger.number('limit_e8'),
-      used = ledger.number('spent_e8') + ledger.number('held_e8')
+    const rule = ledger.rule_rev
+    const extra = found(
+      db.budget.budgetAdditional({
+        tenantId: tenant,
+        ruleRev: rule,
+        applicant: actor.actor,
+        purpose,
+        expiresMs: now,
+        requestedMs: 0,
+      }),
+    ).amount
+    const limit = extra + ledger.limit_e8,
+      used = ledger.spent_e8 + ledger.held_e8
     if (!Number.isSafeInteger(limit) || !Number.isSafeInteger(used)) throw Failure.unavailable()
     // A pending reservation is already part of the tenant ledger. It must also fit the new calendar period.
     const increment = alreadyHeld ? 0 : max
@@ -190,20 +203,21 @@ export class Rates {
     increment: number,
   ) {
     if (increment > limit - used) this.reject(actor, origin, rule, 'limit')
-    const percent = found(this.db.one('budget.thresholdGet', actor.tenant, rule)).number('threshold')
+    const percent = found(
+      this.db.budget.budgetThresholdGet({ tenantId: actor.tenant, ruleRev: rule }),
+    ).threshold
     if (limit > 0 && BigInt(used + increment) * 100n >= BigInt(limit) * BigInt(percent))
       this.alert(actor, origin, rule, 'threshold')
   }
   alert(actor: Db03Actor, origin: string, rule: number, kind: string) {
-    this.db.update(
-      'budget.alarm',
-      actor.tenant,
-      Database.id(),
-      rule,
-      hash(actor.tenant, origin),
+    this.db.budget.budgetAlarm({
+      tenantId: actor.tenant,
+      alertId: Database.id(),
+      ruleRev: rule,
+      originRef: hash(actor.tenant, origin),
       kind,
-      Date.now(),
-    )
+      createdMs: Date.now(),
+    })
   }
   private reject(actor: Db03Actor, origin: string, rule: number, kind: string): never {
     this.db.afterRejection(() => this.alert(actor, origin, rule, kind))
@@ -215,8 +229,8 @@ export class Rates {
     const { config } = found(this.tenants.get(tenant))
     const { db, access } = this
     if (config.prices === undefined && access.rehearsal()) {
-      db.update('budget.price', tenant, purpose)
-      if (found(db.one('budget.rateGet', tenant, purpose, 1)).fields.source_ref != null)
+      db.budget.budgetPrice({ tenantId: tenant, purpose })
+      if (found(db.budget.budgetRateGet({ tenantId: tenant, purpose, revision: 1 })).source_ref != null)
         this.reject(actor, origin, 1, 'unpriced')
       return 1
     }
@@ -247,25 +261,24 @@ export class Rates {
       (purpose.startsWith('runtime.') && (unit !== 'E8' || rate !== 1))
     )
       this.reject(actor, origin, 1, 'unpriced')
-    const row = db.one('budget.rateGet', tenant, purpose, revision)
+    const row = db.budget.budgetRateGet({ tenantId: tenant, purpose, revision })
     if (!row) {
       const evidence = access.store(tenant, 'budget.price', selected)
       changed(
-        db.update(
-          'budget.rate',
-          tenant,
+        db.budget.budgetRate({
+          tenantId: tenant,
           purpose,
           revision,
           unit,
-          rate,
-          amount(selected, 'validFrom'),
-          positive(selected, 'validUntil'),
-          evidence,
-        ),
+          rateE8: rate,
+          validFrom: amount(selected, 'validFrom'),
+          validUntil: positive(selected, 'validUntil'),
+          sourceRef: evidence,
+        }),
       )
     } else if (
-      row.fields.source_ref === null ||
-      digest(selected) !== digest(access.load(tenant, 'budget.price', row.text('source_ref')))
+      row.source_ref === null ||
+      digest(selected) !== digest(access.load(tenant, 'budget.price', row.source_ref))
     )
       this.reject(actor, origin, 1, 'unpriced')
     return revision

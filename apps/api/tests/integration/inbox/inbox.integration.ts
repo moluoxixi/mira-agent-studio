@@ -16,7 +16,8 @@ import {
 } from '@mira/domain/inbox'
 import { emptyConfig, type Action } from '@mira/domain/types'
 import type { Role } from '@mira/contracts/identity'
-import { billingApi, billingTodos } from '../../../src/modules/billing/billing.ts'
+import { billingTodos } from '../../../src/modules/billing/billing.ts'
+import { billingApi } from '../../../src/modules/billing/billing-api.ts'
 import { emitEvent, logGap, logRecovered } from '../../../src/modules/logs/logs-data.ts'
 import { policyDocApi } from '../../../src/modules/knowledge/policy-doc.ts'
 

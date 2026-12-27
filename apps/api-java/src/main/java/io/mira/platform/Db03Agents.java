@@ -1,50 +1,46 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import io.mira.platform.Database.Row;
-import io.mira.platform.agents.AgentSpec;
-import io.mira.platform.assets.SkillPackage;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
-
 import static io.mira.platform.DomainInput.changed;
 import static io.mira.platform.DomainInput.conflict;
 import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.list;
 import static io.mira.platform.DomainInput.object;
 import static io.mira.platform.DomainInput.revision;
 import static io.mira.platform.DomainInput.space;
 import static io.mira.platform.DomainInput.text;
 import static io.mira.platform.DomainInput.write;
+import static io.mira.platform.protocol.Fields.list;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.agents.AgentBrief;
+import io.mira.platform.agents.AgentSpec;
+import io.mira.platform.assets.PlainText;
+import io.mira.platform.assets.SkillRequirements;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 final class Db03Agents {
     static final Map<String, Set<String>> ROUTES = Map.of("agents", Set.of(
             "save", "delete", "start", "rollback", "list", "draft", "diff", "samples", "setSamples", "options"));
     private final Database db;
     private final Db03Access access;
-    private final Db03Content content;
+    private final AgentContent assets;
     private final Db03Model models;
     private final Db03Runtime runtime;
     private final Db03Knowledge knowledge;
     private final Db03Enterprise enterprise;
-    private Db03Collaboration collaboration;
-
-    void attach(Db03Collaboration service) {
-        collaboration = service;
-    }
-
-    Db03Collaboration collaboration() {
-        if (collaboration == null) throw Failure.forbidden();
-        return collaboration;
-    }
+    private final AgentPlan plans;
+    private final Db03Collaborators collaborators;
 
     record Samples(long revision, List<ObjectNode> items) {
         ObjectNode sample(String id) {
@@ -52,43 +48,78 @@ final class Db03Agents {
         }
     }
 
-    Db03Agents(Database db, Db03Access access, Db03Content content, Db03Model models,
-            Db03Runtime runtime, Db03Knowledge knowledge, Db03Enterprise enterprise) {
+    Db03Agents(
+            Database db,
+            AgentContent assets,
+            Db03Model models,
+            Db03Runtime runtime,
+            Db03Knowledge knowledge,
+            Db03Budget budget,
+            Db03Collaborators collaborators) {
         this.db = db;
-        this.access = access;
-        this.content = content;
+        this.access = assets.access();
+        this.assets = assets;
+        this.collaborators = collaborators;
         this.models = models;
         this.runtime = runtime;
         this.knowledge = knowledge;
-        this.enterprise = enterprise;
+        this.enterprise = assets.enterprise();
+        this.plans = new AgentPlan(db, access, budget, enterprise);
     }
 
     Object handle(Db03Actor a, String op, JsonNode in) {
         space(a);
         return switch (op) {
             case "agents.save", "agents.start", "agents.rollback" ->
-                    access.command(a, op, in, () -> save(a, op, in));
-            case "agents.delete" -> access.command(a, op, in, () -> {
-                write(in, "agentId", "draftId");
-                var row = draft(a, Fields.id(in, "agentId"), Fields.id(in, "draftId"));
-                revision(in, row.number("draft_rev"));
-                changed(db.update("agent.archive", a.tenant(), row.text("draft_id"), row.number("draft_rev"), a.actor()));
-                return Map.of("archived", true);
-            });
-            case "agents.setSamples" -> access.command(a, op, in, () -> changeSamples(a, in));
-            default -> db.transaction(() -> {
-                access.require(a, "agents.options".equals(op) ? "agents.save" : op);
-                return read(a, op, in);
-            });
+                    access.command(
+                            a,
+                            op,
+                            op,
+                            in,
+                            receipt -> {
+                                access.require(a, "agents.save");
+                                draft(
+                                        a,
+                                        Fields.id(receipt, "agentId"),
+                                        Fields.id(receipt, "draftId"));
+                            },
+                            () -> save(a, op, in));
+            case "agents.delete" ->
+                    access.command(
+                            a,
+                            op,
+                            in,
+                            () -> {
+                                write(in, "agentId", "draftId");
+                                var row =
+                                        draft(
+                                                a,
+                                                Fields.id(in, "agentId"),
+                                                Fields.id(in, "draftId"));
+                                revision(in, row.draft_rev());
+                                changed(
+                                        db.release.write(
+                                                new ReleaseStore.AgentArchive(
+                                                        a.tenant(),
+                                                        row.draft_id(),
+                                                        row.draft_rev(),
+                                                        a.actor(),
+                                                        a.space(),
+                                                        row.agent_id())));
+                                return Map.of("archived", true);
+                            });
+            case "agents.setSamples" -> access.resourceCommand(a, op, in, () -> changeSamples(a, in));
+            default ->
+                    db.transaction(
+                            () -> {
+                                access.require(a, "agents.options".equals(op) ? "agents.save" : op);
+                                return read(a, op, in);
+                            });
         };
     }
 
     private Object read(Db03Actor a, String op, JsonNode in) {
-        if (op.equals("agents.list")) {
-            Fields.shape(in);
-            return Map.of("drafts", db.all("agent.drafts", a.tenant(), a.space(), a.actor()).stream().map(Row::fields).toList(),
-                    "versions", db.all("agent.versions", a.tenant(), a.space()).stream().map(Row::fields).toList());
-        }
+        if (op.equals("agents.list")) return page(a, in);
         var id = Fields.id(in, "agentId");
         switch (op) {
             case "agents.options" -> {
@@ -98,18 +129,24 @@ final class Db03Agents {
             case "agents.draft" -> {
                 Fields.shape(in, "agentId", "draftId");
                 var row = draft(a, id, Fields.id(in, "draftId"));
-                return Map.of("config", config(a, row), "revision", row.number("draft_rev"), "title", row.text("title"));
+                return Map.of(
+                        "config",
+                        assets.config(a, row),
+                        "revision",
+                        row.draft_rev(),
+                        "title",
+                        row.title());
             }
             case "agents.samples" -> {
                 Fields.shape(in, "agentId");
                 ownSpace(a, id);
-                return samples(a, id);
+                return samples(a, id, null);
             }
             case "agents.diff" -> {
                 Fields.shape(in, "agentId", "before", "after");
                 access.require(a, "agents.draft");
-                var before = config(a, draft(a, id, Fields.id(in, "before")));
-                var after = config(a, draft(a, id, Fields.id(in, "after")));
+                var before = assets.config(a, draft(a, id, Fields.id(in, "before")));
+                var after = assets.config(a, draft(a, id, Fields.id(in, "after")));
                 var keys = new TreeSet<String>();
                 before.fieldNames().forEachRemaining(keys::add);
                 after.fieldNames().forEachRemaining(keys::add);
@@ -120,138 +157,348 @@ final class Db03Agents {
         }
     }
 
+    private Object page(Db03Actor a, JsonNode in) {
+        Fields.only(in, "kind", "state", "pageSize", "pageToken");
+        String kind = Fields.choice(in, "kind", "drafts", "versions");
+        boolean drafts = kind.equals("drafts");
+        if (drafts && in.has("state")) throw Failure.invalid();
+        String state = in.has("state") ? Fields.choice(in, "state", "active") : null;
+        long requested = in.has("pageSize") ? Fields.expected(in, "pageSize") : 0;
+        int size = requested == 0 ? 20 : (int) Math.min(requested, 100);
+        var secrets = access.config().secrets();
+        var scope =
+                Secrets.hash(
+                        "agents.list",
+                        access.config().installationId(),
+                        a.tenant(),
+                        a.space(),
+                        a.actor(),
+                        Long.toString(a.identityEpoch()),
+                        Long.toString(access.member(a, a.space())),
+                        kind,
+                        state == null ? "" : state);
+        var encoder = Base64.getUrlEncoder().withoutPadding();
+        ObjectNode cursor = null;
+        if (in.has("pageToken")) {
+            String token = text(in, "pageToken", 512);
+            if (token.length() <= 64) throw Failure.invalid();
+            String encoded = token.substring(64);
+            try {
+                byte[] sealed = Base64.getUrlDecoder().decode(encoded);
+                if (!encoder.encodeToString(sealed).equals(encoded)) throw Failure.invalid();
+                cursor = secrets.open(scope, sealed, token.substring(0, 64));
+            } catch (Failure | IllegalArgumentException error) {
+                throw Failure.invalid();
+            }
+        }
+        // Each appended revision and each irreversible archive or withdrawal advances this list.
+        long stamp =
+                found(
+                                drafts
+                                        ? db.release.read(
+                                                new ReleaseStore.AgentDraftRevision(
+                                                        a.tenant(), a.space(), a.actor()))
+                                        : db.release.read(
+                                                new ReleaseStore.AgentVersionRevision(
+                                                        a.tenant(), a.space())))
+                        .revision();
+        if (cursor != null
+                && (Fields.positive(cursor, "revision") != stamp
+                        || Fields.positive(cursor, "expiresMs") <= System.currentTimeMillis()))
+            throw conflict();
+        long beforeMs = cursor == null ? 9_007_199_254_740_991L : Fields.positive(cursor, "ms");
+        String beforeId = cursor == null ? "~" : Fields.id(cursor, "id");
+        var rows =
+                drafts
+                        ? db.release.list(
+                                new ReleaseStore.AgentDrafts(
+                                        a.tenant(),
+                                        a.space(),
+                                        a.actor(),
+                                        beforeMs,
+                                        beforeId,
+                                        size + 1))
+                        : db.release.list(
+                                new ReleaseStore.AgentVersions(
+                                        a.tenant(),
+                                        a.space(),
+                                        state,
+                                        beforeMs,
+                                        beforeId,
+                                        cursor == null
+                                                ? 9_007_199_254_740_991L
+                                                : Fields.positive(cursor, "version"),
+                                        size + 1));
+        var result =
+                object().put("kind", kind)
+                        .putPOJO("items", rows.subList(0, Math.min(size, rows.size())));
+        if (rows.size() <= size) return result;
+        var last = rows.get(size - 1);
+        ObjectNode key;
+        if (last instanceof ReleaseStore.AgentDraftsView draft) {
+            key = object().put("ms", draft.changedMs()).put("id", draft.draftId());
+        } else if (last instanceof ReleaseStore.AgentVersionsView version) {
+            key =
+                    object().put("ms", version.publishedMs())
+                            .put("id", version.agentId())
+                            .put("version", version.version());
+        } else throw Failure.unavailable();
+        byte[] bytes =
+                Json.bytes(
+                        key.put("revision", stamp)
+                                .put("expiresMs", System.currentTimeMillis() + 900_000));
+        return result.put(
+                "nextPageToken",
+                Secrets.hash(bytes) + encoder.encodeToString(secrets.seal(scope, bytes)));
+    }
+
     private Object options(Db03Actor a, String agent) {
-        var owner = db.one("agent.get", a.tenant(), agent);
-        if (owner != null && !a.space().equals(owner.text("space_id"))) throw Failure.invisible();
+        var owner = db.release.read(new ReleaseStore.AgentGet(a.tenant(), agent));
+        if (owner != null && !a.space().equals(owner.space_id())) throw Failure.invisible();
         var result = object();
         var choices = result.putArray("models");
         if (access.permissions(a).contains("models.use")) {
-            var settings = found(db.one("model.settings", a.tenant()));
-            for (var row : db.all("model.list", a.tenant())) {
-                String id = row.text("id");
-                long version = row.number("version");
-                if (!"enabled".equals(row.text("state"))) continue;
+            var settings = found(db.model.read(new ModelStore.ModelSettings(a.tenant())));
+            for (var row : db.model.list(new ModelStore.ModelList(a.tenant()))) {
+                String id = row.id();
+                long version = row.version();
+                if (!"enabled".equals(row.state())) continue;
                 try {
                     models.authorize(a, new Db03Model.Binding(a.space(), agent, id, version), "trial");
-                    choices.addObject().put("id", id).put("version", version).put("preferred",
-                            id.equals(settings.text("default_model_id")) && settings.number("default_model_ver") == version);
+                    choices.addObject()
+                            .put("id", id)
+                            .put("version", version)
+                            .put(
+                                    "preferred",
+                                    id.equals(settings.default_model_id())
+                                            && settings.default_model_ver() == version);
                 } catch (Failure failure) {
                     if (failure.status >= 500) throw failure;
                 }
             }
         }
         var targets = result.putArray("environments");
-        var preferred = db.one("agent.defaultEnvironment", a.tenant(), a.space());
-        for (var row : db.all("runtime.bindings", a.tenant(), a.space(), System.currentTimeMillis())) {
-            String id = row.text("environmentId");
+        var preferred =
+                db.release.read(new ReleaseStore.AgentDefaultEnvironment(a.tenant(), a.space()));
+        for (var row :
+                db.runtime.list(
+                        new RuntimeStore.RuntimeBindings(
+                                a.tenant(), a.space(), System.currentTimeMillis()))) {
+            String id = row.environmentId();
             try {
                 long revision = runtime.requireEnvironment(a, id);
-                targets.addObject().put("environmentId", id).put("suiteId", row.text("suiteId"))
-                        .put("revision", revision).put("preferred", preferred != null && id.equals(preferred.text("environment_id")));
+                targets.addObject()
+                        .put("environmentId", id)
+                        .put("suiteId", row.suiteId())
+                        .put("revision", revision)
+                        .put(
+                                "preferred",
+                                preferred != null && id.equals(preferred.environment_id()));
             } catch (Failure failure) {
                 if (failure.status >= 500) throw failure;
             }
         }
-        result.putPOJO("received", content.received(a));
+        result.putPOJO("received", assets.content().received(a));
         return result;
     }
 
-    Row ownSpace(Db03Actor a, String id) {
-        var row = found(db.one("agent.get", a.tenant(), id));
-        if (!space(a).equals(row.text("space_id"))) throw Failure.invisible();
+    ReleaseStore.AgentGetView ownSpace(Db03Actor a, String id) {
+        var row = found(db.release.read(new ReleaseStore.AgentGet(a.tenant(), id)));
+        if (!space(a).equals(row.space_id())) throw Failure.invisible();
         return row;
     }
 
-    Row draft(Db03Actor a, String id, String draft) {
-        var row = found(db.one("agent.draft", a.tenant(), draft));
-        if (!space(a).equals(row.text("space_id")) || row.number("archived") != 0
-                || !id.equals(row.text("agent_id"))) throw Failure.invisible();
-        if (!a.actor().equals(row.text("author"))) throw Failure.forbidden();
+    ReleaseStore.AgentDraftView draft(Db03Actor a, String id, String draft) {
+        var row = found(db.release.read(new ReleaseStore.AgentDraft(a.tenant(), draft)));
+        return requireDraft(a, id, row);
+    }
+
+    private ReleaseStore.AgentDraftView requireDraft(
+            Db03Actor a, String id, ReleaseStore.AgentDraftView row) {
+        if (!space(a).equals(row.space_id()) || row.archived() != 0 || !id.equals(row.agent_id()))
+            throw Failure.invisible();
+        if (!a.actor().equals(row.author())) throw Failure.forbidden();
         return row;
     }
 
-    ObjectNode config(Db03Actor a, Row row) {
-        return access.content(a, "agent", row.text("content_id"));
+    record CreationDraft(String title, long revision, ObjectNode config) {}
+
+    CreationDraft creationDraft(Db03Actor a, String agentId, String draftId) {
+        access.require(a, "agents.draft");
+        var row = db.release.read(new ReleaseStore.AgentDraft(a.tenant(), draftId));
+        if (row == null) {
+            if (db.release.read(new ReleaseStore.AgentGet(a.tenant(), agentId)) != null)
+                throw Failure.invisible();
+            var config = object();
+            config.putArray("tools");
+            return new CreationDraft("", 0, config);
+        }
+        if (row.archived() != 0
+                || !space(a).equals(row.space_id())
+                || !agentId.equals(row.agent_id())) throw Failure.invisible();
+        if (!a.actor().equals(row.author())) throw Failure.forbidden();
+        return new CreationDraft(
+                row.title(), row.draft_rev(), assets.config(a, row));
+    }
+
+    SkillRequirements dependencySkill(Db03Actor a, JsonNode binding) {
+        return assets.content().dependencySkill(a, binding);
+    }
+
+    long saveCreation(Db03Actor a, JsonNode in) {
+        save(a, "agents.save", in, true, null);
+        return Fields.expected(in) + 1;
     }
 
     private Object save(Db03Actor a, String op, JsonNode in) {
+        return save(a, op, in, false, null);
+    }
+
+    String saveUpgrade(
+            Db03Actor a,
+            String requestId,
+            String agentId,
+            long version,
+            String title,
+            ObjectNode config) {
+        access.require(a, "agents.start");
+        String draftId = Database.id();
+        var in =
+                object().put("requestId", requestId)
+                        .put("agentId", agentId)
+                        .put("draftId", draftId)
+                        .put("expectedRevision", 0)
+                        .put("title", title);
+        in.set("config", config);
+        save(a, "agents.save", in, true, version);
+        return draftId;
+    }
+
+    private Object save(
+            Db03Actor a, String op, JsonNode in, boolean fromCreation, Long upgradeFrom) {
         access.require(a, "agents.save");
         String id = Fields.id(in, "agentId"), draft = Fields.id(in, "draftId");
         long now = System.currentTimeMillis();
-        var previous = db.one("agent.draft", a.tenant(), draft);
-        if (previous != null) draft(a, id, draft);
-        long next = revision(in, previous == null ? 0 : previous.number("draft_rev"));
-        Long sourceVersion = previous == null || previous.fields().get("source_version") == null
-                ? null : previous.number("source_version");
+        var previous = db.release.read(new ReleaseStore.AgentDraft(a.tenant(), draft));
+        if (previous != null) requireDraft(a, id, previous);
+        long next = revision(in, previous == null ? 0 : previous.draft_rev());
+        Long sourceVersion = previous == null ? upgradeFrom : previous.source_version();
         String title;
         JsonNode config;
         if (op.equals("agents.save")) {
             write(in, "agentId", "draftId", "title", "config");
-            title = SkillPackage.plain(text(in, "title", 100), 100);
+            title = PlainText.require(text(in, "title", 100), 100);
             config = in.path("config");
-            if (db.one("agent.get", a.tenant(), id) == null) {
-                if (db.one("agent.count", a.tenant(), a.space()).number("n") >= 250)
+            if (db.release.read(new ReleaseStore.AgentGet(a.tenant(), id)) == null) {
+                if (db.release.read(new ReleaseStore.AgentCount(a.tenant(), a.space())).n() >= 250)
                     throw new Failure(409, "AGENT_LIMIT");
-                changed(db.update("agent.start", a.tenant(), id, a.space(), a.actor(), now));
+                changed(
+                        db.release.write(
+                                new ReleaseStore.AgentStart(
+                                        a.tenant(), id, a.space(), a.actor(), now)));
             }
         } else {
             write(in, "agentId", "draftId", "version");
             if (previous != null) throw conflict();
             sourceVersion = Fields.positive(in, "version");
-            var release = found(db.one("agent.release", a.tenant(), id, sourceVersion));
-            if (!a.actor().equals(release.text("publisher"))) throw Failure.forbidden();
-            title = release.text("title");
-            config = config(a, release);
+            var release =
+                    found(
+                            db.release.read(
+                                    new ReleaseStore.AgentRelease(a.tenant(), id, sourceVersion)));
+            if (!a.actor().equals(release.publisher())) throw Failure.forbidden();
+            title = release.title();
+            config = assets.config(a, release);
         }
         ownSpace(a, id);
         AgentSpec.validate(config, false);
-        if (!config.path("collaborators").isEmpty()) collaboration().validate(a, id, config, 0, false);
+        AgentBrief.protect(
+                config,
+                previous == null ? null : assets.config(a, previous),
+                fromCreation || !op.equals("agents.save"));
+        requireRecipient(a, config);
+        collaborators.validate(a, id, config, 0, false);
         if (config.has("environmentId")) runtime.requireEnvironment(a, Fields.id(config, "environmentId"));
         if (config.has("model")) {
             access.require(a, "models.use");
-            models.authorize(a, binding(a.space(), id, config), "trial");
+            models.authorize(a, AgentContent.binding(a.space(), id, config), "trial");
         }
-        if (config.has("skills") || config.has("soul")) instructions(a, a.space(), config);
-        String digest = Secrets.hash(a.space(), id, title, Db03Access.digest(config));
+        if (config.has("skills") || config.has("soul")) assets.content().checkReferences(a, config);
+        String digest = Secrets.hash(a.space(), id, title, Secrets.digest(config));
         String contentId = access.putContent(a, "agent", config);
-        changed(db.update("agent.save", a.tenant(), draft, next, id, a.actor(), title, contentId, digest, sourceVersion, now));
+        changed(
+                db.release.write(
+                        new ReleaseStore.AgentSave(
+                                draft,
+                                next,
+                                a.actor(),
+                                title,
+                                contentId,
+                                digest,
+                                sourceVersion,
+                                now,
+                                a.tenant(),
+                                a.space(),
+                                id,
+                                next - 1)));
         return Map.of("agentId", id, "draftId", draft, "revision", next, "digest", digest);
     }
 
-    static Db03Model.Binding binding(String source, String agent, JsonNode config) {
-        var model = config.path("model");
-        return new Db03Model.Binding(source, agent, Fields.id(model, "id"), Fields.positive(model, "version"));
-    }
-
-    String instructions(Db03Actor a, String source, JsonNode config) {
-        String soul = config.has("soul") ? content.context(a, source, "soul", config.path("soul"))
-                : config.path("prompt").asText();
-        var prompt = new StringBuilder(soul);
-        for (var skill : config.path("skills")) prompt.append("\n\n").append(content.context(a, source, "skill", skill));
-        return prompt.toString();
+    TrialCheck judge(Db03Actor actor, JsonNode sample, String run, JsonNode config) {
+        return new TrialCheck(sample, run, config, actor, enterprise);
     }
 
     void refreshTools(Db03Actor a, String op, JsonNode in) {
-        boolean required = db.transaction(() -> {
-            if (op.equals("agents.readiness")) access.require(a, "agents.submit");
-            else {
-                access.require(a, op);
-                if (db.one("access.receipt", a.tenant(), a.actor(), op, Fields.id(in, "requestId")) != null) return false;
-            }
-            var row = in.has("reviewId") ? found(db.one("agent.candidate", a.tenant(), a.space(), Fields.id(in, "reviewId")))
-                    : draft(a, Fields.id(in, "agentId"), Fields.id(in, "draftId"));
-            return !config(a, row).path("tools").isEmpty();
-        });
-        if (required) {
+        refreshTools(a, op, in, false);
+    }
+
+    void refreshTools(Db03Actor a, String op, JsonNode in, boolean activeTrial) {
+        record Demand(String author, JsonNode tools) {}
+        Demand required =
+                db.transaction(
+                        () -> {
+                            if (op.equals("agents.readiness")) access.require(a, "agents.submit");
+                            else {
+                                access.require(a, op);
+                                if (!activeTrial
+                                        && db.access.read(
+                                                        new AccessStore.AccessReceipt(
+                                                                a.tenant(),
+                                                                a.actor(),
+                                                                op,
+                                                                Fields.id(in, "requestId")))
+                                                != null) return null;
+                            }
+                            var row =
+                                    in.has("reviewId")
+                                            ? found(
+                                                    db.release.read(
+                                                            new ReleaseStore.AgentCandidate(
+                                                                    a.tenant(),
+                                                                    a.space(),
+                                                                    Fields.id(in, "reviewId"))))
+                                            : draft(
+                                                    a,
+                                                    Fields.id(in, "agentId"),
+                                                    Fields.id(in, "draftId"));
+                            var tools = assets.config(a, row).path("tools");
+                            String author =
+                                    row instanceof ReleaseStore.AgentCandidateView c
+                                            ? c.author()
+                                            : ((ReleaseStore.AgentDraftView) row).author();
+                            return tools.isEmpty() ? null : new Demand(author, tools);
+                        });
+        if (required != null) {
             if (enterprise == null) throw Failure.unavailable();
-            enterprise.refreshTools(a);
+            enterprise.refreshTools(a, required.author(), required.tools());
         }
     }
 
-    String evidence(Db03Actor a, Row draft, JsonNode config, long sampleRevision) {
+    String evidence(
+            Db03Actor a, Projections.DraftRevision draft, JsonNode config, long sampleRevision) {
         AgentSpec.validate(config, true);
-        if (!space(a).equals(draft.text("space_id"))) throw Failure.invisible();
-        var binding = binding(a.space(), draft.text("agent_id"), config);
+        requireRecipient(a, config);
+        if (!space(a).equals(draft.space_id())) throw Failure.invisible();
+        var binding = AgentContent.binding(a.space(), draft.agent_id(), config);
         var grant = models.authorize(a, binding, "trial");
         long env = runtime.requireEnvironment(a, Fields.id(config, "environmentId"));
         String knowledgeStamp = "";
@@ -266,19 +513,58 @@ final class Db03Agents {
             if (enterprise == null) throw Failure.unavailable();
             tools = enterprise.requireTools(a, config.path("tools"));
         }
-        String links = config.path("collaborators").isEmpty() ? "" :
-                collaboration().validate(a, draft.text("agent_id"), config, 0, false);
-        return Secrets.hash(draft.text("draft_id"), Long.toString(draft.number("draft_rev")),
-                draft.text("draft_digest") == null ? draft.text("digest") : draft.text("draft_digest"),
-                Long.toString(sampleRevision), Long.toString(env), Long.toString(grant.revision()),
-                knowledgeStamp, tools, links, Secrets.hash(instructions(a, a.space(), config)));
+        String links = collaborators.validate(a, draft.agent_id(), config, 0, false);
+        return Secrets.hash(
+                draft.draft_id(),
+                Long.toString(draft.draft_rev()),
+                draft instanceof ReleaseStore.AgentCandidateView review
+                        ? review.draft_digest()
+                        : draft.digest(),
+                Long.toString(sampleRevision),
+                Long.toString(env),
+                Long.toString(grant.revision()),
+                knowledgeStamp,
+                tools,
+                links,
+                plans.evidence(a, draft, config),
+                Secrets.hash(assets.instructions(a, a.space(), config)));
     }
 
-    Samples samples(Db03Actor a, String agent) {
-        long revision = db.one("agent.sampleRev", a.tenant(), agent).number("revision");
+    @FunctionalInterface
+    interface SampleOrigin {
+        void verify(Db03Actor a, String agent, JsonNode sample);
+    }
+
+    private SampleOrigin verifySample;
+
+    void attachSamples(SampleOrigin verify) {
+        verifySample = verify;
+    }
+
+    Samples samples(Db03Actor a, String agent, String author) {
+        long revision =
+                db.release.read(new ReleaseStore.AgentSampleRev(a.tenant(), agent)).revision();
         var items = new ArrayList<ObjectNode>();
-        for (var row : db.all("agent.samples", a.tenant(), agent, revision)) {
-            if (!row.text("sample_id").isEmpty()) items.add(access.content(a, "test-sample", row.text("content_id")));
+        for (var row :
+                db.release.list(new ReleaseStore.AgentSamples(a.tenant(), agent, revision))) {
+            if (row.sample_id().isEmpty()) continue;
+            var sample = access.content(a, "test-sample", row.content_id());
+            if (author != null && sample.has("holdout")) {
+                String curator = row.curator();
+                if (curator == null) throw Failure.forbidden();
+                var member =
+                        db.release.read(
+                                new ReleaseStore.GrantMember(a.tenant(), a.space(), curator));
+                if (member == null
+                        || !Long.valueOf(member.identity_epoch()).equals(row.curator_epoch())
+                        || !Long.valueOf(member.membership_epoch()).equals(row.curator_membership())
+                        || !access.configuredForMember(
+                                a.tenant(), curator, Set.of("agents.curate", "agents.setSamples"))
+                        || access.person(a.tenant(), author)
+                                .equals(access.person(a.tenant(), curator)))
+                    throw Failure.forbidden();
+            }
+            items.add(sample);
         }
         return new Samples(revision, items);
     }
@@ -286,24 +572,112 @@ final class Db03Agents {
     private Object changeSamples(Db03Actor a, JsonNode in) {
         write(in, "agentId", "samples");
         String agent = Fields.id(in, "agentId");
-        ownSpace(a, agent);
-        long next = revision(in, db.one("agent.sampleRev", a.tenant(), agent).number("revision"));
+        String creator = ownSpace(a, agent).creator();
+        long next =
+                revision(
+                        in,
+                        db.release
+                                .read(new ReleaseStore.AgentSampleRev(a.tenant(), agent))
+                                .revision());
+        var previous = new java.util.HashMap<String, ReleaseStore.AgentSamplesView>();
+        for (var row :
+                db.release.list(new ReleaseStore.AgentSamples(a.tenant(), agent, next - 1))) {
+            if (!row.sample_id().isEmpty()) previous.put(row.sample_id(), row);
+        }
         var samples = list(in, "samples", 100);
         var seen = new HashSet<String>();
         int position = 0;
         long now = System.currentTimeMillis();
+        boolean curated = false, ordinary = false;
         for (var sample : samples) {
-            DomainInput.only(sample, "id", "question", "required", "contains");
+            Fields.only(
+                    sample, "id", "question", "required", "contains", "holdout", "origin", "check");
             String id = Fields.id(sample, "id");
             if (!seen.add(id)) throw Failure.invalid();
-            SkillPackage.plain(text(sample, "question", 5000), 5000);
-            SkillPackage.plain(text(sample, "contains", 500), 500);
-            if (sample.has("required")) Fields.bool(sample, "required");
-            changed(db.update("agent.sample", a.tenant(), agent, next, id, position++, Db03Access.digest(sample),
-                    access.putContent(a, "test-sample", sample), now));
+            PlainText.require(text(sample, "question", 5000), 5000);
+            PlainText.require(text(sample, "contains", 500), 500);
+            boolean required = sample.has("required") && Fields.bool(sample, "required");
+            boolean holdout = sample.has("holdout");
+            if (holdout && (!Fields.bool(sample, "holdout") || !required || sample.has("origin"))
+                    || sample.has("check") && !holdout) throw Failure.invalid();
+            if (sample.has("check")) TrialCheck.validate(sample.path("check"));
+            String fingerprint = Secrets.digest(sample);
+            var old = previous.remove(id);
+            boolean same = old != null && fingerprint.equals(old.fingerprint());
+            if (!same) {
+                if (holdout || old != null && old.curator() != null) curated = true;
+                if (!holdout || old != null && old.curator() == null) ordinary = true;
+                if (sample.has("origin")) {
+                    if (verifySample == null) throw Failure.forbidden();
+                    verifySample.verify(a, agent, sample);
+                }
+            }
+            String contentId =
+                    same ? old.content_id() : access.putContent(a, "test-sample", sample);
+            changed(
+                    db.release.write(
+                            new ReleaseStore.AgentSample(
+                                    a.tenant(),
+                                    agent,
+                                    next,
+                                    id,
+                                    position++,
+                                    fingerprint,
+                                    contentId,
+                                    now)));
+            if (!same && holdout)
+                changed(
+                        db.release.write(
+                                new ReleaseStore.AgentCurate(
+                                        a.tenant(),
+                                        agent,
+                                        contentId,
+                                        a.actor(),
+                                        a.identityEpoch(),
+                                        access.member(a, a.space()))));
         }
-        if (samples.isEmpty()) changed(db.update("agent.sample", a.tenant(), agent, next, "", 0, Secrets.hash("[]"),
-                access.putContent(a, "test-sample", object()), now));
+        for (var row : previous.values()) {
+            if (row.curator() != null) curated = true;
+            else ordinary = true;
+        }
+        if (ordinary) access.require(a, "agents.save");
+        if (curated) {
+            access.require(a, "agents.curate");
+            if (ordinary
+                    || access.person(a.tenant(), creator)
+                            .equals(access.person(a.tenant(), a.actor())))
+                throw Failure.forbidden();
+        }
+        if (samples.isEmpty())
+            changed(
+                    db.release.write(
+                            new ReleaseStore.AgentSample(
+                                    a.tenant(),
+                                    agent,
+                                    next,
+                                    "",
+                                    0,
+                                    Secrets.hash("[]"),
+                                    access.putContent(a, "test-sample", object()),
+                                    now)));
         return Map.of("revision", next, "count", samples.size());
+    }
+
+    private void requireRecipient(Db03Actor actor, JsonNode config) {
+        if (!config.path("brief").has("recipient")) return;
+        access.require(actor, "spaces.members");
+        var row = config.path("brief").path("recipient");
+        var member = Fields.id(row, "actor");
+        var identity = db.access.read(new AccessStore.AccessCurrent(actor.tenant(), member));
+        var space =
+                db.access.read(
+                        new AccessStore.AccessSpace(
+                                actor.tenant(), space(actor), member, System.currentTimeMillis()));
+        if (!access.knownHuman(actor.tenant(), member)
+                || identity == null
+                || identity.node() != 0
+                || space == null
+                || space.membership_epoch() != Fields.positive(row, "epoch"))
+            throw Failure.forbidden();
     }
 }

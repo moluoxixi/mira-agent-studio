@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -171,7 +172,7 @@ async function setup(t, position, viaWeb = false, governance = false) {
     purpose: position ? 'staff' : 'chat',
     fields: ['text', 'tools'],
     second: 'reader',
-    config: { ...baseConfig, tools: [tool] },
+    config: { ...baseConfig, tools: [tool].map(stockBinding) },
   })
   const restart = async () => {
     await f.stop()
@@ -231,7 +232,13 @@ async function setup(t, position, viaWeb = false, governance = false) {
     jobId = hired.jobId
     caseId = hired.caseId
   } else {
-    const job = await f.ok('/api/jobs', { agentId, basisId, submissionId: 'purchase', text, tool })
+    const job = await f.ok('/api/jobs', {
+      agentId,
+      basisId,
+      submissionId: 'purchase',
+      text,
+      tool: stockBinding(tool),
+    })
     jobId = job.jobId
   }
   const read = async () =>
@@ -620,12 +627,9 @@ async function purchasePages(t, transport, targets) {
   const imports = {
     vue,
     '@lucide/vue': {},
+    '@mira/contracts/tool-binding': await import('@mira/contracts/tool-binding'),
+    '@mira/contracts/platform': await import('@mira/contracts/platform'),
     'utils/request/platform': transport,
-    'utils/request/session': {
-      endpoint: () => () => {
-        throw Error('Unexpected legacy transport')
-      },
-    },
     'router/navigation': { current, leave: () => true, go: (path) => targets.push(path) },
     'composables/useUi': { ui: vue.reactive({ dirty: false }) },
   }

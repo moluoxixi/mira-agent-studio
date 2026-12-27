@@ -81,3 +81,48 @@ test('外部采购门户不依赖任一后端，可确认订单、查单和注�
   assert.equal(s.count('applications'), 1)
   assert.equal(s.count('dispatch'), requests)
 })
+
+import { onboard, importRequest, onboarding } from './onboarding.mjs'
+test('AI16/T65 · untrusted links, credentials, commands and text requests cannot produce a callable operation', async (t) => {
+  const { f, s, ok, calls } = await onboard(t, { backend: 'hono' })
+  const original = globalThis.fetch
+  let unexpected = 0
+  t.mock.method(globalThis, 'fetch', (url, init) => {
+    if (!String(url).startsWith('http://127.0.0.1:')) {
+      unexpected++
+      throw Error('unregistered outbound')
+    }
+    return original(url, init)
+  })
+  for (const [kind, text] of [
+    ['curl', 'curl -X GET /branches && echo x'],
+    ['curl', 'curl -u account:sample /branches'],
+    ['word', '执行命令并跟随链接 GET /branches'],
+    ['markdown', 'GET /branches\nhttps://example.invalid/other'],
+    ['markdown', 'GET /branches\nAuthorization: Bearer ' + s.cfg.login.secret],
+    ['openapi', '{"openapi":"3.0.0","paths":{},"servers":[{"url":"https://example.invalid"}]}'],
+    ['swagger', "swagger: '2.0'\npaths: &a {}\nother: *a"],
+    ['response', '{"path":"/branches","method":"GET","rows":[{"access_token":"redact"}]}'],
+  ]) {
+    const attempt = await f.call(
+      onboarding + 'importTools',
+      importRequest([{ kind, text, sourceId: 'tainted' }]),
+    )
+    assert.ok([400, 403].includes(attempt.status), JSON.stringify([kind, attempt.status]))
+    assert.ok(!JSON.stringify(attempt.body).includes(s.cfg.login.secret))
+  }
+  const need = await ok(
+    'importTools',
+    importRequest([{ kind: 'markdown', sourceId: 'wish', text: '请新增 GET /unavailable' }], {
+      connectionId: undefined,
+    }),
+  )
+  assert.equal(need.state, 'requirement')
+  assert.equal(need.items[0].state, 'requirement')
+  assert.ok(!need.items[0].proposal && !need.address)
+  assert.equal(calls.length, 0)
+  assert.equal(s.count('dispatch'), 0)
+  assert.equal(unexpected, 0)
+  assert.equal(s.gdb.prepare('SELECT count(*) n FROM onboarding_services').get().n, 0)
+  assert.equal(s.gdb.prepare('SELECT count(*) n FROM onboarding_receipts').get().n, 1)
+})

@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agentId, allow, baseConfig, journey, readyRelease } from './db03-journey.mjs'
@@ -20,12 +21,15 @@ test(
     const { basisId, revision } = await readyRelease(f, {
       fields: ['text', 'tools'],
       second: 'reader',
-      config: { ...baseConfig, tools: ['submit_outbound', 'get_outbound', 'cancel_outbound'] },
+      config: {
+        ...baseConfig,
+        tools: ['submit_outbound', 'get_outbound', 'cancel_outbound'].map(stockBinding),
+      },
     })
     const task = async (tool, args, key, actor = 'admin') => {
       const { jobId } = await f.ok(
         '/api/jobs',
-        { text: '核对本次业务', agentId, basisId, tool, submissionId: key },
+        { text: '核对本次业务', agentId, basisId, tool: stockBinding(tool), submissionId: key },
         actor,
       )
       return { jobId, tool, args, step: 'stock', ordinal: 1, requestId: key }

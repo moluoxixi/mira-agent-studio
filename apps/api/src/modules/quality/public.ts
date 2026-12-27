@@ -1,4 +1,4 @@
-export { caseView, notifications, type Issue } from './quality-cases.ts'
+export { caseView, notifications } from './quality-cases.ts'
 export {
   aggregateAccess,
   context,
@@ -9,7 +9,6 @@ export {
   rows,
   sourceAccess,
   type AnswerRun,
-  type Kind,
 } from './quality-data.ts'
 export {
   decisions,

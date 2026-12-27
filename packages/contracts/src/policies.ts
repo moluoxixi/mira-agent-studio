@@ -1,4 +1,4 @@
-import type { DocumentMeta, Origin } from './knowledge.ts'
+import type { DocumentMeta, Origin } from './files.ts'
 
 export type PolicyEdition = {
   doc: string

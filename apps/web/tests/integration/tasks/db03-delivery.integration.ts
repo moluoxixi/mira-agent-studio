@@ -30,7 +30,7 @@ const offered: AgentPath = {
   expiresMs: Date.now() + 86400000,
 }
 test('首问选人只限当前授权，换依据先清人，断联时沿用原号和原收件人', async (t) => {
-  const { mount, imports, studio } = visit(t, 'chat/clerk/sales', {})
+  const { mount, imports, studio } = visit(t, 'chat/clerk/sales')
   const sent: Record<string, unknown>[] = []
   const visits: string[] = []
   imports['@ai-sdk/vue'] = { Chat }
@@ -146,7 +146,7 @@ test('单独收件权允许进入收件箱，不开放任务列表和他人答�
 })
 
 test('收件失效后先清掉旧答复，失败时不能回显', async (t) => {
-  const { mount, imports } = visit(t, 'tasks', {})
+  const { mount, imports } = visit(t, 'tasks')
   const calls: string[] = []
   imports['composables/useOperation'] = { useOperation }
   imports[base + 'recipients'] = {
@@ -171,7 +171,7 @@ test('收件失效后先清掉旧答复，失败时不能回显', async (t) => {
 })
 
 test('更换或撤回只按当前修订提交，未知回执按原命令查询', async (t) => {
-  const { mount, imports, studio } = visit(t, 'tasks/mine', {})
+  const { mount, imports, studio } = visit(t, 'tasks/mine')
   imports['composables/useOperation'] = { useOperation }
   const requests: Record<string, unknown>[] = []
   imports['utils/request/platform'] = { requestId: () => 'change', PlatformError }

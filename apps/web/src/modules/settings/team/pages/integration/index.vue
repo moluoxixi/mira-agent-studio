@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { useOperation } from '../../../../../composables/useOperation.ts'
-import { intoClipboard } from '../../../../../composables/useUi.ts'
 import { can } from '../../../../../utils/request/platform.ts'
 import { moment, pendingReason, useSubmission } from '../../../../management/governance/public.ts'
 import { cancelMode, commitMode, integrationStatus, listSpaces, previewMode } from '../../client.ts'
@@ -40,6 +39,15 @@ const reviewReason = computed(
 async function load() {
   if (can('integration.status')) status.value = await integrationStatus()
   if (can('spaces.list')) spaces.value = await listSpaces()
+}
+function intoClipboard(value: string) {
+  return run(async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+    } catch {
+      throw Error('复制失败，请手动选择补发号。')
+    }
+  }, '补发号已复制。')
 }
 function preview() {
   if (!spaces.value) return

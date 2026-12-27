@@ -12,7 +12,7 @@
 ## 代码落点与分工
 
 - 沿用[参考项目](../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference)先记绑定、区分新建与复用的顺序。拒绝持久化通道票和仅凭端口监听判定就绪。[回环适配器](../../packages/runner/src/aliyun.ts)核对原申请，[执行节点](../../apps/executor/src/transport/aliyun-runtime.ts)联合[独立存储端](../../platform/tools/aliyun-sandbox/sidecar.mjs)核挂载、版本与清场。
-- [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)和 [Hono](../../apps/api-hono/src/modules/runtime/service.ts)限制可发布组合，[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)展示禁用原因。[E1、E2 回环用例](../../tests/platform/aliyun-custody.test.mjs)核对短留、销毁与恢复。[旧命名卷回归](../../tests/platform/aliyun-recovery.test.mjs)仅供历史对照。
+- [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)和 [Hono](../../apps/api-hono/src/modules/runtime/service.ts)限制可发布组合，[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)展示禁用原因。[E1、E2 回环用例](../../tests/platform/aliyun-custody.test.mjs)核对短留、销毁与恢复。用[空节点恢复](../../tests/platform/harness-resume.test.mjs)复核版本缺口和历史输入。
 
 本机只允许合成任务，E1、E2 均未实联，禁止正式绑定。收到另行通知并取得授权后，按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 A、C、SA31/32 逐组合留证。
 
@@ -36,7 +36,7 @@
 set -e
 mvn -f apps/api-java/pom.xml test
 npm run platform:verify
-node --test tests/platform/aliyun-sandbox.test.mjs tests/platform/aliyun-custody.test.mjs tests/platform/aliyun-recovery.test.mjs tests/platform/harness-resume.test.mjs
+node --test tests/platform/aliyun-sandbox.test.mjs tests/platform/aliyun-custody.test.mjs tests/platform/harness-resume.test.mjs
 npm run test:runner && npm run test:executor
 npm run test:integration
 npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web

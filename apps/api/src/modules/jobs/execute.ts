@@ -1,9 +1,8 @@
 import { activityLabel } from '@mira/domain/execution'
 import { type Ownership } from './job-ownership.ts'
-import { jobSourcesCurrent, mergeOrigins } from '../knowledge/public.ts'
+import { jobSourcesCurrent, mergeOrigins } from '../library-access/public.ts'
 import type { Turn } from '@mira/contracts/sessions'
 import type { WorkItem } from '@mira/domain/web'
-import type { ResourceFile } from '@mira/contracts/files'
 import { allow, check, AppError, required } from '@mira/runner/guards'
 import { request, type JobRepository } from './repository.ts'
 import { cancellationNotice, type JobActivity } from './activity.ts'
@@ -71,11 +70,11 @@ export async function execute(
           repo.save(item, '委派给 ' + String(e.name), String(e.id))
         }
         if (e.type === 'context') {
-          item.sources = e.sources as string[]
-          item.origins = mergeOrigins(item.origins, e.origins as WorkItem['origins'])
-          item.evidence = e.evidence as ResourceFile[]
-          item.collaborators = e.collaborators as ResourceFile[]
-          item.skills = e.skills as string[]
+          item.sources = e.sources
+          item.origins = mergeOrigins(item.origins, e.origins)
+          item.evidence = e.evidence
+          item.collaborators = e.collaborators
+          item.skills = e.skills
           if (resolved.config.delivery !== 'complete') repo.save(item, '已加载本轮上下文')
         }
         if (e.type === 'text' && resolved.config.delivery !== 'complete') {
@@ -89,9 +88,9 @@ export async function execute(
         if (e.type === 'error') item.error = String(e.message)
         if (e.type === 'done') {
           item.answer = String(e.text)
-          item.dataVerification = e.dataVerification as WorkItem['dataVerification']
-          item.policyVerification = e.policyVerification as WorkItem['policyVerification']
-          item.verification = e.verification as WorkItem['verification']
+          item.dataVerification = e.dataVerification
+          item.policyVerification = e.policyVerification
+          item.verification = e.verification
           item.ms = Number(e.ms)
           item.tokens = Number(e.tokens)
           completed = true

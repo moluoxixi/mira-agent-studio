@@ -1,9 +1,10 @@
+import { gatewayQueries } from './repository.generated.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { basic, equal, ensure, id, json, reply, seconds, sha } from '../../shared/src/authority.ts'
 import { forward, deliver } from '../../shared/src/forward.ts'
 import { receipt, type Dispatch } from './dispatch.ts'
-import { closeWaiting } from './first-use.ts'
+import { closeWaiting } from './first-cleanup.ts'
 import type { Journal } from './journal.ts'
 import { owner, type Principal } from './config.ts'
 
@@ -37,18 +38,13 @@ export function deliverProgress(j: Journal) {
         cfg.installations
           .filter((x) => x.notify)
           .map(async (app) => {
-            const rows = db
-              .prepare(
-                `SELECT o.*,d.call FROM outbox o JOIN dispatches d ON d.operation=o.operation
-    WHERE o.installation=? AND o.confirmed IS NULL ORDER BY o.rowid LIMIT 20`,
-              )
-              .all(app.id)
+            const rows = gatewayQueries(db).listOutboxByInstallationConfirmed({ installation: app.id })
             const delayed = new Set<string>()
             for (const row of rows) {
               if (delayed.has(String(row.operation))) continue
               j.check()
               const receiptId = app.receiptIds
-                ? db.prepare('SELECT receipt FROM outbox_ticket WHERE event=?').get(row.id)?.receipt
+                ? gatewayQueries(db).getOutboxTicketReceiptByEvent({ event: row.id })?.receipt
                 : undefined
               const event = {
                 eventId: String(row.id),
@@ -86,9 +82,7 @@ export function deliverProgress(j: Journal) {
                 continue
               }
               j.write(() =>
-                db
-                  .prepare('UPDATE outbox SET confirmed=? WHERE id=? AND confirmed IS NULL')
-                  .run(seconds(), row.id),
+                gatewayQueries(db).updateOutboxConfirmedByIdConfirmed({ confirmed: seconds(), id: row.id }),
               )
             }
           }),
@@ -115,11 +109,11 @@ export async function serviceRoute(req: IncomingMessage, res: ServerResponse, u:
   const remember = (source: string, event: { eventId: string; occurredAt: number }) => {
     const key = source + ':' + event.eventId,
       digest = sha(JSON.stringify(event))
-    const old = db.prepare('SELECT digest FROM events WHERE id=?').get(key)
+    const old = gatewayQueries(db).getEventsDigestById({ id: key })
     ensure(!old || old.digest === digest, 409, 'event_changed')
     if (old) return false
     ensure(event.occurredAt <= seconds() + 5)
-    db.prepare('INSERT INTO events VALUES(?,?,?)').run(key, digest, seconds())
+    gatewayQueries(db).addEventsForRemember({ id: key, digest, received: seconds() })
     return true
   }
   if (u.pathname === '/gateway/v1/operations/reconcile') {
@@ -153,28 +147,24 @@ export async function serviceRoute(req: IncomingMessage, res: ServerResponse, u:
     const actor = cfg.subjects.find((x) => x.sub === e.subject)?.actor ?? 'unmapped:' + e.subject
     const all = !e.target || e.target === cfg.downstream.id
     const success = j.write(() => {
-      const n = Number(db.prepare('SELECT coalesce(max(sequence),0) n FROM authority').get()?.n)
+      const n = Number(gatewayQueries(db).getAuthorityN({})?.n)
       if (e.sequence > n + 1) {
-        db.prepare(
-          "INSERT INTO gaps VALUES('authority',?) ON CONFLICT DO UPDATE SET expected=max(expected,excluded.expected)",
-        ).run(e.sequence)
+        gatewayQueries(db).saveGaps({ expected: e.sequence })
         return false
       }
       if (!remember('authority', e)) return true
       ensure(e.sequence === n + 1, 409, 'conflicting_sequence')
-      db.prepare('INSERT INTO authority VALUES(?,?,?,?,?,?)').run(
-        e.sequence,
+      gatewayQueries(db).addAuthority({
+        sequence: e.sequence,
         actor,
-        e.target,
-        e.kind,
-        e.occurredAt,
-        e.revision,
-      )
-      db.prepare("DELETE FROM gaps WHERE source='authority' AND expected<=?").run(e.sequence)
+        client: e.target,
+        kind: e.kind,
+        at: e.occurredAt,
+        revision: e.revision,
+      })
+      gatewayQueries(db).removeGapsBySource({ expected: e.sequence })
       const apps = all ? [] : [...cfg.applications, ...cfg.installations].filter((a) => a.id === e.target)
-      for (const i of db
-        .prepare("SELECT id,owner FROM interactions WHERE actor=? AND state IN ('waiting','ready')")
-        .all(actor)) {
+      for (const i of gatewayQueries(db).listInteractionsIdOwnerByActorState({ actor })) {
         if (
           !all &&
           !apps.some(
@@ -189,7 +179,7 @@ export async function serviceRoute(req: IncomingMessage, res: ServerResponse, u:
           continue
         closeWaiting(db, 'authority_event', String(i.id))
       }
-      db.prepare('DELETE FROM sessions WHERE actor=? AND (? OR app=?)').run(actor, Number(all), e.target)
+      gatewayQueries(db).removeSessionsByActorApp({ actor, allApplications: Number(all), app: e.target })
       j.audit('authority_event', e.eventId, e.kind)
       return true
     })
@@ -206,7 +196,7 @@ export async function serviceRoute(req: IncomingMessage, res: ServerResponse, u:
     const order = j.getOrder(e.receipt.operationId)
     ensure(
       order.action === 'stock.submit' &&
-        db.prepare('SELECT 1 FROM dispatches WHERE operation=?').get(order.operation),
+        gatewayQueries(db).hasDispatchesByOperation({ operation: order.operation }),
       409,
       'not_dispatched',
     )

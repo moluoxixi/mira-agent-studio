@@ -1,6 +1,6 @@
+import { smallJson } from '../../infrastructure/upstream.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 import { digest, check, AppError, required, uid } from '@mira/runner/guards'
-import { smallJson } from '../connections/public.ts'
 import {
   negotiate,
   incompatible,

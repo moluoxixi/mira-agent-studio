@@ -1,5 +1,3 @@
-export const operations = { save: 'prompt.save', remove: 'prompt.delete' } as const
-
 export const soulApi = {
   draft: '/api/v1/souls/draft',
   read: '/api/v1/souls/read',

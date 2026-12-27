@@ -1,5 +1,6 @@
+import type { ResourceCommand } from '@mira/contracts/operations'
 import type { RuntimeCheckRequest, RuntimeCheckReceipt } from '@mira/contracts/execution'
-import { post } from '../../../utils/request/platform'
+import { PlatformError, post } from '../../../utils/request/platform'
 import { runtimePaths } from './api'
 import {
   checkpointLabel,
@@ -15,11 +16,16 @@ export async function environmentCatalog(signal?: AbortSignal) {
   return runtimeCatalog(await post(runtimePaths.catalog, {}, signal))
 }
 
-export async function saveEnvironment(requestId: string, s: Suite) {
-  const saved = suiteSnapshot(await post<Suite>(runtimePaths.configure, { requestId, ...suiteChange(s) }))
-  if (saved.suiteId !== s.suiteId || saved.revision !== s.revision + 1)
-    throw Error('未能核对新的环境修订，请刷新目录')
-  return saved
+export async function saveEnvironment(command: ResourceCommand, s: Suite) {
+  const receipt = await post<Suite>(runtimePaths.configure, { ...command, ...suiteChange(s) })
+  try {
+    suiteSnapshot(receipt)
+  } catch {
+    throw new PlatformError(502, 'BAD_RESPONSE')
+  }
+  if (receipt.suiteId !== s.suiteId || receipt.revision !== s.revision + 1)
+    throw new PlatformError(502, 'BAD_RESPONSE')
+  return receipt
 }
 
 type Publication = Pick<Suite, 'suiteId' | 'revision' | 'sequence' | 'checkNo'>
@@ -30,7 +36,7 @@ function receiptPin(s: Publication) {
     : { expectedSequence: s.sequence, expectedCheck: s.checkNo }
 }
 
-export async function checkEnvironment(requestId: string, s: Suite) {
+export async function checkEnvironment(command: ResourceCommand, s: Suite) {
   if (
     (s.suiteId !== 'E3' && s.suiteId !== 'E4') ||
     !s.checkNo ||
@@ -40,7 +46,7 @@ export async function checkEnvironment(requestId: string, s: Suite) {
   )
     throw Error('请刷新环境目录，核对可演练的修订和步骤')
   const body: RuntimeCheckRequest = {
-    requestId,
+    ...command,
     suiteId: s.suiteId,
     expectedRevision: s.revision,
     expectedSequence: s.sequence,
@@ -57,13 +63,13 @@ export async function checkEnvironment(requestId: string, s: Suite) {
     result.phase !== s.recheck ||
     result.checkNo !== s.checkNo + (s.recheck === 'create' ? 1 : 0)
   )
-    throw Error('未能核对本次检查，请刷新环境目录')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return result
 }
 
-export async function publishEnvironment(requestId: string, s: Publication, publish: boolean) {
+export async function publishEnvironment(command: ResourceCommand, s: Publication, publish: boolean) {
   const result = await post(publish ? runtimePaths.publish : runtimePaths.withdraw, {
-    requestId,
+    ...command,
     suiteId: s.suiteId,
     expectedRevision: s.revision,
     ...receiptPin(s),
@@ -74,12 +80,12 @@ export async function publishEnvironment(requestId: string, s: Publication, publ
     result.published !== publish ||
     (s.sequence !== undefined && result.sequence !== s.sequence + 1)
   )
-    throw Error('发布状态不明确，请刷新环境目录')
+    throw new PlatformError(502, 'BAD_RESPONSE')
 }
 
-export async function bindEnvironment(requestId: string, s: Suite, environmentId: string) {
+export async function bindEnvironment(command: ResourceCommand, s: Suite, environmentId: string) {
   const result = await post<Binding>(runtimePaths.bind, {
-    requestId,
+    ...command,
     suiteId: s.suiteId,
     expectedRevision: s.revision,
     ...receiptPin(s),
@@ -90,7 +96,7 @@ export async function bindEnvironment(requestId: string, s: Suite, environmentId
     result.revision !== s.revision ||
     result.environmentId !== environmentId
   )
-    throw Error('环境绑定结果不一致，请先核对目录')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return result
 }
 

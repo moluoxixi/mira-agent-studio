@@ -1,0 +1,163 @@
+{
+  "saveSkillFiles": {
+    "mode": "run",
+    "params": {"team": "text", "hash": "text", "body": "text"},
+    "insert": "skillFiles",
+    "values": {"team": ":team", "hash": ":hash", "body": ":body"},
+    "conflict": {"keys": ["team", "hash"]}
+  },
+  "getSkillFilesBodyByTeamHash": {
+    "mode": "get",
+    "params": {"team": "text", "hash": "text"},
+    "select": ["body"],
+    "from": "skillFiles",
+    "where": ["and", ["=", "team", ":team"], ["=", "hash", ":hash"]]
+  },
+  "getSkillDraftsBodyByIdTeamUser": {
+    "mode": "get",
+    "params": {"id": "text", "team": "text", "user": "text"},
+    "select": ["body"],
+    "from": "skillDrafts",
+    "where": ["and", ["=", "id", ":id"], ["=", "team", ":team"], ["=", "user", ":user"]]
+  },
+  "removeSkillDraftsByIdTeamUser": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "user": "text", "at": "int"},
+    "delete": "skillDrafts",
+    "where": ["and", ["=", "id", ":id"], ["=", "team", ":team"], ["=", "user", ":user"], ["=", "at", ":at"]]
+  },
+  "listSkillDraftsSummaryByTeamUser": {
+    "mode": "all",
+    "params": {"team": "text", "user": "text"},
+    "select": ["summary"],
+    "from": "skillDrafts",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"]],
+    "order": ["-at"]
+  },
+  "getSkillDraftsNByTeamUser": {
+    "mode": "get",
+    "params": {"team": "text", "user": "text"},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "skillDrafts",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"]],
+    "types": {"n": "int"}
+  },
+  "updateSkillDraftsAtSummaryByIdTeamUser": {
+    "mode": "run",
+    "params": {"at": "int", "summary": "text", "body": "text", "id": "text", "team": "text", "user": "text", "previousAt": "int"},
+    "update": "skillDrafts",
+    "set": {"at": ":at", "summary": ":summary", "body": ":body"},
+    "where": ["and", ["=", "id", ":id"], ["=", "team", ":team"], ["=", "user", ":user"], ["=", "at", ":previousAt"]]
+  },
+  "addSkillDrafts": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "user": "text", "source": "text?", "at": "int", "summary": "text", "body": "text"},
+    "insert": "skillDrafts",
+    "values": {"id": ":id", "team": ":team", "user": ":user", "source": ":source", "at": ":at", "summary": ":summary", "body": ":body"}
+  },
+  "hasSessionsByDigestUser": {
+    "mode": "get",
+    "params": {"digest": "text", "user": "text", "expires": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "sessions",
+    "where": ["and", ["=", "digest", ":digest"], ["=", "user", ":user"], [">", "expires", ":expires"]],
+    "types": {"present": "int"}
+  },
+  "removeSkillReceipts": {
+    "mode": "run",
+    "params": {"expires": "int"},
+    "delete": "skillReceipts",
+    "where": ["<", "expires", ":expires"]
+  },
+  "addSkillReceipts": {
+    "mode": "run",
+    "params": {"id": "text", "user": "text", "team": "text", "hash": "text", "origin": "text", "expires": "int"},
+    "insert": "skillReceipts",
+    "values": {"id": ":id", "user": ":user", "team": ":team", "hash": ":hash", "origin": ":origin", "expires": ":expires"}
+  },
+  "getSkillReceiptsHashOriginByIdUserTeam": {
+    "mode": "get",
+    "params": {"id": "text", "user": "text", "team": "text", "expires": "int"},
+    "select": ["hash", "origin"],
+    "from": "skillReceipts",
+    "where": ["and", ["=", "id", ":id"], ["=", "user", ":user"], ["=", "team", ":team"], [">", "expires", ":expires"]]
+  },
+  "removeSkillReceiptsById": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "delete": "skillReceipts",
+    "where": ["=", "id", ":id"]
+  },
+  "getSpacesBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "spaces",
+    "where": ["=", "id", ":id"]
+  },
+  "getCatalogBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "catalog",
+    "where": ["=", "id", ":id"]
+  },
+  "getCatalogBodyByTeamStatus": {
+    "mode": "get",
+    "params": {"team": "text", "family": "text"},
+    "select": ["body"],
+    "from": "catalog",
+    "where": ["and", ["=", "team", ":team"], ["=", "status", {"value": "approved"}], ["=", ["json_extract", "body", {"value": "$.family"}], ":family"]]
+  },
+  "listSkillDistributionsBodyByTeamFamily": {
+    "mode": "all",
+    "params": {"team": "text", "family": "text"},
+    "select": ["body"],
+    "from": "skillDistributions",
+    "where": ["and", ["=", "team", ":team"], ["=", "family", ":family"]],
+    "order": ["-rowid"]
+  },
+  "listSkillDistributionsBodyByTeamRecipient": {
+    "mode": "all",
+    "params": {"team": "text"},
+    "select": ["body"],
+    "from": "skillDistributions",
+    "where": ["or", ["=", "team", ":team"], ["=", "recipient", ":team"]],
+    "order": ["-rowid"]
+  },
+  "hasSkillDistributionsByRecipientFamilyTeam": {
+    "mode": "get",
+    "params": {"recipient": "text", "family": "text", "team": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "skillDistributions",
+    "where": ["and",
+      ["=", "recipient", ":recipient"],
+      ["=", "family", ":family"],
+      ["=", "team", ":team"],
+      ["=", ["json_extract", "body", {"value": "$.blocked"}], 1]
+    ],
+    "types": {"present": "int"}
+  },
+  "getSkillDistributionsBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "skillDistributions",
+    "where": ["=", "id", ":id"]
+  },
+  "saveSkillDistributions": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "recipient": "text", "family": "text", "state": "text", "body": "text"},
+    "insert": "skillDistributions",
+    "values": {"id": ":id", "team": ":team", "recipient": ":recipient", "family": ":family", "state": ":state", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"state": "excluded.state", "body": "excluded.body"}}
+  },
+  "listSkillDistributionsBodyByRecipientState": {
+    "mode": "all",
+    "params": {"recipient": "text"},
+    "select": ["body"],
+    "from": "skillDistributions",
+    "where": ["and", ["=", "recipient", ":recipient"], ["=", "state", {"value": "installed"}]],
+    "order": ["rowid"]
+  }
+}

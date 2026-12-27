@@ -1,4 +1,4 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { allow, check, ids, number, required, text, uid } from '../../domain/core.ts'
@@ -87,7 +87,7 @@ function grantOf(s: GatewaySpace, id: string) {
 function mayReview(s: GatewaySpace, m: Member) {
   return m.role === 'owner' || assigned(s, m, 'reviewers')
 }
-function change(store: Store, me: Member, members: Member[], s: GatewaySpace, x: Action) {
+function change(store: Workspace, me: Member, members: Member[], s: GatewaySpace, x: Action) {
   const now = Date.now()
   const trust = gatewayTrust(s.team)
   const manager = () => allow(me.role === 'owner', '仅团队管理员可维护服务与接入策略')
@@ -474,7 +474,7 @@ function change(store: Store, me: Member, members: Member[], s: GatewaySpace, x:
   }
   saveSpace(store, s)
 }
-function view(store: Store, me: Member, members: Member[], s: GatewaySpace, call?: string): GatewayView {
+function view(store: Workspace, me: Member, members: Member[], s: GatewaySpace, call?: string): GatewayView {
   const now = Date.now()
   const trust = gatewayTrust(s.team)
   const manage = me.role === 'owner',
@@ -545,7 +545,7 @@ function view(store: Store, me: Member, members: Member[], s: GatewaySpace, call
     available: gatewayAvailable(),
   }
 }
-export async function gatewayApi(store: Store, user: string, x: Action): Promise<GatewayView> {
+export async function gatewayApi(store: Workspace, user: string, x: Action): Promise<GatewayView> {
   const teamId = text(x.team)
   const actor = () => {
     const { me, team } = store.space(user, teamId)

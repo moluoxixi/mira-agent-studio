@@ -12,7 +12,6 @@ import { filteredRagflow, ragflow } from '@mira/domain/knowledge-providers/ragfl
 import { dify } from '@mira/domain/knowledge-providers/dify'
 import { fastgpt } from '@mira/domain/knowledge-providers/fastgpt'
 import { knowledgeApi } from './knowledge-api.ts'
-import { pagePath, readPage } from '@mira/domain/knowledge-providers/pages'
 import { parseStrict } from './strict-json.ts'
 
 export {
@@ -117,16 +116,6 @@ async function request(connection: Connection, path: string, signal: AbortSignal
     // Fetch and cancellation reasons can include URLs and credentials.
     throw new ProviderError(timeout.aborted ? 'UPSTREAM_TIMEOUT' : 'CAPABILITY_UNAVAILABLE')
   }
-}
-
-export async function browsePage(
-  connection: Connection,
-  signal: AbortSignal,
-  page: number,
-  documentId?: string,
-) {
-  const response = await request(connection, pagePath(connection, page, documentId), signal)
-  return readPage(connection, response, page, documentId)
 }
 
 // Reachability and protocol only. Source identity and permission evidence are

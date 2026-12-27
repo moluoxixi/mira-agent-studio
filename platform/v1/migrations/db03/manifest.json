@@ -7,7 +7,7 @@
     },
     {
       "name": "core/statements.sql",
-      "sha256": "43dc97c1b75361145e705f504a6ae5cefc3e6f9d4cecf760749a107f3f5104d5"
+      "sha256": "fa405fb535e36f08aa22cec5e8d44ff96c04b04e9ae8b47154c9c266ad7409d4"
     },
     {
       "name": "access/001.sql",
@@ -39,7 +39,7 @@
     },
     {
       "name": "access/statements.sql",
-      "sha256": "b962db144286e736aed9f045b64492f9d6d2a9d5340fe89d4a030252a5b22fe9"
+      "sha256": "add537a4b53fad6dc87580b3bee1d7196373e79c42ddbffc44f2359e2e5f12bf"
     },
     {
       "name": "budget/001.sql",
@@ -54,8 +54,12 @@
       "sha256": "8f51b6914f1b0e860fdcef7843175d6efb71ae754531d6c424a6c2e295fd5daf"
     },
     {
+      "name": "budget/004.sql",
+      "sha256": "49d817bd7cebe886a43688b05cf658eb7a750d19a808ca0e2de55821b7786828"
+    },
+    {
       "name": "budget/statements.sql",
-      "sha256": "cbaa6fd966669ea62ffcd314559fa3999f92875c30fa8b4138cc64804d647db0"
+      "sha256": "8b470397daf265534995528908ce8ad3d308fcd2c871145a832ca04296a24067"
     },
     {
       "name": "a2a/001.sql",
@@ -63,7 +67,31 @@
     },
     {
       "name": "a2a/statements.sql",
-      "sha256": "4771f0d79076227fc8ec2c4229fb014e24e7b0c0aee8ad4c54855675ed1e05d3"
+      "sha256": "9770d2e5d44cdbb8cc63aaf6a31f3f5db356f1ff86d58b0eefb3f5a65adba260"
+    },
+    {
+      "name": "capabilities/001.sql",
+      "sha256": "47b836eeea1df2c9dc2c36aa3b0564c62463c728a0a7a5a09c504ab8c5783b45"
+    },
+    {
+      "name": "capabilities/statements.sql",
+      "sha256": "44b85331da15a31d164cd38519779ad00bc822e42a6379e27f1bff0439d21146"
+    },
+    {
+      "name": "catalog/001.sql",
+      "sha256": "7bceadfaedd160b870b47fb13547964cecf1f5d669c5d7f797110f920f86ec19"
+    },
+    {
+      "name": "catalog/statements.sql",
+      "sha256": "51990c88cc5b9fb20f9245de159dda8a8b8f407e3237b5b594f63eb3dac734c7"
+    },
+    {
+      "name": "catalogops/001.sql",
+      "sha256": "a02be55768354be24978466b5acb46c78c433c3b416d3e6f4d0843d9347748e2"
+    },
+    {
+      "name": "catalogops/statements.sql",
+      "sha256": "accbd718a51395bdf0c8619bb28cbbef39b1900d20da87c0443341b31a601030"
     },
     {
       "name": "collaboration/001.sql",
@@ -71,7 +99,7 @@
     },
     {
       "name": "collaboration/statements.sql",
-      "sha256": "c7fa8018c8e51cbd0d059c63c3e64255f73d60bf9bfc0832e8dfdf059a844dbf"
+      "sha256": "c89abba32ac3a334b1d8401e79a2ae06054d31b58d1e1958c1f2fc2179f28b43"
     },
     {
       "name": "content/001.sql",
@@ -79,7 +107,23 @@
     },
     {
       "name": "content/statements.sql",
-      "sha256": "7feb6fbffc48ae55b03b7f534e74aa3df9ff987643815a0669dbd50706f781fd"
+      "sha256": "05e93a6f0eaa183dd141040d20bc1d6a6715b78af50a192c0f2eb9af18f80381"
+    },
+    {
+      "name": "creation/001.sql",
+      "sha256": "2d5207f691db79a333e4b5684bed50200357e3bc683462e3bf682b3bfd558931"
+    },
+    {
+      "name": "creation/002.sql",
+      "sha256": "fa56fac3b41196acc3ed4169ccf1cba251e00da6a91b0b22e5714f7860b6ee21"
+    },
+    {
+      "name": "creation/003.sql",
+      "sha256": "ef8bd859da85bcac55d5b75bfc803d1a145dea6b566c8ef17413eb9002b15325"
+    },
+    {
+      "name": "creation/statements.sql",
+      "sha256": "8520bdce016e2f78d307e41a61000023a31bf0031869a137c88c3f73dd5e4059"
     },
     {
       "name": "enterprise/001.sql",
@@ -90,8 +134,12 @@
       "sha256": "b5728614c63f0aaf61e626dc8c4c578605d5bf0923772031e82034d892de1ad7"
     },
     {
+      "name": "enterprise/003.sql",
+      "sha256": "1b63aac1d00ac50e33c4cb8955df3a7d8246a0ab7d818ba4862aff1e1d367969"
+    },
+    {
       "name": "enterprise/statements.sql",
-      "sha256": "67d491beb61e65835e51e117e58a517b52196b3deeffaf98b8b2a374e4e94c2d"
+      "sha256": "2a271975a79db79a9758807ef7d1b8cb94eda605a17ac15291026b6d17a001b5"
     },
     {
       "name": "governance/001.sql",
@@ -119,7 +167,7 @@
     },
     {
       "name": "governance/statements.sql",
-      "sha256": "6a5f92dedc15809d7a0e8af8720296c255f7b4707a042047a587644178194a79"
+      "sha256": "a32ed895874a8f89e69ce96325f5db44c300449fcdc139e93af6ad5babf9e2bd"
     },
     {
       "name": "intake/001.sql",
@@ -127,7 +175,7 @@
     },
     {
       "name": "intake/statements.sql",
-      "sha256": "2029227a5ebd5bac792c60b4cd6545bdc620049cf1f8a5ee9d8385b32561df9d"
+      "sha256": "3b835b00665098e89e52a24bd3149b5231c2231428e38cb3bffcb9a3faacef8c"
     },
     {
       "name": "jobs/001.sql",
@@ -143,15 +191,19 @@
     },
     {
       "name": "jobs/statements.sql",
-      "sha256": "f2d02129fc5b7189e6b589c999bb18afef9ffe82c4699113bdb739c9a0269a4a"
+      "sha256": "a3f1bcc7562f13bf9e88a04dc09e5b389f73cc084f58fc010b124c59b9d0b1b0"
     },
     {
       "name": "knowledge/001.sql",
       "sha256": "df488fa8d4486bd27e31a6abaa153314486e47b4a407062ac1c33ef0dcc1475b"
     },
     {
+      "name": "knowledge/002.sql",
+      "sha256": "b0230d4a42ec21ec655ae87932265944637eb2896971578d2d4aec73b1851124"
+    },
+    {
       "name": "knowledge/statements.sql",
-      "sha256": "dd38fe3fdb95dacdf901e28ebdf96a7649d6ed89b7416a95655494c39f876e8d"
+      "sha256": "4a7ca0216af34394a78209567357cf723cf944a5754014577c5ef7e4cae2a78e"
     },
     {
       "name": "model/001.sql",
@@ -159,7 +211,19 @@
     },
     {
       "name": "model/statements.sql",
-      "sha256": "f89271ed520eb0596529a65c8836119542c36b3fa5b4d73bf28c12fd84695006"
+      "sha256": "10e5c4f261d51f5a6c017ae0a651b35edb0536b01fe0e3c425c926c83b094f23"
+    },
+    {
+      "name": "onboarding/001.sql",
+      "sha256": "ee68f6ba2f6a8a89d22065887e5b51c6b15e95a2836d48d6aebb4f35b31c47ad"
+    },
+    {
+      "name": "onboarding/002.sql",
+      "sha256": "da3ec5e5de4cd0d2bfe2b042ca6df537aa461e5b16c21b5ce166dd241c553055"
+    },
+    {
+      "name": "onboarding/statements.sql",
+      "sha256": "0fc2ff783eb3d1a95ae29462510a06f3eb6764e64705a115873c3618f974d2b4"
     },
     {
       "name": "release/001.sql",
@@ -174,8 +238,16 @@
       "sha256": "c90551d084de4a53441480dfd6aa4e0b9fe8c1468dc402d5a569c7755ad69ae3"
     },
     {
+      "name": "release/004.sql",
+      "sha256": "75aa0a1aa1bd8dcd2e4202fa51c41a3164f399a7ade07c701fbf1f653185695f"
+    },
+    {
+      "name": "release/005.sql",
+      "sha256": "ee78b41c4d170ef9fafc1146ab164a021088e544c1d2f0a2e39ce9daf5e02fa3"
+    },
+    {
       "name": "release/statements.sql",
-      "sha256": "8deb41890f12f87bd903c3c24201e62b31ca5c608efcbb47df4ea1541f39eeab"
+      "sha256": "e7ce1ef781ea587ad2d7c5ad87550da32ff85a144493c8d3820bb4a9052be3f1"
     },
     {
       "name": "runtime/001.sql",
@@ -183,7 +255,7 @@
     },
     {
       "name": "runtime/statements.sql",
-      "sha256": "919f4be5626572fdac498d740a43601df28c53b8d6e6500fb23c6b28f9f498d9"
+      "sha256": "87bbe9fae263b27eea95f392fdb023fb4383245db54bf7b8a7dc4ddbdf2726f7"
     },
     {
       "name": "siteedit/001.sql",
@@ -191,7 +263,7 @@
     },
     {
       "name": "siteedit/statements.sql",
-      "sha256": "2af49148a6512f8ec532790e6e36127f1111dbc1a9c57de8e3a0a192a4c7308a"
+      "sha256": "ece17ef5a6c06244aa9b0edf177820b1e35827a002a1c34677dbba578748885d"
     },
     {
       "name": "sites/001.sql",
@@ -199,7 +271,7 @@
     },
     {
       "name": "sites/statements.sql",
-      "sha256": "090c949cb91264665661df54e15284e4c7a9b1cd5b3364568d49544aaa55e62a"
+      "sha256": "0268c2768d77c938b1f0afd3ae13d639dc6e53fd2ae8820750af91456a7c1596"
     },
     {
       "name": "sp1/001.sql",
@@ -207,7 +279,7 @@
     },
     {
       "name": "sp1/statements.sql",
-      "sha256": "3989abe642bd5f41f80629e6b58a8f0648fcdc48723be39ebbf30f2f66f8a551"
+      "sha256": "6db29bc3694a2292967edb9a66ff59b0690935e06f61ef4ab65162301e111f67"
     },
     {
       "name": "staff/001.sql",
@@ -223,7 +295,15 @@
     },
     {
       "name": "staff/statements.sql",
-      "sha256": "af22f3eb20adb3a5aec022e00dcad60496967c96bed3ce2725a70eade25280fe"
+      "sha256": "445738ff185ac1b3d94a384b2e2b11d081006330f5ec24eb6a4a8f56f76b4643"
+    },
+    {
+      "name": "upgrade/001.sql",
+      "sha256": "ac11fc8017591e2155d4eb0bea91157ede35c1f15cb0d9ac0360bcd9b31f8f13"
+    },
+    {
+      "name": "upgrade/statements.sql",
+      "sha256": "9d4d23c34c7caaf10ae99b68736bdcf1c1166c22d1bbb305870a2e62c7947b33"
     }
   ]
 }

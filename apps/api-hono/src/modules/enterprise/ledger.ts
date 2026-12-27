@@ -1,6 +1,9 @@
+import { actionPolicy, warehouseAction, warehouseActions } from '@mira/contracts/tool-policy'
+import type { Views } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import type { Db03Budget } from '../budget/public.ts'
 import {
+  requiredColumn,
   Failure,
   changed,
   conflict,
@@ -11,12 +14,12 @@ import {
   string,
   type Database,
   type Db03Actor,
-  type Row,
   type Json,
 } from '../core/public.ts'
 import type { Gateway } from './gateway.ts'
 
 export type EnterpriseJobs = {
+  toolBinding(a: Db03Actor, job: string, tool: string): import('@mira/contracts/tool-binding').ToolBinding
   purchaseState(a: Db03Actor, job: string): Json
   requireTool(a: Db03Actor, job: string, tool: string): void
   requireReceipt(a: Db03Actor, job: string, tool: string): void
@@ -49,31 +52,29 @@ export const INPUT = 'enterprise-arguments',
 export const statuses = new Set(['pending', 'approved', 'done', 'rejected', 'cancelled', 'denied'])
 export const closed = new Set(['succeeded', 'rejected', 'cancelled', 'failed'])
 
-export function optional(row: Row, column: string) {
-  return row.fields[column] == null ? null : row.text(column)
-}
 export function expect(valid: boolean) {
   if (!valid) throw conflict()
 }
 export function writing(action: string) {
-  return action === 'stock.submit' || action === 'stock.cancel'
+  return actionPolicy(action).intent
 }
 
 export function actionFor(tool: string, args: Json) {
-  switch (tool) {
-    case 'submit_outbound':
+  if (!Object.hasOwn(warehouseActions, tool)) throw Failure.invalid()
+  const action = warehouseAction(tool)
+  switch (action) {
+    case 'stock.submit':
       shape(args, 'sku', 'quantity')
       if (positive(args, 'quantity') > 20) throw Failure.invalid()
       break
-    case 'stock_lookup':
-    case 'stock_availability':
+    case 'stock.read':
       shape(args, 'sku')
       break
-    case 'cancel_outbound':
+    case 'stock.cancel':
       shape(args, 'original')
       id(args, 'original')
       return 'stock.cancel'
-    case 'get_outbound':
+    case 'stock.receipt':
       shape(args, 'operationId')
       id(args, 'operationId')
       return 'stock.receipt'
@@ -81,7 +82,7 @@ export function actionFor(tool: string, args: Json) {
       throw Failure.invalid()
   }
   if (!/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(string(args, 'sku'))) throw Failure.invalid()
-  return tool === 'submit_outbound' ? 'stock.submit' : 'stock.read'
+  return action
 }
 
 export function stateFor(action: string, status: string) {
@@ -159,29 +160,53 @@ export class Ledger {
   }
 
   row(tenant: string, call: string) {
-    const item = this.db.one('enterprise.call', tenant, call)
-    if (!item || this.endpoint.client !== item.text('installation_ref')) throw Failure.invisible()
+    const item = this.db.enterprise.enterpriseCall({ tenantId: tenant, callId: call })
+    if (!item || this.endpoint.client !== item.installation_ref) throw Failure.invisible()
     return item
   }
 
   owned(a: Db03Actor, call: string) {
     const item = this.row(a.tenant, call)
-    if (a.actor !== item.text('member_id') || space(a) !== item.text('space_id')) throw Failure.invisible()
-    if (
-      a.identityEpoch !== item.number('identity_epoch') ||
-      this.access.member(a, space(a)) !== item.number('membership_epoch')
-    )
+    if (a.actor !== item.member_id || space(a) !== item.space_id) throw Failure.invisible()
+    if (a.identityEpoch !== item.identity_epoch || this.access.member(a, space(a)) !== item.membership_epoch)
       throw Failure.forbidden()
     return item
   }
 
-  duty(a: Db03Actor, item: Row) {
-    if (item.text('tool') !== 'stock_lookup') throw Failure.forbidden()
-    const duty = this.validator.require(a, item.text('job_id'))
-    if (
-      duty.position !== item.text('step_id') ||
-      duty.sku !== this.access.content(a, INPUT, item.text('input_ref')).sku
+  recordIntent(a: Db03Actor, item: Views['EnterpriseOriginalView'], decision: string, intent: string) {
+    const now = Date.now(),
+      expires = now + 300_000
+    changed(
+      this.db.enterprise.enterpriseIntent({
+        tenantId: a.tenant,
+        callId: item.call_id,
+        callRevision: item.revision,
+        confirmationId: intent,
+        memberId: a.actor,
+        inputDigest: item.input_digest,
+        decision,
+        confirmedMs: now,
+        expiresMs: expires,
+      }),
     )
+    changed(
+      this.db.enterprise.enterpriseConfirm({
+        state: decision === 'confirm' ? 'ready' : 'cancelled',
+        intentRef: intent,
+        intentExpiresMs: expires,
+        updatedMs: now,
+        tenantId: a.tenant,
+        callId: item.call_id,
+        revision: item.revision,
+      }),
+    )
+    return expires
+  }
+
+  duty(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+    if (item.tool !== 'stock_lookup') throw Failure.forbidden()
+    const duty = this.validator.require(a, requiredColumn(item.job_id))
+    if (duty.position !== item.step_id || duty.sku !== this.access.content(a, INPUT, item.input_ref).sku)
       throw Failure.forbidden()
     return duty
   }
@@ -189,141 +214,146 @@ export class Ledger {
   original(a: Db03Actor, args: Json, consumed: boolean) {
     this.access.require(a, 'enterprise.cancel')
     this.access.require(a, RECEIPT)
-    const source = this.db.one(
-      'enterprise.byOperation',
-      a.tenant,
-      this.endpoint.client,
-      space(a),
-      a.actor,
-      id(args, 'original'),
-    )
+    const source = this.db.enterprise.enterpriseByOperation({
+      tenantId: a.tenant,
+      installationRef: this.endpoint.client,
+      spaceId: space(a),
+      memberId: a.actor,
+      operationId: id(args, 'original'),
+    })
     if (!source) throw Failure.invisible()
-    const original = this.owned(a, source.text('call_id'))
-    if (original.text('action') !== 'stock.submit') throw Failure.invisible()
-    this.jobs.requireReceipt(a, original.text('job_id'), original.text('tool'))
-    expect(
-      consumed ||
-        (original.text('state') === 'enterprise_pending' && original.fields.operation_status === 'pending'),
-    )
+    const original = this.owned(a, source.call_id)
+    if (original.action !== 'stock.submit') throw Failure.invisible()
+    this.jobs.requireReceipt(a, requiredColumn(original.job_id), original.tool)
+    expect(consumed || (original.state === 'enterprise_pending' && original.operation_status === 'pending'))
   }
 
-  enabled(a: Db03Actor, item: Row) {
-    if (item.fields.site_request_id != null) {
+  enabled(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+    if (item.site_request_id != null) {
       this.access.require(a, READ)
-      const check = this.siteChecks.get(item.text('call_id'))
+      const check = this.siteChecks.get(item.call_id)
       if (!check) throw Failure.forbidden()
       check()
       return
     }
     this.access.require(a, WRITE)
-    this.jobs.requireTool(a, item.text('job_id'), item.text('tool'))
+    this.jobs.requireTool(a, requiredColumn(item.job_id), item.tool)
     if (a.sessionId.startsWith('staff:')) this.duty(a, item)
-    if (item.text('action') === 'stock.receipt') this.access.require(a, RECEIPT)
-    if (item.text('action') === 'stock.cancel') {
-      const prior = this.db.one('enterprise.consumed', a.tenant, item.text('call_id'))
-      this.original(a, this.access.content(a, INPUT, item.text('input_ref')), !!prior)
+    if (item.action === 'stock.receipt') this.access.require(a, RECEIPT)
+    if (item.action === 'stock.cancel') {
+      const prior = this.db.enterprise.enterpriseConsumed({ tenantId: a.tenant, callId: item.call_id })
+      this.original(a, this.access.content(a, INPUT, item.input_ref), !!prior)
     }
   }
 
-  view(item: Row): Json {
+  view(item: Views['EnterpriseOriginalView']): Json {
     const result: Json = {
-      id: item.text('call_id'),
-      jobId: optional(item, 'job_id'),
-      tool: item.text('tool'),
-      status: item.text('state'),
-      revision: item.number('revision'),
+      id: item.call_id,
+      jobId: item.job_id,
+      tool: item.tool,
+      status: item.state,
+      revision: item.revision,
     }
-    if (item.fields.operation_id != null) result.operationId = item.text('operation_id')
-    if (item.fields.operation_status != null) result.businessStatus = item.text('operation_status')
+    if (item.operation_id != null) result.operationId = item.operation_id
+    if (item.operation_status != null) result.businessStatus = item.operation_status
     if (result.status === 'interaction_required')
-      result.url = this.endpoint.origin + '/gateway/v1/interactions/' + item.text('interaction_id') + '/start'
+      result.url = this.endpoint.origin + '/gateway/v1/interactions/' + item.interaction_id + '/start'
     return result
   }
 
   notify(a: Db03Actor, call: string) {
     const item = this.row(a.tenant, call)
-    this.jobs.toolResult(a, item.text('job_id'), call, item.text('state'), optional(item, 'operation_id'))
+    this.jobs.toolResult(a, requiredColumn(item.job_id), call, item.state, item.operation_id)
     return this.view(item)
   }
 
   response(a: Db03Actor, call: string, permission: string, withArgs = false) {
     this.access.require(a, permission)
     const item = this.owned(a, call)
-    if (item.fields.site_request_id != null) throw Failure.invisible()
-    if (permission === RECEIPT) this.jobs.requireReceipt(a, item.text('job_id'), item.text('tool'))
-    else this.jobs.requireTool(a, item.text('job_id'), item.text('tool'))
+    if (item.site_request_id != null) throw Failure.invisible()
+    if (permission === RECEIPT) this.jobs.requireReceipt(a, requiredColumn(item.job_id), item.tool)
+    else this.jobs.requireTool(a, requiredColumn(item.job_id), item.tool)
     const result = this.view(item)
     if (withArgs && permission === RECEIPT) {
-      result.args = this.access.content(a, INPUT, item.text('input_ref'))
+      result.args = this.access.content(a, INPUT, item.input_ref)
       const receipt = this.ticket(item)
-      if (receipt) result.receiptId = receipt.text('receipt_id')
+      if (receipt) result.receiptId = receipt.receipt_id
     }
     if (
-      item.fields.receipt_ref != null &&
-      (withArgs || item.text('action') !== 'stock.receipt') &&
+      item.receipt_ref != null &&
+      (withArgs || item.action !== 'stock.receipt') &&
       this.access.permissions(a).has(RECEIPT)
     )
-      result.result = this.access.content(a, OUTPUT, item.text('receipt_ref'))
+      result.result = this.access.content(a, OUTPUT, item.receipt_ref)
     return result
   }
 
-  private ticket(item: Row) {
-    if (item.text('action') !== 'stock.submit') return null
-    return this.db.one(
-      'enterprise.ticket',
-      item.text('tenant_id'),
-      this.endpoint.client,
-      item.text('call_id'),
-    )
+  private ticket(item: Views['EnterpriseOriginalView']) {
+    if (item.action !== 'stock.submit') return null
+    return this.db.enterprise.enterpriseTicket({
+      tenantId: item.tenant_id,
+      installationRef: this.endpoint.client,
+      callId: item.call_id,
+    })
   }
 
-  rememberTicket(item: Row, operation: string, revision: number, status: string, receipt: string) {
-    expect(item.text('action') === 'stock.submit' && ['done', 'denied'].includes(status))
-    this.db.update(
-      'enterprise.storeReceipt',
-      item.text('tenant_id'),
-      this.endpoint.client,
-      item.text('call_id'),
-      operation,
-      receipt,
-      revision,
-      Date.now(),
-    )
+  rememberTicket(
+    item: Views['EnterpriseOriginalView'],
+    operation: string,
+    revision: number,
+    status: string,
+    receipt: string,
+  ) {
+    expect(item.action === 'stock.submit' && ['done', 'denied'].includes(status))
+    this.db.enterprise.enterpriseStoreReceipt({
+      tenantId: item.tenant_id,
+      installationRef: this.endpoint.client,
+      callId: item.call_id,
+      operationId: operation,
+      receiptId: receipt,
+      operationRevision: revision,
+      receivedMs: Date.now(),
+    })
     const saved = this.ticket(item)
     expect(
       !!saved &&
-        saved.text('receipt_id') === receipt &&
-        saved.text('operation_id') === operation &&
-        saved.number('operation_revision') === revision,
+        saved.receipt_id === receipt &&
+        saved.operation_id === operation &&
+        saved.operation_revision === revision,
     )
   }
 
-  settle(a: Db03Actor, permit: Row | null, sent: boolean) {
-    if (!permit || permit.number('probe') === 1 || permit.fields.settled_ms != null) return
-    this.budget.settle(a, 'enterprise/' + permit.text('outbox_id'), sent ? permit.number('price_e8') : 0)
-    changed(this.db.update('enterprise.settled', Date.now(), a.tenant, permit.text('outbox_id')))
+  settle(a: Db03Actor, permit: Views['EnterpriseOriginalEnvelopeView'] | null, sent: boolean) {
+    if (!permit || permit.probe === 1 || permit.settled_ms != null) return
+    this.budget.settle(a, 'enterprise/' + permit.outbox_id, sent ? permit.price_e8 : 0)
+    changed(
+      this.db.enterprise.enterpriseSettled({
+        settledMs: Date.now(),
+        tenantId: a.tenant,
+        outboxId: permit.outbox_id,
+      }),
+    )
   }
 
-  outcome(item: Row, value: Outcome) {
-    if (item.text('action') === 'stock.submit' && value.business === 'done' && !this.ticket(item))
+  outcome(item: Views['EnterpriseOriginalView'], value: Outcome) {
+    if (item.action === 'stock.submit' && value.business === 'done' && !this.ticket(item))
       value.state = 'unknown'
     changed(
-      this.db.update(
-        'enterprise.outcome',
-        value.state,
-        value.operation,
-        value.revision,
-        value.business,
-        value.interaction ?? null,
-        value.round ?? 0,
-        value.current ?? 0,
-        value.receipt ?? null,
-        value.intent ?? item.number('intent_revision'),
-        Date.now(),
-        item.text('tenant_id'),
-        item.text('call_id'),
-        item.number('revision'),
-      ),
+      this.db.enterprise.enterpriseOutcome({
+        state: value.state,
+        operationId: value.operation,
+        operationRevision: value.revision,
+        operationStatus: value.business,
+        interactionId: value.interaction ?? null,
+        interactionRound: value.round ?? 0,
+        interactionRevision: value.current ?? 0,
+        receiptRef: value.receipt ?? null,
+        intentRevision: value.intent ?? item.intent_revision,
+        updatedMs: Date.now(),
+        tenantId: item.tenant_id,
+        callId: item.call_id,
+        revision: item.revision,
+      }),
     )
   }
 }

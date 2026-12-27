@@ -1,4 +1,5 @@
-import { post } from '../../../utils/request/platform'
+import type { ResourceCommand } from '@mira/contracts/operations'
+import { PlatformError, post } from '../../../utils/request/platform'
 import type { Asset } from '../catalog/public'
 import { soulApi } from './api'
 
@@ -19,17 +20,22 @@ export async function openSoul(row: Asset, exporting = false) {
   return response.body
 }
 export async function saveSoul(
-  requestId: string,
+  command: ResourceCommand,
   id: string,
   title: string,
   body: string,
   expectedRevision: number,
   importing: boolean,
 ) {
-  const input = { requestId, id, title, body, expectedRevision }
+  const input = { ...command, id, title, body, expectedRevision }
   const response = importing
     ? await post(soulApi.import, { ...input, overwrite: expectedRevision > 0 })
     : await post(soulApi.save, input)
-  if (response.id !== id || response.revision !== expectedRevision + 1 || !response.digest)
-    throw Error('无法确认角色草稿，请先核对版本')
+  if (
+    response.id !== id ||
+    response.revision !== expectedRevision + 1 ||
+    typeof response.digest !== 'string' ||
+    !response.digest
+  )
+    throw new PlatformError(502, 'BAD_RESPONSE')
 }

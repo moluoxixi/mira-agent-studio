@@ -1,0 +1,446 @@
+{
+  "addIamOrg": {
+    "mode": "run",
+    "params": {"org": "text"},
+    "insert": "iam_org",
+    "values": {"org": ":org", "enabled": 1, "revision": 1}
+  },
+  "addIamSource": {
+    "mode": "run",
+    "params": {"org": "text", "source": "text", "issuer": "text", "purpose": "text", "definition": "text"},
+    "insert": "iam_source",
+    "values": {"org": ":org", "source": ":source", "issuer": ":issuer", "purpose": ":purpose", "definition": ":definition"}
+  },
+  "addIamSubject": {
+    "mode": "run",
+    "params": {"org": "text", "subject": "text", "kind": "text", "external": "text"},
+    "insert": "iam_subject",
+    "values": {"org": ":org", "subject": ":subject", "source": {"value": "directory"}, "kind": ":kind", "external": ":external"}
+  },
+  "addIamEdge": {
+    "mode": "run",
+    "params": {"org": "text", "member": "text", "parent": "text"},
+    "insert": "iam_edge",
+    "values": {"org": ":org", "member": ":member", "parent": ":parent", "revision": 1}
+  },
+  "hasReachableSubjectsByMember": {
+    "mode": "get",
+    "params": {"org": "text"},
+    "recursive": true,
+    "with": [
+      {"name": "reach", "fields": ["member", "parent"], "query": {"union": [{"select": ["member", "parent"], "from": "iam_edge", "where": ["=", "org", ":org"]}, {"select": ["r.member", "e.parent"], "from": {"table": "reach", "as": "r"}, "joins": [{"from": {"table": "iam_edge", "as": "e"}, "on": ["=", "e.member", "r.parent"]}], "where": ["=", "e.org", ":org"]}], "all": false}}
+    ],
+    "select": [{"as": "present", "expr": 1}],
+    "from": "reach",
+    "where": ["=", "member", "parent"],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "addIamApp": {
+    "mode": "run",
+    "params": {"org": "text", "app": "text", "version": "int", "audience": "text"},
+    "insert": "iam_app",
+    "values": {"org": ":org", "app": ":app", "version": ":version", "audience": ":audience"}
+  },
+  "addIamAction": {
+    "mode": "run",
+    "params": {"org": "text", "app": "text", "version": "int", "action": "text", "digest": "text"},
+    "insert": "iam_action",
+    "values": {"org": ":org", "app": ":app", "version": ":version", "action": ":action", "digest": ":digest"}
+  },
+  "addIamRole": {
+    "mode": "run",
+    "params": {"org": "text", "app": "text", "role": "text"},
+    "insert": "iam_role",
+    "values": {"org": ":org", "app": ":app", "role": ":role", "revision": 1}
+  },
+  "addIamRoleAction": {
+    "mode": "run",
+    "params": {"org": "text", "app": "text", "role": "text", "version": "int", "action": "text", "effect": "text"},
+    "insert": "iam_role_action",
+    "values": {"org": ":org", "app": ":app", "role": ":role", "version": ":version", "action": ":action", "effect": ":effect"}
+  },
+  "addIamAssignment": {
+    "mode": "run",
+    "params": {"org": "text", "app": "text", "grantId": "text", "subject": "text", "role": "text", "starts": "int", "ends": "int"},
+    "insert": "iam_assignment",
+    "values": {"org": ":org", "app": ":app", "grant_id": ":grantId", "subject": ":subject", "role": ":role", "starts": ":starts", "ends": ":ends", "revoked": null}
+  },
+  "listReachableSubjectsByRevoked": {
+    "mode": "all",
+    "params": {"subject": "text", "org": "text", "app": "text", "ends": "int"},
+    "recursive": true,
+    "with": [
+      {"name": "subjects", "fields": ["id"], "query": {"union": [{"select": [":subject"]}, {"select": ["e.parent"], "from": {"table": "iam_edge", "as": "e"}, "joins": [{"from": {"table": "subjects", "as": "s"}, "on": ["=", "s.id", "e.member"]}], "where": ["=", "e.org", ":org"]}], "all": false}}
+    ],
+    "select": ["a.starts", "a.ends", "r.action", "r.effect"],
+    "from": {"table": "subjects", "as": "s"},
+    "joins": [
+      {"from": {"table": "iam_assignment", "as": "a"}, "on": ["and", ["=", "a.org", ":org"], ["=", "a.app", ":app"], ["=", "a.subject", "s.id"]]},
+      {"from": {"table": "iam_role_action", "as": "r"}, "on": ["and", ["=", "r.org", "a.org"], ["=", "r.app", "a.app"], ["=", "r.role", "a.role"]]}
+    ],
+    "where": ["and", ["is", "a.revoked", null], [">", "a.ends", ":ends"]],
+    "order": ["r.action"]
+  },
+  "addRegistrations": {
+    "mode": "run",
+    "params": {"client": "text", "definition": "text"},
+    "insert": "registrations",
+    "values": {"client": ":client", "definition": ":definition", "enabled": 1}
+  },
+  "hasRegistrationsByClientDefinition": {
+    "mode": "get",
+    "params": {"client": "text", "definition": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "registrations",
+    "where": ["and", ["=", "client", ":client"], ["=", "definition", ":definition"]],
+    "types": {"present": "int"}
+  },
+  "removeSigningByState": {
+    "mode": "run",
+    "params": {"endAt": "int"},
+    "delete": "signing",
+    "where": ["and", ["=", "state", {"value": "retiring"}], ["<=", "end_at", ":endAt"]]
+  },
+  "updateSigningStateEndAtByState": {
+    "mode": "run",
+    "params": {"endAt": "int"},
+    "update": "signing",
+    "set": {"state": {"value": "retiring"}, "end_at": ":endAt"},
+    "where": ["=", "state", {"value": "active"}]
+  },
+  "addSigning": {
+    "mode": "run",
+    "params": {"kid": "text", "key": "blob"},
+    "insert": "signing",
+    "values": {"kid": ":kid", "state": {"value": "active"}, "end_at": null, "key": ":key"}
+  },
+  "listSigningKidKeyByState": {
+    "mode": "all",
+    "params": {"endAt": "int"},
+    "select": ["kid", "key"],
+    "from": "signing",
+    "where": ["or", ["=", "state", {"value": "active"}], ["and", ["=", "state", {"value": "retiring"}], [">", "end_at", ":endAt"]]],
+    "order": ["state"]
+  },
+  "getPeopleById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["id", "name", "hash", "active", "revision", "clients", "actions"],
+    "from": "people",
+    "where": ["=", "id", ":id"]
+  },
+  "hasRegistrationsByOrgClientEnabled": {
+    "mode": "get",
+    "params": {"org": "text", "client": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": {"table": "registrations", "as": "r"},
+    "joins": [
+      {"from": {"table": "iam_app", "as": "a"}, "on": ["=", "a.app", "r.client"]},
+      {"from": {"table": "iam_org", "as": "o"}, "on": ["=", "o.org", "a.org"]}
+    ],
+    "where": ["and", ["=", "a.org", ":org"], ["=", "r.client", ":client"], ["=", "r.enabled", 1], ["=", "o.enabled", 1]],
+    "types": {"present": "int"}
+  },
+  "listSessionsLocatorDataByKindAccount": {
+    "mode": "all",
+    "params": {"account": "text", "expiry": "int"},
+    "select": ["locator", "data"],
+    "from": "sessions",
+    "where": ["and", ["=", "kind", {"value": "Session"}], ["=", "account", ":account"], [">", "expiry", ":expiry"]]
+  },
+  "removeUsed": {
+    "mode": "run",
+    "params": {"expiry": "int"},
+    "delete": "used",
+    "where": ["<=", "expiry", ":expiry"]
+  },
+  "addUsed": {
+    "mode": "run",
+    "params": {"id": "text", "expiry": "int"},
+    "insert": "used",
+    "ignore": true,
+    "values": {"id": ":id", "expiry": ":expiry"}
+  },
+  "getSessionsByKindLocator": {
+    "mode": "get",
+    "params": {"kind": "text", "locator": "text", "expiry": "int"},
+    "select": ["locator", "data", "consumed"],
+    "from": "sessions",
+    "where": ["and", ["=", "kind", ":kind"], ["=", "locator", ":locator"], [">", "expiry", ":expiry"]]
+  },
+  "getSessionsByKindUid": {
+    "mode": "get",
+    "params": {"kind": "text", "uid": "text", "expiry": "int"},
+    "select": ["locator", "data", "consumed"],
+    "from": "sessions",
+    "where": ["and", ["=", "kind", ":kind"], ["=", "uid", ":uid"], [">", "expiry", ":expiry"]]
+  },
+  "hasInvalidatedByDimension": {
+    "mode": "get",
+    "params": {"dimension": "text?", "sid": "text?", "device": "text?"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "invalidated",
+    "where": ["in", "dimension", ":dimension", ":sid", ":device"],
+    "types": {"present": "int"}
+  },
+  "saveSessions": {
+    "mode": "run",
+    "params": {"kind": "text", "locator": "text", "uid": "text?", "account": "text?", "client": "text?", "family": "text?", "device": "text?", "sid": "text?", "expiry": "int", "data": "blob"},
+    "insert": "sessions",
+    "values": {"kind": ":kind", "locator": ":locator", "uid": ":uid", "account": ":account", "client": ":client", "family": ":family", "device": ":device", "sid": ":sid", "consumed": null, "expiry": ":expiry", "data": ":data"},
+    "conflict": {"keys": ["kind", "locator"], "set": {"expiry": "excluded.expiry", "data": "excluded.data", "account": "excluded.account", "uid": "excluded.uid"}}
+  },
+  "removeSessions": {
+    "mode": "run",
+    "params": {"expiry": "int"},
+    "delete": "sessions",
+    "where": ["<=", "expiry", ":expiry"]
+  },
+  "updateSessionsConsumedByKindLocatorConsumed": {
+    "mode": "run",
+    "params": {"consumed": "int", "kind": "text", "locator": "text", "expiry": "int"},
+    "update": "sessions",
+    "set": {"consumed": ":consumed"},
+    "where": ["and", ["=", "kind", ":kind"], ["=", "locator", ":locator"], ["is", "consumed", null], [">", "expiry", ":expiry"]]
+  },
+  "removeSessionsByKindLocator": {
+    "mode": "run",
+    "params": {"kind": "text", "locator": "text"},
+    "delete": "sessions",
+    "where": ["and", ["=", "kind", ":kind"], ["=", "locator", ":locator"]]
+  },
+  "addInvalidated": {
+    "mode": "run",
+    "params": {"dimension": "text", "at": "int"},
+    "insert": "invalidated",
+    "ignore": true,
+    "values": {"dimension": ":dimension", "at": ":at"}
+  },
+  "removeSessionsByFamily": {
+    "mode": "run",
+    "params": {"family": "text"},
+    "delete": "sessions",
+    "where": ["=", "family", ":family"]
+  },
+  "getCustodyByIdDefinition": {
+    "mode": "get",
+    "params": {"id": "text", "definition": "text", "expires": "int"},
+    "select": ["family", "expires", "material"],
+    "from": "custody",
+    "where": ["and", ["=", "id", ":id"], ["=", "definition", ":definition"], [">", "expires", ":expires"]]
+  },
+  "removeCustodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "delete": "custody",
+    "where": ["=", "id", ":id"],
+    "returning": ["family"]
+  },
+  "listSessionsFamilyByAccountClientSid": {
+    "mode": "all",
+    "params": {"account": "text", "client": "text?", "sid": "text?"},
+    "select": ["family"],
+    "distinct": true,
+    "from": "sessions",
+    "where": ["and",
+      ["=", "account", ":account"],
+      ["or", ["is", ":client", null], ["=", "client", ":client"]],
+      ["or", ["is", ":sid", null], ["=", "sid", ":sid"]]
+    ]
+  },
+  "removeSessionsByAccountClientSid": {
+    "mode": "run",
+    "params": {"account": "text", "client": "text?", "sid": "text?"},
+    "delete": "sessions",
+    "where": ["and",
+      ["=", "account", ":account"],
+      ["or", ["is", ":client", null], ["=", "client", ":client"]],
+      ["or", ["is", ":sid", null], ["=", "sid", ":sid"]]
+    ]
+  },
+  "listSessionsLocatorDataByAccountKind": {
+    "mode": "all",
+    "params": {"account": "text"},
+    "select": ["locator", "data"],
+    "from": "sessions",
+    "where": ["and", ["=", "account", ":account"], ["=", "kind", {"value": "Session"}]]
+  },
+  "updateSessionsDataByKindLocator": {
+    "mode": "run",
+    "params": {"data": "blob", "locator": "text"},
+    "update": "sessions",
+    "set": {"data": ":data"},
+    "where": ["and", ["=", "kind", {"value": "Session"}], ["=", "locator", ":locator"]]
+  },
+  "addPeople": {
+    "mode": "run",
+    "params": {"id": "text", "name": "text", "hash": "text", "active": "int", "clients": "text", "actions": "text"},
+    "insert": "people",
+    "values": {"id": ":id", "name": ":name", "hash": ":hash", "active": ":active", "revision": 1, "clients": ":clients", "actions": ":actions"}
+  },
+  "getPeopleHash": {
+    "mode": "get",
+    "params": {},
+    "select": ["hash"],
+    "from": "people",
+    "limit": 1
+  },
+  "addCustodyLog": {
+    "mode": "run",
+    "params": {"id": "text", "kind": "text", "approval": "text", "at": "int"},
+    "insert": "custody_log",
+    "values": {"id": ":id", "kind": ":kind", "approval": ":approval", "at": ":at"}
+  },
+  "addCustody": {
+    "mode": "run",
+    "params": {"id": "text", "definition": "text", "family": "text", "expires": "int", "material": "blob"},
+    "insert": "custody",
+    "values": {"id": ":id", "definition": ":definition", "family": ":family", "expires": ":expires", "material": ":material"}
+  },
+  "listDeliveryByClientConfirmed": {
+    "mode": "all",
+    "params": {"client": "text"},
+    "select": ["d.event", "d.revision", "d.sequence", "h.subject", "h.client", "h.kind", "h.at"],
+    "from": {"table": "delivery", "as": "d"},
+    "joins": [{"from": {"table": "history", "as": "h"}, "on": ["=", "h.event", "d.event"]}],
+    "where": ["and", ["=", "d.client", ":client"], ["is", "d.confirmed", null]],
+    "order": ["d.sequence"],
+    "limit": 16
+  },
+  "updateDeliveryConfirmedByEventClientConfirmed": {
+    "mode": "run",
+    "params": {"confirmed": "int", "event": "text", "client": "text"},
+    "update": "delivery",
+    "set": {"confirmed": ":confirmed"},
+    "where": ["and", ["=", "event", ":event"], ["=", "client", ":client"], ["is", "confirmed", null]]
+  },
+  "getDeliveryNByClient": {
+    "mode": "get",
+    "params": {"client": "text"},
+    "select": [{"as": "n", "expr": ["coalesce", ["max", "sequence"], 0]}],
+    "from": "delivery",
+    "where": ["=", "client", ":client"],
+    "types": {"n": "int"}
+  },
+  "addHistory": {
+    "mode": "run",
+    "params": {"event": "text", "subject": "text", "client": "text", "kind": "text", "at": "int"},
+    "insert": "history",
+    "values": {"event": ":event", "subject": ":subject", "client": ":client", "kind": ":kind", "at": ":at", "actor": ":subject"}
+  },
+  "listRevokedApplications": {
+    "mode": "all",
+    "params": {"org": "text", "subjects": "text"},
+    "select": ["h.subject", "r.client"],
+    "distinct": true,
+    "from": {"table": "history", "as": "h"},
+    "joins": [
+      {"from": {"table": "registrations", "as": "r"}, "on": ["=", "r.client", "h.client"]},
+      {"from": {"table": "iam_app", "as": "a"}, "on": ["=", "a.app", "r.client"]},
+      {"from": {"table": "iam_org", "as": "o"}, "on": ["=", "o.org", "a.org"]}
+    ],
+    "where": ["and",
+      ["=", "a.org", ":org"], ["=", "o.enabled", 1], ["=", "r.enabled", 1],
+      ["=", "h.kind", {"value": "revoke"}],
+      ["in", "h.subject", ["query", {"select": ["value"], "from": {"each": ":subjects"}}]]
+    ]
+  },
+  "getDeliveryNByConfirmed": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "delivery",
+    "where": ["is", "confirmed", null],
+    "types": {"n": "int"}
+  },
+  "listSigningKidEndAtByState": {
+    "mode": "all",
+    "params": {"endAt": "int"},
+    "select": ["kid", "end_at"],
+    "from": "signing",
+    "where": ["and", ["=", "state", {"value": "retiring"}], [">", "end_at", ":endAt"]]
+  },
+  "listPeoplePage": {
+    "mode": "all",
+    "params": {"after": "text", "limit": "int"},
+    "select": ["id", "name", "active", "revision", "clients", "actions"],
+    "from": "people",
+    "where": [">", "id", ":after"],
+    "order": ["id"],
+    "limit": ":limit"
+  },
+  "listActiveAssignments": {
+    "mode": "all",
+    "params": {"org": "text", "subjects": "text", "ends": "int"},
+    "select": ["subject", "app", "role", "grant_id"],
+    "from": "iam_assignment",
+    "where": ["and",
+      ["=", "org", ":org"],
+      ["in", "subject", ["query", {"select": ["value"], "from": {"each": ":subjects"}}]],
+      ["is", "revoked", null], [">", "ends", ":ends"]
+    ],
+    "order": ["subject", "app", "role", "grant_id"]
+  },
+  "removeSigningByStateKid": {
+    "mode": "run",
+    "params": {"kid": "text"},
+    "delete": "signing",
+    "where": ["and", ["=", "state", {"value": "retiring"}], ["=", "kid", ":kid"]]
+  },
+  "addHistoryForHandle": {
+    "mode": "run",
+    "params": {"event": "text", "subject": "text", "client": "text?", "kind": "text", "at": "int"},
+    "insert": "history",
+    "values": {"event": ":event", "subject": ":subject", "client": ":client", "kind": ":kind", "at": ":at", "actor": ":subject"}
+  },
+  "updateIamAssignmentRevokedByOrgAppSubject": {
+    "mode": "run",
+    "params": {"revoked": "int", "org": "text", "app": "text", "subject": "text", "grantId": "text", "ends": "int"},
+    "update": "iam_assignment",
+    "set": {"revoked": ":revoked"},
+    "where": ["and",
+      ["=", "org", ":org"],
+      ["=", "app", ":app"],
+      ["=", "subject", ":subject"],
+      ["=", "grant_id", ":grantId"],
+      ["is", "revoked", null],
+      [">", "ends", ":ends"]
+    ]
+  },
+  "updateIamOrgRevisionByOrg": {
+    "mode": "run",
+    "params": {"org": "text"},
+    "update": "iam_org",
+    "set": {"revision": ["+", "revision", 1]},
+    "where": ["=", "org", ":org"]
+  },
+  "updatePeopleActiveRevisionById": {
+    "mode": "run",
+    "params": {"active": "int", "hash": "text", "clients": "text", "id": "text"},
+    "update": "people",
+    "set": {"active": ":active", "revision": ["+", "revision", 1], "hash": ":hash", "clients": ":clients"},
+    "where": ["=", "id", ":id"]
+  },
+  "addHistoryForHandleFromManage": {
+    "mode": "run",
+    "params": {"event": "text", "subject": "text", "client": "text?", "kind": "text", "at": "int", "actor": "text"},
+    "insert": "history",
+    "values": {"event": ":event", "subject": ":subject", "client": ":client", "kind": ":kind", "at": ":at", "actor": ":actor"}
+  },
+  "hasHistoryBySubjectClientKind": {
+    "mode": "get",
+    "params": {"subject": "text", "client": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "history",
+    "where": ["and", ["=", "subject", ":subject"], ["=", "client", ":client"], ["=", "kind", {"value": "revoke"}]],
+    "types": {"present": "int"}
+  },
+  "addDelivery": {
+    "mode": "run",
+    "params": {"event": "text", "client": "text", "revision": "int"},
+    "insert": "delivery",
+    "fields": ["event", "client", "revision", "confirmed", "sequence"],
+    "query": {"select": [":event", ":client", ":revision", null, ["+", ["coalesce", ["max", "sequence"], 0], 1]], "from": "delivery", "where": ["=", "client", ":client"]}
+  }
+}

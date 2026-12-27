@@ -2,37 +2,15 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { constants, copyFileSync, existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { constants, copyFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { DatabaseSync } from 'node:sqlite'
 
 export const root = fileURLToPath(new URL('../../', import.meta.url))
 export const products = ['ragflow', 'dify', 'fastgpt']
 export const key = () => randomBytes(32).toString('hex')
-export const backends = ['java']
-export function user(tenant, tokenEnv, actor = 'operator', admin = true, read = true) {
-  return { tenant, team: 'sales', actor, tokenEnv, admin, read }
-}
-export function mapping(tenant, provider, base, overrides = {}) {
-  return {
-    tenant,
-    id: 'guide',
-    provider,
-    dataset: 'dataset-' + tenant,
-    url: base,
-    tokenEnv: 'SECRET_' + tenant.toUpperCase().replaceAll('-', '_'),
-    namespace: 'test',
-    owner: 'corp',
-    scopes: ['scope-' + tenant],
-    proof: 'revision1',
-    expiresAt: Date.now() + 3600000,
-    ...overrides,
-  }
-}
-export function startup(backend, extra, directory) {
+export function startup(backend, extra, directory, onMetric) {
   assert.ok(['java', 'hono'].includes(backend), '未知后端')
   const hono = backend === 'hono'
   const jar = join(directory, 'mira-api-java.jar')
@@ -77,17 +55,28 @@ export function startup(backend, extra, directory) {
       reject(Error('Backend exited ' + code + ': ' + messages.slice(-360)))
     })
     child.stderr.on('data', (b) => {
-      messages += b
+      messages = (messages + b).slice(-360)
     })
     let banner = ''
     child.stdout.on('data', (b) => {
       banner += b
-      const url = hono
-        ? banner.match(/MIRA_HONO_LISTENING (http:\/\/127\.0\.0\.1:\d+)\r?\n/)
-        : banner.match(/MIRA_PLATFORM_READY (http:\/\/127\.0\.0\.1:\d+)\r?\n/)
-      if (url) {
-        clearTimeout(timer)
-        resolve(url[1])
+      const lines = banner.split(/\r?\n/)
+      banner = lines.pop()
+      for (const line of lines) {
+        const url = hono
+          ? line.match(/MIRA_HONO_LISTENING (http:\/\/127\.0\.0\.1:\d+)$/)
+          : line.match(/MIRA_PLATFORM_READY (http:\/\/127\.0\.0\.1:\d+)$/)
+        if (url) {
+          clearTimeout(timer)
+          resolve(url[1])
+        }
+        if (onMetric && line.startsWith('MIRA_CATALOG_METRICS ')) {
+          try {
+            onMetric(JSON.parse(line.slice('MIRA_CATALOG_METRICS '.length)))
+          } catch {
+            onMetric(null)
+          }
+        }
       }
     })
   })
@@ -137,111 +126,6 @@ export async function knowledgeEndpoint(t) {
     upstream,
     setProvider(fn) {
       provider = fn
-    },
-  }
-}
-
-export async function fixture(t, backend) {
-  assert.ok(backends.includes(backend), '当前只支持 Java')
-  const dir = mkdtempSync(join(tmpdir(), 'mira-platform-'))
-  const database = join(dir, 'control.db'),
-    configFile = join(dir, 'config.json')
-  let service, base
-  const { requests, upstream, setProvider } = await knowledgeEndpoint(t)
-  t.after(async () => {
-    try {
-      await service?.close()
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  })
-  const config = {
-    version: 1,
-    keyEnv: 'MIRA_TEST_DATA_KEY',
-    timeoutMs: 2500,
-    allowLoopback: true,
-    actors: [],
-    sources: [],
-  }
-  const env = {
-    MIRA_PLATFORM_ROOT: root,
-    MIRA_PLATFORM_PORT: '0',
-    MIRA_PLATFORM_DB: database,
-    MIRA_PLATFORM_CONFIG: configFile,
-    MIRA_TEST_DATA_KEY: key(),
-  }
-  const save = () => {
-    writeFileSync(configFile + '.new', JSON.stringify(config), { mode: 0o600 })
-    renameSync(configFile + '.new', configFile)
-  }
-  async function stop() {
-    await service?.close()
-    service = undefined
-  }
-  async function start() {
-    await stop()
-    for (const { tokenEnv } of [...config.actors, ...config.sources]) env[tokenEnv] ??= key()
-    save()
-    service = startup(backend, env, dir)
-    base = await service.ready
-    return base
-  }
-  const call = async (name, body = {}, principal = 'ADMIN', raw = false) => {
-    const headers = { 'Content-Type': 'application/json' }
-    if (principal) headers.Authorization = 'Bearer ' + (env[principal] ?? principal)
-    const path = name.startsWith('/') ? name : '/api/v1/knowledge/' + name
-    const res = await fetch(base + path, {
-      method: 'POST',
-      body: raw ? body : JSON.stringify(body),
-      headers,
-      signal: AbortSignal.timeout(10000),
-    })
-    const response = await res.json()
-    assert.equal(res.headers.get('cache-control'), 'no-store')
-    return { status: res.status, body: response }
-  }
-  const ok = async (...args) => {
-    const result = await call(...args)
-    assert.equal(result.status, 200, args[0] + ' ' + JSON.stringify(result.body))
-    return result.body
-  }
-  const reject = async (status, code, ...args) => {
-    const result = await call(...args)
-    assert.deepEqual(
-      result,
-      { status, body: { code } },
-      args[0] + ' expected ' + code + ' got ' + JSON.stringify(result),
-    )
-  }
-  return {
-    config,
-    requests,
-    env,
-    dir,
-    database,
-    upstream,
-    start,
-    stop,
-    save,
-    call,
-    ok,
-    reject,
-    setProvider,
-    async refuseStart(target = backend, patch = {}) {
-      const next = startup(target, { ...env, ...patch }, dir)
-      try {
-        await assert.rejects(next.ready, /MIRA_PLATFORM_START_FAILED/)
-      } finally {
-        await next.close()
-      }
-    },
-    sql(work, readOnly = true) {
-      const db = new DatabaseSync(database, { readOnly })
-      try {
-        return work(db)
-      } finally {
-        db.close()
-      }
     },
   }
 }

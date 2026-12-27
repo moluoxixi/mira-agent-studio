@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
@@ -26,27 +26,21 @@ import java.util.regex.Pattern;
 
 /** The package is immutable after publishing. Only direct reference text enters a run. */
 public final class SkillPackage {
-    private static final Pattern CREDENTIAL = Pattern.compile(
-            "-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|\\beyJ[\\w-]{6,}\\.[\\w-]+\\.[\\w-]+"
-                    + "|\\bbearer\\s+[\\w.~/+-]{12,}|\\bsk-[\\w-]{16,}"
-                    + "|\\b(?:api[_-]?key|access[_-]?token|client[_-]?secret)[\"']?\\s*[:=]\\s*[\"']?[\\w.~/+-]{10,}",
-            Pattern.CASE_INSENSITIVE);
-    private static final Set<String> RESERVED = Set.of("__macosx", "node_modules", "__pycache__", "skill.md");
+    private static final Set<String> RESERVED =
+            Set.of(
+                    "__macosx",
+                    "node_modules",
+                    "__pycache__",
+                    "skill.md",
+                    SkillRequirements.FILE.toLowerCase(Locale.ROOT));
     private static final Pattern REFERENCE = Pattern.compile("(?i)(references|assets)/[^/]+\\.(txt|md|csv)");
 
     private SkillPackage() {}
 
     public record Published(String slug, String description, String context) {}
 
-    public static String plain(String value, int limit) {
-        if (value == null || value.length() > limit || value.indexOf(0) >= 0
-                || value.codePoints().anyMatch(c -> c >= 0xd800 && c <= 0xdfff)
-                || CREDENTIAL.matcher(value).find()) throw Failure.invalid();
-        return value;
-    }
-
-    private static String name(String value) {
-        plain(value, 200);
+    public static String name(String value) {
+        PlainText.require(value, 200);
         String[] path = value.split("/", -1);
         if (path.length > 12 || value.matches("(?s).*[\\\\:\\x00-\\x1f\\x7f].*")) throw Failure.invalid();
         for (String part : path) {
@@ -59,7 +53,7 @@ public final class SkillPackage {
     public static byte[] bytes(JsonNode file) {
         if (!file.isObject() || !file.has("name")) throw Failure.invalid();
         if (file.size() == 2 && !file.has("encoding")) {
-            return plain(file.path("text").textValue(), 262144).getBytes(StandardCharsets.UTF_8);
+            return PlainText.require(file.path("text").textValue(), 262144).getBytes(StandardCharsets.UTF_8);
         }
         String data = file.path("data").textValue();
         if (file.size() != 3 || !"base64".equals(file.path("encoding").textValue())
@@ -67,7 +61,7 @@ public final class SkillPackage {
         try {
             byte[] decoded = Base64.getDecoder().decode(data);
             if (!data.equals(Base64.getEncoder().encodeToString(decoded))
-                    || CREDENTIAL.matcher(new String(decoded, StandardCharsets.UTF_8)).find()) throw Failure.invalid();
+                    || PlainText.hasCredential(new String(decoded, StandardCharsets.UTF_8))) throw Failure.invalid();
             return decoded;
         } catch (IllegalArgumentException ex) {
             throw Failure.invalid();
@@ -75,8 +69,13 @@ public final class SkillPackage {
     }
 
     public static ObjectNode merge(
-            JsonNode before, String manifest, List<? extends JsonNode> updates, List<String> deletes) {
-        if (plain(manifest, 65536).getBytes(StandardCharsets.UTF_8).length > 65536
+            JsonNode before,
+            String manifest,
+            JsonNode requirements,
+            List<? extends JsonNode> updates,
+            List<String> deletes) {
+        SkillRequirements.read(requirements);
+        if (PlainText.require(manifest, 65536).getBytes(StandardCharsets.UTF_8).length > 65536
                 || updates.size() > 64 || deletes.size() > 64) throw Failure.invalid();
         var files = new TreeMap<String, JsonNode>();
         if (before != null) for (var file : before.path("files")) files.put(name(file.path("name").textValue()), file);
@@ -100,6 +99,7 @@ public final class SkillPackage {
             }
         }
         var result = JsonNodeFactory.instance.objectNode().put("manifest", manifest);
+        result.set("requirements", requirements.deepCopy());
         var list = result.putArray("files");
         int size = 0;
         for (var file : files.values()) {
@@ -112,6 +112,12 @@ public final class SkillPackage {
     }
 
     public static Published publish(JsonNode draft) {
+        if (!SkillRequirements.read(draft.path("requirements")).issues().isEmpty())
+            throw new Failure(409, "SKILL_REQUIREMENTS_INCOMPLETE");
+        return validateFiles(draft);
+    }
+
+    public static Published validateFiles(JsonNode draft) {
         String raw = draft.path("manifest").asText().strip().replace("\r\n", "\n");
         int split = raw.indexOf("\n---\n", 4);
         if (!raw.startsWith("---\n") || split < 5 || split - 4 > 8192) throw Failure.invalid();
