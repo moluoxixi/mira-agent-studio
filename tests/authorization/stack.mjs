@@ -1,3 +1,4 @@
+import { packages, packageHash, resourcePath } from '../../services/gateway/src/config.ts'
 import { generateKeyPairSync } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -16,7 +17,7 @@ export async function stack(t, options = {}) {
     g = await origin(),
     w = await origin(),
     portal = (await origin()) + '/callback'
-  const mcp = g + '/mcp',
+  const mcp = g + resourcePath(options.tenant ?? 'org'),
     resource = w + '/api/v2',
     pw = random(),
     stockPassword = random(),
@@ -68,9 +69,10 @@ export async function stack(t, options = {}) {
       })),
     ]
   await options.identity?.(config, { resource, mcp, issuer, portal, clients })
+  const operator = options.operator ?? 'operator'
   const accounts = [
     {
-      id: 'operator',
+      id: operator,
       name: '陈敏',
       password: config.federation ? undefined : pw,
       clients: ['portal', 'authorize', 'gateway', ...(options.logins ?? [])],
@@ -91,7 +93,7 @@ export async function stack(t, options = {}) {
         id: 'hz01',
         name: '杭州仓',
         team: 'sales',
-        operator: 'operator',
+        operator,
         reviewer: 'reviewer',
         brokerKey: random(),
         consoleHash: await passwordHash(stockPassword),
@@ -114,10 +116,25 @@ export async function stack(t, options = {}) {
       allowWriteReuse: options.writeReuse,
     },
   }
+  if (options.secondSite)
+    stock.sites.push({
+      ...options.secondSite,
+      brokerKey: random(),
+      consoleHash: await passwordHash(random()),
+    })
   const service = await listen(stock, true)
   t.after(service.close)
   const byId = (id) => ({ id, secret: clients.find((c) => c.id === id).secret })
   const cfg = {
+    compatibility: {
+      tenant: config.tenant,
+      resource,
+      client: 'gateway',
+      scopes: scopes,
+      authority: 'warehouse',
+      adapters: packages.map((name) => ({ name, digest: packageHash(name) })),
+      lowRiskEvidenceSeconds: 5,
+    },
     origin: g,
     issuer,
     tenant: config.tenant,
@@ -142,7 +159,7 @@ export async function stack(t, options = {}) {
       },
       { id: 'screen', name: '库存看板', mode: 'machine', actor: 'screen', actions: ['stock.read'] },
     ],
-    subjects: [{ sub: 'operator', actor: 'operator' }, ...(options.subjects ?? [])],
+    subjects: [{ sub: operator, actor: operator }, ...(options.subjects ?? [])],
     installations: options.installations ?? [],
     eventsKey,
     receiptKey,
@@ -186,6 +203,8 @@ export async function stack(t, options = {}) {
     return (await console.go(w + '/console/decide', { operationId, action }, {}, true)).data
   }
   return {
+    subject: operator,
+    actor: operator,
     issuer,
     g,
     w,
@@ -319,6 +338,7 @@ export async function confirmed(
   revision = 0,
   action = 'stock.submit',
   proofId = random(),
+  occurrence = businessKey,
 ) {
   const { SignJWT } = await import('jose')
   const businessHash =
@@ -328,14 +348,15 @@ export async function confirmed(
   const intent = await new SignJWT({
     businessKey,
     businessHash,
+    occurrence,
     revision,
-    application: 'portal',
+    application: s.application ?? 'portal',
     tenant: s.cfg.tenant,
   })
     .setProtectedHeader({ alg: 'EdDSA', typ: 'mira-intent+jwt' })
     .setIssuer(s.client ?? 'portal')
     .setAudience(s.mcp)
-    .setSubject('operator')
+    .setSubject(s.actor ?? 'operator')
     .setJti(proofId)
     .setIssuedAt()
     .setExpirationTime('4m')

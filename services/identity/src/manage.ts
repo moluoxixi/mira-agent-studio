@@ -31,8 +31,30 @@ const request = z.strictObject({
 })
 export async function enterprise(req: IncomingMessage, res: ServerResponse, dir: Directory, u: URL) {
   const c = authenticated(req, dir)
-  ensure(c && c.redirect && !c.resource, 403, 'forbidden')
+  ensure(c && req.headersDistinct.authorization?.length === 1 && !u.search, 403, 'forbidden')
   if (req.method === 'GET' && u.pathname === '/iam/v1/capabilities') {
+    if (c.resource && c.inspect?.includes(c.resource)) {
+      // Only the registered validator may consume this revocation contract.
+      // No authorization, user profile, token or client secret is returned.
+      const registered = dir.cfg.events.some((e) => e.client === c.id && e.all)
+      const issuedMs = Date.now()
+      const last = dir.db.prepare('SELECT coalesce(max(sequence),0) n FROM delivery WHERE client=?').get(c.id)
+      return reply(res, 200, {
+        issuer: dir.cfg.issuer,
+        tenant: dir.cfg.tenant,
+        appId: c.id,
+        binding: 'IAM-2',
+        evidence: {
+          introspection: 'online',
+          resource: c.resource,
+          issuedMs,
+          expiresMs: issuedMs + 5000,
+          lowRiskReadSeconds: registered ? 5 : 0,
+          watermark: Number(last?.n ?? 0),
+        },
+      })
+    }
+    ensure(c.redirect && !c.resource, 403, 'forbidden')
     return reply(res, 200, {
       issuer: dir.cfg.issuer,
       tenant: dir.cfg.tenant,
@@ -46,6 +68,7 @@ export async function enterprise(req: IncomingMessage, res: ServerResponse, dir:
       clockSeconds: 5,
     })
   }
+  ensure(c.redirect && !c.resource, 403, 'forbidden')
   ensure(req.method === 'POST', 405)
   const r = request.parse(await json(req))
   ensure(c.id === r.appId && r.tenant === dir.cfg.tenant, 403)
@@ -64,10 +87,9 @@ export async function enterprise(req: IncomingMessage, res: ServerResponse, dir:
   ensure(u.pathname === '/iam/v1/access/resolve', 404)
   const verified = await upstreamLive(dir.cfg, r.subject)
   const p = dir.get(r.subject)
+  const effective = dir.admitted(r.subject, c.id)
   const admitted =
-    verified &&
-    !!dir.admitted(r.subject, c.id) &&
-    (!c.logout || (!!r.sid && dir.isCurrent(r.subject, c.id, r.sid)))
+    verified && !!effective && (!c.logout || (!!r.sid && dir.isCurrent(r.subject, c.id, r.sid)))
   return reply(res, 200, {
     issuer: dir.cfg.issuer,
     tenant: r.tenant,
@@ -77,11 +99,11 @@ export async function enterprise(req: IncomingMessage, res: ServerResponse, dir:
     name: admitted ? p?.name : undefined,
     admitted,
     profile: 'C',
-    allow: admitted ? p?.actions : [],
-    deny: [],
+    allow: admitted ? effective.actions : [],
+    deny: admitted ? effective.deny : [],
     revision: p?.revision ?? 0,
     issuedAt: seconds(),
-    expiresAt: seconds() + 5,
+    expiresAt: admitted ? effective.expiresAt : seconds() + 5,
   })
 }
 
@@ -166,6 +188,29 @@ export class Administration {
           escape(p.actions.join('、') || '无') +
           '</p>'
         if (p.id === admin) continue
+        for (const grant of dir.db
+          .prepare(
+            `SELECT app,role,grant_id FROM iam_assignment
+          WHERE org=? AND subject=? AND revoked IS NULL AND ends>? ORDER BY app,role`,
+          )
+          .all(cfg.tenant, p.id, seconds())) {
+          html +=
+            start +
+            '<input type="hidden" name="subject" value="' +
+            escape(p.id) +
+            '">' +
+            '<input type="hidden" name="client" value="' +
+            escape(grant.app) +
+            '">' +
+            '<input type="hidden" name="grant" value="' +
+            escape(grant.grant_id) +
+            '">' +
+            '<input type="hidden" name="revision" value="' +
+            p.revision +
+            '">' +
+            button('withdrawGrant', '撤销 ' + escape(grant.app) + ' 的角色 ' + escape(grant.role)) +
+            '</form>'
+        }
         html +=
           start +
           '<input type="hidden" name="subject" value="' +
@@ -214,7 +259,18 @@ export class Administration {
     } else {
       ensure(admin, 403)
       const action = z
-        .enum(['exit', 'disable', 'enable', 'logout', 'revoke', 'restore', 'recover', 'rotate', 'retire'])
+        .enum([
+          'exit',
+          'disable',
+          'enable',
+          'logout',
+          'revoke',
+          'restore',
+          'recover',
+          'rotate',
+          'retire',
+          'withdrawGrant',
+        ])
         .parse(form.action)
       if (action === 'exit') {
         this.sessions.delete(session)
@@ -255,8 +311,27 @@ export class Administration {
         dir.write(() => {
           const p = dir.get(sub)
           ensure(p && dir.get(admin)?.revision === current?.revision, 403)
-          const target = action === 'revoke' || action === 'restore' ? id.parse(form.client) : undefined
-          if (action === 'restore')
+          const target =
+            action === 'revoke' || action === 'restore' || action === 'withdrawGrant'
+              ? id.parse(form.client)
+              : undefined
+          if (action === 'withdrawGrant') {
+            ensure(
+              target && p.clients.includes(target) && String(p.revision) === form.revision,
+              409,
+              'stale_grant',
+            )
+            ensure(
+              dir.db
+                .prepare(
+                  `UPDATE iam_assignment SET revoked=? WHERE org=? AND app=? AND subject=?
+              AND grant_id=? AND revoked IS NULL AND ends>?`,
+                )
+                .run(p.revision + 1, cfg.tenant, target, sub, id.parse(form.grant), seconds()).changes === 1,
+              409,
+              'stale_grant',
+            )
+          } else if (action === 'restore')
             ensure(
               p.active && restorable(dir, sub, p.clients).some((c) => c.id === target),
               409,
@@ -264,6 +339,7 @@ export class Administration {
             )
           else if (target) ensure(p.clients.includes(target))
           dir.invalidate(sub, target)
+          dir.db.prepare('UPDATE iam_org SET revision=revision+1 WHERE org=?').run(cfg.tenant)
           const active = action === 'disable' ? false : action === 'enable' ? true : p.active
           dir.db
             .prepare('UPDATE people SET active=?,revision=revision+1,hash=?,clients=? WHERE id=?')
@@ -271,15 +347,38 @@ export class Administration {
               Number(active),
               hash ?? p.hash,
               JSON.stringify(
-                action === 'restore' ? [...p.clients, target] : p.clients.filter((c) => c !== target),
+                action === 'restore'
+                  ? [...p.clients, target]
+                  : action === 'revoke'
+                    ? p.clients.filter((c) => c !== target)
+                    : p.clients,
               ),
               sub,
             )
           const event = secret()
           dir.db
             .prepare('INSERT INTO history VALUES(?,?,?,?,?,?)')
-            .run(event, sub, target ?? null, action === 'restore' ? 'enable' : action, seconds(), admin)
+            .run(
+              event,
+              sub,
+              target ?? null,
+              action === 'restore' ? 'enable' : action === 'withdrawGrant' ? 'revoke' : action,
+              seconds(),
+              admin,
+            )
           for (const c of cfg.events.filter((c) => c.all || !target || target === c.client)) {
+            if (c.authorityEpoch) {
+              // Session invalidation and changes to individual grants are checked online.
+              if (!['disable', 'enable', 'revoke', 'restore'].includes(action)) continue
+              if (
+                !target &&
+                !p.clients.includes(c.client) &&
+                !dir.db
+                  .prepare("SELECT 1 FROM history WHERE subject=? AND client=? AND kind='revoke'")
+                  .get(sub, c.client)
+              )
+                continue
+            }
             dir.db
               .prepare(
                 'INSERT INTO delivery SELECT ?,?,?,NULL,coalesce(max(sequence),0)+1 FROM delivery WHERE client=?',

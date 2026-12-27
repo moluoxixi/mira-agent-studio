@@ -284,3 +284,170 @@ test('AC43/45/83 两个登记应用和个人找回。错误授权与跨客户端
   assert.equal(login.status, 200)
   assert.ok(login.data.id_token)
 })
+
+test('IAM-2 I8 取证契约按已登记验证方、租户、撤权水位提供，非验证客户端不可继承', async (t) => {
+  const { stack } = await import('./stack.mjs')
+  const s = await stack(t, { events: true })
+  const endpoint = s.issuer + '/iam/v1/capabilities'
+  const read = (client) => fetch(endpoint, { headers: { authorization: basic(client.id, client.secret) } })
+  const response = await read(s.cfg.downstream)
+  assert.equal(response.status, 200)
+  const result = await response.json()
+  assert.deepEqual(
+    [result.binding, result.appId, result.tenant, result.issuer],
+    ['IAM-2', 'gateway', 'org', s.issuer],
+  )
+  assert.equal(result.evidence.introspection, 'online')
+  assert.equal(result.evidence.lowRiskReadSeconds, 5)
+  assert.ok(result.evidence.expiresMs > result.evidence.issuedMs)
+  assert.equal((await read(s.cfg.screen)).status, 403)
+  assert.equal((await fetch(endpoint)).status, 403)
+  assert.ok(!JSON.stringify(result).includes(s.cfg.downstream.secret))
+})
+
+test('T49 同名角色按应用隔离，组内显式拒绝优先，过期分配失效且管理员撤销产生 I5', async (t) => {
+  const issuer = await origin(),
+    owner = random(),
+    a = random(),
+    b = random()
+  const cfg = authority(issuer, data(t), [
+    { id: 'alpha', name: '甲', secret: a, redirect: (await origin()) + '/cb', scopes: ['openid'] },
+    { id: 'beta', name: '乙', secret: b, redirect: (await origin()) + '/cb', scopes: ['openid'] },
+  ])
+  cfg.events = [{ client: 'alpha', target: (await origin()) + '/events', key: random() }]
+  cfg.directory = {
+    subjects: [
+      { id: 'buyers', kind: 'group' },
+      { id: 'china', kind: 'department' },
+    ],
+    edges: [
+      { member: 'user', parent: 'buyers' },
+      { member: 'buyers', parent: 'china' },
+    ],
+    applications: [
+      {
+        appId: 'alpha',
+        version: 1,
+        actions: ['read', 'write', 'old'],
+        roles: [
+          { id: 'manager', allow: ['read', 'write'] },
+          { id: 'deny', deny: ['write'] },
+          { id: 'past', allow: ['old'] },
+        ],
+        assignments: [
+          { id: 'assignment', subject: 'user', role: 'manager' },
+          { id: 'restrict', subject: 'china', role: 'deny' },
+          { id: 'expired', subject: 'buyers', role: 'past', until: 1 },
+        ],
+      },
+      {
+        appId: 'beta',
+        version: 1,
+        actions: ['approve'],
+        roles: [{ id: 'manager', allow: ['approve'] }],
+        assignments: [{ id: 'assignment', subject: 'user', role: 'manager' }],
+      },
+    ],
+  }
+  const users = [
+    { id: 'user', name: '采购员', clients: ['alpha', 'beta'], actions: ['legacy'], password: random() },
+    { id: 'admin', name: '管理员', clients: [], actions: ['iam.admin'], password: owner },
+  ]
+  await initialize(cfg, users)
+  const service = await serveIdentity(cfg)
+  t.after(service.close)
+  const ui = browser()
+  const access = async (appId, secret) =>
+    (
+      await ui.go(
+        issuer + '/iam/v1/access/resolve',
+        { tenant: 'org', appId, subject: 'user' },
+        { authorization: basic(appId, secret) },
+        true,
+      )
+    ).data
+  const first = await access('alpha', a)
+  assert.deepEqual(first.allow, ['read'])
+  assert.deepEqual(first.deny, ['write'])
+  assert.deepEqual((await access('beta', b)).allow, ['approve'])
+  const visit = async (fields) => {
+    const page = await ui.go(issuer + '/admin')
+    const csrf = page.body.match(/name="csrf" value="([^"]+)"/)[1]
+    return ui.go(issuer + '/admin', { csrf, ...fields })
+  }
+  assert.equal((await visit({ action: 'login', account: 'admin', password: owner })).status, 303)
+  const revoke = {
+    action: 'withdrawGrant',
+    subject: 'user',
+    client: 'alpha',
+    grant: 'assignment',
+    revision: '1',
+  }
+  assert.equal((await visit(revoke)).status, 303)
+  assert.equal((await visit(revoke)).status, 409)
+  const after = await access('alpha', a)
+  assert.deepEqual(after.allow, [])
+  assert.ok(after.revision > first.revision)
+  assert.deepEqual((await access('beta', b)).allow, ['approve'])
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(cfg.folder + '/authority.sqlite', { readOnly: true })
+  try {
+    assert.equal(
+      db
+        .prepare(
+          "SELECT count(*) n FROM delivery JOIN history USING(event) WHERE delivery.client='alpha' AND history.kind='revoke'",
+        )
+        .get().n,
+      1,
+    )
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
+  } finally {
+    db.close()
+  }
+  await service.close()
+  await assert.rejects(serveIdentity({ ...cfg, tenant: 'other' }), /registration_mismatch/)
+  cfg.directory.edges.push({ member: 'china', parent: 'buyers' })
+  const other = data(t)
+  await assert.rejects(
+    initialize({ ...cfg, folder: other, guard: other + '/fence.db' }, users),
+    /invalid_hierarchy/,
+  )
+})
+
+test('T49 多个登录应用共享人员时，不给未声明动作清单的应用推断权限', async (t) => {
+  const issuer = await origin(),
+    secret = random()
+  const clients = await Promise.all(
+    ['alpha', 'beta'].map(async (id) => ({
+      id,
+      name: id,
+      secret,
+      redirect: (await origin()) + '/cb',
+      scopes: ['openid'],
+    })),
+  )
+  const cfg = authority(issuer, data(t), clients)
+  const users = [
+    {
+      id: 'user',
+      name: '采购员',
+      clients: ['alpha', 'beta'],
+      actions: ['approve', 'read'],
+      password: random(),
+    },
+    { id: 'admin', name: '管理员', clients: [], actions: ['iam.admin'], password: random() },
+  ]
+  await initialize(cfg, users)
+  const service = await serveIdentity(cfg)
+  t.after(service.close)
+  for (const appId of ['alpha', 'beta']) {
+    const access = await browser().go(
+      issuer + '/iam/v1/access/resolve',
+      { tenant: 'org', appId, subject: 'user' },
+      { authorization: basic(appId, secret) },
+      true,
+    )
+    assert.equal(access.status, 200)
+    assert.deepEqual(access.data.allow, [])
+  }
+})

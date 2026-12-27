@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { posix } from 'node:path'
 
 export class ApiError extends Error {
@@ -105,7 +105,10 @@ export function newTeam() {
   return {
     id: 'team-' + id(),
     boxes: new Map(),
+    retired: new Map(),
+    stats: { create: 0, connect: 0, delete: 0, revoked: 0 },
     cursors: new Map(),
+    agentic: new Map(),
     volumes: new Map([
       ['mira-session', freshStore()],
       ['mira-data', freshStore()],
@@ -113,11 +116,92 @@ export function newTeam() {
   }
 }
 
+// The storage witness lives outside the sandbox API, scoped to one mock team.
+export function provision(team, metadata, binding, version) {
+  const key = metadata['fc.sandbox.storage.agenticfs']
+  requireThat(team && key && !team.agentic.has(key))
+  let store = { ...freshStore(), binding, metadata }
+  team.agentic.set(key, store)
+  function path(name) {
+    requireThat(/^(workspace|artifacts|harness)\//.test(name))
+    absolute('/' + name)
+    return '/' + name
+  }
+  return {
+    clientID: team.id,
+    binding,
+    version,
+    metadata,
+    // Replace the entire active view at once. A failed validation leaves the old view untouched.
+    replace(request, sandboxID, entries) {
+      requireThat(Array.isArray(entries) && entries.length <= 512)
+      const attached = [...team.boxes.values()].filter((box) => box.active === store)
+      requireThat(
+        sandboxID === undefined
+          ? attached.length === 0
+          : attached.length === 1 &&
+              attached[0].sandboxID === sandboxID &&
+              attached[0].metadata['mira-request'] === request,
+        403,
+      )
+      const next = { ...freshStore(), binding, metadata, request }
+      const names = new Set()
+      for (const entry of entries) {
+        const key = path(entry.name)
+        const canonical = key.normalize('NFC').toLowerCase()
+        requireThat(
+          !names.has(canonical) && typeof entry.content === 'string' && entry.content.length <= 2796204,
+        )
+        const bytes = Buffer.from(entry.content, 'base64')
+        requireThat(
+          bytes.length === entry.bytes &&
+            bytes.length <= 2 * 1024 * 1024 &&
+            bytes.toString('base64') === entry.content &&
+            createHash('sha256').update(bytes).digest('hex') === entry.hash,
+        )
+        names.add(canonical)
+        next.size += bytes.length
+        requireThat(next.size <= 8 * 1024 * 1024)
+        next.files.set(key, bytes)
+      }
+      for (const name of names) {
+        for (let dir = posix.dirname(name); dir !== '/'; dir = posix.dirname(dir))
+          requireThat(!names.has(dir))
+      }
+      requireThat(usage(team) - store.size + next.size <= fileBudget)
+      team.agentic.set(key, next)
+      for (const box of attached) box.active = next
+      store = next
+    },
+    read: async (name) => {
+      const data = store.files.get(path(name))
+      return data && Buffer.from(data)
+    },
+    write: async (name, bytes) => {
+      const key = path(name)
+      requireThat(
+        bytes.length <= 2 * 1024 * 1024 && store.files.size < 512 && store.size + bytes.length <= fileBudget,
+      )
+      store.size += bytes.length - (store.files.get(key)?.length ?? 0)
+      store.files.set(key, Buffer.from(bytes))
+    },
+    remove: async (name) => {
+      const key = path(name)
+      store.size -= store.files.get(key)?.length ?? 0
+      store.files.delete(key)
+    },
+  }
+}
+
 export function expire(team, at) {
   for (const [key, box] of team.boxes) {
     if (box.state === 'running' && box.end <= at) {
       if (box.lifecycle.onTimeout === 'pause') pause(box, box.end)
-      else team.boxes.delete(key)
+      else {
+        if (box.active)
+          team.retired.set(key, { request: box.metadata['mira-request'], binding: box.active.binding })
+        team.boxes.delete(key)
+      }
     }
     if (box.state === 'paused' && box.pausedAt + pauseRetention <= at) team.boxes.delete(key)
   }
@@ -187,6 +271,20 @@ export function create(team, body, at, v2) {
   requireThat(body.allow_internet_access === undefined || typeof body.allow_internet_access === 'boolean')
   requireThat(team.boxes.size < 128, 429, 'Local mock capacity reached')
   dictionary(body.envVars) // Never retain or echo process secrets. No code runs here.
+  const key = metadata?.['fc.sandbox.storage.agenticfs']
+  const active = team.agentic.get(key)
+  if (key !== undefined) {
+    requireThat(
+      active &&
+        (!active.request ||
+          (active.request === metadata['mira-request'] &&
+            ![...team.boxes.values()].some((box) => box.active === active))) &&
+        !body.volumeMounts &&
+        Object.entries(active.metadata).every(([name, value]) => metadata[name] === value),
+      403,
+      'Unverified mount',
+    )
+  }
   const box = {
     sandboxID: 'mock' + id(),
     templateID,
@@ -197,6 +295,7 @@ export function create(team, body, at, v2) {
     state: 'running',
     metadata: dictionary(metadata),
     internet: body.allow_internet_access ?? true,
+    active,
     lifecycle: { onTimeout: autoPause ? 'pause' : 'kill', autoResume: autoResume.enabled },
     mounts: body.volumeMounts === undefined ? [] : validateMounts(team, [], body.volumeMounts),
     local: freshStore(),
@@ -204,6 +303,7 @@ export function create(team, body, at, v2) {
   resume(box, at, timeout)
   // Aliyun explicitly does not deduplicate create. Reconcile by metadata.
   team.boxes.set(box.sandboxID, box)
+  team.stats.create++
   return [201, connection(box)]
 }
 function decoded(value) {
@@ -262,12 +362,15 @@ export function manage(team, sandboxID, op, body, at) {
     case 'GET':
       return [200, detail(box)]
     case 'DELETE':
+      team.stats.delete++
+      team.retired.set(sandboxID, { request: box.metadata['mira-request'], binding: box.active?.binding })
       team.boxes.delete(sandboxID)
       return [204]
     case 'connect': {
       fields(body, ['timeout', 'memory'])
       requireThat(body.memory === undefined || body.memory === true, 400, 'Reboot not supported')
       const restored = resume(box, at, body.timeout)
+      team.stats.connect++
       return [restored ? 201 : 200, connection(box)]
     }
     case 'timeout':
@@ -282,6 +385,7 @@ export function manage(team, sandboxID, op, body, at) {
       pause(box, at)
       return [204]
     case 'fc-volume-mounts':
+      requireThat(!box.active, 409, 'Dynamic mount already active')
       fields(body, ['namedVolumeMounts'])
       requireThat(box.state === 'running', 409, 'Sandbox is paused')
       box.mounts = validateMounts(team, box.mounts, body.namedVolumeMounts, [...box.local.files.keys()])
@@ -289,6 +393,13 @@ export function manage(team, sandboxID, op, body, at) {
     default:
       throw new ApiError(501, 'Not implemented by this local mock')
   }
+}
+
+function usage(team) {
+  return (
+    [...team.boxes.values()].reduce((n, b) => n + b.local.size, 0) +
+    [...team.volumes.values(), ...team.agentic.values()].reduce((n, v) => n + v.size, 0)
+  )
 }
 
 export function dataPlane(teams, headers, health, path, bytes, at) {
@@ -303,16 +414,15 @@ export function dataPlane(teams, headers, health, path, bytes, at) {
   absolute(path)
   const mount = box.mounts.find((m) => below(path, m.path))
   requireThat(!mount || path !== mount.path)
-  const store = mount ? team.volumes.get(mount.name) : box.local
-  const key = mount ? path.slice(mount.path.length) : path
+  if (box.active) requireThat(/^\/mnt\/mira\/(workspace|artifacts|harness)\/.+/.test(path), 403)
+  const store = box.active ?? (mount ? team.volumes.get(mount.name) : box.local)
+  const key = box.active ? path.slice('/mnt/mira'.length) : mount ? path.slice(mount.path.length) : path
   const previous = store.files.get(key)
   if (bytes === undefined) {
     requireThat(previous !== undefined, 404, 'File not found')
     return [200, previous]
   }
-  const used =
-    [...team.boxes.values()].reduce((n, b) => n + b.local.size, 0) +
-    [...team.volumes.values()].reduce((n, v) => n + v.size, 0)
+  const used = usage(team)
   const delta = bytes.length - (previous?.length ?? 0)
   requireThat(
     used + delta <= fileBudget && (previous || store.files.size < 512),

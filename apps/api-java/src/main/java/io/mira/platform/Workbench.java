@@ -7,6 +7,7 @@ import com.sun.net.httpserver.HttpExchange;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.sql.SQLException;
@@ -122,31 +123,39 @@ final class Workbench implements AutoCloseable {
         return result;
     }
 
+    record Asset(String type, String policy, byte[] bytes) {}
+
+    static Asset asset(Path web, String path, String query) throws IOException {
+        String file = path.equals("/") ? "index.html" : path.substring(1);
+        if (!file.matches("index[.]html|site-frame[.]html|mira[.]svg|assets/[a-zA-Z0-9_.-]+[.](m?js|css)")
+                || query != null)
+            throw Failure.invisible();
+        Path asset = web.resolve(file);
+        if (!Files.isRegularFile(asset) || !asset.toRealPath().equals(web.toRealPath().resolve(file)))
+            throw Failure.invisible();
+        String type = file.endsWith("js") ? "text/javascript"
+                : file.endsWith(".css") ? "text/css"
+                : file.endsWith(".svg") ? "image/svg+xml" : "text/html";
+        byte[] bytes = Files.readAllBytes(asset);
+        String policy = file.equals("site-frame.html")
+                ? "sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; frame-src 'self'; "
+                        + "base-uri 'none'; form-action 'none'; img-src data:; style-src 'unsafe-inline'; "
+                        + "script-src 'unsafe-inline'"
+                : "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                        + "object-src 'none'; frame-ancestors 'none'; base-uri 'none'";
+        return new Asset(type, policy, bytes);
+    }
+
+    static void serve(Path web, HttpExchange exchange, String path) throws IOException {
+        var asset = asset(web, path, exchange.getRequestURI().getRawQuery());
+        exchange.getResponseHeaders().set("Content-Security-Policy", asset.policy());
+        Main.respond(exchange, 200, asset.type(), asset.bytes());
+    }
+
     Object dispatch(HttpExchange exchange, String path) {
         try {
             if (exchange.getRequestMethod().equals("GET") && !path.startsWith("/api/")) {
-                String file = path.equals("/") ? "index.html" : path.substring(1);
-                if (!file.matches("index[.]html|mira[.]svg|assets/[a-zA-Z0-9_.-]+[.](js|css)")
-                        || exchange.getRequestURI().getRawQuery() != null)
-                    throw Failure.invisible();
-                String type =
-                        file.endsWith(".js")
-                                ? "text/javascript"
-                                : file.endsWith(".css")
-                                        ? "text/css"
-                                        : file.endsWith(".svg") ? "image/svg+xml" : "text/html";
-                if (!java.nio.file.Files.isRegularFile(web.resolve(file)))
-                    throw Failure.invisible();
-                var bytes = java.nio.file.Files.readAllBytes(web.resolve(file));
-                exchange.getResponseHeaders()
-                        .set(
-                                "Content-Security-Policy",
-                                "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src"
-                                    + " 'self' data:; object-src 'none'; frame-ancestors 'none';"
-                                    + " base-uri 'none'");
-                exchange.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
-                exchange.sendResponseHeaders(200, bytes.length);
-                exchange.getResponseBody().write(bytes);
+                serve(web, exchange, path);
                 return null;
             }
             if (path.equals("/api/oidc/callback") && exchange.getRequestMethod().equals("GET")) {

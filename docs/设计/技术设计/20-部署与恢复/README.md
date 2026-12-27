@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [19 日志与治理](../19-日志与治理/README.md)　/　下一章 [21 跨模块调用链](../21-跨模块调用链/README.md)　/　交互对应 [11 企业接入与资源配置](../../交互设计/11-团队与平台设置/README.md) · [12 用量日志与恢复](../../交互设计/12-用量日志与恢复/README.md)
 
-**企业接入目标（待实施）。** 首装从独立空库开始。仅允许同一安装、同一后端、同方言、同版 DB03 受信恢复。先核来源代次、撤销和未决单。下文开发版命令只用于源码对照，不作为正式安装或接管入口。
+**企业接入规则。** 首装从独立空库开始。仅允许同一安装、同一后端、同方言、同版 DB03 受信恢复。先核来源代次、撤销和未决单。下文开发版命令只用于源码对照，不作为正式安装或接管入口。
 
 **恢复的开放顺序。** 按[恢复一致性](../../评审稿/全平台数据库设计.md#recovery-cut)在隔离区验证备份边界，先合入权威成员代次、撤权、删除、保全和未决处置，再检查发布版、来源与接收修订、默认及试点、固定引用、原任务和原号。历史选择只供追溯。试点过期、旧关系失效、审批人已变、时限已过、原单不明或依赖停用时分别保持关闭。不能用较早的授权快照恢复较新的业务。
 
@@ -107,7 +107,7 @@
 ### 实现入口
 
 - [Java 平台入口](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)　`apps/api-java/src/main/java/io/mira/platform/Main.java`
-- [Hono 骨架入口](../../../../apps/api-hono/src/bootstrap/main.ts)　`apps/api-hono/src/bootstrap/main.ts`（原 `apps/api/src/bootstrap/main.ts`、`http.ts` 已移除）
+- [Hono 启动入口](../../../../apps/api-hono/src/bootstrap/main.ts)　`apps/api-hono/src/bootstrap/main.ts`（原 `apps/api/src/bootstrap/main.ts`、`http.ts` 已移除）
 - [工作区提供方](../../../../packages/runner/src/controller.ts)　`packages/runner/src/controller.ts`
 - [存储选择](../../../../apps/api/src/infrastructure/storage/storage.ts)　`apps/api/src/infrastructure/storage/storage.ts`
 - [本机快照](../../../../apps/api/src/infrastructure/storage/backup.ts)　`apps/api/src/infrastructure/storage/backup.ts`

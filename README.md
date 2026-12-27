@@ -2,28 +2,31 @@
 
 ## 当前开发入口
 
-在仓库根目录使用 Node.js 24.12 及以上版本，先执行 `npm ci`。开发与评审按改动范围阅读 [Vue](apps/web/AGENTS.md)、[Java](apps/api-java/AGENTS.md) 和 [Hono](apps/api-hono/AGENTS.md) 规范。[通用规范](.agents/rules/common/)列出官方资料和企业公开指南，[目录规范](.agents/rules/directories.md)说明各工作区的职责。
+在仓库根目录使用 Node.js 24.12 及以上版本，先执行 `npm ci`。开发与评审按改动范围阅读 [Vue](apps/web/AGENTS.md)、[Java](apps/api-java/AGENTS.md) 和 [Hono](apps/api-hono/AGENTS.md) 规范。[外部工程基准](.agents/rules/standards.md)收口上游标准与项目覆写，[目录规范](.agents/rules/directories.md)说明各工作区的职责。
 
 | 用途 | 运行方式 | 当前范围 |
 | --- | --- | --- |
 | Vue 开发 | `npm run dev` | Vite 单独启动前端。需要登录或业务数据时使用 Java 工作台。 |
-| Hono 骨架 | `npm run dev:hono` 热重载，`npm start` 或 `npm run start:hono` 普通启动 | 默认仅监听 `127.0.0.1:4311`，只提供 [GET /healthz](http://127.0.0.1:4311/healthz)。通过环境变量 `MIRA_HONO_PORT` 改端口。 |
+| Hono | `npm run dev:hono` 热重载，`npm start` 或 `npm run start:hono` 普通启动 | 默认监听 `127.0.0.1:4311`，未配置时仅提供 [GET /healthz](http://127.0.0.1:4311/healthz)。通过 `MIRA_HONO_PORT` 改端口。 |
+| DB03 本地独立安装 | 按[空库初始化与权限配置](platform/v1/db03.md)选择 Java 或 Hono | 分别配置 SQLite、独立见证和安装密钥。启用 `access` 后由所选后端托管同一份工作台构建。 |
 | Java 工作台 | 按[授权部署与联验](docs/授权部署与联验.md)构建和初始化，再执行 `npm run authorization -- java` 或双击 [启动 Mira.command](启动%20Mira.command) | 默认访问 [127.0.0.1:58150](http://127.0.0.1:58150/)，依赖 JDK 21、Maven 3.9 和独立仓储工程。 |
-| 构建与测试 | `npm run build` 后用 `npm run start:built` 启动 Hono。`npm test` 跑常规回归，`npm run platform:verify` 验证 Java 平台 | [测试入口](docs/设计/技术设计/22-工程索引/05-测试入口.md)列出各套件。`npm run verify` 覆盖现有模块，旧 HTTP 全链路验收已停用。 |
+| 构建与测试 | `npm run build` 后用 `npm run start:built` 启动 Hono。`npm test` 跑常规回归，`npm run platform:verify` 和 `npm run authorization:verify` 分别验证平台与授权 | [测试入口](docs/设计/技术设计/22-工程索引/05-测试入口.md)列出各套件。[本地验收记录](task/本地验收.md)区分双端独立回环和现场待验项。 |
 
-NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、协议客户端及[本机备份与恢复](scripts/data.ts)、[中心备份与恢复](scripts/central.ts)所需代码。原库不会自动迁移。Hono 暂不提供工作台、业务路由或数据访问。
+NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、协议客户端及[本机备份与恢复](scripts/data.ts)、[中心备份与恢复](scripts/central.ts)所需代码。原库不会自动迁移。Java 是当前正式入口。DB03 两端分库部署，不转发业务请求，不能共用安装。
 
 ## 产品与部署资料
 
-**运行环境与会话恢复**　企业授权安装已在回环模拟卷和受信节点复制目录测试档核验按回执办结、原绑定恢复后重新查询。实机调度与跨节点恢复仍待联验。　[沙箱生命周期与会话恢复](docs/设计/沙箱生命周期与会话恢复.md)明确阿里云自动浅休眠、超时销毁和 AgenticFS 挂载，OpenSandbox 优先 Fast Sandbox 跨节点恢复。[复审](docs/设计/方案多维度审核报告.md#sandbox-review) · [开发任务](task/04-sandbox-and-recovery.md) · [验收场景](task/04-sandbox-and-recovery.md)。阿里云实联待通知。
+**实施计划**　[任务依赖与分域验收](task/README.md) · [设计与任务评审](docs/设计/方案多维度审核报告.md#delivery-review) · [阿里云参考项目取舍](docs/设计/沙箱生命周期与会话恢复.md#hub-reference)。Java 独立签收，Fast 与阿里云各自验证。
+
+**运行环境与会话恢复**　企业授权安装已在回环模拟卷和受信节点复制目录测试档核验按回执办结、原绑定恢复后重新查询。实机调度与跨节点恢复仍待联验。　[沙箱生命周期与会话恢复](docs/设计/沙箱生命周期与会话恢复.md)明确阿里云自动浅休眠、超时销毁和 AgenticFS 挂载，OpenSandbox 优先 Fast Sandbox 跨节点恢复。[复审](docs/设计/方案多维度审核报告.md#sandbox-review) · [开发任务](task/04-sandbox-and-recovery.md) · [验收场景](task/04-sandbox-and-recovery.md#sa)。阿里云实联待通知。
 
 **设计目标**　[业务空间](docs/设计/业务空间与成员消息.md)按租户选择手动创建或企业消息同步，Mira 管资源与共享。[独立 MCP 网关](docs/设计/MCP统一授权网关.md#write)支持外部应用代表用户写入。业务审批、数据权限和执行结果由企业负责。
 
-**[OIDC 登录与业务授权设计](docs/设计/OIDC与业务Token适配.md)**　默认 OIDC 与 OAuth 2.0。独立权限产品也可签发，网关按目标选择适配包，逐次验权并按需复用业务凭据。[新方案](docs/设计/OIDC与业务Token适配.md#reuse)将工具开放与 A 按工具、C 按业务系统复用分开。并发获取、减少重复取证和恢复边界见[复审与放行条件](docs/设计/方案多维度审核报告.md#lifecycle-review)。[历史证据](task/02-mcp-gateway-and-reuse.md)与[52 项待验](task/02-mcp-gateway-and-reuse.md)分开记录。[18 项开发](task/02-mcp-gateway-and-reuse.md) · [136 项验收](task/02-mcp-gateway-and-reuse.md) · [网关原 48 项](task/02-mcp-gateway-and-reuse.md)。
+**[OIDC 登录与业务授权设计](docs/设计/OIDC与业务Token适配.md)**　默认 OIDC 与 OAuth 2.0。独立权限产品也可签发，网关按目标选择适配包，逐次验权并按需复用业务凭据。[新方案](docs/设计/OIDC与业务Token适配.md#reuse)将工具开放与 A 按工具、C 按业务系统复用分开。并发获取、减少重复取证和恢复边界见[复审与放行条件](docs/设计/方案多维度审核报告.md#lifecycle-review)。[历史复审](docs/设计/方案多维度审核报告.md#auth-review)与[52 项待验](task/02-mcp-gateway-and-reuse.md#reuse-cases)分开记录。[授权分工](task/02-mcp-gateway-and-reuse.md) · [136 项验收](task/02-mcp-gateway-and-reuse.md#ac) · [网关原 48 项](task/02-mcp-gateway-and-reuse.md#mc)。
 
 [Java 工作台](http://127.0.0.1:58150/)　·　[技术设计](docs/设计/技术设计/README.md)　·　[技术速览](docs/设计/技术设计/00-项目全景/技术速览.md)　·　[交互设计](docs/设计/交互设计/README.md)　·　[系统设计首页](docs/设计/index.html)　·　[部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md)　·　[数字员工](docs/设计/交互设计/07-数字员工/README.md)
 
-**企业接入整体目标，部分实施。** [管理菜单与企业接入](docs/设计/企业接入与管理菜单.md) · [独立统一权限系统与接口契约](docs/设计/统一权限系统与接入契约.md) · [架构与审核](docs/设计/方案多维度审核报告.md#iam-review) · [开发任务](task/01-identity-and-space.md) · [场景验收](task/01-identity-and-space.md)。企业掌握应用授权、人员、业务审批及执行。Mira 使用原工作台，不再要求加入团队。
+**企业接入整体目标，部分实施。** [管理菜单与企业接入](docs/设计/企业接入与管理菜单.md) · [独立统一权限系统与接口契约](docs/设计/统一权限系统与接入契约.md) · [架构与审核](docs/设计/方案多维度审核报告.md#iam-review) · [开发任务](task/01-identity-and-space.md) · [场景验收](task/01-identity-and-space.md#ea)。企业掌握应用授权、人员、业务审批及执行。Mira 使用原工作台，不再要求加入团队。
 
 ## 历史体验资料与本机操作边界
 
@@ -35,7 +38,7 @@ NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、�
 
 ### 早期联调资料
 
-[企业部署与接入](platform/README.md) · [平台任务和验收进度](task/01-identity-and-space.md) · [知识库适配表](platform/v1/providers.md) · [独立库存系统](platform/v1/inventory.md) · [阿里云沙箱接口模拟](platform/tools/aliyun-sandbox/README.md)
+[企业部署与接入](platform/README.md) · [平台任务与验收条件](task/01-identity-and-space.md#ba) · [知识库适配表](platform/v1/providers.md) · [独立库存系统](platform/v1/inventory.md) · [阿里云沙箱接口模拟](platform/tools/aliyun-sandbox/README.md)
 
 ## 查看任务进度和恢复记录
 
@@ -43,7 +46,7 @@ NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、�
 
 默认使用本机执行器。已配置环境若锁定旧镜像，请在「运行环境」重新检查后启用。独立执行节点、预热和任务结束提醒均需额外配置。部署管理员可在「平台管理 → 运行巡检」查看待核对数量。
 
-[运行环境与接管](docs/设计/技术设计/11-运行环境/README.md) · [部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md) · [ARCH-01 至 12](task/README.md#arch)
+[运行环境与接管](docs/设计/技术设计/11-运行环境/README.md) · [部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md) · [执行与恢复任务](task/04-sandbox-and-recovery.md#sb)
 
 ## 先看技术设计，再按业务找交互
 

@@ -15,3 +15,5 @@ export const libraryPaths = {
   citation: 'knowledge/citation',
   search: 'knowledge/search',
 } as const
+
+export const sourcePaths = { issue: 'knowledge/issue', withdraw: 'knowledge/withdraw' } as const

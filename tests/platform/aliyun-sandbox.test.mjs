@@ -1,6 +1,36 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { startSandboxMock } from '../../platform/tools/aliyun-sandbox/mock.mjs'
+
+test('阿里云模拟 | 从 npm 中断本地服务后清除本次临时配置', { timeout: 15000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'mira-mock-cli-'))
+  const child = spawn('npm', ['run', '--silent', 'platform:mock:aliyun', '--', '0', dir], {
+    detached: true,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  const closed = once(child, 'close')
+  t.after(async () => {
+    if (child.pid && child.exitCode === null && child.signalCode === null) process.kill(-child.pid, 'SIGTERM')
+    await closed
+    rmSync(dir, { recursive: true, force: true })
+  })
+  let output = ''
+  for await (const chunk of child.stdout) {
+    output += chunk
+    if (!output.includes('/client.json\n')) continue
+    assert.equal(readdirSync(dir).length, 1)
+    process.kill(-child.pid, 'SIGINT')
+    await closed
+    assert.deepEqual(readdirSync(dir), [])
+    return
+  }
+  assert.fail('本地模拟服务未就绪')
+})
 
 async function fixture(t) {
   let time = Date.now()
@@ -255,4 +285,128 @@ test('阿里云模拟 | 恢复查空也不能改为重发创建，卷访问与�
   assert.deepEqual(await trial.read(a, 'a', 'v1'), first)
   await trial.terminate(a)
   await trial.terminate(b)
+})
+
+test('SA05–08/26/28 · a separate AgenticFS witness verifies both directions, stale channels cannot read reused compute', async (t) => {
+  const { openAliyun, agenticMetadata } = await import('@mira/runner/aliyun')
+  let at = 1000,
+    epoch = 1
+  const cloud = await startSandboxMock({ now: () => at, teams: 2 })
+  t.after(() => cloud.close())
+  const account = {
+    apiUrl: cloud.apiUrl,
+    apiKey: cloud.keys[0],
+    clientID: cloud.clients[0],
+    region: 'cn-test',
+    account: 'scope',
+    templateID: 'template-aliyun',
+  }
+  const mount = {
+    role: 'acs:ram::1234567890123456:role/agent-one',
+    storage: {
+      userID: 65532,
+      groupID: 65532,
+      mountPoints: [{ serverAddr: 'example.nas.invalid:/s-1', mountDir: '/mnt/mira' }],
+    },
+    vpc: { vpcId: 'vpc-1', securityGroupId: 'sg-1', vSwitchIds: ['vsw-1'] },
+  }
+  const binding = 'a'.repeat(64)
+  const intent = { requestId: 'request-a', binding, timeoutSeconds: 1200, deadline: 1201000, mount }
+  const store = cloud.provision(0, agenticMetadata(mount), binding, 1)
+  const other = cloud.provision(1, agenticMetadata(mount), binding, 1)
+  const calls = []
+  const opts = (version) => ({
+    now: () => at,
+    authorize: () => epoch === version,
+    send: async (url, init) => {
+      calls.push(init.method + ' ' + new URL(url).pathname)
+      return fetch(url, init)
+    },
+  })
+  const first = openAliyun(account, intent, opts(1))
+  const box = await first.create()
+  assert.ok(box)
+  const key = 'workspace/库存.xlsx'
+  await assert.rejects(first.read(key))
+  assert.equal(await first.prove(other, 1), false)
+  assert.equal(await first.prove(store, 2), false)
+  const beforeProbe = calls.length
+  for (const field of ['userID', 'groupID']) {
+    const metadata = agenticMetadata({ ...mount, storage: { ...mount.storage, [field]: 65531 } })
+    assert.equal(await first.prove({ ...store, metadata }, 1), false)
+  }
+  assert.equal(calls.length, beforeProbe)
+  assert.equal(await first.prove({ ...store, read: async () => Buffer.alloc(0) }, 1), false)
+  assert.equal(await first.prove(store, 1), true)
+  await first.write(key, Buffer.from('v1'))
+  assert.equal((await store.read(key)).toString(), 'v1')
+  assert.equal(await other.read(key), undefined)
+  for (const path of ['../archive', '/mnt/mira/workspace/x', 'workspace/../harness/s', 'workspace//y'])
+    await assert.rejects(first.write(path, Buffer.from('x')))
+  at += 420000
+  epoch++
+  const next = openAliyun(account, intent, opts(2))
+  const found = await next.reconcile()
+  assert.deepEqual(found, box)
+  assert.equal(calls.filter((s) => s.endsWith('/connect')).length, 0)
+  assert.deepEqual(await next.connect(found), box)
+  assert.equal(await next.prove(store, 1), true)
+  assert.equal((await next.read(key)).toString(), 'v1')
+  await assert.rejects(first.read(key))
+  await assert.rejects(first.write(key, Buffer.from('old')))
+  assert.equal(await first.release(box), 'pending')
+  assert.equal(await next.release(box), 'accepted')
+  assert.equal(await next.release(box), 'accepted')
+  await assert.rejects(next.read(key))
+  assert.equal((await store.read(key)).toString(), 'v1')
+  assert.equal(calls.filter((s) => s.startsWith('DELETE')).length, 1)
+  assert.equal(calls.filter((s) => s.endsWith('/connect')).length, 1)
+  assert.equal(calls.filter((s) => s === 'POST /v2/sandboxes').length, 1)
+  assert.equal(
+    calls.some((s) => /\/(pause|timeout)$/.test(s)),
+    false,
+  )
+})
+
+test('SA26/41 · unknown or extended connect and lost delete never give execution or an inferred release', async (t) => {
+  for (const fault of ['extended', 'connect', 'delete']) {
+    let time = 1000,
+      calls = 0
+    const cloud = await startSandboxMock({ now: () => time })
+    t.after(() => cloud.close())
+    const account = {
+      apiUrl: cloud.apiUrl,
+      apiKey: cloud.keys[0],
+      clientID: cloud.clients[0],
+      account: 'scope',
+      region: 'cn-test',
+      templateID: 'template-aliyun',
+    }
+    const { openAliyun } = await import('@mira/runner/aliyun')
+    const plan = { requestId: 'one', binding: 'b'.repeat(64), timeoutSeconds: 60, deadline: 61000 }
+    const opts = { now: () => time, authorize: () => true }
+    const created = await openAliyun(account, plan, opts).create()
+    assert.ok(created)
+    const next = openAliyun(account, plan, {
+      ...opts,
+      send: async (url, init) => {
+        if (init.method !== 'GET') {
+          calls++
+          if (fault === 'extended') time += 2000
+          else {
+            const result = await fetch(url, init)
+            await result.arrayBuffer()
+            throw Error('response lost')
+          }
+        }
+        return fetch(url, init)
+      },
+    })
+    for (let i = 0; i < 2; i++) {
+      if (fault === 'delete') assert.equal(await next.release(created), 'pending')
+      else assert.equal(await next.connect(created), undefined)
+      await assert.rejects(next.read('workspace/file'))
+    }
+    assert.equal(calls, 1)
+  }
 })

@@ -4,9 +4,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { generateKeyPairSync } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
 import { SignJWT } from 'jose'
-import { workspace } from './workbench.mjs'
+import { authorizationProbe, workspace } from './workbench.mjs'
 import { random, sha, basic } from './support.mjs'
 
 // A test-only issuer controls individual failure responses. Its keys and
@@ -111,8 +110,7 @@ async function fixture(t, backend) {
       redirect = cfg.origin + '/api/oidc/callback'
     },
   })
-  const db = new DatabaseSync(f.database + '.authorization', { readOnly: true })
-  t.after(() => db.close())
+  const db = authorizationProbe(t, f)
   const count = () => db.prepare('SELECT count(*) n FROM web_session').get().n
   const start = () => post('oidc')
   async function callback(badPkce = false) {

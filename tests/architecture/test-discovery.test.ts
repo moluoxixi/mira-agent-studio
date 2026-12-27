@@ -3,7 +3,7 @@ import test from 'node:test'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { discover, suiteNames, testArgs, testEnvironment } from '../../scripts/test-suites.ts'
+import { discover, platformSuites, suiteNames, testArgs, testEnvironment } from '../../scripts/test-suites.ts'
 
 test('所有套件递归发现，单次命令不重复执行，普通回归不拉起模型、容器或浏览器', () => {
   const files = discover()
@@ -100,4 +100,31 @@ test('本地测试与完整验收隔离部署环境', () => {
   ])
     assert.equal(env[name], undefined)
   assert.equal(env.NODE_DISABLE_COMPILE_CACHE, '1')
+})
+
+test('DB03 对照仅选同一批固定样本，历史运行面单独保留', () => {
+  const { groups, legacy } = platformSuites('platform')
+  const auth = platformSuites('authorization')
+  const names = groups.map((group) => group.group)
+  assert.ok(legacy.includes('tests/platform/evidence.test.mjs'))
+  assert.ok(legacy.every((path) => !path.includes('/db03-')))
+  assert.equal(new Set(names).size, names.length)
+  assert.ok(groups.every((item) => item.minimum > 0))
+  for (const item of auth.groups)
+    assert.deepEqual(
+      item,
+      groups.find((group) => group.group === item.group),
+    )
+  for (const required of [
+    'identity',
+    'enterprise',
+    'enterprise-read',
+    'acceptance',
+    'staff',
+    'sponsor',
+    'recipients',
+  ])
+    assert.ok(auth.groups.some((item) => item.group === required))
+  assert.ok(names.includes('workbench'))
+  assert.ok(names.includes('runtime'))
 })

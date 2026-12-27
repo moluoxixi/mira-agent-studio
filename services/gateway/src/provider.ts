@@ -1,3 +1,4 @@
+import { resourcePath } from './config.ts'
 import { z } from 'zod'
 import { createLocalJWKSet, jwtVerify, SignJWT, calculateJwkThumbprint } from 'jose'
 import { createPrivateKey, createPublicKey } from 'node:crypto'
@@ -15,6 +16,14 @@ const metadata = z.object({
   jwks_uri: z.string(),
   code_challenge_methods_supported: z.array(z.string()),
 })
+export class Deferred extends Denied {
+  readonly until: number
+  constructor(header: string | null) {
+    super(429, 'resolution_throttled')
+    const wait = Number(header)
+    this.until = Date.now() + 1000 * (Number.isFinite(wait) ? Math.max(1, Math.min(60, wait)) : 1)
+  }
+}
 export async function request(endpoint: string, options: RequestInit = {}) {
   try {
     const response = await fetch(endpoint, {
@@ -22,6 +31,7 @@ export async function request(endpoint: string, options: RequestInit = {}) {
       redirect: 'error',
       signal: AbortSignal.timeout(3500),
     })
+    if (response.status === 429) throw new Deferred(response.headers.get('retry-after'))
     ensure(
       response.ok,
       response.status === 429 ? 429 : response.status >= 500 ? 503 : 403,
@@ -101,7 +111,103 @@ export const tokenResponse = z.object({
   refresh_token: z.string().min(8).optional(),
   scope: z.string().optional(),
 })
+const evidenceContract = z.strictObject({
+  issuer: z.string(),
+  tenant: z.string(),
+  appId: z.string(),
+  binding: z.literal('IAM-2'),
+  evidence: z.strictObject({
+    introspection: z.literal('online'),
+    resource: z.string(),
+    issuedMs: z.int().positive(),
+    expiresMs: z.int().positive(),
+    lowRiskReadSeconds: z.int().nonnegative().max(300),
+    watermark: z.int().nonnegative(),
+  }),
+})
+type Evidence = z.infer<typeof evidenceContract>['evidence']
+type Claims = z.infer<typeof grant>
 export class Authority {
+  measure?: (kind: string) => void
+  private contract?: Evidence
+  private pendingContract?: Promise<Evidence>
+  private readonly facts = new Map<string, { claims: Claims; deadline: number }>()
+  private generation = 0
+  invalidateEvidence() {
+    this.facts.clear()
+    this.contract = undefined
+    this.pendingContract = undefined
+    this.generation++
+  }
+  private async evidence() {
+    if (this.contract && this.contract.expiresMs > Date.now()) return this.contract
+    if (this.pendingContract) return this.pendingContract
+    const { cfg } = this
+    const generation = this.generation
+    this.measure?.('capabilities_http')
+    const pending = request(cfg.issuer + '/iam/v1/capabilities', {
+      headers: {
+        authorization: basic(cfg.downstream.id, cfg.downstream.secret),
+      },
+    }).then((raw) => {
+      const result = evidenceContract.parse(raw)
+      const e = result.evidence
+      const now = Date.now()
+      ensure(
+        generation === this.generation &&
+          result.tenant === cfg.tenant &&
+          result.appId === cfg.downstream.id &&
+          result.issuer === cfg.issuer &&
+          e.resource === cfg.resource &&
+          e.issuedMs <= now + 1000 &&
+          e.expiresMs > now &&
+          e.expiresMs - e.issuedMs <= 5000,
+        503,
+        'unverified_evidence',
+      )
+      this.contract = e
+      return e
+    })
+    this.pendingContract = pending
+    try {
+      return await pending
+    } finally {
+      if (this.pendingContract === pending) this.pendingContract = undefined
+    }
+  }
+  async forDispatch(token: string, scope: string, secondsRequested: number, watermark: number) {
+    const { cfg } = this
+    const online = async () => ({ claims: await this.inspect(token, cfg.resource), deadline: Infinity })
+    if (!secondsRequested || !cfg.eventsKey || !cfg.compatibility?.lowRiskEvidenceSeconds) return online()
+    const generation = this.generation
+    const proof = await this.evidence()
+    ensure(watermark >= proof.watermark, 503, 'authority_gap')
+    if (!proof.lowRiskReadSeconds) return online()
+    const key = sha(JSON.stringify([scope, sha(token), watermark, proof.issuedMs]))
+    const existing = this.facts.get(key)
+    const before = Date.now()
+    if (existing && existing.deadline > before) {
+      this.measure?.('evidence_hit')
+      return existing
+    }
+    const claims = await this.inspect(token, cfg.resource)
+    const deadline = Math.min(
+      proof.expiresMs,
+      (claims.exp - 5) * 1000,
+      before +
+        1000 *
+          Math.min(
+            secondsRequested,
+            proof.lowRiskReadSeconds,
+            cfg.maxPropagationSeconds,
+            cfg.compatibility.lowRiskEvidenceSeconds,
+          ),
+    )
+    ensure(generation === this.generation && deadline > Date.now(), 409, 'evidence_expired')
+    if (this.facts.size >= 2048) this.facts.delete(this.facts.keys().next().value!)
+    this.facts.set(key, { claims, deadline })
+    return { claims, deadline }
+  }
   readonly cfg: Config
   readonly md: z.infer<typeof metadata>
   constructor(cfg: Config, md: z.infer<typeof metadata>) {
@@ -157,6 +263,13 @@ export class Authority {
     return this.pending
   }
   async inspect(token: string, resource: string) {
+    this.measure?.(
+      resource === this.cfg.resource
+        ? 'downstream_introspection'
+        : resource === this.cfg.origin + resourcePath(this.cfg.tenant)
+          ? 'external_introspection'
+          : 'remote_introspection',
+    )
     const data = await request(this.md.introspection_endpoint, {
       method: 'POST',
       headers: { authorization: basic(this.cfg.downstream.id, this.cfg.downstream.secret) },
@@ -189,8 +302,8 @@ export class Authority {
   }
   async external(token: string): Promise<Principal> {
     const { cfg } = this
-    const grant = await this.inspect(token, cfg.origin + '/mcp')
-    ensure(grant.exp - grant.iat <= 300, 401, 'invalid_token')
+    const grant = await this.inspect(token, cfg.origin + resourcePath(cfg.tenant))
+    ensure(grant.exp - seconds() <= 300, 401, 'invalid_token')
     const app = cfg.applications.find((a) => a.id === grant.client_id)
     ensure(app, 401, 'invalid_client')
     const human = app.mode === 'portal'
@@ -218,7 +331,7 @@ export class Authority {
       interactive: human,
       redirect: app.redirect ?? '',
       check: async () => {
-        const current = await this.inspect(token, cfg.origin + '/mcp')
+        const current = await this.inspect(token, cfg.origin + resourcePath(cfg.tenant))
         ensure(
           current.scope === grant.scope &&
             current.client_id === grant.client_id &&
@@ -235,6 +348,15 @@ export class Authority {
   }
   async token(client: Client, params: Record<string, string>, endpoint = this.md.token_endpoint) {
     const bound = !!this.cfg.dpop && client.id === this.cfg.downstream.id
+    this.measure?.(
+      params.grant_type === 'refresh_token'
+        ? 'refresh_http'
+        : params.grant_type === 'authorization_code'
+          ? 'code_http'
+          : params.grant_type === 'client_credentials'
+            ? 'machine_http'
+            : 'exchange_http',
+    )
     const value = await request(endpoint, {
       method: 'POST',
       headers: {

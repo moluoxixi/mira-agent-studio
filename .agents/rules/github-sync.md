@@ -1,31 +1,36 @@
 # GitHub 同步与合并收尾
 
-## 通过 PR 合并
+**严禁从本地仓库直接 `git push` 到 GitHub。** 全程通过 **Ego Browser 中的 Codex「小青蛙」（GitHub 插件）** 执行远端分支、PR 创建与合并。
 
-1. 将本次要同步的改动打成 patch，交给 Codex 内置浏览器（`iab`）中的 ChatGPT 创建 PR 并合并到目标仓库的 `main`。严禁从本地仓库直接 push 到 GitHub。
-2. 由本会话核实目标仓库、目标分支和 PR 合并状态，记录合并提交。按项目规则处理远端源分支。确认已合并后，再按以下顺序处理本地工作区。
+## 1. 备份本地差异与生成验证补丁
 
-## 备份本地差异
+1. 用 `git worktree list --porcelain` 确认主工作区及相关 worktree（主工作区优先），记录各工作区路径、分支与提交。
+2. 在仓库外（如会话 `scratch/` 目录）完整备份本地已跟踪 diff、未跟踪文件清单与归档，核验可读可恢复后再操作。
+3. 基于最新 `origin/main`（用 `git ls-remote origin refs/heads/main` 确认）使用临时 `GIT_INDEX_FILE` 生成纯二进制补丁 `*.patch`（排除本机工具目录如 `.codegraph/`、`.airules/`、`.agents/skills/`、`.agents/lite-workflow/`、`.codex/`、`.requirements/`）。
+4. 在干净的临时克隆副本中校验 `git apply --check`，并计算精确的补丁 SHA-256、变更文件统计（新增/修改/删除/重命名与目标总文件数）及**预期 Git 根树 SHA**（`git write-tree`）。
 
-- 用 `git worktree list --porcelain` 确认主工作区及相关 worktree。用户指定的主工作区优先。记录受影响工作区的路径、原分支和提交。
-- 在仓库外备份本地独有提交、暂存和未暂存改动（含删除）、未跟踪文件及需保留的忽略文件。记录备份路径，验证可恢复后再切换。
+## 2. 通过 Ego Browser「小青蛙」建 PR 并合并
 
-## 在主工作区更新 main
+1. 在 Ego Browser 打开已登录的 ChatGPT 侧栏「小青蛙」（带 GitHub 插件，普通无外网 ChatGPT 聊天不可用于大补丁同步），上传纯 `.patch` 附件。
+2. 明确指令「小青蛙」：核对补丁 SHA-256、远端 `main` 基线与预期根树 SHA；创建独立源分支并向 `main` 创建 PR（严禁直接写 `main` 或修改仓库设置）；核对根树 SHA 逐字节一致且无阻塞检查后，用普通 Merge Commit 合并到 `main`，保留源分支，并回报 PR 链接、合并提交 SHA、最终 `main` SHA 与根树 SHA。
+3. 完成后调用 `task.finish({ keep: [] })` 关闭 Ego Browser 临时任务空间。
 
-1. 若其他 worktree 占用 `main`，仅在确认该工作区可操作、干净且闲置时，将其 HEAD 分离在原提交。无法安全切换时保留现场。
-2. 在主工作区执行 `git switch main`，确认 `<远端>` 指向 PR 目标仓库，再执行 `git pull --ff-only <远端> main`。禁止强制覆盖、清空本地工作或仅更新远端跟踪引用就结束。
+## 3. 在主工作区快进更新 `main`
 
-## 由本会话验收
+1. 先 `git fetch origin`，本地核验合并提交的 `tree` SHA 与预期根树 SHA 逐字节一致，且双父提交分别指向原 `main` 与 PR 头提交。
+2. 若其他 worktree 占用 `main`，仅在确认干净且闲置时将其 HEAD 分离在原提交；否则保留现场。
+3. 确认本地项目改动与远端 `origin/main` 树零差异后，安全切至 `main` 并执行 `git pull --ff-only origin main`（严禁强制覆盖或丢弃未合入内容）。
 
-在主工作区逐项核对。远端若有新提交，重新快进并验收。
+## 4. 本会话验收（全部通过才算收尾）
 
 - `git branch --show-current` 输出 `main`。
-- `git rev-parse HEAD`、`git rev-parse <远端>/main` 与 `git ls-remote <远端> refs/heads/main` 返回的提交号一致。
-- `git merge-base --is-ancestor <合并提交> HEAD` 退出码为 0，证明本地已包含该 PR 的合并提交。
-- `git status --porcelain=v1 -uall` 输出为空，交付内容符合要求，项目要求的检查均通过。
+- `git rev-parse HEAD`、`git rev-parse origin/main` 与 `git ls-remote origin refs/heads/main` 三者提交号完全一致。
+- `git merge-base --is-ancestor <合并提交> HEAD` 退出码为 `0`。
+- `git diff --stat HEAD` 为空，项目已跟踪与入库目录零脏改动；若本机保留未入库的工具安装目录（如 `.agents/skills/`、`.agents/lite-workflow/`、`.airules/`、`.codex/`、`.codegraph/`、`.requirements/`），核验其未被误删并在收尾报告中如实说明。
+- 视改动范围跑通 `npm run test:architecture` 及对应构建/测试/文档 `--check`。
 
-## 验收后清理
+## 5. 验收后清理
 
-验收通过后，复查归属和新增改动。确认没有待保留的独有内容后，用 `git worktree remove` 移除本任务的临时 worktree，再删除本次同步备份。保留主工作区、无关 worktree 和用户要求保留的资料。复核工作区清单、分支、提交和干净状态，报告清理结果。
+验收通过且确认无未合入的独有内容后，删除本次创建的临时本地分支、临时 worktree（`git worktree remove`）与仓库外同步备份，保留主工作区、无关 worktree 与用户资料，复核清单并汇报结果。
 
-若无法安全切换、无法快进、验收未通过或备份仍是未合并工作的唯一副本，保留相关备份和 worktree，说明路径、原因及清理条件。
+若无法安全切换、无法快进、验收未通过或备份仍是未合并工作的唯一副本，保留备份与现场，说明路径、原因与清理条件。

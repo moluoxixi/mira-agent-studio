@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { ensure, open, seal, seconds, secret, sha } from '../../shared/src/authority.ts'
+import { Denied, ensure, open, seal, seconds, secret, sha } from '../../shared/src/authority.ts'
 import type { Principal } from './config.ts'
 import type { Journal } from './journal.ts'
 
@@ -66,6 +66,12 @@ export class ReadRotation {
     domain: string,
     issue: (refresh: string) => Promise<{ token: string; expires: number; next: string }>,
   ) {
+    const j = this.journal
+    ensure(
+      !j.db.prepare("SELECT 1 FROM blocked WHERE id=? AND kind='refresh_unknown'").get('refresh:' + domain),
+      409,
+      'refresh_unknown',
+    )
     const claim = secret()
     this.db.prepare('DELETE FROM rotations WHERE expires<=?').run(seconds())
     const row = this.db
@@ -73,8 +79,15 @@ export class ReadRotation {
         'UPDATE rotations SET claim=? WHERE domain=? AND claim IS NULL AND expires>? RETURNING material',
       )
       .get(claim, domain, seconds())
-    if (!row) return
-    const j = this.journal
+    if (!row) {
+      ensure(
+        !this.db.prepare('SELECT 1 FROM rotations WHERE domain=? AND claim IS NOT NULL').get(domain),
+        409,
+        'refresh_busy',
+      )
+      return
+    }
+    let sent = false
     let previous: Grant | undefined
     try {
       const grant = open<Grant>(this.key, 'rotation:' + domain, row.material as Uint8Array)
@@ -91,7 +104,9 @@ export class ReadRotation {
         )
         j.audit('refresh_started', domain)
       })
+      sent = true
       const result = await issue(grant.token)
+      sent = false
       await p.check()
       const next = { ...grant, token: result.next, credential: sha(result.token) }
       j.write(() => {
@@ -111,12 +126,18 @@ export class ReadRotation {
     } catch (error) {
       // A missing response may have consumed the grant. Never release the
       // old generation for retry or replace a more recent explicit consent.
-      this.db.prepare('DELETE FROM rotations WHERE domain=? AND claim=?').run(domain, claim)
+      const uncertain = sent && error instanceof Denied && error.status >= 500
       j.write(() => {
+        if (uncertain)
+          j.db
+            .prepare("INSERT OR IGNORE INTO blocked VALUES(?,'refresh_unknown',?)")
+            .run('refresh:' + domain, seconds())
         if (previous)
           j.db.prepare("INSERT OR IGNORE INTO blocked VALUES(?,'rotation',?)").run(previous.family, seconds())
         j.audit('refresh_stopped', domain)
       })
+      this.db.prepare('DELETE FROM rotations WHERE domain=? AND claim=?').run(domain, claim)
+      if (uncertain) throw new Denied(409, 'refresh_unknown')
       throw error
     }
   }

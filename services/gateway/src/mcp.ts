@@ -1,8 +1,9 @@
+import { resourcePath } from './config.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { Denied, ensure, id, json, reply, sha, seconds, secret } from '../../shared/src/authority.ts'
 import { reference } from './journal.ts'
-import { tools, writes, domain, owner } from './config.ts'
+import { tools, writes, owner, findByKey } from './config.ts'
 import type { Dispatch } from './dispatch.ts'
 
 const version = '2025-11-25'
@@ -26,16 +27,16 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
   const { journal: j, authority } = dispatcher.credentials
   const { cfg } = j
   await authority.checkMcp()
-  const metadata = cfg.origin + '/.well-known/oauth-protected-resource/mcp'
+  const metadata = cfg.origin + '/.well-known/oauth-protected-resource' + resourcePath(cfg.tenant)
   if (req.method === 'GET' && u.href === metadata) {
     return reply(res, 200, {
-      resource: cfg.origin + '/mcp',
+      resource: cfg.origin + resourcePath(cfg.tenant),
       authorization_servers: [cfg.issuer],
       bearer_methods_supported: ['header'],
       scopes_supported: ['mcp.read', 'mcp.write'],
     })
   }
-  ensure(u.href === cfg.origin + '/mcp', 404)
+  ensure(u.href === cfg.origin + resourcePath(cfg.tenant), 404)
   const origin = req.headers.origin
   ensure(
     !origin || cfg.applications.some((c) => c.redirect && new URL(c.redirect).origin === origin),
@@ -64,15 +65,13 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
   )
   j.valid(p, j.active().version)
   const active = j.active()
-  const grouped =
-    p.mode === 'portal' &&
-    active.rules.some((r) => r.enabled && r.mode === p.mode && r.action === 'stock.read' && r.readGroup)
-  const catalog = grouped
-    ? [...tools, { ...tools[0], name: 'stock_availability', label: '查询商品可用量' } as const]
-    : tools
-  const available = catalog.filter(
+  const allowed = j.openings().tools
+  const available = tools.filter(
     (t) =>
       p.actions.includes(t.action) &&
+      allowed.some(
+        (r) => r.tool === t.name && r.mode === p.mode && r.enabled && r.clients.includes(p.application),
+      ) &&
       active.rules.some((r) => r.action === t.action && r.mode === p.mode && r.enabled),
   )
   ensure(available.length, 403, 'insufficient_scope')
@@ -148,7 +147,12 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
         name: t.name,
         title: t.label,
         description: t.label,
-        inputSchema: z.toJSONSchema(t.schema),
+        inputSchema: z.toJSONSchema(
+          t.name === 'get_outbound' &&
+            allowed.some((x) => x.mode === p.mode && x.tool === t.name && x.lookupOnly)
+            ? findByKey
+            : t.schema,
+        ),
         annotations: {
           readOnlyHint: !writes(t.action),
           destructiveHint: writes(t.action),
@@ -169,8 +173,13 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
         404,
         'not_found',
       )
+      ensure(
+        available.some((t) => t.name === i.kind),
+        404,
+        'not_found',
+      )
       const rule = j.rule(p, i.action)
-      ensure(i.domain === domain(cfg, p, rule.rule, rule.version), 404, 'not_found')
+      ensure(i.domain === j.scope(p, rule.rule, i.kind), 404, 'not_found')
       if (cancel) {
         const cmd = reference.parse(params)
         ensure(cmd.interactionRevision === i.round, 409, 'stale_interaction')
@@ -224,6 +233,10 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
     const result = await dispatcher.invoke({
       principal: p,
       action: tool.action,
+      requestId:
+        tool.action === 'stock.read' && headers['idempotency-key']
+          ? 'read_' + sha(JSON.stringify([owner(cfg, p), id.parse(headers['idempotency-key'][0])]))
+          : undefined,
       projection: tool.name === 'stock_availability' ? 'stock_availability' : undefined,
       args,
       ref,
@@ -243,7 +256,7 @@ export async function mcp(req: IncomingMessage, res: ServerResponse, u: URL, dis
         ],
       })
     const view =
-      tool.name === 'stock_availability'
+      tool.name === 'stock_availability' && result.sku !== undefined
         ? { sku: result.sku, available: result.available, unit: result.unit }
         : result
     return ok({ content: [{ type: 'text', text: JSON.stringify(view) }], structuredContent: view })

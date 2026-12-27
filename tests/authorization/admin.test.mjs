@@ -22,19 +22,19 @@ for (const backend of backends)
     assert.notEqual((await revise([...rules, rules[0]])).status, 200)
     assert.notEqual((await revise([{ ...rules[0], digest: random() }, ...rules.slice(1)])).status, 200)
     const idx = rules.findIndex((r) => r.mode === 'user' && r.action === 'stock.read')
-    rules[idx].cache = 22
+    rules[idx].readReuseSeconds = 22
     const draft = (await revise(rules)).data.pending
     const command = { op: 'approve', version: draft.version, digest: draft.digest }
     assert.equal((await author(command)).status, 403)
     assert.equal((await reviewer({ ...command, digest: random() })).status, 409)
     assert.equal((await reviewer({ ...command, op: 'reject' })).data.pending, null)
-    rules[idx].cache = 23
+    rules[idx].readReuseSeconds = 23
     const next = (await revise(rules)).data.pending
     assert.equal((await reviewer(command)).status, 409)
     const active = await reviewer({ ...command, version: next.version, digest: next.digest })
     assert.equal(active.status, 200)
     assert.equal(active.data.pending, null)
-    assert.equal(active.data.rules[idx].cache, 23)
+    assert.equal(active.data.rules[idx].readReuseSeconds, 23)
     assert.equal((await revise(rules)).status, 409)
     assert.equal(s.count('dispatch'), 0)
     // Simulate an installed bundle changing while the approved policy still
@@ -75,3 +75,84 @@ for (const backend of backends)
     assert.deepEqual(stopped.data.checks, { login: true, mcp: true, warehouse: false, writeReuse: false })
     assert.equal(stopped.data.version, released.data.version)
   })
+
+test('AC135 仅找回、进度、回执和收窄字段分别核权，已有企业事实不访问仓储', async (t) => {
+  const { confirmed, continueCall, hash, lookup } = await import('./stack.mjs')
+  const { eventually } = await import('./support.mjs')
+  const { s, author, reviewer } = await reviewWorkspace(t, 'java', { push: true })
+  const p = await portalClient(s)
+  const args = { ...lookup, quantity: 1 },
+    businessKey = random()
+  const key = { lookupBy: 'businessKey', businessKey, businessHash: hash('stock.submit', args) }
+  const sent = await continueCall(s, p, 'submit_outbound', args, await confirmed(s, args, businessKey))
+  const { operationId } = sent.result.result.structuredContent
+  let current = (await author({ op: 'status' })).data
+  const base = ['operationId', 'status', 'revision']
+  const change = async (lookupOnly, extra, enabled = true) => {
+    const rule = current.tools.find((row) => row.mode === 'portal' && row.tool === 'get_outbound')
+    Object.assign(rule, { enabled, fields: [...base, ...extra], lookupOnly })
+    const response = await author({ op: 'proposeTools', version: current.toolVersion, tools: current.tools })
+    assert.equal(response.status, 200)
+    const { version, digest } = response.data.pendingTools
+    const reviewed = await reviewer({ op: 'approveTools', version, digest })
+    assert.equal(reviewed.status, 200)
+    current = reviewed.data
+  }
+  const read = async (arg) => (await p.call('get_outbound', arg)).result
+  const minimal = async (state) => {
+    const result = (await read(key)).structuredContent
+    assert.equal(result.status, state)
+    assert.equal(result.operationId, operationId)
+    assert.deepEqual(Object.keys(result).sort(), [...base].sort())
+    assert.ok((await read({ operationId })).isError)
+  }
+  const visible = (state) =>
+    eventually(
+      () => s.gdb.prepare('SELECT status FROM orders WHERE operation=?').get(operationId)?.status === state,
+    )
+  await change(true, [])
+  await minimal('pending')
+  await s.decide(operationId, 'approve')
+  await visible('approved')
+  await minimal('approved')
+  await s.decide(operationId, 'execute')
+  await visible('done')
+  await minimal('done')
+  await change(false, [])
+  assert.deepEqual(Object.keys((await read({ operationId })).structuredContent).sort(), [...base].sort())
+  await change(false, ['sku', 'receipt'])
+  const ticket = (await read({ operationId })).structuredContent
+  assert.ok(ticket.receipt && ticket.sku === args.sku)
+  assert.deepEqual(Object.keys(ticket).sort(), [...base, 'sku', 'receipt'].sort())
+  await change(false, ['receipt'])
+  assert.deepEqual((await read({ operationId })).structuredContent, {
+    ...(await read(key)).structuredContent,
+    receipt: ticket.receipt,
+  })
+  await change(false, [], false)
+  assert.ok((await read({ operationId })).isError)
+  assert.equal(s.count('dispatch'), 1)
+  assert.equal(s.stock(), 119)
+})
+
+test('AC129 另一个身份模式调整复用，不取消已经就绪的门户原单', async (t) => {
+  const { approve, confirmed, lookup } = await import('./stack.mjs')
+  const { s, f, author, reviewer } = await reviewWorkspace(t, 'java')
+  const p = await portalClient(s),
+    args = { ...lookup, quantity: 1 },
+    headers = await confirmed(s, args)
+  const first = await p.call('submit_outbound', args, headers)
+  const prompt = first.error.data.elicitations[0]
+  await approve(p.b, s, prompt.url)
+  const before = (await author({ op: 'status' })).data
+  before.rules.find((x) => x.mode === 'machine' && x.action === 'stock.read').readReuseSeconds = 0
+  const draft = (await author({ op: 'propose', version: before.version, rules: before.rules })).data.pending
+  assert.equal((await reviewer({ op: 'approve', version: draft.version, digest: draft.digest })).status, 200)
+  await f.stop()
+  const response = await p.call('submit_outbound', args, {
+    ...headers,
+    'Mira-Interaction-Ref': [prompt.elicitationId, 1, 2, random()].join(':'),
+  })
+  assert.equal(response.result.structuredContent.status, 'pending')
+  assert.equal(s.count('dispatch'), 1)
+})

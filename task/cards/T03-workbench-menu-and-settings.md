@@ -1,77 +1,40 @@
-# T03 · 工作台 6 组管理菜单收敛与深链权限隔离
+# T03 · 按权限显示六组管理菜单和旧深链
 
-> **用法**：直接交给 AI 编码代理执行。严禁本地 `git push`。
+员工只看见有权使用的管理功能，旧书签与直接请求也接受同一套授权检查。
 
-| 字段 | 内容 |
+| 交付范围 | Web · Java |
 | --- | --- |
-| 编号 / 阶段 | `T03` · 第二批（`T01` 完成后启动） |
-| 目标端 | `apps/web`（路由、布局、导航、权限与 `settings/` 收敛）· `apps/api-java`（菜单动作权限下发） |
 | 前置业务依赖 | `T01` |
-| 共用文件写锁 | `apps/web/src/router/routes.ts`、`navigation.ts`、`apps/web/src/layouts/Workbench/index.vue` |
+| 准入条件 | 依赖未齐只做隔离样例 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [企业接入与管理菜单](../../docs/设计/企业接入与管理菜单.md) · [11-团队与平台设置](../../docs/设计/交互设计/11-团队与平台设置/README.md) · [03-前端架构](../../docs/设计/技术设计/03-前端架构/README.md) · [工程规范](../../AGENTS.md)
 
-按目标信息架构将 `apps/web/src/modules/settings/` 现行 7 个子模块与旧侧栏 10 项管理职责完整收敛为 **6 组受权管理菜单**，拆回 `runtime-catalog`、将 `platform` 隔离至部署运维域，并确保所有旧路由深链重验权限、禁用控件遵循可聚焦外层 Tooltip 规范。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+- [入口](../../apps/web/src/main.ts)收集模块声明，[platformRoutes](../../apps/web/src/router/routes.ts) 按权限与空间解析菜单和深链，[工作台布局](../../apps/web/src/layouts/Workbench/Platform.vue)渲染导航。Java 的 [Db03Server](../../apps/api-java/src/main/java/io/mira/platform/Db03Server.java) 和 [Hono 接口层](../../apps/api-hono/src/http/platform.ts)分别按已启用能力投影会话权限。
+- [路由测试](../../apps/web/src/router/platform.test.ts)核空组和旧书签，[工作台联验](../../tests/platform-ui/db03-workbench.test.mjs)核静态资源及切换后失权，[架构检查](../../tests/architecture/module-boundaries.test.ts)核禁用控件。键盘、鼠标和各角色界面仍按下列场景逐项核验。
 
-- 菜单收敛 SSOT：[docs/设计/企业接入与管理菜单.md](../../docs/设计/企业接入与管理菜单.md)
-- `settings/` 对照表：[docs/设计/交互设计/11-团队与平台设置/README.md](../../docs/设计/交互设计/11-团队与平台设置/README.md)（第 01 节对照表）
-- 前端边界规范：[apps/web/AGENTS.md](../../apps/web/AGENTS.md) · [tests/architecture/module-boundaries.test.ts](../../tests/architecture/module-boundaries.test.ts)
+## 存储、接口与约束
 
-## 3. 精确代码落点与边界红线
+- 依据企业接入菜单表归并十项职责，登录门控独立。`runtime-catalog` 的助手归工作台、环境归资源配置。`platform` 使用独立运维受众，审核与日志归治理，业务回执归任务中心，MCP 接入与调用策略分开。
+- 沿用会话动作投影和按模块收集的惰性路由，无新增业务表。旧 `/team` 不推断业务空间，联测 `/gateway` 不承接正式授权。`/reviews`、`/runs`、`/changes` 仅有安全等价目标时重验再定位，不继承已退役标识。空组隐藏，未交付页面不开通。
+- 禁用按钮用 `BaseButton :why`，其余控件由可悬停、可聚焦的外层 Tooltip 给出原因与恢复条件。切换主体清理旧数据。
 
-- **路由与布局**：`apps/web/src/router/routes.ts`、`navigation.ts`、`apps/web/src/permissions/pages.ts`、`apps/web/src/layouts/Workbench/index.vue`
-- **需收敛的 7 个 `settings/` 模块与 10 个旧管理入口**：
-  - `settings/runtime-catalog` → 拆回：Agent 中心归「工作台」，运行环境归「资源」与「管理 → 资源配置 → 运行环境」
-  - `settings/models` + `settings/connections` → 归「管理 → 资源配置 → 模型管理 / 系统连接」
-  - `settings/environments` → 归「资源 → 运行环境」与「管理 → 资源配置 → 运行环境」
-  - `settings/team` → 归「管理 → 空间与资源权限」
-  - `settings/platform` → 划入独立部署运维入口（`isOperator` 且与租户应用受众隔离，租户管理员无跨企业入口）
-  - `management/reviews` → 「管理 → 平台治理 → 发布审核」
-  - `management/logs` & `runs(changes)` → 「管理 → 平台治理 → 系统日志 / 操作审计」
-  - `management/quality` & `runs` & `usage` → 「管理 → 运营分析 → 回答质量 / 运行记录 / 用量与费用」（配额归「资源配置 → 资源配额」，本人用量归「个人 → 我的用量」）
-  - `management/business` → 「任务中心 → 业务回执」（去除本地批准/限额/转派）
-  - `management/gateway` → 退役旧联测页，正式入口归「管理 → MCP 网关管理」
-- **红线**：
-  1. 严格遵守 `tests/architecture/module-boundaries.test.ts`：**禁止**在业务模板里直接给原生 `<button>` / `<input>` 写 `disabled`，一律使用 `BaseButton` (`:why`) 或封装带可聚焦外层 Tooltip 的公共禁用控件；
-  2. 跨模块只允许从 `public.ts` / `ui.ts` 具名导入，禁止 `export *`，模板禁用 `v-html`；
-  3. 仅在具备至少一项管理动作权限时才显示「管理」入口，无可见子项的分组自动隐藏；**前端隐藏绝不替代后端鉴权**。
+## 必测正反例
 
-## 4. 路由与深链行为契约
+关联验收　[BA05–06](../01-identity-and-space.md#ba05) · [EA13–18](../01-identity-and-space.md#ea13) · [DA01](../../docs/设计/评审稿/数据库验收场景.md#da01)
 
-| 目标分组 | 子项 | 所需动作标识 |
-| --- | --- | --- |
-| 企业接入 | 身份与应用准入、空间管理方式、消息状态、接入诊断 | `integration.view / manage`, `space.mode.manage` |
-| 空间与资源权限 | 业务空间、成员与角色、来源授权、本地接收 | `space.*`, `resource.audience / share` |
-| MCP 网关管理 | 服务与路由、业务系统接入、外部应用策略、调用审计 | `gateway.view / manage / review / audit` |
-| 资源配置 | 模型管理、运行环境、系统连接、资源配额 | `model.*`, `environment.manage`, `connection.manage`, `quota.manage` |
-| 平台治理 | 发布审核、操作审计、系统日志 | `release.review`, `audit.read`, `log.read` |
-| 运营分析 | 回答质量、运行记录、用量与费用 | `quality.read`, `run.read`, `usage.read` |
+1. 普通员工、单项管理员、租户管理员、运维逐一比对分组、面包屑、深链与服务端结果。键盘和鼠标都能读到禁用原因。
+2. 撤权或切空间后旧书签、浏览器后退、迟到响应及直调接口均不能泄露旧内容。旧业务批准动作不可执行。
 
-- **旧深链处理**：访问 `/team`、`/reviews`、`/runs`、`/changes`、`/business`、`/gateway`、`/platform` 等旧地址时，先核当前会话与目标动作权限，有权限则平滑映射至对应新分组并保留面包屑「返回工作台」；无权限或已退役写操作直接提示无权/已退役，绝不静默提交任何请求。
-- **单企业 / 切换上下文**：单企业不显示企业切换器；多企业或上下文切换前若存在未保存表单，弹窗提示确认，取消则原地保留；确认后取消在途请求（`useLatest`）、断旧流、清缓存并重拉权限。
-
-## 5. 必测用例（正例 + 反例）
-
-- 更新并扩展 `apps/web/tests/integration/router/routes.integration.ts`：
-  1. 普通员工登录：无「管理」入口，直接看到获准助手；直达 `/platform`、`/gateway`、`/models` 被拦截；
-  2. 仅具「运营分析」权限的管理员：管理页仅展示「运营分析」一组，其余 5 组完全隐藏；
-  3. 仅具部署运维权限（`isOperator`）与租户管理员权限隔离：租户管理员不可访问 `platform` 跨企业运维页；
-  4. 禁用控件在鼠标悬停与键盘 `Tab` 聚焦时均可读出原因与恢复条件；
-  5. 未保存表单时切换上下文取消可原地保留，确认后迟到旧响应不写回当前状态。
-
-## 6. 验收命令与完成定义（DoD）
+## 完成定义
 
 ```sh
-npm run typecheck -w @mira/web
-npm run test:web
-npm run build -w @mira/web
+set -e
+mvn -f apps/api-java/pom.xml test
+npm run platform:verify
+npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
 npm run test:architecture
 ```
 
-- 4 条命令全部退出码 0；核验构建产物按路由代码分割（lazy load）且零架构边界违规。
-
-## 7. 范围外约束
-
-- 本卡聚焦导航、路由、权限显隐、模块归属与深链重定向，不改动模型试连后端（归 `T04`）和网关业务策略实现（归 `T07–T09`）。
+**范围外与回退**　不实现各菜单下的领域业务。撤回新入口时继续拒绝旧管理动作，不用前端隐藏代替鉴权。

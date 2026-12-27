@@ -1,68 +1,47 @@
-# T17 · OpenSandbox Fast Sandbox 跨节点恢复与固定目录零 Token 契约
+# T17 · Fast 跨节点运行与 E3、E4 独立签收
 
-> **用法**：直接交给 AI 编码代理执行。严禁本地 `git push`。
+清空首台节点后，另一台 Fast 微虚拟机能继续处理同一份工作簿和已确认的原生会话。
 
-| 字段 | 内容 |
+| 交付范围 | 节点 · 执行包 · Java · Web |
 | --- | --- |
-| 编号 / 阶段 | `T17` · 第六批（核心沙箱主路径，阿里云 `T19` 已延后，本期以此路径交付正式隔离运行与跨节点恢复） |
-| 目标端 | `packages/runner/` · `apps/executor/` · `deploy/sandbox/` · `apps/api-java` (`NodeService.java`, `Environments*.java`) · `apps/web` (`settings/environments`) |
-| 前置业务依赖 | `T04`, `T09`, `T12` |
-| 共用文件写锁 | `packages/runner/src/sandbox.ts`、`harness.ts`、`runtime-protocol.ts`、`apps/executor/src/`、`apps/api-java/.../NodeService.java` |
+| 前置业务依赖 | `T38`、`T39` |
+| 准入条件 | 需要获准的双节点 Fast 现场，各组合凭本端真实记录单独签收。 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [沙箱生命周期与会话恢复](../../docs/设计/沙箱生命周期与会话恢复.md#fast) · [沙箱生命周期与会话恢复](../../docs/设计/沙箱生命周期与会话恢复.md#evidence) · [全平台数据库设计](../../docs/设计/评审稿/全平台数据库设计.md#sandbox-data) · [11-运行环境](../../docs/设计/技术设计/11-运行环境/README.md) · [11-团队与平台设置](../../docs/设计/交互设计/11-团队与平台设置/README.md) · [工程规范](../../AGENTS.md)
 
-在 `packages/runner`、`apps/executor` 与 `apps/api-java` 完整交付 **OpenSandbox Fast Sandbox（E3 Codex / E4 DSH）** 正式执行路径：按运行新建微虚拟机、经 `execd` 与受信持久库双向校验导入/导出不可变工作区版本、保存后立即释放微虚拟机、**清空原执行节点后在另一节点恢复工作文件与 Codex/DSH 原生会话**，并强制保证沙箱内零业务 Token。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+- [本机控制器](../../packages/runner/src/controller.ts)调用[Fast 适配器](../../packages/runner/src/fast.ts)核对申请和 UID。[独立节点](../../apps/executor/src/transport/db03-runtime.ts)校验领取签名，从[版本库](../../packages/runner/src/checkpoint.ts)恢复文件。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)与 [Hono](../../apps/api-hono/src/modules/runtime/public.ts)分别管理复验和发布，[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)展示检查进度及实例状态。
+- 用[故障接管](../../tests/platform/node-executor.test.mjs)、[空节点恢复](../../tests/platform/harness-resume.test.mjs)和[同版重发](../../tests/platform/db03-runtime.test.mjs)核对本机记录。按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 F、C 和对应引擎列分别取证。
 
-- 沙箱生命周期与 Fast 契约：[docs/设计/沙箱生命周期与会话恢复.md](../../docs/设计/沙箱生命周期与会话恢复.md)（第 1、2、4、5 节）
-- 运行环境与双沙箱图：[docs/设计/技术设计/11-运行环境/README.md](../../docs/设计/技术设计/11-运行环境/README.md)（含 `11-双沙箱生命周期与目录边界.svg`）
-- 交互管理页：[docs/设计/交互设计/11-团队与平台设置/README.md](../../docs/设计/交互设计/11-团队与平台设置/README.md)（第 04 节）
-- 节点协议参考：[platform/v1/node.md](../../platform/v1/node.md) · [platform/v1/environments.md](../../platform/v1/environments.md)
+本机以独立进程和临时目录模拟节点。KVM、真实 `execd` 传输、微虚拟机终止和 E3、E4 双节点续办均待获准现场验证。
 
-## 3. 精确代码落点与边界红线
+## 存储、接口与约束
 
-- **SQL 迁移**：DB03 领域 04（模板/套件/环境 `038–044`）、领域 09（节点/实例/资源/双租约，跳过主动暂停 `107–108` 与未启用的预热池 `101`）、领域 10（工作区/挂载/检查点版本/提交头/等待证据 `109–117`）及节点本地 WAL 回执库（`165–166`）
-- **共享执行包**（`packages/runner/src/`）：
-  - `sandbox.ts`、`harness.ts`、`runtime-protocol.ts`、`leases.ts`、`controller.ts`、`worker-wire.ts`
-  - 实现适配 `opensandbox-server 1.3.0` 的 Fast Sandbox 客户端与 `execd` 文件传输校验器
-- **独立执行节点**（`apps/executor/src/`）：`main.ts`、`transport/`、`journal/worker-log.ts`（最多支持 16 节点注册、独立签名与 WAL 回执确认）
-- **沙箱内入口**：`deploy/sandbox/worker.py`（强制固定路径，校验 `ready / turn / generate / result / request / done` 协议版本 1，单帧 ≤1 MiB）
-- **Java 控制面**：`NodeService.java`、`NodeProtocol.java`、`Environments.java`、`EnvironmentsRegistry.java`
-- **前端**：`apps/web/src/modules/settings/environments/`（统一「运行环境」入口：模板与发布、企业范围、企业环境、实例与回收、会话工作区；包含「核对原申请」未知创建回执处置）
-- **红线**：
-  1. **严守 `opensandbox-server 1.3.0` 约束**：创建请求只传支持字段与有限 `timeout`，**严禁传 `volumes`、`secureAccess`、生命周期钩子、`renewalPolicy` 或 `idlePolicy`**；**绝不拿旧 Docker 控制器验收结果签署 E3/E4 放行**；
-  2. **保存后立即释放**：Fast Sandbox 微虚拟机每次运行新建，静止写入并提交不可变检查点版本后立刻释放，审批等待、补件、撤权、失败、试跑与协作子运行均必须实退；
-  3. **固定路径与安全导入导出**：
-     - `/mnt/mira/workspace`（固定 `cwd`）、`/mnt/mira/artifacts`、`/mnt/mira/harness`、私有 Home `/data/mira/codex` 或 `/data/mira/dsh`；
-     - 通过 `execd` 写入全新暂存目录，回读长度、文件类型与 SHA 摘要，拒绝符号链接/硬链接/设备文件/越界路径，整版校验完原子切换后才开放给 Harness；禁止整体打包 Home，不带临时锁、套接字、缓存、启动脚本；
-  4. **原生会话精准恢复**：Codex 用 `ephemeral=false` + 原 `threadId` 调 `thread/resume`；DSH 核文件集/末位并调 `resume_session`；控制端向模型网关发送时仍须按现权校验重建有效上下文；
-  5. **零业务 Token**：沙箱仅持有本次受限调用引用，绝不持有对象存储桶密钥、企业业务 Token、刷新票或访问企业换票端点权限；
-  6. **未知创建回执防重**：创建超时/丢响应先分页按请求标记与 Kubernetes UID 核对原资源，结论不明保留占用标记「资源待核对」，禁止重复创建或猜测删除。
+- 先验 Kubernetes、KVM、Fastlet、可达的受信存储、模板与受限数据通道。按运行新建，`102/103/111` 关联原申请、UID 与本次副本导入。经 `execd` 导入全新暂存区，T37 整版切换，T38 握手成功才发当轮输入。
+- 静止后导出、独立回读并提交版本，完成后立即释放微虚拟机。非零短留在发件前拒绝。审批、撤权、失败、试跑和子运行也要收尾，停止对象不能当已删除。`040/041` 按后端、构建和组合逐格验真后发布。
+- 首次核验用隔离任务模拟等待。T24 接通后由 T43 复跑真实审批。未完成的业务联验单列。
 
-## 4. 必测用例（正例 + 反例）
+## 必测正反例
 
-1. **套件五项 + 销毁恢复双验收**：E3（Fast + Codex）与 E4（Fast + DSH）分别通过策略、分配、握手、真实运行、实例回收五项基础验证 + 清空旧节点后跨节点恢复工作文件与原生会话验证；
-2. **审批等待与换节点续办**：店长让助手生成库存 Excel 保存到 `/mnt/mira/workspace` → 发起出库进入审批等待 → 确认微虚拟机已释放 → 审批通过后在另一节点恢复文件并继续查单，核对模型网关收到的上下文与合成标记顺序；
-3. **导入导出与隔离反例**：
-   - 导入包内夹带符号链接或 `../` 越界路径被拒；
-   - 未提交版本时强杀微虚拟机，控制端明确暴露缺口而不把残留文件提升为正式版本；
-   - 沙箱内尝试外连企业换票端点、读取持久库桶凭据或访问其他工作区全部失败；
-   - 传 `volumes` 或拿 Docker 控制器记录尝试发布 E3/E4 套件被服务端拒绝；
-4. **节点失联与未知回执**：强杀执行节点后由备用节点核对回收并接续；模拟创建响应丢失进入「核对原申请」三分支（唯一找到补记清理 / 确认未分配退额 / 状态不明保持待核）。
+关联验收　[SA01–04](../04-sandbox-and-recovery.md#sa01) · [SA19–23](../04-sandbox-and-recovery.md#sa19) · [SA31–36](../04-sandbox-and-recovery.md#sa31) · [DA09](../../docs/设计/评审稿/数据库验收场景.md#da09)
 
-## 5. 验收命令与完成定义（DoD）
+1. 阻断执行节点调用旧 Docker 控制器，E3 Codex、E4 DSH 各跑基础五项。节点一修改并保存库存表，确认释放并清空该节点，节点二从权威版本恢复，核文件、原生号、末位、模型入口增量、Java 重读答案及计算资源归零。
+2. 丢创建响应、错 UID、旧端点、传输中断和节点失联逐一验证。未决继续占用，未确认版本不可恢复。存储不可达时绝不空盘续办。
+
+## 完成定义
 
 ```sh
-npm run test:runner && npm run test:executor
+set -e
 mvn -f apps/api-java/pom.xml test
 npm run platform:verify
+node --test packages/runner/src/fast.test.ts tests/platform/harness-resume.test.mjs
+npm run test:runner && npm run test:executor
 npm run test:integration
-npm run typecheck -w @mira/web && npm run test:web && npm run test:architecture
+npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
+npm run test:architecture
 ```
 
-- 常规与回环测试全绿；在真实 Fast Sandbox 环境（或受控集群验证环境）留下 E3/E4 跨节点清空恢复实测证据。
+另跑 `npm run test:isolated`。在获准集群按 SA01、SA04、SA19–23、SA31–36 分别提交双节点标识、版本前后摘要、原生位置、实际套件、微虚拟机 UID、终止及用量回执。隔离容器回归不能代替 Fast 实测。
 
-## 6. 范围外约束
-
-- 阿里云 Agent Sandbox 极速版 + AgenticFS 已明确延后至 `T19`，不阻塞本卡交付；不启用主动暂停表 `107–108` 与旧预热池 `101`。
+**范围外与回退**　不启用预建用户池或主动暂停。未通过的组合保持禁用，停新领取并按原申请清场。

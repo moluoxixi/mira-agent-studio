@@ -66,3 +66,56 @@ export function createRoutes(routes: Route[]) {
 }
 
 export type Navigation = { title: Section; items: { key: string; label: string; icon: Component }[] }[]
+
+const platformGroups = [
+  '工作台',
+  '资源',
+  '企业接入',
+  '空间与资源权限',
+  'MCP 网关管理',
+  '资源配置',
+  '平台治理',
+  '运营分析',
+  '个人',
+] as const
+export type PlatformRoute = {
+  key: string
+  group: (typeof platformGroups)[number]
+  label: string
+  order: number
+  any: string[]
+  requiresSpace?: boolean
+  hidden?: boolean
+  icon: Component
+  load: Route['load']
+}
+
+type Allowed = (permission: string) => boolean
+
+export function platformRoutes(items: PlatformRoute[]) {
+  const routes = new Map<string, PlatformRoute>()
+  for (const route of items) {
+    if (routes.has(route.key) || ['team', 'gateway', 'platform'].includes(route.key))
+      throw Error('无效页面 ' + route.key)
+    routes.set(route.key, route)
+  }
+  const allowed = (route: PlatformRoute, can: Allowed, space: string | null) =>
+    (!route.requiresSpace || !!space) && (route.any.length ? route.any.some(can) : route.key === 'home')
+  function resolve(path: string, can: Allowed, space: string | null) {
+    if (!/^[\w-]{1,96}(?:\/[\w-]{1,96}){0,3}$/.test(path)) return
+    const [key, id] = path.split('/')
+    if (id && ['changes', 'reviews', 'runs', 'logs', 'audit', 'my-usage', 'usage'].includes(key)) return
+    if (id && key === 'quota' && (path.split('/').length !== 2 || !can('budget.requests'))) return
+    const route = routes.get(key === 'changes' ? 'audit' : key)
+    return route && allowed(route, can, space) ? route : undefined
+  }
+  function navigation(can: Allowed, space: string | null) {
+    const available = items
+      .filter((route) => !route.hidden && allowed(route, can, space))
+      .sort((a, b) => a.order - b.order)
+    return platformGroups
+      .map((title) => ({ title, items: available.filter((route) => route.group === title) }))
+      .filter((group) => group.items.length)
+  }
+  return { resolve, navigation }
+}

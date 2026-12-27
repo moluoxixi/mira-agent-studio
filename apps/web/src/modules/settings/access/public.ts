@@ -13,3 +13,4 @@ export async function signOut() {
     await init()
   })
 }
+export { beginEnterpriseLogin, enterpriseChoices, leaveEnterprise, spaceOptions } from './client.ts'

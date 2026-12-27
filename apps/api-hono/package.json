@@ -12,11 +12,17 @@
     "test": "npm --prefix ../.. run test:hono",
     "dev": "node --watch src/bootstrap/main.ts",
     "start": "node src/bootstrap/main.ts",
-    "start:built": "node dist/bootstrap/main.js"
+    "start:built": "node --conditions=mira-built dist/bootstrap/main.js"
   },
   "dependencies": {
+    "@ai-sdk/provider": "4.0.43",
     "@hono/node-server": "2.1.11",
-    "hono": "4.13.24"
+    "@mira/contracts": "0.4.0",
+    "@mira/domain": "0.4.0",
+    "@mira/runner": "0.4.0",
+    "ai": "7.1.20",
+    "hono": "4.13.24",
+    "jose": "6.3.1"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

@@ -1,68 +1,44 @@
-# T05 · 知识库租户单源锁定、适配包检索与文档分页阅读
+# T05 · 锁定租户知识源并按现权检索、阅读
 
-> **用法**：直接交给 AI 编码代理执行。严禁本地 `git push`。
+同一租户只能绑定一个企业来源，员工能在获准范围检索和回读有依据的引用。
 
-| 字段 | 内容 |
+| 交付范围 | Java · Web |
 | --- | --- |
-| 编号 / 阶段 | `T05` · 第二批（`T01`、`T04` 完成后启动） |
-| 目标端 | `platform/v1/` · `apps/api-java` (`knowledge/`) · `apps/web` (`resources/knowledge`) |
-| 前置业务依赖 | `T01`, `T04`（系统连接 `024`） |
-| 共用文件写锁 | `apps/api-java/src/main/java/io/mira/platform/Knowledge*.java`、`apps/web/src/modules/resources/knowledge/` |
+| 前置业务依赖 | `T04`、`T36` |
+| 准入条件 | 依赖未齐只做隔离样例 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [08-知识库](../../docs/设计/技术设计/08-知识库/README.md) · [05-知识库与文档](../../docs/设计/交互设计/05-知识库与文档/README.md) · [企业接入数据库设计](../../docs/设计/评审稿/企业接入数据库设计.md) · [分阶段实施清单](../../docs/设计/评审稿/分阶段实施清单.md#profiles) · [工程规范](../../AGENTS.md)
 
-在 `apps/api-java` 与 `apps/web` 完成**每租户唯一知识源锁定（首次启用后禁止换源）**、**RAGFlow / Dify / FastGPT 三种适配包**检索与分页浏览文档、空间范围授权投影（`030/037`）与引用溯源（`136`），消除前后端两套搜索契约混用风险。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+- Java 的 [Db03Knowledge](../../apps/api-java/src/main/java/io/mira/platform/Db03Knowledge.java) 锁定来源并复核引用，[Db03KnowledgeCalls](../../apps/api-java/src/main/java/io/mira/platform/Db03KnowledgeCalls.java) 处理计量和原号查回，[Products](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java) 适配[供应商契约](../../platform/v1/providers.md)。Hono 对照[知识服务](../../apps/api-hono/src/modules/knowledge/public.ts)和[产品适配](../../apps/api-hono/src/modules/knowledge/products.ts)。
+- [企业知识库页](../../apps/web/src/modules/resources/knowledge/pages/platform/index.vue)经[页面客户端](../../apps/web/src/modules/resources/knowledge/pages/platform/client.ts)复用[企业契约校验](../../apps/web/src/modules/resources/knowledge/enterprise.ts)。回归覆盖[绑定、分页、撤权和计费](../../tests/platform/db03-knowledge.test.mjs)与[重开后按原号核对](../../apps/web/tests/integration/knowledge/db03-search.integration.ts)。
 
-- 知识库技术与交互：[docs/设计/技术设计/08-知识库/README.md](../../docs/设计/技术设计/08-知识库/README.md) · [docs/设计/交互设计/05-知识库与文档/README.md](../../docs/设计/交互设计/05-知识库与文档/README.md)
-- 适配协议与契约：[platform/v1/providers.md](../../platform/v1/providers.md) · [platform/v1/README.md](../../platform/v1/README.md)
-- 目录规范提醒（双契约隔离）：[.agents/rules/directories.md](../../.agents/rules/directories.md)（特别注意 `enterprise.ts` 与 `client.ts` 搜索字段不可混用）
+三种产品在本地分别使用协议回环，真实数据集、企业授权和付费账单待现场核验。
 
-## 3. 精确代码落点与边界红线
+## 存储、接口与约束
 
-- **Java 控制面**（`apps/api-java/src/main/java/io/mira/platform/`）：
-  - `Knowledge.java`、`KnowledgeStore.java`
-  - `knowledge/Provider.java`、`Products.java`、`Ragflow.java`、`Dify.java`、`FastGpt.java`、`DocumentPage.java`、`Hit.java`、`KnowledgeApi.java`
-- **前端**：`apps/web/src/modules/resources/knowledge/`（`index.vue`、`enterprise.ts`、`components/EnterpriseLibrary/`、`LibraryConnection/`、`DocumentReader/`、`LibraryAudience/`）
-- **红线**：
-  1. **租户单源锁定**：`m_kb_binding(029)` 每个租户至多一条历史生效来源；首次启用后锁定，**严禁**通过停用、断连、卸载或直接调接口换源/更换数据集；同源连接修复须核对上游实例/命名空间/数据集一致性并推进访问修订；
-  2. **权限不放大**：`m_knowledge_grant(037)` 只能是 `m_kb_scope(030)` 与来源授权的本地有效范围投影，每次检索必须把 `scope_ref` 传给上游适配包并留存过滤证据；
-  3. **FastGPT 边界**：RAGFlow 与 Dify 支持文档分页浏览与片段回读，FastGPT 仅支持检索与引用（调用文档分页明确返回不支持而非伪造空页）；
-  4. **契约不混用**：企业知识库路径（`enterprise.ts`）严格传入 `query` 与 `expectedRevision`，不得混入旧 `SearchRequest` 字段。
+- `027–034/036/037` 覆盖包、验证、单源、文档和本地授权投影。首次启用锁定上游实例、命名空间和数据集，停用不释放身份。`035 m_document_copy` 仅在批准受管索引时启用。使用、引用和谱系由 `136–138` 留证。
+- 沿用 `/api/v1/knowledge/` 的 `catalog/probe/bind/repair/disable/status/search/documents/chunks/citation`。企业端传 `query` 和 `expectedRevision`，冻结旧 `client.ts`。服务端生成受信范围交给适配器，返回前重核授权和连接修订。
+- RAGFlow、Dify 按页核权，FastGPT 区分仅检索能力与不支持分页。无命中、撤权、上游失败分开反馈。
+- 真实探测先核 `146`，分配实例另核 `147`、占用与清理，和 T21 共用试验结构。任何付费探测、检索或阅读均先过 [T31 首次计费检查](T31-budget-settlement.md#before-charge)，再按原调用号预留。
 
-## 4. 数据库与 HTTP 契约
+## 必测正反例
 
-- 表职责：`m_kb_package(027)`、`m_kb_verification(028)`、`m_kb_binding(029)`（租户唯一源约束）、`m_kb_scope(030)`、`m_kb_access(031)`、`m_knowledge_grant(037)`、`m_knowledge_use(136)`（引用溯源）；条件表 `m_index_copy(035)` 默认不启用
-- 接口（`/api/v1/knowledge/:operation`）：
-  - `verifySource` / `bindSource`（并发首次绑定保证租户内最多一次成功）/ `repairConnection`（验证同源并升修订，旧引用许可失效）
-  - `search`（带 `query`、`expectedRevision`、空间与主体范围，实时核权与撤权水位，区分无命中与服务失败）
-  - `listDocuments` / `readDocumentPage`（按页核文档与授权，拒绝越界页、异源或已撤权文档）
-  - `readCitation`（回读已交付引用时重新按现权校验）
+关联验收　[BA17–20](../01-identity-and-space.md#ba17) · [EA74–76](../01-identity-and-space.md#ea74) · [X05](../03-agent-versions-and-sharing.md#x05) · [DA02](../../docs/设计/评审稿/数据库验收场景.md#da02)
 
-## 5. 前端界面与交互细节
+1. 三产品分别在独立安装验证绑定、检索和引用。两个首次绑定并发只有一个成功，同源修复升修订。
+2. 停用后换源、错数据集、上游越界返回、过期修订和切账号后迟到片段均拦截。未支持的页不能返回伪空页。
+3. 计量链缺项或余额不足时付费请求零外发。响应丢失后重开只核原号，不重新发起检索。
 
-- 首次接入页：先验证连接与数据集，确认成员整库读取权与外发范围后再启用；启用后彻底隐藏并禁用换源入口；
-- 搜索与阅读页：切空间/账号立即用 `useLatest` 抛弃旧结果；检索途中撤权或访问修订变化不交付旧片段，提示刷新核权。
-
-## 6. 必测用例（正例 + 反例）
-
-1. Java 单元测试（扩展 `ProductsTest.java` + 新增 `KnowledgeLockTest.java`）：
-   - 并发两次首次绑定仅一次成功；停用后再绑定新来源被拒绝；同源修复升修订使旧 `expectedRevision` 失效；
-   - RAGFlow / Dify 分页读取正常与越界/撤权拒绝；FastGPT 仅检索拒绝分页；
-2. 跨进程接口回归：`tests/platform/knowledge.test.mjs`、`knowledge-revisions.test.mjs`、`documents.test.mjs`、`runtime-knowledge.test.mjs`；
-3. 前端测试：`tests/platform-ui/library.test.mjs` 与 `apps/web/tests/integration/knowledge/library-review.integration.ts`。
-
-## 7. 验收命令与完成定义（DoD）
+## 完成定义
 
 ```sh
+set -e
 mvn -f apps/api-java/pom.xml test
 npm run platform:verify
-npm run typecheck -w @mira/web && npm run test:web && npm run test:architecture
+npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
+npm run test:architecture
 ```
 
-- 全部通过，三种产品适配包（RAGFlow / Dify / FastGPT）均具备协议与回环桩测试证据。
-
-## 8. 范围外约束
-
-- 不实现受管远端索引副本 `035`、不实现跨产品迁移或联合多库检索。
+**范围外与回退**　不新造第二套检索协议，修复只恢复同源连接，不重置历史绑定。

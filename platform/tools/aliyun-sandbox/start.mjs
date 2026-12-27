@@ -22,9 +22,6 @@ try {
       2,
     ) + '\n'
   writeFileSync(file, body, { mode: 0o600, flag: 'wx' })
-  console.log('本地阿里云沙箱接口模拟，未连接云端，不执行命令。')
-  console.log(server.apiUrl)
-  console.log(file)
   let stopping = false
   const stop = async () => {
     if (stopping) return
@@ -37,8 +34,12 @@ try {
       console.error('模拟配置已变动，请核对目录 ' + dir)
     }
   }
-  process.once('SIGINT', stop)
-  process.once('SIGTERM', stop)
+  // npm can forward the terminal's signal again while the HTTP server is draining.
+  process.on('SIGINT', stop)
+  process.on('SIGTERM', stop)
+  console.log('本地阿里云沙箱接口模拟，未连接云端，不执行命令。')
+  console.log(server.apiUrl)
+  console.log(file)
 } catch (e) {
   await server.close()
   throw e

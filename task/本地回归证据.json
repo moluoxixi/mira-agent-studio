@@ -1,0 +1,2049 @@
+{
+  "base": "14ba5fb7c8758521c7eec23d5f27e3173f9e5926",
+  "scope": "loopback-and-local-isolation",
+  "fieldAcceptance": false,
+  "sourceSha256": "717cfd11f76ce009afed9a6fb486c72c10cc26f01afb53a4481503333dd22d3b",
+  "manifestSha256": "59303a94ff470399679db91188d196b120ef0bca089de587794e3c7f6e77b8bf",
+  "referenceHub": "1ec82073d240f13e718583bcdbdf59659ca51962",
+  "inventoryExample": "3318a90296d56f5b88ece983ea0c7ce96cc49d4c",
+  "fetched": {
+    "started": "2026-12-27T01:04:47Z",
+    "finished": "2026-12-27T01:04:48Z",
+    "branch": "origin/main",
+    "commit": "14ba5fb7c8758521c7eec23d5f27e3173f9e5926"
+  },
+  "beforeChanges": {
+    "platform": 72,
+    "java": 29
+  },
+  "referenceFiles": {
+    "service/write/impl/SessionWriteServiceImpl.java": "967535e035576300eadeaf4f1af49073a2a895d40fccc06b7cd4da0878100f94",
+    "service/SandboxEnvironmentPreparer.java": "782c7c4b7ac0040f1fc1796319d7826943b60b0ef2a36b49347e25c52223cea0",
+    "sandbox/SandboxCreateSpecBuilder.java": "2db26f41a177f2965f7ad92d21214b0b48a4468974a00596ff8494b6ac26012f",
+    "service/write/impl/SessionHeartbeatServiceImpl.java": "a291c4477316136ee7c0c366185ccb4f653b741049c60484bda38f4e106083e0",
+    "sandbox/E2bSandboxCloudClient.java": "b2a0e8368b18d0cd962d73780660354d96e03f0e3204e4491a117a44e363f397",
+    "service/write/impl/SandboxDestroyScanServiceImpl.java": "10f93860b8e23c6783051b872799ee3d1de3496c031103dc2c333584cdba3536"
+  },
+  "full": {
+    "started": "2026-12-27T00:38:01.110Z",
+    "finished": "2026-12-27T00:49:02.886Z",
+    "node": "v24.18.0",
+    "platform": "darwin-arm64",
+    "version": "0.4.0",
+    "passed": 933,
+    "stages": {
+      "test": 868,
+      "local": 16,
+      "isolated": 43,
+      "stack": 6
+    },
+    "uiFiles": 273,
+    "serverFiles": 428,
+    "localReports": {
+      "reports/验收-DB03-local-2026-12-27.json": "bbf382da90dc9ebb2be5702ad77eff1c491204d88c77389af669a3190cc766d5",
+      "reports/验收-DB03-local-2026-12-27.html": "7817b905cef914c5fd0d94981d200a3b994cf9a58538ef3040d78d4f70e5b49e"
+    }
+  },
+  "domainTests": {
+    "started": "2026-12-27T00:37:54Z",
+    "finished": "2026-12-27T00:41:29Z",
+    "passed": {
+      "architecture": 22,
+      "executor": 6,
+      "runner": 14,
+      "contracts": 6,
+      "domain": 3,
+      "contract": 3,
+      "api": 463,
+      "hono": 36,
+      "web": 310,
+      "integration": 6
+    }
+  },
+  "maven": {
+    "started": "2026-12-27T00:37:54Z",
+    "finished": "2026-12-27T00:38:07Z",
+    "passed": 63
+  },
+  "toolchain": {
+    "java": "Temurin 21.0.13.1+2",
+    "maven": "3.9.16",
+    "node": "v24.18.0",
+    "java.properties.date": "2026-12-21T00:00:00Z",
+    "downloads": [
+      {
+        "installation": ".runtime/platform-java",
+        "archiveAlgorithm": "sha256",
+        "archiveDigest": "48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14",
+        "files": 456
+      },
+      {
+        "installation": ".runtime/platform-maven",
+        "archiveAlgorithm": "sha512",
+        "archiveDigest": "831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6",
+        "files": 96
+      }
+    ],
+    "packaging": {
+      "started": "2026-12-27T00:44:27Z",
+      "finished": "2026-12-27T00:44:55Z",
+      "offline": true,
+      "sameBytes": true
+    },
+    "noSystemJava": {
+      "started": "2026-12-27T00:45:32Z",
+      "finished": "2026-12-27T00:45:38Z",
+      "test": "T00",
+      "backend": "java",
+      "passed": 1
+    }
+  },
+  "offlineAdapters": {
+    "fastAndAliyun": 16,
+    "cliCleanup": [
+      "npm",
+      "node"
+    ],
+    "changedConfigurationPreserved": true
+  },
+  "sdkCompatibility": {
+    "package": "e2b@2.51.0",
+    "integrity": "sha512-P+50lx1nOYpgCFyE1xuz6JVN/TqJivMUiH7v+RW0CUSfb4+NCu8IkC5KruT2sNPgp6aexddQQ77+OZKGpZZJ+Q==",
+    "clock": "controlled",
+    "server": "loopback",
+    "trials": {
+      "legacy": {
+        "started": "2026-12-27T00:53:54Z",
+        "finished": "2026-12-27T00:53:55Z",
+        "localConnections": 4,
+        "nonLocalAttempts": 0
+      },
+      "kill": {
+        "started": "2026-12-27T00:55:11Z",
+        "finished": "2026-12-27T00:55:11Z",
+        "localConnections": 4,
+        "nonLocalAttempts": 0,
+        "sdk": "2.51.0",
+        "timeout": 60,
+        "autoPause": false,
+        "autoResume": false,
+        "internet": false,
+        "lifetimeMs": 60000,
+        "createCount": 1,
+        "foundSameInstance": true,
+        "readWithoutConnection": false,
+        "at59999": 1,
+        "at60000": 0
+      },
+      "lost201": {
+        "started": "2026-12-27T00:55:24Z",
+        "finished": "2026-12-27T00:55:24Z",
+        "localConnections": 5,
+        "nonLocalAttempts": 0,
+        "lost201": true,
+        "lookupRequests": 2,
+        "otherWrites": 0,
+        "sdk": "2.51.0",
+        "timeout": 60,
+        "autoPause": false,
+        "autoResume": false,
+        "internet": false,
+        "lifetimeMs": 60000,
+        "createCount": 1,
+        "foundSameInstance": true,
+        "readWithoutConnection": false,
+        "at59999": 1,
+        "at60000": 0
+      }
+    }
+  },
+  "localQwen": {
+    "started": "2026-12-27T00:38:27Z",
+    "finished": "2026-12-27T00:38:41Z",
+    "cases": [
+      {
+        "backend": "java",
+        "model": "Qwen3.5-2B",
+        "selected": {
+          "version": 1,
+          "id": "basic"
+        },
+        "requests": 1,
+        "originSha256": "0d13cdcd9875985e9e0ff095ed5d886edbc3e174c6190695ce69fa5783ef7cee",
+        "usage": {
+          "prompt_tokens": 83,
+          "completion_tokens": 2,
+          "total_tokens": 85
+        },
+        "spentE8": 85,
+        "heldE8": 0
+      },
+      {
+        "backend": "hono",
+        "model": "Qwen3.5-2B",
+        "selected": {
+          "id": "basic",
+          "version": 1
+        },
+        "requests": 1,
+        "originSha256": "3a4a90b3fc05f0710ff0217ee18b28f870917f9307d01dbbedef6b3417a37ac9",
+        "usage": {
+          "prompt_tokens": 83,
+          "completion_tokens": 2,
+          "total_tokens": 85
+        },
+        "spentE8": 85,
+        "heldE8": 0
+      }
+    ]
+  },
+  "screenshots": {
+    "closed.jpg": "e8c1f7f160201c8f4939d5900123355e972c87a738df6146da1321d3ed8b6e8b",
+    "conflict.jpg": "3e93f4293c5a4f7a51f6649737300db7cc630c2a9a18c7ff508707b380c6bace",
+    "corrected.jpg": "433b8f7f051ec5393dfba9d166b519bcdb824cb5268a2748133327d2c6053f72",
+    "logs.jpg": "47e727f23e01e4247848a9bbf01596c333bb5e1f7b346a92d8fbc3ba4972975d",
+    "notice.jpg": "a64e6e42ef321512d2c7bda84446546bde3ed52a151ca079b1c3d189454890bc",
+    "readyreview-pair.jpg": "89bd0728d0c9ae3ffaab194731285c67752ff562095bfde8567e87e40a85b311",
+    "report.jpg": "a51ab658bf56dbec7d958b7b406923902f8849242c891f68dc2726314f46c089",
+    "retention.jpg": "52b5f18dd9aef58a317dc7400e7371e4cca969d1a2d26ad9beef4727d253bdea",
+    "review.jpg": "b9022bd04dbb05f726d80d5e4d4c5bd837c7804a7b1e8007061052278642b147",
+    "scope.jpg": "330461191e68fb8da6e4a7aeed23305b3508286376f44ed1528bfab5a9483f18",
+    "switch.jpg": "67fc3b4f48084061e9f89bb30c86f90be0e7d18013c10e481a57a7612fbdb9da",
+    "upload.jpg": "ee36aeb1d391f6a1bf87a94206aa5fd89212b5281caa48d6c604ef751bd39527",
+    "worksheet-pair.jpg": "a7cef9c8c2c757738e18b25a0be221fc39502ad356184e74548b3c059ffee58c"
+  },
+  "standalone": {
+    "started": "2026-12-27T00:49:11Z",
+    "finished": "2026-12-27T00:52:40Z",
+    "passed": {
+      "npmTest": 868,
+      "runtimeSelection": 77
+    }
+  },
+  "cleanBuild": {
+    "prepared": {
+      "started": "2026-12-27T00:29:35Z",
+      "finished": "2026-12-27T00:29:36Z"
+    },
+    "matchedToWorkspace": {
+      "started": "2026-12-27T00:37:43Z",
+      "finished": "2026-12-27T00:37:44Z"
+    },
+    "sources": {
+      "agent": 1557,
+      "inventory": 16
+    },
+    "designInputs": {
+      "docs/设计/评审稿/修订定义/控制库-SQLite.md": "1a511c0c5ba967e32de68d98bc8a5603c345e8fc9544b4e28b8ec52b6441352a",
+      "docs/设计/评审稿/DB01-分阶段实施清单.md": "31a39ebdef81d18a0b6f3555890aa36cef522e9f6061d7be5b447dc6ab44dce6",
+      "docs/设计/评审稿/分阶段实施清单.md": "111655ab29c6ced5e4f8032df850a5752945cede0374b7326a95c8ca59b0985e"
+    },
+    "verifiedScope": "platform",
+    "install": {
+      "started": "2026-12-27T00:29:39Z",
+      "finished": "2026-12-27T00:29:44Z"
+    },
+    "verified": {
+      "started": "2026-12-27T00:49:12Z",
+      "finished": "2026-12-27T00:49:24Z"
+    },
+    "fromGitVisibleSources": true,
+    "dependencies": "npm ci --ignore-scripts --prefer-offline",
+    "sameJavaBytes": true,
+    "uiMatched": 273,
+    "serverMatched": 428,
+    "workerReceiptInCopy": false,
+    "workerReceiptMatchedInWorkspace": true,
+    "architecturePassed": 22
+  },
+  "pin": {
+    "source": "717cfd11f76ce009afed9a6fb486c72c10cc26f01afb53a4481503333dd22d3b",
+    "web": "e765bc319beab443993a7d042fbf28f28deec6fe35c039909d629639bacba7d2",
+    "db03": "59303a94ff470399679db91188d196b120ef0bca089de587794e3c7f6e77b8bf",
+    "java": "a4f9f510392aa260ac1a3650ed49a6c2db1bbeccc44f5997d46e456cf481394c",
+    "built": "3bc317d1a5a1e2d298120a92500e9efd0cd232738ae89896207aaa4b38f8d4c2",
+    "gateway": "545380ec422f9e61bae2bca1dd9424f2d76e4e3546ddf212fe3c2c99b064f357",
+    "inventory": "2fe558173e9820bb63254df6db1108c3169b7c68f9f60c68942ee2e23ea00eb6"
+  },
+  "takeover": {
+    "provider": "E3 loopback fixture",
+    "clock": "wall",
+    "cases": [
+      {
+        "started": "2026-12-27T00:31:44Z",
+        "finished": "2026-12-27T00:51:49Z",
+        "backend": "java",
+        "renewals": 45,
+        "elapsedMs": 1201721,
+        "owner": "node2",
+        "version": 1,
+        "spentE8": 60,
+        "heldE8": 0
+      },
+      {
+        "started": "2026-12-27T00:31:45Z",
+        "finished": "2026-12-27T00:51:47Z",
+        "backend": "hono",
+        "renewals": 45,
+        "elapsedMs": 1200675,
+        "owner": "node2",
+        "version": 1,
+        "spentE8": 60,
+        "heldE8": 0
+      }
+    ]
+  },
+  "independent": {
+    "platform": {
+      "started": "2026-12-27T00:34:16Z",
+      "finished": "2026-12-27T01:01:21Z",
+      "suitesSha256": "15252f1f81973207827bd32024cb925990f74c6f0fc25743eeb1b867bbca5643",
+      "runs": {
+        "java": "9c95c613-573e-4845-adc8-fcbb94e1a26d",
+        "hono": "8d2d7426-452d-490e-adc5-255f3ef54eaf"
+      },
+      "legacyPassed": 100,
+      "groups": 31,
+      "passedPerBackend": 220,
+      "boots": {
+        "java": 364,
+        "hono": 364
+      },
+      "evidence": {
+        "acceptance": {
+          "passed": 1,
+          "path": "tests/platform/db03-acceptance.test.mjs",
+          "cases": [
+            "BA62/T43 | one installation, manual and push tenants, OIDC, release, knowledge, same stock and two distinct orders"
+          ],
+          "java": {
+            "boots": 4,
+            "installations": 1,
+            "proofSha256": "c164409274397094146f8b4798e42a8ec3d2738eef6cce6c0e23b8c03b7640ab",
+            "journey": [
+              {
+                "source": "ragflow",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "d03e643981c44ebd7896d6801e3a275a5c5eac6044361dfabbc70d3cd1bac01a",
+                    "receipt": "1b173b2db3b2a946c2eae7bd8a9f284fce00eb131595b409afaf54d7277cf181",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "81e79d9f6a2794640086839446b83dd7168780a9c82647825de5ab294e3efe34",
+                    "receipt": "f8e7046dac0b94c849ea22b221805c6024141544e5889ad69b678b661da0f2ac",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "dify",
+                "mode": "push",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "dfd3eeac48bf03d5ca42fed75be74936e12b6235d6851d48c67d01cfe44c4eb0",
+                    "receipt": "11f175754c89936ea1d4fe5bd4ca54ed8bb82d45c0111eea76001f3b7f5f3559",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "cc04d68e83d08a570d4900374c50a7331669967a63eeac0b3ff867d222e691d2",
+                    "receipt": "893b38c25043121755bd0bcea4b927c0faf1daca40fe93263fa4cbfc8359555d",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "fastgpt",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "efc6f16fc61138a1f0b5e1c16198520cfc697683c4eb46b4b3cbdabeb8916ad1",
+                    "receipt": "a4f5bc4ec6757565ea5d08c14e58b67922bae6a7b594c68d0a2e048ba82d5031",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "6767634639a14b5913d1eeb80dcfb05c9094f5f01dd572d3ce05bde36f492400",
+                    "receipt": "3bc17df6c3eeb9fb0dbd67ad83e6ae444f15264538858a5603b2ad00ab7774e6",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              }
+            ]
+          },
+          "hono": {
+            "boots": 4,
+            "installations": 1,
+            "proofSha256": "4d7822a28e1024b3f395ed3e22ed8c35afc2fccebfc11655949dbcaf9b1adaa8",
+            "journey": [
+              {
+                "source": "ragflow",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "463a3303974d6be0b3136ad50ed345b4120244e1fe608a4049ea77053dc73e4a",
+                    "receipt": "1ffd8e9d3e00469df0daaa892e01db63e313ea7ba186128e326019722d135fd9",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "12e9dc188af053824ec205f7a2ce325f0caade2c588f1b1774862ab3550e6f62",
+                    "receipt": "dfcad8d295bd6b05e761073e8e5f869c1d35c2652d31a2ef0a0fc8c2971d2213",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "dify",
+                "mode": "push",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "2432f9f5e5de27a76279ec880ee37b08d77e9c7240ce736e8980b81ca23640de",
+                    "receipt": "2dd724bd2f091c3e19c8df9098492083eeeae7c9c603263eaa70a051fe8af1dd",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "bb9bd35fd9182005b2bf5b3413d9203417b8ac4bdd8653a7846e6cf688573059",
+                    "receipt": "b9db93a3403a525f6d4ac8b6b51e4fcab4be2a2e10268eca3b816fe43fca2695",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "fastgpt",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "8dcb1a1c9983a110cec1b2b1af96436c0a92e83ee14176febf86593f5f323cc7",
+                    "receipt": "9eeeb1345dbc60f7bbbf9224cd434e035df913a2f52789d7ab13786f4f2c2534",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "84fb0a0c801929b4df6d0af9d5709dbf100419a91ce86012dd54b9af41afd555",
+                    "receipt": "6d60b1be83ca1dfe48f5bb69a8e34caa9deabbdf2ffca99ed4991133c281cfd3",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              }
+            ]
+          }
+        },
+        "workbench": {
+          "passed": 3,
+          "path": "tests/platform-ui/db03-workbench.test.mjs",
+          "cases": [
+            "T03/T18 | the installation serves the same production workbench, including its PDF worker",
+            "T18/T27 | one workbench client reopens the exact answer, loses access on space change and revocation",
+            "BA03/T18 | an API outage leaves the static workbench usable, never reroutes and restores only the original job"
+          ],
+          "java": {
+            "boots": 4,
+            "installations": 3,
+            "proofSha256": "2fc4b4e31b1fd665d57528e32bba2927463310d4adda055db9043b9780f274ba"
+          },
+          "hono": {
+            "boots": 4,
+            "installations": 3,
+            "proofSha256": "fa3dd601c047954247f771bd030dbccf6ed073f68d5c61b6f985f30a1b173009"
+          }
+        },
+        "core": {
+          "passed": 9,
+          "path": "tests/platform/db03-core.test.mjs",
+          "cases": [
+            "T31/T48 | a page boundary inside one millisecond never drops audit, alert or billing rows",
+            "T01 | DB03 ignores an unrelated legacy authorization store and never serves its sessions",
+            "T00 | DB03 reopens, rejects a second writer, foreign installations and untrusted credentials",
+            "T32 | a stale control copy cannot roll back the independent recovery cutoff",
+            "T02 | same-name spaces, membership epochs, one owner and stale revisions",
+            "T02/T04 | adding model defaults preserves spaces and rejects partial or foreign references",
+            "T02 | a second account for the same person cannot self-promote or claim an owner vacancy",
+            "PF07 DB03 | clean install, independent migration closure and additive upgrade",
+            "PF07 T18 | release, jobs and budget 003 retain both historic payers, sessions, jobs and settled costs"
+          ],
+          "java": {
+            "boots": 19,
+            "installations": 9,
+            "proofSha256": "820cfe3f386148e71d39feb36555b7aa0cc0d9be12bd4acc0ccb62c5586586d7"
+          },
+          "hono": {
+            "boots": 19,
+            "installations": 9,
+            "proofSha256": "7d5fe419f506cc5ab692bcaf2199645ea06c6ce2e8f21673b5e38f4c38a0a46d"
+          }
+        },
+        "budget": {
+          "passed": 9,
+          "path": "tests/platform/db03-budget.test.mjs",
+          "cases": [
+            "T31 | recorded cost baselines remain separate, readable across restarts and never grant extra room",
+            "T31 | two versions share one agent ceiling across restarts, another agent has its own",
+            "T31 | per-job and per-model limits apply at the same time and a prior charge correction changes the allowance",
+            "T31 | the first trial and the first paid job include the sandbox in their own budgets",
+            "T31 | a model probe shares the configured model limit even when the previous receipt is pending",
+            "T31 | same-millisecond pages preserve baseline and exception history, including old active approvals",
+            "EA17 | personal usage follows the producer and hides another payer’s costs on every page",
+            "EA17 | quota changes are atomic and keep old liabilities, not old exceptions, across restarts",
+            "EA17 | quota-only operators see no usage and can check a lost reply without changing the limit"
+          ],
+          "java": {
+            "boots": 16,
+            "installations": 9,
+            "proofSha256": "75096728d6f1ed58ffaf1dc1b91edc3e35d06030c7e23b1d1ab40de4671fcb63"
+          },
+          "hono": {
+            "boots": 16,
+            "installations": 9,
+            "proofSha256": "f9f2714eb74389c989fc300dc5824334ab68e28dffefe9fb10ec3ca6e8ab4dd0"
+          }
+        },
+        "identity": {
+          "passed": 5,
+          "path": "tests/platform/db03-identity.test.mjs",
+          "cases": [
+            "T01 EA13 | tenant-bound subjects, explicit switching, per-device logout and provider outage",
+            "T01 | real authorization code, browser binding, one callback, current access and local logout",
+            "T49/T01 | issuer pushes I5 directly, retries a lost acknowledgement and cannot restore old memberships",
+            "T01/T32 | I5 proof, deny before acknowledgement, gap freeze, no recovery of roles",
+            "T32 | revocation survives witness outage, grants require independent preservation and backup"
+          ],
+          "java": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "bff65d93577e2b8a51ce2b5b8498ee6498069ad31fedd18d0f4b05185ac0e33f"
+          },
+          "hono": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "32837a44209dc4e0b5169d7ce7e8936526b32e60f68eb23fdbc7063ecc30ed91"
+          }
+        },
+        "spaces": {
+          "passed": 4,
+          "path": "tests/platform/db03-spaces.test.mjs",
+          "cases": [
+            "T20 | prepared, reviewed switch, repairs a lost removal without restoring the old role",
+            "T20 | cancellation retires a candidate epoch and leaves the active manual writer intact",
+            "T20 | an out-of-order snapshot waits for every part and a disputed revision cannot grant access",
+            "T20 | human directory reconciliation cannot claim or remove an independent staff principal"
+          ],
+          "java": {
+            "boots": 6,
+            "installations": 4,
+            "proofSha256": "76e4afd0f0d2379539b9714326b6a9dd433ccc374e2732732cec33309d209d50"
+          },
+          "hono": {
+            "boots": 6,
+            "installations": 4,
+            "proofSha256": "10a942708f142138ab0cd85c34538f1345a6477b1916853deca4e9e6686a5a94"
+          }
+        },
+        "model": {
+          "passed": 8,
+          "path": "tests/platform/db03-model.test.mjs",
+          "cases": [
+            "T04 | model impact counts open bindings before the first chat, jobs and pending candidates without exposing private work",
+            "T31 | an apparently divisible model maximum cannot authorize a different unit price or unit",
+            "T04/T21 | offline checks do not send, bounded generation on pinned versions, default and rotation",
+            "T21 | empty cannot establish proof or trigger a second delivery",
+            "T21 | lost cannot establish proof or trigger a second delivery",
+            "T21 | no budget cannot establish proof or trigger a second delivery",
+            "T21 | revocation during generation settles once and suppresses proof",
+            "T31 | a late supplier bill consumes only the original hold and cannot establish model proof"
+          ],
+          "java": {
+            "boots": 15,
+            "installations": 8,
+            "proofSha256": "0d7631aa489ccf18ff7771f16d7865efda4696fa8952560c6278f921e353b5ad"
+          },
+          "hono": {
+            "boots": 15,
+            "installations": 8,
+            "proofSha256": "08723fb87d3d503d0f382e39fc64873c07c34002dc61804ab8764ab7fa4027cb"
+          }
+        },
+        "knowledge": {
+          "passed": 12,
+          "path": "tests/platform/db03-knowledge.test.mjs",
+          "cases": [
+            "T31/T05 | a billed knowledge request requires the exact registered per-request price before contacting the source",
+            "T05/BA20 | chat search checks the chosen assistant, fields and source revision before each paid retrieval",
+            "T05/BA20 | withdrawal during a chat search charges once and closes the old citation without a second request",
+            "T05 | lost search response reopens by original ID only, scoped to the actor, space and purpose",
+            "T05 | ragflow source lock, single charged read, citation reauthorization and repair",
+            "T05 | dify source lock, single charged read, citation reauthorization and repair",
+            "T05 | fastgpt source lock, single charged read, citation reauthorization and repair",
+            "T05 | no use of wrong-dataset result and no retry after a lost provider reply",
+            "T05/T31 | unknown provider statement settles only the original request and never releases a result",
+            "T05/T31 | mismatch provider statement settles only the original request and never releases a result",
+            "T05 | ragflow rechecks document page before each newly charged chunk and cuts late responses",
+            "T05 | dify rechecks document page before each newly charged chunk and cuts late responses"
+          ],
+          "java": {
+            "boots": 21,
+            "installations": 12,
+            "proofSha256": "ded428628fb151d29e17d72e076e1f5ed797c607ca1fb0f57eeda13a15411a78"
+          },
+          "hono": {
+            "boots": 21,
+            "installations": 12,
+            "proofSha256": "0e90442b6b1756309408381fa85a8eb541a7ae0a7e4002feb33a984fe7ccbb2c"
+          }
+        },
+        "assets": {
+          "passed": 2,
+          "path": "tests/platform/db03-assets.test.mjs",
+          "cases": [
+            "T06 | atomic edits, consumed revisions, immutable files and restricted source",
+            "T22 | independent review, no indirect export, one portable copy, withdrawal cuts only live references"
+          ],
+          "java": {
+            "boots": 3,
+            "installations": 2,
+            "proofSha256": "266b51770e7db684681bd2dae1316162bc837b782fa54a78c366cbdaa6ef6d59"
+          },
+          "hono": {
+            "boots": 3,
+            "installations": 2,
+            "proofSha256": "3b84b37fab7753334341463153db819979d69a4d5e00bef49de7cb82ea59bbae"
+          }
+        },
+        "release": {
+          "passed": 15,
+          "path": "tests/platform/db03-release.test.mjs",
+          "cases": [
+            "T25 + T10 | pinned isolated trial, revision fences, natural-person review and non-monotone release order",
+            "T10 | sample fingerprints and delivery mode cannot reuse stale evidence",
+            "T11 + T26 | acceptance never expands fields and automatic routing never combines distinct payers",
+            "T25 | editor suggests only authorized defaults and keeps the draft incomplete",
+            "T26 | a renewed pilot has its own membership and stays pinned to the approved baseline",
+            "T11 | personal authorization works without a business space and does not grant the recipient admin rights",
+            "T11 | one authorization at a time, preview is counts only and a cancelled request cannot be approved",
+            "T10 | editor SSE shows partial output before completion, confirms delivery once and never creates a job",
+            "T10 | whole answer withheld until complete, closed editor leaves no proof or reserved trial",
+            "T10 | control restart cannot turn an unacknowledged interactive trial into evidence",
+            "T10 | readiness reports missing mandatory samples, alternate delivery cannot prove a different mode",
+            "T22 | editor binds live shared roles and referenced skills by local ID without copying the source",
+            "T10 | a pending review survives refresh, two editor tabs cannot consume two reserved numbers",
+            "T26 | a default switch leaves the named pilot intact, stale previews and changed bases need a new choice",
+            "T11 | narrowing at the source never restores a recipient opt-out or changes a different grant"
+          ],
+          "java": {
+            "boots": 19,
+            "installations": 15,
+            "proofSha256": "51c6e7123fc2d8797a8eca80f8192ae5924df7d0048ee17e303cccccdee6962d"
+          },
+          "hono": {
+            "boots": 19,
+            "installations": 15,
+            "proofSha256": "99521b6d9816a821bbf0060e1e9ae200492c081910ee3974186255465446bc99"
+          }
+        },
+        "sponsor": {
+          "passed": 3,
+          "path": "tests/platform/db03-sponsor.test.mjs",
+          "cases": [
+            "X03 | the regional sponsor pays store compute and model charges, gains no answer, and cannot be substituted",
+            "X03 | one separate sponsor cap blocks allocation even when the caller has a large unused budget",
+            "X03 | revocation after sending preserves original liability until a late receipt, with no new dispatch"
+          ],
+          "java": {
+            "boots": 4,
+            "installations": 3,
+            "proofSha256": "3514aa9f29d2ea4d7adddb8f5e527cddcc545a92b2509181c3cedeba98e1ec88"
+          },
+          "hono": {
+            "boots": 4,
+            "installations": 3,
+            "proofSha256": "bf8b59d6bb580705a679c35d3ed5401ae1460141344d8b94804d86730170a67c"
+          }
+        },
+        "recipients": {
+          "passed": 8,
+          "path": "tests/platform/db03-recipients.test.mjs",
+          "cases": [
+            "T11 X03 X23 | a separate recipient reads only the final answer until replaced or withdrawn",
+            "T11 X03 | no personal route, absent member, mixed attachment or missing delivery permission can disclose",
+            "T11 8b | recipient identity and space epochs cannot revive old links or borrow a second basis",
+            "T11 X23 | live receipt and source authorization are independent from the owner reading their answer",
+            "T11 X03 | same natural person cannot self-deliver, and sender authority loss blocks a separate reader",
+            "T11 8b | retaining the delivery field cannot bypass an invalidated original session",
+            "T11 X03 | delivery is omitted from a streaming selection and adding it to the preview cannot unlock it",
+            "T11 X23 | an enterprise receipt mixed into an answer remains with its operator, never redispatched"
+          ],
+          "java": {
+            "boots": 12,
+            "installations": 8,
+            "proofSha256": "bfeb2cca4bd7833d1b1af38270f93f9e8aef71312b10a26fb730ba3a7b6111cd"
+          },
+          "hono": {
+            "boots": 12,
+            "installations": 8,
+            "proofSha256": "34eebb65e746309af4b27c5c913a2a2ea2b67ca555f869b3599ae498bc2f5136"
+          }
+        },
+        "jobs": {
+          "passed": 9,
+          "path": "tests/platform/db03-jobs.test.mjs",
+          "cases": [
+            "T12/T26 | a confirmed first turn binds the displayed conditions and scheduled execution rechecks them",
+            "T12/T27 | two submissions, one durable task, authoritative replay, snapshot and real SSE",
+            "T12 | no duplicate file use or automatic rerouting after cancellation or withdrawal",
+            "BA30 | a new round and a retry compete for the same session revision",
+            "T27 | streaming snapshots resume at UTF-16 boundaries without consuming event IDs",
+            "BA27/29/33 | scheduled turns survive restart, block early claims and leave no run after cancellation",
+            "T05/T12/T27 | source withdrawal hides answers, references, submissions and SSE for every dependent turn",
+            "T12 BA28 | retirement closes execution, original receipt survives until independent access is withdrawn",
+            "MV06 | first activation is a stable deployment fact, distinct from retirement"
+          ],
+          "java": {
+            "boots": 14,
+            "installations": 9,
+            "proofSha256": "480bca8b53dd8e3029d4c761f53be644d7dfa80bcb6d34780b6071d988a3645f"
+          },
+          "hono": {
+            "boots": 14,
+            "installations": 9,
+            "proofSha256": "ac88de3f35cd39e0be748053fbb37ca6ca8b43873cec61f334918a9a0a324dfc"
+          }
+        },
+        "collab": {
+          "passed": 7,
+          "path": "tests/platform/db03-collab.test.mjs",
+          "cases": [
+            "T13 | pin B v2 with separate workspaces, common task lease and at-most-once model send",
+            "T13 | reject a cycle through an older version and stop new work when B is revoked",
+            "T13/MV10 | release both instances, reopen the same delegation after restart and bind the exact supplement once",
+            "T13 | cancellation and loss of child permission cannot restore, redirect or pass a waiting delegate",
+            "T13/SA45 | tool consent updates the matching wait only and cannot bypass a mandatory verdict",
+            "T13 | a child that cannot query inventory must review before the enterprise action, never get the receipt",
+            "BA49/T13 | pre-action review is reused when the parent summarizes a receipt"
+          ],
+          "java": {
+            "boots": 8,
+            "installations": 7,
+            "proofSha256": "f35fb20b2e9fc29413b27c55ad955e241e7064cc58e4c919c90782d3f8989470"
+          },
+          "hono": {
+            "boots": 8,
+            "installations": 7,
+            "proofSha256": "308f8f132d2877806e6ffbb968a743b6e51d4c0e903da1be53fb2ff4f61c6d21"
+          }
+        },
+        "a2a": {
+          "passed": 3,
+          "path": "tests/platform/db03-a2a.test.mjs",
+          "cases": [
+            "T29 | separate signed channel, one inbound job per message, authorizations never transfer to Web",
+            "T29 | pending messages after the first 100 remain discoverable without another send",
+            "T29 | remote message, async polling, unresolved cancellation, original-target pin, zero local slots"
+          ],
+          "java": {
+            "boots": 6,
+            "installations": 3,
+            "proofSha256": "8a7b79994652528bf9f9a7f37bb688c2aa0b72fc0ed26ffac568879d4fcbbd21"
+          },
+          "hono": {
+            "boots": 6,
+            "installations": 3,
+            "proofSha256": "6f579105d55cf2811aa48d0248dc3cdac70048e99b74b9e6a2e78ab81e334b8a"
+          }
+        },
+        "enterprise": {
+          "passed": 5,
+          "path": "tests/platform/db03-enterprise.test.mjs",
+          "cases": [
+            "DB03 企业接入未配置，状态可识别，管理与调用不得绕过授权或假发件",
+            "AC92 按工具与接入职责分别维护、复核和裁剪，控制面与网关均须授权",
+            "DB03 网关管理只允许适格人复核，工具和策略分开发布并持久化",
+            "T43 同一安装按租户分发工作台请求与网关回验，禁止重复租户、来源或凭据",
+            "T43 两租户各自连接独立授权网关、企业目录与库存客户端，审核互不生效"
+          ],
+          "java": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "2058a842d08519299ff89fa8183c9006458fa1ad2e11fad99e50f21d58849526"
+          },
+          "hono": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "20c60318a5f8ffb05727b191b7ae712737b1730cee7888d62b7ed17f1edde94b"
+          }
+        },
+        "enterprise-cancel": {
+          "passed": 1,
+          "path": "tests/platform/db03-enterprise-cancel.test.mjs",
+          "cases": [
+            "T09/T24 撤单需要本人单独确认和权限，原申请与撤销分别按号查询，重启不重发"
+          ],
+          "java": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "e407876733a14db0e9ab0132a5103607ac50c2309e43837d47bdd9610bc68966"
+          },
+          "hono": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "88a585b95bb727996bf6807596cf6f317310c926f88c4f70b3752ac32215b5bf"
+          }
+        },
+        "enterprise-model": {
+          "passed": 3,
+          "path": "tests/platform/db03-enterprise-model.test.mjs",
+          "cases": [
+            "T04/T21 维护模型不附带凭据和试连权限，另一企业不能复用连接或设为默认",
+            "T04/T21 缺单价或端点越界时拒绝启动，密钥改变后不能复用原试连证明",
+            "T21 试连超时、同号并发和重开只发生一次请求，未收用量保持预留"
+          ],
+          "java": {
+            "boots": 5,
+            "installations": 3,
+            "proofSha256": "697bbd3a8f24ee5c810af46d6c0a8f8d24a0101e07a1c818183e3bb955a8a53d"
+          },
+          "hono": {
+            "boots": 5,
+            "installations": 3,
+            "proofSha256": "e1375580fd30771c3550804235d6cee00e0b3d14183c202fdb877dcaffca3ae4"
+          }
+        },
+        "enterprise-read": {
+          "passed": 2,
+          "path": "tests/platform/db03-enterprise-read.test.mjs",
+          "cases": [
+            "T16 · 同一发布页和同一请求号按访客独立查库，撤回后两人均不能重读",
+            "T08/T47 · 500 次本人库存查询逐次回验、实收、结算，原号重放与撤回不增加调用"
+          ],
+          "java": {
+            "boots": 2,
+            "installations": 2,
+            "proofSha256": "7aac60492b771a925ab2ea06654b61e4ab4864607fa109852317c7d6b5fd88d7"
+          },
+          "hono": {
+            "boots": 2,
+            "installations": 2,
+            "proofSha256": "e01fa6e19fa166b63c9de121fb887a0b851e5b4a72013a8dda4ac23836086724"
+          }
+        },
+        "enterprise-session": {
+          "passed": 2,
+          "path": "tests/platform/db03-enterprise-session.test.mjs",
+          "cases": [
+            "T09/T24 首次授权不等于提交，退出后原单仍收企业推送，重新登录按原号查单 · 事件附仓储回执号",
+            "T09/T24 首次授权不等于提交，退出后原单仍收企业推送，重新登录按原号查单 · 旧事件待核后补票号"
+          ],
+          "java": {
+            "boots": 4,
+            "installations": 2,
+            "proofSha256": "abead21f045922cf0ab1d4b375d7613989d84d66cb618e970861d71a17779393"
+          },
+          "hono": {
+            "boots": 4,
+            "installations": 2,
+            "proofSha256": "d2fe2844c02bb788671b547ce77c82739a0e20677c40b1a01958b7217e3d8a80"
+          }
+        },
+        "staff": {
+          "passed": 12,
+          "path": "tests/platform/db03-staff.test.mjs",
+          "cases": [
+            "T14/T31 岗位人工基准独立追加，按原事项合并补件实际费用，未完结不推算节省",
+            "T14/T31 岗位跨助手协作逐笔核算，关单后新建的人工基准不追溯旧事项",
+            "T14/T31 岗位供应商失联保留原笔待核，不计未结算费用也不估算人工节省",
+            "T30 岗位依北京时间到期，服务重开和两次人工唤醒只受理一次，届满委托不发件",
+            "T14 撤回派工后原岗位事项转交人工，原始材料不可读，原主管能按号核对结案",
+            "T14 已发布的协作助手仍不能作为试岗派工，拒绝时不新建任务",
+            "T14 试岗需本岗主管核验真实交付，补件另起任务且沿原事项追踪",
+            "T14 修改或删除人工记忆，仅将实际使用旧版的未结事项转人工，旧轮不再发件",
+            "T14 只转岗位责任，接任者无私人记忆与旧派工，停用不重发",
+            "T14/30 个人委托不得借普通会话绕过授权，撤回立即停止，过期不能触发",
+            "T30 事件按企业、来源和规则去重，异文冲突，跨修订、重启均不重发",
+            "T30 DB03 岗位与本人只用各自登记的库存派工，事件复送及撤权不重复发件"
+          ],
+          "java": {
+            "boots": 22,
+            "installations": 12,
+            "proofSha256": "a3513c9f8e418a0f8dc7a034fe02881401a2b4b83599f5d8320ff778a5d17901"
+          },
+          "hono": {
+            "boots": 22,
+            "installations": 12,
+            "proofSha256": "0f2155121e0ff72d215336c686b767734a2c3912f384dee4a436401152b409fc"
+          }
+        },
+        "journey": {
+          "passed": 1,
+          "path": "tests/platform/db03-journey.test.mjs",
+          "cases": [
+            "BA62/T24/T43 | same installation and release, two orders, one dispatch per order across restart"
+          ],
+          "java": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "ad33908b1b5de6fe15d4b54422e15eba3e96166283d66e726e311efb1b6ea5f0"
+          },
+          "hono": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "eca3915e4041e57c221287541e12d835c497218f1c3951244b2af47087f5ee73"
+          }
+        },
+        "runtime": {
+          "passed": 6,
+          "path": "tests/platform/db03-runtime.test.mjs",
+          "cases": [
+            "T12 · a full page of future turns cannot claim early or hide a ready turn on another workspace",
+            "SA10–12/56 · the catalog and dispatch reject drift in a rehearsed template, policy or proof",
+            "SA09–12/56 · rehearsal cannot register provider proof, and release binds an immutable version",
+            "SA15/37/38/41 · one allocation, both leases and the current actor fence each transition",
+            "T35 SA56 · a new Fast release of the same revision needs a fresh two-node save and restore",
+            "T35 SA12/56 · a deployment profile change closes only that lane and E4 recheck cannot sign E1/E2"
+          ],
+          "java": {
+            "boots": 12,
+            "installations": 6,
+            "proofSha256": "40e8755328e50b1705151d5ad1ce725247344189bfa9807a4c3f3d8ed8952fd3"
+          },
+          "hono": {
+            "boots": 12,
+            "installations": 6,
+            "proofSha256": "d4f045a39c9220b0cd00731c57307fcec3d40dd97c8121ce7f82a82bb65db078"
+          }
+        },
+        "sites": {
+          "passed": 6,
+          "path": "tests/platform/db03-sites.test.mjs",
+          "cases": [
+            "T16/T34 · only inventory-compatible product codes can enter a page version",
+            "F4 · creating a page never grants edits to existing versions or permits a current-version restore",
+            "F4 · an interrupted edit keeps v1 online and cannot publish or recover expired output",
+            "F4 · revoking the editing grant in flight closes the workspace and withholds the late candidate",
+            "F4/F5 · publication requires private preview, independent approval, visitor scope and withdrawal",
+            "F4 · an isolated edit and rollback create candidates without changing the approved page"
+          ],
+          "java": {
+            "boots": 7,
+            "installations": 6,
+            "proofSha256": "a66d8105d1f5797fea0dc93268e882fe52a3398cc9583b09a797e74842b9e21e"
+          },
+          "hono": {
+            "boots": 7,
+            "installations": 6,
+            "proofSha256": "e65c7eb4e1567c9270f78faf3338c061f26c505f8529c8c8a581426763338c21"
+          }
+        },
+        "intake": {
+          "passed": 9,
+          "path": "tests/platform/db03-intake.test.mjs",
+          "cases": [
+            "F2 · a lost creation or upload receipt is looked up without creating another file or intake",
+            "F1–F3 · twelve plus one, restart and double confirmation consume one exact manifest",
+            "F3 · a missing source or incomplete report blocks delivery, repairs only that batch and requires new confirmation",
+            "F3 · cancellation while verifying sources closes only the original wait and never starts a report",
+            "F2 · no file authority after the route is withdrawn",
+            "F2 · expiration before the final upload leaves the first batch untouched and never submits",
+            "F3 · revoking the original grant after approval blocks both generation and replay of the approval",
+            "T28 · an unreadable or oversized batch never leaves a ready manifest that cannot be submitted",
+            "T28 · reserve the published model’s UTF-8 input capacity before accepting each batch"
+          ],
+          "java": {
+            "boots": 14,
+            "installations": 9,
+            "proofSha256": "9d6050bc25cde174b9c299bb02e097393b33a157f8549c1d6c20a1dad2e0bc00"
+          },
+          "hono": {
+            "boots": 14,
+            "installations": 9,
+            "proofSha256": "73bb60a542057d0365d6f2159fbc22cdf9c6d8527fcf8044465c62837203eb61"
+          }
+        },
+        "governance": {
+          "passed": 17,
+          "path": "tests/platform/db03-governance.test.mjs",
+          "cases": [
+            "T31 | provider statement corrections are atomic and match the prior receipt on each call",
+            "T15 | two active versions repeat one approved synthetic question under separate model grants",
+            "T15 | pending synthetic retest stays on the authorized original job across restart",
+            "T15 | extra answer rows prevent whole-table success while source previews stay scoped",
+            "T15 | authorized source, partial ranges, original line references and synthetic retest",
+            "T15 | an XLSX upload keeps worksheet scope and physical row numbers on resume",
+            "T15 | revoking the original attachment also blocks a cached batch receipt and progress",
+            "T15 | 1001 source rows need a second round and never imply whole-table success",
+            "T48 | a missing retained event is visible without transferring access to the job or answer",
+            "T47/T48 | cross-space and personal jobs trace the publishing runtime and their own charge alerts",
+            "T48 | missing compute receipt links only its own reservation and follows live ledger access",
+            "T48 | an outstanding enterprise action correlates to the original order and billed dispatch",
+            "T48 | presenter sees only authorized segments and cannot export someone else’s job",
+            "T48 | notification pages survive same-millisecond ties, removal of the cursor and reassignment",
+            "T48 | receiver takes a reminder once, lost delivery is checked by original number, revoked sends stop",
+            "T31/T48 | rejected costs survive rollback, scan dedupes, handover and consent invalidate old links",
+            "EA17 | system event pages and audited export require separate rights, even on replay"
+          ],
+          "java": {
+            "boots": 34,
+            "installations": 17,
+            "proofSha256": "2d518de2603904a79fbe28c03cbf29b65fce46d1d74e7670ad57793927fd2fb2"
+          },
+          "hono": {
+            "boots": 34,
+            "installations": 17,
+            "proofSha256": "973e8c333664781c9a69377fca3cee61f2812edf794279aea7cccffba526f557"
+          }
+        },
+        "governance-recovery": {
+          "passed": 7,
+          "path": "tests/platform/db03-governance-recovery.test.mjs",
+          "cases": [
+            "T33 | seven retention classes use live references, keep shared files and erase only unbound objects",
+            "BA59 | backup holds survive partial release, require a current second copy, independent approval and a fresh decision",
+            "T33 | a partial intake manifest already protects its attachments before a job exists",
+            "T33 | restore projects a live child wait and consumes it only on an authorized continuation",
+            "T33 | page active holds without losing the boundary when a hold is released",
+            "T33 | review a stable plan, retain held material and replay witnessed changes in isolation",
+            "T33 | a lost external result remains pending in the restored copy and prevents release"
+          ],
+          "java": {
+            "boots": 17,
+            "installations": 7,
+            "proofSha256": "c8c4d51be1ecaab48e1029d568ac69910828f9e69e6ee94064960bb84698f6d0"
+          },
+          "hono": {
+            "boots": 17,
+            "installations": 7,
+            "proofSha256": "9aaaa1adb49345e18044c93169acf3085a4084d787d196083345bcf35621b09e"
+          }
+        },
+        "harness-resume": {
+          "passed": 4,
+          "path": "tests/platform/harness-resume.test.mjs",
+          "cases": [
+            "SA31–36 · E3 resumes one authorized history on an empty host",
+            "SA31–36 · E4 resumes one authorized history on an empty host",
+            "SA17/22 · missing trusted storage on a replacement host never produces a fresh empty turn",
+            "SA14–17 · a refused V2 is visible as a gap and V1 is never silently selected for a new turn"
+          ],
+          "java": {
+            "boots": 8,
+            "installations": 4,
+            "proofSha256": "012ebc2a67454ddd72e968f9e0c3d832e50e8a30e05b2b5f135fed92d8eda239"
+          },
+          "hono": {
+            "boots": 8,
+            "installations": 4,
+            "proofSha256": "19e19641afe49521f838326b7556e14f87434e69ead8317a5f0171e2b79e0102"
+          }
+        },
+        "node-executor": {
+          "passed": 10,
+          "path": "tests/platform/node-executor.test.mjs",
+          "cases": [
+            "SA17/22 · an interrupted Fast worker is recovered once at observe",
+            "SA17/22 · an interrupted Fast worker is recovered once at renew",
+            "SA17/22 · an interrupted Fast worker is recovered once at freeze",
+            "SA17/22 · an interrupted Fast worker is recovered once at save",
+            "SA17/22 · an interrupted Fast worker is recovered once at stopped",
+            "T36 · 1200 seconds of dual leases and one takeover after a lost save receipt",
+            "SA17 · independent executor uses a signed DB03 grant without a Docker daemon",
+            "SA17 · remote workspace stays with its reader when the source pays",
+            "SA17 · remote workspace stays with its reader when the consumer pays",
+            "SA17/28 · revocation during generation withholds the answer while the cleanup ticket closes the guest"
+          ],
+          "java": {
+            "boots": 11,
+            "installations": 10,
+            "proofSha256": "e5c1b262d5c6f84cb4793e2f7f0338a24611cc7c629ad9e9d5db33fd684a6ba5"
+          },
+          "hono": {
+            "boots": 11,
+            "installations": 10,
+            "proofSha256": "fe7ce96c5c6adc8fe45483a142d96f0b5cb25a8d698ebae7f1f176a691149b4f"
+          }
+        },
+        "aliyun-custody": {
+          "passed": 29,
+          "path": "tests/platform/aliyun-custody.test.mjs",
+          "cases": [
+            "SA05/24–27/51 · E1 saves, revokes, resumes and retires one cloud allocation",
+            "SA05/24–27/51 · E2 saves, revokes, resumes and retires one cloud allocation",
+            "SA05/41 · refusal before provider dispatch returns only the new compute reservation",
+            "SA05/41 · a failed AgenticFS probe is reclaimed before any guest work starts",
+            "SA05/26/41 · a lost create response never sends a second request or starts a guest",
+            "SA05/26/41 · a lost connect response never sends a second request or starts a guest",
+            "SA41 · a lost delete needs independent cleanup confirmation even when compute has stopped",
+            "SA28/41 · malformed terminated confirmation cannot release or hand back a guest",
+            "SA28/41 · malformed revoke confirmation cannot release or hand back a guest",
+            "SA28/39 · hold disabled forces destruction and recovery from independent storage",
+            "SA17/37 ·撤权晚于停机时只核销原终止回执（原节点）",
+            "SA17/37 ·撤权晚于停机时只核销原终止回执（接手节点）",
+            "SA17/37 · replacement reconciles original allocation after interruption at observe",
+            "SA17/37 · replacement reconciles original allocation after interruption at freeze",
+            "SA17/37 · replacement reconciles original allocation after interruption at save",
+            "SA17/37 · replacement reconciles original allocation after interruption at termination",
+            "SA37–39 · handback survives a lost save and power loss before terminal acknowledgement",
+            "SA37–39 · release survives a lost save and power loss before terminal acknowledgement",
+            "SA26–30 · once cleanup has won, another node cannot reconnect or replay deletion after a lost receipt",
+            "SA26–30 · provider expiry is confirmed by the independent witness without issuing a guessed delete",
+            "SA27 · simultaneous retirement and a follow-up claim cannot both win the same allocation",
+            "SA26–30 · idle scan respects expired custody and cannot reissue a delete",
+            "SA26–30 · idle scan respects withdrawn custody and cannot reissue a delete",
+            "SA26–30 · idle scan respects budget custody and cannot reissue a delete",
+            "SA30/51 · detached cleanup fails over after the cleaner disappears before dispatch",
+            "SA30/51 · detached cleanup fails over after the cleaner disappears after dispatch",
+            "SA27/30 · cleanup takeover fences the prior cleaner and concurrent scans without reopening execution",
+            "SA05–08 · each AgenticFS writer sees only the approved active copy, not sealed or abandoned files",
+            "SA05–08 · a failed sealing acknowledgement never selects the uncommitted candidate as a base"
+          ],
+          "java": {
+            "boots": 38,
+            "installations": 29,
+            "proofSha256": "4a5f048b0a09c46e604e243d931e2045af235a72cca6e2a86b440b8a5ff31710"
+          },
+          "hono": {
+            "boots": 38,
+            "installations": 29,
+            "proofSha256": "6ffb79c0eecce09828ae229935e7816823c7ac5a902d796251c0cddf362780db"
+          }
+        },
+        "retry": {
+          "passed": 8,
+          "path": "tests/platform/db03-retry.test.mjs",
+          "cases": [
+            "BA37/38 W24 | buyer retries only proven non-delivery, 4 → 5 → 5",
+            "BA37/38 W24 | position retries only proven non-delivery, 4 → 5 → 5",
+            "BA37 | lost shipment response is reconciled by original number and never retried",
+            "BA36/37 | enterprise approval is not shipment and a later execution advances only the original receipt",
+            "BA38/48 | removing a purchasing opening after confirmation blocks shipment at the gateway",
+            "T24 W24 Vue loopback | chat confirms each step, reopens the original and closes from receipt",
+            "T24 W24 Vue loopback | staff confirms each step, reopens the original and closes from receipt",
+            "BA36 | G rejects a different tenant, space, buyer, role or destination and cannot borrow a stock credential"
+          ],
+          "java": {
+            "boots": 17,
+            "installations": 8,
+            "proofSha256": "228de9b06d7e27270638573ffb3d9fe785e9cb824144f4af86d836b625c20bf0"
+          },
+          "hono": {
+            "boots": 17,
+            "installations": 8,
+            "proofSha256": "7edbc70762e57c761ee68eb8ee2b39cc2f9c60d08674883c69c57424002d13ca"
+          }
+        }
+      }
+    },
+    "authorization": {
+      "started": "2026-12-27T00:52:47Z",
+      "finished": "2026-12-27T01:07:12Z",
+      "suitesSha256": "0f579fecdd771a9da78fa3a52a29b977681989cdd428d0d37a825da43afe8d8d",
+      "runs": {
+        "java": "3b791745-7524-42ea-abe5-95e1d3080485",
+        "hono": "8a2d7ad8-61d4-47f2-ac4a-d6cb2761090e"
+      },
+      "servicesPassed": 170,
+      "groups": 12,
+      "passedPerBackend": 52,
+      "boots": {
+        "java": 93,
+        "hono": 93
+      },
+      "evidence": {
+        "acceptance": {
+          "passed": 1,
+          "java": {
+            "boots": 4,
+            "installations": 1,
+            "proofSha256": "e10663dfc2881b8fa84d24d7192bbf2398f2547d10113cf2b50730b57c69339b",
+            "journey": [
+              {
+                "source": "ragflow",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "0887ba3a9748397dddb417bccbfd89c909689e31ccfbdb9aeef29776cfac9948",
+                    "receipt": "eafa4f22ea4fe4b062665b85c353ec8f9193a84df42b814a4c661013ba5f7aa0",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "2b655c9c41edc225572358cb075ab46abd9fb8f2b898fc9dc0990d5eb92f3065",
+                    "receipt": "831f5c7c63adc58c9a7f920f12d4f3e4b3a0acaca19c289519285cc557f14f05",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "dify",
+                "mode": "push",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "0b06b7f8cdfa6d775a7f7e74564441e0c34dbe89749418bf2aa13e580d8438fb",
+                    "receipt": "5ccfe13b29f9030109bd780657cacfd0522c1b73720bff7511fb8f1836fd3c3a",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "e32b5ff2a6a05b4d7479dff6461a8aba052e6d1cc680c85d15a040e237ba16c5",
+                    "receipt": "7aaa1722a3d758974917df76cd01cf5b0f95046d66063d8ecd5f8b83cb9a4994",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "fastgpt",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "46b68030491ce6b2d86ca38c07e1a810c9695f7e777c4f53431e35675b1d4289",
+                    "receipt": "b70e73b079bf717786c9a4a8ebc899dd0a90491592b00df5e577997355212963",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "26c320ce821fc0440ae5bf34736d3facef16f8bfca7d773a2c0e0734f758970f",
+                    "receipt": "7f6f1281588cf22ad213d9b93b4f446799d1dec549925f0e9fb8bedaf414a407",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              }
+            ]
+          },
+          "hono": {
+            "boots": 4,
+            "installations": 1,
+            "proofSha256": "fb213125d0e1d2c2157b5f87d2cf9e8b38a9817b593015ae40b5d164071d89b7",
+            "journey": [
+              {
+                "source": "ragflow",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "3e308369e750539f8ab5134432457fa3cb17ddb6f1370df3feb120621482fc15",
+                    "receipt": "e3a264461478d4db02dc8681922a3f9303dae1112b587a42c6af9c06e64d0b5c",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "66ff5725b04c06f978149bca1cf7e18e9495cf62bb761d701957ed4ce286be44",
+                    "receipt": "69374f9d149ad3bf01e95f444943b0c148d986b02b825f9c5074a77a3fe9b8f6",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "dify",
+                "mode": "push",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "f805994194292e94e0105f62e4a17a69e19c59e830d533c8eacfc32c8b563416",
+                    "receipt": "a4be91bc4be814f14302d3e3fe5dc8a9f1c715d26311483268ddb9c61197e397",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "4c0e5e0544fedf311bc95e11506468cbe065c1587ebd9beb6cb7ea183cb3a905",
+                    "receipt": "15a51c0bdd3eaa93df537adffdb93dcf668d944b3ba4dfe812f38a54e0acd48c",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              },
+              {
+                "source": "fastgpt",
+                "mode": "manual",
+                "version": 1,
+                "payer": "consumer",
+                "conflict": [
+                  409,
+                  "SUBMISSION_CONFLICT"
+                ],
+                "denied": [
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ],
+                  [
+                    404,
+                    "NOT_VISIBLE"
+                  ]
+                ],
+                "receipts": [
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 1
+                    },
+                    "operation": "f3bad580cf2150d7ed9bf4847ed10231e1dba7b580314ce76474767aff36d3a2",
+                    "receipt": "3268df228f9c9d08c37cd3097ffbaff3d374241a3d72a46744e44414084ea86d",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 120,
+                    "after": 119,
+                    "quantity": 1,
+                    "newAttempt": true,
+                    "newRuns": 1,
+                    "modelCalls": 1
+                  },
+                  {
+                    "auditedReads": {
+                      "operationId": 1,
+                      "receiptId": 2
+                    },
+                    "operation": "cd9fce95e899e76b82b811d15548c0e4c1ab681898a59890d34a85a6ca545f07",
+                    "receipt": "eac9b09a5bdf59763d0af58c4e27919c3dc25d1e3279d7533da812495fe98569",
+                    "ticketMatched": true,
+                    "delivery": 1,
+                    "received": 1,
+                    "status": "succeeded",
+                    "before": 119,
+                    "after": 118,
+                    "quantity": 1,
+                    "newAttempt": false,
+                    "newRuns": 0,
+                    "modelCalls": 0
+                  }
+                ],
+                "confirmed": 2,
+                "stock": 118,
+                "versions": [
+                  1,
+                  2
+                ],
+                "moved": true
+              }
+            ]
+          }
+        },
+        "identity": {
+          "passed": 5,
+          "java": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "342771ed058395b51620183d7769c9a876bb5b6c162ebaade03c2c59dcf8b5fa"
+          },
+          "hono": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "f87a8bcbba8bc94abae6eecea4db10f552b9f4906048bcf458d5170157a0c8d3"
+          }
+        },
+        "spaces": {
+          "passed": 4,
+          "java": {
+            "boots": 6,
+            "installations": 4,
+            "proofSha256": "f6aed96fb596fcc60af1a4c4356c7cad2171a047b28dc29471308452ee191650"
+          },
+          "hono": {
+            "boots": 6,
+            "installations": 4,
+            "proofSha256": "30b582739edb5a67f8095b0cc5ba7cede7ea0d268d09d1404ffeb8f6d446ff8f"
+          }
+        },
+        "enterprise": {
+          "passed": 5,
+          "java": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "176e52c5d0b8fb913054bc426331a31ca468bd28dccc89531ebbb4c7b121e43b"
+          },
+          "hono": {
+            "boots": 8,
+            "installations": 5,
+            "proofSha256": "86b42197b67a129d1d21a116f03658ef80b76e197d5d9e28ace580316a5f663f"
+          }
+        },
+        "enterprise-cancel": {
+          "passed": 1,
+          "java": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "640f4600cd0ef6255aeb3a9265c07becc4ef00e199b1767d325d471c2d947d0f"
+          },
+          "hono": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "2df55c4b8a1f9b5521281772c0bdd2c2cf552b4ce95e30709b22e377b2179eda"
+          }
+        },
+        "enterprise-read": {
+          "passed": 2,
+          "java": {
+            "boots": 2,
+            "installations": 2,
+            "proofSha256": "014be54842c432d280c31bd6e51bc34444a0e53929300bf9a9c63db139888691"
+          },
+          "hono": {
+            "boots": 2,
+            "installations": 2,
+            "proofSha256": "d4cd109d995ef5ff4bea18c3d276e360f9239dfe40dd9757645e29569c18e91a"
+          }
+        },
+        "enterprise-session": {
+          "passed": 2,
+          "java": {
+            "boots": 4,
+            "installations": 2,
+            "proofSha256": "8ed00cd43c8d347fbebdfd2a2a1661a713854dd978d2630a196de19aebf552ac"
+          },
+          "hono": {
+            "boots": 4,
+            "installations": 2,
+            "proofSha256": "d8a9d129b8a57cd92e155808d822629ccb37ba619924ccfd81f2d3066084cae2"
+          }
+        },
+        "staff": {
+          "passed": 12,
+          "java": {
+            "boots": 22,
+            "installations": 12,
+            "proofSha256": "1beb7d45a117a0adb076d4e7af1fc3d8eadf73052e800fb9757c1a88aedef039"
+          },
+          "hono": {
+            "boots": 22,
+            "installations": 12,
+            "proofSha256": "1ce806c06e38b508524296582e595ddbc91ca67125766428429fc6f31bca0034"
+          }
+        },
+        "sponsor": {
+          "passed": 3,
+          "java": {
+            "boots": 4,
+            "installations": 3,
+            "proofSha256": "3263309f5babe220132ad347279adb6fac357b4c1d46ddeaa0bda9a155a4f711"
+          },
+          "hono": {
+            "boots": 4,
+            "installations": 3,
+            "proofSha256": "e9f54ded36bb50d2a82b0c3922b81df857fa5ef538369554b18cd02446432ffb"
+          }
+        },
+        "recipients": {
+          "passed": 8,
+          "java": {
+            "boots": 12,
+            "installations": 8,
+            "proofSha256": "acd3b38b1a8be7cf585ae84b9fbf762fbbc17698393fcab7ba563801c1e91ac2"
+          },
+          "hono": {
+            "boots": 12,
+            "installations": 8,
+            "proofSha256": "7850dfdfee84b73f2e5781ea0c2e190c88261e07ed46649988888ce363aba338"
+          }
+        },
+        "journey": {
+          "passed": 1,
+          "java": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "774b30bfdacc354af5aca0e2da0493c54a4c3bfa7050635d68f3258be5f70ee5"
+          },
+          "hono": {
+            "boots": 3,
+            "installations": 1,
+            "proofSha256": "2da60b563319e0c042deba3b71a757b59c08cec4dfe5b8fbaa283241d230356b"
+          }
+        },
+        "retry": {
+          "passed": 8,
+          "java": {
+            "boots": 17,
+            "installations": 8,
+            "proofSha256": "78c47df4000b68aa756e0d62add4f51e9c30bc21929306e6b7fe84c9a56c2140"
+          },
+          "hono": {
+            "boots": 17,
+            "installations": 8,
+            "proofSha256": "c59bbc6437dc78cc53fe2b4ac09cc56d5347b04f0ad62a6abaf2c2a904e5fb3d"
+          }
+        }
+      }
+    }
+  },
+  "retry": {
+    "test": "AC97 两种工具并发冷读 C 合并=false 窗口=0",
+    "readers": 20,
+    "initial": {
+      "servicesPassed": 169,
+      "servicesFailed": 1,
+      "error": "target_authorization_unavailable",
+      "ranWithLocalInference": true,
+      "cause": "unconfirmed"
+    },
+    "repeat": {
+      "started": "2026-12-27T00:49:59Z",
+      "finished": "2026-12-27T00:50:27Z",
+      "singleCaseRunsPassed": 5,
+      "matrixCasesPassed": 8,
+      "sameSourceAndTimeouts": true
+    }
+  },
+  "aliyunReconciliation": {
+    "mode": "local",
+    "listDetailExpiryDisagreementMs": 1000,
+    "contradictoryResult": "pending",
+    "consistentRetry": "matched",
+    "creates": 1,
+    "newConnectionDuringLookup": false,
+    "source": "packages/runner/src/aliyun.test.ts",
+    "httpLoopback": {
+      "started": "2026-12-27T00:37:15Z",
+      "finished": "2026-12-27T00:37:16Z",
+      "providerChangesExpiryAfterListing": true,
+      "cases": [
+        {
+          "deltaMs": -1000,
+          "creates": 1,
+          "reads": 10,
+          "otherAdapterWrites": 0,
+          "first": "pending",
+          "staleRelease": "pending",
+          "staleConnect": false,
+          "consistentRetry": "matched"
+        },
+        {
+          "deltaMs": 1000,
+          "creates": 1,
+          "reads": 10,
+          "otherAdapterWrites": 0,
+          "first": "pending",
+          "staleRelease": "pending",
+          "staleConnect": false,
+          "consistentRetry": "matched"
+        }
+      ]
+    }
+  },
+  "countsOverlap": true
+}

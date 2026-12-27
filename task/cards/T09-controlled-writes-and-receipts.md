@@ -1,63 +1,43 @@
-# T09 · 受控写入、可信意图确认、企业审批与原单回执防重闭环
+# T09 · 门户独立出库、企业审批和原单找回
 
-> **用法**：直接交给 AI 编码代理执行。严禁本地 `git push`。
+关闭 Mira 后，门户仍能代表获授权员工办理一次出库，在首次响应丢失时找回原单。
 
-| 字段 | 内容 |
+| 交付范围 | G · 门户 · 仓储 |
 | --- | --- |
-| 编号 / 阶段 | `T09` · 第三批（接续 `T07`, `T08`） |
-| 目标端 | `services/gateway/` · `services/portal/` · `services/stock-mcp/` · `apps/api-java` · `apps/web` (`workbench/tasks`, `management/business`) |
-| 前置业务依赖 | `T07`, `T08` |
-| 共用文件写锁 | `services/gateway/src/first-use.ts`、`interactions.ts`、`dispatch.ts`、`apps/api-java/.../Approvals.java`、`BusinessTasks.java` |
+| 前置业务依赖 | `T08` |
+| 准入条件 | 依赖未齐只做隔离样例 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [MCP统一授权网关](../../docs/设计/MCP统一授权网关.md) · [企业接入数据库设计](../../docs/设计/评审稿/企业接入数据库设计.md#external) · [OIDC与业务Token适配](../../docs/设计/OIDC与业务Token适配.md) · [14-审批与回执](../../docs/设计/技术设计/14-审批与回执/README.md) · [工程规范](../../AGENTS.md)
 
-打通内部工作台与外部采购门户（`services/portal`）的**高风险受控写入全链路**：可信意图确认 → 写操作默认逐笔独占凭据（`writeReuse=false`）→ 网关唯一原单防重（`160–162`）→ 企业审批与执行回执异步推进 → 断网/丢响应后仅凭原号查单防重发 → I5 撤权/冻结阻断与首次待领材料清理。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+- [门户](../../services/portal/src/main.ts)在确认时保存业务键和摘要，[客户端](../../services/portal/src/client.ts)按键定位后凭原号读回执。[网关账本](../../services/gateway/src/journal.ts)约束唯一原单，[发件处理](../../services/gateway/src/dispatch.ts)核逐笔证明，[首用材料管理](../../services/gateway/src/first-use.ts)处理领取与清理。[仓储夹具](../../tests/authorization/stack.mjs)启动独立库存项目 `mira-inventory`，分开核对审批和扣库。
+- 回归核对[独立门户重开](../../tests/authorization/portal.test.mjs)、[首发丢响应与受限找回](../../tests/authorization/recovery.test.mjs)、[跨应用及跨副本竞争](../../tests/authorization/replicas.test.mjs)和[补授权回调清理](../../tests/authorization/interaction.test.mjs)。
 
-- 写入、补授权与原单防重：[docs/设计/MCP统一授权网关.md](../../docs/设计/MCP统一授权网关.md) · [docs/设计/OIDC与业务Token适配.md](../../docs/设计/OIDC与业务Token适配.md)（`#first-use-cleanup`、`#dispatch`）
-- 交互与状态文案：[docs/设计/企业接入与管理菜单.md](../../docs/设计/企业接入与管理菜单.md) · [docs/设计/交互设计/08-审批与业务回执/README.md](../../docs/设计/交互设计/08-审批与业务回执/README.md)
-- 技术设计：[docs/设计/技术设计/14-审批与回执/README.md](../../docs/设计/技术设计/14-审批与回执/README.md)
+本地使用示例仓储和合成业务发生，企业认可的发生依据、审批系统及真实库存另验。
 
-## 3. 精确代码落点与边界红线
+## 存储、接口与约束
 
-- **独立网关**（`services/gateway/src/`）：`first-use.ts`、`interactions.ts`、`dispatch.ts`、`events.ts`、`journal.ts`（`160` 业务原单、`161` 投递记录、`162` 回执证据、`204` 事件外发队列）
-- **外部门户与示例仓储**：`services/portal/src/main.ts`、`client.ts`；`services/stock-mcp/src/main.ts`
-- **Java 控制面**（`apps/api-java/src/main/java/io/mira/platform/`）：`Approvals.java`、`BusinessTasks.java`、`PackageReceipts.java`、`AuthorityEvents.java`（接收 `/api/gateway/events` 投递）
-- **前端**：`apps/web/src/modules/workbench/tasks/`、`apps/web/src/modules/management/business/`（任务中心：我的任务 / 待我确认 / 等待企业处理 / 待核对 / 业务回执查单；**彻底移除本地批准、业务限额与转派按钮**）
-- **红线**：
-  1. **写默认逐笔独占**：`writeReuse = false`, `writeReuseSeconds = 0`；每笔提交与撤单必须证明跨实例独占消费，不能证明独占直接禁止开放写动作；
-  2. **审批不在 Mira**：Mira 的「本人意图确认」与「平台发布审核」均不能批准一笔企业业务；审批同意（库存仍为 `Q`）≠ 扣库完成（收到正式业务回执才变为 `Q-1`）；
-  3. **未知绝不重发**：发送意图提交后若响应丢失/超时/沙箱销毁，只允许进入「结果待核对」并按原操作号只读查单，**严禁**生成新业务键重新扣库；
-  4. **回调不发件**：补授权回调仅更新授权状态并将票存入受信首次领取保管区，必须由原客户端显式继续同轮请求、重验现权与原意图后才可发件；
-  5. **读写票隔离**：写专用票不可查单，只读票不可提交。
+- `submit_outbound` 要求可信确认方独立展示并绑定实际交易、原应用、稳定主体与截止。默认 `writeReuse=false`，写票逐笔独占。另批复用须核[权威首用时刻、固定截止和逐笔交易证明](../../docs/设计/OIDC与业务Token适配.md#grant-scope)。
+- 首发前按[企业认可的业务发生](../../docs/设计/MCP统一授权网关.md#occurrence)争唯一 `160` 原号，再关联 `084/161` 发件、`162` 观测和 `204` 待发事件。每条外部来源在网关租户内按 `(stable_client_id, business_subject_id, business_key)` 唯一，与内部来源键互斥。授权轮换不换原号，同键异文 `409`。跨 UTC 日未发先重核额度。
+- 门户提交前持久保存业务键和规范摘要。`get_outbound` 按号查询或携 `lookupBy=businessKey, businessKey, businessHash` 找回，后者只给 `operationId/status/revision`。独立核对原应用、主体、接收方与当前查单权。企业审批、仓储执行和可披露范围各自判断。
+- 补授权回调只更新授权，须由原方显式继续。意图过期、取消、撤权或终态先到时先落不可再领再幂等清理。发件结果未知仅用原号查，查单和撤单分别授权。
 
-## 4. 用户状态机与原单防重契约
+## 必测正反例
 
-- 统一 8 态展示：`等待本人确认` → `需要补充授权` → `正在办理` → `等待企业审批` → `已批准待执行` → `结果待核对` → `业务已完成` / `办理受阻`
-- **内部防重键**：`(tenant_id, install_id, job_id, step_id, sequence)`；**外部防重键**：`(tenant_id, client_id, stable_subject, business_key)` + 规范化参数摘要（同键异文返回 `409`）
-- **首次响应丢失找回**：门户可凭当前查单权 + 原业务键 + 摘要只读找回最小信息（原操作号、最小状态与修订），不泄露库存明细或企业单号正文
-- **首次待领清理**（`first-use.ts`）：意图重确认、正式终态先到达、本人取消、撤权或到期时，先在 G 本域提交不可再领记录再幂等清理保管方材料
+关联验收　[MC33–44](../02-mcp-gateway-and-reuse.md#mc33) · [AC39](../02-mcp-gateway-and-reuse.md#ac39) · [AC109–112](../02-mcp-gateway-and-reuse.md#ac109) · [AC120](../02-mcp-gateway-and-reuse.md#ac120) · [AC135](../02-mcp-gateway-and-reuse.md#ac135) · [G05–06](../03-agent-versions-and-sharing.md#g05) · [DA07](../../docs/设计/评审稿/数据库验收场景.md#da07)
 
-## 5. 必测用例（正例 + 反例）
+1. Mira 停机时门户提交 → 审批通过库存仍 Q → 仓储执行后 Q−1。丢首次响应并重开 G，按原业务键找回，核 G 写发件、W 受理、实际扣库各 1 次。
+2. 两个客户端以不同键争同一发生，按 [MC42](../02-mcp-gateway-and-reuse.md#mc42) 核首发唯一。跨人、跨应用找回、异文、应用自身写及借写专用票查单均拒。并发回调、I5 冻结、跨副本重复领取及终态先到均不多发。
+3. 关闭写复用时跨实例重包同一票不能二次消费。另批复用时两笔独立发生各验新证明，旧证明重放、到期、权威起点不明均拒。未批准时只验关闭和拒绝。
 
-更新并扩展 `tests/authorization/dispatch.test.mjs`、`approvals.test.mjs`、`interaction.test.mjs`、`portal.test.mjs`、`recovery.test.mjs`、`custody.test.mjs`：
-1. 内部任务 + 外部门户分别走完「意图确认 → 提交出库 → 企业审批（仍 Q）→ 仓储执行回执（Q-1）→ 查单」；
-2. 模拟首次发件丢响应：重新提交同业务键按原号查单返回已有状态，仓储实际扣库仍仅 1 次；同键改数量返回 `409`；
-3. 补授权路径：缺同意返回 `interaction_required` → 本人完成回调 → 仅更新状态不发件 → 原方继续重验现权后成功提交；若意图过期先重确认并清理旧轮待领材料；
-4. 终态先到达竞态：回执先于查单到达时自动关闭待发查单并清理待领票；
-5. **反例**：写专用票调 `get_outbound` 拒；只读票调 `submit_outbound` 拒；跨实例重用同一独占写票拒；Mira 停机且企业触发 I5 冻结时，门户新写入立即阻断，有独立核对权者仍可按原号只读查单。
-
-## 6. 验收命令与完成定义（DoD）
+## 完成定义
 
 ```sh
+set -e
+npm run authorization:check
 npm run authorization:verify
-mvn -f apps/api-java/pom.xml test
-npm run typecheck -w @mira/web && npm run test:web && npm run test:architecture
+npm run test:architecture
 ```
 
-- 全部通过，且前端确认界面无本地企业审批按钮，8 种状态文案与故障提示完整可演示。
-
-## 7. 范围外约束
-
-- 若某企业需启用 `writeReuse=true`（1–300s 写复用与逐笔交易证明），作为可选开关留接口验证但默认严格关闭；沙箱审批等待释放与恢复归 `T17`。
+**范围外与回退**　不依赖 Mira 任务、内部员工审批或本地沙箱。冻结新写后留原号和未决占用，禁换键重发。

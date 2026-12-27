@@ -149,10 +149,14 @@ for (const backend of backends) {
     for (const mode of ['position', 'delegated']) {
       const forMode = policies.filter((x) => x.mode === mode)
       assert.deepEqual(
-        forMode.map((x) => [x.action, x.adapter, x.cache, x.merge]),
+        forMode.map((x) => [x.action, x.adapter, x.readReuseSeconds, x.coalesceReads]),
         [['stock.read', 'enterprise', 0, false]],
       )
-      for (const bad of [{ cache: 20 }, { merge: true }, { adapter: 'oauth', digest: packageHash('oauth') }])
+      for (const bad of [
+        { readReuseSeconds: 20 },
+        { coalesceReads: true },
+        { adapter: 'oauth', digest: packageHash('oauth') },
+      ])
         assert.throws(() =>
           validate(
             s.cfg,

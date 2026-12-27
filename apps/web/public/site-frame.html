@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>个人网页预览</title>
+    <style>
+      html, body, iframe { width: 100%; height: 100%; margin: 0; border: 0; display: block }
+    </style>
+  </head>
+  <body>
+    <iframe title="页面内容" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+    <script>
+      if (parent !== window && self.origin === 'null' && location.hash) {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = ({ data }) => {
+          port1.close()
+          if (typeof data === 'string') document.querySelector('iframe').srcdoc = data
+        }
+        parent.postMessage(location.hash.slice(1), new URL(location.href).origin, [port2])
+      }
+    </script>
+  </body>
+</html>

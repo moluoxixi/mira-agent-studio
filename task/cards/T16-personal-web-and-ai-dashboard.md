@@ -1,63 +1,41 @@
-# T16 · 个人网页私有预览、空间发布与云端 AI 在线编辑库存看板
+# T16 · 网页私有预览、空间发布与访客只读查询
 
-> **用法**：直接交给 AI 编码代理执行。严禁本地 `git push`。
+作者先私下预览看板，再发给指定空间，两位访客打开同一地址只看到各自获准库存。
 
-| 字段 | 内容 |
+| 交付范围 | Java · G · Web |
 | --- | --- |
-| 编号 / 阶段 | `T16` · 第五批（依赖 `T07`, `T11`, `T12`；与 `T14`、`T15` **可并行**） |
-| 目标端 | `platform/v1/` · `apps/api-java` · `services/gateway` · `apps/web` (`resources/catalog`, `workbench/chat`) |
-| 前置业务依赖 | `T07`, `T11`, `T12` |
-| 共用文件写锁 | `platform/v1/migrations/`（启用网页 4 表 `142–145`） |
+| 前置业务依赖 | `T12`、`T08` |
+| 准入条件 | 网页范围、审核职责和隔离获准后按 F4–F5 开放。 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [17-文件与数据](../../docs/设计/技术设计/17-文件与数据/README.md) · [10-资源广场与授权](../../docs/设计/交互设计/10-资源广场与授权/README.md) · [分阶段实施清单](../../docs/设计/评审稿/分阶段实施清单.md#profiles) · [待决定事项](../../docs/设计/README.md#pending) · [工程规范](../../AGENTS.md)
 
-将原标记为拟议方案的**个人网页（如库存看板）私有预览、空间发布、受控动态查数与云端 AI 在线重写**落地为可运行成品，同时把尚未定案的策略（匿名分享开关、链接有效期、公共空间范围、是否允许 MCP 写入）做成**租户级可配置策略开关（默认最保守：关闭匿名、限空间内登录成员、只读查库）**，确保隔离安全且可演示。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+- [Java 网页](../../apps/api-java/src/main/java/io/mira/platform/Db03AuthoringSites.java)和 [Hono 网页](../../apps/api-hono/src/modules/authoring/sites.ts)分开校验预览、发布审核与撤回。[工作台外框](../../apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue)只向[隔离预览页](../../apps/web/public/site-frame.html)传递核准页面。[Java 库存查询](../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)和 [Hono 库存查询](../../apps/api-hono/src/modules/enterprise/site.ts)以当前访客身份经网关查数。
+- [网页回归](../../tests/platform/db03-sites.test.mjs)和[跨窗隔离](../../apps/web/tests/integration/authoring/db03-sites.integration.ts)核对私有访问、独立审核、字段限制与撤回。[双门店回环用例](../../tests/platform/db03-enterprise-read.test.mjs)让同一租户的两位访客用相同请求号查询同一发布页，逐人核对网关身份、仓储记录和库存。真实门店映射和企业授权另验。
 
-- 技术隔离方案：[docs/设计/技术设计/17-文件与数据/README.md](../../docs/设计/技术设计/17-文件与数据/README.md)（第 05–06 节）
-- 交互与权限走查：[docs/设计/交互设计/10-资源广场与授权/README.md](../../docs/设计/交互设计/10-资源广场与授权/README.md)（第 03–04 节，含 `04-用AI在云端重写库存看板.svg`） · [docs/设计/交互设计/06-对话与任务/README.md](../../docs/设计/交互设计/06-对话与任务/README.md)
-- 网关受控看板边界：[docs/设计/MCP统一授权网关.md](../../docs/设计/MCP统一授权网关.md)（`没有运行实例的访问`）
+## 存储、接口与约束
 
-## 3. 精确代码落点与边界红线
+- F4–F5 按批准组合引入 `142 m_site`、`143 m_site_version`、`144 m_site_edit`、`145 m_site_publication`，关联 `026/058`。只开预览时不可越过编辑或发布开关。
+- `/api/v1/sites/` 的保存草稿、获取预览、确认发布与撤销绑定来源版本、操作者和预期修订。独立源、受限 iframe 与 CSP 隔离自由脚本。受信外框通过 `/api/v1/sites/query` 按当前访问者、页面版本、工具和字段投影查数，原始数据不进入自由脚本。
+- 匿名、公共空间、业务写默认关闭。若另行开放静态样张，链接单向存证，限时可撤，换内容换链接，始终禁用企业工具。
 
-- **SQL 迁移**：按 DB03 正式启用网页资产 4 张表——`m_site_asset(142)`、`m_site_version(143)`、`m_site_edit_session(144)`、`m_site_publication(145)`（并记录发布审核 `058` 与授权策略 `026`）
-- **Java 控制面**：新建 `io.mira.platform.sites`（`Sites.java`、`SitePreview.java`、`SiteAiEditor.java`、`SitePublications.java`、`SiteStore.java`）并接入 `Main.java`
-- **受控数据桥接**：通过 `services/gateway` 暴露受控只读数据组件接口（绑定「当前访问者身份 + 页面版本 + 时间窗口 + 获准工具清单」），**绝不经自由脚本直接访问业务 API**
-- **前端**：新增独立网页预览/编辑/发布页面（独立沙箱 iframe `sandbox` 隔离源 + CSP，严禁在主工作台模板中使用 `v-html` 渲染用户网页代码）
-- **红线**：
-  1. **隔离与防串权**：
-     - 私有预览地址仅本人登录可打开，同事打开返回 `403`；
-     - 已发布看板的受控数据区始终按**当前访问者本人的实时权限**经独立网关 G 查库存，**严禁借用网页作者身份**，也严禁把真实业务数据回传给页面内自由脚本；
-  2. **匿名分享与公共空间保守默认**：匿名分享默认关闭，开启后仅允许查看**无敏感数据的独立静态样张**，用高熵随机令牌（库中只存哈希）且支持有效期与随时撤销，更新内容须换链接使旧链接失效，**匿名链接永远禁止调用企业 MCP**；公共空间默认关闭或仅限本企业登录成员；
-  3. **云端 AI 编辑原子发布**：甲用 Mira AI 修改已发布 v1 生成新草稿（如改门店卡片）期间，乙从原地址打开**仍看到完整 v1**；试看未保存变更标明「示例数据」，必须「保存草稿 → 重新私有预览 v2 → 确认发布到指定空间」成功后访客才见 v2；
-  4. **旧版恢复规则**：点击「恢复 v1」不是直接覆写线上 v2，而是以 v1 源稿**创建新草稿**，经重新预览与确认发布才上线，且不恢复旧授权或历史库存；
-  5. **默认只读**：看板首期仅开放获准的只读查询；若开启 MCP 写入开关，必须强制走 `T09` 的独立写权限、意图确认、企业审批与原单防重，查询授权绝不可用于下单。
+## 必测正反例
 
-## 4. HTTP 接口契约
+关联验收　[F5 公开边界](../../docs/设计/方案多维度审核报告.md#conditional-ux) · [X23](../03-agent-versions-and-sharing.md#x23) · [DA13](../../docs/设计/评审稿/数据库验收场景.md#da13)
 
-- `POST /api/v1/sites/create | saveDraft | aiEdit | previewUrl | publish | revokePublication | restoreAsDraft | createShareLink | revokeShareLink`
-- `POST /api/v1/sites/data/query`：由受控外框组件调用，核验当前访客会话、已发布版本、白名单只读工具清单后经 `services/gateway` 查询并返回投影字段
-- `POST /api/v1/sites/policy/update`：租户管理员配置匿名分享开关、最大有效期、公共空间范围与默认只读约束
+1. 甲预览，乙访问私有地址被拒。发布后两人分别看到自己的门店，G 可核对真实主体，撤回后旧地址和缓存均不可读。
+2. 匿名、过期、伪造跨窗消息、借作者身份、跨源读取工作台会话和越权字段均拒绝，未开放时不生成真实网页资产。
 
-## 5. 必测用例（正例 + 反例）
-
-1. **私有预览与隔离**：甲生成库存看板并保存，甲打开预览正常；乙直接访问甲的私有预览 URL 返回 `403`；
-2. **空间发布与按访客鉴权**：甲将 v1 发布到「门店运营」空间；店长甲与店员乙打开同一地址，各自只看到本人有权访问的门店库存，验证网关收到的主体分别是甲与乙（非作者代查）；
-3. **云端 AI 编辑与旧版恢复**：甲基于 v1 启动 AI 编辑改版、断网/冲突时乙看到的 v1 丝毫无损；甲保存预览并发布 v2 后乙刷新看到 v2；甲点恢复 v1 验证生成新草稿 v3 而非覆写线上 v2；
-4. **反例**：匿名链接尝试调 `/api/v1/sites/data/query` 返回 `403`；匿名链接撤销或过期立拒；看板内嵌恶意脚本试图读取主工作台 Cookie/localStorage 被独立沙箱源 + CSP 阻断；撤回空间发布后旧地址立即失效。
-
-## 6. 验收命令与完成定义（DoD）
+## 完成定义
 
 ```sh
+set -e
 mvn -f apps/api-java/pom.xml test
-npm run authorization:check
 npm run platform:verify
-npm run typecheck -w @mira/web && npm run test:web && npm run test:architecture
+npm run authorization:verify
+npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
+npm run test:architecture
 ```
 
-- 全部通过，浏览器完整演示「私有预览 → 发布空间 → 换账号按本人权限查库 → AI 云端改版发布 v2 → 恢复 v1 为新草稿」。
-
-## 7. 范围外约束
-
-- 云端 AI 编辑使用的底层隔离容器复用 `T17` 的 OpenSandbox Fast 通道；不依赖已延后的阿里云沙箱 `T19`。
+**范围外与回退**　AI 改版归 T34。网页写入若另批须另履行 T24。回退只撤本次发布，源稿和历史审批保留。

@@ -107,8 +107,13 @@ function ledger(j: FencedDatabase) {
   const p = j.db
     .prepare('SELECT version,digest FROM policies WHERE approver IS NOT NULL ORDER BY version DESC LIMIT 1')
     .get()
+  const tools = j.db
+    .prepare(
+      'SELECT version,digest FROM tool_revisions WHERE approver IS NOT NULL ORDER BY version DESC LIMIT 1',
+    )
+    .get()
   const high = j.db.prepare('SELECT coalesce(max(sequence),0) n FROM authority').get()!.n
-  return { operations, orderDigest: orderHash.digest('base64url'), policy: p, sequence: high }
+  return { operations, orderDigest: orderHash.digest('base64url'), policy: p, tools, sequence: high }
 }
 export function freeze(current: unknown, target: unknown, reference: string) {
   const before = config(current),
@@ -136,6 +141,7 @@ export function freeze(current: unknown, target: unknown, reference: string) {
           .prepare(
             `SELECT 1 FROM gaps
        UNION ALL SELECT 1 FROM policies WHERE approver IS NULL
+       UNION ALL SELECT 1 FROM tool_revisions WHERE approver IS NULL
        UNION ALL SELECT 1 FROM orders WHERE status='unsent'
        UNION ALL SELECT 1 FROM calls WHERE state IN ('processing','sending')
        UNION ALL SELECT 1 FROM interactions WHERE state IN ('waiting','ready') AND expires>?

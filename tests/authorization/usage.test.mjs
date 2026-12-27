@@ -98,6 +98,14 @@ for (const backend of backends)
       assert.equal(s.count('dispatch'), 8)
       assert.equal(s.count('applications'), 0)
       assert.ok(!JSON.stringify(counters).includes('operator'))
+      const measured = Object.fromEntries(view.data.measurements.map((x) => [x.kind, x.count]))
+      assert.equal(measured.internal_consume, 2)
+      assert.equal(measured.decision, 8)
+      assert.equal(measured.warehouse_http, 8)
+      assert.equal(measured.resolution, 4)
+      assert.equal(measured.hit, 4)
+      assert.ok(measured.external_introspection > 6)
+      assert.ok(measured.downstream_introspection >= 8)
     },
   )
 
@@ -234,21 +242,19 @@ test('AC27/31/32 两个获批库存工具同域共享短票，提案不生效，
   const list = async () => (await portal.rpc('tools/list')).data.result.tools.map((x) => x.name)
   const publish = async (enable) => {
     const current = (await post('gateway-admin', { op: 'status' })).data
-    const rule = current.rules.find((r) => r.mode === 'portal' && r.action === 'stock.read')
-    if (enable) rule.readGroup = 'stock_lookup@1+stock_availability@1'
-    else delete rule.readGroup
-    const request = { op: 'propose', version: current.version, rules: current.rules }
+    const tool = current.tools.find((r) => r.mode === 'portal' && r.tool === r2)
+    tool.enabled = enable
+    const request = { op: 'proposeTools', version: current.toolVersion, tools: current.tools }
     if (enable) {
       const bad = structuredClone(request)
-      bad.rules.find((r) => r.mode === 'portal' && r.action === 'stock.read').readGroup =
-        'stock_lookup@1+stock_receipt@1'
+      bad.tools.find((r) => r.mode === 'portal' && r.tool === r2).fields.push('bin')
       assert.notEqual((await post('gateway-admin', bad)).status, 200)
     }
     const proposal = await post('gateway-admin', request)
     assert.equal(proposal.status, 200, JSON.stringify(proposal.data?.code))
     assert.equal((await list()).includes(r2), !enable)
-    const { version, digest } = proposal.data.pending
-    assert.equal((await review.go(url, { op: 'approve', version, digest }, {}, true)).status, 200)
+    const { version, digest } = proposal.data.pendingTools
+    assert.equal((await review.go(url, { op: 'approveTools', version, digest }, {}, true)).status, 200)
     assert.equal((await list()).includes(r2), enable)
   }
   await publish(true)
@@ -284,6 +290,6 @@ test('AC27/31/32 两个获批库存工具同域共享短票，提案不生效，
   await publish(false)
   assert.ok((await portal.call(r2, lookup)).result?.isError)
   assert.ok((await other.call(r2, lookup, continuation)).result?.isError)
-  assert.equal((await portal.call(r1, lookup)).error.code, -32042)
-  assert.equal(s.count('dispatch'), 3)
+  assert.equal((await portal.call(r1, lookup)).result.structuredContent.available, 120)
+  assert.equal(s.count('dispatch'), 4)
 })

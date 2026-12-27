@@ -1,59 +1,45 @@
-# T18 · apps/api-hono 正式业务交付、双端防漂移与全栈发布验收
+# T18 · Java 与 Hono 独立安装的最终对照验收
 
-> **用法**：直接交给 AI 编码代理执行。严禁本地 `git push`。
+在两个互不依赖的安装上运行同一组断言，给出逐端通过范围和有证据的差异。
 
-| 字段 | 内容 |
+| 交付范围 | 双端 · 同一工作台 |
 | --- | --- |
-| 编号 / 阶段 | `T18` · 第七批（在 `T01–T17` Java 主线稳定后执行，补齐 Hono 第二后端并完成整平台全栈验收） |
-| 目标端 | `apps/api-hono/` · `apps/web/` · `packages/{contracts,domain}/` · `tests/{platform,authorization,architecture}/` |
-| 前置业务依赖 | `T01`–`T17`（Java 控制面契约与 DB03 物理表均已定型验收通过） |
-| 共用文件写锁 | `apps/api-hono/src/`、`apps/web/src/utils/request/`、`scripts/test-suites.ts` |
+| 前置业务依赖 | `T47` |
+| 准入条件 | T43 签收后，正式启动 T18 即启动 Hono 业务交付，也可另行明确授权。先从 T44 实施，T47 完成后再执行本卡的最终对照。启动前仅保留 `GET /healthz`。 |
 
-## 1. 一句话成品目标
+**必读**　[交付规则](../README.md#rules) · [双后端一致性与防漂移](../../docs/设计/评审稿/双后端一致性与防漂移.md#record) · [平台演进方案](../../docs/设计/平台演进方案.md#delivery) · [21-跨模块调用链](../../docs/设计/技术设计/21-跨模块调用链/README.md) · [13-业务全流程](../../docs/设计/交互设计/13-业务全流程/README.md) · [工程规范](../../AGENTS.md)
 
-在 **`apps/api-hono`** 上按与 `apps/api-java` 完全一致的 **DB03 物理结构、平台 v1 / 工作台 HTTP 契约与独立网关契约**，使用 **Hono + Vercel AI SDK Core** 独立交付完整业务后端（与 `apps/web` 的 `@ai-sdk/vue` + Mira 自定义传输对齐），通过**同组样本双端（Java / Hono）一致性防漂移回归**，并完成全系统端到端发布验收（阿里云沙箱 `T19` 延后项外全覆盖）。
+## 代码落点与分工
 
-## 2. 必读权威文档与工程规范
+[双端验收入口](../../scripts/check-platform.mjs)锁定源码、工作台、可执行包、迁移和样本，[测试发现](../../scripts/test-suites.ts)登记分组和下限。[安装夹具](../../tests/platform/db03-fixture.mjs)逐端启动实际进程，[证据校验](../../scripts/platform-evidence.mjs)逐组拒绝漏跑、跳过、重复或串用记录。对照 [Hono 工程规范](../../apps/api-hono/AGENTS.md)、[外部工程基准](../../.agents/rules/standards.md)和 [Java 签收卡](T43-java-release.md)复核 T44 至 T47。
 
-- Hono 目录与规范：[apps/api-hono/AGENTS.md](../../apps/api-hono/AGENTS.md) · [.agents/rules/common/hono.md](../../.agents/rules/common/hono.md)
-- 双端防漂移契约：[docs/设计/评审稿/双后端一致性与防漂移.md](../../docs/设计/评审稿/双后端一致性与防漂移.md)
-- 前端传输与技术选型：[docs/设计/技术设计/01-工程与模块/README.md](../../docs/设计/技术设计/01-工程与模块/README.md) · [docs/设计/技术设计/03-前端架构/README.md](../../docs/设计/技术设计/03-前端架构/README.md)
-- 完整调用链：[docs/设计/技术设计/21-跨模块调用链/README.md](../../docs/设计/技术设计/21-跨模块调用链/README.md)
+## 存储、接口与约束
 
-## 3. 精确代码落点与边界红线
+- 同一前端摘要、DB03 逻辑版本、G 版本和预期样本。独立工作目录、账号、存储和进程。禁止跨栈转发、混写或把历史 `nest` 标识改成 Hono。
+- 比对 HTTP 状态与错误码、授权决定、选版、原号基数、预算、业务后果、清理与恢复，不要求随机标识或耗时逐字相同。先逐端对固定预期，后对比差异，防止两端一起出错。
+- 数据库对照只用合成输入和模拟对端，禁止真实外发、调度或挂卷。另在各自获准的验收现场逐项复跑 T43 主线和已开启条件卡。分列两端均已验、仅单端已验和未验的范围。
 
-- **Hono 后端**（`apps/api-hono/src/`）：
-  - `bootstrap/main.ts`、`http/app.ts`（保留 `/healthz`，按 `src/modules/<领域>/` 组织业务模块，跨模块只从 `public.ts` 具名导入）
-  - 复用 `@mira/contracts`、`@mira/domain`、`@mira/runner`；使用 Vercel AI SDK Core 对接受控模型连接，禁止在路由层或 SDK 回调里绕过授权/预留/审计边界
-  - **独立建库与空库首装**：支持从空库建立 DB03，绝不代理转发请求给 `apps/api-java`，也不在 `apps/api` 恢复旧 NestJS HTTP 入口
-- **双端契约测试夹具**：扩展 `tests/platform/fixture.mjs` 与 `tests/authorization/` 支持切换 `java` / `hono` 两种独立后端跑同一套断言矩阵
-- **红线**：
-  1. **绝不互转与混写**：每个申报安装只运行唯一一种写入后端（Java 或 Hono），严禁把未实现的接口悄悄代理给另一后端，严禁双后端共写同一库；
-  2. **同源防漂移**：同一组正反输入（OIDC 登录、SP-1 空间、单源知识库、默认 `C` 复用与 4 笔账、写独占防重、Agent 多版本与 `requireTests`、跨空间选版、SSE 补读、13 份原件、A→B 协作、数字员工、质量/预算/审计、个人网页看板、OpenSandbox Fast 跨节点恢复）在 Java 与 Hono 上必须产出等价状态码、错误码、授权决定、原单与结算计数；
-  3. **依赖与架构检查**：所有新测试必须登记进 `scripts/test-suites.ts`，通过 `npm run test:architecture`；不修改历史数据中的 `nest` 标识。
+## 必测正反例
 
-## 4. 全栈端到端发布验收矩阵（Java + Hono 逐端独立签收）
+关联验收　[BA62–64](../01-identity-and-space.md#ba62) · [EA48](../01-identity-and-space.md#ea48) · [SA55–56](../04-sandbox-and-recovery.md#sa55) · [DA16](../../docs/设计/评审稿/数据库验收场景.md#da16)
 
-1. **身份与空间**：空库首装 → OIDC 登录（B/C 档）→ 手动/SP-1 空间切换 → 6 组管理菜单权限隔离；
-2. **网关与默认 `C` 复用**：单次 Agent 高频调用同系统读工具（验证 4 笔账：默认 `C` 换票最小化，决策/回验/W 逐笔不省）→ 写操作意图确认、企业审批、丢响应查单防重 → Mira 停机外部应用照常；
-3. **多版本、协作与数字员工**：同助手 v1/v2/v3/v4 试点并行 → `requireTests` 门禁 → A→B 协作与环检测 → 数字员工试岗上岗与独立岗位派工；
-4. **OpenSandbox Fast 与治理**：审批等待释放微虚拟机 → 清节点跨节点恢复文件与 Codex/DSH 原生会话 → 13 份原件准备单 → 个人网页按访客鉴权与 AI 云端改版 → 逐行核验、预算唯一结算、脱敏审计与密封备份恢复演练。
+1. 先关闭另一后端和其存储，各自从空库走完 [BA62 连续两单](../01-identity-and-space.md#journey)。逐端核两原号、库存 Q−2 和重启后重复办结零新增扣库。Mira 全停时外部 G 仍工作。复核多版、身份、审批、协作、岗位、用量、恢复和清场。
+2. 故意缺一端、跳过一组样本、串用证明或只运行 Java 夹具，不得签双端通过。失联一端绝不回落另一端。
 
-## 5. 验收命令与完成定义（DoD）
+## 完成定义
 
 ```sh
-npm run build
-npm run test:hono && npm run typecheck -w @mira/api-hono && npm run build -w @mira/api-hono
+set -e
+npm run build && npm test
+npm run typecheck -w @mira/api-hono && npm run test:hono && npm run build -w @mira/api-hono
 mvn -f apps/api-java/pom.xml test
 npm run platform:verify
 npm run authorization:verify
-npm test
+npm run test:runner && npm run test:executor
+npm run test:integration
 npm run test:architecture
-python3 -B docs/设计/编制/绘图.py --check && python3 -B docs/设计/编制/索引.py --check && python3 -B docs/设计/编制/成册.py --check
 ```
 
-- 全部命令退出码 0；产出 Java 与 Hono 两份独立完整验收记录（标注 `T19 阿里云沙箱` 为本轮明确延后项，其余全项通过）。
+附两份进程身份与构建摘要、测试发现清单、相同场景逐端结果和差异表。按实际被测进程核对平台与授权套件各自执行的用例，未启动所选后端或只改夹具名称均判失败。缺现场或只测模拟的格子保持待验。
 
-## 6. 范围外约束
-
-- 阿里云 Agent Sandbox 实联仍保留在 `T19`（延后），不在本卡伪造云端实联通过结论。
+**范围外与回退**　本轮已获本地实施授权。无安装配置时仅提供存活检查，现场联验和发布仍须另行通知。差异回到所属卡修复，各端独立停新和回退。

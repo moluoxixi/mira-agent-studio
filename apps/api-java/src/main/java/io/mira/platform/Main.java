@@ -7,6 +7,7 @@ import io.mira.platform.knowledge.Products;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Map;
@@ -57,7 +58,13 @@ public final class Main {
                 absolute(
                         env.getOrDefault(
                                 "MIRA_PLATFORM_ROOT", Path.of("").toAbsolutePath().toString()));
-        Deployment deployment = new Deployment(absolute(env.get("MIRA_PLATFORM_CONFIG")), env);
+        Path profile = absolute(env.get("MIRA_PLATFORM_CONFIG"));
+        if (Json.object(Files.readAllBytes(profile)).has("schemaVersion")) {
+            Db03Application.start(root, absolute(env.get("MIRA_PLATFORM_DB")),
+                    Db03Config.load(profile, env));
+            return;
+        }
+        Deployment deployment = new Deployment(profile, env);
         int port = Integer.parseInt(env.getOrDefault("MIRA_PLATFORM_PORT", "4310"));
         Products products = new Products();
         Database database =
@@ -122,7 +129,10 @@ public final class Main {
             int status = 200;
             Object result;
             try {
-                if (workbench != null && !path.startsWith("/api/v1/")) {
+                if (path.equals("/api/v1/profile") && "GET".equals(exchange.getRequestMethod())
+                        && exchange.getRequestURI().getRawQuery() == null) {
+                    result = Map.of("schemaVersion", "legacy", "backend", "java");
+                } else if (workbench != null && !path.startsWith("/api/v1/")) {
                     result = workbench.dispatch(exchange, path);
                     if (result == null) return;
                 } else if (workbench != null && !path.startsWith("/api/v1/runtime/")) {
@@ -180,7 +190,7 @@ public final class Main {
         }
     }
 
-    private static void respond(HttpExchange exchange, int status, String type, byte[] body)
+    static void respond(HttpExchange exchange, int status, String type, byte[] body)
             throws IOException {
         exchange.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
         exchange.sendResponseHeaders(status, body.length);

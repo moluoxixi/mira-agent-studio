@@ -2,11 +2,11 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　[技术速览](技术速览.md)　/　下一章 [01 工程与模块](../01-工程与模块/README.md)　/　交互对应 [00 交互全景](../../交互设计/00-交互全景/README.md)
 
-**企业接入目标（待实施）。** 新部署核验企业身份、当前功能和资源范围。工作台只收集本次意图并呈现企业审批与回执。
+**企业接入规则。** 新部署核验企业身份、当前功能和资源范围。工作台只收集本次意图并呈现企业审批与回执。
 
 **工作台与控制端。** 工作台按企业、实际使用关系和所选版本提交意图。控制端核受理、调度、业务步骤与交付。模型、知识、协作者及独立工具网关分别按本次可用范围访问。隔离执行可以在独立节点完成。
 
-目标为 Java Spring Boot 模块化单体配 Spring AI，Hono 采用 Vercel AI SDK Core，Vue 3 采用 @ai-sdk/vue 和 Mira 自定义传输。各安装独立核验，Hono 骨架不承担正式业务。参见[选型](../01-工程与模块/README.md#technology)。本章旧入口和技术栈举例仅作历史对照。
+Java 采用 Spring Boot 模块化单体配 Spring AI，Hono 采用 Vercel AI SDK Core，Vue 3 采用 @ai-sdk/vue 和 Mira 自定义传输。DB03 本地分库验收，现场分别核验。参见[选型](../01-工程与模块/README.md#technology)。本章旧入口和技术栈举例仅作历史对照。
 
 从 [技术速览](技术速览.md) 可跟踪一次请求和断线恢复。配置角色和能力见 [Agent 与 Soul](../04-Agent与Soul/README.md)，接业务系统见 [MCP 服务与工具](../06-MCP服务与工具/README.md) 和 [网关](../07-MCP网关/README.md)。
 
@@ -18,7 +18,7 @@
 
 ![系统全景](01-系统全景.svg)
 
-从上往下读图。顶部三类入口（前端工作台 `apps/web`、协作与企业系统 `A2A/OA`、获批外部应用）分别进入中间控制与授权层：左侧 `services/identity`、`services/portal` 承接企业 OIDC 登录与 I2/I3/I5 身份准入，中间 `apps/api-java`（`:58150`）作为当前正式控制面负责业务空间、多版本 Agent、双租约任务编排与最终回验（`apps/api-hono` 仅保留 `/healthz` 骨架，`apps/api` 仅留 TS 业务与备份恢复库），右侧 `services/gateway` 独立部署建库，负责逐次验权、I6 业务 Token 适配（读默认 `C` 按业务系统复用、写默认逐笔独占）与原单回执。底部将 DB03 数据模型（逻辑 185 项 = Mira 171 + 网关独立库 14）、独立执行节点与双沙箱（阿里云极速版 + AgenticFS / OpenSandbox Fast + 持久副本，内含 Codex/DSH 且零业务 Token）和外部模型/知识库/企业系统清晰隔开。
+从上往下读图。顶部三类入口（前端工作台 `apps/web`、协作与企业系统 `A2A/OA`、获批外部应用）分别进入中间控制与授权层：左侧 `services/identity`、`services/portal` 承接企业 OIDC 登录与 I2/I3/I5 身份准入，中间 `apps/api-java`（`:58150`）作为当前正式控制面负责业务空间、多版本 Agent、双租约任务编排与最终回验（`apps/api-hono` 可作独立 DB03 安装，无配置时仅 `/healthz`，`apps/api` 仅留 TS 业务与备份恢复库），右侧 `services/gateway` 独立部署建库，负责逐次验权、I6 业务 Token 适配（读默认 `C` 按业务系统复用、写默认逐笔独占）与原单回执。底部将 DB03 数据模型（逻辑 185 项 = Mira 171 + 网关独立库 14）、独立执行节点与双沙箱（阿里云极速版 + AgenticFS / OpenSandbox Fast + 持久副本，内含 Codex/DSH 且零业务 Token）和外部模型/知识库/企业系统清晰隔开。
 
 ### 三条入口分别做什么（原实现对照）
 
@@ -58,10 +58,10 @@ Mira 保存可用资源、授权关系、运行过程、交付结果和审计线
 
 ### 代码入口
 
-本节链接用于历史源码审计和位置索引，不定义当前交付。当前入口按 Java Spring Boot 与 Hono 正式契约设计，Hono 未获准前不参与业务验收。
+本节链接用于历史源码审计和位置索引，不定义当前交付。当前入口按 Java Spring Boot 与 Hono 正式契约设计，Hono 按独立 DB03 本地安装复验。真实现场另行授权。
 
 - [Web 工作台](../../../../apps/web/src/App.vue)组织页面、团队导航和弹窗。
-- [Java 正式入口](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)与 [Hono 骨架入口](../../../../apps/api-hono/src/bootstrap/main.ts)为当前后端入口（原 NestJS/Fastify 入口 `apps/api/src/bootstrap/main.ts` 与 `http.ts` 已移除）。
+- [Java 正式入口](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)与 [Hono 入口](../../../../apps/api-hono/src/bootstrap/main.ts)为当前后端入口（原 NestJS/Fastify 入口 `apps/api/src/bootstrap/main.ts` 与 `http.ts` 已移除）。
 - [运行上下文](../../../../apps/api/src/modules/runtime/context.ts)解析调用者与版本，[网关协议](../../../../apps/api/src/modules/gateway/server-protocol.ts)处理外部工具调用。
 - [执行节点](../../../../apps/executor/src/main.ts)和 [运行协议](../../../../packages/runner/src/runtime-protocol.ts)衔接执行工作区。
 - [业务存储](../../../../apps/api/src/infrastructure/storage/store.ts)维护团队状态和数据投影。

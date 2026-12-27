@@ -1,6 +1,6 @@
 # 企业服务 v1 联调档案
 
-> 当前工作台使用 [Java 部署与联验](../docs/授权部署与联验.md)。原 NestJS 启动命令及双进程安装已停用。Hono 只有 `GET /healthz`。
+> 当前正式工作台使用 [Java 部署与联验](../docs/授权部署与联验.md)。原 NestJS 启动命令及双进程安装已停用。[DB03 本地独立安装](v1/db03.md)可选择 Java 或 Hono。Hono 未配置时只有 `GET /healthz`。
 
 **现行实现与后续目标分开。** 下文保留旧工作台操作。目标按[空间双模式](../docs/设计/业务空间与成员消息.md)、[独立 MCP 网关](../docs/设计/MCP统一授权网关.md)和[OIDC 与业务授权](../docs/设计/OIDC与业务Token适配.md)重新验收。
 

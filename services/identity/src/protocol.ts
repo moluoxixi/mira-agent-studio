@@ -296,8 +296,10 @@ export class SignIn {
       : new provider.Grant({ accountId: sub, clientId: client.id })
     ensure(grant && grant.accountId === sub && grant.clientId === client.id, 403)
     const scope = String(i.params.scope)
-    if (client.resource) grant.addResourceScope(client.resource, scope)
-    else grant.addOIDCScope(scope)
+    if (client.resource) {
+      ensure(dir.scopeAllowed(sub, client.id, scope), 403, 'access_denied')
+      grant.addResourceScope(client.resource, scope)
+    } else grant.addOIDCScope(scope)
     return provider.interactionFinished(
       req,
       res,

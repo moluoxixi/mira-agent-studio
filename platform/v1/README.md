@@ -1,5 +1,7 @@
 # Mira 平台接口 v1
 
+Java 和 Hono 的 DB03 回环配置及复验入口见[独立安装](db03.md)。请从各自空目录启动，勿将下列过渡配置直接用于 DB03。
+
 **v1 过渡协议记录 · 仅供版本追溯。** 本文的团队、邀请、应用角色及本地业务审批对应当时实现或旧方案，不是新装要求。现行目标见[企业接入](../../docs/设计/企业接入与管理菜单.md)、[接入契约](../../docs/设计/统一权限系统与接入契约.md)和[专项验收](../../task/01-identity-and-space.md)。
 
 [启动与验证](../../docs/授权部署与联验.md) · [交付边界](../../task/01-identity-and-space.md) · [本批建表范围](schema.md) · [产品包](providers.md) · [组织和人员](directory.md) · [环境与 Agent](environments.md) · [会话](conversations.md) · [审批](approvals.md) · [节点](node.md) · [运维](operations.md) · [工作台库存接入](inventory.md) · [沙箱接口模拟](../tools/aliyun-sandbox/README.md)

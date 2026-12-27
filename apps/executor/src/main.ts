@@ -9,6 +9,21 @@ import { check, AppError } from '@mira/runner/guards'
 
 process.umask(0o077)
 async function main() {
+  if (process.argv[2] === '--db03-once') {
+    const { runRuntimeOnce } = await import('./transport/db03-runtime.ts')
+    let body = ''
+    process.stdin.setEncoding('utf8')
+    for await (const part of process.stdin) {
+      body += part
+      check(body.length <= 16384)
+    }
+    const config = JSON.parse(body)
+    const adapter =
+      config.mockAliyun && (await import('./transport/aliyun-runtime.ts')).localAliyun(config.mockAliyun)
+    const result = await runRuntimeOnce(config, adapter)
+    process.stdout.write(JSON.stringify(result) + '\n')
+    return
+  }
   const node = workerIdentity(process.env.MIRA_WORKER_NAME || '', process.env.MIRA_WORKER_KEY || '')
   const directory = resolve(process.env.MIRA_WORKER_DIR || '.worker', node.name)
   const port = Number(process.env.MIRA_WORKER_PORT || 48232)
@@ -41,4 +56,6 @@ try {
 } catch (e) {
   console.error(e instanceof AppError ? e.message : '请检查独立执行节点、工作目录和端口')
   process.exitCode = 1
+} finally {
+  if (process.connected) process.disconnect()
 }
