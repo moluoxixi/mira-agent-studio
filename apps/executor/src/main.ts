@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { once } from 'node:events'
 import { acquireInstance } from '@mira/runner/instance'
+import { closeInOrder } from '@mira/runner/shutdown'
 import { makeRunner } from '@mira/runner/controller'
 import { workerIdentity } from '@mira/runner/worker-wire'
 import { createWorkerService } from './transport/worker-service.ts'
@@ -39,15 +40,26 @@ async function main() {
     service.http.listen(port, '127.0.0.1')
     await once(service.http, 'listening')
     console.log('Mira 独立执行节点 ' + node.name + ' · 127.0.0.1:' + port)
-    const close = async () => {
-      await service.drain()
-      guard.close()
+    const close = () => {
+      process.off('SIGINT', close)
+      process.off('SIGTERM', close)
+      void closeInOrder(
+        () => service.drain(),
+        () => guard.close(),
+      ).catch(() => {
+        console.error('执行节点未正常关闭，请核对工作区与回执')
+        process.exitCode = 1
+      })
     }
     process.once('SIGTERM', close)
     process.once('SIGINT', close)
   } catch (e) {
-    await service.drain(0)
-    guard.close()
+    await closeInOrder(
+      () => service.drain(0),
+      () => guard.close(),
+    ).catch((cleanup: unknown) => {
+      throw new AggregateError([e, cleanup], '执行节点启动与回收均未确认')
+    })
     throw e
   }
 }

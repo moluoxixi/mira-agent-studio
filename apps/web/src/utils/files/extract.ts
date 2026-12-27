@@ -1,7 +1,4 @@
-import { extracted } from './file-transfer.ts'
-import type { ResourceFile } from '@mira/contracts/files'
-export const acceptFiles = '.txt,.md,.csv,.tsv,.pdf,.docx,.xlsx,.log,.json'
-export async function extractFile(file: File): Promise<ResourceFile> {
+export async function extractFile(file: File) {
   if (file.size > 10 * 1024 * 1024) throw Error('每份文件不超过 10 MB')
   const name = file.name,
     bytes = new Uint8Array(await file.arrayBuffer())
@@ -49,18 +46,9 @@ export async function extractFile(file: File): Promise<ResourceFile> {
     } finally {
       await task.destroy()
     }
-  } else if (/\.(txt|md|csv|tsv|json|log)$/i.test(name)) {
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-    } catch {
-      text = new TextDecoder('gb18030').decode(bytes)
-    }
-  } else throw Error('请选择 PDF、DOCX、XLSX 或纯文本文件')
+  } else throw Error('请选择 PDF、DOCX 或 XLSX 文件')
   text = text.trim()
   if (!text || text.includes('\0')) throw Error('没有提取到正文，请上传可复制文字的文档')
   if (text.length > 100000) throw Error('单份文档最多 10 万字，请拆分后导入')
-  return extracted(file, {
-    name: name.length > 120 ? name.slice(0, 100) + '…' + name.slice(-19) : name,
-    text,
-  })
+  return text
 }

@@ -1,6 +1,6 @@
 import { toolSchema } from '@mira/domain/tool-spec'
 import { allow, check, AppError, uid } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { callBusiness, validateOperation } from '../mcp/public.ts'
 import { directory, boundary, verifyApplication, businessAuthorization } from './server-trust.ts'
 import { checkAccess, destination } from './server-access.ts'
@@ -20,7 +20,7 @@ function validId(id: unknown) {
 // Stateless, machine-only JSON responses. Credentials and business results are
 // intentionally absent from the team audit, even for rejected calls.
 export async function publishedMessage(
-  store: Store,
+  store: Workspace,
   path: string,
   headers: Record<string, unknown>,
   packet: Record<string, unknown>,

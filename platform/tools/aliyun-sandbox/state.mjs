@@ -10,7 +10,7 @@ export class ApiError extends Error {
 export function requireThat(condition, code = 400, message = 'Invalid request') {
   if (!condition) throw new ApiError(code, message)
 }
-export function fields(data, names) {
+function fields(data, names) {
   requireThat(
     data &&
       typeof data === 'object' &&

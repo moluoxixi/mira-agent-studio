@@ -466,3 +466,71 @@ test('MV06 | first activation is a stable deployment fact, distinct from retirem
   assert.equal(stopped.activatedMs, opened.activatedMs)
   assert.ok(stopped.stoppedMs >= opened.activatedMs && stopped.stoppedMs <= stopped.finishUntil)
 })
+
+test('AI10/T59 | concurrent A/B releases use their original tool and service digests with the catalog offline', async (t) => {
+  const { frozenScenario } = await import('./db03-tool-samples.mjs')
+  const { form } = await import('../authorization/onboarding.mjs')
+  const { f, tool, key, create, publish, disconnect, observed, calls } = await frozenScenario(t)
+  const a = await readyRelease(f, { fields: ['text', 'tools'] })
+  const b = await create()
+  assert.notEqual(a.version, b.version)
+  const twin = await publish({ ...form(), connectionId: 'coast', serviceId: 'coastal' })
+  assert.equal(twin.tools[0].name, tool.name)
+  assert.notEqual(twin.digest, tool.serviceDigest)
+  disconnect()
+  const paths = (await f.ok('/api/v1/agents/available', {})).items
+  assert.deepEqual(paths.find((v) => v.basisId === a.basisId).tools, [])
+  assert.deepEqual(paths.find((v) => v.basisId === b.basisId).tools, [tool])
+  await f.reject(403, 'FORBIDDEN', '/api/jobs', { ...question, basisId: a.basisId, tool })
+  await f.reject(400, 'INVALID_REQUEST', '/api/jobs', { ...question, basisId: b.basisId, tool: tool.name })
+  for (const bad of [
+    { version: 2 },
+    { toolVersion: 2 },
+    { grantRevision: 2 },
+    { serviceDigest: twin.digest },
+    { policy: { ...tool.policy, revision: 2 } },
+  ])
+    await f.reject(403, 'FORBIDDEN', '/api/jobs', {
+      ...question,
+      basisId: b.basisId,
+      tool: { ...tool, ...bad },
+    })
+  const job = await f.ok('/api/jobs', { ...question, basisId: b.basisId, tool })
+  const { jobId } = job
+  assert.equal(job.state, 'waiting')
+  const path = '/api/v1/enterprise/'
+  const prepare = {
+    jobId,
+    requestId: 'branches',
+    step: 'read',
+    ordinal: 1,
+    tool: key,
+    args: { store: 'NB02' },
+  }
+  await f.reject(403, 'FORBIDDEN', path + 'prepare', { ...prepare, args: { store: 'other' } })
+  const ready = await f.ok(path + 'prepare', prepare)
+  await f.stop()
+  await f.start()
+  const result = await f.ok(path + 'dispatch', {
+    id: ready.id,
+    requestId: 'dispatch',
+    expectedRevision: ready.revision,
+  })
+  assert.equal(result.status, 'succeeded')
+  assert.deepEqual(result.result.rows, [{ sku: 'MILK-01', available: 64 }])
+  const receipt = await f.ok(api + 'read', { jobId })
+  const done = await f.ok(api + 'resume', {
+    jobId,
+    requestId: 'resume',
+    expectedRevision: receipt.revision,
+    receiptOnly: true,
+  })
+  assert.equal(done.state, 'succeeded')
+  assert.match((await f.ok(api + 'read', { jobId })).answer.text, /MILK-01/)
+  assert.deepEqual(calls.at(-1), { store: 'NB02', path: '/inventory/branches' })
+  assert.deepEqual(
+    observed.filter((o) => o.path.endsWith('/invocations')).map((o) => o.registration),
+    [tool],
+  )
+  assert.equal(observed.filter((o) => o.discovery).length, 0)
+})

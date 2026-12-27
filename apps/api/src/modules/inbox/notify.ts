@@ -1,23 +1,20 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { privateScope } from '../../domain/core.ts'
+import { smallJson } from '../../infrastructure/upstream.ts'
+import { installNotify } from '../../infrastructure/storage/schema.ts'
+import { inboxQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import type { Action } from '@mira/domain/types'
 import type { InboxBoard } from '@mira/domain/inbox'
 import type { NoticeBoard, ReceiptState } from '@mira/domain/notify'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { allow, check, fingerprint, text, uid } from '@mira/runner/guards'
 import { inboxApi } from './inbox.ts'
 import { inboxContext, day } from './inbox-data.ts'
-import { privateScope } from '../staff/public.ts'
-import { safeUrl, smallJson } from '../connections/public.ts'
+import { safeUrl } from '../connections/public.ts'
 import { emitEvent } from '../logs/public.ts'
 
-export function initNotify(db: DatabaseSync) {
-  db.exec(`CREATE TABLE IF NOT EXISTS noticeRoutes(
-    team TEXT NOT NULL,user TEXT NOT NULL,stamp TEXT NOT NULL,scope TEXT NOT NULL,until INTEGER NOT NULL,rev TEXT NOT NULL,
-    PRIMARY KEY(team,user));
-  CREATE TABLE IF NOT EXISTS noticeDeliveries(
-    id TEXT PRIMARY KEY,team TEXT NOT NULL,user TEXT NOT NULL,scope TEXT NOT NULL,item TEXT NOT NULL,at INTEGER NOT NULL,
-    status TEXT NOT NULL,attempts INTEGER NOT NULL,revision TEXT NOT NULL);
-  CREATE INDEX IF NOT EXISTS notice_time ON noticeDeliveries(team,user,scope,at);`)
+export function initNotify(db: Connection) {
+  installNotify(db)
 }
 
 // Recipients and destination are deployment bindings, never browser parameters.
@@ -51,11 +48,10 @@ function route(team: string, user: string) {
   }
 }
 export const terminalEnabled = () => process.env.MIRA_NOTICE_TERMINAL === '1'
-export function current(store: Store, team: string, user: string) {
+export function current(store: Workspace, team: string, user: string) {
   const { scope, me, team: space } = inboxContext(store, user, team)
   const endpoint = route(team, user)
-  const read = (id: string) =>
-    store.db.prepare('SELECT * FROM noticeRoutes WHERE team=? AND user=?').get(team, id)
+  const read = (id: string) => inboxQueries(store.db).getNoticeRoutesByTeamUser({ team, user: id })
   const tenant = read(''),
     personal = read(user)
   const enabled = !!(
@@ -77,17 +73,13 @@ export function current(store: Store, team: string, user: string) {
   const stamp = fingerprint([scope, tenant?.rev, personal?.rev, endpoint?.stamp, enabled, ready])
   return { scope, me, endpoint, tenant, personal, enabled, ready, stamp }
 }
-const pending = (store: Store, team: string, user: string) =>
+const pending = (store: Workspace, team: string, user: string) =>
   (inboxApi(store, user, { team, op: 'list' }) as InboxBoard).items
     .filter((item) => item.unread && ['todo', 'overdue', 'notice'].includes(item.status))
     .map((item) => item.id)
-function board(store: Store, team: string, user: string): NoticeBoard {
+function board(store: Workspace, team: string, user: string): NoticeBoard {
   const c = current(store, team, user)
-  const records = store.db
-    .prepare(
-      'SELECT id,at,item,status,attempts,revision FROM noticeDeliveries WHERE team=? AND user=? AND scope=? ORDER BY at DESC LIMIT 30',
-    )
-    .all(team, user, c.scope)
+  const records = inboxQueries(store.db).listNoticeDeliveriesByTeamUserScope({ team, user, scope: c.scope })
   const wanted = new Set(c.ready && records.length ? pending(store, team, user) : [])
   return {
     terminal: terminalEnabled() || undefined,
@@ -111,7 +103,7 @@ function board(store: Store, team: string, user: string): NoticeBoard {
   }
 }
 type Intent = { team: string; user: string; item: string; stamp: string; retry?: string }
-async function deliver(store: Store, x: Intent) {
+async function deliver(store: Workspace, x: Intent) {
   const { team, user, item, stamp } = x
   const c = current(store, team, user)
   const endpoint = c.endpoint
@@ -124,19 +116,25 @@ async function deliver(store: Store, x: Intent) {
     if (x.retry) {
       allow(x.retry === id, '请选择本人待重试的提醒')
       check(
-        store.db
-          .prepare(
-            "UPDATE noticeDeliveries SET at=?,attempts=attempts+1,status='sending' WHERE id=? AND revision=? AND status IN ('failed','unknown')",
-          )
-          .run(Date.now(), id, stamp).changes === 1,
+        inboxQueries(store.db).updateNoticeDeliveriesAtAttemptsByIdRevisionStatus({
+          at: Date.now(),
+          id,
+          revision: stamp,
+        }).changes === 1,
         '该提醒已经处理或授权有变化',
         409,
       )
       return true
     }
-    return !!store.db
-      .prepare("INSERT OR IGNORE INTO noticeDeliveries VALUES(?,?,?,?,?,?,'sending',1,?)")
-      .run(id, team, user, c.scope, item, Date.now(), stamp).changes
+    return !!inboxQueries(store.db).addNoticeDeliveries({
+      id,
+      team,
+      user,
+      scope: c.scope,
+      item,
+      at: Date.now(),
+      revision: stamp,
+    }).changes
   })
   if (!changed) return
   let status: ReceiptState = 'blocked'
@@ -168,9 +166,11 @@ async function deliver(store: Store, x: Intent) {
     /* retain blocked or unknown, without logging a remote response */
   }
   store.atomic(() => {
-    const updated = store.db
-      .prepare("UPDATE noticeDeliveries SET status=? WHERE id=? AND revision=? AND status='sending'")
-      .run(status, id, stamp)
+    const updated = inboxQueries(store.db).updateNoticeDeliveriesStatusByIdRevisionStatus({
+      status,
+      id,
+      revision: stamp,
+    })
     if (!updated.changes) return
     emitEvent(store, team, {
       kind: 'audit',
@@ -195,12 +195,12 @@ async function deliver(store: Store, x: Intent) {
   })
   if (store.control) await store.control.flush()
 }
-export function leaveNotices(store: Store, team: string, user: string) {
-  store.db.prepare('DELETE FROM terminalNotices WHERE team=? AND user=?').run(team, user)
-  store.db.prepare('DELETE FROM noticeRoutes WHERE team=? AND user=?').run(team, user)
-  store.db.prepare('DELETE FROM noticeDeliveries WHERE team=? AND user=?').run(team, user)
+export function leaveNotices(store: Workspace, team: string, user: string) {
+  inboxQueries(store.db).removeTerminalNoticesByTeamUser({ team, user })
+  inboxQueries(store.db).removeNoticeRoutesByTeamUser({ team, user })
+  inboxQueries(store.db).removeNoticeDeliveriesByTeamUser({ team, user })
 }
-export async function notifyApi(store: Store, user: string, x: Action) {
+export async function notifyApi(store: Workspace, user: string, x: Action) {
   const team = text(x.team)
   check(
     Object.keys(x).every((k) => ['op', 'team', 'stamp', 'confirm', 'id'].includes(k)),
@@ -210,9 +210,12 @@ export async function notifyApi(store: Store, user: string, x: Action) {
   const c = current(store, team, user)
   check(c.stamp === x.stamp, '提醒授权已变化，请重新确认', 409)
   if (x.op === 'retry') {
-    const row = store.db
-      .prepare('SELECT item FROM noticeDeliveries WHERE id=? AND team=? AND user=? AND scope=?')
-      .get(text(x.id), team, user, c.scope)
+    const row = inboxQueries(store.db).getNoticeDeliveriesItemByIdTeamUser({
+      id: text(x.id),
+      team,
+      user,
+      scope: c.scope,
+    })
     allow(row)
     await deliver(store, { team, user, item: String(row.item), stamp: c.stamp, retry: x.id })
   } else
@@ -226,12 +229,17 @@ export async function notifyApi(store: Store, user: string, x: Action) {
         if (!tenant) allow(c.enabled && c.endpoint.recipient, '管理员尚未批准通道或未绑定本人接收账号')
         const target = tenant ? c.endpoint.stamp : c.tenant!.rev
         const until = tenant ? Date.now() + 30 * day : Number(c.tenant!.until)
-        if (tenant) store.db.prepare('DELETE FROM noticeRoutes WHERE team=?').run(team)
-        store.db
-          .prepare('INSERT OR REPLACE INTO noticeRoutes VALUES(?,?,?,?,?,?)')
-          .run(team, tenant ? '' : user, target, c.scope, until, uid())
-      } else if (tenant) store.db.prepare('DELETE FROM noticeRoutes WHERE team=?').run(team)
-      else store.db.prepare('DELETE FROM noticeRoutes WHERE team=? AND user=?').run(team, user)
+        if (tenant) inboxQueries(store.db).removeNoticeRoutesByTeam({ team })
+        inboxQueries(store.db).saveNoticeRoutes({
+          team,
+          user: tenant ? '' : user,
+          stamp: target,
+          scope: c.scope,
+          until,
+          rev: uid(),
+        })
+      } else if (tenant) inboxQueries(store.db).removeNoticeRoutesByTeam({ team })
+      else inboxQueries(store.db).removeNoticeRoutesByTeamUser({ team, user })
       store.audit(team, {
         at: Date.now(),
         by: c.me.name,
@@ -243,17 +251,15 @@ export async function notifyApi(store: Store, user: string, x: Action) {
     })
   return board(store, team, user)
 }
-const busy = new WeakSet<Store>()
-export async function tickNotify(store: Store) {
+const busy = new WeakSet<Workspace>()
+export async function tickNotify(store: Workspace) {
   if (busy.has(store)) return
   busy.add(store)
   try {
     const now = Date.now()
-    store.db
-      .prepare("UPDATE noticeDeliveries SET status='unknown' WHERE status='sending' AND at<?")
-      .run(now - 120000)
+    inboxQueries(store.db).updateNoticeDeliveriesStatusByStatus({ at: now - 120000 })
     if (!process.env.MIRA_NOTICE_URL) return
-    const rows = store.db.prepare("SELECT team,user FROM noticeRoutes WHERE user<>'' AND until>?").all(now)
+    const rows = inboxQueries(store.db).listNoticeRoutesTeamUser({ until: now })
     const queue: Intent[] = []
     for (const row of rows) {
       const team = String(row.team),
@@ -261,8 +267,8 @@ export async function tickNotify(store: Store) {
       try {
         const c = current(store, team, user)
         if (!c.ready) continue
-        const seen = store.db.prepare('SELECT 1 FROM noticeDeliveries WHERE id=?')
-        const items = pending(store, team, user).filter((i) => !seen.get(fingerprint([team, c.scope, i])))
+        const seen = inboxQueries(store.db).hasNoticeDeliveriesById
+        const items = pending(store, team, user).filter((i) => !seen({ id: fingerprint([team, c.scope, i]) }))
         for (const item of items.slice(0, 3)) queue.push({ team, user, item, stamp: c.stamp })
       } catch {
         /* membership or source no longer available */

@@ -1,25 +1,31 @@
+import { knowledgeQueries } from './repository.generated.ts'
 import type { Origin } from '@mira/contracts/knowledge'
 import { effectiveEdition, type MemoryReviewRow, type ReviewMemory } from '@mira/domain/policy-doc'
 import type { Employee, StaffCase } from '@mira/domain/staff'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { WorkItem } from '@mira/domain/web'
-import { allow, check, number, required, text } from '../../domain/core.ts'
-import { jobSourcesVisible, libraryScope, mergeOrigins, sourcesAvailable } from './library-access.ts'
+import { privateScope, allow, check, number, required, text } from '../../domain/core.ts'
+import {
+  jobSourcesVisible,
+  libraryScope,
+  mergeOrigins,
+  sourcesAvailable,
+  original,
+  policyText,
+} from '../library-access/public.ts'
 import { conflictingMemoryRule, paragraph, sentences } from './policy-doc-facts.ts'
-import { original, policyText } from './policy-doc-source.ts'
-import { current, laneFor, manages, privateScope, staffOf, visible, version } from '../staff/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { current, laneFor, manages, staffOf, visible, version } from '../../domain/staff-access.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 const day = 86400000
 export function reviewDate(value?: unknown) {
   const now = Date.now()
   return value === undefined ? now + 90 * day : number(value, now + 366 * day, now + 1000)
 }
-export function storedMemories(store: Store, team: string, employee: string, scope: string) {
-  return store.db
-    .prepare('SELECT body FROM staffMemories WHERE team=? AND employee=? AND lane=? ORDER BY rowid DESC')
-    .all(team, employee, scope)
+export function storedMemories(store: Workspace, team: string, employee: string, scope: string) {
+  return knowledgeQueries(store.db)
+    .listStaffMemoriesBodyByTeamEmployeeLane({ team, employee, lane: scope })
     .map((row) => JSON.parse(String(row.body)) as ReviewMemory)
     .filter((m) => m.lane === (scope === 'post' ? 'post' : 'personal'))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated)
@@ -27,7 +33,7 @@ export function storedMemories(store: Store, team: string, employee: string, sco
 // Follow persisted source jobs, including prior turns and the exact memory
 // revisions used to produce them. A removed or inaccessible parent cannot be
 // recovered through a summary saved as another memory in the same lane.
-function attachedMemories(store: Store, team: Space, e: Employee, scope: string, viewer?: string) {
+function attachedMemories(store: Workspace, team: Space, e: Employee, scope: string, viewer?: string) {
   if (!current(e)) return []
   const all = storedMemories(store, team.id, e.id, scope)
   const byId = new Map(all.map((m) => [m.id, m]))
@@ -47,11 +53,13 @@ function attachedMemories(store: Store, team: Space, e: Employee, scope: string,
     while (jobId) {
       if (chain.has(jobId)) return false
       chain.add(jobId)
-      const row = store.db
-        .prepare(
-          'SELECT j.body,c.body AS caseBody FROM jobs j JOIN staffCases c ON c.id=? AND c.team=j.team AND c.employee=j.user WHERE j.team=? AND j.user=? AND j.id=? AND c.lane=?',
-        )
-        .get(m.sourceCase || '', team.id, e.id, jobId, scope)
+      const row = knowledgeQueries(store.db).getJobsBodyCaseBodyByTeamUserId({
+        id: m.sourceCase || '',
+        team: team.id,
+        user: e.id,
+        jobId,
+        lane: scope,
+      })
       if (!row) return false
       const job = JSON.parse(String(row.body)) as WorkItem
       const a = job.assignment
@@ -88,7 +96,7 @@ function attachedMemories(store: Store, team: Space, e: Employee, scope: string,
   }
   return all.filter(attached)
 }
-export function reviewReason(store: Store, team: Space, m: ReviewMemory, principals: string[]) {
+export function reviewReason(store: Workspace, team: Space, m: ReviewMemory, principals: string[]) {
   if (!sourcesAvailable(team, m.origins || [], principals)) return '来源已换版、过期或撤权'
   if (conflictingMemoryRule(store, team, principals, m.origins || [])) return '制度冲突或无法核实原文'
   if ((m.reviewBy ?? m.updated + 90 * day) <= Date.now()) return '已到复核期限'
@@ -104,7 +112,13 @@ export function reviewReason(store: Store, team: Space, m: ReviewMemory, princip
 
 // A review may discard outdated clauses. It cannot turn an old amount or an
 // appended instruction into approved knowledge by attaching a valid citation.
-export function confirmWording(store: Store, team: Space, refs: Origin[], value: string, changed = false) {
+export function confirmWording(
+  store: Workspace,
+  team: Space,
+  refs: Origin[],
+  value: string,
+  changed = false,
+) {
   const allowed = new Set<string>()
   let formal = false
   for (const ref of refs) {
@@ -132,7 +146,7 @@ export function confirmWording(store: Store, team: Space, refs: Origin[], value:
   }
 }
 export function recallableMemories(
-  store: Store,
+  store: Workspace,
   t: string,
   employee: string,
   scope: string,
@@ -167,7 +181,7 @@ function replacements(team: Space, origins: Origin[]): Origin[] {
     }),
   )
 }
-export function memoryRows(store: Store, team: Space, me: Member): MemoryReviewRow[] {
+export function memoryRows(store: Workspace, team: Space, me: Member): MemoryReviewRow[] {
   const result: MemoryReviewRow[] = []
   for (const e of team.employees || []) {
     if (!visible(me, e) || !current(e)) continue
@@ -216,7 +230,7 @@ export function memoryRows(store: Store, team: Space, me: Member): MemoryReviewR
   return result
 }
 
-export function reviewMemory(store: Store, team: Space, me: Member, x: Action) {
+export function reviewMemory(store: Workspace, team: Space, me: Member, x: Action) {
   const e = staffOf(team, text(x.staff))
   const scope = laneFor(me, e, x.lane)
   const row = required(
@@ -227,9 +241,12 @@ export function reviewMemory(store: Store, team: Space, me: Member, x: Action) {
   const all = storedMemories(store, team.id, e.id, scope)
   const m = required(all.find((m) => m.id === row.id))
   if (x.op === 'discardMemory') {
-    store.db
-      .prepare('DELETE FROM staffMemories WHERE team=? AND employee=? AND lane=? AND id=?')
-      .run(team.id, e.id, scope, m.id)
+    knowledgeQueries(store.db).removeStaffMemoriesByTeamEmployeeLane({
+      team: team.id,
+      employee: e.id,
+      lane: scope,
+      id: m.id,
+    })
   } else {
     allow(row.canConfirm && x.confirmed === true, '请核对最新原文并显式确认')
     check(
@@ -257,9 +274,13 @@ export function reviewMemory(store: Store, team: Space, me: Member, x: Action) {
       !reviewReason(store, team, m, [me.id, e.id]),
       '复核后仍缺少有效依据，请删除旧记忆并从已核验任务重新保存',
     )
-    store.db
-      .prepare('UPDATE staffMemories SET body=? WHERE team=? AND employee=? AND lane=? AND id=?')
-      .run(JSON.stringify(m), team.id, e.id, scope, m.id)
+    knowledgeQueries(store.db).updateStaffMemoriesBodyByTeamEmployeeLane({
+      body: JSON.stringify(m),
+      team: team.id,
+      employee: e.id,
+      lane: scope,
+      id: m.id,
+    })
   }
   store.revision++
   store.audit(team.id, {

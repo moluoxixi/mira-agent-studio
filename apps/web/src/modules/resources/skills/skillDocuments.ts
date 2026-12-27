@@ -5,37 +5,22 @@ import {
   maxSkillFileBytes,
   maxSkillArchive,
   packagePath,
-  skillFilesIssue,
   splitSkillFiles,
 } from '@mira/domain/skill-files'
-import type { SkillDocument } from '@mira/contracts/skills'
-import { identical, readDocument } from './documentBytes.ts'
+import { skillRequirementsFile, type SkillDocument, type SkillRequirements } from '@mira/contracts/skills'
+import { readRequirements } from './platformFiles.ts'
+import { fileIssue, identical, readDocument } from './documentBytes.ts'
 
 export type SkillImport = {
   skill: ReturnType<typeof importSkill>
   manifest?: string
+  requirements?: SkillRequirements
   // Omit both arrays for a manifest-only import. An explicit [] is a whole package.
   files?: SkillDocument[]
   packageFiles?: SkillDocument[]
   ignored?: number
-  receipt?: string
 }
 
-export function fileIssue(files: SkillDocument[]) {
-  const issue = skillFilesIssue(files)
-  if (issue) return issue
-  const reference = splitSkillFiles(files).files
-  if (reference.length > 12) return '模型参考资料最多 12 份，请减少资料或移到子目录单独保存'
-  let size = 0
-  for (const file of reference) {
-    if (file.name.includes('..') || file.name.length > 140)
-      return '模型参考资料路径最多 140 字，不能含连续两个点'
-    if (!file.text.trim() || file.text.length > 12000)
-      return '请将「' + file.name + '」改为 1 至 12000 字的有效文本'
-    size += file.text.length
-  }
-  return size > 16000 ? '模型参考资料合计超过 16000 字，请删减或移至子目录单独保存' : ''
-}
 export async function addResources(existing: SkillDocument[], incoming: { name: string; file: File }[]) {
   if (existing.length + incoming.length > maxSkillFiles) throw Error('每个技能最多 64 份配套文件')
   const next = [...existing]
@@ -69,6 +54,14 @@ export async function openSkillFolder(items: File[]): Promise<SkillImport> {
   if (manifests.length !== 1) throw Error('请选择根目录包含一份 SKILL.md 的技能文件夹')
   const manifest = manifests[0]
   const root = manifest.webkitRelativePath.split('/')[0] + '/'
+  const declaration = root + skillRequirementsFile
+  const candidates = items.filter(
+    (file) => file.webkitRelativePath.toLowerCase() === declaration.toLowerCase(),
+  )
+  const file = candidates[0]
+  if (candidates.length > 1 || (file && (file.webkitRelativePath !== declaration || file.size > 32768)))
+    throw Error('请核对依赖清单的文件名和大小，仅能有一份且最多 32 KB')
+  const requirements = file ? readRequirements(new Uint8Array(await file.arrayBuffer())) : undefined
   const incoming = items.flatMap((file) => {
     const name = file.webkitRelativePath.slice(root.length)
     return file.webkitRelativePath.startsWith(root) && packagePath(name) ? [{ name, file }] : []
@@ -76,8 +69,9 @@ export async function openSkillFolder(items: File[]): Promise<SkillImport> {
   const docs = await addResources([], incoming)
   return {
     ...(await openManifest(manifest)),
+    requirements,
     ...splitSkillFiles(docs),
-    ignored: items.length - docs.length - 1,
+    ignored: items.length - docs.length - candidates.length - 1,
   }
 }
 export function importResources(current: SkillDocument[], incoming: SkillImport, slug: string) {

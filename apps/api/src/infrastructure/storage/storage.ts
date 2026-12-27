@@ -10,10 +10,20 @@ export async function openStorage(folder: string) {
   if (configured('MIRA_PG_') || configured('MIRA_S3_')) {
     check(process.env.MIRA_PG_HOST, '请配置 PostgreSQL 主机，中心存储不自动切换至本机文件')
     check(!configured('MIRA_S3_') || process.env.MIRA_S3_URL, '请配置对象存储地址')
-    const { PostgresControl } = await import('./postgres.ts')
-    return PostgresControl.open()
+    return openCentral()
   }
   return new Store(resolve(folder, 'mira.sqlite'))
+}
+export async function openCentral() {
+  const { PostgresControl } = await import('./postgres.ts')
+  const store = new Store(':memory:')
+  try {
+    store.control = await PostgresControl.attach(store)
+    return store
+  } catch (error) {
+    await closeStorage(store)
+    throw error
+  }
 }
 export async function openQueue() {
   if (Object.entries(process.env).some(([k, v]) => k.startsWith('MIRA_REDIS_') && v)) {

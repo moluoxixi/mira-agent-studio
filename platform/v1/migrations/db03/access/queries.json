@@ -1,0 +1,588 @@
+{
+  "access.settingsInit": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "insert": "m_tenant_settings",
+    "values": {"tenant_id": ":tenantId"},
+    "conflict": {}
+  },
+  "access.bindingInit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "bindingId": "text", "issuerKey": "text", "epoch": "int"},
+    "insert": "m_iam_binding",
+    "values": {"tenant_id": ":tenantId", "binding_id": ":bindingId", "issuer_key": ":issuerKey", "epoch": ":epoch", "active": 1},
+    "conflict": {"keys": ["tenant_id", "binding_id"]}
+  },
+  "access.memberInit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "memberId": "text", "issuerKey": "text", "subjectKey": "text", "node": "int"},
+    "insert": "m_member",
+    "values": {"tenant_id": ":tenantId", "member_id": ":memberId", "issuer_key": ":issuerKey", "subject_key": ":subjectKey", "active": 1, "node": ":node"},
+    "conflict": {"keys": ["tenant_id", "member_id"]}
+  },
+  "access.principalInit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "principalId": "text", "memberId": "text"},
+    "insert": "m_principal",
+    "values": {"tenant_id": ":tenantId", "principal_id": ":principalId", "member_id": ":memberId"},
+    "conflict": {}
+  },
+  "access.current": {
+    "mode": "one",
+    "params": {"tenantId": "text", "memberId": "text"},
+    "select": ["m.identity_epoch", "m.node", "m.issuer_key", "m.subject_key"],
+    "from": {"table": "m_member", "as": "m"},
+    "joins": [
+      {"from": {"table": "m_tenant", "as": "t"}, "using": ["tenant_id"]},
+      {"from": {"table": "m_tenant_settings", "as": "st"}, "using": ["tenant_id"]}
+    ],
+    "where": ["and",
+      ["=", "st.identity_gap", 0],
+      ["=", "st.identity_frozen", 0],
+      ["=", "m.tenant_id", ":tenantId"],
+      ["=", "m.member_id", ":memberId"],
+      ["=", "m.active", 1],
+      ["=", "t.active", 1]
+    ]
+  },
+  "access.space": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "memberId": "text", "validUntil": "int"},
+    "select": ["sm.membership_epoch", "sm.role"],
+    "from": {"table": "m_space_member", "as": "sm"},
+    "joins": [
+      {"from": {"table": "m_space", "as": "s"}, "using": ["tenant_id", "space_id"]},
+      {"from": {"table": "m_member", "as": "m"}, "using": ["tenant_id", "member_id"]},
+      {"from": {"table": "m_tenant_settings", "as": "st"}, "using": ["tenant_id"]}
+    ],
+    "where": ["and",
+      ["=", "sm.tenant_id", ":tenantId"],
+      ["=", "sm.space_id", ":spaceId"],
+      ["=", "sm.member_id", ":memberId"],
+      ["=", "sm.active", 1],
+      ["=", "m.active", 1],
+      ["=", "st.identity_gap", 0],
+      ["=", "st.identity_frozen", 0],
+      ["=", "s.state", {"value": "active"}],
+      ["is", "s.source_gap", null],
+      ["or", ["=", "st.space_mode", {"value": "manual"}], ["and", [">", "st.valid_until", ":validUntil"], ["is", "st.gap", null]]]
+    ]
+  },
+  "access.receipt": {
+    "mode": "one",
+    "params": {"tenantId": "text", "actor": "text", "action": "text", "requestId": "text"},
+    "select": ["digest", "receipt", "receipt_hash"],
+    "from": "m_audit_event",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "actor", ":actor"], ["=", "action", ":action"], ["=", "request_id", ":requestId"]]
+  },
+  "access.audit": {
+    "mode": "write",
+    "params": {"tenantId": "text", "actor": "text", "action": "text", "requestId": "text", "digest": "text", "receipt": "blob", "receiptHash": "text", "occurredMs": "int"},
+    "insert": "m_audit_event",
+    "values": {"tenant_id": ":tenantId", "actor": ":actor", "action": ":action", "request_id": ":requestId", "digest": ":digest", "receipt": ":receipt", "receipt_hash": ":receiptHash", "occurred_ms": ":occurredMs"}
+  },
+  "access.handover": {
+    "mode": "write",
+    "params": {"tenantId": "text", "handoverId": "text", "kind": "text", "resourceId": "text", "fromMember": "text", "toMember": "text", "revision": "int", "operator": "text", "requestId": "text", "contentId": "text", "occurredMs": "int"},
+    "insert": "m_handover",
+    "values": {"tenant_id": ":tenantId", "handover_id": ":handoverId", "kind": ":kind", "resource_id": ":resourceId", "from_member": ":fromMember", "to_member": ":toMember", "revision": ":revision", "operator": ":operator", "request_id": ":requestId", "content_id": ":contentId", "occurred_ms": ":occurredMs"},
+    "conflict": {}
+  },
+  "access.session": {
+    "mode": "one",
+    "params": {"tokenHash": "text", "expiresMs": "int"},
+    "select": ["tenant_id", "member_id", "session_id", "identity_epoch"],
+    "from": "m_login_session",
+    "where": ["and", ["=", "token_hash", ":tokenHash"], ["is", "revoked_ms", null], [">", "expires_ms", ":expiresMs"]]
+  },
+  "access.live": {
+    "mode": "one",
+    "params": {"tenantId": "text", "memberId": "text", "sessionId": "text", "identityEpoch": "int", "expiresMs": "int"},
+    "select": ["granted", "rights_until"],
+    "from": "m_login_session",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "member_id", ":memberId"],
+      ["=", "session_id", ":sessionId"],
+      ["=", "identity_epoch", ":identityEpoch"],
+      ["is", "revoked_ms", null],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "access.seedSpace": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "name": "text"},
+    "insert": "m_space",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "name": ":name", "state": {"value": "active"}},
+    "conflict": {}
+  },
+  "access.seedMembership": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "memberId": "text", "role": "text"},
+    "insert": "m_space_member",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "member_id": ":memberId", "role": ":role", "membership_epoch": 1, "active": 1},
+    "conflict": {}
+  },
+  "access.cut": {
+    "mode": "one",
+    "params": {"installationId": "text"},
+    "select": ["position", "chain_hash"],
+    "from": "m_recovery_action",
+    "where": ["=", "installation_id", ":installationId"],
+    "order": ["-position"],
+    "limit": 1
+  },
+  "access.append": {
+    "mode": "write",
+    "params": {"installationId": "text", "position": "int", "eventHash": "text", "chainHash": "text", "previousHash": "text?", "kind": "text", "proof": "blob?", "proofHash": "text?"},
+    "insert": "m_recovery_action",
+    "values": {"installation_id": ":installationId", "position": ":position", "event_hash": ":eventHash", "chain_hash": ":chainHash", "previous_hash": ":previousHash", "kind": ":kind", "proof": ":proof", "proof_hash": ":proofHash"}
+  },
+  "access.unpublished": {
+    "mode": "all",
+    "params": {"installationId": "text", "position": "int"},
+    "select": ["installation_id", "position", "event_hash", "chain_hash", "previous_hash", "kind", "proof", "proof_hash", "journal", "journal_hash"],
+    "from": "m_recovery_action",
+    "where": ["and", ["=", "installation_id", ":installationId"], [">", "position", ":position"]],
+    "order": ["position"]
+  },
+  "access.checkpoint": {
+    "mode": "write",
+    "params": {"recoveryPoint": "int", "installationId": "text", "previousRecoveryPoint": "int"},
+    "update": "m_installation",
+    "set": {"recovery_point": ":recoveryPoint"},
+    "where": ["and", ["=", "installation_id", ":installationId"], ["=", "recovery_point", ":previousRecoveryPoint"]]
+  },
+  "space.settings": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "select": ["tenant_id", "space_mode", "mode_epoch", "settings_rev", "model_settings_rev", "default_model_id", "default_model_ver", "checkpoint_seq", "valid_until", "gap", "pending_epoch", "manifest_ref", "identity_gap", "identity_frozen", "last_candidate"],
+    "from": "m_tenant_settings",
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "space.list": {
+    "mode": "all",
+    "params": {"memberId": "text", "validUntil": "int", "tenantId": "text", "spaceId": "text", "admin": "int"},
+    "types": {"isMember": "int"},
+    "select": [{"as": "spaceId", "expr": "s.space_id"}, "s.name", "s.state", "s.revision", {"as": "owner", "expr": "owner.member_id"}, {"as": "gap", "expr": "s.source_gap"}, {"as": "isMember", "expr": ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_space_member", "as": "self"}, "joins": [{"from": {"table": "m_tenant_settings", "as": "st"}, "using": ["tenant_id"]}], "where": ["and", ["=", "self.tenant_id", "s.tenant_id"], ["=", "self.space_id", "s.space_id"], ["=", "self.member_id", ":memberId"], ["=", "self.active", 1], ["=", "s.state", {"value": "active"}], ["is", "s.source_gap", null], ["or", ["=", "st.space_mode", {"value": "manual"}], ["and", ["is", "st.gap", null], [">", "st.valid_until", ":validUntil"]]]]}]}],
+    "from": {"table": "m_space", "as": "s"},
+    "joins": [
+      {"from": {"table": "m_space_member", "as": "owner"}, "left": true, "on": ["and", ["=", "owner.tenant_id", "s.tenant_id"], ["=", "owner.space_id", "s.space_id"], ["=", "owner.role", {"value": "owner"}], ["=", "owner.active", 1]]}
+    ],
+    "where": ["and",
+      ["=", "s.tenant_id", ":tenantId"],
+      [">", "s.space_id", ":spaceId"],
+      ["or", ["=", ":admin", 1], ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_space_member", "as": "m"}, "where": ["and", ["=", "m.tenant_id", "s.tenant_id"], ["=", "m.space_id", "s.space_id"], ["=", "m.member_id", ":memberId"], ["=", "m.active", 1]]}]]
+    ],
+    "order": ["s.space_id"],
+    "limit": 101
+  },
+  "space.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": ["s.tenant_id", "s.space_id", "s.name", "s.state", "s.revision", "s.external_id", "s.source_rev", "s.source_gap", {"as": "owner", "expr": "owner.member_id"}],
+    "from": {"table": "m_space", "as": "s"},
+    "joins": [
+      {"from": {"table": "m_space_member", "as": "owner"}, "left": true, "on": ["and", ["=", "owner.tenant_id", "s.tenant_id"], ["=", "owner.space_id", "s.space_id"], ["=", "owner.role", {"value": "owner"}], ["=", "owner.active", 1]]}
+    ],
+    "where": ["and", ["=", "s.tenant_id", ":tenantId"], ["=", "s.space_id", ":spaceId"]]
+  },
+  "space.create": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "name": "text"},
+    "insert": "m_space",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "name": ":name", "state": {"value": "active"}}
+  },
+  "space.activeMember": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "memberId": "text"},
+    "select": ["sm.role", "sm.membership_epoch"],
+    "from": {"table": "m_space_member", "as": "sm"},
+    "joins": [{"from": {"table": "m_member", "as": "m"}, "on": ["and", ["=", "sm.tenant_id", "m.tenant_id"], ["=", "sm.member_id", "m.member_id"]]}],
+    "where": ["and",
+      ["=", "sm.tenant_id", ":tenantId"],
+      ["=", "sm.space_id", ":spaceId"],
+      ["=", "sm.member_id", ":memberId"],
+      ["=", "sm.active", 1],
+      ["=", "m.active", 1],
+      ["=", "m.node", 0],
+      ["<>", "m.issuer_key", {"value": "staff"}]
+    ]
+  },
+  "space.members": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "memberId": "text"},
+    "select": [{"as": "actor", "expr": "sm.member_id"}, "sm.role", {"as": "epoch", "expr": "sm.membership_epoch"}],
+    "from": {"table": "m_space_member", "as": "sm"},
+    "joins": [{"from": {"table": "m_member", "as": "m"}, "on": ["and", ["=", "sm.tenant_id", "m.tenant_id"], ["=", "sm.member_id", "m.member_id"]]}],
+    "where": ["and",
+      ["=", "sm.tenant_id", ":tenantId"],
+      ["=", "sm.space_id", ":spaceId"],
+      ["=", "sm.active", 1],
+      ["=", "m.active", 1],
+      ["=", "m.node", 0],
+      ["<>", "m.issuer_key", {"value": "staff"}],
+      [">", "sm.member_id", ":memberId"]
+    ],
+    "order": ["sm.member_id"],
+    "limit": 101
+  },
+  "space.add": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "memberId": "text"},
+    "insert": "m_space_member",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "member_id": ":memberId", "role": {"value": "member"}, "membership_epoch": 1, "active": 1},
+    "conflict": {"keys": ["tenant_id", "space_id", "member_id"], "set": {"active": 1, "role": {"value": "member"}, "membership_epoch": ["+", "membership_epoch", 1]}, "where": ["=", "active", 0]}
+  },
+  "space.remove": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "memberId": "text"},
+    "update": "m_space_member",
+    "set": {"active": 0, "role": {"value": "member"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "member_id", ":memberId"], ["=", "active", 1]]
+  },
+  "space.role": {
+    "mode": "write",
+    "params": {"role": "text", "tenantId": "text", "spaceId": "text", "memberId": "text"},
+    "update": "m_space_member",
+    "set": {"role": ":role"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "member_id", ":memberId"], ["=", "active", 1]]
+  },
+  "space.revise": {
+    "mode": "write",
+    "params": {"name": "text", "state": "text", "tenantId": "text", "spaceId": "text", "revision": "int"},
+    "update": "m_space",
+    "set": {"name": ":name", "state": ":state", "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "revision", ":revision"]]
+  },
+  "identity.binding": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "select": ["tenant_id", "binding_id", "issuer_key", "epoch", "active", "gap"],
+    "from": "m_iam_binding",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "active", 1]]
+  },
+  "identity.retire": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "update": "m_iam_binding",
+    "set": {"active": 0},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "active", 1]]
+  },
+  "identity.expire": {
+    "mode": "write",
+    "params": {"revokedMs": "int?", "tenantId": "text"},
+    "update": "m_login_session",
+    "set": {"revoked_ms": ":revokedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["is", "revoked_ms", null]]
+  },
+  "identity.open": {
+    "mode": "write",
+    "params": {"tenantId": "text", "bindingId": "text", "stateHash": "text", "browserHash": "text", "nonceHash": "text", "contentId": "text", "expiresMs": "int"},
+    "insert": "m_signin_attempt",
+    "values": {"tenant_id": ":tenantId", "binding_id": ":bindingId", "state_hash": ":stateHash", "browser_hash": ":browserHash", "nonce_hash": ":nonceHash", "content_id": ":contentId", "expires_ms": ":expiresMs", "claimed_ms": null}
+  },
+  "identity.attempt": {
+    "mode": "one",
+    "params": {"stateHash": "text", "browserHash": "text", "expiresMs": "int"},
+    "select": ["tenant_id", "binding_id", "content_id", "nonce_hash"],
+    "from": "m_signin_attempt",
+    "where": ["and",
+      ["=", "state_hash", ":stateHash"],
+      ["=", "browser_hash", ":browserHash"],
+      [">", "expires_ms", ":expiresMs"],
+      ["is", "claimed_ms", null]
+    ]
+  },
+  "identity.claim": {
+    "mode": "write",
+    "params": {"claimedMs": "int?", "tenantId": "text", "stateHash": "text", "expiresMs": "int"},
+    "update": "m_signin_attempt",
+    "set": {"claimed_ms": ":claimedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "state_hash", ":stateHash"], ["is", "claimed_ms", null], [">", "expires_ms", ":expiresMs"]]
+  },
+  "identity.subject": {
+    "mode": "one",
+    "params": {"tenantId": "text", "issuerKey": "text", "subjectKey": "text"},
+    "select": ["member_id", "identity_epoch", "active"],
+    "from": "m_member",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "issuer_key", ":issuerKey"], ["=", "subject_key", ":subjectKey"], ["=", "node", 0]]
+  },
+  "identity.login": {
+    "mode": "write",
+    "params": {"tenantId": "text", "memberId": "text", "sessionId": "text", "bindingId": "text", "identityEpoch": "int", "tokenHash": "text", "sidHash": "text?", "expiresMs": "int", "sidRef": "text?", "granted": "text", "rightsUntil": "int", "rightsRev": "int"},
+    "insert": "m_login_session",
+    "values": {"tenant_id": ":tenantId", "member_id": ":memberId", "session_id": ":sessionId", "binding_id": ":bindingId", "identity_epoch": ":identityEpoch", "token_hash": ":tokenHash", "sid_hash": ":sidHash", "expires_ms": ":expiresMs", "sid_ref": ":sidRef", "granted": ":granted", "rights_until": ":rightsUntil", "rights_rev": ":rightsRev"}
+  },
+  "identity.session": {
+    "mode": "one",
+    "params": {"tokenHash": "text", "expiresMs": "int"},
+    "select": ["s.tenant_id", "s.session_id", "s.sid_ref", "s.binding_id", "s.rights_rev", "m.subject_key", "s.member_id", "s.identity_epoch"],
+    "from": {"table": "m_login_session", "as": "s"},
+    "joins": [
+      {"from": {"table": "m_member", "as": "m"}, "on": ["and", ["=", "s.tenant_id", "m.tenant_id"], ["=", "s.member_id", "m.member_id"]]},
+      {"from": {"table": "m_iam_binding", "as": "b"}, "on": ["and", ["=", "b.tenant_id", "s.tenant_id"], ["=", "b.binding_id", "s.binding_id"]]}
+    ],
+    "where": ["and",
+      ["=", "s.token_hash", ":tokenHash"],
+      ["is", "s.revoked_ms", null],
+      [">", "s.expires_ms", ":expiresMs"],
+      ["=", "m.active", 1],
+      ["=", "s.identity_epoch", "m.identity_epoch"],
+      ["=", "b.active", 1],
+      ["=", "b.gap", 0]
+    ]
+  },
+  "identity.principal": {
+    "mode": "one",
+    "params": {"tenantId": "text", "memberId": "text", "sessionId": "text", "identityEpoch": "int", "expiresMs": "int"},
+    "select": ["s.tenant_id", "s.session_id", "s.sid_ref", "s.sid_hash", "s.binding_id", "s.rights_rev", "m.subject_key", "s.member_id"],
+    "from": {"table": "m_login_session", "as": "s"},
+    "joins": [
+      {"from": {"table": "m_member", "as": "m"}, "on": ["and", ["=", "s.tenant_id", "m.tenant_id"], ["=", "s.member_id", "m.member_id"]]},
+      {"from": {"table": "m_iam_binding", "as": "b"}, "on": ["and", ["=", "b.tenant_id", "s.tenant_id"], ["=", "b.binding_id", "s.binding_id"]]},
+      {"from": {"table": "m_tenant_settings", "as": "st"}, "on": ["=", "st.tenant_id", "s.tenant_id"]},
+      {"from": {"table": "m_tenant", "as": "t"}, "on": ["=", "t.tenant_id", "s.tenant_id"]}
+    ],
+    "where": ["and",
+      ["=", "s.tenant_id", ":tenantId"],
+      ["=", "s.member_id", ":memberId"],
+      ["=", "s.session_id", ":sessionId"],
+      ["=", "s.identity_epoch", ":identityEpoch"],
+      ["is", "s.revoked_ms", null],
+      [">", "s.expires_ms", ":expiresMs"],
+      ["=", "m.active", 1],
+      ["=", "m.node", 0],
+      ["=", "t.active", 1],
+      ["=", "s.identity_epoch", "m.identity_epoch"],
+      ["=", "b.active", 1],
+      ["=", "b.gap", 0],
+      ["=", "st.identity_gap", 0],
+      ["=", "st.identity_frozen", 0]
+    ]
+  },
+  "identity.refresh": {
+    "mode": "write",
+    "params": {"granted": "text", "rightsUntil": "int", "rightsRev": "int", "tenantId": "text", "sessionId": "text", "previousRightsRev": "int", "expiresMs": "int"},
+    "update": "m_login_session",
+    "set": {"granted": ":granted", "rights_until": ":rightsUntil", "rights_rev": ":rightsRev"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "session_id", ":sessionId"],
+      ["<=", "rights_rev", ":previousRightsRev"],
+      ["is", "revoked_ms", null],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "identity.logout": {
+    "mode": "write",
+    "params": {"revokedMs": "int?", "tenantId": "text", "tokenHash": "text"},
+    "update": "m_login_session",
+    "set": {"revoked_ms": ":revokedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "token_hash", ":tokenHash"], ["is", "revoked_ms", null]]
+  },
+  "identity.device": {
+    "mode": "write",
+    "params": {"revokedMs": "int?", "tenantId": "text", "bindingId": "text", "memberId": "text", "sidHash": "text"},
+    "update": "m_login_session",
+    "set": {"revoked_ms": ":revokedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "binding_id", ":bindingId"],
+      ["=", "member_id", ":memberId"],
+      ["=", "sid_hash", ":sidHash"],
+      ["is", "revoked_ms", null]
+    ]
+  },
+  "identity.close": {
+    "mode": "write",
+    "params": {"revokedMs": "int?", "tenantId": "text", "memberId": "text"},
+    "update": "m_login_session",
+    "set": {"revoked_ms": ":revokedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "member_id", ":memberId"], ["is", "revoked_ms", null]]
+  },
+  "identity.ownerLost": {
+    "mode": "write",
+    "params": {"tenantId": "text", "memberId": "text"},
+    "update": "m_space",
+    "set": {"state": {"value": "unclaimed"}, "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "state", {"value": "active"}],
+      ["in", "space_id", ["query", {"select": ["space_id"], "from": "m_space_member", "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "member_id", ":memberId"], ["=", "role", {"value": "owner"}], ["=", "active", 1]]}]]
+    ]
+  },
+  "identity.dropMemberships": {
+    "mode": "write",
+    "params": {"tenantId": "text", "memberId": "text"},
+    "update": "m_space_member",
+    "set": {"active": 0, "role": {"value": "member"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "member_id", ":memberId"], ["=", "active", 1]]
+  },
+  "identity.previous": {
+    "mode": "one",
+    "params": {"tenantId": "text", "source": "text", "eventId": "text"},
+    "select": ["digest"],
+    "from": "m_membership_barrier",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "source", ":source"], ["=", "event_id", ":eventId"]]
+  },
+  "identity.sequence": {
+    "mode": "one",
+    "params": {"tenantId": "text", "source": "text"},
+    "types": {"seq": "int"},
+    "select": [{"as": "seq", "expr": ["coalesce", ["max", "sequence"], 0]}],
+    "from": "m_membership_barrier",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "source", ":source"]]
+  },
+  "identity.revision": {
+    "mode": "one",
+    "params": {"tenantId": "text", "source": "text", "memberId": "text"},
+    "types": {"rev": "int"},
+    "select": [{"as": "rev", "expr": ["coalesce", ["max", "revision"], 0]}],
+    "from": "m_membership_barrier",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "source", ":source"], ["=", "member_id", ":memberId"]]
+  },
+  "identity.receive": {
+    "mode": "write",
+    "params": {"tenantId": "text", "memberId": "text", "source": "text", "revision": "int", "eventId": "text", "digest": "text", "sequence": "int?"},
+    "insert": "m_membership_barrier",
+    "values": {"tenant_id": ":tenantId", "member_id": ":memberId", "source": ":source", "revision": ":revision", "event_id": ":eventId", "digest": ":digest", "sequence": ":sequence"}
+  },
+  "identity.sweepContent": {
+    "mode": "write",
+    "params": {"tenantId": "text", "expiresMs": "int"},
+    "update": "m_tenant_content",
+    "set": {"payload": ["zeroblob", 0]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "purpose", {"value": "oidc.attempt"}],
+      ["in", "content_id", ["query", {"select": ["content_id"], "from": "m_signin_attempt", "where": ["and", ["=", "tenant_id", ":tenantId"], ["or", ["<=", "expires_ms", ":expiresMs"], ["is not", "claimed_ms", null]]]}]]
+    ]
+  },
+  "identity.sweep": {
+    "mode": "write",
+    "params": {"tenantId": "text", "expiresMs": "int"},
+    "delete": "m_signin_attempt",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["or", ["<=", "expires_ms", ":expiresMs"], ["is not", "claimed_ms", null]]]
+  },
+  "identity.purge": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "delete": "m_tenant_content",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "purpose", {"value": "oidc.attempt"}], ["=", ["length", "payload"], 0]]
+  },
+  "identity.clearClaim": {
+    "mode": "write",
+    "params": {"tenantId": "text", "stateHash": "text"},
+    "delete": "m_signin_attempt",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "state_hash", ":stateHash"], ["is not", "claimed_ms", null]]
+  },
+  "identity.erase": {
+    "mode": "write",
+    "params": {"tenantId": "text", "contentId": "text"},
+    "delete": "m_tenant_content",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "purpose", {"value": "oidc.attempt"}], ["=", "content_id", ":contentId"]]
+  },
+  "delivery.consume": {
+    "mode": "write",
+    "params": {"eventId": "text", "action": "text", "digest": "text", "occurredMs": "int"},
+    "insert": "m_platform_audit",
+    "values": {"event_id": ":eventId", "action": ":action", "digest": ":digest", "occurred_ms": ":occurredMs"},
+    "conflict": {}
+  },
+  "identity.block": {
+    "mode": "write",
+    "params": {"sequence": "int", "tenantId": "text"},
+    "update": "m_tenant_settings",
+    "set": {"identity_gap": ["max", "identity_gap", ":sequence"]},
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "identity.advance": {
+    "mode": "write",
+    "params": {"tenantId": "text", "identityGap": "int"},
+    "update": "m_tenant_settings",
+    "set": {"identity_gap": 0},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], [">", "identity_gap", 0], ["<=", "identity_gap", ":identityGap"]]
+  },
+  "identity.frozen": {
+    "mode": "write",
+    "params": {"identityFrozen": "int", "tenantId": "text"},
+    "update": "m_tenant_settings",
+    "set": {"identity_frozen": ":identityFrozen"},
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "identity.denyAccount": {
+    "mode": "write",
+    "params": {"identityDenied": "int", "tenantId": "text", "memberId": "text"},
+    "update": "m_member",
+    "set": {"identity_denied": ":identityDenied", "active": ["case", null, [[["and", ["=", ":identityDenied", 0], ["=", "application_denied", 0]], 1]], 0], "identity_epoch": ["+", "identity_epoch", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "member_id", ":memberId"], ["=", "node", 0]]
+  },
+  "identity.denyApplication": {
+    "mode": "write",
+    "params": {"applicationDenied": "int", "tenantId": "text", "memberId": "text"},
+    "update": "m_member",
+    "set": {"application_denied": ":applicationDenied", "active": ["case", null, [[["and", ["=", ":applicationDenied", 0], ["=", "identity_denied", 0]], 1]], 0], "identity_epoch": ["+", "identity_epoch", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "member_id", ":memberId"], ["=", "node", 0]]
+  },
+  "identity.watermark": {
+    "mode": "one",
+    "params": {"tenantId": "text", "source": "text", "memberId": "text", "scope": "text"},
+    "types": {"rev": "int"},
+    "select": [{"as": "rev", "expr": ["coalesce", ["max", "revision"], 0]}],
+    "from": "m_membership_barrier",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "source", ":source"], ["=", "member_id", ":memberId"], ["=", "scope", ":scope"]]
+  },
+  "identity.delivered": {
+    "mode": "write",
+    "params": {"tenantId": "text", "memberId": "text", "source": "text", "revision": "int", "eventId": "text", "digest": "text", "sequence": "int?", "scope": "text"},
+    "insert": "m_membership_barrier",
+    "values": {"tenant_id": ":tenantId", "member_id": ":memberId", "source": ":source", "revision": ":revision", "event_id": ":eventId", "digest": ":digest", "sequence": ":sequence", "scope": ":scope"}
+  },
+  "access.journal": {
+    "mode": "write",
+    "params": {"journal": "blob?", "journalHash": "text?", "installationId": "text", "position": "int"},
+    "update": "m_recovery_action",
+    "set": {"journal": ":journal", "journal_hash": ":journalHash"},
+    "where": ["and", ["=", "installation_id", ":installationId"], ["=", "position", ":position"], ["is", "journal", null]]
+  },
+  "access.journalRead": {
+    "mode": "one",
+    "params": {"installationId": "text", "position": "int"},
+    "select": ["previous_hash", "journal", "journal_hash"],
+    "from": "m_recovery_action",
+    "where": ["and", ["=", "installation_id", ":installationId"], ["=", "position", ":position"]]
+  },
+  "access.candidates": {
+    "mode": "all",
+    "params": {"tenantId": "text", "memberId": "text"},
+    "select": [{"as": "actor", "expr": "member_id"}],
+    "from": "m_member",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "active", 1],
+      ["=", "node", 0],
+      ["<>", "issuer_key", {"value": "staff"}],
+      [">", "member_id", ":memberId"]
+    ],
+    "order": ["member_id"],
+    "limit": 101
+  },
+  "access.auditList": {
+    "mode": "all",
+    "params": {"tenantId": "text", "occurredMs": "int"},
+    "select": ["actor", "action", "request_id", "digest", "occurred_ms"],
+    "from": "m_audit_event",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["<", "occurred_ms", ":occurredMs"]],
+    "order": ["-occurred_ms", "actor", "action", "request_id"],
+    "limit": 100
+  },
+  "access.auditListAt": {
+    "mode": "all",
+    "params": {"tenantId": "text", "occurredMs": "int"},
+    "select": ["actor", "action", "request_id", "digest", "occurred_ms"],
+    "from": "m_audit_event",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "occurred_ms", ":occurredMs"]],
+    "order": ["actor", "action", "request_id"]
+  }
+}

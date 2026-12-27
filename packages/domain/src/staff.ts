@@ -7,22 +7,11 @@ import type {
   CaseEvent,
   StaffMemory,
 } from '@mira/contracts/staff'
-export type {
-  EmployeeStatus,
-  Lane,
-  StaffRecipient,
-  StaffHandover,
-  StaffPerformance,
-  Badge,
-  StaffTool,
-  CaseStatus,
-  CaseEvent,
-  StaffMemory,
-} from '@mira/contracts/staff'
+export type { CaseStatus } from '@mira/contracts/staff'
 import type { ChatRequest } from '@mira/contracts/sessions'
-import type { IsolationRecord } from './types.ts'
+import type { IsolationRecord } from './execution.ts'
 import type { ResourceFile } from '@mira/contracts/files'
-import type { TurnStatus } from '@mira/contracts/jobs'
+import type { PauseReason, TurnStatus } from '@mira/contracts/jobs'
 
 export const employeeLabels = { trial: '试岗', active: '在岗', paused: '已停用', retired: '已离岗' } as const
 export const staffConclusions = ['核对通过', '未通过', '需要补充材料', '已转人工核对'] as const
@@ -45,7 +34,7 @@ export type StaffAuthority = {
   operation?: { service: string; cap: string }
   recipients: { id: string; level: 'progress' | 'conclusion' | 'detail' }[]
 }
-export type TrialReceipt = {
+type TrialReceipt = {
   staff: string
   code: string
   caseId: string
@@ -151,7 +140,7 @@ export type StaffCase = {
 }
 export type CaseOutput = {
   canRetry?: boolean
-  pauseReason?: import('./web.ts').WorkItem['pauseReason']
+  pauseReason?: PauseReason
   assignedReviewer?: string
   deadline?: number
   actions?: import('./execution.ts').ActionSummary[]
@@ -182,7 +171,7 @@ export type CaseOutput = {
     'provider' | 'state' | 'policyChecked' | 'harnessCompleted' | 'engine' | 'rounds' | 'environment'
   >
 }
-export type CaseSummary = Omit<StaffCase, 'events' | 'instruction'>
+type CaseSummary = Omit<StaffCase, 'events' | 'instruction'>
 export type CaseDetail = StaffCase & { outputs: CaseOutput[] }
 export const repeatLabels = {
   daily: '每天',

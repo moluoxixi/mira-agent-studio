@@ -286,7 +286,7 @@ const isCount = (v: unknown): v is number =>
 const symbol = (v: unknown) =>
   typeof v === 'string' && /^[a-zA-Z][a-zA-Z0-9_.-]{0,47}$/.test(v) && logRef(v) === v ? v : undefined
 export const failureStatuses = new Set<LogStatus>(['error', 'unavailable', 'timeout', 'gap'])
-export const warnStatuses = new Set<LogStatus>([
+const warnStatuses = new Set<LogStatus>([
   'rejected',
   'denied',
   'invalid',
@@ -298,7 +298,7 @@ export const warnStatuses = new Set<LogStatus>([
   'revoked',
   'human',
 ])
-export function severity(status: LogStatus, requested?: LogLevel): LogLevel {
+function severity(status: LogStatus, requested?: LogLevel): LogLevel {
   if (failureStatuses.has(status) || requested === 'error') return 'error'
   if (warnStatuses.has(status) || requested === 'warn') return 'warn'
   return 'info'

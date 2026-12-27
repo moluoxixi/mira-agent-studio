@@ -8,7 +8,7 @@ import { emptyConfig, liveOf, type Action } from '@mira/domain/types'
 import type { Service } from '@mira/contracts/mcp'
 import { newService } from '../../../src/modules/mcp/mcp.ts'
 import { environment } from '../../../src/modules/execution/environments.ts'
-import { refreshCapabilities } from '../../../src/modules/agents/releases.ts'
+import { refreshCapabilities } from '../../../src/domain/capability-grants.ts'
 function fixture(t: TestContext) {
   const store = new Store(':memory:', () => [
     { id: 'local', name: '本机', provider: 'local', context: 8192, ready: true },

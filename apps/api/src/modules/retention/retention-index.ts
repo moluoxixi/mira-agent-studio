@@ -1,11 +1,12 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
-import type { CaseFile } from '../staff/public.ts'
+import { retentionQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
+import type { CaseFile } from '../../domain/staff-records.ts'
 import { type Assignment, finalCase } from '@mira/domain/staff'
 import { pendingJob, type WorkItem } from '@mira/domain/web'
 import type { Origin } from '@mira/contracts/knowledge'
 import type { ReviewMemory } from '@mira/domain/policy-doc'
 import type { Run, Space } from '@mira/domain/types'
-import { jobOrigins } from '../knowledge/public.ts'
+import { jobOrigins } from '../library-access/public.ts'
 import { digest } from '@mira/runner/guards'
 
 export type JobRef = {
@@ -86,11 +87,9 @@ export class RetentionIndex {
   private runLinks = new Map<string, string[]>()
   private jobRuns = new Map<string, string[]>()
   private caseRuns = new Map<string, string[]>()
-  constructor(store: Store, team: Space) {
+  constructor(store: Workspace, team: Space) {
     const db = store.db
-    for (const row of db
-      .prepare('SELECT id,user,updated,body FROM conversations WHERE team=? ORDER BY rowid')
-      .iterate(team.id)) {
+    for (const row of retentionQueries(db).scanConversationsByTeam({ team: team.id })) {
       const id = String(row.id)
       this.sessions.set(id, {
         id,
@@ -101,9 +100,7 @@ export class RetentionIndex {
       })
     }
     const proofs = new Set(team.employees?.map((e) => e.trial?.caseId))
-    for (const row of db
-      .prepare('SELECT body FROM staffCases WHERE team=? ORDER BY rowid')
-      .iterate(team.id)) {
+    for (const row of retentionQueries(db).scanStaffCasesBodyByTeam({ team: team.id })) {
       const c = JSON.parse(String(row.body)) as CaseFile & { retentionErased?: boolean }
       if (c.retentionErased) continue
       this.files.set(c.id, c)
@@ -115,9 +112,7 @@ export class RetentionIndex {
       group.active = !finalCase(c.status) && !c.scope.startsWith('sealed:')
       group.protected = !!(proofs.has(c.id) || c.child)
     }
-    for (const row of db
-      .prepare('SELECT employee,lane,body FROM staffMemories WHERE team=? ORDER BY rowid')
-      .iterate(team.id)) {
+    for (const row of retentionQueries(db).scanStaffMemoriesByTeam({ team: team.id })) {
       const m: MemoryRef = {
         ...JSON.parse(String(row.body)),
         scope: String(row.lane),
@@ -127,7 +122,7 @@ export class RetentionIndex {
       add(this.derivedMemories, m.sourceJob, m.id)
       if (m.sourceCase && !m.sourceJob) add(this.derivedMemories, 'case/' + m.sourceCase, m.id)
     }
-    for (const row of db.prepare('SELECT body FROM runs WHERE team=? ORDER BY rowid').iterate(team.id)) {
+    for (const row of retentionQueries(db).scanRunsBodyByTeam({ team: team.id })) {
       const r = JSON.parse(String(row.body)) as Run
       const { id, user, job, parent, status, qualityBatch, qualityKind, staffCase, commissionedBy, at } = r
       this.runs.set(id, {
@@ -156,13 +151,11 @@ export class RetentionIndex {
       }
     }
     const ledger = new Map<string, string>()
-    for (const row of db.prepare('SELECT id,job FROM operations WHERE team=?').iterate(team.id))
+    for (const row of retentionQueries(db).scanOperationsIdJobByTeam({ team: team.id }))
       ledger.set(String(row.id), String(row.job))
     const business = new Set(ledger.values())
     const previous = new Map<string, string>()
-    for (const row of db
-      .prepare('SELECT id,user,session,status,updated,body FROM jobs WHERE team=? ORDER BY rowid')
-      .iterate(team.id)) {
+    for (const row of retentionQueries(db).scanJobsByTeam({ team: team.id })) {
       const j = JSON.parse(String(row.body)) as StoredJob
       const steps = j.progress?.steps || []
       const item: JobRef = {

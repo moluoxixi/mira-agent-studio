@@ -1,18 +1,18 @@
 import type { EnvironmentCheckRecord } from '@mira/contracts/execution'
 import { environmentsOf } from '@mira/domain/execution'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Runner } from '@mira/runner/sandbox'
 import type { Action, Space } from '@mira/domain/types'
 import type { Generate } from '../models/public.ts'
 import { allow, check, uid, required } from '../../domain/core.ts'
 import { fetchContext } from '../mcp/public.ts'
-import { assertActive } from '../operations/public.ts'
+import { assertActive } from '../operation-policy/public.ts'
 import { environment } from './environments.ts'
 import { generateLocal } from './local-generation.ts'
 
 // Inspect at most 100 local checks using the existing draft-runs index. Return no
 // raw model output, tool responses, host parameters or information on other teams.
-export function environmentReports(store: Store, user: string, teamId: string): EnvironmentCheckRecord[] {
+export function environmentReports(store: Workspace, user: string, teamId: string): EnvironmentCheckRecord[] {
   const { team, me } = store.space(user, teamId)
   allow(!me.digital && me.role === 'owner', '仅团队管理员可以查看联验记录')
   const versions = new Map(environmentsOf(team).map((e) => [e.id, e.revision]))
@@ -41,7 +41,7 @@ export function environmentReports(store: Store, user: string, teamId: string): 
 }
 
 export async function verifyPath(
-  store: Store,
+  store: Workspace,
   pool: Runner,
   user: string,
   x: Action,

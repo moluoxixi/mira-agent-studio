@@ -1,7 +1,3 @@
-import { endpoint } from '../../../utils/request/session'
-
-export const requestAuthoring = endpoint('authoring')
-
 export const intakeApi = {
   list: '/api/v1/intakes/list',
   create: '/api/v1/intakes/create',

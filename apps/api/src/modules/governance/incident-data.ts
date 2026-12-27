@@ -1,5 +1,7 @@
-import type { DatabaseSync } from 'node:sqlite'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { installIncident, watchIncidents } from '../../infrastructure/storage/schema.ts'
+import { governanceQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Member } from '@mira/contracts/identity'
 import type { Space } from '@mira/domain/types'
 import type {
@@ -14,30 +16,11 @@ import type {
 } from '@mira/domain/incident'
 import { AppError, fingerprint } from '@mira/runner/guards'
 import { auditLog } from '../logs/public.ts'
-import { availableForReview } from '../agents/public.ts'
+import { availableForReview } from '../../domain/agent-releases.ts'
 
-const watched = new WeakSet<DatabaseSync>()
-export function initIncident(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS incidentCases(
-      team TEXT NOT NULL,id TEXT NOT NULL,scope TEXT NOT NULL,stage TEXT NOT NULL,
-      updated INTEGER NOT NULL,body TEXT NOT NULL,PRIMARY KEY(team,id));
-    CREATE INDEX IF NOT EXISTS incident_open ON incidentCases(team,stage,updated);
-    CREATE INDEX IF NOT EXISTS incident_scope ON incidentCases(team,scope,updated);
-    CREATE TABLE IF NOT EXISTS incidentFacts(
-      team TEXT NOT NULL,id TEXT NOT NULL,scope TEXT NOT NULL,at INTEGER NOT NULL,
-      incident TEXT,event TEXT NOT NULL,latest TEXT NOT NULL,body TEXT NOT NULL,PRIMARY KEY(team,id));
-    CREATE INDEX IF NOT EXISTS incident_window ON incidentFacts(team,scope,at);
-    CREATE INDEX IF NOT EXISTS incident_detail ON incidentFacts(team,incident,at);
-    CREATE INDEX IF NOT EXISTS incident_event ON incidentFacts(team,event);
-    CREATE INDEX IF NOT EXISTS incident_latest ON incidentFacts(team,latest);
-    CREATE TABLE IF NOT EXISTS incidentScans(
-      team TEXT PRIMARY KEY,position INTEGER NOT NULL,body TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS incidentHolds(
-      team TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,incident TEXT NOT NULL,
-      boundary TEXT NOT NULL,PRIMARY KEY(team,kind,target,incident));
-    CREATE INDEX IF NOT EXISTS incident_application ON incidentHolds(boundary,kind,target);
-  `)
+const watched = new WeakSet<Connection>()
+export function initIncident(db: Connection) {
+  installIncident(db)
   if (watched.has(db)) return
   // The ordinary business and gateway endpoints must not release a hold.
   // Only the incident transaction removes its own claim, before restoring the
@@ -45,20 +28,7 @@ export function initIncident(db: DatabaseSync) {
   db.function('mira_incident_locked', () => {
     throw new AppError('此范围仍由异常处置暂停，请在异常处置中完成复核和授权恢复', 409)
   })
-  db.exec(`
-    CREATE TEMP TRIGGER IF NOT EXISTS incident_stop_guard BEFORE UPDATE OF body ON spaces
-    WHEN EXISTS (
-      SELECT 1 FROM incidentHolds h WHERE h.team=NEW.id AND h.kind!='application'
-        AND NOT EXISTS (SELECT 1 FROM json_each(NEW.body,'$.business.stops') s
-          WHERE json_extract(s.value,'$.kind')=h.kind AND json_extract(s.value,'$.key')=h.target)
-    ) BEGIN SELECT mira_incident_locked(); END;
-    CREATE TEMP TRIGGER IF NOT EXISTS incident_app_guard BEFORE UPDATE OF body ON gatewaySpaces
-    WHEN EXISTS (
-      SELECT 1 FROM incidentHolds h JOIN json_each(NEW.body,'$.apps') a
-        ON json_extract(a.value,'$.id')=h.target
-      WHERE h.boundary=NEW.team AND h.kind='application' AND NOT json_extract(a.value,'$.disabled')
-    ) BEGIN SELECT mira_incident_locked(); END;
-  `)
+  watchIncidents(db)
   watched.add(db)
 }
 
@@ -93,55 +63,55 @@ export type Fact = {
   demo?: number
 }
 export type Scan = { position: number; settings: IncidentSettings }
-export function scanState(store: Store, team: string): Scan {
-  const row = store.db.prepare('SELECT position,body FROM incidentScans WHERE team=?').get(team)
+export function scanState(store: Workspace, team: string): Scan {
+  const row = governanceQueries(store.db).getIncidentScansPositionBodyByTeam({ team })
   return row
     ? { position: Number(row.position), settings: JSON.parse(String(row.body)) }
     : { position: 0, settings: { revision: 0, minutes: 5, bulk: 100, denials: 3, outbound: 5 } }
 }
-export function saveScan(store: Store, team: string, s: Scan) {
-  store.db
-    .prepare(
-      `INSERT INTO incidentScans VALUES(?,?,?) ON CONFLICT(team) DO UPDATE
-    SET position=excluded.position,body=excluded.body`,
-    )
-    .run(team, s.position, JSON.stringify(s.settings))
+export function saveScan(store: Workspace, team: string, s: Scan) {
+  governanceQueries(store.db).saveIncidentScans({
+    team,
+    position: s.position,
+    body: JSON.stringify(s.settings),
+  })
 }
 export const decodeIncident = (row: Record<string, unknown>) => JSON.parse(String(row.body)) as Incident
 export const decodeFact = (row: Record<string, unknown>) => JSON.parse(String(row.body)) as Fact
-export function incidentById(store: Store, team: string, id: string) {
-  const row = store.db.prepare('SELECT body FROM incidentCases WHERE team=? AND id=?').get(team, id)
+export function incidentById(store: Workspace, team: string, id: string) {
+  const row = governanceQueries(store.db).getIncidentCasesBodyByTeamId({ team, id })
   return row && decodeIncident(row)
 }
-export function cases(store: Store, team: string, onlyOpen = false) {
-  return store.db
-    .prepare(
-      `SELECT body FROM incidentCases WHERE team=?
-    AND (?=0 OR stage!='closed') ORDER BY stage='closed',updated DESC,rowid DESC`,
-    )
-    .all(team, Number(onlyOpen))
+export function cases(store: Workspace, team: string, onlyOpen = false) {
+  return governanceQueries(store.db)
+    .listIncidentCasesBodyByTeam({ team, onlyOpen: Number(onlyOpen) })
     .map(decodeIncident)
 }
-export function saveIncident(store: Store, team: string, c: Incident) {
-  store.db
-    .prepare(
-      `INSERT INTO incidentCases VALUES(?,?,?,?,?,?) ON CONFLICT(team,id) DO UPDATE
-    SET stage=excluded.stage,updated=excluded.updated,body=excluded.body`,
-    )
-    .run(team, c.id, c.scope, c.stage, c.updated, JSON.stringify(c))
+export function saveIncident(store: Workspace, team: string, c: Incident) {
+  governanceQueries(store.db).saveIncidentCases({
+    team,
+    id: c.id,
+    scope: c.scope,
+    stage: c.stage,
+    updated: c.updated,
+    body: JSON.stringify(c),
+  })
 }
-export function saveFact(store: Store, team: string, f: Fact, incident?: string) {
-  store.db
-    .prepare(
-      `INSERT INTO incidentFacts VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(team,id) DO UPDATE
-    SET incident=coalesce(excluded.incident,incidentFacts.incident),latest=excluded.latest,body=excluded.body`,
-    )
-    .run(team, f.id, f.scope, f.at, incident || null, f.event, f.latest, JSON.stringify(f))
+export function saveFact(store: Workspace, team: string, f: Fact, incident?: string) {
+  governanceQueries(store.db).saveIncidentFacts({
+    team,
+    id: f.id,
+    scope: f.scope,
+    at: f.at,
+    incident: incident || null,
+    event: f.event,
+    latest: f.latest,
+    body: JSON.stringify(f),
+  })
 }
-export function destinations(store: Store, team: string, id: string) {
-  return store.db
-    .prepare('SELECT body FROM incidentFacts WHERE team=? AND incident=? ORDER BY at,rowid')
-    .all(team, id)
+export function destinations(store: Workspace, team: string, id: string) {
+  return governanceQueries(store.db)
+    .listIncidentFactsBodyByTeamIncident({ team, incident: id })
     .map(decodeFact)
 }
 export const scopeOf = (m: Member) => fingerprint([m.id, m.role, m.access])
@@ -169,7 +139,7 @@ export function handling(c: Incident) {
   delete c.reviewerAccess
   delete c.finding
 }
-export function record(store: Store, team: string, c: Incident, entry: IncidentEntry) {
+export function record(store: Workspace, team: string, c: Incident, entry: IncidentEntry) {
   c.rev++
   c.updated = entry.at
   c.paused = c.controls.length
@@ -195,7 +165,7 @@ export function record(store: Store, team: string, c: Incident, entry: IncidentE
     policyVersion: c.rev,
   })
 }
-export function reconcileAssignments(store: Store, t: Space, now: number) {
+export function reconcileAssignments(store: Workspace, t: Space, now: number) {
   const owner = currentOwner(t)
   if (!owner) return false
   let changed = false

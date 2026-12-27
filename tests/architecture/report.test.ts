@@ -12,6 +12,7 @@ test('验收摘要绑定 Java、独立服务与 DB03 迁移，排除测试产生
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const dir of [
     'apps/api-java/target',
+    'apps/api-java/.mvn',
     'packages',
     'deploy',
     'examples',
@@ -40,6 +41,7 @@ test('验收摘要绑定 Java、独立服务与 DB03 迁移，排除测试产生
   for (const file of [
     'apps/api-java/Main.java',
     'apps/api-java/pom.xml',
+    'apps/api-java/.mvn/jvm.config',
     'services/gateway.ts',
     'platform/v1/001.sql',
     'platform/tools/backup.mjs',

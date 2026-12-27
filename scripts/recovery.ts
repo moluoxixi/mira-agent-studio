@@ -31,8 +31,10 @@ if (error || args.length > 2) {
   }
   try {
     const { Store } = await import('../apps/api/src/infrastructure/storage/store.ts')
-    const { backupCli, recoveryApi, appendErasure, capacity, faults } =
-      await import('../apps/api/src/modules/recovery/public.ts')
+    const { backupCli } = await import('../apps/api/src/modules/recovery/public.ts')
+    const { appendErasure } = await import('../apps/api/src/modules/recovery-guard/public.ts')
+    const { recoveryApi, capacity, faults } =
+      await import('../apps/api/src/modules/recovery-drills/public.ts')
     const { archiveProjection, restoreProjection } =
       await import('../apps/api/src/infrastructure/storage/central-backup.ts')
     const { AppError, digest } = await import('../apps/api/src/domain/core.ts')
@@ -72,8 +74,8 @@ if (error || args.length > 2) {
         stale.db.close()
       }
       assert.ok(blocked)
-      const load = await capacity(plan),
-        incidents = await faults()
+      const load = await capacity(plan, store.createRecoveryStore),
+        incidents = await faults(store.createRecoveryStore)
       console.log(
         JSON.stringify(
           {

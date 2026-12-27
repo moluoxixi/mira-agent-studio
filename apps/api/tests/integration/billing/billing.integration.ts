@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { Store } from '../../../src/infrastructure/storage/store.ts'
-import { uid, AppError } from '../../../src/domain/core.ts'
-import { privateScope, trialGrant } from '../../../src/modules/staff/staff-policy.ts'
+import { privateScope, uid, AppError } from '../../../src/domain/core.ts'
+import { trialGrant } from '../../../src/domain/staff-access.ts'
 import {
   admit,
   beginCall,
@@ -16,10 +16,11 @@ import {
   beginExternal,
   endExternal,
   todayCalls,
-  metrics,
 } from '../../../src/modules/billing/usage.ts'
-import { billingApi, billingTodos, recordModelPrice } from '../../../src/modules/billing/billing.ts'
-import { charge, entries } from '../../../src/modules/billing/billing-data.ts'
+import { metrics } from '../../../src/modules/billing/billing-report.ts'
+import { billingTodos } from '../../../src/modules/billing/billing.ts'
+import { recordModelPrice, charge, entries } from '../../../src/modules/billing/billing-data.ts'
+import { billingApi } from '../../../src/modules/billing/billing-api.ts'
 import { logGap, logRecovered, emitEvent } from '../../../src/modules/logs/logs-data.ts'
 import { logsApi } from '../../../src/modules/logs/logs-query.ts'
 import { billingCsv, overviewCsv } from '@mira/domain/billing-csv'

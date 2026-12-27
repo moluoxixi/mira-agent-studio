@@ -1,4 +1,4 @@
-import { backends } from '../platform/fixture.mjs'
+import { backends } from './workbench.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createLocalJWKSet, jwtVerify } from 'jose'
@@ -25,6 +25,7 @@ async function federation(t) {
         scopes: ['openid'],
       },
     ])
+    original.tenant = cfg.tenant
     await initialize(original, [
       {
         id: 'employee',
@@ -72,7 +73,7 @@ for (const backend of backends) {
     const other = browser()
     const cb = await x.handoff(other, await start())
     assert.equal((await b.go(cb)).status, 403)
-    assert.equal((await post('start')).data.gate, 'login')
+    assert.equal((await post('v1/session')).status, 401)
     const clean = browser()
     const done = await x.handoff(clean, await start())
     const final = await clean.login(done, 'not-used', 'not-used')
@@ -80,10 +81,10 @@ for (const backend of backends) {
     assert.equal(final.searchParams.get('iss'), s.issuer)
     assert.equal(final.pathname, '/api/oidc/callback')
     assert.equal((await b.go(final.href)).location?.split('#').at(-1), 'home')
-    assert.equal((await post('start')).data.me.id, 'operator')
+    assert.equal((await post('v1/session')).data.actor, 'operator')
     await x.disable()
-    assert.equal((await post('start')).data?.me, undefined)
-    assert.notEqual((await post('business', { op: 'list' })).status, 200)
+    assert.equal((await post('v1/session')).data?.actor, undefined)
+    assert.notEqual((await post('v1/enterprise/catalog')).status, 200)
     assert.equal(s.count('dispatch'), 0)
   })
 }

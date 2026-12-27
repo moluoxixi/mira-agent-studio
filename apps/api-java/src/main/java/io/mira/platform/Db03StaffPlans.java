@@ -1,70 +1,84 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import io.mira.platform.Database.Row;
-import io.mira.platform.staff.Db03StaffSchedule;
-
-import java.util.Objects;
-
 import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.choice;
 import static io.mira.platform.DomainInput.conflict;
 import static io.mira.platform.DomainInput.found;
 import static io.mira.platform.DomainInput.object;
 import static io.mira.platform.DomainInput.revision;
 import static io.mira.platform.DomainInput.text;
 import static io.mira.platform.DomainInput.write;
-import static io.mira.platform.Fields.id;
+import static io.mira.platform.protocol.Fields.choice;
+import static io.mira.platform.protocol.Fields.id;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.staff.Db03StaffSchedule;
+
+import java.util.Objects;
 
 /** A receipt owns one stable occurrence, even if the rule has since been replaced. */
 final class Db03StaffPlans {
     private static final String BODY = "staff.schedule";
-    private final Db03Staff staff;
-    private final Db03StaffCases cases;
-    private final Db03Budget budget;
     private final Database db;
     private final Db03Access access;
+    private final Db03StaffAssignments staff;
+    private final Db03StaffInventory inventory;
+    private final Db03StaffCases cases;
+    private final Db03Budget budget;
 
-    Db03StaffPlans(Db03Staff staff, Db03StaffCases cases, Db03Budget budget) {
+    Db03StaffPlans(Database db, Db03Access access, Db03StaffAssignments staff,
+            Db03StaffInventory inventory, Db03StaffCases cases, Db03Budget budget) {
+        this.db = db;
+        this.access = access;
         this.staff = staff;
+        this.inventory = inventory;
         this.cases = cases;
         this.budget = budget;
-        this.db = staff.db;
-        this.access = staff.access;
     }
 
-    private static void enabled(Row row) {
-        if (!"active".equals(row.text("state"))) throw Failure.forbidden();
+    private static void enabled(StaffStore.StaffGetView row) {
+        if (!"active".equals(row.state())) throw Failure.forbidden();
     }
 
-    private static ObjectNode summary(Row plan) {
-        var result = object().put("planId", plan.text("plan_id")).put("staffId", plan.text("staff_id"))
-                .put("assignmentId", plan.text("assignment_id")).put("revision", plan.number("revision"))
-                .put("kind", plan.text("kind")).put("enabled", plan.number("enabled") == 1)
-                .put("effectiveMs", plan.number("effective_ms"));
-        if (plan.fields().get("next_due") != null) result.put("nextDue", plan.number("next_due"));
-        if (plan.fields().get("last_slot") != null) result.put("lastSlot", plan.number("last_slot"));
-        if (plan.text("last_decision") != null) result.put("lastDecision", plan.text("last_decision"));
+    private static ObjectNode summary(StaffStore.StaffPlanView plan) {
+        var result =
+                object().put("planId", plan.plan_id())
+                        .put("staffId", plan.staff_id())
+                        .put("assignmentId", plan.assignment_id())
+                        .put("revision", plan.revision())
+                        .put("kind", plan.kind())
+                        .put("enabled", plan.enabled() == 1)
+                        .put("effectiveMs", plan.effective_ms());
+        if (plan.next_due() != null) result.put("nextDue", plan.next_due());
+        if (plan.last_slot() != null) result.put("lastSlot", plan.last_slot());
+        if (plan.last_decision() != null) result.put("lastDecision", plan.last_decision());
         return result;
     }
 
-    ArrayNode visible(Db03Actor a, Row row, boolean supervisor) {
+    ArrayNode visible(Db03Actor a, StaffStore.StaffGetView row, boolean supervisor) {
         var items = JsonNodeFactory.instance.arrayNode();
-        for (var plan : db.all("staff.plans", a.tenant(), row.text("staff_id"))) {
-            var role = staff.assignment(a, plan.text("assignment_id"));
-            if ("position".equals(role.text("mode")) ? !supervisor : !a.actor().equals(plan.text("recipient"))) continue;
+        for (var plan : db.staff.list(new StaffStore.StaffPlans(a.tenant(), row.staff_id()))) {
+            var role = staff.assignment(a, plan.assignment_id());
+            if ("position".equals(role.mode()) ? !supervisor : !a.actor().equals(plan.recipient()))
+                continue;
             var value = summary(plan);
             try {
                 staff.authorize(a, row, role);
                 staff.executor(role, true);
-                var spec = access.content(a, BODY, plan.text("body_id"));
-                var skipped = found(db.one("staff.skips", a.tenant(), row.text("staff_id"), plan.text("plan_id")));
-                if (skipped.number("skippedCount") > 0) value.put("skippedCount", skipped.number("skippedCount"))
-                        .put("lastSkippedMs", skipped.number("lastSkippedMs"));
+                var spec = access.content(a, BODY, plan.body_id());
+                var skipped =
+                        found(
+                                db.staff.read(
+                                        new StaffStore.StaffSkips(
+                                                a.tenant(), row.staff_id(), plan.plan_id())));
+                if (skipped.skippedCount() > 0)
+                    value.put("skippedCount", skipped.skippedCount())
+                            .put("lastSkippedMs", skipped.lastSkippedMs());
                 spec.remove("budgetRevision");
                 spec.remove("inventoryDigest");
                 spec.remove("inventoryBasis");
@@ -90,8 +104,8 @@ final class Db03StaffPlans {
         }
     }
 
-    private Row lookup(Db03Actor a, String id) {
-        return db.one("staff.plan", a.tenant(), a.space(), id);
+    private StaffStore.StaffPlanView lookup(Db03Actor a, String id) {
+        return db.staff.read(new StaffStore.StaffPlan(a.tenant(), a.space(), id));
     }
 
     Object change(Db03Actor a, String op, JsonNode in, Db03StaffInventory.Grant proof) {
@@ -102,26 +116,30 @@ final class Db03StaffPlans {
         String t = a.tenant(), plan = id(in, "planId");
         var previous = lookup(a, plan);
         if (toggle) found(previous);
-        long next = revision(in, previous == null ? 0 : previous.number("revision"));
-        String employee = toggle ? previous.text("staff_id") : id(in, "staffId");
+        long next = revision(in, previous == null ? 0 : previous.revision());
+        String employee = toggle ? previous.staff_id() : id(in, "staffId");
         var row = staff.profile(a, employee);
         enabled(row);
         if (previous != null) {
-            if (!employee.equals(previous.text("staff_id"))) throw conflict();
-            staff.authorize(a, row, staff.assignment(a, previous.text("assignment_id")));
+            if (!employee.equals(previous.staff_id())) throw conflict();
+            staff.authorize(a, row, staff.assignment(a, previous.assignment_id()));
         }
-        var role = staff.assignment(a, toggle ? previous.text("assignment_id") : id(in, "assignmentId"));
+        var role = staff.assignment(a, toggle ? previous.assignment_id() : id(in, "assignmentId"));
         staff.authorize(a, row, role);
         var assignee = staff.executor(role, true);
-        String recipient = "position".equals(role.text("mode")) ? row.text("supervisor") : role.text("principal_id");
-        String kind = toggle ? previous.text("kind") : choice(in, "kind", "daily", "weekdays", "weekly", "event");
+        String recipient = "position".equals(role.mode()) ? row.supervisor() : role.principal_id();
+        String kind =
+                toggle
+                        ? previous.kind()
+                        : choice(in, "kind", "daily", "weekdays", "weekly", "event");
         String source = "clock";
         boolean active = !toggle || Fields.bool(in, "enabled");
-        if (toggle && active == (previous.number("enabled") == 1)) throw conflict();
-        if (previous == null && db.all("staff.plans", t, employee).size() >= 24) throw new Failure(409, "PLAN_LIMIT");
+        if (toggle && active == (previous.enabled() == 1)) throw conflict();
+        if (previous == null && db.staff.list(new StaffStore.StaffPlans(t, employee)).size() >= 24)
+            throw new Failure(409, "PLAN_LIMIT");
         long now = System.currentTimeMillis();
         ObjectNode spec;
-        if (toggle) spec = access.content(a, BODY, previous.text("body_id"));
+        if (toggle) spec = access.content(a, BODY, previous.body_id());
         else {
             long hours = Fields.positive(in, "hours");
             if (hours > 744) throw Failure.invalid();
@@ -144,25 +162,42 @@ final class Db03StaffPlans {
         }
         if (!toggle && in.has("inventoryId")) {
             if (spec.path("useMemory").asBoolean()) throw Failure.invalid();
-            staff.inventory.bind(spec, role, id(in, "inventoryId"), proof);
+            inventory.bind(spec, role, id(in, "inventoryId"), proof);
         }
-        if (active && spec.has("inventoryId")) staff.inventory.check(spec, role);
+        if (active && spec.has("inventoryId")) inventory.check(spec, role);
         spec.put("budgetRevision", (Long) budget.balance(assignee).get("ruleRevision"));
-        if (previous != null) changed(db.update("staff.endPlan", now, t, plan, next - 1));
-        changed(db.update("staff.beginPlan", t, a.space(), employee, plan, next, role.text("assignment_id"),
-                a.actor(), recipient, kind, source, active ? 1 : 0, now, due, access.putContent(a, BODY, spec)));
+        if (previous != null)
+            changed(db.staff.write(new StaffStore.StaffEndPlan(now, t, plan, next - 1)));
+        changed(
+                db.staff.write(
+                        new StaffStore.StaffBeginPlan(
+                                t,
+                                a.space(),
+                                employee,
+                                plan,
+                                next,
+                                role.assignment_id(),
+                                a.actor(),
+                                recipient,
+                                kind,
+                                source,
+                                active ? 1 : 0,
+                                now,
+                                due,
+                                access.putContent(a, BODY, spec))));
         return summary(found(lookup(a, plan)));
     }
 
-    private Row authorized(Db03Actor a, JsonNode in, boolean event) {
+    private StaffStore.StaffPlanView authorized(Db03Actor a, JsonNode in, boolean event) {
         var plan = found(lookup(a, id(in, "planId")));
-        if (event != "event".equals(plan.text("kind")) || plan.number("enabled") == 0) throw Failure.forbidden();
-        var employee = staff.profile(a, plan.text("staff_id"));
+        if (event != "event".equals(plan.kind()) || plan.enabled() == 0) throw Failure.forbidden();
+        var employee = staff.profile(a, plan.staff_id());
         enabled(employee);
         if (event) {
-            if (!plan.text("source").equals(id(in, "source"))
-                    || !a.actor().equals(staff.source(a.tenant(), a.space(), plan.text("source")))) throw Failure.forbidden();
-        } else staff.authorize(a, employee, staff.assignment(a, plan.text("assignment_id")));
+            if (!plan.source().equals(id(in, "source"))
+                    || !a.actor().equals(staff.source(a.tenant(), a.space(), plan.source())))
+                throw Failure.forbidden();
+        } else staff.authorize(a, employee, staff.assignment(a, plan.assignment_id()));
         return plan;
     }
 
@@ -170,69 +205,109 @@ final class Db03StaffPlans {
         boolean event = in.has("eventId");
         if (event) Fields.shape(in, "requestId", "planId", "eventId", "businessId", "source");
         else Fields.shape(in, "requestId", "planId");
-        return access.command(a, "staff.plans.triggerOnce", event ? "staff.event" : "staff.trigger", in,
-                () -> authorized(a, in, event), () -> {
-            var plan = authorized(a, in, event);
-            var employee = staff.profile(a, plan.text("staff_id"));
-            if (event) {
-                String key = id(in, "eventId"), business = id(in, "businessId");
-                String digest = Secrets.hash(a.tenant(), plan.text("source"), key, business);
-                return accept(plan, employee, key, digest, digest, System.currentTimeMillis(), a.actor());
-            }
-            return due(plan, employee, System.currentTimeMillis());
-        });
+        return access.command(
+                a,
+                "staff.plans.triggerOnce",
+                event ? "staff.event" : "staff.trigger",
+                in,
+                () -> authorized(a, in, event),
+                () -> {
+                    var plan = authorized(a, in, event);
+                    var employee = staff.profile(a, plan.staff_id());
+                    if (event) {
+                        String key = id(in, "eventId"), business = id(in, "businessId");
+                        String digest = Secrets.hash(a.tenant(), plan.source(), key, business);
+                        return accept(
+                                plan,
+                                employee,
+                                key,
+                                digest,
+                                digest,
+                                System.currentTimeMillis(),
+                                a.actor());
+                    }
+                    return due(plan, employee, System.currentTimeMillis());
+                });
     }
 
-    private static ObjectNode receipt(Row old, boolean duplicate) {
-        return object().put("caseId", old.text("case_id")).put("jobId", old.text("job_id"))
-                .put("operationKey", old.text("operation_key")).put("duplicate", duplicate)
-                .put("planId", old.text("plan_id")).put("planRevision", old.number("plan_revision"));
+    private static ObjectNode receipt(StaffStore.StaffReceiptView old, boolean duplicate) {
+        return object().put("caseId", old.case_id())
+                .put("jobId", old.job_id())
+                .put("operationKey", old.operation_key())
+                .put("duplicate", duplicate)
+                .put("planId", old.plan_id())
+                .put("planRevision", old.plan_revision());
     }
 
-    private Row original(Row plan, String key) {
-        return db.one("staff.receipt", plan.text("tenant_id"), plan.text("staff_id"), plan.text("plan_id"),
-                plan.text("source"), key);
+    private StaffStore.StaffReceiptView original(StaffStore.StaffPlanView plan, String key) {
+        return db.staff.read(
+                new StaffStore.StaffReceipt(
+                        plan.tenant_id(), plan.staff_id(), plan.plan_id(), plan.source(), key));
     }
 
-    private ObjectNode accept(Row plan, Row employee, String key, String digest, String operation,
-            long slot, String initiator) {
-        String t = plan.text("tenant_id"), s = plan.text("space_id");
+    private ObjectNode accept(
+            StaffStore.StaffPlanView plan,
+            StaffStore.StaffGetView employee,
+            String key,
+            String digest,
+            String operation,
+            long slot,
+            String initiator) {
+        String t = plan.tenant_id(), s = plan.space_id();
         var old = original(plan, key);
         if (old != null) {
-            if (!digest.equals(old.text("input_digest"))) throw new Failure(409, "SUBMISSION_CONFLICT");
+            if (!digest.equals(old.input_digest())) throw new Failure(409, "SUBMISSION_CONFLICT");
             return receipt(old, true);
         }
-        var role = found(db.one("staff.assignment", t, plan.text("assignment_id"), s));
+        var role = found(db.staff.read(new StaffStore.StaffAssignment(t, plan.assignment_id(), s)));
         var executor = staff.executor(role, true);
-        if (!plan.text("recipient").equals("position".equals(role.text("mode"))
-                ? employee.text("supervisor") : role.text("principal_id"))) throw Failure.forbidden();
-        var spec = access.load(t, BODY, plan.text("body_id"));
+        if (!plan.recipient()
+                .equals(
+                        "position".equals(role.mode())
+                                ? employee.supervisor()
+                                : role.principal_id())) throw Failure.forbidden();
+        var spec = access.load(t, BODY, plan.body_id());
         var balance = budget.balance(executor);
         if (!Objects.equals(balance.get("ruleRevision"), spec.path("budgetRevision").asLong())
                 || (Long) balance.get("limitE8") - (Long) balance.get("spentE8") <= (Long) balance.get("heldE8"))
             throw new Failure(409, "BUDGET_REVIEW");
         long deadline = slot + spec.path("hours").asLong() * 3_600_000L;
-        if (slot < role.number("valid_from") || slot >= role.number("expires_ms")
-                || slot < plan.number("effective_ms")) throw Failure.forbidden();
+        if (slot < role.valid_from() || slot >= role.expires_ms() || slot < plan.effective_ms())
+            throw Failure.forbidden();
         var task = cases.create(employee, role, executor, initiator, Fields.string(spec, "text"),
                 spec.path("useMemory").asBoolean(), deadline, spec);
-        changed(db.update("staff.accept", t, plan.text("staff_id"), plan.text("plan_id"), plan.number("revision"),
-                plan.text("source"), key, operation, digest, id(task, "caseId"), id(task, "jobId"), slot,
-                System.currentTimeMillis()));
+        changed(
+                db.staff.write(
+                        new StaffStore.StaffAccept(
+                                t,
+                                plan.staff_id(),
+                                plan.plan_id(),
+                                plan.revision(),
+                                plan.source(),
+                                key,
+                                operation,
+                                digest,
+                                id(task, "caseId"),
+                                id(task, "jobId"),
+                                slot,
+                                System.currentTimeMillis())));
         return receipt(found(original(plan, key)), false);
     }
 
-    private ObjectNode due(Row plan, Row employee, long now) {
+    private ObjectNode due(
+            StaffStore.StaffPlanView plan, StaffStore.StaffGetView employee, long now) {
         enabled(employee);
-        String tenant = plan.text("tenant_id"), id = plan.text("plan_id");
-        var spec = access.load(tenant, BODY, plan.text("body_id"));
-        var schedule = clock(plan.text("kind"), spec);
+        String tenant = plan.tenant_id(), id = plan.plan_id();
+        var spec = access.load(tenant, BODY, plan.body_id());
+        var schedule = clock(plan.kind(), spec);
         long slot = schedule.latest(now);
         var previous = original(plan, String.valueOf(slot));
         if (previous != null) return receipt(previous, true);
-        if (slot < plan.number("next_due")) {
-            if (db.one("staff.priorSkip", tenant, plan.text("staff_id"), id, slot) != null
-                    || db.one("staff.skipped", tenant, plan.text("staff_id"), id, slot) != null)
+        if (slot < plan.next_due()) {
+            if (db.staff.read(new StaffStore.StaffPriorSkip(tenant, plan.staff_id(), id, slot))
+                            != null
+                    || db.staff.read(new StaffStore.StaffSkipped(tenant, plan.staff_id(), id, slot))
+                            != null)
                 return object().put("state", "skipped").put("planId", id).put("slot", slot);
             throw new Failure(409, "NOT_DUE");
         }
@@ -240,41 +315,77 @@ final class Db03StaffPlans {
         boolean eligible = !late || spec.path("catchup").asBoolean()
                 && now - slot < spec.path("hours").asLong() * 3_600_000L;
         String decision = !eligible ? "skipped" : late ? "caught_up" : "accepted";
-        for (long earlier : schedule.earlier(plan.number("next_due"), slot))
-            db.update("staff.skipSlot", tenant, plan.text("staff_id"), id, plan.number("revision"), earlier,
-                    now, "earlier_slot");
-        if (!eligible) db.update("staff.skipSlot", tenant, plan.text("staff_id"), id, plan.number("revision"),
-                slot, now, spec.path("catchup").asBoolean() ? "deadline_elapsed" : "catchup_disabled");
-        changed(db.update("staff.cursor", slot, schedule.next(now), decision, tenant, id, plan.number("revision")));
+        for (long earlier : schedule.earlier(plan.next_due(), slot))
+            db.staff.write(
+                    new StaffStore.StaffSkipSlot(
+                            tenant,
+                            plan.staff_id(),
+                            id,
+                            plan.revision(),
+                            earlier,
+                            now,
+                            "earlier_slot"));
+        if (!eligible)
+            db.staff.write(
+                    new StaffStore.StaffSkipSlot(
+                            tenant,
+                            plan.staff_id(),
+                            id,
+                            plan.revision(),
+                            slot,
+                            now,
+                            spec.path("catchup").asBoolean()
+                                    ? "deadline_elapsed"
+                                    : "catchup_disabled"));
+        changed(
+                db.staff.write(
+                        new StaffStore.StaffCursor(
+                                slot, schedule.next(now), decision, tenant, id, plan.revision())));
         if (!eligible) return object().put("state", decision).put("planId", id).put("slot", slot);
         String key = Secrets.hash(tenant, id, Long.toString(slot));
-        return accept(plan, employee, Long.toString(slot), key, key, slot, plan.text("recipient"));
+        return accept(plan, employee, Long.toString(slot), key, key, slot, plan.recipient());
     }
 
     void tick() {
         for (var tenant : access.config().tenants()) {
             String t = id(tenant, "tenant");
             long now = System.currentTimeMillis();
-            var ready = db.transaction(() -> {
-                db.update("staff.expirePlans", t, now);
-                db.update("staff.expireCases", now, t, now);
-                db.update("staff.overdueCases", now, t, now);
-                return db.all("staff.due", t, now);
-            });
+            var ready =
+                    db.transaction(
+                            () -> {
+                                db.staff.write(new StaffStore.StaffExpirePlans(t, now));
+                                db.staff.write(new StaffStore.StaffExpireCases(now, t, now));
+                                db.staff.write(new StaffStore.StaffOverdueCases(now, t, now));
+                                return db.staff.list(new StaffStore.StaffDue(t, now));
+                            });
             for (var row : ready) {
-                String plan = row.text("plan_id");
+                String plan = row.plan_id();
                 try {
-                    db.transaction(() -> {
-                        var current = db.one("staff.plan", t, row.text("space_id"), plan);
-                        if (current == null || current.number("enabled") == 0
-                                || current.number("revision") != row.number("revision")
-                                || current.number("next_due") > now) return null;
-                        var employee = found(db.one("staff.get", t, row.text("space_id"), current.text("staff_id")));
-                        return due(current, employee, now);
-                    });
+                    db.transaction(
+                            () -> {
+                                var current =
+                                        db.staff.read(
+                                                new StaffStore.StaffPlan(t, row.space_id(), plan));
+                                if (current == null
+                                        || current.enabled() == 0
+                                        || current.revision() != row.revision()
+                                        || current.next_due() > now) return null;
+                                var employee =
+                                        found(
+                                                db.staff.read(
+                                                        new StaffStore.StaffGet(
+                                                                t,
+                                                                row.space_id(),
+                                                                current.staff_id())));
+                                return due(current, employee, now);
+                            });
                 } catch (Failure revoked) {
                     if (revoked.status >= 500) continue;
-                    db.transaction(() -> db.update("staff.suspendPlan", "review_required", t, plan, row.number("revision")));
+                    db.transaction(
+                            () ->
+                                    db.staff.write(
+                                            new StaffStore.StaffSuspendPlan(
+                                                    "review_required", t, plan, row.revision())));
                 }
             }
         }

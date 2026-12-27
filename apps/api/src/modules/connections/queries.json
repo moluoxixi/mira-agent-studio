@@ -1,0 +1,68 @@
+{
+  "hasConnections": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "connections",
+    "where": ["<>", "secret", {"value": ""}],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "scanConnectionsIdSecretBySecret": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["id", "secret"],
+    "from": "connections",
+    "where": ["and", ["is not", "secret", null], ["<>", "secret", {"value": ""}]]
+  },
+  "getAccountsId": {
+    "mode": "get",
+    "params": {},
+    "select": ["id"],
+    "from": "accounts",
+    "order": ["rowid"],
+    "limit": 1
+  },
+  "listConnectionsBodyByTeam": {
+    "mode": "all",
+    "params": {"team": "text"},
+    "select": ["body"],
+    "from": "connections",
+    "where": ["=", "team", ":team"],
+    "order": ["-rowid"]
+  },
+  "getConnectionsByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["id", "team", "body", "secret"],
+    "from": "connections",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "removeConnectionsByIdTeam": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text"},
+    "delete": "connections",
+    "where": ["and", ["=", "id", ":id"], ["=", "team", ":team"]]
+  },
+  "updateConnectionsBodyById": {
+    "mode": "run",
+    "params": {"body": "text", "id": "text"},
+    "update": "connections",
+    "set": {"body": ":body"},
+    "where": ["=", "id", ":id"]
+  },
+  "getConnectionsSecretById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["secret"],
+    "from": "connections",
+    "where": ["=", "id", ":id"]
+  },
+  "saveConnections": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "body": "text", "secret": "text"},
+    "insert": "connections",
+    "values": {"id": ":id", "team": ":team", "body": ":body", "secret": ":secret"},
+    "conflict": {"keys": ["id"], "set": {"body": "excluded.body", "secret": "excluded.secret"}}
+  }
+}

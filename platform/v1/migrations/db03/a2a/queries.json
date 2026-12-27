@@ -1,0 +1,109 @@
+{
+  "a2a.accept": {
+    "mode": "write",
+    "params": {"tenantId": "text", "channelHash": "text", "messageId": "text", "digest": "text", "actor": "text", "agentId": "text", "version": "int", "basisId": "text", "jobId": "text", "acceptedMs": "int"},
+    "insert": "m_inbound_message",
+    "values": {"tenant_id": ":tenantId", "channel_hash": ":channelHash", "message_id": ":messageId", "digest": ":digest", "actor": ":actor", "agent_id": ":agentId", "version": ":version", "basis_id": ":basisId", "job_id": ":jobId", "accepted_ms": ":acceptedMs"}
+  },
+  "a2a.inbound": {
+    "mode": "one",
+    "params": {"tenantId": "text", "channelHash": "text", "messageId": "text"},
+    "select": ["tenant_id", "channel_hash", "message_id", "digest", "actor", "agent_id", "version", "basis_id", "job_id", "accepted_ms"],
+    "from": "m_inbound_message",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "channel_hash", ":channelHash"], ["=", "message_id", ":messageId"]]
+  },
+  "a2a.byJob": {
+    "mode": "one",
+    "params": {"tenantId": "text", "channelHash": "text", "jobId": "text", "basisId": "text"},
+    "select": ["tenant_id", "channel_hash", "message_id", "digest", "actor", "agent_id", "version", "basis_id", "job_id", "accepted_ms"],
+    "from": "m_inbound_message",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "channel_hash", ":channelHash"], ["=", "job_id", ":jobId"], ["=", "basis_id", ":basisId"]]
+  },
+  "a2a.tasks": {
+    "mode": "all",
+    "params": {"tenantId": "text", "channelHash": "text", "basisId": "text", "jobId": "text", "take": "int"},
+    "select": ["tenant_id", "channel_hash", "message_id", "digest", "actor", "agent_id", "version", "basis_id", "job_id", "accepted_ms"],
+    "from": "m_inbound_message",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "channel_hash", ":channelHash"], ["=", "basis_id", ":basisId"], [">", "job_id", ":jobId"]],
+    "order": ["job_id"],
+    "limit": ":take"
+  },
+  "a2a.bind": {
+    "mode": "write",
+    "params": {"tenantId": "text", "cardId": "text", "spaceId": "text", "connectionId": "text", "connRev": "int", "grantRev": "int", "name": "text", "appVersion": "text", "digest": "text", "contentId": "text", "approvedBy": "text", "createdMs": "int"},
+    "insert": "m_agent_card",
+    "values": {"tenant_id": ":tenantId", "card_id": ":cardId", "space_id": ":spaceId", "connection_id": ":connectionId", "conn_rev": ":connRev", "grant_rev": ":grantRev", "name": ":name", "app_version": ":appVersion", "digest": ":digest", "content_id": ":contentId", "approved_by": ":approvedBy", "created_ms": ":createdMs"},
+    "conflict": {}
+  },
+  "a2a.card": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "cardId": "text"},
+    "select": ["tenant_id", "card_id", "space_id", "connection_id", "conn_rev", "grant_rev", "name", "app_version", "digest", "content_id", "approved_by", "created_ms"],
+    "from": "m_agent_card",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "card_id", ":cardId"]]
+  },
+  "a2a.cards": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": ["tenant_id", "card_id", "space_id", "connection_id", "conn_rev", "grant_rev", "name", "app_version", "digest", "content_id", "approved_by", "created_ms"],
+    "from": "m_agent_card",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"]],
+    "order": ["-created_ms"]
+  },
+  "a2a.original": {
+    "mode": "all",
+    "params": {"tenantId": "text", "actor": "text", "stepId": "text", "target": "text", "messageId": "text"},
+    "select": ["tenant_id", "delegation_id", "job_id", "step_id", "ordinal", "parent_run", "root_run", "kind", "actor", "target", "version", "basis_id", "request_hash", "message_id", "child_run", "child_space", "state", "created_ms", "deadline_ms"],
+    "from": "m_delegation",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "actor", ":actor"],
+      ["=", "kind", {"value": "remote"}],
+      ["or", ["and", ["is", "job_id", null], ["=", "step_id", ":stepId"]], ["and", ["=", "target", ":target"], ["=", "message_id", ":messageId"]]]
+    ],
+    "limit": 2
+  },
+  "a2a.unresolved": {
+    "mode": "all",
+    "params": {"tenantId": "text", "actor": "text", "basisId": "text"},
+    "select": ["step_id", "message_id", "request_hash"],
+    "from": "m_delegation",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "actor", ":actor"],
+      ["=", "basis_id", ":basisId"],
+      ["=", "kind", {"value": "remote"}],
+      ["is", "job_id", null],
+      ["in", "state", {"value": "sending"}, {"value": "unknown"}, {"value": "cancel_pending"}]
+    ]
+  },
+  "a2a.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "delegationId": "text"},
+    "types": {"revision": "int"},
+    "select": ["d.tenant_id", "d.delegation_id", "d.job_id", "d.step_id", "d.ordinal", "d.parent_run", "d.root_run", "d.kind", "d.actor", "d.target", "d.version", "d.basis_id", "d.request_hash", "d.message_id", "d.child_run", "d.child_space", "d.state", "d.created_ms", "d.deadline_ms", "r.remote_task", "r.context_id", "r.result_id", {"as": "revision", "expr": ["coalesce", "r.revision", 0]}],
+    "from": {"table": "m_delegation", "as": "d"},
+    "joins": [{"from": {"table": "m_delegation_receipt", "as": "r"}, "left": true, "using": ["tenant_id", "delegation_id"]}],
+    "where": ["and", ["=", "d.tenant_id", ":tenantId"], ["=", "d.delegation_id", ":delegationId"], ["=", "d.kind", {"value": "remote"}]],
+    "order": ["-r.revision"],
+    "limit": 1
+  },
+  "a2a.list": {
+    "mode": "all",
+    "params": {"lastPriority": "int", "beforeMs": "int?", "afterId": "text?", "card": "text?", "message": "text?", "tenantId": "text", "spaceId": "text", "actor": "text"},
+    "types": {"priority": "int", "revision": "int"},
+    "with": [
+      {"name": "cursor", "fields": ["last_priority", "before_ms", "after_id", "card", "message"], "values": [":lastPriority", ":beforeMs", ":afterId", ":card", ":message"]},
+      {"name": "history", "query": {"select": ["d.tenant_id", "d.delegation_id", "d.basis_id", "d.message_id", "d.state", "d.created_ms", {"as": "priority", "expr": ["case", null, [[["in", "d.state", {"value": "sending"}, {"value": "unknown"}, {"value": "cancel_pending"}], 1]], 0]}], "from": {"table": "m_delegation", "as": "d"}, "joins": [{"from": {"table": "m_agent_card", "as": "c"}, "on": ["and", ["=", "c.tenant_id", "d.tenant_id"], ["=", "c.card_id", "d.basis_id"]]}], "where": ["and", ["=", "d.tenant_id", ":tenantId"], ["=", "c.space_id", ":spaceId"], ["=", "d.actor", ":actor"], ["=", "d.kind", {"value": "remote"}]]}}
+    ],
+    "select": ["h.tenant_id", "h.delegation_id", "h.basis_id", "h.message_id", "h.state", "h.created_ms", "h.priority", {"as": "revision", "expr": ["coalesce", ["query", {"select": [["max", "r.revision"]], "from": {"table": "m_delegation_receipt", "as": "r"}, "where": ["and", ["=", "r.tenant_id", "h.tenant_id"], ["=", "r.delegation_id", "h.delegation_id"]]}], 0]}],
+    "from": {"table": "history", "as": "h"},
+    "joins": [{"from": "cursor", "cross": true}],
+    "where": ["and",
+      ["or", ["is", "cursor.card", null], ["and", ["=", "h.basis_id", "cursor.card"], ["=", "h.message_id", "cursor.message"]]],
+      ["or", ["is", "cursor.before_ms", null], ["<", "h.priority", "cursor.last_priority"], ["and", ["=", "h.priority", "cursor.last_priority"], ["or", ["<", "h.created_ms", "cursor.before_ms"], ["and", ["=", "h.created_ms", "cursor.before_ms"], [">", "h.delegation_id", "cursor.after_id"]]]]]
+    ],
+    "order": ["-h.priority", "-h.created_ms", "h.delegation_id"],
+    "limit": 101
+  }
+}

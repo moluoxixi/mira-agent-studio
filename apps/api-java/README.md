@@ -2,11 +2,11 @@
 
 [开发规范](AGENTS.md) · [工作台启动与授权联验](../../docs/授权部署与联验.md)
 
-本模块是独立的 Java 21 进程，读取[平台 v1 合同、部署配置和迁移](../../platform/v1/README.md)。新建 [DB03 本地安装](../../platform/v1/db03.md)使用[独立迁移清单](../../platform/v1/migrations/db03/manifest.json)。下文[原工作台](../../platform/README.md)使用[三份有序迁移](../../platform/v1/migrations/manifest.json)，合计 73 张表。两种配置和数据目录分开，安装凭据和进程写锁共同约束写入方。
+[Java 入口](src/main/java/io/mira/platform/Main.java)只接受 [DB03 配置](../../platform/v1/db03.md)。程序按[独立迁移清单](../../platform/v1/migrations/db03/manifest.json)核对安装，缺少版本、结构或凭据错误均拒绝启动。首次安装须使用新目录。保留旧库原件，禁止自动导入。
 
 DB03 使用 [Spring Boot 入口](src/main/java/io/mira/platform/Db03Application.java)装配回环 HTTP 服务。[Spring MVC 异步请求](https://docs.spring.io/spring-framework/reference/6.2/web/webmvc/mvc-ann-async.html) 在虚拟线程上处理事件流，订阅期间持续检查主体和原任务权限。登录验证使用 Spring Security 的 JWT 解码器。能力路由按安装清单注册，连接、模型和 Agent 访问仍逐次核准。
 
-[数据库事务](src/main/java/io/mira/platform/Database.java)由 Spring JDBC 事务管理器在安装独占的 SQLite 连接上执行。读写前核独立见证，事务内准备变更，提交后再公布见证进度。外部请求在事务外进行。保留原工作台的启动与迁移路径，两条链独立测试。
+[数据库事务](src/main/java/io/mira/platform/Database.java)由 Spring JDBC 事务管理器在安装独占的 SQLite 连接上执行。读写前核独立见证，事务内准备变更，提交后再公布见证进度。外部请求在事务外进行。安装锁、写者代次和独立见证共同约束写入权。
 
 ## 构建与启动
 
@@ -29,23 +29,19 @@ mvn -f apps/api-java/pom.xml package
 )
 ```
 
-按[共用配置](../../platform/v1/README.md)准备服务器端文件和所引用的环境变量。将配置和可写数据库目录放在工作台静态目录之外。用下列示例中的位置替换为自己的绝对路径。
+使用企业登录、独立权限中心、门户和网关时，按[授权部署与联验](../../docs/授权部署与联验.md)安装依赖并构建工作台。从根目录在空目录首装一次，后续复用该安装。双击脚本使用同一份 Java 配置。
 
 ```sh
-export MIRA_PLATFORM_ROOT="$PWD"
-export MIRA_PLATFORM_CONFIG=/srv/mira/java/config.json
-export MIRA_PLATFORM_DB=/srv/mira/java/control.sqlite
-export MIRA_PLATFORM_PORT=4310
-java -jar apps/api-java/target/mira-api-java.jar
+npm run authorization -- init java
+npm run authorization -- java
 ```
 
-以上命令启动独立 v1 接口。需要工作台页面和企业登录时按[授权联验](../../docs/授权部署与联验.md)启动。内容密钥、上游密钥和被授权的数据集由服务端保管。试连只发送固定探测词。模拟供应商测试通过后仍需对接实际服务验证凭据范围、上游版本和持续可见性。
+默认工作台端口为 58150。直接运行 `npm run platform:java` 前请按[独立安装](../../platform/v1/db03.md)准备 DB03 配置、数据库路径和独立密钥，默认端口为 4310。两种方式均进入同一个 Spring Boot 控制面。工作台构建由 [Workbench](src/main/java/io/mira/platform/Workbench.java) 按静态资源白名单提供。配置、凭据、数据库和见证不得放入静态目录。
 
 ## 维护与验证
 
 - [Products](src/main/java/io/mira/platform/knowledge/Products.java) 装配 RAGFlow、Dify、FastGPT。每个实现仅构造请求与解析响应。共同传输层拒绝跳转、超时、超限、数据集错配和不完整结果。外部整库只申请经配置的一个数据集，禁止上游写入。[DocumentPage](src/main/java/io/mira/platform/knowledge/DocumentPage.java) 核对已授权的远端文档和片段分页。
-- [Knowledge](src/main/java/io/mira/platform/Knowledge.java) 在请求前和结果交付前复查成员、配置、授权和连接修订。运行时原子替换配置文件，密钥值改变需重启。仅在验证通过后允许同源修复，失效或停用不会释放原有身份和范围。
+- [知识库](src/main/java/io/mira/platform/Db03Knowledge.java) 在请求前和结果交付前复查成员、配置、授权和连接修订。仅在验证通过后允许同源修复，失效或停用不会释放原有身份和范围。
 - [Database](src/main/java/io/mira/platform/Database.java) 按共用清单安装空库，重开检查结构、后端和密钥。进程异常退出留下的 `.writer` 目录必须先由运维确认原写入方停止、数据库和外部责任均已核清，再处置。不要指向已有工作台数据库或另一后端的安装。
-- [Directory](src/main/java/io/mira/platform/Directory.java) 按[目录说明](../../platform/v1/directory.md)导入受信组织与人员快照，失效资格不得再用。单人离职优先处理，不推进普通同步游标。
 - [离线工具](../../platform/v1/operations.md) 仅用于核对 v1 隔离样本和未决动作，预览副本保持冻结。程序、工作台和受信样本通过后仍需真实环境的部署与恢复证据。
-- [产品测试](src/test/java/io/mira/platform/knowledge/ProductsTest.java) 检查请求和响应语义。[安装测试](src/test/java/io/mira/platform/InstallationTest.java) 另核配置失效、引用绑定、错误安装和写锁。变更接口时按平台和授权联验用例核对业务结果。
+- [产品测试](src/test/java/io/mira/platform/knowledge/ProductsTest.java) 检查请求和响应语义。[安装测试](src/test/java/io/mira/platform/Db03InstallationTest.java) 另核错配密钥、错误安装和写锁。变更接口时按平台和授权联验用例核对业务结果。

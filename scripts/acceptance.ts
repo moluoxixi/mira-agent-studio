@@ -66,25 +66,29 @@ export function testProcess(args: string[], env: NodeJS.ProcessEnv) {
   for (const sig of signals) process.on(sig, halt)
   const done = (async () => {
     let rescued = 0
-    let status: number | null
+    let status: number | null = null
+    let launchError: unknown
     try {
       status = await new Promise<number | null>((resolve, reject) => {
         child.once('error', reject)
         child.once('close', resolve)
       })
-    } finally {
-      try {
-        if (stopped) await wait(750)
-        rescued = await clean(dir, id)
-        rmSync(dir, { recursive: true, force: true })
-      } catch {
-        throw Error(
-          '验收清理未完成，请恢复 Docker 后检查标签 io.mira.acceptance=' + id + ' 和临时目录 ' + dir,
-        )
-      } finally {
-        for (const sig of signals) process.off(sig, halt)
-      }
+    } catch (error) {
+      launchError = error
     }
+    try {
+      if (stopped) await wait(750)
+      rescued = await clean(dir, id)
+      rmSync(dir, { recursive: true, force: true })
+    } catch (error) {
+      const message =
+        '验收清理未完成，请恢复 Docker 后检查标签 io.mira.acceptance=' + id + ' 和临时目录 ' + dir
+      if (launchError) throw new AggregateError([launchError, error], message)
+      throw Error(message, { cause: error })
+    } finally {
+      for (const sig of signals) process.off(sig, halt)
+    }
+    if (launchError) throw launchError
     if (stopped) return 130
     check(!rescued, '测试退出后发现遗留资源，已回收。请检查测试清理逻辑。')
     return status

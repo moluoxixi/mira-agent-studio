@@ -1,0 +1,62 @@
+{
+  "siteedit.begin": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "editId": "text", "baseVersion": "int", "baseRevision": "int", "actor": "text", "runId": "text", "jobId": "text", "environmentId": "text", "modelId": "text", "modelVer": "int", "expiresMs": "int"},
+    "insert": "m_site_edit",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "site_id": ":siteId", "edit_id": ":editId", "base_version": ":baseVersion", "base_revision": ":baseRevision", "actor": ":actor", "run_id": ":runId", "job_id": ":jobId", "environment_id": ":environmentId", "model_id": ":modelId", "model_ver": ":modelVer", "expires_ms": ":expiresMs", "state": {"value": "running"}, "candidate_id": null, "candidate_digest": null}
+  },
+  "siteedit.byId": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "siteId": "text", "editId": "text", "actor": "text"},
+    "select": ["tenant_id", "space_id", "site_id", "edit_id", "base_version", "base_revision", "actor", "run_id", "job_id", "environment_id", "model_id", "model_ver", "expires_ms", "state", "candidate_id", "candidate_digest"],
+    "from": "m_site_edit",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "site_id", ":siteId"],
+      ["=", "edit_id", ":editId"],
+      ["=", "actor", ":actor"]
+    ]
+  },
+  "siteedit.checkpoint": {
+    "mode": "write",
+    "params": {"candidateId": "text?", "candidateDigest": "text?", "tenantId": "text", "spaceId": "text", "editId": "text", "actor": "text", "expiresMs": "int"},
+    "update": "m_site_edit",
+    "set": {"candidate_id": ":candidateId", "candidate_digest": ":candidateDigest", "state": {"value": "ready"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "edit_id", ":editId"],
+      ["=", "actor", ":actor"],
+      ["=", "state", {"value": "running"}],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "siteedit.fail": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "editId": "text", "actor": "text"},
+    "update": "m_site_edit",
+    "set": {"state": {"value": "failed"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "edit_id", ":editId"],
+      ["=", "actor", ":actor"],
+      ["=", "state", {"value": "running"}]
+    ]
+  },
+  "siteedit.save": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "editId": "text", "actor": "text", "expiresMs": "int"},
+    "update": "m_site_edit",
+    "set": {"state": {"value": "saved"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "edit_id", ":editId"],
+      ["=", "actor", ":actor"],
+      ["=", "state", {"value": "ready"}],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  }
+}

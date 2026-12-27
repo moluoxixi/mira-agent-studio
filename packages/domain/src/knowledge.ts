@@ -1,11 +1,5 @@
 import type { LibraryLevel } from '@mira/contracts/knowledge'
-export type {
-  LibraryLevel,
-  LibraryGrant,
-  LibraryPolicy,
-  Origin,
-  IndexBinding,
-} from '@mira/contracts/knowledge'
+export type { LibraryLevel, Origin } from '@mira/contracts/knowledge'
 import type { AgentConfig } from '@mira/contracts/agents'
 import type { Member } from '@mira/contracts/identity'
 import type { Service } from '@mira/contracts/mcp'

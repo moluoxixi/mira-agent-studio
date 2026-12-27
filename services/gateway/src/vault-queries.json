@@ -1,0 +1,46 @@
+{
+  "addPending": {
+    "mode": "run",
+    "params": {"id": "text", "expiry": "int", "material": "blob"},
+    "insert": "pending",
+    "values": {"id": ":id", "expiry": ":expiry", "material": ":material"}
+  },
+  "removePendingById": {
+    "mode": "get",
+    "params": {"id": "text", "expiry": "int"},
+    "delete": "pending",
+    "where": ["and", ["=", "id", ":id"], [">", "expiry", ":expiry"]],
+    "returning": ["material"]
+  },
+  "listPendingIdExpiry": {
+    "mode": "all",
+    "params": {"expiry": "int", "id": "text", "expiryAlternative": "int", "take": "int"},
+    "select": ["id", "expiry"],
+    "from": "pending",
+    "where": ["and", [">", ["tuple", "expiry", "id"], ["tuple", ":expiry", ":id"]], ["<=", "expiry", ":expiryAlternative"]],
+    "order": ["expiry", "id"],
+    "limit": ":take"
+  },
+  "hasPendingByIdExpiry": {
+    "mode": "get",
+    "params": {"id": "text", "expiry": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "pending",
+    "where": ["and", ["=", "id", ":id"], ["=", "expiry", ":expiry"]],
+    "types": {"present": "int"}
+  },
+  "removePendingByIdForFlush": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "delete": "pending",
+    "where": ["=", "id", ":id"]
+  },
+  "hasPendingById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "pending",
+    "where": ["=", "id", ":id"],
+    "types": {"present": "int"}
+  }
+}

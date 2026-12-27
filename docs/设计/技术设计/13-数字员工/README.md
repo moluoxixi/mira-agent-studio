@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [12 协作与A2A](../12-协作与A2A/README.md)　/　下一章 [14 审批与回执](../14-审批与回执/README.md)　/　交互对应 [07 数字员工](../../交互设计/07-数字员工/README.md)
 
-**企业接入规则。** 数字员工只配置助手、调度和责任关系。企业登记实际岗位和服务身份。平台不能创建人事资料或赋予业务权限。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**企业接入规则。** 数字员工只配置助手、调度和责任关系。企业登记实际岗位和服务身份。平台不能创建人事资料或赋予业务权限。
 
 **数字员工有固定工号、主管、职责、岗位授权、可选 Agent、记忆和持续跟进的事项。** 同一位数字员工可以使用多个获准 Agent。Agent 决定怎样办，岗位决定以谁的身份、在什么范围内办。事项承载委托、跟进和人对交付物的确认，可能经历多轮模型任务。
 
@@ -76,7 +76,7 @@
 
 业务事件按企业、登记的来源、稳定规则、工号和外部事件号核验。规则明确业务单号、固定内容、记忆开关、期限和接收人。相同事件回同一事项，换单号或内容拒绝。规则修订、版本切换和凭据轮换不清除历史去重依据。暂停计划或停用岗位立即停止新触发。发起人仅获准读本次受理状态和重复标记。
 
-**事件号的作用域（待实现）。** 将租户、登记来源、工号、稳定规则和 `eventId` 作为业务事件的去重范围。在同一范围内校验业务单号 `reference`，同号同单返回原回执，换单冲突。任务订阅序号、适配器来源事件号、委托号和业务操作号各自独立。详见[对话与任务](../10-对话与任务/README.md)第 06 节。
+**事件号的作用域。** 将租户、登记来源、工号、稳定规则和 `eventId` 作为业务事件的去重范围。在同一范围内校验业务单号 `businessId`，同号同单返回原回执，换单冲突。任务订阅序号、适配器来源事件号、委托号和业务操作号各自独立。详见[对话与任务](../10-对话与任务/README.md)第 06 节。
 
 计划和规则绑定明确的 Agent 发布版本。触发时重核各自的协作路径、权限与环境，不能替换失效绑定。失效项暂停并提示负责人。个人身份停用即停个人计划。岗位责任移交后由继任者重新核验并明确启用，原委托和未决业务仅核对原号。
 
@@ -84,15 +84,15 @@
 
 ### 实现入口
 
-- [岗位对象](../../../../packages/domain/src/staff.ts)　`packages/domain/src/staff.ts`
-- [建档与交接](../../../../apps/api/src/modules/staff/profiles.ts)　`apps/api/src/modules/staff/profiles.ts`
-- [事项](../../../../apps/api/src/modules/staff/cases.ts)　`apps/api/src/modules/staff/cases.ts`
-- [本轮上下文](../../../../apps/api/src/modules/staff/context.ts)　`apps/api/src/modules/staff/context.ts`
-- [记忆和事项记录](../../../../apps/api/src/modules/staff/records.ts)　`apps/api/src/modules/staff/records.ts`
-- [接收人范围](../../../../apps/api/src/modules/staff/recipients.ts)　`apps/api/src/modules/staff/recipients.ts`
-- [计划与触发](../../../../apps/api/src/modules/staff/plans.ts)　`apps/api/src/modules/staff/plans.ts`
-- [统计口径](../../../../apps/api/src/modules/staff/performance.ts)　`apps/api/src/modules/staff/performance.ts`
-- [界面](../../../../apps/web/src/modules/workbench/staff/index.vue)　`apps/web/src/modules/workbench/staff/index.vue`
+- [数字员工](../../../../apps/web/src/modules/workbench/staff/pages/platform/index.vue)　`apps/web/src/modules/workbench/staff/pages/platform/index.vue`
+- [计划与触发](../../../../apps/web/src/modules/workbench/staff/components/PlatformPlans/index.vue)　`apps/web/src/modules/workbench/staff/components/PlatformPlans/index.vue`
+- [Java 岗位](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Staff.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Staff.java`
+- [Hono 岗位](../../../../apps/api-hono/src/modules/staff/service.ts)　`apps/api-hono/src/modules/staff/service.ts`
+- [Java 事项](../../../../apps/api-java/src/main/java/io/mira/platform/Db03StaffCases.java)　`apps/api-java/src/main/java/io/mira/platform/Db03StaffCases.java`
+- [Hono 事项](../../../../apps/api-hono/src/modules/staff/cases.ts)　`apps/api-hono/src/modules/staff/cases.ts`
+- [Java 计划](../../../../apps/api-java/src/main/java/io/mira/platform/Db03StaffPlans.java)　`apps/api-java/src/main/java/io/mira/platform/Db03StaffPlans.java`
+- [Hono 计划](../../../../apps/api-hono/src/modules/staff/plans.ts)　`apps/api-hono/src/modules/staff/plans.ts`
+- [岗位回归](../../../../tests/platform/db03-staff.test.mjs)　`tests/platform/db03-staff.test.mjs`
 
 ---
 

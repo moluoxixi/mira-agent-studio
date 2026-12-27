@@ -1,12 +1,16 @@
 import { post, requestId, PlatformError } from '../../../utils/request/platform.ts'
 import { receiptPaths } from './api.ts'
-import { purchaseLabels, toolLabels } from './enterprise.ts'
+import type { ToolBinding } from '@mira/contracts/tool-binding'
+import type { JobSummary } from '@mira/contracts/platform'
+import { businessSummaryLabel, isListedJob, purchaseLabels, validJobRegistration } from './enterprise.ts'
 type Job = {
   jobId: string
   agentId: string
   state: string
   revision: number
   tool?: string
+  registration?: ToolBinding
+  cancelReadyRead?: true
   callId?: string
   files?: { fileId: string }[]
   reviewPending?: boolean
@@ -34,14 +38,11 @@ export type Receipt = {
 }
 const invalid = () => new PlatformError(502, 'BAD_RESPONSE')
 const isTool = (row: Job): row is BusinessJob =>
-  !!row?.tool &&
-  Object.hasOwn(toolLabels, row.tool) &&
-  typeof row.jobId === 'string' &&
-  Number.isInteger(row.revision)
+  !!row?.tool && validJobRegistration(row) && typeof row.jobId === 'string' && Number.isInteger(row.revision)
 export async function businessJobs() {
-  const data = await post<{ items: Job[] }>(receiptPaths.list)
-  if (!Array.isArray(data.items)) throw invalid()
-  return data.items.filter(isTool)
+  const data = await post<{ items: JobSummary[] }>(receiptPaths.list)
+  if (!Array.isArray(data.items) || !data.items.every(isListedJob)) throw invalid()
+  return data.items.filter((row): row is JobSummary & { tool: string } => !!row.tool)
 }
 export async function businessJob(jobId: string, caseId?: string) {
   if (caseId) {
@@ -68,7 +69,7 @@ async function receipt(action: 'prepare' | 'confirm' | 'dispatch' | 'continue' |
   if (
     !reply.id ||
     !reply.jobId ||
-    !Object.hasOwn(toolLabels, reply.tool) ||
+    !businessSummaryLabel(reply.tool) ||
     (reply.tool === 'purchase_fulfillment' && !Object.hasOwn(purchaseLabels, reply.step ?? '')) ||
     typeof reply.status !== 'string' ||
     !Number.isInteger(reply.revision)

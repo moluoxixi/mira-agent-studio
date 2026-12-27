@@ -4,7 +4,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [11 运行环境](../11-运行环境/README.md)　/　下一章 [13 数字员工](../13-数字员工/README.md)　/　交互对应 [06 对话与任务](../../交互设计/06-对话与任务/README.md) · [07 数字员工](../../交互设计/07-数字员工/README.md)
 
-**企业接入规则。** 同企业内的助手各用自己的环境。跨企业请求只通过已核准的外部协议，独立验证委托主体，不能传播旧团队权限。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**企业接入规则。** 同企业内的助手各用自己的环境。跨企业请求只通过已核准的外部协议，独立验证应用、委托主体、助手版本及可见范围。
 
 跨空间使用 A 调 B 时，需要原授权允许 A 以指定用途委托 B。B 自己的绑定与资源依赖逐层重验，不借 B 维护者身份。撤权后阻断未发动作及结果披露。A2A 委托号记录协作结果，G 的业务原号记录出库，二者不得互相替代。
 
@@ -61,7 +61,7 @@
 
 ### Mira 作为 A2A 接收端
 
-接收端按受信的企业、应用和具体 Agent 版本映射发布卡片并接收消息。只展示当前可发现的名称、描述、版本、接口、示例和能力。卡片不是授权。支持纯文本与获准的流式返回，不接受外部推送回调配置。旧团队路径不构成当前入口或授权依据。
+接收端按受信的企业、应用和具体 Agent 版本映射发布卡片并接收消息。只展示当前可发现的名称、描述、版本、接口、示例和能力。卡片不是授权。支持纯文本与获准的流式返回，不接受外部推送回调配置。
 
 普通工作台会话按当前人权限使用。外部委托需要明确登记的受众和应用至企业与指定 Agent 版本的受控映射，核对短期身份和已关联的企业用户。机器入口只接受可用且没有下游协作链接的独立 Agent。请求不会因此自动取得 Web 登录会话。
 
@@ -79,7 +79,7 @@
 
 排队和定时对外为 `SUBMITTED`，运行中为 `WORKING`。等待企业处理为 `WORKING`，本人确认和暂停为 `INPUT_REQUIRED`，完成、驳回、失败、取消分别是 `COMPLETED`、`REJECTED`、`FAILED`、`CANCELED`。若仍在等待远端确认取消，状态可暂留 `WORKING`。本地已取消但远端取消失败时，对外返回 `FAILED`，以便调用方继续核对。
 
-## 04　委托与本地实例（待实现）
+## 04　委托与本地实例
 
 ![委托与本地实例](04-委托与本地实例.svg)
 
@@ -110,13 +110,17 @@
 
 ### 实现入口
 
-- [协作目录](../../../../apps/web/src/modules/workbench/directory/index.vue)　`apps/web/src/modules/workbench/directory/index.vue`
-- [分工与执行](../../../../apps/api/src/modules/runtime/collaboration.ts)　`apps/api/src/modules/runtime/collaboration.ts`
-- [委托范围](../../../../apps/api/src/domain/core.ts)　`apps/api/src/domain/core.ts`
-- [纯文本消息和状态](../../../../apps/api/src/protocols/a2a.ts)　`apps/api/src/protocols/a2a.ts`
-- [协议公开入口](../../../../apps/api/src/protocols/public.ts)　`apps/api/src/protocols/public.ts`（原 `protocols.ts` 已移除）
-- [企业身份](../../../../apps/api/src/modules/identity/oidc.ts)　`apps/api/src/modules/identity/oidc.ts`
-- [远端取消](../../../../apps/api/src/modules/jobs/activity.ts)　`apps/api/src/modules/jobs/activity.ts`
+- [协作选择](../../../../apps/web/src/modules/workbench/agent/components/DraftResources/index.vue)　`apps/web/src/modules/workbench/agent/components/DraftResources/index.vue`
+- [A2A 管理](../../../../apps/web/src/modules/resources/a2a/pages/platform/index.vue)　`apps/web/src/modules/resources/a2a/pages/platform/index.vue`
+- [Java 协作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Collaboration.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Collaboration.java`
+- [Hono 协作](../../../../apps/api-hono/src/modules/collaboration/public.ts)　`apps/api-hono/src/modules/collaboration/public.ts`
+- [Java 子运行](../../../../apps/api-java/src/main/java/io/mira/platform/Db03ChildRuns.java)　`apps/api-java/src/main/java/io/mira/platform/Db03ChildRuns.java`
+- [Hono 子运行](../../../../apps/api-hono/src/modules/collaboration/children.ts)　`apps/api-hono/src/modules/collaboration/children.ts`
+- [Java 入站](../../../../apps/api-java/src/main/java/io/mira/platform/Db03A2aInbound.java)　`apps/api-java/src/main/java/io/mira/platform/Db03A2aInbound.java`
+- [Hono 入站](../../../../apps/api-hono/src/modules/a2a/inbound.ts)　`apps/api-hono/src/modules/a2a/inbound.ts`
+- [Java 委托](../../../../apps/api-java/src/main/java/io/mira/platform/Db03A2a.java)　`apps/api-java/src/main/java/io/mira/platform/Db03A2a.java`
+- [Hono 委托](../../../../apps/api-hono/src/modules/a2a/public.ts)　`apps/api-hono/src/modules/a2a/public.ts`
+- [委托回归](../../../../tests/platform/db03-a2a.test.mjs)　`tests/platform/db03-a2a.test.mjs`
 
 ---
 

@@ -1,16 +1,7 @@
 import { Queue, Worker } from 'bullmq'
-import { Redis } from 'ioredis'
+import type { RedisOptions } from 'ioredis'
 import { AppError, check } from '@mira/runner/guards'
-import { storageId } from '../storage/postgres.ts'
-
-const reserve = `
-local now = redis.call("TIME")
-local ms = now[1] * 1000 + math.floor(now[2] / 1000)
-redis.call("ZREMRANGEBYSCORE",KEYS[1],"-inf",ms - 60000)
-if redis.call("ZCARD",KEYS[1]) >= 12 then return 0 end
-redis.call("ZADD",KEYS[1],ms,ARGV[1])
-redis.call("PEXPIRE",KEYS[1],60000)
-return 1`
+import { storageId } from '../config/storage.ts'
 
 type Ticket = { id: string; attempt: number }
 type Consumer = (id: string, attempt: number) => Promise<void>
@@ -29,6 +20,7 @@ export async function connectDispatcher() {
   )
   const name = 'mira-' + storageId()
   const local = ['127.0.0.1', 'localhost', '::1'].includes(host)
+  // BullMQ loads its ioredis peer at runtime when passed connection options.
   const connection = {
     host,
     password,
@@ -37,7 +29,7 @@ export async function connectDispatcher() {
     retryStrategy: (times: number) => (stopped ? null : Math.min(250 * times, 3000)),
     connectTimeout: 5000,
     tls: local ? undefined : { rejectUnauthorized: true, servername: host },
-  }
+  } satisfies RedisOptions
   let consume: Consumer | undefined
   let stopped = false,
     healthy = false,
@@ -45,15 +37,6 @@ export async function connectDispatcher() {
   let closing: Promise<void> | undefined
   const pending = new Map<string, number>()
   const publishing = new Set<string>()
-  const limits = new Redis({
-    ...connection,
-    commandTimeout: 2000,
-    enableOfflineQueue: false,
-    maxRetriesPerRequest: 1,
-  })
-  limits.on('error', () => {
-    /* reported by the admission check, never log connection details */
-  })
   const queue = new Queue<Ticket>(name, {
     connection: { ...connection, maxRetriesPerRequest: 1 },
     streams: { events: { maxLen: 512 } },
@@ -94,7 +77,6 @@ export async function connectDispatcher() {
     (closing ??= (async () => {
       stopped = true
       pending.clear()
-      limits.disconnect()
       if (!healthy) await Promise.allSettled([queue.disconnect(), worker.disconnect()])
       await Promise.allSettled([worker.close(true), queue.close()])
     })())
@@ -122,13 +104,6 @@ export async function connectDispatcher() {
     clearTimeout(timer)
   }
   return {
-    async reserveSignIn(source: string, token: string) {
-      const key = name + ':auth:' + source
-      if (!(await limits.eval(reserve, 1, key, token))) return undefined
-      return async () => {
-        await limits.zrem(key, token).catch(() => {})
-      }
-    },
     info: () => ({ online: healthy && !stopped, delivered }),
     ping,
     start(fn: Consumer) {
@@ -160,5 +135,4 @@ export async function connectDispatcher() {
     close,
   }
 }
-export type Dispatcher = Awaited<ReturnType<typeof connectDispatcher>>
-export type JobDispatcher = Omit<Dispatcher, 'reserveSignIn'>
+export type JobDispatcher = Awaited<ReturnType<typeof connectDispatcher>>

@@ -1,3 +1,4 @@
+import { qualityQueries } from './repository.generated.ts'
 import { isEditor, type Action } from '@mira/domain/types'
 import {
   defaultPolicy,
@@ -12,9 +13,18 @@ import {
 } from '@mira/domain/quality-report'
 import { ruleVersion } from '@mira/domain/quality'
 import type { Verification } from '@mira/contracts/quality'
-import { allow, check, fingerprint, list, number, required, text, uid } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
-import { privateScope } from '../staff/public.ts'
+import {
+  privateScope,
+  allow,
+  check,
+  fingerprint,
+  list,
+  number,
+  required,
+  text,
+  uid,
+} from '../../domain/core.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import {
   audit,
   context,
@@ -33,7 +43,8 @@ import {
   type AnswerRun,
   type Context,
 } from './quality-data.ts'
-import { isDelegated, type Issue } from './quality-cases.ts'
+import { isDelegated } from './quality-cases.ts'
+import type { Issue } from '../../domain/quality-records.ts'
 import { invoke, localModel, makeRun, type Engine } from './quality-runs.ts'
 
 export type Settings = Policy & {
@@ -55,7 +66,7 @@ type Grant = {
   stamp: string
 }
 type Decision = Opinion & { user: string; access: string; grant?: string }
-export type SamplingRound = { rule: string; risk: Risk; disagreement: boolean; pending: boolean }
+type SamplingRound = { rule: string; risk: Risk; disagreement: boolean; pending: boolean }
 export type Assessment = {
   id: string
   agent: string
@@ -89,7 +100,7 @@ export function policyView(p?: Settings): Policy {
     warning: p.warning,
   }
 }
-export function savePolicy(store: Store, teamId: string, p: Settings) {
+export function savePolicy(store: Workspace, teamId: string, p: Settings) {
   const due = [p.nextReview, p.nextTest].filter((d): d is number => !!d)
   put(store, teamId, 'policy', p.agent, p.agent, p, due.length ? Math.min(...due) : undefined)
 }
@@ -198,7 +209,7 @@ export function consent(ctx: Context, x: Action) {
     }
   }
   if (x.revoke === true) {
-    ctx.store.db.prepare("DELETE FROM quality WHERE team=? AND kind='grant' AND id=?").run(ctx.team.id, r.id)
+    qualityQueries(ctx.store.db).removeQualityByTeamKindId({ team: ctx.team.id, id: r.id })
     const assessment = get<Assessment>(ctx.store, ctx.team.id, 'assessment', r.id)
     if (assessment) saveAssessment(ctx, r, assessment)
     audit(ctx, '撤销评审授权', r.id)
@@ -255,9 +266,7 @@ export function sample(ctx: Context, agent: string) {
   )
   const selected: Assessment[] = []
   const version = currentVersion(p)
-  const runs = ctx.store.db
-    .prepare("SELECT body FROM runs WHERE team=? AND json_extract(body,'$.agentId')=? ORDER BY at DESC")
-    .all(ctx.team.id, agent)
+  const runs = qualityQueries(ctx.store.db).listRunsBodyByTeam({ team: ctx.team.id, agent })
   for (const row of runs) {
     const r: AnswerRun = JSON.parse(String(row.body))
     if (!isAnswer(r) || !reporter(ctx, r)) continue
@@ -481,7 +490,7 @@ function assessOutput(json: string, grant: Grant) {
   }
   return items
 }
-const reviewing = new WeakMap<Store, Set<string>>()
+const reviewing = new WeakMap<Workspace, Set<string>>()
 export async function runReview(ctx: Context, id: string, engine: Engine) {
   const { store, team, me } = ctx
   const r = findRun(store, team.id, text(id))

@@ -16,14 +16,6 @@ const tag = (key: string, v: string | number | boolean) => ({
 })
 export const traceKey = (id: string) => digest(id).slice(0, 32)
 export const spanKey = (id: string) => digest(id).slice(0, 16)
-// Only an explicitly authorized A2A peer may participate in a shared trace.
-// Ignore browser trace headers, baggage, state and unrecognized versions.
-export function traceContext(value: string | undefined) {
-  if (process.env.MIRA_A2A_TRACING !== '1') return
-  const match = value?.match(/^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/)
-  if (!match || /^0+$/.test(match[1]) || /^0+$/.test(match[2])) return
-  return { traceId: match[1], parentSpan: match[2] }
-}
 export function traceParent(run: Run) {
   if (process.env.MIRA_A2A_TRACING !== '1') return
   return '00-' + (run.telemetryId || traceKey(run.trace || run.id)) + '-' + spanKey(run.id) + '-01'

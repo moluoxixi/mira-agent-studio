@@ -1,3 +1,4 @@
+import { qualityQueries } from './repository.generated.ts'
 import type { Action } from '@mira/domain/types'
 import {
   qualityMetrics,
@@ -22,11 +23,12 @@ import {
   type AnswerRun,
   type Context,
 } from './quality-data.ts'
-import { validReport, type Issue } from './quality-cases.ts'
+import { validReport } from './quality-cases.ts'
+import type { Issue } from '../../domain/quality-records.ts'
 import { decisions, sourceVerification, type Assessment } from './quality-review.ts'
 import { versionChanges } from './quality-runs.ts'
 
-export function scenario(ctx: Context, r: AnswerRun): Scenario {
+function scenario(ctx: Context, r: AnswerRun): Scenario {
   if (r.staffCase || r.commissionedBy) return 'staff'
   const job = jobOf(ctx.store, ctx.team.id, r)
   if (job?.assignment) return 'staff'
@@ -37,11 +39,7 @@ export function scenario(ctx: Context, r: AnswerRun): Scenario {
 }
 function takeover(ctx: Context, r: AnswerRun) {
   if (!r.staffCase) return false
-  return !!ctx.store.db
-    .prepare(
-      "SELECT 1 FROM staffCases WHERE team=? AND id=? AND (json_extract(body,'$.takenBy') IS NOT NULL OR json_extract(body,'$.status')='human')",
-    )
-    .get(ctx.team.id, r.staffCase)
+  return !!qualityQueries(ctx.store.db).hasStaffCasesByTeamId({ team: ctx.team.id, id: r.staffCase })
 }
 function trialScenario(result: TrialResult): Scenario {
   if (result.kind === 'tool') return 'tool'
@@ -77,9 +75,8 @@ export function report(ctx: Context, x: Action): Report {
   const seen = new Set<string>()
   const activeIssues = new Set<string>()
   const selectedRuns = new Set<string>()
-  const runs = store.db
-    .prepare('SELECT body FROM runs WHERE team=? AND at BETWEEN ? AND ? ORDER BY at DESC,rowid DESC')
-    .all(team.id, from, to)
+  const runs = qualityQueries(store.db)
+    .listRunsBodyByTeamForReport({ team: team.id, from, to })
     .map((row) => JSON.parse(String(row.body)) as AnswerRun)
   for (const r of runs) {
     const a = agents.get(r.agentId)

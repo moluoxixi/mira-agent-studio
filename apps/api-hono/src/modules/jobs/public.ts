@@ -1,4 +1,7 @@
+import { bindingKey, builtin, isToolBinding, isToolSet } from '@mira/contracts/tool-binding'
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   asObject,
   Failure,
@@ -18,7 +21,6 @@ import {
   type Db03Actor,
   type Json,
   type Routes,
-  type Row,
 } from '../core/public.ts'
 import { plain } from '../content/public.ts'
 import { fields, type Selection } from '../release/public.ts'
@@ -32,9 +34,9 @@ import { intakeOverhead } from './intake.ts'
 type Channel = 'chat' | 'intake' | 'staff' | 'delegate' | 'a2a'
 
 export class Db03Jobs extends JobExecution {
-  intakeRemaining(a: Db03Actor, route: Json, text: string, lines: Row[], slots: number) {
+  intakeRemaining(a: Db03Actor, route: Json, text: string, lines: Views['IntakeLinesView'][], slots: number) {
     const selected = this.resolveIntake(a, route)
-    const fixed = this.agents.instructions(a, space(selected.executor), selected.config) + '\n\n' + text
+    const fixed = this.assets.instructions(a, space(selected.executor), selected.config) + '\n\n' + text
     const bytes = this.models.remainingInput(a, selected.model, fixed) - intakeOverhead
     return this.files.remaining(a, lines, slots, bytes)
   }
@@ -44,7 +46,15 @@ export class Db03Jobs extends JobExecution {
     if (!input) return report.view()
     this.latest(row)
     const updated = report.act(input, (execution) => {
-      changed(this.db.update('job.rebind', this.authority(a), a.tenant, job, a.actor, row.number('revision')))
+      changed(
+        this.db.jobs.jobRebind({
+          authorityId: this.authority(a),
+          tenantId: a.tenant,
+          jobId: job,
+          actor: a.actor,
+          revision: row.revision,
+        }),
+      )
       this.runtime.enqueue(a, this.selection(a, row), execution, execution)
     })
     return summary(updated)
@@ -71,7 +81,91 @@ export class Db03Jobs extends JobExecution {
     ],
   }
 
-  handle(a: Db03Actor, op: string, input: Json) {
+  private requireSelectionTool(selected: Selection, requested: unknown) {
+    if (!isToolBinding(requested)) throw Failure.invalid()
+    if (
+      !this.enterprise ||
+      !fields(selected.basis).has('tools') ||
+      !isToolSet(selected.config.tools) ||
+      !selected.config.tools.some(
+        (b) => bindingKey(b) === bindingKey(requested) && digest(b) === digest(requested),
+      )
+    )
+      throw Failure.forbidden()
+  }
+
+  // Read the original submission before considering today's route. A replay must never create a new job.
+  private pendingUse(a: Db03Actor, input: Json) {
+    this.access.require(a, 'jobs.submit')
+    const submissionId = id(input, 'submissionId')
+    const prior = this.db.jobs.jobOriginal({
+      tenantId: a.tenant,
+      actor: a.actor,
+      channel: 'chat',
+      submissionId,
+    })
+    if (prior) {
+      this.requireJob(a, prior.job_id, true)
+      if (prior.digest !== digest(input)) return
+      const receipt = this.access.content(a, 'submission', prior.receipt_id)
+      return { offer: asObject(receipt.selection), original: prior.job_id }
+    }
+    this.access.require(a, 'models.use')
+    const selected =
+      'sessionId' in input
+        ? this.binding(
+            a,
+            found(this.db.jobs.chatGet({ tenantId: a.tenant, sessionId: id(input, 'sessionId') })),
+          )
+        : this.deployments.resolve(a, input, 'chat')
+    if ('tool' in input) this.requireSelectionTool(selected, input.tool)
+    return { offer: selected.summary(), original: null }
+  }
+
+  async handle(a: Db03Actor, op: string, input: Json) {
+    if (op === 'jobs.submit' && this.enterprise) {
+      const pending = this.db.transaction(() => this.pendingUse(a, input))
+      if (pending) {
+        const { offer, original } = pending
+        let allowed
+        try {
+          allowed = await this.enterprise.checkOffers(a, [offer])
+        } catch (error) {
+          if (!(error instanceof Failure) || error.status !== 503 || !original) throw error
+          // The original job can still be tracked without disclosing an unverified binding.
+          return this.db.transaction(() => {
+            this.access.require(a, 'jobs.submit')
+            return summary(this.requireJob(a, original, true))
+          })
+        }
+        if (!allowed(offer)) throw Failure.invisible()
+        return this.db.transaction(() => {
+          const receipt = this.submit(a, input, 'chat')
+          if (!allowed(asObject(receipt.selection))) throw Failure.invisible()
+          return receipt
+        })
+      }
+    }
+    if (
+      this.enterprise &&
+      [
+        'jobs.retry',
+        'jobs.resume',
+        'jobs.supply',
+        'jobs.read',
+        'jobs.answer',
+        'jobs.export',
+        'jobs.events',
+      ].includes(op)
+    ) {
+      const selected = this.db.transaction(() => {
+        this.access.require(a, op === 'jobs.answer' ? 'jobs.read' : op)
+        const row = this.requireJob(a, id(input, 'jobId'))
+        return row.tool == null ? null : this.toolBinding(a, row.job_id, row.tool)
+      })
+      if (selected && (!builtin(selected) || ['jobs.retry', 'jobs.resume', 'jobs.supply'].includes(op)))
+        await this.enterprise.checkUse(a, selected)
+    }
     const { access, db } = this
     if (['jobs.delivery', 'jobs.deliver', 'jobs.inbox', 'jobs.receive'].includes(op))
       return new JobRecipients(db, access, this.deployments, this.events, this).handle(a, op, input)
@@ -102,11 +196,10 @@ export class Db03Jobs extends JobExecution {
     const submission = id(input, 'submissionId'),
       fingerprint = digest(input),
       t = a.tenant
-    const prior = db.one('job.original', t, a.actor, channel, submission)
+    const prior = db.jobs.jobOriginal({ tenantId: t, actor: a.actor, channel, submissionId: submission })
     if (prior) {
-      this.requireJob(a, prior.text('job_id'), true)
-      if (fingerprint === prior.text('digest'))
-        return access.content(a, 'submission', prior.text('receipt_id'))
+      this.requireJob(a, prior.job_id, true)
+      if (fingerprint === prior.digest) return access.content(a, 'submission', prior.receipt_id)
     }
     const follow = 'sessionId' in input
     only(
@@ -134,7 +227,8 @@ export class Db03Jobs extends JobExecution {
     const fileIds = 'fileIds' in input ? ids(input, 'fileIds', channel === 'intake' ? 13 : 4) : []
     if (channel === 'intake' && fileIds.length !== 13) throw Failure.invalid()
     const citations = 'citationIds' in input ? ids(input, 'citationIds', 12) : []
-    const tool = 'tool' in input ? id(input, 'tool') : null
+    if ('tool' in input && !isToolBinding(input.tool)) throw Failure.invalid()
+    const tool = isToolBinding(input.tool) ? bindingKey(input.tool) : null
     const needsInput = 'needsInput' in input && bool(input, 'needsInput')
     if (needsInput && tool) throw Failure.invalid()
     const expectedRound = follow ? positive(input, 'expectedRound') : 0
@@ -152,19 +246,17 @@ export class Db03Jobs extends JobExecution {
     let round = 1,
       selected: Selection
     if (follow) {
-      const session = found(db.one('chat.get', t, sessionId))
+      const session = found(db.jobs.chatGet({ tenantId: t, sessionId }))
       selected = this.binding(a, session)
       this.deployments.checkFollowUp(a, session)
-      if (
-        channel !== session.text('channel') ||
-        selected.basis.text('state') !== 'active' ||
-        session.number('round') !== expectedRound
-      )
+      if (channel !== session.channel || selected.basis.state !== 'active' || session.round !== expectedRound)
         throw conflict()
-      const previous = this.requireJob(a, session.text('latest_job'))
-      if (!terminal.has(previous.text('state'))) throw new Failure(409, 'SESSION_BUSY')
-      round = session.number('round') + 1
-      changed(db.update('chat.advance', job, t, sessionId, round - 1, a.actor))
+      const previous = this.requireJob(a, session.latest_job)
+      if (!terminal.has(previous.state)) throw new Failure(409, 'SESSION_BUSY')
+      round = session.round + 1
+      changed(
+        db.jobs.chatAdvance({ latestJob: job, tenantId: t, sessionId, round: round - 1, actor: a.actor }),
+      )
     } else {
       // Only synthetic machine requests may use the server's automatic selection without a preview.
       if (channel === 'chat' && !confirmed && !(access.rehearsal() && a.sessionId.startsWith('w-')))
@@ -176,27 +268,36 @@ export class Db03Jobs extends JobExecution {
       )
         throw new Failure(409, 'ROUTE_CHANGED')
       const { basis, release } = selected
-      changed(db.update('chat.create', t, sessionId, a.actor, a.space, channel, job, now))
       changed(
-        db.update(
-          'chat.bind',
-          t,
+        db.jobs.chatCreate({
+          tenantId: t,
           sessionId,
-          selected.id,
-          basis.number('grant_rev'),
-          selected.agent,
-          selected.version,
-          a.identityEpoch,
-          this.epoch(a),
+          actor: a.actor,
+          spaceId: a.space,
+          channel,
+          latestJob: job,
+          createdMs: now,
+        }),
+      )
+      changed(
+        db.jobs.chatBind({
+          tenantId: t,
+          sessionId,
+          basisId: selected.id,
+          grantRev: basis.grant_rev,
+          agentId: selected.agent,
+          version: selected.version,
+          identityEpoch: a.identityEpoch,
+          membershipEpoch: this.epoch(a),
           purpose,
-          basis.text('payer'),
-          basis.text('accepted_fields'),
-          release.text('environment_id'),
-          release.number('environment_rev'),
-          selected.choice?.kind ?? null,
-          selected.choice?.revision ?? null,
-          selected.choice?.expiresMs ?? null,
-        ),
+          payer: basis.payer,
+          fields: requiredColumn(basis.accepted_fields),
+          environmentId: release.environment_id,
+          environmentRev: release.environment_rev,
+          choiceKind: selected.choice?.kind ?? null,
+          choiceRevision: selected.choice?.revision ?? null,
+          pilotExpiresMs: selected.choice?.expiresMs ?? null,
+        }),
       )
     }
     const allowed = fields(selected.basis)
@@ -209,14 +310,7 @@ export class Db03Jobs extends JobExecution {
     )
       throw Failure.forbidden()
     if (citations.length) knowledge?.ready(a, positive(selected.config, 'knowledgeRevision'), 'search')
-    if (
-      tool &&
-      (!this.enterprise ||
-        !allowed.has('tools') ||
-        !Array.isArray(selected.config.tools) ||
-        !selected.config.tools.includes(tool))
-    )
-      throw Failure.forbidden()
+    if (tool) this.requireSelectionTool(selected, input.tool)
     const review = collaborative(selected) && !!(tool || needsInput)
     if (
       review &&
@@ -232,29 +326,45 @@ export class Db03Jobs extends JobExecution {
     if (planning && !['chat', 'staff'].includes(channel)) throw Failure.forbidden()
     const state = review || planning ? 'queued' : tool ? 'waiting' : needsInput ? 'needs_input' : 'queued'
     changed(
-      db.update(
-        'job.new',
-        t,
-        job,
+      db.jobs.jobNew({
+        tenantId: t,
+        jobId: job,
         sessionId,
-        a.actor,
-        a.space,
-        selected.agent,
-        selected.version,
-        selected.id,
-        attempt,
+        actor: a.actor,
+        spaceId: a.space,
+        agentId: selected.agent,
+        version: selected.version,
+        basisId: selected.id,
+        attemptId: attempt,
         state,
-        now,
-        now,
+        createdMs: now,
+        updatedMs: now,
         round,
         channel,
-        this.authority(a),
+        authorityId: this.authority(a),
         tool,
-        due,
-      ),
+        dueMs: due,
+      }),
     )
-    changed(db.update('job.attempt', t, job, attempt, 1, job, state))
-    changed(db.update('job.input', t, job, 1, access.putContent(a, 'job-input', input), fingerprint))
+    changed(
+      db.jobs.jobAttempt({
+        tenantId: t,
+        jobId: job,
+        attemptId: attempt,
+        attemptNo: 1,
+        executionId: job,
+        state,
+      }),
+    )
+    changed(
+      db.jobs.jobInput({
+        tenantId: t,
+        jobId: job,
+        ordinal: 1,
+        contentId: access.putContent(a, 'job-input', input),
+        digest: fingerprint,
+      }),
+    )
     if ('recipient' in input)
       new JobRecipients(db, access, this.deployments, this.events, this).designate(
         a,
@@ -266,11 +376,21 @@ export class Db03Jobs extends JobExecution {
     for (const citation of citations) {
       if (!knowledge) throw Failure.forbidden()
       knowledge.citation(a, citation, selected.id)
-      changed(db.update('kb.lineage', t, citation, 'job', job, now))
+      changed(
+        db.knowledge.kbLineage({
+          tenantId: t,
+          citationId: citation,
+          subjectKind: 'job',
+          subjectId: job,
+          createdMs: now,
+        }),
+      )
     }
     this.events.start(t, job, due ? 'scheduled' : state, attempt, now)
     if (review) {
-      changed(db.update('job.step', t, job, 'review', tool ?? 'input', 'open'))
+      changed(
+        db.jobs.jobStep({ tenantId: t, jobId: job, stepId: 'review', kind: tool ?? 'input', state: 'open' }),
+      )
     }
     if (state === 'queued')
       this.runtime.enqueue(
@@ -281,18 +401,20 @@ export class Db03Jobs extends JobExecution {
         due,
       )
     else this.waitFor(t, job, tool, now)
-    const receipt = { ...summary(found(db.one('job.get', t, job))), selection: selected.summary() }
+    const receipt = {
+      ...summary(found(db.jobs.jobGet({ tenantId: t, jobId: job }))),
+      selection: selected.summary(),
+    }
     changed(
-      db.update(
-        'job.submit',
-        t,
-        a.actor,
+      db.jobs.jobSubmit({
+        tenantId: t,
+        actor: a.actor,
         channel,
-        submission,
-        fingerprint,
-        job,
-        access.putContent(a, 'submission', receipt),
-      ),
+        submissionId: submission,
+        digest: fingerprint,
+        jobId: job,
+        receiptId: access.putContent(a, 'submission', receipt),
+      }),
     )
     return receipt
   }
@@ -300,18 +422,18 @@ export class Db03Jobs extends JobExecution {
   cancelInbound(a: Db03Actor, jobId: string, requestId: string) {
     this.access.require(a, 'jobs.cancel')
     const row = this.requireJob(a, jobId)
-    if (row.text('channel') !== 'a2a') throw Failure.invisible()
-    if (row.text('state') !== 'cancelled')
-      this.command(a, 'jobs.cancel', { requestId, jobId, expectedRevision: row.number('revision') })
+    if (row.channel !== 'a2a') throw Failure.invisible()
+    if (row.state !== 'cancelled')
+      this.command(a, 'jobs.cancel', { requestId, jobId, expectedRevision: row.revision })
   }
   staffReceipt(a: Db03Actor, jobId: string) {
     if (!a.sessionId.startsWith('staff:')) throw Failure.forbidden()
     const row = this.requireJob(a, jobId)
-    if (row.text('channel') !== 'staff') throw Failure.invisible()
+    if (row.channel !== 'staff') throw Failure.invisible()
     this.command(a, 'jobs.resume', {
       requestId: Database.id(),
       jobId,
-      expectedRevision: row.number('revision'),
+      expectedRevision: row.revision,
       receiptOnly: true,
     })
   }
@@ -320,19 +442,20 @@ export class Db03Jobs extends JobExecution {
     this.latest(row)
     const result = summary(row)
     this.purchases.project(row, result)
-    if (row.text('state') === 'failed')
+    if (row.state === 'failed')
       result.retryable =
-        found(this.db.one('job.execution', a.tenant, job, row.text('attempt_id'))).number('retryable') === 1
+        found(this.db.jobs.jobExecution({ tenantId: a.tenant, jobId: job, attemptId: row.attempt_id }))
+          .retryable === 1
     return result
   }
   retryStaff(a: Db03Actor, jobId: string, expectedRevision: number, requestId: string) {
     if (!a.sessionId.startsWith('staff:')) throw Failure.forbidden()
-    if (this.toolJob(a, jobId, purchaseTool).text('channel') !== 'staff') throw Failure.invisible()
+    if (this.toolJob(a, jobId, purchaseTool).channel !== 'staff') throw Failure.invisible()
     return this.command(a, 'jobs.retry', { requestId, jobId, expectedRevision })
   }
-  private latest(row: Row) {
-    const session = found(this.db.one('chat.get', row.text('tenant_id'), row.text('session_id')))
-    if (row.text('job_id') !== session.text('latest_job')) throw conflict()
+  private latest(row: Views['JobGetView']) {
+    const session = found(this.db.jobs.chatGet({ tenantId: row.tenant_id, sessionId: row.session_id }))
+    if (row.job_id !== session.latest_job) throw conflict()
   }
   private command(a: Db03Actor, op: string, input: Json): Json {
     const { db, access, events, runtime } = this
@@ -341,22 +464,35 @@ export class Db03Jobs extends JobExecution {
       t = a.tenant,
       row = this.requireJob(a, job)
     this.latest(row)
-    revision(input, row.number('revision'))
-    const state = row.text('state')
-    let attempt = row.text('attempt_id')
-    const current = found(db.one('job.execution', t, job, attempt))
-    let execution = current.text('execution_id')
+    revision(input, row.revision)
+    const state = row.state
+    let attempt = row.attempt_id
+    const current = found(db.jobs.jobExecution({ tenantId: t, jobId: job, attemptId: attempt }))
+    let execution = current.execution_id
     const now = Date.now()
     changed(
-      db.update('job.command', t, job, id(input, 'requestId'), op, a.actor, row.number('revision'), now),
+      db.jobs.jobCommand({
+        tenantId: t,
+        jobId: job,
+        requestId: id(input, 'requestId'),
+        action: op,
+        actor: a.actor,
+        expectedRevision: row.revision,
+        createdMs: now,
+      }),
     )
     if (op === 'jobs.cancel') {
       const step = this.purchases.dispatch(row)
-      if (step && (state !== 'waiting' || step.fields.call_id != null)) throw conflict()
+      if (step && (state !== 'waiting' || step.call_id != null)) throw conflict()
+      if (state === 'ready') {
+        if (!this.enterprise) throw conflict()
+        this.enterprise.cancelRead(a, job)
+        return summary(found(db.jobs.jobGet({ tenantId: t, jobId: job })))
+      }
       if (state === 'queued' || state === 'running') runtime.cancel(t, execution)
       else if (state !== 'needs_input' && state !== 'waiting') throw conflict()
-      db.update('job.endWait', now, t, job)
-      if (this.reviewStep(row)) this.agents.collaboration().cancel(t, job)
+      db.jobs.jobEndWait({ closedMs: now, tenantId: t, jobId: job })
+      if (this.reviewStep(row)) this.collaboration().cancel(t, job)
       return summary(events.transition(row, attempt, 'cancelled'))
     }
     if (future(row)) throw conflict()
@@ -364,17 +500,31 @@ export class Db03Jobs extends JobExecution {
       if (state !== 'needs_input') throw conflict()
       const material = { text: plain(text(input, 'text', 32000), 32000) }
       changed(
-        db.update('job.input', t, job, 2, access.putContent(a, 'job-input', material), digest(material)),
+        db.jobs.jobInput({
+          tenantId: t,
+          jobId: job,
+          ordinal: 2,
+          contentId: access.putContent(a, 'job-input', material),
+          digest: digest(material),
+        }),
       )
     } else {
       if (op === 'jobs.retry') {
-        if (state !== 'failed' || current.number('retryable') !== 1) throw conflict()
+        if (state !== 'failed' || current.retryable !== 1) throw conflict()
         const step = this.purchases.dispatch(row)
         if (step) {
           if (!this.enterprise) throw Failure.unavailable()
-          changed(db.update('job.rebind', this.authority(a), t, job, a.actor, row.number('revision')))
+          changed(
+            db.jobs.jobRebind({
+              authorityId: this.authority(a),
+              tenantId: t,
+              jobId: job,
+              actor: a.actor,
+              revision: row.revision,
+            }),
+          )
           const call = this.purchases.retry(row, step)
-          this.enterprise.purchaseRetry(a, job, call)
+          this.enterprise.purchaseRetry(a, job, requiredColumn(call))
           return this.purchaseState(a, job)
         }
       } else {
@@ -382,30 +532,44 @@ export class Db03Jobs extends JobExecution {
         const receipt = this.receipt(a, row)
         if ('receiptOnly' in input && bool(input, 'receiptOnly')) {
           if (this.reviewStep(row)) throw new Failure(409, 'REVIEW_REQUIRED')
-          if (db.all('job.files', t, job).length) throw new Failure(409, 'ATTACHMENTS_REQUIRED')
+          if (db.jobs.jobFiles({ tenantId: t, jobId: job }).length)
+            throw new Failure(409, 'ATTACHMENTS_REQUIRED')
           events.finish(a, row, receipt, 'receipt')
-          return summary(found(db.one('job.get', t, job)))
+          return summary(found(db.jobs.jobGet({ tenantId: t, jobId: job })))
         }
-        if (purchase(row)) changed(db.update('job.step', t, job, 'report', 'report', 'open'))
+        if (purchase(row))
+          changed(
+            db.jobs.jobStep({ tenantId: t, jobId: job, stepId: 'report', kind: 'report', state: 'open' }),
+          )
       }
     }
     if (op !== 'jobs.supply' || this.reviewStep(row)) {
       attempt = Database.id()
       execution = attempt
       changed(
-        db.update('job.attempt', t, job, attempt, current.number('attempt_no') + 1, execution, 'queued'),
+        db.jobs.jobAttempt({
+          tenantId: t,
+          jobId: job,
+          attemptId: attempt,
+          attemptNo: current.attempt_no + 1,
+          executionId: execution,
+          state: 'queued',
+        }),
       )
     }
-    db.update('job.endWait', now, t, job)
-    changed(db.update('job.rebind', this.authority(a), t, job, a.actor, row.number('revision')))
-    const planning = purchase(row) && !this.purchases.current(row)
-    const scope = this.preflight(row) || planning ? job : row.text('session_id')
-    runtime.enqueue(
-      a,
-      this.selection(a, row),
-      execution,
-      row.text('channel') === 'intake' ? execution : scope,
+    db.jobs.jobEndWait({ closedMs: now, tenantId: t, jobId: job })
+    changed(
+      db.jobs.jobRebind({
+        authorityId: this.authority(a),
+        tenantId: t,
+        jobId: job,
+        actor: a.actor,
+        revision: row.revision,
+      }),
     )
+    const planning = purchase(row) && !this.purchases.current(row)
+    const scope = this.preflight(row) || planning ? job : row.session_id
+    runtime.enqueue(a, this.selection(a, row), execution, row.channel === 'intake' ? execution : scope)
     return summary(events.transition(row, attempt, 'queued'))
   }
   requireTool(a: Db03Actor, job: string, tool: string) {
@@ -422,41 +586,50 @@ export class Db03Jobs extends JobExecution {
         'unknown',
         'receipt',
         'succeeded',
-      ].includes(row.text('state'))
+      ].includes(row.state)
     )
       throw conflict()
+  }
+  toolBinding(a: Db03Actor, job: string, tool: string) {
+    const row = this.toolJob(a, job, tool)
+    const items = this.selection(a, row).config.tools
+    if (!isToolSet(items)) throw Failure.forbidden()
+    const item = items.find((t) => bindingKey(t) === tool)
+    if (!item) throw Failure.forbidden()
+    return item
   }
   requireReceipt(a: Db03Actor, job: string, tool: string) {
     this.toolJob(a, job, tool)
   }
   private toolJob(a: Db03Actor, job: string, tool: string) {
     const row = this.requireJob(a, job)
-    const selected = this.selection(a, row)
-    if (
-      tool !== row.fields.tool ||
-      !fields(selected.basis).has('tools') ||
-      !Array.isArray(selected.config.tools) ||
-      !selected.config.tools.includes(tool)
-    )
-      throw Failure.forbidden()
+    if (tool !== row.tool) throw Failure.forbidden()
     return row
   }
   toolResult(a: Db03Actor, job: string, call: string, status: string, operationId: string | null) {
     const { db } = this,
       t = a.tenant
-    const row = found(db.one('job.get', t, job))
+    const row = found(db.jobs.jobGet({ tenantId: t, jobId: job }))
     owner(a, row)
     if (purchase(row))
       return this.purchases.result(row, call, status, operationId, () => {
         this.purchaseState(a, job)
-        changed(db.update('job.rebind', this.authority(a), t, job, a.actor, row.number('revision')))
-        const attempt = row.text('attempt_id')
+        changed(
+          db.jobs.jobRebind({
+            authorityId: this.authority(a),
+            tenantId: t,
+            jobId: job,
+            actor: a.actor,
+            revision: row.revision,
+          }),
+        )
+        const attempt = row.attempt_id
         this.runtime.enqueue(a, this.selection(a, row), attempt, attempt)
       })
-    const step = found(db.one('job.stepInfo', t, job, 'tool'))
-    if (step.fields.call_id != null && step.text('call_id') !== call) throw conflict()
-    if (step.text('state') === status && step.fields.operation_id === operationId) return
-    if (terminal.has(step.text('state'))) throw conflict()
+    const step = found(db.jobs.jobStepInfo({ tenantId: t, jobId: job, stepId: 'tool' }))
+    if (step.call_id != null && step.call_id !== call) throw conflict()
+    if (step.state === status && step.operation_id === operationId) return
+    if (terminal.has(step.state)) throw conflict()
     let state = status
     if (status === 'confirmation') state = 'confirm'
     else if (status === 'succeeded') state = 'receipt'
@@ -474,11 +647,20 @@ export class Db03Jobs extends JobExecution {
     )
       throw Failure.invalid()
     changed(
-      db.update('job.changeStep', call, operationId, status, t, job, 'tool', step.number('revision'), call),
+      db.jobs.jobChangeStep({
+        callId: call,
+        operationId,
+        state: status,
+        tenantId: t,
+        jobId: job,
+        stepId: 'tool',
+        revision: step.revision,
+        previousCallId: call,
+      }),
     )
-    if (row.text('state') === 'cancelled') return
-    if (terminal.has(state) && this.reviewStep(row)) this.agents.collaboration().cancel(t, job)
-    if (row.text('state') !== state) this.events.transition(row, row.text('attempt_id'), state)
-    if (terminal.has(status)) db.update('job.endWait', Date.now(), t, job)
+    if (row.state === 'cancelled') return
+    if (terminal.has(state) && this.reviewStep(row)) this.collaboration().cancel(t, job)
+    if (row.state !== state) this.events.transition(row, row.attempt_id, state)
+    if (terminal.has(status)) db.jobs.jobEndWait({ closedMs: Date.now(), tenantId: t, jobId: job })
   }
 }

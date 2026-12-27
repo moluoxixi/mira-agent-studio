@@ -1,3 +1,4 @@
+import { privateScope } from '../../../src/domain/core.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { newSpace } from '../../../src/infrastructure/storage/examples.ts'
@@ -7,10 +8,9 @@ import {
   exportDenied,
   initExportPolicy,
 } from '../../../src/modules/governance/export-policy.ts'
-import { latestErasure } from '../../../src/modules/recovery/recovery-ledger.ts'
+import { latestErasure } from '../../../src/modules/recovery-guard/public.ts'
 import { pauseRestored } from '../../../src/infrastructure/storage/backup.ts'
 import { tables } from '../../../src/infrastructure/storage/tables.ts'
-import { privateScope } from '../../../src/modules/staff/staff-policy.ts'
 import { Store } from '../../../src/infrastructure/storage/store.ts'
 import type { Action } from '@mira/domain/types'
 import type { WorkItem } from '@mira/domain/web'

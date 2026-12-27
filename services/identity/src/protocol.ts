@@ -1,3 +1,4 @@
+import { identityQueries } from './repository.generated.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Federation, upstreamLive } from './federation.ts'
 import { exchangeType, registerExchange } from './custody.ts'
@@ -21,7 +22,7 @@ export function protocol(directory: Directory) {
   const { cfg } = directory
   const clients = new Map(cfg.clients.map((c) => [c.id, c]))
   const configuration: Configuration = {
-    adapter: (name) => directory.adapter(name),
+    adapter: (name) => directory.adapter(name, upstreamLive),
     clients: cfg.clients.map((c) => ({
       client_id: c.id,
       client_name: c.name,
@@ -199,7 +200,7 @@ export class SignIn {
     ensure(this.pending < 4 && this.failures.length < 30, 429, 'too_many_attempts')
     ensure(password && password.length <= 256 && account)
     const user = dir.get(account)
-    const candidate = user?.hash ?? String(dir.db.prepare('SELECT hash FROM people LIMIT 1').get()?.hash)
+    const candidate = user?.hash ?? String(identityQueries(dir.db).getPeopleHash({})?.hash)
     this.pending++
     try {
       const match = await passwordMatches(password, candidate)

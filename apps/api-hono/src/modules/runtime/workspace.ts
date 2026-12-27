@@ -1,4 +1,7 @@
+import type { Views } from '../core/public.ts'
 import {
+  space,
+  requiredColumn,
   asObject,
   bool,
   changed,
@@ -9,17 +12,13 @@ import {
   shape,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import { proved, type Leases } from './leases.ts'
 import { RuntimePart, state, type RuntimeService } from './service.ts'
 import type { Turns } from './turns.ts'
 
-function deadline(r: Row, expires: number) {
-  state(
-    expires <= Math.min(r.number('deadline_ms'), r.number('expires_ms')) &&
-      expires > Date.now() + 1000 * r.number('reserve_seconds'),
-  )
+function deadline(r: Views['RuntimeActiveView'], expires: number) {
+  state(expires <= Math.min(r.deadline_ms, r.expires_ms) && expires > Date.now() + 1000 * r.reserve_seconds)
   return expires
 }
 
@@ -33,85 +32,103 @@ export class Workspace extends RuntimePart {
     this.turns = turns
   }
 
-  connect(a: Db03Actor, r: Row, input: Json) {
+  connect(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'providerReceipt', 'expiresAt')
     state(
-      r.text('provider') === 'aliyun' &&
-        r.text('state') === 'allocated' &&
-        id(input, 'providerReceipt') === r.fields.provider_receipt,
+      r.provider === 'aliyun' &&
+        r.state === 'allocated' &&
+        id(input, 'providerReceipt') === r.provider_receipt,
     )
     const previous = deadline(r, positive(input, 'expiresAt'))
-    state(r.number('acquired_epoch') > 1 && previous === r.number('expires_ms'))
+    state(r.acquired_epoch > 1 && previous === r.expires_ms)
     changed(
-      this.db.update(
-        'runtime.connectIntent',
-        a.tenant,
-        a.space,
-        r.text('run_id'),
-        id(input, 'requestId'),
-        previous,
-      ),
+      this.db.runtime.runtimeConnectIntent({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        runId: r.run_id,
+        requestId: id(input, 'requestId'),
+        oldExpiry: previous,
+      }),
     )
     this.leases.observation(r, input, 'connect')
     this.leases.transition(r, 'connecting')
     return { state: 'connecting', deadline: previous }
   }
 
-  mount(a: Db03Actor, r: Row, input: Json) {
+  mount(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'mountId', 'baseVersion', 'proof', 'expiresAt', 'providerReceipt')
-    const reuse = r.number('acquired_epoch') > 1,
-      base = r.number('base_version'),
-      run = r.text('run_id'),
+    const reuse = r.acquired_epoch > 1,
+      base = r.base_version,
+      run = r.run_id,
       mount = id(input, 'mountId')
     const expected = hash(
       run,
       mount,
-      r.text('scope_hash'),
+      r.scope_hash,
       String(base),
-      base === 0 ? '' : r.text('digest'),
-      String(r.number('issued_writer')),
+      requiredColumn(base === 0 ? '' : r.digest),
+      String(r.issued_writer),
     )
     state(
-      (reuse ? 'connecting' : 'allocated') === r.text('state') &&
-        mount === r.text('mount_id') &&
+      (reuse ? 'connecting' : 'allocated') === r.state &&
+        mount === r.mount_id &&
         expected === id(input, 'proof') &&
         input.baseVersion === base &&
-        base === r.number('version') &&
-        id(input, 'providerReceipt') === r.fields.provider_receipt,
+        base === r.version &&
+        id(input, 'providerReceipt') === r.provider_receipt,
     )
     const t = a.tenant,
-      s = a.space,
+      s = space(a),
       expires = deadline(r, positive(input, 'expiresAt'))
-    if (reuse) changed(this.db.update('runtime.connected', expires, Date.now(), t, s, run, expires))
+    if (reuse)
+      changed(
+        this.db.runtime.runtimeConnected({
+          newExpiry: expires,
+          connectedMs: Date.now(),
+          tenantId: t,
+          spaceId: s,
+          runId: run,
+          oldExpiry: expires,
+        }),
+      )
     changed(
-      this.db.update(
-        'runtime.window',
-        expires,
-        t,
-        s,
-        r.text('resource_key'),
-        r.number('owner_epoch'),
-        r.text('instance_id'),
-        r.number('rev'),
-        expires,
-      ),
+      this.db.runtime.runtimeWindow({
+        expiresMs: expires,
+        tenantId: t,
+        spaceId: s,
+        resourceKey: r.resource_key,
+        ownerEpoch: r.owner_epoch,
+        holderId: r.instance_id,
+        rev: r.rev,
+        previousExpiresMs: expires,
+      }),
     )
-    changed(this.db.update('runtime.mount', expected, t, s, run, mount))
-    changed(this.db.update('runtime.restore', t, s, run, r.text('scope_hash'), expected))
+    changed(
+      this.db.runtime.runtimeMount({ proof: expected, tenantId: t, spaceId: s, runId: run, mountId: mount }),
+    )
+    changed(
+      this.db.runtime.runtimeRestore({
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        scopeHash: r.scope_hash,
+        proofHash: expected,
+      }),
+    )
     this.leases.observation(r, input, reuse ? 'reconnected' : 'mounted')
     this.leases.transition(r, 'active')
     return { state: 'active', deadline: expires }
   }
 
-  save(a: Db03Actor, r: Row, input: Json) {
+  save(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'checkpoint', 'nativePosition', 'retain', 'quiescent')
-    state(r.text('state') === 'finalizing' && r.fields.finish_kind === 'complete' && bool(input, 'quiescent'))
+    state(r.state === 'finalizing' && r.finish_kind === 'complete' && bool(input, 'quiescent'))
     const ref = asObject(input.checkpoint),
       pos = asObject(input.nativePosition)
     shape(ref, 'id', 'version', 'digest', 'bytes')
     shape(pos, 'engine', 'format', 'threadId', 'offset')
     const hold = bool(input, 'retain')
-    if (hold) state(r.text('provider') === 'aliyun' && r.number('idle_seconds') > 0)
+    if (hold) state(r.provider === 'aliyun' && r.idle_seconds > 0)
     const copy = id(ref, 'id'),
       digest = id(ref, 'digest'),
       thread = id(pos, 'threadId')
@@ -119,31 +136,30 @@ export class Workspace extends RuntimePart {
       offset = positive(pos, 'offset'),
       version = positive(ref, 'version')
     state(
-      copy === r.text('candidate_id') &&
+      copy === r.candidate_id &&
         /^[0-9a-f]{64}$/.test(digest) &&
         bytes <= 12 * 1024 * 1024 &&
-        r.number('version') === r.number('base_version') &&
-        version === r.number('base_version') + 1 &&
+        r.version === r.base_version &&
+        version === r.base_version + 1 &&
         id(pos, 'format') === 'mira-rehearsal-v1' &&
-        id(pos, 'engine') === r.text('engine') &&
+        id(pos, 'engine') === r.engine &&
         (version === 1
           ? offset === 1
-          : offset === r.number('native_offset') + 1 && thread === r.text('thread_id')),
+          : offset === requiredColumn(r.native_offset) + 1 && thread === r.thread_id),
     )
     changed(
-      this.db.update(
-        'runtime.copy',
-        a.tenant,
-        a.space,
-        copy,
-        r.text('workspace_id'),
+      this.db.runtime.runtimeCopy({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        copyId: copy,
+        workspaceId: r.workspace_id,
         digest,
-        bytes,
-        Date.now(),
-        r.text('run_id'),
-        thread,
-        offset,
-      ),
+        sizeBytes: bytes,
+        confirmedMs: Date.now(),
+        runId: r.run_id,
+        threadId: thread,
+        nativeOffset: offset,
+      }),
     )
     if (!hold) this.leases.retire(a, r, id(input, 'requestId'))
     const next = hold ? 'saved' : 'releasing'
@@ -155,77 +171,77 @@ export class Workspace extends RuntimePart {
     return Math.min(now + 1000 * idleSeconds, provider, proof, policy)
   }
 
-  handback(a: Db03Actor, r: Row, input: Json) {
+  handback(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'stop', 'detached', 'cleaned', 'channelRevoked', 'providerReceipt')
     state(
-      r.text('provider') === 'aliyun' &&
-        r.number('idle_seconds') > 0 &&
-        r.text('state') === 'saved' &&
+      r.provider === 'aliyun' &&
+        r.idle_seconds > 0 &&
+        r.state === 'saved' &&
         bool(input, 'stop') &&
         bool(input, 'detached') &&
         bool(input, 'cleaned') &&
         bool(input, 'channelRevoked') &&
-        id(input, 'providerReceipt') === r.fields.provider_receipt,
+        id(input, 'providerReceipt') === r.provider_receipt,
     )
     const now = Date.now(),
       until = Workspace.holdUntil(
         now,
-        r.number('idle_seconds'),
-        r.number('expires_ms'),
-        r.number('proof_expires'),
-        this.leases.authorizedUntil(a, r.text('resource_key')),
+        r.idle_seconds,
+        r.expires_ms,
+        r.proof_expires,
+        this.leases.authorizedUntil(a, r.resource_key),
       )
-    state(until > now && r.number('expires_ms') > now + 1000 * r.number('reserve_seconds'))
+    state(until > now && r.expires_ms > now + 1000 * r.reserve_seconds)
     changed(
-      this.db.update(
-        'runtime.handback',
-        until,
-        a.tenant,
-        a.space,
-        r.text('resource_key'),
-        r.number('owner_epoch'),
-        r.text('instance_id'),
-        r.number('rev'),
-      ),
+      this.db.runtime.runtimeHandback({
+        holdUntilMs: until,
+        tenantId: a.tenant,
+        spaceId: space(a),
+        resourceKey: r.resource_key,
+        ownerEpoch: r.owner_epoch,
+        holderId: r.instance_id,
+        rev: r.rev,
+      }),
     )
     this.leases.observation(r, input, 'handback')
     this.turns.complete(a, r)
     this.leases.close(a, r, 'detached')
-    return { state: 'done', holdUntil: until, ownerEpoch: r.number('owner_epoch') + 1 }
+    return { state: 'done', holdUntil: until, ownerEpoch: r.owner_epoch + 1 }
   }
 
-  release(a: Db03Actor, r: Row, input: Json) {
-    state(r.text('state') === 'releasing')
+  release(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
+    state(r.state === 'releasing')
     if ('dispatch' in input) {
       shape(input, 'ticket', 'requestId', 'dispatch')
-      state(r.text('provider') === 'aliyun' && bool(input, 'dispatch'))
-      const key = r.text('resource_key')
-      const intent = found(this.db.one('runtime.owned', a.tenant, a.space, key))
-      state(
-        intent.text('owner_kind') === 'cleaning' &&
-          a.actor === intent.fields.cleaner &&
-          r.text('instance_id') === intent.fields.holder_id &&
-          intent.fields.confirmed_ms == null,
+      state(r.provider === 'aliyun' && bool(input, 'dispatch'))
+      const key = r.resource_key
+      const intent = found(
+        this.db.runtime.runtimeOwned({ tenantId: a.tenant, spaceId: space(a), resourceKey: key }),
       )
-      const first = intent.fields.dispatched_ms == null
+      state(
+        intent.owner_kind === 'cleaning' &&
+          a.actor === intent.cleaner &&
+          r.instance_id === intent.holder_id &&
+          intent.confirmed_ms == null,
+      )
+      const first = intent.dispatched_ms == null
       if (first)
         changed(
-          this.db.update(
-            'runtime.dispatchCleanup',
-            Date.now(),
-            a.tenant,
-            a.space,
-            key,
-            r.number('owner_epoch'),
-            a.actor,
-            intent.text('cleanup_request'),
-          ),
+          this.db.runtime.runtimeDispatchCleanup({
+            dispatchedMs: Date.now(),
+            tenantId: a.tenant,
+            spaceId: space(a),
+            resourceKey: key,
+            ownerEpoch: r.owner_epoch,
+            holder: a.actor,
+            requestId: requiredColumn(intent.cleanup_request),
+          }),
         )
       return { state: 'releasing', maySend: first }
     }
     shape(input, 'ticket', 'requestId', 'stop', 'detached', 'terminated', 'cleaned', 'providerReceipt')
     proved(r, input)
-    const delivered = r.fields.finish_kind === 'complete'
+    const delivered = r.finish_kind === 'complete'
     if (delivered) this.turns.complete(a, r)
     this.leases.free(a, r)
     this.leases.close(a, r, delivered ? 'released' : 'aborted')

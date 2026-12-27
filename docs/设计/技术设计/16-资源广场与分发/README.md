@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [15 回答质量与数据核验](../15-回答质量与数据核验/README.md)　/　下一章 [17 文件与数据](../17-文件与数据/README.md)　/　交互对应 [10 资源广场与授权](../../交互设计/10-资源广场与授权/README.md)
 
-**企业接入规则。** [跨空间共享](../../业务空间与成员消息.md)授予明确版本和动作，不复制资源。资源广场安装模板与直接共享不同，须重新核接收人、依赖与独立副本的许可。旧团队仅作历史审核证据，不属于当前产品输入。
+**企业接入规则。** [跨空间共享](../../业务空间与成员消息.md)授予明确版本和动作，不复制资源。资源广场安装模板与直接共享不同，须重新核接收人、依赖与独立副本的许可。
 
 **资源广场让空间发现和复用已有做法。** 上架时决定谁能看到哪一份内容，接收时决定安装成什么，使用时再核对本空间是否有权访问所需的数据和能力。安装一份示例 Agent 不会顺带获得来源空间的业务身份。
 
@@ -10,11 +10,9 @@
 
 同租户内的空间没有权限继承。跨空间使用固定来源、版本、接收空间和使用上限。目标管理员按获准对象接收，只能收窄。无空间员工经[个人直授](../../业务空间与成员消息.md#subjects)使用封装能力时不伪造空间身份。
 
-<a id="delivery"></a>
-
 ### 共享、引用、复制与任务委托
 
-**原版共享例。** 仓储空间只许采购助手 v3 为采购员查询。采购希望把该版分享给门店。即使已有分享权限，也先核[依赖的冻结上限](../04-Agent与Soul/README.md#ceiling)。上限已含门店、仓储原来仅批准采购时，可补仓储对门店的明确许可和门店接收。上限只含采购时，必须先另发覆盖门店的消费版。缺任一必要条件都不得投放。仓储无须授门店工具直调权。可选项只按批准的降级方式关闭。嵌入其他服务时重判最终人群。此例只共享原版，另有父子委托时逐边核权。
+**原版共享例。** 仓储空间只许采购助手 v3 为采购员查询。采购希望把该版分享给门店。即使已有分享权限，也先核[依赖的冻结上限](../04-Agent与Soul/README.md#三个范围分开保存)。上限已含门店、仓储原来仅批准采购时，可补仓储对门店的明确许可和门店接收。上限只含采购时，必须先另发覆盖门店的消费版。缺任一必要条件都不得投放。仓储无须授门店工具直调权。可选项只按批准的降级方式关闭。嵌入其他服务时重判最终人群。此例只共享原版，另有父子委托时逐边核权。
 
 | 交付方式 | 可以做什么 | 后续变更和撤权 |
 |---|---|---|
@@ -30,6 +28,14 @@
 本地接收入口按目标、资源版本、目标 Agent 版（如适用）、用途和交付方式区分，记录可见范围、依赖快照、本地修订与状态。逐条保存授权号、授权修订、条件组合、期限和撤销水位。某项失效立即停用对应部分。目录下架阻止新接收，来源内容或授权另行撤销时按实际影响限制运行、恢复、导出及交付。
 
 本地绑定使用现有资源职责表落地，不建立空间上下级表，也不把成员复制成永久授权。来源授权写入 197，Agent 发布版的资源依赖由 055、060、062 留证，知识范围由 030、037 留证。受控引用与独立副本的状态必须可区分，复制副本要重新生成目标空间的资源版本和授权关系。版本内容与投放范围分开，具体关系见[DB03](../../评审稿/企业接入数据库设计.md#release-model)。
+
+### 浏览能力摘要不会改变使用关系
+
+[统一目录](../../AI辅助创建与能力匹配.md#directory)根据来源、接收、目标用途和当前主体生成可披露的摘要。未分发的资源也能在有权的原空间登记。跨空间发现不隐式生成接收，申请、授权和接收仍走原流程。撤回共享或受控引用时，联想、缓存、计数和历史推荐一并核权。独立副本只按自身已获准范围继续使用，不复制来源侧私有向量。
+
+`POST /api/v1/capabilities/describe` 按确切引用读取助手、Soul、技能、知识、服务或工具摘要。`capabilities/search` 由广场、编辑器和匹配功能共用，分别指定 `browse`、`author`、`match`。搜索词去除首尾空白后为 1 至 200 字，可限定类型。每页默认 20 条，最多 100 条，按 `next` 续读。`total` 只统计当前可见匹配项，`coverage` 标明是否完整，`questions` 提示口径歧义。切换身份、范围、词表或候选修订后须重新核对。
+
+只读摘要不能用于重新拼接配置。接收项沿原 `itemId` 核权，工具按原服务版本回读网关定义。可见、可绑定、可执行分别判定。获准维护者可复核说明、术语与别名，修复目录。推荐反馈只记录原方案下的意见，不改变绑定或授权。
 
 ## 01　资源可携带的内容
 
@@ -73,7 +79,7 @@
 
 责任人资格变化时受控引用可能暂停。接收空间管理员移交同一来源的相关接收和批准记录。独立副本移交的是处置责任，原文访问权仍按本地授权判断。双方只能读取属于各自管理范围的人员和处理说明。
 
-### 同租户共享（待实现）
+### 同租户共享
 
 多租户部署中，资源贡献、目录搜索、候选受众、授权申请、版本接收与撤销都校验来源和接收方同属当前租户。旧的全平台共享记录先核对归属，再按本企业范围重新确认。平台可分发不含企业材料的公共模板，不能随模板分发企业知识、凭据和人员名单。
 
@@ -81,14 +87,18 @@
 
 ### 实现入口
 
-- [资源广场](../../../../apps/web/src/modules/resources/catalog/index.vue)　`apps/web/src/modules/resources/catalog/index.vue`
-- [角色库](../../../../apps/web/src/modules/resources/prompts/index.vue)　`apps/web/src/modules/resources/prompts/index.vue`
-- [贡献、审核与安装](../../../../apps/api/src/modules/catalog/catalog.ts)　`apps/api/src/modules/catalog/catalog.ts`
-- [角色正文变更](../../../../apps/api/src/modules/catalog/commands.ts)　`apps/api/src/modules/catalog/commands.ts`
-- [分发流程](../../../../apps/api/src/modules/skills/skill-distribution.ts)　`apps/api/src/modules/skills/skill-distribution.ts`
-- [跨团队数据范围](../../../../apps/api/src/modules/skills/skill-distribution-data.ts)　`apps/api/src/modules/skills/skill-distribution-data.ts`
-- [分发契约](../../../../packages/domain/src/skill-distribution.ts)　`packages/domain/src/skill-distribution.ts`
-- [技能分发界面](../../../../apps/web/src/modules/resources/skills/components/SkillDistribution/index.vue)　`apps/web/src/modules/resources/skills/components/SkillDistribution/index.vue`
+- [资源广场](../../../../apps/web/src/modules/resources/catalog/pages/platform/index.vue)　`apps/web/src/modules/resources/catalog/pages/platform/index.vue`
+- [授权搜索](../../../../apps/web/src/modules/resources/catalog/components/CapabilitySearch/index.vue)　`apps/web/src/modules/resources/catalog/components/CapabilitySearch/index.vue`
+- [目录维护](../../../../apps/web/src/modules/resources/catalog/components/CatalogMaintenance/index.vue)　`apps/web/src/modules/resources/catalog/components/CatalogMaintenance/index.vue`
+- [摘要与搜索契约](../../../../packages/contracts/src/capabilities.ts)　`packages/contracts/src/capabilities.ts`
+- [Java 摘要](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Capabilities.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Capabilities.java`
+- [Hono 摘要](../../../../apps/api-hono/src/modules/capabilities/service.ts)　`apps/api-hono/src/modules/capabilities/service.ts`
+- [Java 目录](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Catalog.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Catalog.java`
+- [Hono 目录](../../../../apps/api-hono/src/modules/catalog/public.ts)　`apps/api-hono/src/modules/catalog/public.ts`
+- [Java 内容分发](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Content.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Content.java`
+- [Hono 内容分发](../../../../apps/api-hono/src/modules/content/public.ts)　`apps/api-hono/src/modules/content/public.ts`
+- [分发回归](../../../../tests/platform/db03-assets.test.mjs)　`tests/platform/db03-assets.test.mjs`
+- [检索回归](../../../../tests/platform/db03-catalog.test.mjs)　`tests/platform/db03-catalog.test.mjs`
 
 ---
 

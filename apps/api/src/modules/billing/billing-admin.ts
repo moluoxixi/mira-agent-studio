@@ -1,4 +1,5 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { billingQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import {
@@ -22,7 +23,7 @@ import { allow, check, text, number, uid, required } from '../../domain/core.ts'
 import { audit, entries, entry, charge, saveCharge, put, remove } from './billing-data.ts'
 import { limits, limitKey, resetOf, recoverAlert, issued } from './billing-policy.ts'
 import { refreshAlerts, setQuota, syncStoredRun } from './usage.ts'
-import { canReadRoot, caseScope } from './billing-access.ts'
+import { canReadRoot, caseScope } from '../case-access/public.ts'
 
 function amount(v: unknown, min = 0) {
   check(
@@ -46,7 +47,7 @@ function note(v: unknown) {
   )
   return a
 }
-function target(s: Store, t: Space, x: Action): Target {
+function target(s: Workspace, t: Space, x: Action): Target {
   check(Object.hasOwn(scopes, x.scope), '请选择预算对象')
   const scope: Target['scope'] = x.scope
   const id = scope === 'platform' || scope === 'team' ? t.id : text(x.target, 180)
@@ -66,7 +67,7 @@ function target(s: Store, t: Space, x: Action): Target {
   )
   return { scope, target: id }
 }
-function changeLimit(s: Store, t: Space, user: string, x: Action, platform: boolean) {
+function changeLimit(s: Workspace, t: Space, user: string, x: Action, platform: boolean) {
   const old = limits(s, t)
   const del = x.op === 'limit.remove'
   const previous = del ? required(old.find((q) => q.id === x.id)) : undefined
@@ -129,7 +130,7 @@ function changeLimit(s: Store, t: Space, user: string, x: Action, platform: bool
   refreshAlerts(s, t)
   return { id }
 }
-function decide(s: Store, t: Space, user: string, x: Action, platform: boolean) {
+function decide(s: Workspace, t: Space, user: string, x: Action, platform: boolean) {
   const g = required(entry<Grant>(s, t.id, 'grant', ref(x.id)))
   allow((g.scope === 'platform') === platform)
   check(g.state === 'pending' && g.until > Date.now(), '申请已处理或已到期', 409)
@@ -169,13 +170,13 @@ function decide(s: Store, t: Space, user: string, x: Action, platform: boolean) 
   }
   return { id: g.id }
 }
-export function platformChange(s: Store, t: Space, user: string, x: Action) {
+export function platformChange(s: Workspace, t: Space, user: string, x: Action) {
   allow(s.registry.operator(user))
   if (x.op === 'grant.decide') return decide(s, t, user, x, true)
   check(['limit.save', 'limit.remove'].includes(x.op), '请选择平台预算操作')
   return changeLimit(s, t, user, x, true)
 }
-function request(s: Store, t: Space, me: Member, x: Action) {
+function request(s: Workspace, t: Space, me: Member, x: Action) {
   const q = required(
     limits(s, t).find((v) => v.id === x.limit),
     '请先设置预算',
@@ -187,11 +188,7 @@ function request(s: Store, t: Space, me: Member, x: Action) {
   const until = number(x.until, Math.min(resetOf(q.period) || Infinity, now + 366 * 86400000), now + 1)
   const root = q.period === 'task' ? ref(x.root) : undefined
   if (root) {
-    const stored = s.db
-      .prepare(
-        "SELECT json_extract(body,'$.user') AS owner,json_extract(body,'$.staffCase') AS staffCase FROM runs WHERE team=? AND coalesce(json_extract(body,'$.job'),json_extract(body,'$.trace'),id)=? LIMIT 1",
-      )
-      .get(t.id, root)
+    const stored = billingQueries(s.db).getRunsOwnerStaffCaseByTeam({ team: t.id, root })
     allow(
       stored &&
         (me.role === 'owner' || stored.owner === me.id) &&
@@ -218,7 +215,7 @@ function request(s: Store, t: Space, me: Member, x: Action) {
 }
 export const assigned = (t: Space, a: Alert) =>
   t.members.find((m) => m.id === a.owner && !m.digital) || t.members.find((m) => m.role === 'owner')!
-function configureRule(s: Store, t: Space, user: string, x: Action) {
+function configureRule(s: Workspace, t: Space, user: string, x: Action) {
   const before = x.id ? required(entry<Rule>(s, t.id, 'rule', ref(x.id))) : undefined
   const id = before?.id || uid()
   let after: Rule | undefined
@@ -290,7 +287,7 @@ function configureRule(s: Store, t: Space, user: string, x: Action) {
   refreshAlerts(s, t)
   return { id }
 }
-function invoice(s: Store, t: Space, me: Member, x: Action) {
+function invoice(s: Workspace, t: Space, me: Member, x: Action) {
   const reason = note(x.reason)
   const { canRead } = caseScope(s, t, me)
   const now = Date.now()
@@ -380,7 +377,7 @@ function invoice(s: Store, t: Space, me: Member, x: Action) {
   refreshAlerts(s, t)
   return { adjusted, unmatched, duplicates }
 }
-export function manage(s: Store, t: Space, me: Member, x: Action) {
+export function manage(s: Workspace, t: Space, me: Member, x: Action) {
   const user = me.id
   if (x.op === 'grant.request') return request(s, t, me, x)
   if (['alert.ack', 'alert.claim', 'alert.transfer', 'alert.resolve'].includes(x.op)) {

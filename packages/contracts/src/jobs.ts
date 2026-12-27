@@ -1,5 +1,6 @@
 import type { ResourceFile } from './files.ts'
 import type { ChatRequest } from './sessions.ts'
+export type PauseReason = 'manual' | 'input' | 'login'
 export type TurnStatus =
   'scheduled' | 'approval' | 'queued' | 'running' | 'paused' | 'done' | 'cancelled' | 'error' | 'rejected'
 export type Timeline = { at: number; text: string; runId?: string }
@@ -20,16 +21,6 @@ export type Conversation = {
 }
 
 export type JobReceipt = { id: string; session: string }
-export type ApprovalCommand = {
-  op: 'approve' | 'reject'
-  team: string
-  id: string
-  approvalRequestId: string
-  expectedRevision: number
-  commandId: string
-  proof?: string
-  reason?: string
-}
 export type ApprovalReceipt = {
   ok: true
   approvalRequestId: string
@@ -52,11 +43,4 @@ export type JobSubmission = {
   due?: number
   approval?: boolean
   reason?: string
-}
-export type JobListRequest = {
-  op: 'list'
-  team: string
-  session?: string
-  search?: string
-  known?: Record<string, string>
 }

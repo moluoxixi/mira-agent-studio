@@ -15,7 +15,7 @@ import { accessTodos, readImpact } from './inbox-access.ts'
 import { serviceTodos } from './inbox-services.ts'
 import { home } from './inbox-home.ts'
 import { notifications } from '../quality/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 function project(feed: Feed) {
   handoverTodos(feed)
@@ -24,10 +24,10 @@ function project(feed: Feed) {
   accessTodos(feed)
   return feed
 }
-export function inboxCount(store: Store, user: string, teamId: string): InboxCount {
+export function inboxCount(store: Workspace, user: string, teamId: string): InboxCount {
   return counts(project(collect(inboxContext(store, user, teamId), true)))
 }
-export function inboxApi(store: Store, user: string, x: Action) {
+export function inboxApi(store: Workspace, user: string, x: Action) {
   const teamId = text(x.team)
   const context = inboxContext(store, user, teamId)
   // This endpoint consumes authorized domain events only. Clients can neither

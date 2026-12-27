@@ -1,22 +1,30 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { Compass } from '@lucide/vue'
-
-export default [
-  {
-    key: 'catalog',
-    load: () => import('./index.vue'),
-    menu: { section: '工作空间', order: 6, label: '资源广场', icon: Compass },
-  },
-] satisfies Route[]
 
 export const platform = [
   {
     key: 'catalog',
+    detail: ([kind, id, version], can) =>
+      kind === 'in'
+        ? !!id && /^[1-9]\d*$/.test(version) && can('catalog.list')
+        : (kind === 'skill' || kind === 'soul') &&
+          /^[1-9]\d*$/.test(version) &&
+          can('catalog.list') &&
+          can('catalog.submit') &&
+          can(kind + 's.list') &&
+          can(kind + 's.grant'),
     group: '资源',
     label: '资源广场',
     icon: Compass,
     order: 60,
-    any: ['catalog.list'],
+    any: [
+      'catalog.list',
+      'capabilities.search',
+      'capabilities.terms',
+      'capabilities.aliases',
+      'capabilities.reviewDescription',
+      'capabilities.repair',
+    ],
     requiresSpace: true,
     load: () => import('./pages/platform/index.vue'),
   },

@@ -6,11 +6,22 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { PostgresControl } from '../../../src/infrastructure/storage/postgres.ts'
-import { closeStorage } from '../../../src/infrastructure/storage/storage.ts'
+import { closeStorage, openCentral } from '../../../src/infrastructure/storage/storage.ts'
 import { archiveCentral, restoreCentral } from '../../../src/infrastructure/storage/central-backup.ts'
-import { recoveryApi, recoveryTick } from '../../../src/modules/recovery/recovery.ts'
-import { appendErasure } from '../../../src/modules/recovery/recovery-ledger.ts'
+import { recoveryTick } from '../../../src/modules/recovery/recovery.ts'
+import { recoveryApi } from '../../../src/modules/recovery-drills/public.ts'
+import { appendErasure } from '../../../src/modules/recovery-guard/public.ts'
 import { defaultPlan, type RecoveryBoard } from '@mira/domain/recovery'
+
+test('中心存储接入失败时释放本次内存投影，不返回空库', async (t) => {
+  const cause = new Error('projection failed')
+  const attach = t.mock.method(PostgresControl, 'attach', async () => {
+    throw cause
+  })
+  await assert.rejects(openCentral(), cause)
+  assert.equal(attach.mock.callCount(), 1)
+  assert.equal(attach.mock.calls[0].arguments[0]?.db.isOpen, false)
+})
 
 // Replace only the driver boundary. PostgresControl still performs its own
 // projection setup, trigger capture, encryption, flush, reopen and decryption.
@@ -78,7 +89,7 @@ test('中心控制器重开后还原计划和删除记录，空目标恢复持�
     MIRA_BACKUP_DIR: resolve(root, 'snapshots'),
     MIRA_RECOVERY_LEDGER_DIR: resolve(root, 'ledger'),
   }
-  const store = await PostgresControl.open()
+  const store = await openCentral()
   const actor = store.onboard(),
     team = store.profile(actor.user).teams[0].id
   const plan = { ...defaultPlan('central'), enabled: true, intervalMinutes: 30 }
@@ -96,7 +107,7 @@ test('中心控制器重开后还原计划和删除记录，空目标恢复持�
   } finally {
     await closeStorage(store)
   }
-  const reopened = await PostgresControl.open()
+  const reopened = await openCentral()
   try {
     const board = (await recoveryApi(reopened, actor.user, { op: 'board', team })) as RecoveryBoard
     assert.deepEqual(board.plan, plan)
@@ -115,7 +126,7 @@ test('中心控制器重开后还原计划和删除记录，空目标恢复持�
   process.env.MIRA_STORAGE_ID = 'lab-recovered'
   await restoreCentral(archive.file)
   await assert.rejects(restoreCentral(archive.file), /已有数据/)
-  const target = await PostgresControl.open()
+  const target = await openCentral()
   try {
     assert.equal(target.session(actor.token), undefined)
     assert.equal(target.db.prepare('SELECT 1 FROM noticeRoutes').get(), undefined)
@@ -127,7 +138,7 @@ test('中心控制器重开后还原计划和删除记录，空目标恢复持�
     await closeStorage(target)
   }
   process.env.MIRA_STORAGE_ID = 'lab-original'
-  const origin = await PostgresControl.open()
+  const origin = await openCentral()
   try {
     origin.atomic(() => appendErasure(origin.db, team, 'fixture', [actor.user]))
   } finally {
@@ -138,5 +149,5 @@ test('中心控制器重开后还原计划和删除记录，空目标恢复持�
   await assert.rejects(restoreCentral(archive.file), /删除或撤权/)
   assert.ok(!rows().some((r) => r.installation === 'lab-empty'))
   process.env.MIRA_STORAGE_ID = 'lab-recovered'
-  await assert.rejects(PostgresControl.open(), /删除或撤权/)
+  await assert.rejects(openCentral(), /删除或撤权/)
 })

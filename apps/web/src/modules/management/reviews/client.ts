@@ -1,6 +1,6 @@
 import { isAgentReview, isReviewItem, type AgentReview, type ReviewItem } from '@mira/contracts/agent-studio'
-import { post, requestId } from '../../../utils/request/platform'
-import { reviewsPath } from './api'
+import { post, requestId } from '../../../utils/request/platform.ts'
+import { reviewsPath } from './api.ts'
 
 export type ReviewAction = 'approved' | 'rejected' | 'cancel' | 'publish'
 export async function listReviews() {

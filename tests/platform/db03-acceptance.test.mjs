@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -43,7 +44,7 @@ test(
       const { basisId } = route
       const visible = (await post('/api/v1/agents/available')).items[0]
       assert.equal(visible.basisId, basisId)
-      assert.deepEqual(visible.tools, ['stock_lookup', 'submit_outbound', 'get_outbound'])
+      assert.deepEqual(visible.tools, ['stock_lookup', 'submit_outbound', 'get_outbound'].map(stockBinding))
       const citations = await post('/api/v1/knowledge/search', {
         requestId: 'find',
         expectedRevision: 1,
@@ -87,7 +88,7 @@ test(
         const submission = {
           ...binding,
           submissionId: key,
-          tool,
+          tool: stockBinding(tool),
           text: tool === 'stock_lookup' ? '查询 MILK-01' : '本次出库一箱 MILK-01',
         }
         const job = await post('/api/jobs', submission)

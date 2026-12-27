@@ -74,7 +74,7 @@ test('T31 · a member threshold alerts once at the boundary, even with spare ten
     alertPercent: 80,
     limits: [{ rule: 2, dimension: 'member', subject: 'a', period: 'day', limitE8: 100 }],
   })
-  const alerts = () => db.all('budget.alerts', 'north', Number.MAX_SAFE_INTEGER)
+  const alerts = () => db.budget.budgetAlerts({ tenantId: 'north', createdMs: Number.MAX_SAFE_INTEGER })
   db.transaction(() => {
     budget.reserve(a, 'below', 'model.trial', 79)
     assert.equal(alerts().length, 0)
@@ -82,7 +82,7 @@ test('T31 · a member threshold alerts once at the boundary, even with spare ten
     budget.sent(a, 'cross')
   })
   assert.deepEqual(
-    alerts().map((row) => [row.number('rule'), row.text('kind')]),
+    alerts().map((row) => [row.rule, row.kind]),
     [[2, 'threshold']],
   )
 })
@@ -144,7 +144,7 @@ test('T31 · malformed rule collections cannot hide limits or replace an install
   assert.throws(() => new Db03Budget(db, access), rejected('INVALID_REQUEST'))
   tenant.alertPercent = 70
   new Db03Budget(db, access)
-  assert.equal(db.one('budget.thresholdGet', 'north', 1)?.number('threshold'), 70)
+  assert.equal(db.budget.budgetThresholdGet({ tenantId: 'north', ruleRev: 1 })?.threshold, 70)
 })
 
 test('T31 · concurrent last-unit hold, attributed settlement, append-only correction', async (t) => {
@@ -178,8 +178,14 @@ test('T31 · concurrent last-unit hold, attributed settlement, append-only corre
   )
   assert.equal(budget.balance(a).heldE8, 0)
   assert.equal(budget.balance(a).spentE8, 70)
-  assert.equal(db.one('budget.previous', 'north', origin, 'original')?.number('amount_e8'), 80)
-  assert.equal(db.one('budget.previous', 'north', origin, 'r1')?.number('amount_e8'), 70)
+  assert.equal(
+    db.budget.budgetPrevious({ tenantId: 'north', originKey: origin, source: 'original' })?.amount_e8,
+    80,
+  )
+  assert.equal(
+    db.budget.budgetPrevious({ tenantId: 'north', originKey: origin, source: 'r1' })?.amount_e8,
+    70,
+  )
 })
 
 test('T31 · explicit price gaps and scope limits deny the call but preserve alerts', (t) => {
@@ -210,7 +216,7 @@ test('T31 · explicit price gaps and scope limits deny the call but preserve ale
     rejected('BUDGET_EXCEEDED'),
   )
   assert.equal(budget.balance(a).heldE8, 0)
-  assert.equal(db.all('budget.alerts', 'north', Number.MAX_SAFE_INTEGER).length, 3)
+  assert.equal(db.budget.budgetAlerts({ tenantId: 'north', createdMs: Number.MAX_SAFE_INTEGER }).length, 3)
   db.transaction(() => {
     budget.reserve(a, 'ok', 'model.trial', 30)
     budget.releaseUnsent(a, 'ok')

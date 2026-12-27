@@ -19,7 +19,7 @@ export function packagePath(name: string) {
         part.trim() === part &&
         !part.startsWith('.') &&
         !part.endsWith('.') &&
-        !/^(?:__MACOSX|node_modules|__pycache__|SKILL\.md)$/i.test(part),
+        !/^(?:__MACOSX|node_modules|__pycache__|SKILL\.md|MIRA-REQUIREMENTS\.json)$/i.test(part),
     )
   )
 }
@@ -53,7 +53,7 @@ export function skillFilesIssue(files: SkillDocument[]) {
   const folders = new Set<string>()
   for (const file of files) {
     if (!packagePath(file.name))
-      return '路径须为有效的相对路径，最多 200 字、12 层，不能含隐藏目录或另一个 SKILL.md'
+      return '路径须为有效的相对路径，最多 200 字、12 层，不能含隐藏目录、SKILL.md 或依赖清单文件名'
     const path = file.name.normalize('NFC').toLowerCase()
     if (paths.has(path)) return '存在同名文件「' + file.name + '」，请先移除或更名'
     const parts = path.split('/')

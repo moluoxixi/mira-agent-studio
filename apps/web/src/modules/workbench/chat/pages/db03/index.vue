@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bindingKey } from '@mira/contracts/tool-binding'
 import { Chat } from '@ai-sdk/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowUp, BookOpen, Bot, Check, Files, ListChecks, Plus, RefreshCw, Search, X } from '@lucide/vue'
@@ -92,13 +93,13 @@ const canAsk = computed(
     (!jobId || ['succeeded', 'failed', 'rejected', 'cancelled'].includes(job.value?.state ?? '')),
 )
 const tools = computed(() =>
-  (path.value?.tools ?? []).filter((name) => {
+  (path.value?.tools ?? []).filter(({ policy }) => {
     if (!can('enterprise.receipt')) return false
-    if (name === 'submit_outbound' || name === 'cancel_outbound' || name === 'purchase_fulfillment')
+    if (policy.intent)
       return (
         can('enterprise.write') &&
         can('enterprise.confirm') &&
-        (name !== 'cancel_outbound' || can('enterprise.cancel'))
+        (policy.action !== 'stock.cancel' || can('enterprise.cancel'))
       )
     return can('enterprise.read')
   }),
@@ -124,7 +125,8 @@ const reason = computed(() => {
   if (!jobId && (!path.value || routeChanged.value)) return '请先选择助手并核对授权条件'
   if (!jobId && documents.value.length && !fields.value.includes('files'))
     return '所选授权不含附件，请移除附件后发送'
-  if (!jobId && tool.value && !tools.value.includes(tool.value)) return '所选授权不含这项办理方式，请重新选择'
+  if (!jobId && tool.value && !tools.value.some((b) => bindingKey(b) === tool.value))
+    return '所选授权不含这项办理方式，请重新选择'
   if (recipient.value && (!canDeliver.value || !/^[\w-]{1,96}$/.test(recipient.value)))
     return '请核对收件人编号或清空收件人'
   if (recipient.value && (documents.value.length || citations.value.length || tool.value || supplement.value))
@@ -148,7 +150,11 @@ function submission(text: string): Submission {
     submissionId: requestId(),
     text,
     ...(schedule.value ? { due: Date.parse(schedule.value) } : {}),
-    ...(tool.value ? { tool: tool.value } : supplement.value ? { needsInput: true } : {}),
+    ...(tool.value
+      ? { tool: tools.value.find((b) => bindingKey(b) === tool.value)! }
+      : supplement.value
+        ? { needsInput: true }
+        : {}),
     ...(documents.value.length ? { fileIds: documents.value.map((item) => item.fileId) } : {}),
     ...(citations.value.length ? { citationIds: citations.value.map((item) => item.citationId) } : {}),
   }
@@ -321,7 +327,11 @@ function terms(row: AgentPath) {
   const target = row.targetKind === 'space' ? '空间' : '个人'
   const payer = payerLabel(row)
   const scope = row.fields.map((field) => fieldLabels[field]).join('、')
-  const operations = row.tools?.length ? '（' + row.tools.map(toolLabel).join('、') + '）' : ''
+  const operations = row.tools?.length
+    ? '（' +
+      row.tools.map((t) => toolLabel(t.name) + ' · ' + t.serviceId + ' v' + t.version).join('、') +
+      '）'
+    : ''
   const choice =
     row.choice?.kind === 'pilot'
       ? '试点至 ' + new Date(row.choice.expiresMs).toLocaleString('zh-CN') + ' · '
@@ -342,7 +352,7 @@ function difference(row: AgentPath) {
   if (
     declined.fields.filter((f) => f !== 'deliver').join() !==
       row.fields.filter((f) => f !== 'deliver').join() ||
-    declined.tools?.join() !== row.tools?.join()
+    JSON.stringify(declined.tools) !== JSON.stringify(row.tools)
   )
     changed.push('可用范围')
   return (changed.join('、') || '授权修订') + '已变化'
@@ -495,7 +505,7 @@ async function reload() {
       <p v-if="!job && documents.length && !fields.includes('files')" class="p-error">
         当前授权不含附件。请移除附件后再发送。
       </p>
-      <div v-if="!job && tool && !tools.includes(tool)" class="p-row">
+      <div v-if="!job && tool && !tools.some((b) => bindingKey(b) === tool)" class="p-row">
         <span>当前授权不含原办理方式。</span>
         <Btn class="secondary" @click="tool = ''">改为普通对话</Btn>
       </div>
@@ -503,7 +513,9 @@ async function reload() {
         <label class="p-field"
           >办理方式<select v-model="tool" @change="supplement = false">
             <option value="">普通对话</option>
-            <option v-for="name in tools" :key="name" :value="name">{{ toolLabel(name) }}</option>
+            <option v-for="item in tools" :key="bindingKey(item)" :value="bindingKey(item)">
+              {{ toolLabel(item.name) }} · {{ item.serviceId }} v{{ item.version }}
+            </option>
           </select></label
         >
         <p v-if="tool" class="p-muted">提交后填写业务信息。涉及写入时还需要明确确认。</p>

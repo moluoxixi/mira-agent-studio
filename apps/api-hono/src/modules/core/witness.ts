@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { Secrets, type Db03Config } from './config.ts'
 import { Lease, identity, realFile } from './lease.ts'
-import { Failure, hash, sha256, type Json } from './input.ts'
-import type { Database } from './database.ts'
+import { requiredColumn, Failure, hash, sha256, type Json } from './input.ts'
+import type { Repositories } from './repositories.ts'
 
+type WitnessRepositories = Pick<Repositories, 'core' | 'access'>
 type Cut = { position: number; digest: string }
 function check(valid: unknown): asserts valid {
   if (!valid) throw Failure.unavailable()
@@ -122,28 +123,26 @@ export class Witness {
       throw Failure.unavailable()
     }
   }
-  private local(db: Database): Cut {
-    const row = db.one('access.cut', this.installation)
-    return row
-      ? { position: row.number('position'), digest: row.text('chain_hash') }
-      : { position: 0, digest: this.root }
+  private local(db: WitnessRepositories): Cut {
+    const row = db.access.accessCut({ installationId: this.installation })
+    return row ? { position: row.position, digest: row.chain_hash } : { position: 0, digest: this.root }
   }
-  private writer(db: Database) {
+  private writer(db: WitnessRepositories) {
     this.sameFile()
     if (!this.journal) return
     const fence = this.store
       .prepare('SELECT epoch FROM m_witness_fence WHERE installation_id=?')
       .get(this.installation)
-    check(fence && Number(fence.epoch) <= db.one('installation')!.number('writer_epoch'))
+    check(fence && Number(fence.epoch) <= db.core.installation()!.writer_epoch)
   }
   private scope(previous: Cut, next: Cut, kind: string, event: string) {
     return hash('cut', this.installation, previous.digest, next.digest, String(next.position), kind, event)
   }
-  verify(db: Database) {
+  verify(db: WitnessRepositories) {
     try {
       this.writer(db)
       const local = this.local(db)
-      check(db.one('installation')!.number('recovery_point') === local.position)
+      check(db.core.installation()!.recovery_point === local.position)
       const row = this.store
         .prepare(
           `SELECT c.position,c.chain_hash,(SELECT COALESCE(MAX(position),0) FROM m_witness_entry e
@@ -166,11 +165,18 @@ export class Witness {
         return
       }
       const pending: Cut[] = []
-      for (const record of db.all('access.unpublished', this.installation, previous.position)) {
-        const next = { position: record.number('position'), digest: record.text('chain_hash') }
-        check(next.position === previous.position + 1 && record.text('previous_hash') === previous.digest)
-        const scope = this.scope(previous, next, record.text('kind'), record.text('event_hash'))
-        const receipt = this.receipts.open(scope, record.bytes('proof'), record.text('proof_hash'))
+      for (const record of db.access.accessUnpublished({
+        installationId: this.installation,
+        position: previous.position,
+      })) {
+        const next = { position: record.position, digest: record.chain_hash }
+        check(next.position === previous.position + 1 && record.previous_hash === previous.digest)
+        const scope = this.scope(previous, next, record.kind, record.event_hash)
+        const receipt = this.receipts.open(
+          scope,
+          requiredColumn(record.proof),
+          requiredColumn(record.proof_hash),
+        )
         check(receipt.installation === this.installation)
         pending.push(next)
         previous = next
@@ -181,7 +187,7 @@ export class Witness {
       throw Failure.unavailable()
     }
   }
-  record(db: Database, event: string, deny: boolean) {
+  record(db: WitnessRepositories, event: string, deny: boolean) {
     const previous = this.local(db)
     const position = previous.position + 1
     const digest = hash(previous.digest, String(position), event, randomUUID())
@@ -190,36 +196,43 @@ export class Witness {
     const bytes = Buffer.from(JSON.stringify({ installation: this.installation }))
     const proof = this.receipts.seal(this.scope(previous, next, kind, event), bytes)
     check(
-      db.update(
-        'access.append',
-        this.installation,
+      db.access.accessAppend({
+        installationId: this.installation,
         position,
-        event,
-        digest,
-        previous.digest,
+        eventHash: event,
+        chainHash: digest,
+        previousHash: previous.digest,
         kind,
         proof,
-        sha256(bytes),
-      ) === 1,
+        proofHash: sha256(bytes),
+      }) === 1,
     )
-    check(db.update('access.checkpoint', position, this.installation, previous.position) === 1)
+    check(
+      db.access.accessCheckpoint({
+        recoveryPoint: position,
+        installationId: this.installation,
+        previousRecoveryPoint: previous.position,
+      }) === 1,
+    )
     return next
   }
-  stage(db: Database, cut: Cut, steps: Json[]) {
-    const prior = db.one('access.journalRead', this.installation, cut.position)!.text('previous_hash')
-    const scope = hash('journal', this.installation, String(cut.position), prior, cut.digest)
+  stage(db: WitnessRepositories, cut: Cut, steps: Json[]) {
+    const prior = db.access.accessJournalRead({
+      installationId: this.installation,
+      position: cut.position,
+    })!.previous_hash
+    const scope = hash('journal', this.installation, String(cut.position), requiredColumn(prior), cut.digest)
     const bytes = Buffer.from(JSON.stringify({ steps }))
     check(
-      db.update(
-        'access.journal',
-        this.journal!.seal(scope, bytes),
-        sha256(bytes),
-        this.installation,
-        cut.position,
-      ) === 1,
+      db.access.accessJournal({
+        journal: this.journal!.seal(scope, bytes),
+        journalHash: sha256(bytes),
+        installationId: this.installation,
+        position: cut.position,
+      }) === 1,
     )
   }
-  publish(db: Database, cut: Cut) {
+  publish(db: WitnessRepositories, cut: Cut) {
     const witness = this.store
     try {
       this.writer(db)
@@ -233,16 +246,13 @@ export class Witness {
           .run(cut.position, cut.digest, this.installation, cut.position - 1).changes === 1,
       )
       if (this.journal) {
-        const row = db.one('access.journalRead', this.installation, cut.position)!
+        const row = db.access.accessJournalRead({
+          installationId: this.installation,
+          position: cut.position,
+        })!
         witness
           .prepare('INSERT INTO m_witness_journal VALUES(?,?,?,?,?)')
-          .run(
-            this.installation,
-            cut.position,
-            row.text('previous_hash'),
-            row.bytes('journal'),
-            row.text('journal_hash'),
-          )
+          .run(this.installation, cut.position, row.previous_hash, row.journal, row.journal_hash)
       }
       witness.exec('COMMIT')
     } catch {

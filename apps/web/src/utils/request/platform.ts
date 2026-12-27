@@ -9,6 +9,10 @@ let refresh = 0
 let controller = new AbortController()
 
 const descriptions: Record<string, string> = {
+  PROFILE_MISSING: '工作台尚未配置，请联系管理员检查安装后重新连接。',
+  PROFILE_INVALID: '无法识别工作台配置，请联系管理员核对安装版本后重新连接。',
+  PROFILE_TIMEOUT: '检查工作台配置超时，请检查网络后重新连接。',
+  PROFILE_UNAVAILABLE: '未能读取工作台配置，请检查网络和服务状态后重新连接。',
   STALE_SCOPE: '工作空间已切换，请在当前空间重新查看。',
   UNAUTHENTICATED: '登录状态已失效，请重新登录。',
   FORBIDDEN: '没有操作权限，请核对当前账号、业务空间和授权期限。',
@@ -23,6 +27,13 @@ const descriptions: Record<string, string> = {
   BUDGET_EXCEEDED: '本次所需额度超过可用余额，请核对预算或申请调整。',
   BUDGET_UNAVAILABLE: '暂时无法读取预算，请联系管理员核对账本状态。',
   BUDGET_CONFLICT: '费用记录已变化，请按原编号核对预留和结算结果。',
+  SKILL_REQUIREMENTS_INCOMPLETE: '请核对技能业务依赖，处理缺项和冲突并保存确认结果后再发布。',
+  SKILL_REQUIREMENTS_MISSING: '技能缺少已核准的必要数据来源，请核对字段、单位和时效后再试跑。',
+  SKILL_ACTION_FORBIDDEN: '工具动作与技能禁令冲突，请移除相应工具后重试。',
+  MATCH_PLAN_CHANGED: '原方案或授权已变。请恢复创建进度，核对当前稿、来源版本和费用后重新匹配。',
+  MATCH_REQUIREMENTS_MISSING: '仍缺少必要能力，请恢复最近方案，补齐缺口并重新匹配后试跑。',
+  CREATION_RESTRICTION: '当前选择与原稿禁令或创建来源冲突。请保留原禁令与来源，移除受限能力后重试。',
+  CREATION_REVIEW_REQUIRED: '请在交付与限制中回答待确认问题，确认手动运行并保存草稿。',
   INCOMPLETE_DRAFT: '配置未完成，请补齐模型、环境和提示内容。',
   WORKSPACE_RECOVERY_REQUIRED: '上次工作区保存尚未确认，请先核对原任务或新建会话。',
   PILOT_EXISTS: '这个助手已有生效中的试点，请等试点结束后重试。',
@@ -38,6 +49,7 @@ const descriptions: Record<string, string> = {
   REVIEW_REQUIRED: '本任务含协作步骤，请继续复核与汇总后再办结。',
   REVIEW_BLOCKED: '必经复核没有通过，请核对协作结果。',
   STALE_CANDIDATE: '依赖已变化，请重新测试和提交。',
+  SITE_QUERY_FAILED: '本次库存查询已失败，请重新查询。',
   DELIVERY_UNKNOWN: '尚未收到确认，请按原编号核对，避免重复办理。',
   COLLABORATION_CYCLE: '选择的助手之间存在循环委托，请调整协作关系。',
   COLLABORATION_LIMIT: '协作最多两层，每个助手最多两个直接协作者、合计四个子任务。',
@@ -45,6 +57,11 @@ const descriptions: Record<string, string> = {
 }
 
 export class PlatformError extends Error {
+  static uncertain(cause: unknown) {
+    return cause instanceof PlatformError
+      ? cause.status >= 500 || cause.code === 'DELIVERY_UNKNOWN' || cause.code === 'BAD_RESPONSE'
+      : cause instanceof TypeError || cause instanceof DOMException
+  }
   readonly code: string
   readonly status: number
   constructor(status: number, code: string) {
@@ -83,21 +100,26 @@ async function responseObject(r: Response) {
   return payload as Record<string, unknown>
 }
 
-export async function detectPlatform(): Promise<'DB03' | 'legacy'> {
-  const res = await fetch('/api/v1/profile', {
-    cache: 'no-store',
-    redirect: 'error',
-    signal: AbortSignal.timeout(10000),
-  })
-  const body = await responseObject(res)
-  if (res.status === 404 && body.code === 'NOT_VISIBLE') return 'legacy'
-  if (
-    res.ok &&
-    (body.backend === 'java' || body.backend === 'hono') &&
-    (body.schemaVersion === 'DB03' || body.schemaVersion === 'legacy')
-  )
-    return body.schemaVersion
-  throw new PlatformError(res.status, 'BAD_RESPONSE')
+export async function detectPlatform() {
+  const signal = AbortSignal.timeout(10000)
+  try {
+    const res = await fetch('/api/v1/profile', { cache: 'no-store', redirect: 'error', signal })
+    if (res.status === 404) throw new PlatformError(404, 'PROFILE_MISSING')
+    if (res.status === 401 || res.status === 403) throw new PlatformError(res.status, 'FORBIDDEN')
+    if (!res.ok) throw new PlatformError(res.status, 'PROFILE_UNAVAILABLE')
+    const body = await responseObject(res)
+    if (body.schemaVersion === 'DB03' && (body.backend === 'java' || body.backend === 'hono'))
+      return body.schemaVersion
+    throw new PlatformError(res.status, 'PROFILE_INVALID')
+  } catch (error) {
+    if (signal.aborted || (error instanceof DOMException && error.name === 'TimeoutError'))
+      throw new PlatformError(408, 'PROFILE_TIMEOUT')
+    if (error instanceof PlatformError) {
+      if (error.code === 'BAD_RESPONSE') throw new PlatformError(error.status, 'PROFILE_INVALID')
+      throw error
+    }
+    throw new PlatformError(503, 'PROFILE_UNAVAILABLE')
+  }
 }
 
 export function platformHeaders(user: PlatformPrincipal | null, space = user?.space): Record<string, string> {

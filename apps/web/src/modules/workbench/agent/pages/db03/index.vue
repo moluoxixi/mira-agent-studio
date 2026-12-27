@@ -7,10 +7,12 @@ import { useOperation } from '../../../../../composables/useOperation'
 import { current, go } from '../../../../../router/navigation'
 import { toolLabel } from '../../../tasks/public'
 import { availableAgents, resolveRoute } from '../../client'
+import { agentTabs } from '../../permission'
 import { choiceTag, payerLabel } from '../../sharing'
 import DraftEditor from '../../components/DraftEditor/index.vue'
 import SharingBoard from '../../components/SharingBoard/index.vue'
 import DraftList from '../../components/DraftList/index.vue'
+import Checks from '../../components/Checks/index.vue'
 
 const { busy, error, run } = useOperation()
 const items = ref<AgentPath[]>([])
@@ -20,15 +22,7 @@ const paths = computed(() =>
     [row.title, row.agentId, row.target].some((v) => v.includes(query.value.trim())),
   ),
 )
-const tabs = [
-  { key: 'available', label: '可用助手', show: can('agents.available') },
-  { key: 'drafts', label: '我的草稿', show: can('agents.list') && principal.value?.space },
-  { key: 'versions', label: '发布版本', show: can('agents.list') && principal.value?.space },
-  { key: 'grants', label: '对外授权', show: can('grants.list') && principal.value?.space },
-  { key: 'sponsors', label: '空间代付', show: can('grants.sponsors') && principal.value?.space },
-  { key: 'bindings', label: '接收管理', show: can('bindings.list') },
-  { key: 'deployments', label: '投放管理', show: can('deployments.list') },
-].filter((item) => item.show)
+const tabs = agentTabs(can, principal.value?.space ?? null)
 const section = current.value.split('/')[1] ?? tabs[0]?.key
 const allowed = tabs.some((tab) => tab.key === section)
 const editing = ['new', 'edit'].includes(section) && can('agents.save') && !!principal.value?.space
@@ -54,7 +48,8 @@ onMounted(() => {
     <header class="p-heading">
       <div>
         <h1>Agent 中心</h1>
-        <p>选择本次对话使用的助手版本和授权。后续追问沿用同一版本。</p>
+        <p v-if="section === 'checks'">按助手编号独立维护测试题，核对试跑依据。</p>
+        <p v-else>选择本次对话使用的助手版本和授权。后续追问沿用同一版本。</p>
       </div>
       <div class="p-row">
         <Btn v-if="section === 'available'" class="secondary" :why="busy && '正在更新，请稍候'" @click="load"
@@ -78,6 +73,7 @@ onMounted(() => {
     <p v-if="!allowed" class="p-panel p-muted" role="status">
       当前账号或空间无法访问此页，请选择可用的栏目。
     </p>
+    <Checks v-if="allowed && section === 'checks'" />
     <SharingBoard
       v-if="
         allowed &&
@@ -103,7 +99,13 @@ onMounted(() => {
             <h2 class="p-row"><Bot />{{ path.title }}</h2>
             <span class="p-badge">版本 {{ path.version }}</span>
           </div>
-          <p>{{ path.tools?.length ? path.tools.map(toolLabel).join('、') : '文字对话' }}</p>
+          <p>
+            {{
+              path.tools?.length
+                ? path.tools.map((t) => toolLabel(t.name) + ' · ' + t.serviceId + ' v' + t.version).join('、')
+                : '文字对话'
+            }}
+          </p>
           <div class="p-row">
             <span v-if="path.fields.includes('knowledge')" class="p-badge">知识引用</span>
             <span v-if="path.fields.includes('files')" class="p-badge">附件</span>

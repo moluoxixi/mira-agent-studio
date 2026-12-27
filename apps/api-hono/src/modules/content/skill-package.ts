@@ -1,9 +1,17 @@
+import { isSkillRequirements, skillRequirementsFile } from '@mira/contracts/skills'
+import { skillIssues } from '@mira/domain/skill-requirements'
 import { importSkill } from '@mira/domain/skill'
 import { Failure, asObject, list, string, type Json } from '../core/public.ts'
 
 const credential =
   /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|\beyJ[\w-]{6,}\.[\w-]+\.[\w-]+|\bbearer\s+[\w.~/+-]{12,}|\bsk-[\w-]{16,}|\b(?:api[_-]?key|access[_-]?token|client[_-]?secret)["']?\s*[:=]\s*["']?[\w.~/+-]{10,}/i
-const reserved = new Set(['__macosx', 'node_modules', '__pycache__', 'skill.md'])
+const reserved = new Set([
+  '__macosx',
+  'node_modules',
+  '__pycache__',
+  'skill.md',
+  skillRequirementsFile.toLowerCase(),
+])
 
 export function plain(value: unknown, limit: number) {
   if (
@@ -51,7 +59,15 @@ export function packageFiles(data: Json) {
 }
 
 // A single exact patch applies to the complete prior tree. Validate normalized names and byte limits after merging.
-export function merge(before: Json | null, manifest: string, updates: unknown[], deletes: unknown[]) {
+export function merge(
+  before: Json | null,
+  manifest: string,
+  requirements: unknown,
+  updates: unknown[],
+  deletes: unknown[],
+) {
+  if (!isSkillRequirements(requirements)) throw Failure.invalid()
+  plain(JSON.stringify(requirements), 32768)
   if (Buffer.byteLength(plain(manifest, 65536)) > 65536 || updates.length > 64 || deletes.length > 64)
     throw Failure.invalid()
   const files = new Map<string, Json>(),
@@ -84,10 +100,16 @@ export function merge(before: Json | null, manifest: string, updates: unknown[],
     if (length > 262144 || size > 393216) throw Failure.invalid()
     return structuredClone(file)
   })
-  return { manifest, files: next }
+  return { manifest, requirements: structuredClone(requirements), files: next }
 }
 
 export function publish(draft: Json) {
+  if (!isSkillRequirements(draft.requirements)) throw Failure.invalid()
+  if (skillIssues(draft.requirements).length) throw new Failure(409, 'SKILL_REQUIREMENTS_INCOMPLETE')
+  return validateSkillFiles(draft)
+}
+
+export function validateSkillFiles(draft: Json) {
   let skill
   try {
     skill = importSkill(string(draft, 'manifest'))

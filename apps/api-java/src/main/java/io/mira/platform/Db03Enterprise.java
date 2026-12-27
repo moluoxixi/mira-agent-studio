@@ -4,6 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.Headers;
 
+import io.mira.platform.agents.ToolBinding;
+import io.mira.platform.assets.SkillRequirements;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -14,107 +22,292 @@ final class Db03Enterprise {
     static final Map<String, Set<String>> ROUTES = Map.of(
             "enterprise", Set.of("status", "catalog", "policy", "prepare", "confirm", "dispatch", "continue", "receipt", "todo"));
 
-    interface Jobs {
-        void requireTool(Db03Actor actor, String jobId, String tool);
-        default void requireReceipt(Db03Actor actor, String jobId, String tool) {
-            requireTool(actor, jobId, tool);
-        }
-        default ObjectNode purchaseState(Db03Actor actor, String jobId) { throw Failure.forbidden(); }
-        void toolResult(Db03Actor actor, String jobId, String id, String status, String operationId);
-    }
+    private record Installation(
+            Db03EnterpriseGateway gateway,
+            Db03EnterpriseOrders orders,
+            Db03EnterprisePurchase purchase,
+            Db03EnterpriseShipment shipment) {}
 
     private final Database db;
     private final Db03Access access;
-    private final Map<String, Db03EnterpriseOrders> orders = new TreeMap<>();
-    private final Map<String, Db03EnterpriseGateway> endpoints;
+    private final Map<String, Installation> installations = new TreeMap<>();
     private record ToolSnapshot(long until, ObjectNode status) {}
     private final Map<Db03Actor, ToolSnapshot> publication = new ConcurrentHashMap<>();
 
     Db03Enterprise(Database db, Db03Access access, Db03Budget budget) {
         this.db = db;
         this.access = access;
-        endpoints = Db03EnterpriseGateway.load(access.config());
-        endpoints.forEach((tenant, gateway) -> orders.put(tenant, new Db03EnterpriseOrders(db, access, budget, gateway)));
+        Db03EnterpriseGateway.load(access.config()).forEach((tenant, gateway) -> {
+            var orders = new Db03EnterpriseOrders(db, access, budget, gateway);
+            var purchase = new Db03EnterprisePurchase(db, access, gateway, orders);
+            var shipment = new Db03EnterpriseShipment(db, access, budget, gateway, orders, purchase);
+            installations.put(tenant, new Installation(gateway, orders, purchase, shipment));
+        });
     }
 
-    void attach(Jobs jobs) {
-        orders.values().forEach(domain -> domain.attach(jobs));
+    void attach(EnterpriseJobs jobs) {
+        installations.values().forEach(domain -> domain.orders().attach(jobs));
     }
 
-    void inventory(Db03StaffInventory inventory) {
-        orders.values().forEach(domain -> domain.inventory(inventory));
+    void inventory(InventoryAuthorization inventory) {
+        installations.values().forEach(domain -> domain.orders().inventory(inventory));
     }
 
     void assigned(Db03Actor actor, String job) {
-        requireEndpoint(actor.tenant());
-        orders.get(actor.tenant()).assigned(actor, job);
+        requireInstallation(actor.tenant()).orders().assigned(actor, job);
     }
 
     void purchaseExecute(Db03Actor actor, String jobId, String attemptId) {
-        requireEndpoint(actor.tenant());
-        orders.get(actor.tenant()).purchase.execute(actor, jobId, attemptId);
+        requireInstallation(actor.tenant()).shipment().execute(actor, jobId, attemptId);
+    }
+
+    // A ready job can already have a sending call. Recheck the same predicate inside the command.
+    Map<String, String> cancellableReads(Db03Actor a, List<String> jobs) {
+        var installation = installations.get(a.tenant());
+        if (jobs.isEmpty()
+                || installation == null
+                || a.space() == null
+                || a.node()
+                || !access.permissions(a).contains("jobs.cancel")) return Map.of();
+        var pending = new java.util.HashMap<String, JobsStore.JobReadyCallsView>();
+        var steps =
+                new JobsStore.JobReadyCalls(
+                        a.tenant(),
+                        a.space(),
+                        a.actor(),
+                        new String(Json.bytes(jobs), java.nio.charset.StandardCharsets.UTF_8));
+        for (var step : db.jobs.list(steps)) pending.put(step.call_id(), step);
+        var query =
+                new EnterpriseStore.EnterpriseCancellableReads(
+                        a.tenant(),
+                        installation.gateway().client(),
+                        a.space(),
+                        a.actor(),
+                        a.identityEpoch(),
+                        access.member(a, a.space()),
+                        new String(
+                                Json.bytes(pending.keySet()),
+                                java.nio.charset.StandardCharsets.UTF_8));
+        var calls = new java.util.HashMap<String, String>();
+        for (var row : db.enterprise.list(query)) {
+            var step = pending.get(row.call_id());
+            if (step != null
+                    && step.job_id().equals(row.job_id())
+                    && row.tool().equals(step.tool())) calls.put(row.job_id(), row.call_id());
+        }
+        return calls;
+    }
+
+    void cancelRead(Db03Actor actor, String jobId) {
+        String call = cancellableReads(actor, List.of(jobId)).get(jobId);
+        if (call == null) throw DomainInput.conflict();
+        installations.get(actor.tenant()).orders().cancelRead(actor, call);
     }
 
     void purchaseRetry(Db03Actor actor, String jobId, String callId) {
-        requireEndpoint(actor.tenant());
-        orders.get(actor.tenant()).purchase.retry(actor, jobId, callId);
+        requireInstallation(actor.tenant()).purchase().retry(actor, jobId, callId);
     }
 
+    // Resume from local evidence in the same transaction as the job transition.
     String receiptText(Db03Actor actor, String callId) {
         if (actor.node() || actor.space() == null) throw Failure.forbidden();
-        requireEndpoint(actor.tenant());
-        return orders.get(actor.tenant()).receiptText(actor, callId);
+        var domain = requireInstallation(actor.tenant());
+        var item = domain.orders().completed(actor, callId);
+        return Db03EnterprisePurchase.TOOL.equals(item.tool())
+                ? domain.purchase().summary(actor, item)
+                : domain.orders().summary(actor, item);
     }
 
-    JsonNode siteInventory(Db03Actor actor, String origin, String sku, Runnable recheck) {
+    JsonNode siteInventory(Db03Actor actor, String origin, String sku, boolean lookupOnly, Runnable recheck) {
         if (actor.node() || actor.space() == null) throw Failure.forbidden();
-        requireEndpoint(actor.tenant());
-        return orders.get(actor.tenant()).siteInventory(actor, origin, sku, recheck);
+        return requireInstallation(actor.tenant()).orders().siteInventory(actor, origin, sku, lookupOnly, recheck);
     }
 
-    void refreshTools(Db03Actor actor) {
+    // Keep the result scoped to this request and to the exact definitions inspected by the gateway.
+    java.util.function.Predicate<JsonNode> checkOffers(
+            Db03Actor actor, List<? extends JsonNode> offers) {
+        var pending = new java.util.LinkedHashMap<String, JsonNode>();
+        for (var offer : offers) {
+            if (offer.has("tools")) ToolBinding.validateAll(offer.path("tools"));
+            for (var item : offer.path("tools"))
+                if (!ToolBinding.builtin(item)) pending.put(Secrets.digest(item), item);
+        }
+        var entries = List.copyOf(pending.entrySet());
+        var allowed = new java.util.HashSet<String>();
+        for (int i = 0; i < entries.size(); i += 32) {
+            var batch = entries.subList(i, Math.min(i + 32, entries.size()));
+            var endpoint = requireEndpoint(actor.tenant());
+            var request =
+                    endpoint.context(actor)
+                            .put("identityEpoch", actor.identityEpoch())
+                            .put(
+                                    "membershipEpoch",
+                                    db.transaction(() -> access.member(actor, actor.space())))
+                            .put("op", "checkUses");
+            var bindings = request.putObject("input").putArray("bindings");
+            for (var entry : batch) bindings.add(entry.getValue());
+            var response = endpoint.post("onboarding", Json.bytes(request));
+            var decisions = response.path("decisions");
+            if (!"verified".equals(response.path("state").asText())
+                    || !decisions.isArray()
+                    || decisions.size() != batch.size()) throw Failure.unavailable();
+            for (int n = 0; n < batch.size(); n++) {
+                var item = batch.get(n);
+                var decision = decisions.path(n);
+                if (decision.isNull()) continue;
+                if (!decision.equals(item.getValue().path("definitionDigest")))
+                    throw Failure.unavailable();
+                allowed.add(item.getKey());
+            }
+        }
+        return offer -> {
+            for (var tool : offer.path("tools"))
+                if (!ToolBinding.builtin(tool) && !allowed.contains(Secrets.digest(tool)))
+                    return false;
+            return true;
+        };
+    }
+
+    void checkUse(Db03Actor actor, JsonNode binding) {
+        var endpoint = requireEndpoint(actor.tenant());
+        var request =
+                endpoint.context(actor)
+                        .put("identityEpoch", actor.identityEpoch())
+                        .put(
+                                "membershipEpoch",
+                                db.transaction(() -> access.member(actor, actor.space())))
+                        .put("op", "checkUse");
+        request.set("input", binding);
+        var status = endpoint.post("onboarding", Json.bytes(request));
+        if (!"verified".equals(status.path("state").textValue())
+                || !binding.path("definitionDigest").equals(status.path("definitionDigest")))
+            throw Failure.unavailable();
+    }
+
+    void refreshTools(Db03Actor actor, String author, JsonNode bindings) {
         publication.remove(actor);
-        var endpoint = endpoints.get(actor.tenant());
-        if (endpoint == null) return;
+        var installation = installations.get(actor.tenant());
+        if (installation == null) return;
+        var endpoint = installation.gateway();
         db.transaction(() -> {
             access.require(actor, "enterprise.read");
             return null;
         });
         long deadline = System.nanoTime() + 3_000_000_000L;
-        var status = endpoint.post("availability", Json.bytes(endpoint.context(actor)));
-        if (!"ready".equals(status.path("state").textValue())) throw Failure.unavailable();
+        var input = DomainInput.object().put("author", author);
+        input.set("bindings", bindings);
+        var request =
+                endpoint.context(actor)
+                        .put("identityEpoch", actor.identityEpoch())
+                        .put(
+                                "membershipEpoch",
+                                db.transaction(() -> access.member(actor, actor.space())))
+                        .put("op", "checkBindings");
+        request.set("input", input);
+        var status = endpoint.post("onboarding", Json.bytes(request));
+        if (!"verified".equals(status.path("state").textValue())) throw Failure.unavailable();
+        var proofs = Fields.list(status, "proofs", 32);
+        if (proofs.size() != bindings.size()) throw Failure.mismatch();
+        db.transaction(
+                () -> {
+                    access.require(actor, "enterprise.read");
+                    if (access.member(actor, actor.space())
+                            != Fields.positive(request, "membershipEpoch"))
+                        throw Failure.forbidden();
+                    for (int i = 0; i < proofs.size(); i++)
+                        remember(actor, endpoint.client(), bindings.path(i), proofs.get(i));
+                    return null;
+                });
+        status.remove("proofs");
+        status.put("bound", Secrets.digest(bindings));
         publication.entrySet().removeIf(entry -> entry.getValue().until() <= System.nanoTime());
         if (publication.size() >= 1024 || deadline <= System.nanoTime()) throw Failure.unavailable();
         publication.put(actor, new ToolSnapshot(deadline, status));
     }
 
+    private void remember(
+            Db03Actor actor, String installation, JsonNode binding, JsonNode business) {
+        var key =
+                new EnterpriseStore.EnterpriseSupply(
+                        actor.tenant(), actor.space(), Secrets.digest(binding));
+        var prior = db.enterprise.read(key);
+        if (business.isNull()) {
+            if (prior != null) throw Failure.mismatch();
+            return;
+        }
+        var tool =
+                DomainInput.object()
+                        .put("installation", Fields.id(binding, "installation"))
+                        .put("action", Fields.string(binding.path("policy"), "action"))
+                        .put("effect", Fields.string(binding.path("policy"), "effect"));
+        var fields = tool.putArray("fields");
+        for (var field : binding.path("fields")) fields.addObject().set("name", field);
+        tool.set("parameters", binding.path("parameters"));
+        tool.set("business", business);
+        var proof =
+                MatchingEvidence.read(
+                        actor.space(), installation, Fields.id(binding, "serviceId"), tool);
+        if (proof == null) return;
+        String proofDigest = Secrets.digest(tool);
+        if (prior != null) {
+            if (!prior.proof_digest().equals(proofDigest)) throw Failure.mismatch();
+        } else {
+            String content = access.putContent(actor, "tool.business", tool);
+            DomainInput.changed(
+                    db.enterprise.write(
+                            new EnterpriseStore.EnterpriseProve(
+                                    key.tenantId(),
+                                    key.spaceId(),
+                                    key.bindingDigest(),
+                                    proofDigest,
+                                    content)));
+        }
+    }
+
+    // This records immutable business meaning only. Every use must still pass the gateway's current
+    // check.
+    List<SkillRequirements.Evidence> supplies(Db03Actor a, String source, JsonNode tools) {
+        var facts = new ArrayList<SkillRequirements.Evidence>();
+        for (var binding : tools) {
+            var key =
+                    new EnterpriseStore.EnterpriseSupply(
+                            a.tenant(), source, Secrets.digest(binding));
+            var stored = db.enterprise.read(key);
+            if (stored == null) continue;
+            var value = access.content(a, "tool.business", stored.content_id());
+            if (!stored.proof_digest().equals(Secrets.digest(value))) throw Failure.mismatch();
+            var proof =
+                    MatchingEvidence.read(
+                            source,
+                            Fields.id(binding, "installation"),
+                            Fields.id(binding, "serviceId"),
+                            value);
+            if (proof != null) facts.add(proof);
+        }
+        return facts;
+    }
+
     String requireTools(Db03Actor actor, JsonNode tools) {
         if (!tools.isArray()) throw Failure.invalid();
-        if (tools.isEmpty()) return Db03Access.digest(tools);
+        if (tools.isEmpty()) return Secrets.digest(tools);
         access.require(actor, "enterprise.read");
         var endpoint = requireEndpoint(actor.tenant());
         var snapshot = publication.get(actor);
         if (snapshot == null || snapshot.until() <= System.nanoTime()) throw Failure.unavailable();
         var status = snapshot.status();
-        var selected = new TreeMap<String, JsonNode>();
-        for (var input : tools) {
-            String name = Fields.id(DomainInput.object().set("tool", input), "tool");
-            if (selected.containsKey(name)) throw Failure.invalid();
-            for (var tool : status.path("tools")) {
-                if (name.equals(tool.path("tool").textValue()) && "user".equals(tool.path("mode").textValue())
-                        && Fields.bool(tool, "enabled") && Fields.positive(tool, "version") == 1
-                        && tool.path("fields").isArray() && !tool.path("fields").isEmpty()) selected.put(name, tool);
-            }
-            if (!selected.containsKey(name)) throw Failure.forbidden();
-        }
-        return Secrets.hash(endpoint.tenant(), endpoint.client(), Long.toString(Fields.positive(status, "policyVersion")),
-                Long.toString(Fields.positive(status, "toolVersion")), Secrets.hash(Json.bytes(selected)));
+        if (!Secrets.digest(tools).equals(status.path("bound").textValue()))
+            throw Failure.forbidden();
+        return Secrets.hash(endpoint.tenant(), endpoint.client(), Fields.id(status, "digest"));
     }
 
-    private Db03EnterpriseGateway requireEndpoint(String tenant) {
-        var endpoint = endpoints.get(tenant);
-        if (endpoint == null) throw Failure.unavailable();
-        return endpoint;
+    private Installation requireInstallation(String tenant) {
+        var installation = installations.get(tenant);
+        if (installation == null) throw Failure.unavailable();
+        return installation;
+    }
+
+    Db03EnterpriseGateway requireEndpoint(String tenant) {
+        return requireInstallation(tenant).gateway();
     }
 
     Object handle(Db03Actor actor, String operation, JsonNode input) {
@@ -125,15 +318,41 @@ final class Db03Enterprise {
                 Fields.shape(input);
                 access.require(actor, "enterprise.receipt");
                 access.require(actor, "jobs.read");
-                var ordersForTenant = orders.get(actor.tenant());
+                var domain = installations.get(actor.tenant());
                 if (actor.space() == null || actor.sessionId().startsWith("staff:")) throw Failure.forbidden();
-                return Map.of("items", ordersForTenant == null || !access.config().capabilities().contains("jobs")
-                        ? java.util.List.of() : ordersForTenant.todo(actor));
+                return Map.of("items", domain == null || !access.config().capabilities().contains("jobs")
+                        ? List.of() : domain.orders().todo(actor));
             });
-            default -> {
-                requireEndpoint(actor.tenant());
-                yield orders.get(actor.tenant()).handle(actor, operation, input);
+            default -> order(actor, operation, input);
+        };
+    }
+
+    private Object order(Db03Actor actor, String operation, JsonNode input) {
+        var domain = requireInstallation(actor.tenant());
+        if (domain.orders().jobs == null) throw Failure.unavailable();
+        if (actor.space() == null) throw Failure.forbidden();
+        String call = null;
+        boolean purchase;
+        if (input.has("id")) {
+            var item = db.transaction(() -> domain.orders().row(actor.tenant(), Fields.id(input, "id")));
+            if (item.site_request_id() != null) throw Failure.invisible();
+            call = item.call_id();
+            purchase = Db03EnterprisePurchase.TOOL.equals(item.tool());
+        } else if (input.has("operationId")) {
+            call = db.transaction(() -> domain.purchase().operation(actor, input));
+            purchase = call != null;
+        } else {
+            purchase = Db03EnterprisePurchase.TOOL.equals(input.path("tool").textValue());
+        }
+        if (!purchase) return domain.orders().handle(actor, operation, input);
+        return switch (operation) {
+            case "enterprise.prepare" -> domain.purchase().prepare(actor, input);
+            case "enterprise.confirm" -> domain.purchase().confirm(actor, input);
+            case "enterprise.receipt" -> {
+                Fields.shape(input, input.has("id") ? "id" : "operationId");
+                yield domain.shipment().receipt(actor, call);
             }
+            default -> throw Failure.forbidden(); // Only a claimed execution may dispatch.
         };
     }
 
@@ -159,7 +378,7 @@ final class Db03Enterprise {
         });
         boolean manager = !catalog && !grants.isEmpty();
         String permission = status ? (manager ? grants.values().iterator().next() : "enterprise.read") : grants.get(right);
-        if (status && !endpoints.containsKey(actor.tenant()))
+        if (status && !installations.containsKey(actor.tenant()))
             return Map.of("state", "unconfigured");
         var gateway = requireEndpoint(actor.tenant());
         var request = gateway.context(actor);
@@ -188,7 +407,7 @@ final class Db03Enterprise {
     }
 
     // Scoped grants replace the corresponding legacy grant, independently for editing and review.
-    private static Map<String,String> management(Set<String> permissions) {
+    static Map<String, String> management(Set<String> permissions) {
         var grants = new TreeMap<String,String>();
         for (String duty : java.util.List.of("manage","review")) {
             var explicit = java.util.List.of("tools." + duty, "policy." + duty);
@@ -226,9 +445,18 @@ final class Db03Enterprise {
     }
 
     Object gateway(String path, Headers headers, JsonNode input) {
-        String tenant = input.path(path.equals("/api/gateway/events") ? "tenantRef" : "tenant").textValue();
-        var endpoint = tenant == null ? null : endpoints.get(tenant);
-        if (endpoint == null || !endpoint.accepts(headers)) throw Db03Access.unauthorized();
-        return orders.get(tenant).gateway(path, input);
+        boolean event = path.equals("/api/gateway/events");
+        String tenant = input.path(event ? "tenantRef" : "tenant").textValue();
+        var domain = tenant == null ? null : installations.get(tenant);
+        if (domain == null || !domain.gateway().accepts(headers)) throw Db03Access.unauthorized();
+        if (event) return db.transaction(() -> domain.orders().receive(input));
+        boolean consume = switch (path) {
+            case "/api/gateway/dispatch-authorizations/check" -> false;
+            case "/api/gateway/dispatch-authorizations/consume" -> true;
+            default -> throw Failure.invisible();
+        };
+        return input.path("action").asText().startsWith("procurement.")
+                ? domain.shipment().verify(input, consume)
+                : domain.orders().verify(input, consume);
     }
 }

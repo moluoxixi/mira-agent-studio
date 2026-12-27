@@ -1,16 +1,17 @@
-import type { Database, Db03Actor, Json, Row } from '../core/public.ts'
+import type { Views } from '../core/public.ts'
+import type { Database, Db03Actor, Json } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 
 export type AuthoringJobs = {
-  resolveIntake(a: Db03Actor, input: Json): { basis: Row }
-  requireJob(a: Db03Actor, job: string): Row
+  resolveIntake(a: Db03Actor, input: Json): { basis: Views['GrantGetView'] }
+  requireJob(a: Db03Actor, job: string): Views['JobGetView']
   intakeReport(a: Db03Actor, job: string, input?: Json): Json
   file(a: Db03Actor, id: string): Json
   intakeRemaining(
     a: Db03Actor,
     route: Json,
     text: string,
-    lines: Row[],
+    lines: Views['IntakeLinesView'][],
     slots: number,
   ): { contextRemaining: number; modelRemainingBytes: number }
   submit(a: Db03Actor, input: Json, channel: 'intake'): Json
@@ -31,7 +32,13 @@ export type AuthoringModel = {
 }
 
 export type AuthoringEnterprise = {
-  siteInventory(a: Db03Actor, origin: string, sku: string, recheck: () => void): Promise<Json>
+  siteInventory(
+    a: Db03Actor,
+    origin: string,
+    sku: string,
+    lookupOnly: boolean,
+    recheck: () => void,
+  ): Promise<Json>
 }
 
 export class AuthoringPart {

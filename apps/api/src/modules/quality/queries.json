@@ -1,0 +1,103 @@
+{
+  "getQualityBodyByTeamKindId": {
+    "mode": "get",
+    "params": {"team": "text", "kind": "text", "id": "text"},
+    "select": ["body"],
+    "from": "quality",
+    "where": ["and", ["=", "team", ":team"], ["=", "kind", ":kind"], ["=", "id", ":id"]]
+  },
+  "listQualityBodyByTeamKindAgent": {
+    "mode": "all",
+    "params": {"team": "text", "kind": "text", "agent": "text"},
+    "select": ["body"],
+    "from": "quality",
+    "where": ["and", ["=", "team", ":team"], ["=", "kind", ":kind"], ["=", "agent", ":agent"]],
+    "order": ["-updated", "-rowid"]
+  },
+  "listQualityBodyByTeamKind": {
+    "mode": "all",
+    "params": {"team": "text", "kind": "text"},
+    "select": ["body"],
+    "from": "quality",
+    "where": ["and", ["=", "team", ":team"], ["=", "kind", ":kind"]],
+    "order": ["-updated", "-rowid"]
+  },
+  "saveQuality": {
+    "mode": "run",
+    "params": {"team": "text", "kind": "text", "id": "text", "agent": "text", "updated": "int", "due": "int?", "body": "text"},
+    "insert": "quality",
+    "values": {"team": ":team", "kind": ":kind", "id": ":id", "agent": ":agent", "updated": ":updated", "due": ":due", "body": ":body"},
+    "conflict": {"keys": ["team", "kind", "id"], "set": {"updated": "excluded.updated", "due": "excluded.due", "body": "excluded.body"}}
+  },
+  "getRunsBodyByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["body"],
+    "from": "runs",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "getJobsBodyByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "getSpacesBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "spaces",
+    "where": ["=", "id", ":id"]
+  },
+  "getConversationsBodyByTeamUserAgent": {
+    "mode": "get",
+    "params": {"team": "text", "user": "text", "agent": "text", "id": "text"},
+    "select": ["body"],
+    "from": "conversations",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"], ["=", "agent", ":agent"], ["=", "id", ":id"]]
+  },
+  "removeQualityByTeamKindId": {
+    "mode": "run",
+    "params": {"team": "text", "id": "text"},
+    "delete": "quality",
+    "where": ["and", ["=", "team", ":team"], ["=", "kind", {"value": "grant"}], ["=", "id", ":id"]]
+  },
+  "listRunsBodyByTeam": {
+    "mode": "all",
+    "params": {"team": "text", "agent": "text"},
+    "select": ["body"],
+    "from": "runs",
+    "where": ["and", ["=", "team", ":team"], ["=", ["json_extract", "body", {"value": "$.agentId"}], ":agent"]],
+    "order": ["-at"]
+  },
+  "hasStaffCasesByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "staffCases",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "id", ":id"],
+      ["or", ["is not", ["json_extract", "body", {"value": "$.takenBy"}], null], ["=", ["json_extract", "body", {"value": "$.status"}], {"value": "human"}]]
+    ],
+    "types": {"present": "int"}
+  },
+  "listRunsBodyByTeamForReport": {
+    "mode": "all",
+    "params": {"team": "text", "from": "int", "to": "int"},
+    "select": ["body"],
+    "from": "runs",
+    "where": ["and", ["=", "team", ":team"], ["between", "at", ":from", ":to"]],
+    "order": ["-at", "-rowid"]
+  },
+  "listQualityTeamIdByKind": {
+    "mode": "all",
+    "params": {"due": "int"},
+    "select": ["team", "id"],
+    "from": "quality",
+    "where": ["and", ["=", "kind", {"value": "policy"}], ["<=", "due", ":due"]],
+    "order": ["due"],
+    "limit": 8
+  }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { confirmedRoute, isJobDetail, type JobDetail } from './platform.ts'
-import { isAgentPath, isGrant, type AgentPath } from '../platform.ts'
+import { isAgentPath, isGrant, isJob, type AgentPath } from '../platform.ts'
 
 test('T11/T26 首问固定代付空间、同意状态和指定收件范围', () => {
   const offer: AgentPath = {
@@ -96,4 +96,33 @@ test('只显示当前任务的办理步骤、预约时间、原件和可复核�
   assert.ok(!isJobDetail({ ...task, files: [{ ...file, digest: 'wrong' }] }))
   assert.ok(!isJobDetail({ ...task, citations: [source, source] }))
   assert.ok(!isJobDetail({ ...task, citations: [{ ...source, citationId: 'etc?' }] }))
+})
+
+test('T76 只有待发送的库存读取或登记工具可以携带取消标记', () => {
+  const ready = {
+    jobId: 'job',
+    sessionId: 'chat',
+    attemptId: 'first',
+    agentId: 'inventory',
+    basisId: 'binding',
+    revision: 1,
+    round: 1,
+    version: 1,
+    updatedMs: 1,
+    state: 'ready',
+    tool: 'stock_lookup',
+    cancelReadyRead: true,
+  } as const
+  const key = 'A'.repeat(43) + '-' + 'b'.repeat(43)
+  for (const tool of ['stock_lookup', 'stock_availability', key]) assert.ok(isJob({ ...ready, tool }))
+  for (const tool of [
+    undefined,
+    'get_outbound',
+    'submit_outbound',
+    'purchase_fulfillment',
+    key.slice(1),
+    'a'.repeat(87),
+  ])
+    assert.ok(!isJob({ ...ready, tool }))
+  assert.ok(!isJob({ ...ready, state: 'succeeded' }))
 })

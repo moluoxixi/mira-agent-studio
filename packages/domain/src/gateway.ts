@@ -4,9 +4,9 @@ export type Enterprise = string
 export const gatewayServices = { inventory: '库存与订单', finance: '财务核对' }
 export type GatewayService = keyof typeof gatewayServices
 export const audiences = { internal: '内部团队', named: '指定应用', partner: '合作企业' }
-export type Audience = keyof typeof audiences
+type Audience = keyof typeof audiences
 export const receivers = { self: '实际主体', progress: '小王 · 仅进度', conclusion: '小林 · 仅结论' }
-export type Receiver = keyof typeof receivers
+type Receiver = keyof typeof receivers
 export const gatewayPurposes = {
   query: '本人查询',
   delegate: '个人委托',
@@ -46,7 +46,7 @@ export const gatewayVersions = [
   { version: 3, note: '商品查询改用商品编号 sku，需重新批准该项。其他能力沿用原授权。' },
 ]
 export type GatewayLimit = { minute: number; concurrent: number; daily: number }
-export type GatewayVersion = { version: number; at: number; retire: number; affected: string[] }
+type GatewayVersion = { version: number; at: number; retire: number; affected: string[] }
 export type TrustedBinding = {
   id: string
   client: string
@@ -231,12 +231,4 @@ export function eligible(
     (cap) =>
       allowed.includes(cap) && (grant.receiver === 'self' || ['lookup_cost', 'receipt_status'].includes(cap)),
   )
-}
-
-export type GatewayPanel = {
-  mode: 'configure' | 'apply' | 'review' | 'limit' | 'publish' | 'trial'
-  grant?: GatewayGrant
-  app?: GatewayApp
-  scope?: 'enterprise' | 'app' | 'service'
-  service?: GatewayService
 }

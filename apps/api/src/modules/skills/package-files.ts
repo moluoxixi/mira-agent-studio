@@ -1,3 +1,4 @@
+import { skillsQueries } from './repository.generated.ts'
 import { createHash } from 'node:crypto'
 import type { ResourceFile } from '@mira/contracts/files'
 import type { SkillDocument, SkillFileInfo, SkillFileResponse, SkillVersion } from '@mira/contracts/skills'
@@ -7,7 +8,7 @@ import { importSkill } from '@mira/domain/skill'
 import { isReference, maxSkillBytes, documentBytes } from '@mira/domain/skill-files'
 import { skillRight } from '@mira/domain/skill-access'
 import { maxSkillFiles, maxSkillFileBytes, skillFilesIssue, packagePath } from '@mira/domain/skill-files'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { AppError, allow, check, credential, list, number, required, text } from '../../domain/core.ts'
 
 export function checkManifest(value: unknown, slug: string, description: string, content: string) {
@@ -93,20 +94,18 @@ export function packageIndex(value: unknown, files: ResourceFile[], previous: Sk
 
 // Called within the existing workspace transaction. Content is scoped by
 // team and digest, so multiple versions can share a single stored object.
-export function storeSkillFiles(store: Store, team: Space, id: string, input: Action) {
+export function storeSkillFiles(store: Workspace, team: Space, id: string, input: Action) {
   if (input.packageFiles === undefined) return
   const index = last(required(team.skills.find((s) => s.id === id)).versions).packageFiles || []
-  const insert = store.db.prepare(
-    'INSERT INTO skillFiles(team,hash,body) VALUES(?,?,?) ON CONFLICT(team,hash) DO NOTHING',
-  )
+  const insert = skillsQueries(store.db).saveSkillFiles
   for (const [i, info] of index.entries()) {
     const data = bytes(input.packageFiles[i])
     check(sha(data) === info.sha256, '文件内容已变更，请重新提交', 409)
-    insert.run(team.id, info.sha256, data.toString('base64'))
+    insert({ team: team.id, hash: info.sha256, body: data.toString('base64') })
   }
 }
 
-export function readSkillFiles(store: Store, user: string, input: Action): SkillFileResponse {
+export function readSkillFiles(store: Workspace, user: string, input: Action): SkillFileResponse {
   const { team, me } = store.space(user, input.team)
   const id = text(input.id),
     v = number(input.v, 1000000)
@@ -133,9 +132,9 @@ export function readSkillFiles(store: Store, user: string, input: Action): Skill
       },
     }
   }
-  const read = store.db.prepare('SELECT body FROM skillFiles WHERE team=? AND hash=?')
+  const read = skillsQueries(store.db).getSkillFilesBodyByTeamHash
   const packageFiles = (version.packageFiles || []).map((info): SkillDocument => {
-    const row = read.get(team.id, info.sha256)
+    const row = read({ team: team.id, hash: info.sha256 })
     check(typeof row?.body === 'string', '此版本的文件缺失，请联系管理员检查备份', 409)
     const data = Buffer.from(row.body, 'base64')
     check(

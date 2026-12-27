@@ -1,13 +1,5 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { Gauge, Wallet } from '@lucide/vue'
-
-export default [
-  {
-    key: 'usage',
-    load: () => import('./index.vue'),
-    menu: { section: '管理', order: 7, label: '用量与预算', icon: Gauge },
-  },
-] satisfies Route[]
 
 export const platform = [
   {
@@ -30,6 +22,7 @@ export const platform = [
   },
   {
     key: 'quota',
+    detail: (parts, can) => parts.length === 1 && can('budget.requests'),
     group: '资源配置',
     label: '资源配额',
     icon: Wallet,

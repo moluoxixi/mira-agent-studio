@@ -1,4 +1,6 @@
+import { builtin, type ToolBinding } from '@mira/contracts/tool-binding'
 import {
+  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -16,36 +18,56 @@ import {
   type Json,
 } from '../core/public.ts'
 import { Purchase, TOOL } from './purchase.ts'
+import { Shipment } from './shipment.ts'
 import { envelope, execute, reserve } from './delivery.ts'
-import { INPUT, OUTPUT, RECEIPT, WRITE, actionFor, expect, optional, writing, type Ledger } from './ledger.ts'
+import { INPUT, OUTPUT, RECEIPT, WRITE, actionFor, expect, writing, type Ledger } from './ledger.ts'
 
+function registeredAction(binding: ToolBinding, args: Json) {
+  if (binding.policy.action === 'stock.submit') actionFor('submit_outbound', args)
+  if (Object.keys(args).length !== binding.parameters.length) throw Failure.invalid()
+  for (const p of binding.parameters) {
+    const value = args[p.name]
+    if (
+      typeof value !== 'string' &&
+      !(p.name === 'quantity' && binding.policy.action === 'stock.submit' && Number.isSafeInteger(value))
+    )
+      throw Failure.invalid()
+    if (!p.choices.includes(String(value))) throw Failure.forbidden()
+  }
+  return binding.policy.action
+}
 export class Orders {
   readonly ledger: Ledger
+  readonly purchase: Purchase
+  readonly shipment: Shipment
   constructor(ledger: Ledger) {
     this.ledger = ledger
+    this.purchase = new Purchase(ledger)
+    this.shipment = new Shipment(this.purchase)
   }
 
   todo(a: Db03Actor) {
     const { db, jobs, access } = this.ledger
     const permissions = access.permissions(a),
       items: Json[] = []
-    for (const row of db.all('enterprise.todo', a.tenant, space(a), a.actor, Date.now())) {
-      const jobId = row.text('job_id'),
-        tool = row.text('tool'),
-        state = row.text('state')
+    for (const row of db.jobs.enterpriseTodo({
+      tenantId: a.tenant,
+      spaceId: space(a),
+      actor: a.actor,
+      dueMs: Date.now(),
+    })) {
+      const jobId = row.job_id,
+        tool = requiredColumn(row.tool),
+        state = row.state
       try {
-        jobs.requireReceipt(a, jobId, tool)
+        const binding = jobs.toolBinding(a, jobId, tool)
         if (['waiting', 'confirm', 'ready', 'interaction_required', 'failed'].includes(state)) {
           if (
             !permissions.has(WRITE) ||
             (tool === 'cancel_outbound' && !permissions.has('enterprise.cancel'))
           )
             continue
-          if (
-            ['submit_outbound', 'cancel_outbound', 'purchase_fulfillment'].includes(tool) &&
-            !permissions.has('enterprise.confirm')
-          )
-            continue
+          if (binding.policy.intent && !permissions.has('enterprise.confirm')) continue
         }
         if (state === 'receipt' && !permissions.has('jobs.resume')) continue
         if (state === 'failed' && (!permissions.has('jobs.retry') || !jobs.purchaseState(a, jobId).retryable))
@@ -61,25 +83,33 @@ export class Orders {
   async handle(a: Db03Actor, operation: string, input: Json) {
     const ledger = this.ledger
     space(a)
-    if (
-      'id' in input &&
-      ledger.db.transaction(() => ledger.row(a.tenant, id(input, 'id')).fields.site_request_id != null)
-    )
-      throw Failure.invisible()
-    const purchase = new Purchase(ledger)
-    if (purchase.handles(a, input)) return purchase.handle(a, operation, input)
+    let isPurchase = input.tool === TOOL
+    let call: string | undefined
+    if ('id' in input) {
+      const item = ledger.db.transaction(() => ledger.row(a.tenant, id(input, 'id')))
+      if (item.site_request_id != null) throw Failure.invisible()
+      isPurchase = item.tool === TOOL
+      call = item.call_id
+    } else if ('operationId' in input) {
+      call = ledger.db.transaction(() => this.purchase.operation(a, input))
+      isPurchase = !!call
+    }
     switch (operation) {
       case 'enterprise.prepare':
-        return this.prepare(a, input)
+        return isPurchase ? this.purchase.prepare(a, input) : this.prepare(a, input)
       case 'enterprise.confirm':
-        return this.confirm(a, input)
+        return isPurchase ? this.purchase.confirm(a, input) : this.confirm(a, input)
       case 'enterprise.dispatch':
       case 'enterprise.continue':
+        if (isPurchase) throw Failure.forbidden()
         return this.dispatch(a, operation, input)
       case 'enterprise.receipt':
-        return this.receipt(a, input)
+        if (!isPurchase) return this.receipt(a, input)
+        shape(input, 'id' in input ? 'id' : 'operationId')
+        if (!call) throw Failure.invisible()
+        return this.shipment.receipt(a, call)
       default:
-        throw Failure.invisible()
+        throw isPurchase ? Failure.forbidden() : Failure.invisible()
     }
   }
 
@@ -107,11 +137,12 @@ export class Orders {
     const job = id(input, 'jobId'),
       step = id(input, 'step'),
       tool = id(input, 'tool')
-    const ordinal = positive(input, 'ordinal'),
-      action = actionFor(tool, args)
-    const fingerprint = hash(tool, digest(args))
     const ledger = this.ledger,
       { db, access, endpoint } = ledger
+    const bound = db.transaction(() => ledger.jobs.toolBinding(a, job, tool))
+    const ordinal = positive(input, 'ordinal')
+    const action = builtin(bound) ? actionFor(tool, args) : registeredAction(bound, args)
+    const fingerprint = hash(tool, digest(args))
     return access.command(
       a,
       'enterprise.prepare',
@@ -120,33 +151,38 @@ export class Orders {
         ledger.jobs.requireTool(a, job, tool)
         if (action === 'stock.receipt') access.require(a, RECEIPT)
         if (action === 'stock.cancel') ledger.original(a, args, false)
-        const prior = db.one('enterprise.original', a.tenant, endpoint.client, job, step, ordinal)
+        const prior = db.enterprise.enterpriseOriginal({
+          tenantId: a.tenant,
+          installationRef: endpoint.client,
+          jobId: job,
+          stepId: step,
+          ordinal,
+        })
         if (prior) {
-          const original = ledger.owned(a, prior.text('call_id'))
-          if (fingerprint !== original.text('input_digest')) throw new Failure(409, 'SUBMISSION_CONFLICT')
+          const original = ledger.owned(a, prior.call_id)
+          if (fingerprint !== original.input_digest) throw new Failure(409, 'SUBMISSION_CONFLICT')
           return ledger.view(original)
         }
         const call = Database.id()
         changed(
-          db.update(
-            'enterprise.prepare',
-            a.tenant,
-            call,
-            endpoint.client,
-            space(a),
-            a.actor,
-            a.identityEpoch,
-            access.member(a, space(a)),
-            job,
-            step,
+          db.enterprise.enterprisePrepare({
+            tenantId: a.tenant,
+            callId: call,
+            installationRef: endpoint.client,
+            spaceId: space(a),
+            memberId: a.actor,
+            identityEpoch: a.identityEpoch,
+            membershipEpoch: access.member(a, space(a)),
+            jobId: job,
+            stepId: step,
             ordinal,
             tool,
             action,
-            fingerprint,
-            access.putContent(a, INPUT, args),
-            writing(action) ? 'confirmation' : 'ready',
-            Date.now(),
-          ),
+            inputDigest: fingerprint,
+            inputRef: access.putContent(a, INPUT, args),
+            state: writing(action) ? 'confirmation' : 'ready',
+            updatedMs: Date.now(),
+          }),
         )
         return ledger.notify(a, call)
       },
@@ -173,43 +209,44 @@ export class Orders {
         const item = ledger.owned(a, call)
         ledger.enabled(a, item)
         const revision = positive(input, 'expectedRevision')
-        expect(revision === item.number('revision') && item.text('state') === 'confirmation')
-        const now = Date.now(),
-          expires = now + 300_000,
-          intent = Database.id()
-        changed(
-          db.update(
-            'enterprise.intent',
-            a.tenant,
-            call,
-            revision,
-            intent,
-            a.actor,
-            item.text('input_digest'),
-            decision,
-            now,
-            expires,
-          ),
-        )
-        changed(
-          db.update(
-            'enterprise.confirm',
-            decision === 'confirm' ? 'ready' : 'cancelled',
-            intent,
-            expires,
-            now,
-            a.tenant,
-            call,
-            revision,
-          ),
-        )
+        expect(revision === item.revision && item.state === 'confirmation')
+        const intent = Database.id(),
+          expires = ledger.recordIntent(a, item, decision, intent)
+        if (decision === 'confirm') {
+          const registration = ledger.jobs.toolBinding(a, requiredColumn(item.job_id), item.tool)
+          if (!builtin(registration)) {
+            const order = {
+              actor: a.actor,
+              callId: call,
+              execution: item.job_id,
+              step: item.step_id,
+              occurrence: item.ordinal,
+              registration,
+              args: access.content(a, INPUT, item.input_ref),
+              intentRef: intent,
+              intentRevision: item.intent_revision,
+              intentExpires: Math.floor(expires / 1000),
+            }
+            const orderRef = access.putContent(a, 'onboarding-order', order)
+            changed(
+              db.onboarding.onboardingCapture({
+                tenantId: a.tenant,
+                spaceId: space(a),
+                callId: call,
+                intentRef: intent,
+                orderRef,
+                expiresMs: expires,
+              }),
+            )
+          }
+        }
         return ledger.notify(a, call)
       },
       'enterprise.confirm',
       () => {
         const item = ledger.owned(a, call)
-        ledger.jobs.requireReceipt(a, item.text('job_id'), item.text('tool'))
-        if (item.text('action') === 'stock.cancel') access.require(a, 'enterprise.cancel')
+        ledger.jobs.requireReceipt(a, requiredColumn(item.job_id), item.tool)
+        if (item.action === 'stock.cancel') access.require(a, 'enterprise.cancel')
       },
     )
   }
@@ -218,13 +255,10 @@ export class Orders {
     const ledger = this.ledger
     const request = ledger.db.transaction(() => {
       const item = ledger.owned(a, call)
-      if (
-        item.text('state') !== 'interaction_required' ||
-        item.number('revision') !== positive(input, 'expectedRevision')
-      )
+      if (item.state !== 'interaction_required' || item.revision !== positive(input, 'expectedRevision'))
         return null
       ledger.enabled(a, item)
-      return { ...ledger.endpoint.context(a), callId: call, interactionId: item.text('interaction_id') }
+      return { ...ledger.endpoint.context(a), callId: call, interactionId: item.interaction_id }
     })
     if (!request) return
     const result = await ledger.endpoint.post('interactions/resolve', request)
@@ -239,6 +273,34 @@ export class Orders {
       command = id(input, 'requestId')
     const ledger = this.ledger,
       { db, access } = ledger
+    const check = db.transaction(() => {
+      const item = ledger.owned(a, call)
+      if (
+        item.action !== 'stock.submit' ||
+        !['ready', 'interaction_required'].includes(item.state) ||
+        builtin(ledger.jobs.toolBinding(a, requiredColumn(item.job_id), item.tool))
+      )
+        return null
+      ledger.enabled(a, item)
+      const pending = db.onboarding.onboardingPending({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        callId: call,
+        intentRef: requiredColumn(item.intent_ref),
+        nowMs: Date.now(),
+      })
+      if (!pending) throw new Failure(409, 'RECONFIRM_REQUIRED')
+      return {
+        ...ledger.endpoint.context(a),
+        identityEpoch: a.identityEpoch,
+        membershipEpoch: access.member(a, space(a)),
+        op: 'checkReviews',
+        input: access.content(a, 'onboarding-order', pending.order_ref),
+      }
+    })
+    if (check && (await ledger.endpoint.post('onboarding', check)).state !== 'verified')
+      throw Failure.forbidden()
+    await this.checkReadBinding(a, call)
     if (resume) await this.checkReady(a, call, input)
     access.command(
       a,
@@ -248,10 +310,10 @@ export class Orders {
         const item = ledger.owned(a, call)
         ledger.enabled(a, item)
         expect(
-          item.number('revision') === positive(input, 'expectedRevision') &&
-            item.text('state') === (resume ? 'interaction_required' : 'ready'),
+          item.revision === positive(input, 'expectedRevision') &&
+            item.state === (resume ? 'interaction_required' : 'ready'),
         )
-        if (writing(item.text('action')) && item.number('intent_expires_ms') <= Date.now())
+        if (writing(item.action) && item.intent_expires_ms <= Date.now())
           throw new Failure(409, 'RECONFIRM_REQUIRED')
         reserve(ledger, a, item, false, operation, command)
         return { id: call }
@@ -260,12 +322,35 @@ export class Orders {
     )
     const plan = db.transaction(() => {
       const item = ledger.owned(a, call)
-      const ticket = db.one('enterprise.originalEnvelope', a.tenant, call, operation, command)
-      if (ticket?.text('delivery') !== 'prepared') return null
+      const ticket = db.enterprise.enterpriseOriginalEnvelope({
+        tenantId: a.tenant,
+        callId: call,
+        command: operation,
+        requestId: command,
+      })
+      if (ticket?.delivery !== 'prepared') return null
       ledger.enabled(a, item)
       return envelope(ledger, a, item, ticket)
     })
     return plan ? execute(ledger, a, plan, WRITE) : db.transaction(() => ledger.response(a, call, WRITE))
+  }
+
+  private async checkReadBinding(a: Db03Actor, call: string) {
+    const { endpoint, db, access, jobs } = this.ledger
+    const proof = db.transaction(() => {
+      const item = this.ledger.owned(a, call)
+      if (item.action !== 'stock.read') return null
+      const binding = jobs.toolBinding(a, requiredColumn(item.job_id), item.tool)
+      if (builtin(binding)) return null
+      return {
+        ...endpoint.context(a),
+        identityEpoch: a.identityEpoch,
+        membershipEpoch: access.member(a, space(a)),
+        op: 'checkUse',
+        input: binding,
+      }
+    })
+    if (proof && (await endpoint.post('onboarding', proof)).state !== 'verified') throw Failure.forbidden()
   }
 
   // A receipt lookup may reconcile an already-sent write. It can never send an
@@ -280,45 +365,58 @@ export class Orders {
         ? db.transaction(() => {
             access.require(a, RECEIPT)
             return found(
-              db.one(
-                key === 'receiptId' ? 'enterprise.byReceipt' : 'enterprise.byOperation',
-                a.tenant,
-                ledger.endpoint.client,
-                space(a),
-                a.actor,
-                id(input, key),
-              ),
-            ).text('call_id')
+              key === 'receiptId'
+                ? db.enterprise.enterpriseByReceipt({
+                    tenantId: a.tenant,
+                    installationRef: ledger.endpoint.client,
+                    spaceId: space(a),
+                    memberId: a.actor,
+                    receiptId: id(input, key),
+                  })
+                : db.enterprise.enterpriseByOperation({
+                    tenantId: a.tenant,
+                    installationRef: ledger.endpoint.client,
+                    spaceId: space(a),
+                    memberId: a.actor,
+                    operationId: id(input, key),
+                  }),
+            ).call_id
           })
         : id(input, 'id')
+    await this.checkReadBinding(a, call)
     const plan = db.transaction(() => {
       access.require(a, RECEIPT)
       const item = ledger.owned(a, call)
-      ledger.jobs.requireReceipt(a, item.text('job_id'), item.text('tool'))
+      ledger.jobs.requireReceipt(a, requiredColumn(item.job_id), item.tool)
       const now = Date.now(),
-        state = item.text('state'),
-        write = writing(item.text('action'))
+        state = item.state,
+        write = writing(item.action)
       let stale = false
       if (state === 'sending') {
-        const pending = found(db.one('enterprise.latest', a.tenant, call))
-        stale = pending.number('expires_ms') <= now
+        const pending = found(db.enterprise.enterpriseLatest({ tenantId: a.tenant, callId: call }))
+        stale = pending.expires_ms <= now
         if (stale) {
-          changed(db.update('enterprise.delivered', 'closed', a.tenant, pending.text('outbox_id')))
-          if (pending.fields.consumed_ms == null) ledger.settle(a, pending, false)
+          changed(
+            db.enterprise.enterpriseDelivered({
+              delivery: 'closed',
+              tenantId: a.tenant,
+              outboxId: pending.outbox_id,
+            }),
+          )
+          if (pending.consumed_ms == null) ledger.settle(a, pending, false)
           if (!write) {
             ledger.outcome(item, {
               state: 'unknown',
-              operation: optional(item, 'operation_id'),
-              revision: item.number('operation_revision'),
-              business: optional(item, 'operation_status'),
+              operation: item.operation_id,
+              revision: item.operation_revision,
+              business: item.operation_status,
             })
             ledger.notify(a, call)
           }
         }
       }
       if (!write) return null
-      const expired =
-        item.number('intent_expires_ms') <= now && ['ready', 'interaction_required'].includes(state)
+      const expired = item.intent_expires_ms <= now && ['ready', 'interaction_required'].includes(state)
       if (stale || expired || state === 'unknown' || state === 'enterprise_pending')
         return reserve(ledger, a, item, true, 'receipt', Database.id())
       return null
@@ -328,10 +426,7 @@ export class Orders {
     return db.transaction(() => {
       const result = ledger.response(a, call, RECEIPT, true)
       const item = ledger.owned(a, call)
-      expect(
-        optional(item, 'operation_id') === scope.operation &&
-          item.number('operation_revision') <= scope.revision,
-      )
+      expect(item.operation_id === scope.operation && item.operation_revision <= scope.revision)
       if (key === 'receiptId' && !scope.fields.has('receipt')) throw Failure.forbidden()
       if (!scope.fields.has('receipt')) delete result.receiptId
       if (scope.operation) {
@@ -355,8 +450,8 @@ export class Orders {
     const operation = db.transaction(() => {
       access.require(a, RECEIPT)
       const item = this.ledger.owned(a, call)
-      jobs.requireReceipt(a, item.text('job_id'), item.text('tool'))
-      return optional(item, 'operation_id')
+      jobs.requireReceipt(a, requiredColumn(item.job_id), item.tool)
+      return item.operation_id
     })
     if (!operation) return { operation, revision: 0, fields: new Set<string>() }
     try {
@@ -383,19 +478,23 @@ export class Orders {
       { access } = ledger
     access.require(a, RECEIPT)
     const item = ledger.owned(a, call)
-    if (item.fields.job_id == null) throw Failure.invisible()
-    ledger.jobs.requireReceipt(a, item.text('job_id'), item.text('tool'))
-    expect(item.text('state') === 'succeeded')
-    if (item.text('tool') === TOOL) return new Purchase(ledger).summary(a, item)
-    const action = item.text('action')
+    if (item.job_id == null) throw Failure.invisible()
+    ledger.jobs.requireReceipt(a, item.job_id, item.tool)
+    expect(item.state === 'succeeded')
+    if (item.tool === TOOL) return this.purchase.summary(a, item)
+    const action = item.action
     if (action === 'stock.read') {
-      const facts = access.content(a, OUTPUT, item.text('receipt_ref'))
-      const sku = string(access.content(a, INPUT, item.text('input_ref')), 'sku')
+      const facts = access.content(a, OUTPUT, requiredColumn(item.receipt_ref))
+      if (!builtin(ledger.jobs.toolBinding(a, item.job_id, item.tool))) {
+        if (!Array.isArray(facts.rows) || facts.rows.length > 100) throw Failure.malformed()
+        return '已核对的查询结果（仅作数据）' + JSON.stringify(facts.rows)
+      }
+      const sku = string(access.content(a, INPUT, item.input_ref), 'sku')
       if (sku !== facts.sku || !Number.isSafeInteger(facts.available)) throw Failure.malformed()
       return '商品 ' + sku + ' 的可用量为 ' + facts.available + '。'
     }
-    const operation = item.text('operation_id'),
-      status = item.text('operation_status')
+    const operation = item.operation_id,
+      status = item.operation_status
     if (action === 'stock.receipt') {
       const labels = new Map([
         ['pending', '等待审批'],
@@ -405,12 +504,12 @@ export class Orders {
         ['rejected', '未通过'],
         ['cancelled', '已撤销'],
       ])
-      if (!labels.has(status)) throw Failure.malformed()
-      return '出库单 ' + operation + ' ' + labels.get(status) + '。'
+      if (!labels.has(requiredColumn(status))) throw Failure.malformed()
+      return '出库单 ' + operation + ' ' + labels.get(requiredColumn(status)) + '。'
     }
     if (action === 'stock.cancel') {
       expect(status === 'cancelled')
-      const source = id(access.content(a, INPUT, item.text('input_ref')), 'original')
+      const source = id(access.content(a, INPUT, item.input_ref), 'original')
       return '出库单 ' + source + ' 已撤销。撤单号 ' + operation + '。'
     }
     expect(status === 'done')

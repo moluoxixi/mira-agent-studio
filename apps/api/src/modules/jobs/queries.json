@@ -1,0 +1,342 @@
+{
+  "saveJobLeases": {
+    "mode": "get",
+    "params": {"attempt": "int", "owner": "text", "heartbeat": "int", "until": "int", "id": "text", "team": "text", "updated": "int"},
+    "insert": "jobLeases",
+    "fields": ["job", "team", "attempt", "owner", "epoch", "heartbeat", "until"],
+    "query": {"select": ["id", "team", ":attempt", ":owner", 1, ":heartbeat", ":until"], "from": "jobs", "where": ["and", ["=", "id", ":id"], ["=", "team", ":team"], ["=", "updated", ":updated"], ["<=", "due", ":heartbeat"], ["in", "status", {"value": "queued"}, {"value": "scheduled"}], ["=", ["json_extract", "body", {"value": "$.attempt"}], ":attempt"]]},
+    "conflict": {"keys": ["job"], "set": {"attempt": "excluded.attempt", "owner": "excluded.owner", "epoch": ["+", "jobLeases.epoch", 1], "heartbeat": "excluded.heartbeat", "until": "excluded.until"}, "where": ["and", ["=", "jobLeases.team", "excluded.team"], ["<=", "jobLeases.until", ":heartbeat"]]},
+    "returning": ["epoch"]
+  },
+  "hasJobLeasesByJobTeamAttempt": {
+    "mode": "get",
+    "params": {"job": "text", "team": "text", "attempt": "int", "owner": "text", "epoch": "int", "until": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "jobLeases",
+    "where": ["and",
+      ["=", "job", ":job"],
+      ["=", "team", ":team"],
+      ["=", "attempt", ":attempt"],
+      ["=", "owner", ":owner"],
+      ["=", "epoch", ":epoch"],
+      [">", "until", ":until"]
+    ],
+    "types": {"present": "int"}
+  },
+  "updateJobLeasesHeartbeatUntilByJobTeamAttempt": {
+    "mode": "run",
+    "params": {"heartbeat": "int", "until": "int", "job": "text", "team": "text", "attempt": "int", "owner": "text", "epoch": "int"},
+    "update": "jobLeases",
+    "set": {"heartbeat": ":heartbeat", "until": ":until"},
+    "where": ["and",
+      ["=", "job", ":job"],
+      ["=", "team", ":team"],
+      ["=", "attempt", ":attempt"],
+      ["=", "owner", ":owner"],
+      ["=", "epoch", ":epoch"],
+      [">", "until", ":heartbeat"]
+    ]
+  },
+  "updateJobLeasesEpochByJobTeamAttempt": {
+    "mode": "run",
+    "params": {"job": "text", "team": "text", "attempt": "int", "owner": "text", "epoch": "int", "until": "int"},
+    "update": "jobLeases",
+    "set": {"epoch": ["+", "epoch", 1]},
+    "where": ["and",
+      ["=", "job", ":job"],
+      ["=", "team", ":team"],
+      ["=", "attempt", ":attempt"],
+      ["=", "owner", ":owner"],
+      ["=", "epoch", ":epoch"],
+      [">", "until", ":until"]
+    ]
+  },
+  "updateJobLeasesUntilByJobTeamAttempt": {
+    "mode": "run",
+    "params": {"job": "text", "team": "text", "attempt": "int", "owner": "text", "epoch": "int"},
+    "update": "jobLeases",
+    "set": {"until": 0},
+    "where": ["and",
+      ["=", "job", ":job"],
+      ["=", "team", ":team"],
+      ["=", "attempt", ":attempt"],
+      ["=", "owner", ":owner"],
+      ["=", "epoch", ":epoch"],
+      ["<>", "until", 0]
+    ]
+  },
+  "addTerminalNotices": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "user": "text", "job": "text", "attempt": "int", "seq": "int", "terminal": "text?", "stamp": "text", "due": "int", "updated": "int"},
+    "insert": "terminalNotices",
+    "ignore": true,
+    "values": {"id": ":id", "team": ":team", "user": ":user", "job": ":job", "attempt": ":attempt", "seq": ":seq", "terminal": ":terminal", "stamp": ":stamp", "state": {"value": "waiting"}, "tries": 0, "due": ":due", "updated": ":updated"}
+  },
+  "getTerminalNoticesByTeamUserJob": {
+    "mode": "get",
+    "params": {"team": "text", "user": "text", "job": "text", "attempt": "int"},
+    "select": ["id", "state", "tries", "due", "updated"],
+    "from": "terminalNotices",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"], ["=", "job", ":job"], ["=", "attempt", ":attempt"]],
+    "order": ["-seq"],
+    "limit": 1
+  },
+  "getTerminalNoticesByTeamUserJobForRequestCheck": {
+    "mode": "get",
+    "params": {"team": "text", "user": "text", "job": "text", "attempt": "int", "id": "text"},
+    "select": ["id", "team", "user", "job", "attempt", "seq", "terminal", "stamp", "state", "tries", "due", "updated"],
+    "from": "terminalNotices",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"], ["=", "job", ":job"], ["=", "attempt", ":attempt"], ["=", "id", ":id"]]
+  },
+  "updateTerminalNoticesStateDueById": {
+    "mode": "run",
+    "params": {"due": "int", "updated": "int", "id": "text"},
+    "update": "terminalNotices",
+    "set": {"state": {"value": "query"}, "due": ":due", "updated": ":updated"},
+    "where": ["=", "id", ":id"]
+  },
+  "updateTerminalNoticesStateTriesByIdStateTries": {
+    "mode": "run",
+    "params": {"updated": "int", "due": "int", "id": "text", "state": "text", "tries": "int"},
+    "update": "terminalNotices",
+    "set": {"state": {"value": "sending"}, "tries": ["+", "tries", 1], "updated": ":updated", "due": ":due"},
+    "where": ["and", ["=", "id", ":id"], ["=", "state", ":state"], ["=", "tries", ":tries"]]
+  },
+  "updateTerminalNoticesStateUpdatedByIdStateTries": {
+    "mode": "run",
+    "params": {"state": "text", "updated": "int", "due": "int", "id": "text", "tries": "int"},
+    "update": "terminalNotices",
+    "set": {"state": ":state", "updated": ":updated", "due": ":due"},
+    "where": ["and", ["=", "id", ":id"], ["=", "state", {"value": "sending"}], ["=", "tries", ":tries"]]
+  },
+  "updateTerminalNoticesStateByState": {
+    "mode": "run",
+    "params": {"due": "int"},
+    "update": "terminalNotices",
+    "set": {"state": {"value": "query"}},
+    "where": ["and", ["=", "state", {"value": "sending"}], ["<=", "due", ":due"]]
+  },
+  "removeTerminalNoticesByState": {
+    "mode": "run",
+    "params": {"updated": "int"},
+    "delete": "terminalNotices",
+    "where": ["and", ["<", "updated", ":updated"], ["in", "state", {"value": "blocked"}, {"value": "done"}]]
+  },
+  "listTerminalNoticesByState": {
+    "mode": "all",
+    "params": {"due": "int"},
+    "select": ["id", "team", "user", "job", "attempt", "seq", "terminal", "stamp", "state", "tries", "due", "updated"],
+    "from": "terminalNotices",
+    "where": ["and", ["in", "state", {"value": "waiting"}, {"value": "query"}], ["<=", "due", ":due"]],
+    "order": ["due"],
+    "limit": 8
+  },
+  "hasJobsByTeam": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text", "key": "text", "commandPath": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "jobs",
+    "where": ["and", ["=", "team", ":team"], ["<>", "id", ":id"], ["instr", "body", ":key"], ["is not", ["json_type", "body", ":commandPath"], null]],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasSessionsByDigestUser": {
+    "mode": "get",
+    "params": {"digest": "text", "user": "text", "expires": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "sessions",
+    "where": ["and", ["=", "digest", ":digest"], ["=", "user", ":user"], [">", "expires", ":expires"]],
+    "types": {"present": "int"}
+  },
+  "getJobsBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["=", "id", ":id"]
+  },
+  "getConversationsScopeBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["scope", "body"],
+    "from": "conversations",
+    "where": ["=", "id", ":id"]
+  },
+  "saveConversations": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "user": "text", "agent": "text", "scope": "text", "updated": "int", "body": "text"},
+    "insert": "conversations",
+    "values": {"id": ":id", "team": ":team", "user": ":user", "agent": ":agent", "scope": ":scope", "updated": ":updated", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"updated": "excluded.updated", "body": "excluded.body"}}
+  },
+  "listJobsBodyBySession": {
+    "mode": "all",
+    "params": {"session": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["=", "session", ":session"],
+    "order": ["rowid"]
+  },
+  "getJobsBodyByTeamUserId": {
+    "mode": "get",
+    "params": {"team": "text", "user": "text", "id": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"], ["=", "id", ":id"]]
+  },
+  "getJobsIdBySession": {
+    "mode": "get",
+    "params": {"session": "text"},
+    "select": ["id"],
+    "from": "jobs",
+    "where": ["=", "session", ":session"],
+    "order": ["-rowid"],
+    "limit": 1
+  },
+  "saveJobs": {
+    "mode": "run",
+    "params": {"id": "text", "team": "text", "user": "text", "session": "text", "status": "text?", "due": "int", "updated": "int", "body": "text"},
+    "insert": "jobs",
+    "values": {"id": ":id", "team": ":team", "user": ":user", "session": ":session", "status": ":status", "due": ":due", "updated": ":updated", "body": ":body"},
+    "conflict": {"keys": ["id"], "set": {"status": "excluded.status", "due": "excluded.due", "updated": "excluded.updated", "body": "excluded.body"}}
+  },
+  "getJobsNByUserStatus": {
+    "mode": "get",
+    "params": {"user": "text"},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "jobs",
+    "where": ["and", ["=", "user", ":user"], ["in", "status", {"value": "scheduled"}, {"value": "approval"}, {"value": "running"}, {"value": "queued"}]],
+    "types": {"n": "int"}
+  },
+  "listJobsBodyByTeamUser": {
+    "mode": "all",
+    "params": {"team": "text", "user": "text", "agent": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "user", ":user"],
+      ["=", ["json_extract", "body", {"value": "$.agent"}], ":agent"],
+      ["=", ["json_extract", "body", {"value": "$.via"}], {"value": "a2a"}]
+    ],
+    "order": ["-updated"]
+  },
+  "listConversationsScopeBodyByTeamUser": {
+    "mode": "all",
+    "params": {"team": "text", "user": "text"},
+    "select": ["scope", "body"],
+    "from": "conversations",
+    "where": ["and", ["=", "team", ":team"], ["=", "user", ":user"]],
+    "order": ["-updated"]
+  },
+  "listJobsByTeamUser": {
+    "mode": "all",
+    "params": {"team": "text", "user": "text", "term": "text"},
+    "select": ["id", "session", {"as": "question", "expr": ["json_extract", "body", {"value": "$.text"}]}, {"as": "answer", "expr": ["json_extract", "body", {"value": "$.answer"}]}],
+    "from": "jobs",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "user", ":user"],
+      ["or", ["instr", ["lower", ["json_extract", "body", {"value": "$.text"}]], ":term"], ["instr", ["lower", ["json_extract", "body", {"value": "$.answer"}]], ":term"]]
+    ],
+    "order": ["-rowid"],
+    "types": {"question": "text?", "answer": "text?"}
+  },
+  "listJobsQuestionBodyByTeamUserStatus": {
+    "mode": "all",
+    "params": {"user": "text", "team": "text", "canReadAll": "int"},
+    "select": [{"as": "question", "expr": ["case", null, [[["=", "user", ":user"], ["substr", ["json_extract", "body", {"value": "$.text"}], 1, 65]]], null]}, {"as": "body", "expr": ["json_remove", "body", {"value": "$.files"}, {"value": "$.text"}, {"value": "$.evidence"}, {"value": "$.collaborators"}, {"value": "$.answer"}, {"value": "$.history"}, {"value": "$.dataVerification"}, {"value": "$.policyVerification"}, {"value": "$.verification"}, {"value": "$.progress.artifacts"}]}],
+    "from": "jobs",
+    "where": ["and", ["=", "team", ":team"], ["or", ["=", "user", ":user"], ["and", ["=", "status", {"value": "approval"}], ["=", ":canReadAll", 1]]]],
+    "order": ["-updated", "-rowid"],
+    "types": {"question": "text?", "body": "text"}
+  },
+  "getRunsRatingByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text", "user": "text"},
+    "select": [{"as": "rating", "expr": ["json_extract", "body", {"value": "$.rating"}]}],
+    "from": "runs",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"], ["=", ["json_extract", "body", {"value": "$.user"}], ":user"]],
+    "types": {"rating": "text?"}
+  },
+  "getJobsBodyByUserTeam": {
+    "mode": "get",
+    "params": {"user": "text", "team": "text", "messageKey": "text", "channel": "text", "caller": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and",
+      ["=", "user", ":user"],
+      ["=", "team", ":team"],
+      ["=", ["json_extract", "body", {"value": "$.messageId"}], ":messageKey"],
+      ["=", ["json_extract", "body", {"value": "$.via"}], ":channel"],
+      ["=", ["coalesce", ["json_extract", "body", {"value": "$.caller"}], {"value": ""}], ":caller"]
+    ]
+  },
+  "updateJobLeasesUntil": {
+    "mode": "run",
+    "params": {},
+    "update": "jobLeases",
+    "set": {"until": 0},
+    "where": ["<>", "until", 0]
+  },
+  "listJobsBodyByStatus": {
+    "mode": "all",
+    "params": {},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["=", "status", {"value": "running"}]
+  },
+  "getOperationsStateByTeamIdJob": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text", "job": "text"},
+    "select": [{"as": "state", "expr": ["json_extract", "body", {"value": "$.state"}]}],
+    "from": "operations",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"], ["=", "job", ":job"]],
+    "types": {"state": "text?"}
+  },
+  "getJobsBodyByIdStatus": {
+    "mode": "get",
+    "params": {"id": "text", "due": "int"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and", ["=", "id", ":id"], ["in", "status", {"value": "scheduled"}, {"value": "queued"}], ["<=", "due", ":due"]]
+  },
+  "listJobsBodyByStatusForInvalidate": {
+    "mode": "all",
+    "params": {},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["in", "status", {"value": "scheduled"}, {"value": "approval"}, {"value": "queued"}]
+  },
+  "getJobsBodyByIdStatusUpdated": {
+    "mode": "get",
+    "params": {"id": "text", "status": "text", "updated": "int"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and", ["=", "id", ":id"], ["=", "status", ":status"], ["=", "updated", ":updated"]]
+  },
+  "listJobsBodyByStatusForPump": {
+    "mode": "all",
+    "params": {"due": "int"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["and", ["in", "status", {"value": "scheduled"}, {"value": "queued"}], ["<=", "due", ":due"]],
+    "order": ["due", "rowid"],
+    "limit": 80
+  },
+  "getJobsUpdatedStatusById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["updated", "status"],
+    "from": "jobs",
+    "where": ["=", "id", ":id"]
+  },
+  "getJobsBodyByIdOwnerStatus": {
+    "mode": "get",
+    "params": {"id": "text", "owner": "text"},
+    "select": ["j.body"],
+    "from": {"table": "jobs", "as": "j"},
+    "joins": [{"from": {"table": "jobLeases", "as": "l"}, "on": ["=", "j.id", "l.job"]}],
+    "where": ["and", ["=", "j.id", ":id"], ["=", "l.owner", ":owner"], ["=", "j.status", {"value": "running"}], ["=", "l.until", 0]]
+  }
+}

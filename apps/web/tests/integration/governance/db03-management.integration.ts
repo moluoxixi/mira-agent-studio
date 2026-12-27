@@ -35,7 +35,7 @@ test('EA17 · 菜单和深链分开判定本人用量、企业统计、配额、
       assert.equal(routes.resolve(key, can, 'sales')?.key, target === key ? target : undefined)
       assert.equal(routes.resolve(key + '/old', can, 'sales'), undefined)
     }
-    assert.equal(routes.resolve('changes', can, null)?.key, target === 'audit' ? 'audit' : undefined)
+    assert.equal(routes.resolve('changes', can, null), undefined)
   }
   assert.deepEqual(
     routes.navigation((p) => p === 'log.export', 'sales'),
@@ -49,7 +49,7 @@ test('EA17 · 菜单和深链分开判定本人用量、企业统计、配额、
 })
 
 test('EA17 · 切换主体后不接收迟到的个人用量，失权立即清空并停止加载', async (t) => {
-  const { mount, imports, read } = visit(t, 'my-usage', {})
+  const { mount, imports, read } = visit(t, 'my-usage')
   const principal = ref({ actor: 'a' })
   let allowed = true
   let count = 0
@@ -78,7 +78,7 @@ test('EA17 · 切换主体后不接收迟到的个人用量，失权立即清空
 })
 
 test('EA17 · 单独改额只查规则版本，确认前不写，过期申请无法批准', async (t) => {
-  const { mount, imports, read, browser } = visit(t, 'quota', {})
+  const { mount, imports, read, browser } = visit(t, 'quota')
   const base = 'modules/management/'
   const rights = new Set(['budget.quota'])
   imports['utils/request/platform'] = { can: (p: string) => rights.has(p), requestId: () => 'change' }
@@ -126,7 +126,7 @@ test('EA17 · 单独改额只查规则版本，确认前不写，过期申请无
 })
 
 test('EA17 · 日志导出只含所筛选的摘要，独立撤销导出权或离开页面后不下载', async (t) => {
-  const { mount, imports, read, current } = visit(t, 'logs', {})
+  const { mount, imports, read, current } = visit(t, 'logs')
   const base = 'modules/management/'
   const rights = new Set(['log.read'])
   imports['utils/request/platform'] = {
@@ -175,7 +175,7 @@ test('EA17 · 日志导出只含所筛选的摘要，独立撤销导出权或离
 })
 
 test('从待办打开指定额度申请，撤权或失效不回退到另一笔', async (t) => {
-  const { mount, imports, read } = visit(t, 'quota/mine', {})
+  const { mount, imports, read } = visit(t, 'quota/mine')
   const base = 'modules/management/'
   imports['utils/request/platform'] = { can: (key: string) => key === 'budget.requests' }
   imports['composables/useOperation'] = read('composables/useOperation.ts')
@@ -194,7 +194,7 @@ test('工作首页按职责呈现待办与空态，任务追溯逐项解释无�
   compileView(base + 'home/pages/db03/index.vue')
   const panel = compileView('modules/management/runs/components/TaskTrace/index.vue')
   assertGuardedButtons(panel.source)
-  const { mount, imports, read } = visit(t, 'home', {})
+  const { mount, imports, read } = visit(t, 'home')
   imports['utils/request/platform'] = { can: () => false }
   imports['composables/useOperation'] = read('composables/useOperation.ts')
   let response = {
@@ -214,7 +214,7 @@ test('工作首页按职责呈现待办与空态，任务追溯逐项解释无�
 
 test('企业提醒与站内权限分别确认，待核只查原号，撤销同意后清空结果', async (t) => {
   const base = 'modules/workbench/inbox/'
-  const { mount, imports, read } = visit(t, 'notices', {})
+  const { mount, imports, read } = visit(t, 'notices')
   imports['utils/request/platform'] = { can: () => true, explain: (error: Error) => error.message }
   imports['composables/useOperation'] = read('composables/useOperation.ts')
   imports['modules/management/governance/public'] = {
@@ -266,7 +266,7 @@ test('企业提醒与站内权限分别确认，待核只查原号，撤销同�
 })
 
 test('按原单追溯只显示本次所选任务，切换条件后撤下原结果并丢弃晚到的明细', async (t) => {
-  const { mount, imports, read } = visit(t, 'runs', {})
+  const { mount, imports, read } = visit(t, 'runs')
   const base = 'modules/management/'
   const auth = new Set(['jobs.read', 'governance.search', 'governance.trace', 'enterprise.receipt'])
   imports['utils/request/platform'] = { can: (key: string) => auth.has(key) }
@@ -316,7 +316,7 @@ test('按原单追溯只显示本次所选任务，切换条件后撤下原结�
 })
 
 test('核验与反馈选中任务即开始切换，未接受或正忙时保留原选项', async (t) => {
-  const { mount } = visit(t, 'verification', {})
+  const { mount } = visit(t, 'verification')
   const props = { items: [{ jobId: 'v2' }, { jobId: 'v1' }], selected: 'v2', why: '' }
   const selected: string[] = []
   const choice = await mount<[string, string]>(
@@ -336,7 +336,7 @@ test('核验与反馈选中任务即开始切换，未接受或正忙时保留�
 })
 
 test('核验切任务立即撤下旧附件、工作表和校正，等待期间不能按旧依据发起新批次', async (t) => {
-  const { mount, imports, read } = visit(t, 'verification', {})
+  const { mount, imports, read } = visit(t, 'verification')
   const pending = deferred<{ jobId: string; attemptId: string; answer: object }>()
   const oldSheet = deferred<{ table: string; totalRows: number }>()
   let lastSignal: AbortSignal | undefined
@@ -408,7 +408,7 @@ test('核验切任务立即撤下旧附件、工作表和校正，等待期间�
 })
 
 test('同一对象追加保全时须重选原因，翻页后仍识别已生效的原因', async (t) => {
-  const { mount, imports, read } = visit(t, 'recovery', {})
+  const { mount, imports, read } = visit(t, 'recovery')
   const base = 'modules/management/'
   const dispute = { category: 'attachments', objectId: 'file1', holdId: 'first', reason: 'dispute' }
   const legal = { ...dispute, holdId: 'second', reason: 'legal' }
@@ -446,7 +446,7 @@ test('同一对象追加保全时须重选原因，翻页后仍识别已生效�
 })
 
 test('治理时间线按显示精度合并重复的发现记录，保留后续交接和延迟检测', async (t) => {
-  const { mount, imports, read } = visit(t, 'governance', {})
+  const { mount, imports, read } = visit(t, 'governance')
   imports['utils/request/platform'] = { can: () => false }
   imports['composables/useOperation'] = read('composables/useOperation.ts')
   imports['modules/management/governance/composables/useRecords'] = {

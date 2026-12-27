@@ -1,0 +1,28 @@
+{
+  "onboarding.request": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "actor": "text", "requestId": "text", "identityEpoch": "int", "membershipEpoch": "int"},
+    "select": ["operation"],
+    "from": "m_onboarding_request",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "actor", ":actor"], ["=", "request_id", ":requestId"], ["=", "identity_epoch", ":identityEpoch"], ["=", "membership_epoch", ":membershipEpoch"]]
+  },
+  "onboarding.reserve": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "actor": "text", "requestId": "text", "identityEpoch": "int", "membershipEpoch": "int", "operation": "text", "createdMs": "int"},
+    "insert": "m_onboarding_request",
+    "values": {"tenant_id":":tenantId", "space_id":":spaceId", "actor":":actor", "request_id":":requestId", "identity_epoch":":identityEpoch", "membership_epoch":":membershipEpoch", "operation":":operation", "created_ms":":createdMs"}
+  },
+  "onboarding.pending": {
+    "mode":"one",
+    "params":{"tenantId":"text","spaceId":"text","callId":"text","intentRef":"text","nowMs":"int"},
+    "select":["order_ref"],
+    "from":"m_onboarding_review",
+    "where":["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","call_id",":callId"],["=","intent_ref",":intentRef"],[">","expires_ms",":nowMs"]]
+  },
+  "onboarding.capture": {
+    "mode":"write",
+    "params":{"tenantId":"text","spaceId":"text","callId":"text","intentRef":"text","orderRef":"text","expiresMs":"int"},
+    "insert":"m_onboarding_review",
+    "values":{"tenant_id":":tenantId","space_id":":spaceId","call_id":":callId","intent_ref":":intentRef","order_ref":":orderRef","expires_ms":":expiresMs"}
+  }
+}

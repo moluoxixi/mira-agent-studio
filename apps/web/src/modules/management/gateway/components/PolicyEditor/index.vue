@@ -16,9 +16,7 @@ import OpeningFields from '../OpeningFields/index.vue'
 import type { Query } from '../../client.ts'
 const props = defineProps<{
   actor: string
-  admin: boolean
-  review: boolean
-  rights?: readonly GatewayRight[]
+  rights: readonly GatewayRight[]
   load: (input: Query) => Promise<Policy>
 }>()
 const channels = { external: '外部应用', internal: '工作台', reconcile: '受限核对' }
@@ -31,8 +29,7 @@ const policy = ref<Policy>(),
   busy = ref(false),
   editing = ref(false)
 function granted(right: GatewayRight) {
-  const local = props.rights?.includes(right) ?? (right.endsWith('.manage') ? props.admin : props.review)
-  return local && (policy.value?.management?.includes(right) ?? !props.rights)
+  return props.rights.includes(right) && !!policy.value?.management?.includes(right)
 }
 const toolsAdmin = computed(() => granted('tools.manage'))
 const toolsReview = computed(() => granted('tools.review'))

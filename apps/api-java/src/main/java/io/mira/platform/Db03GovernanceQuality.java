@@ -1,17 +1,20 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import io.mira.platform.governance.VerificationTable;
-
-import java.util.HashMap;
-import java.util.Map;
-
 import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.choice;
 import static io.mira.platform.DomainInput.conflict;
 import static io.mira.platform.DomainInput.found;
 import static io.mira.platform.DomainInput.object;
-import static io.mira.platform.DomainInput.only;
+import static io.mira.platform.protocol.Fields.choice;
+import static io.mira.platform.protocol.Fields.only;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import io.mira.platform.governance.VerificationTable;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+
+import java.util.HashMap;
+import java.util.Map;
 
 final class Db03GovernanceQuality {
     private record Evidence(VerificationTable table, String source, String answer) {}
@@ -28,48 +31,70 @@ final class Db03GovernanceQuality {
     Object handle(Db03Actor actor, String operation, JsonNode input) {
         if (operation.equals("quality.list") || operation.equals("verification.progress")
                 || operation.equals("verification.batches")) {
-            return db.transaction(() -> {
-                access.require(actor, operation);
-                if (operation.equals("verification.batches")) {
-                    if (input.has("view")) return preview(actor, input);
-                    Fields.shape(input, "jobId");
-                    String job = Fields.id(input, "jobId");
-                    var current = jobs.requireJob(actor, job);
-                    var result = object();
-                    var material = jobs.material(actor, job);
-                    var tables = result.putArray("tables");
-                    VerificationTable.tables(Fields.string(material, "text")).forEach(tables::add);
-                    var files = result.putArray("files");
-                    for (var file : material.path("files")) {
-                        if (!file.hasNonNull("text")) continue;
-                        var names = files.addObject().put("fileId", Fields.id(file, "fileId"))
-                                .put("name", Fields.string(file, "name")).putArray("tables");
-                        VerificationTable.tables(Fields.string(file, "text")).forEach(names::add);
-                    }
-                    var items = result.putArray("items");
-                    for (var row : db.all("verification.batches", actor.tenant(), job, actor.actor(),
-                            current.text("attempt_id"))) items.addObject().put("batchId", row.text("batchId"))
-                            .put("table", row.text("sheet")).put("fileId", row.text("fileId"))
-                            .put("totalRows", row.number("totalRows")).put("nextRow", row.number("nextRow"))
-                            .put("lastRow", row.number("lastRow")).put("createdMs", row.number("createdMs"));
-                    return result;
-                }
-                if (operation.equals("quality.list")) {
-                    Fields.shape(input, "jobId");
-                    String job = Fields.id(input, "jobId");
-                    jobs.requireJob(actor, job);
-                    return Map.of("items", db.all("quality.list", actor.tenant(), job, actor.actor()).stream()
-                            .map(Database.Row::fields).toList());
-                }
-                only(input, "batchId", "after");
-                var batch = batch(actor, input);
-                var evidence = current(actor, batch);
-                long after = input.has("after") ? Db03Budget.amount(input, "after") : 0;
-                var result = status(batch, evidence.table());
-                result.put("items", db.all("verification.rows", actor.tenant(), batch.text("batch_id"), after)
-                        .stream().map(Database.Row::fields).toList());
-                return result;
-            });
+            return db.transaction(
+                    () -> {
+                        access.require(actor, operation);
+                        if (operation.equals("verification.batches")) {
+                            if (input.has("view")) return preview(actor, input);
+                            Fields.shape(input, "jobId");
+                            String job = Fields.id(input, "jobId");
+                            var current = jobs.requireJob(actor, job);
+                            var result = object();
+                            var material = jobs.material(actor, job);
+                            var tables = result.putArray("tables");
+                            VerificationTable.tables(Fields.string(material, "text"))
+                                    .forEach(tables::add);
+                            var files = result.putArray("files");
+                            for (var file : material.path("files")) {
+                                if (!file.hasNonNull("text")) continue;
+                                var names =
+                                        files.addObject()
+                                                .put("fileId", Fields.id(file, "fileId"))
+                                                .put("name", Fields.string(file, "name"))
+                                                .putArray("tables");
+                                VerificationTable.tables(Fields.string(file, "text"))
+                                        .forEach(names::add);
+                            }
+                            var items = result.putArray("items");
+                            for (var row :
+                                    db.governance.list(
+                                            new GovernanceStore.VerificationBatches(
+                                                    actor.tenant(),
+                                                    job,
+                                                    actor.actor(),
+                                                    current.attempt_id())))
+                                items.addObject()
+                                        .put("batchId", row.batchId())
+                                        .put("table", row.sheet())
+                                        .put("fileId", row.fileId())
+                                        .put("totalRows", row.totalRows())
+                                        .put("nextRow", row.nextRow())
+                                        .put("lastRow", row.lastRow())
+                                        .put("createdMs", row.createdMs());
+                            return result;
+                        }
+                        if (operation.equals("quality.list")) {
+                            Fields.shape(input, "jobId");
+                            String job = Fields.id(input, "jobId");
+                            jobs.requireJob(actor, job);
+                            return Map.of(
+                                    "items",
+                                    db.governance.list(
+                                            new GovernanceStore.QualityList(
+                                                    actor.tenant(), job, actor.actor())));
+                        }
+                        only(input, "batchId", "after");
+                        var batch = batch(actor, input);
+                        var evidence = current(actor, batch);
+                        long after = input.has("after") ? Fields.nonNegativeInteger(input, "after") : 0;
+                        var result = status(batch, evidence.table());
+                        result.put(
+                                "items",
+                                db.governance.list(
+                                        new GovernanceStore.VerificationRows(
+                                                actor.tenant(), batch.batch_id(), after)));
+                        return result;
+                    });
         }
         return access.command(actor, operation, operation, input, receipt -> {
             if (operation.equals("verification.start")) current(actor, batch(actor, receipt));
@@ -85,9 +110,9 @@ final class Db03GovernanceQuality {
         });
     }
 
-    private Database.Row verifyAttempt(Db03Actor actor, String job, String attempt) {
+    private JobsStore.JobGetView verifyAttempt(Db03Actor actor, String job, String attempt) {
         var row = jobs.requireJob(actor, job);
-        if (!attempt.equals(row.text("attempt_id")) || !"succeeded".equals(row.text("state")))
+        if (!attempt.equals(row.attempt_id()) || !"succeeded".equals(row.state()))
             throw Failure.mismatch();
         return row;
     }
@@ -99,27 +124,47 @@ final class Db03GovernanceQuality {
         var row = verifyAttempt(actor, job, attempt);
         String category = choice(input, "category", "incorrect", "incomplete", "unclear", "helpful");
         String comment = input.has("comment") ? DomainInput.text(input, "comment", 2000) : "";
-        var body = object().put("comment", comment).put("answerDigest", Db03Access.digest(jobs.answer(actor, job)));
+        var body = object().put("comment", comment).put("answerDigest", Secrets.digest(jobs.answer(actor, job)));
         String ref = access.putContent(actor, "quality.feedback", body);
         String feedback = Database.id();
         String id = Database.id();
-        changed(db.update("quality.feedback", actor.tenant(), feedback, job, attempt, actor.actor(), category,
-                ref, System.currentTimeMillis()));
-        changed(db.update("quality.open", actor.tenant(), id, feedback, row.text("agent_id"),
-                row.number("version"), row.text("basis_id")));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.QualityFeedback(
+                                actor.tenant(),
+                                feedback,
+                                job,
+                                attempt,
+                                actor.actor(),
+                                category,
+                                ref,
+                                System.currentTimeMillis())));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.QualityOpen(
+                                actor.tenant(),
+                                id,
+                                feedback,
+                                row.agent_id(),
+                                row.version(),
+                                row.basis_id())));
         return Map.of("caseId", id, "state", "open", "revision", 1);
     }
 
-    private Database.Row readCase(Db03Actor actor, JsonNode input) {
-        var row = found(db.one("quality.case", actor.tenant(), Fields.id(input, "caseId")));
-        verifyAttempt(actor, row.text("job_id"), row.text("attempt_id"));
+    private GovernanceStore.QualityCaseView readCase(Db03Actor actor, JsonNode input) {
+        var row =
+                found(
+                        db.governance.read(
+                                new GovernanceStore.QualityCase(
+                                        actor.tenant(), Fields.id(input, "caseId"))));
+        verifyAttempt(actor, row.job_id(), row.attempt_id());
         return row;
     }
 
     private Object assess(Db03Actor actor, String operation, JsonNode input) {
         var row = readCase(actor, input);
-        String id = row.text("case_id");
-        long revision = row.number("revision");
+        String id = row.case_id();
+        long revision = row.revision();
         if (revision != Fields.positive(input, "expectedRevision")) throw conflict();
         boolean retest = operation.equals("quality.retest");
         String decision;
@@ -127,20 +172,31 @@ final class Db03GovernanceQuality {
         String sample = null;
         if (retest) {
             only(input, "requestId", "caseId", "expectedRevision", "rule");
-            if (!"confirmed".equals(row.text("state"))) throw conflict();
+            if (!"confirmed".equals(row.state())) throw conflict();
             decision = "sample_created";
-            var evidence = Db03GovernanceRetest.synthetic(input, row.text("category"));
+            var evidence = Db03GovernanceRetest.synthetic(input, row.category());
             sample = access.putContent(actor, "quality.synthetic", evidence);
         } else {
             Fields.shape(input, "requestId", "caseId", "expectedRevision", "decision", "score");
-            if (!"open".equals(row.text("state"))) throw conflict();
+            if (!"open".equals(row.state())) throw conflict();
             decision = choice(input, "decision", "confirmed", "disputed", "insufficient");
-            score = Db03Budget.amount(input, "score");
+            score = Fields.nonNegativeInteger(input, "score");
             if (score > 100) throw Failure.invalid();
         }
-        changed(db.update("quality.revise", decision, actor.tenant(), id, revision));
-        changed(db.update("quality.assess", actor.tenant(), id, revision + 1, actor.actor(), decision,
-                score, sample, System.currentTimeMillis()));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.QualityRevise(decision, actor.tenant(), id, revision)));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.QualityAssess(
+                                actor.tenant(),
+                                id,
+                                revision + 1,
+                                actor.actor(),
+                                decision,
+                                score,
+                                sample,
+                                System.currentTimeMillis())));
         var result = object().put("caseId", id).put("revision", revision + 1).put("state", decision);
         if (retest) result.put("scope", "synthetic").put("sampleId", sample).put("modelAuthorized", false);
         return result;
@@ -161,15 +217,15 @@ final class Db03GovernanceQuality {
         var answer = jobs.answer(actor, job);
         if (!attempt.equals(answer.path("attemptId").textValue())) throw Failure.mismatch();
         return new Evidence(VerificationTable.open(source, Fields.string(answer, "text"), table),
-                digest, Db03Access.digest(answer));
+                digest, Secrets.digest(answer));
     }
 
-    private Evidence current(Db03Actor actor, Database.Row batch) {
-        var evidence = evidence(actor, batch.text("job_id"), batch.text("attempt_id"),
-                batch.text("file_id"), batch.text("sheet"));
-        if (!evidence.source().equals(batch.text("source_digest"))
-                || !evidence.answer().equals(batch.text("answer_digest"))
-                || !"rows-v1".equals(batch.text("rule_version"))) throw Failure.mismatch();
+    private Evidence current(Db03Actor actor, GovernanceStore.VerificationGetView batch) {
+        var evidence =
+                evidence(actor, batch.job_id(), batch.attempt_id(), batch.file_id(), batch.sheet());
+        if (!evidence.source().equals(batch.source_digest())
+                || !evidence.answer().equals(batch.answer_digest())
+                || !"rows-v1".equals(batch.rule_version())) throw Failure.mismatch();
         return evidence;
     }
 
@@ -203,20 +259,43 @@ final class Db03GovernanceQuality {
         long last = in.has("toRow") ? Fields.positive(in, "toRow") : evidence.table().size();
         if (first > last || last > evidence.table().size()) throw Failure.invalid();
         String id = Database.id();
-        changed(db.update("verification.start", actor.tenant(), id, job, attempt, actor.actor(), file,
-                evidence.source(), evidence.answer(), sheet, rule, first, last, first, evidence.table().size(),
-                System.currentTimeMillis()));
-        return run(actor, in, db.one("verification.get", actor.tenant(), id, actor.actor()), evidence.table());
+        changed(
+                db.governance.write(
+                        new GovernanceStore.VerificationStart(
+                                actor.tenant(),
+                                id,
+                                job,
+                                attempt,
+                                actor.actor(),
+                                file,
+                                evidence.source(),
+                                evidence.answer(),
+                                sheet,
+                                rule,
+                                first,
+                                last,
+                                first,
+                                evidence.table().size(),
+                                System.currentTimeMillis())));
+        return run(
+                actor,
+                in,
+                db.governance.read(
+                        new GovernanceStore.VerificationGet(actor.tenant(), id, actor.actor())),
+                evidence.table());
     }
 
-    private Database.Row batch(Db03Actor actor, JsonNode input) {
-        return found(db.one("verification.get", actor.tenant(), Fields.id(input, "batchId"), actor.actor()));
+    private GovernanceStore.VerificationGetView batch(Db03Actor actor, JsonNode input) {
+        return found(
+                db.governance.read(
+                        new GovernanceStore.VerificationGet(
+                                actor.tenant(), Fields.id(input, "batchId"), actor.actor())));
     }
 
     private Object resume(Db03Actor actor, String operation, JsonNode input) {
         var batch = batch(actor, input);
         var table = current(actor, batch).table();
-        long revision = batch.number("revision");
+        long revision = batch.revision();
         if (revision != Fields.positive(input, "expectedRevision")) throw conflict();
         if (operation.equals("verification.resume")) {
             only(input, "requestId", "batchId", "expectedRevision", "batchSize");
@@ -224,60 +303,95 @@ final class Db03GovernanceQuality {
         }
         Fields.shape(input, "requestId", "batchId", "expectedRevision", "dataRow");
         long data = Fields.positive(input, "dataRow");
-        if (data < batch.number("first_row") || data >= batch.number("next_row")) throw conflict();
+        if (data < batch.first_row() || data >= batch.next_row()) throw conflict();
         var fields = table.correction((int) data);
         var correction = object();
         fields.forEach(correction::put);
         String ref = access.putContent(actor, "verification.correction", correction);
-        changed(db.update("verification.fact", actor.tenant(), batch.text("batch_id"), data,
-                table.check((int) data).sourceRow(), 2, "corrected", "authorized_correction", ref,
-                System.currentTimeMillis()));
-        advance(batch, batch.number("next_row"));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.VerificationFact(
+                                actor.tenant(),
+                                batch.batch_id(),
+                                data,
+                                table.check((int) data).sourceRow(),
+                                2,
+                                "corrected",
+                                "authorized_correction",
+                                ref,
+                                System.currentTimeMillis())));
+        advance(batch, batch.next_row());
         return Map.of("dataRow", data, "revision", revision + 1, "fields", fields);
     }
 
-    private Object run(Db03Actor actor, JsonNode input, Database.Row batch, VerificationTable table) {
+    private Object run(
+            Db03Actor actor,
+            JsonNode input,
+            GovernanceStore.VerificationGetView batch,
+            VerificationTable table) {
         long size = input.has("batchSize") ? Fields.positive(input, "batchSize") : 20;
         if (size > 1000) throw Failure.invalid();
-        int first = (int) batch.number("next_row");
-        int last = (int) Math.min(first + size - 1, batch.number("last_row"));
+        int first = (int) batch.next_row();
+        int last = (int) Math.min(first + size - 1, batch.last_row());
         if (first > last) throw conflict();
         for (int row = first; row <= last; row++) {
             var fact = table.check(row);
-            changed(db.update("verification.fact", actor.tenant(), batch.text("batch_id"), row, fact.sourceRow(),
-                    1, fact.state(), fact.reason(), null, System.currentTimeMillis()));
+            changed(
+                    db.governance.write(
+                            new GovernanceStore.VerificationFact(
+                                    actor.tenant(),
+                                    batch.batch_id(),
+                                    row,
+                                    fact.sourceRow(),
+                                    1,
+                                    fact.state(),
+                                    fact.reason(),
+                                    null,
+                                    System.currentTimeMillis())));
         }
         advance(batch, last + 1L);
-        return status(db.one("verification.get", actor.tenant(), batch.text("batch_id"), actor.actor()), table);
+        return status(
+                db.governance.read(
+                        new GovernanceStore.VerificationGet(
+                                actor.tenant(), batch.batch_id(), actor.actor())),
+                table);
     }
 
-    private void advance(Database.Row batch, long next) {
-        changed(db.update("verification.advance", next, batch.text("tenant_id"), batch.text("batch_id"),
-                batch.number("revision"), batch.number("next_row")));
+    private void advance(GovernanceStore.VerificationGetView batch, long next) {
+        changed(
+                db.governance.write(
+                        new GovernanceStore.VerificationAdvance(
+                                next,
+                                batch.tenant_id(),
+                                batch.batch_id(),
+                                batch.revision(),
+                                batch.next_row())));
     }
 
-    private Map<String, Object> status(Database.Row batch, VerificationTable table) {
+    private Map<String, Object> status(
+            GovernanceStore.VerificationGetView batch, VerificationTable table) {
         var output = new HashMap<String, Object>();
-        String id = batch.text("batch_id");
-        long first = batch.number("first_row");
-        long next = batch.number("next_row");
-        long last = batch.number("last_row");
-        long total = batch.number("total_rows");
+        String id = batch.batch_id();
+        long first = batch.first_row();
+        long next = batch.next_row();
+        long last = batch.last_row();
+        long total = batch.total_rows();
         long remaining = last - next + 1;
         output.put("batchId", id);
-        output.put("table", batch.text("sheet"));
-        if (batch.text("file_id") != null) output.put("fileId", batch.text("file_id"));
+        output.put("table", batch.sheet());
+        if (batch.file_id() != null) output.put("fileId", batch.file_id());
         output.put("firstRow", first);
         output.put("lastRow", last);
-        output.put("revision", batch.number("revision"));
+        output.put("revision", batch.revision());
         output.put("processed", next - first);
         output.put("remaining", remaining);
         output.put("totalRows", total);
         output.put("complete", remaining == 0);
         if (remaining > 0) output.put("pending", Map.of("first", next, "last", last));
         var counts = new HashMap<String, Long>();
-        for (var row : db.all("verification.counts", batch.text("tenant_id"), id))
-            counts.put(row.text("state"), row.number("total"));
+        for (var row :
+                db.governance.list(new GovernanceStore.VerificationCounts(batch.tenant_id(), id)))
+            counts.put(row.state(), row.total());
         output.put("counts", counts);
         boolean whole = first == 1 && last == total && remaining == 0;
         long extra = whole ? table.extraAnswerRows() : 0;

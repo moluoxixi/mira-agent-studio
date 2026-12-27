@@ -2,6 +2,8 @@ package io.mira.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.mira.platform.protocol.Failure;
+
 import java.util.Map;
 import java.util.Set;
 

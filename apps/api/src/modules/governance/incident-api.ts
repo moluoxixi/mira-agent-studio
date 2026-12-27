@@ -11,7 +11,6 @@ import {
 } from '@mira/domain/incident'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
-import type { Candidate } from '../inbox/public.ts'
 import {
   assigned,
   cases,
@@ -32,10 +31,10 @@ import { exercise, originalEvent, recount, scanTeam } from './incident-detect.ts
 import { nameOf, pause, restore, safeLabel, targets } from './incident-controls.ts'
 import { allow, check, credential, fingerprint, number, required, text } from '../../domain/core.ts'
 import { logAccess, auditLog } from '../logs/public.ts'
-import { availableForReview } from '../agents/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { availableForReview } from '../../domain/agent-releases.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
-export function incidentTodos(store: Store, team: Space, me: Member): Candidate[] {
+export function incidentTodos(store: Workspace, team: Space, me: Member) {
   if (me.digital || !['owner', 'publisher'].includes(me.role)) return []
   return cases(store, team.id, true)
     .filter(
@@ -47,7 +46,7 @@ export function incidentTodos(store: Store, team: Space, me: Member): Candidate[
       revision: c.rev,
       title: c.drill ? '模拟异常处置' : '异常访问待核对',
       at: c.updated,
-      category: 'failure',
+      category: 'failure' as const,
       action:
         c.stage === 'review' ? '复核处置记录' : c.stage === 'approved' ? '确认恢复范围' : '核对资料去向',
     }))
@@ -71,7 +70,7 @@ function summary(t: Space, c: Incident): IncidentSummary {
     reviewer: c.reviewer ? nameOf(t, c.reviewer) : undefined,
   }
 }
-function detail(store: Store, t: Space, me: Member, c: Incident): IncidentDetail {
+function detail(store: Workspace, t: Space, me: Member, c: Incident): IncidentDetail {
   const list = targets(store, t, me, c)
   const access = logAccess(store, t, me)
   const facts = destinations(store, t.id, c.id).map((f): IncidentDestination => {
@@ -133,7 +132,7 @@ function ref(value: unknown) {
   )
   return proof
 }
-function update(store: Store, t: Space, me: Member, c: Incident, x: Action, now: number) {
+function update(store: Workspace, t: Space, me: Member, c: Incident, x: Action, now: number) {
   check(c.rev === x.rev, '处置记录已变化，请刷新后再核对', 409)
   check(c.stage !== 'closed', '此事件已结案', 409)
   const log = (action: Incident['history'][number]['action'], message?: string, proof?: string, by = me.id) =>
@@ -219,7 +218,7 @@ function update(store: Store, t: Space, me: Member, c: Incident, x: Action, now:
   c.stage = 'review'
   log('submitted', incidentFindings[c.finding!], ref(x.proof))
 }
-export function incidentApi(store: Store, user: string, x: Action): IncidentView {
+export function incidentApi(store: Workspace, user: string, x: Action): IncidentView {
   return store.atomic(() => {
     const { team: t, me } = store.space(user, text(x.team))
     const manage = currentOwner(t)?.id === me.id

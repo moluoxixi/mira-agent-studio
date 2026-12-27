@@ -402,3 +402,5 @@ export const audience = (space: Space, selection: any, scope: any): Pick<Release
   )
   return { audience: scope, members }
 }
+
+export const privateScope = (m: Member) => fingerprint([m.id, m.role, m.access])

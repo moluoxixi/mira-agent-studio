@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   changed,
@@ -10,13 +12,12 @@ import {
   string,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import { caller } from './callbacks.ts'
 import { price, type Plan } from './delivery.ts'
 import { wireDigest } from './gateway.ts'
-import { ENVELOPE, OUTPUT, RECEIPT, SESSION, WRITE, expect, optional, type Ledger } from './ledger.ts'
-import type { Buyer, Purchase } from './purchase.ts'
+import { ENVELOPE, OUTPUT, RECEIPT, SESSION, WRITE, expect, type Ledger } from './ledger.ts'
+import { TOOL, type Buyer, type Purchase } from './purchase.ts'
 
 // Only the original job execution can create a dispatch permit. A probe reads
 // an already issued business number and has no dispatch capability or price.
@@ -28,33 +29,32 @@ export class Shipment {
     this.ledger = purchase.ledger
   }
 
-  private evidence(item: Row) {
+  private evidence(item: Views['EnterpriseOriginalView']) {
     const proof = found(
-      this.ledger.db.one(
-        'enterprise.intentEvidence',
-        item.text('tenant_id'),
-        item.text('call_id'),
-        item.text('intent_ref'),
-      ),
+      this.ledger.db.enterprise.enterpriseIntentEvidence({
+        tenantId: item.tenant_id,
+        callId: item.call_id,
+        confirmationId: requiredColumn(item.intent_ref),
+      }),
     )
     if (
-      proof.text('decision') !== 'confirm' ||
-      proof.text('input_digest') !== item.text('input_digest') ||
-      proof.number('expires_ms') !== item.number('intent_expires_ms')
+      proof.decision !== 'confirm' ||
+      proof.input_digest !== item.input_digest ||
+      proof.expires_ms !== item.intent_expires_ms
     )
       throw Failure.forbidden()
     return proof
   }
 
-  private signer(item: Row, attempt: string) {
+  private signer(item: Views['EnterpriseOriginalView'], attempt: string) {
     const { access } = this.ledger
     const proof = this.evidence(item),
-      tenant = item.text('tenant_id'),
-      scope = item.text('space_id')
-    const session = access.load(tenant, 'enterprise-confirmation', proof.text('confirmation_id'))
+      tenant = item.tenant_id,
+      scope = item.space_id
+    const session = access.load(tenant, 'enterprise-confirmation', proof.confirmation_id)
     const a: Db03Actor = {
       tenant,
-      actor: proof.text('member_id'),
+      actor: proof.member_id,
       space: scope,
       sessionId: string(session, 'session'),
       identityEpoch: positive(session, 'epoch'),
@@ -63,7 +63,7 @@ export class Shipment {
     access.require(a, 'enterprise.confirm')
     access.require(a, WRITE)
     if (
-      proof.number('expires_ms') <= Date.now() ||
+      proof.expires_ms <= Date.now() ||
       attempt !== session.attemptId ||
       access.member(a, scope) !== session.membership ||
       this.purchase.owner(a, item, true).approver !== a.actor
@@ -72,31 +72,36 @@ export class Shipment {
     return a
   }
 
-  private prepare(buyer: Buyer, item: Row, attempt: string, probe: boolean): Plan {
+  private prepare(
+    buyer: Buyer,
+    item: Views['EnterpriseOriginalView'],
+    attempt: string,
+    probe: boolean,
+  ): Plan {
     const { db, access, budget, endpoint } = this.ledger,
       a = buyer.actor,
       proof = this.evidence(item)
     if (!probe) this.signer(item, attempt)
-    const call = item.text('call_id'),
+    const call = item.call_id,
       permit = Database.id()
     const now = Date.now(),
       expires = now + 45000,
-      revision = item.number('revision') + 1
+      revision = item.revision + 1
     const data: Json = {
       ...endpoint.context(a),
-      tool: 'purchase_fulfillment',
-      action: item.text('action'),
+      tool: TOOL,
+      action: item.action,
       occurrence: 1,
-      jobId: item.text('job_id'),
+      jobId: item.job_id,
       attemptId: attempt,
       mode: buyer.staffId ? 'position' : 'user',
       approver: buyer.approver,
       callId: call,
-      step: item.text('step_id'),
+      step: item.step_id,
       permitId: permit,
-      intentRef: proof.text('confirmation_id'),
-      intentRevision: proof.number('call_revision'),
-      intentExpiresMs: proof.number('expires_ms'),
+      intentRef: proof.confirmation_id,
+      intentRevision: proof.call_revision,
+      intentExpiresMs: proof.expires_ms,
       expiresMs: expires,
       probe,
       ...(buyer.staffId ? { staffId: buyer.staffId } : {}),
@@ -104,34 +109,43 @@ export class Shipment {
     }
     const previous = this.purchase.previousId(a, item)
     if (previous) data.previousId = previous
-    if (item.fields.operation_id != null) data.operationId = item.text('operation_id')
+    if (item.operation_id != null) data.operationId = item.operation_id
     const payload = JSON.stringify(data),
       cost = probe ? 0 : price(this.ledger, a, item)
-    changed(db.update('enterprise.send', now, a.tenant, call, item.number('revision'), item.text('state')))
     changed(
-      db.update(
-        'enterprise.permit',
-        a.tenant,
-        permit,
-        call,
-        revision,
-        wireDigest(payload),
-        access.putContent(a, SESSION, { session: a.sessionId }),
-        '',
-        probe ? 1 : 0,
-        expires,
-        cost,
-        access.putContent(a, ENVELOPE, data),
-        probe ? permit : attempt,
-        probe ? 'purchase.status' : 'purchase.execute',
-        now,
-      ),
+      db.enterprise.enterpriseSend({
+        updatedMs: now,
+        tenantId: a.tenant,
+        callId: call,
+        revision: item.revision,
+        state: item.state,
+      }),
     )
-    changed(db.update('enterprise.claim', now, a.tenant, permit, now))
+    changed(
+      db.enterprise.enterprisePermit({
+        tenantId: a.tenant,
+        outboxId: permit,
+        callId: call,
+        callRevision: revision,
+        requestHash: wireDigest(payload),
+        sessionRef: access.putContent(a, SESSION, { session: a.sessionId }),
+        interactionId: '',
+        probe: probe ? 1 : 0,
+        expiresMs: expires,
+        priceE8: cost,
+        envelopeRef: access.putContent(a, ENVELOPE, data),
+        requestId: probe ? permit : attempt,
+        command: probe ? 'purchase.status' : 'purchase.execute',
+        createdMs: now,
+      }),
+    )
+    changed(
+      db.enterprise.enterpriseClaim({ claimedMs: now, tenantId: a.tenant, outboxId: permit, expiresMs: now }),
+    )
     if (!probe) {
       budget.reserve(a, 'enterprise/' + permit, 'enterprise.purchase_fulfillment', cost, {
-        basisId: found(db.one('job.get', a.tenant, item.text('job_id'))).text('basis_id'),
-        jobId: item.text('job_id'),
+        basisId: found(db.jobs.jobGet({ tenantId: a.tenant, jobId: requiredColumn(item.job_id) })).basis_id,
+        jobId: requiredColumn(item.job_id),
       })
       budget.sent(a, 'enterprise/' + permit)
     }
@@ -139,12 +153,13 @@ export class Shipment {
   }
 
   async execute(a: Db03Actor, job: string, attempt: string) {
+    await this.ledger.access.refreshPrincipal(a)
     const plan = this.ledger.db.transaction(() => {
       const state = this.ledger.jobs.purchaseState(a, job)
       expect(state.state === 'running' && state.attemptId === attempt)
       const item = this.ledger.owned(a, id(state, 'callId')),
         buyer = this.purchase.owner(a, item, true)
-      expect(job === item.text('job_id') && item.text('state') === 'ready')
+      expect(job === item.job_id && item.state === 'ready')
       this.purchase.current(buyer, item)
       return this.prepare(buyer, item, attempt, false)
     })
@@ -157,14 +172,13 @@ export class Shipment {
       access.require(a, RECEIPT)
       let item = this.ledger.row(a.tenant, call)
       const buyer = this.purchase.owner(a, item, false)
-      if (item.text('state') === 'sending') {
-        const pending = found(db.one('enterprise.latest', a.tenant, call))
-        if (pending.number('expires_ms') > Date.now()) return null
+      if (item.state === 'sending') {
+        const pending = found(db.enterprise.enterpriseLatest({ tenantId: a.tenant, callId: call }))
+        if (pending.expires_ms > Date.now()) return null
         this.finish(buyer.actor, item, pending, null)
         item = this.ledger.row(a.tenant, call)
       }
-      if (!['enterprise_pending', 'unknown'].includes(item.text('state')) || item.fields.operation_id == null)
-        return null
+      if (!['enterprise_pending', 'unknown'].includes(item.state) || item.operation_id == null) return null
       return this.prepare(buyer, item, id(this.purchase.current(buyer, item), 'attemptId'), true)
     })
     if (plan) await this.deliver(a, plan)
@@ -186,26 +200,38 @@ export class Shipment {
     }
     this.ledger.db.transaction(() => {
       const item = this.ledger.row(a.tenant, plan.call)
-      if (item.number('revision') !== plan.revision) return
-      const ticket = found(this.ledger.db.one('enterprise.lookup', a.tenant, plan.permit, plan.call))
+      if (item.revision !== plan.revision) return
+      const ticket = found(
+        this.ledger.db.enterprise.enterpriseLookup({
+          tenantId: a.tenant,
+          outboxId: plan.permit,
+          callId: plan.call,
+        }),
+      )
       this.finish(caller(this.ledger, item, ticket), item, ticket, reply, denied)
     })
   }
 
-  private finish(a: Db03Actor, item: Row, ticket: Row, response: Json | null, denied = false) {
-    const probe = ticket.number('probe') === 1,
-      consumed = ticket.fields.consumed_ms != null
-    const operation = consumed ? ticket.text('operation_id') : optional(item, 'operation_id')
+  private finish(
+    a: Db03Actor,
+    item: Views['EnterpriseOriginalView'],
+    ticket: Views['EnterpriseOriginalEnvelopeView'],
+    response: Json | null,
+    denied = false,
+  ) {
+    const probe = ticket.probe === 1,
+      consumed = ticket.consumed_ms != null
+    const operation = consumed ? ticket.operation_id : item.operation_id
     let state = 'unknown',
       business = 'unknown',
       receipt: string | null = null,
-      revision = item.number('operation_revision')
+      revision = item.operation_revision
     if (
       (consumed || probe) &&
       operation &&
       response &&
       operation === response.operationId &&
-      item.text('step_id') === response.step &&
+      item.step_id === response.step &&
       this.purchase.args(a, item).reference === response.reference &&
       typeof response.revision === 'number' &&
       Number.isSafeInteger(response.revision) &&
@@ -225,17 +251,16 @@ export class Shipment {
     } else if (!probe && !consumed && denied) {
       state = 'failed'
       business = 'not_authorized'
-    } else if (probe && ['pending', 'approved'].includes(optional(item, 'operation_status') ?? '')) {
+    } else if (probe && ['pending', 'approved'].includes(item.operation_status ?? '')) {
       state = 'enterprise_pending'
-      business = item.text('operation_status')
+      business = requiredColumn(item.operation_status)
     }
     changed(
-      this.ledger.db.update(
-        'enterprise.delivered',
-        response ? 'observed' : 'uncertain',
-        a.tenant,
-        ticket.text('outbox_id'),
-      ),
+      this.ledger.db.enterprise.enterpriseDelivered({
+        delivery: response ? 'observed' : 'uncertain',
+        tenantId: a.tenant,
+        outboxId: ticket.outbox_id,
+      }),
     )
     this.ledger.settle(a, ticket, consumed)
     this.ledger.outcome(item, {
@@ -244,12 +269,12 @@ export class Shipment {
       revision,
       business,
       receipt,
-      intent: this.evidence(item).number('call_revision'),
+      intent: this.evidence(item).call_revision,
     })
     this.ledger.jobs.toolResult(
       a,
-      item.text('job_id'),
-      item.text('call_id'),
+      requiredColumn(item.job_id),
+      item.call_id,
       business === 'not_delivered' ? business : state,
       operation,
     )
@@ -261,43 +286,42 @@ export class Shipment {
       call = id(input, 'callId'),
       permit = id(input, 'permitId')
     const item = this.ledger.row(tenant, call),
-      ticket = found(db.one('enterprise.lookup', tenant, permit, call))
+      ticket = found(db.enterprise.enterpriseLookup({ tenantId: tenant, outboxId: permit, callId: call }))
     const operation = id(input, 'operationId')
     if (
       endpoint.client !== input.client ||
-      input.action !== item.text('action') ||
-      input.actor !== item.text('member_id') ||
-      ticket.number('probe') !== (consume ? 0 : 1) ||
-      ticket.text('request_hash') !== input.requestHash ||
-      ticket.number('expires_ms') <= Date.now() ||
-      ticket.text('delivery') !== 'sending' ||
-      item.text('state') !== 'sending' ||
-      ticket.number('call_revision') !== item.number('revision') ||
-      input.intentRevision !== this.evidence(item).number('call_revision') ||
-      (item.fields.operation_id != null && item.text('operation_id') !== operation)
+      input.action !== item.action ||
+      input.actor !== item.member_id ||
+      ticket.probe !== (consume ? 0 : 1) ||
+      ticket.request_hash !== input.requestHash ||
+      ticket.expires_ms <= Date.now() ||
+      ticket.delivery !== 'sending' ||
+      item.state !== 'sending' ||
+      ticket.call_revision !== item.revision ||
+      input.intentRevision !== this.evidence(item).call_revision ||
+      (item.operation_id != null && item.operation_id !== operation)
     )
       throw Failure.forbidden()
     const actor = caller(this.ledger, item, ticket),
       buyer = this.purchase.owner(actor, item, consume)
     const state = this.purchase.current(buyer, item)
     if (!consume) return actor
-    expect(state.state === 'running' && state.attemptId === ticket.text('request_id'))
+    expect(state.state === 'running' && state.attemptId === ticket.request_id)
     const signer = this.signer(item, id(state, 'attemptId'))
     if (commit) {
       const now = Date.now()
       changed(
-        db.update(
-          'enterprise.consume',
-          now,
-          id(input, 'dispatchEpoch'),
-          operation,
-          positive(input, 'intentRevision'),
-          tenant,
-          permit,
-          call,
-          item.number('revision'),
-          now,
-        ),
+        db.enterprise.enterpriseConsume({
+          consumedMs: now,
+          dispatchEpoch: id(input, 'dispatchEpoch'),
+          operationId: operation,
+          intentRevision: positive(input, 'intentRevision'),
+          tenantId: tenant,
+          outboxId: permit,
+          callId: call,
+          callRevision: item.revision,
+          expiresMs: now,
+        }),
       )
     }
     return signer

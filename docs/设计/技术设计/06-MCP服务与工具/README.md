@@ -2,9 +2,9 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [05 Skills](../05-Skills/README.md)　/　下一章 [07 MCP网关](../07-MCP网关/README.md)　/　交互对应 [04 MCP与工具](../../交互设计/04-MCP与工具/README.md)
 
-**企业接入规则。** 独立[授权网关](../../MCP统一授权网关.md)管理工具、草稿、服务、路由版及应用授权，逐次核权，按需获取或复用业务令牌并代发。Mira 仅按空间引用发布版和限定用途。企业决定业务权限、审批与执行。下文旧连接和代码仅供历史实现审核。
+**企业接入规则。** 独立[授权网关](../../MCP统一授权网关.md)管理工具、草稿、服务、路由版及应用授权，逐次核权，按需获取或复用业务令牌并代发。Mira 仅按空间引用发布版和限定用途。企业决定业务权限、审批与执行。
 
-**MCP 组合服务由版本化工具引用构成。** 每个托管工具对应一个已登记的固定业务接口。多个服务可以复用同一份工具定义。若业务方已经提供 MCP，直接接入并读取它提供的能力，无需把每个接口再录一遍。
+**服务按版本交付一组已核实的工具。** 每个工具都指向已登记的连接、操作和路由。已有 MCP 按登记连接中的获准版本导入。只有业务想法、缺少受信操作时，先登记接入需求。
 
 ## 01　两个服务怎样复用一个工具
 
@@ -33,13 +33,13 @@
 
 ### 接入已有 MCP
 
-管理员选择已登记的上游，发现实际工具和可用资源。检查输入定义、操作性质、用途和每项权限。AI 可以为已有工具建议业务名称、使用条件、测试参数与注意事项，不能替上游新增一个不存在的能力。采用说明不改变协议里的真实工具名和入参类型。
+管理员从已登记的连接选择可见的服务版本，核实工具、输入、操作性质、用途和权限。业务名称、适用说明与样例可以辅助起草，不能改变上游的真实操作或扩大参数范围。粘贴网址不会触发任意网络发现。
 
 重新同步时根据定义变动处理新增、移除和变更项。新发现的能力默认未授权，旧定义上的展示说明也要重新核对。调用上游也经网关，只取得上游 MCP 专用令牌。上游须独立证明其后续业务授权，不能取得发给其他系统的令牌。发现工具不授予再分发权。
 
 ### 业务接口文档的解析与持久化
 
-进入工具库后可手动填写、从 OpenAPI 3 的接口列表选一项，或让 AI 从一段业务说明中提取一项。每次只处理一个操作。保留依据和未决问题，例如缺少返回字段、错误码处理或调用所需身份。可以先保存草稿。生成正式定义前须逐项解决疑问，并由人确认输入输出与原始文档一致。
+`POST /api/v1/onboarding/importTools` 一次比较最多 12 份脱敏材料，可包含登记版本、接口定义、正文、cURL 和响应样例。Word 在本地提取正文。不执行命令，不访问材料中的链接。每个候选保留依据位置，连接缺失的只登记需求。参数不符、投影冲突和未核实的操作需先修正。一次送验 1 至 8 个已选操作。
 
 ## 03　查询工具的字段映射
 
@@ -49,17 +49,17 @@
 
 | 配置 | 当前限制 | 实际调用示例 |
 | --- | --- | --- |
-| 工具标识 | 最多 64 位，英文字母或下划线开头，后续允许字母、数字、下划线和短横线 | `stock_lookup`。服务内不能同时有两个同名标识 |
-| 方法和路径 | GET 查询或 POST JSON，路径固定，必须与当前业务连接的方法和路径一致 | `GET /inventory/count`。动态路径、串联调用、条件编排和任意代码不在当前范围 |
-| 输入 | 最多 24 个标量字段。工具参数名与接口单层参数名一一映射 | `code` 映射到 `sku`。GET 放入查询串，POST 放入 JSON |
-| 返回 | 最多 24 个标量字段，至少一个必需。可用点号指定对象内的路径 | 将 `data.quantity` 映射为 `quantity`，其他原始字段不返回 |
-| 类型 | 字符串、整数、数字、布尔。检查必填、类型、重复和多余输入 | 数字库存不会因字段名相似就改读另一个值。输入结构不接受额外字段 |
+| 标识 | 服务为 2 至 48 位，工具为 2 至 56 位，均以小写字母开头。工具后续限小写字母、数字、下划线，服务还允许短横线 | `store_inventory_list`。保留名称、同批重复的工具或操作不能发布 |
+| 方法和路径 | 仅限受信登记的 GET 或 POST 与固定相对路径 | 按已登记操作核对，不能填写新目标、脚本或任意转发地址 |
+| 输入 | 1 至 12 个登记参数，名称和顺序与原操作一致，每个参数有 1 至 24 个获准取值 | 例如 `sku` 只能从本次获准的商品编码中选取 |
+| 返回 | 从已登记的 1 至 24 个输出字段中选择非空子集 | 限定 `sku`、`available`，不追加库位或成本 |
+| 类型 | 字符串、整数或布尔值。核实定义、范围及不重复的字段名 | 不因名称相近把账面库存当作可用量 |
 | 身份 | 网关根据已发布的凭据包核目标和复用范围。连接固定目标，工具字段不可承载令牌和口令 | 应用或个人按本次受托范围访问，禁止用共享密钥代替业务主体 |
 | 写入 | 内部任务需已核意图。外部仅可在代表用户且逐动作获准后提交。两种均由 G 单独登记原号 | 固定业务摘要与受托范围，企业防重、审批和按原号查结果。应用自身无写权限 |
 
-网关在解析业务 token 前和实际发出前再次比对连接修订、方法和路径。下列大小和格式是旧实现的校验依据。GET 地址最多 4096 字符，返回按 JSON 对象读取，读取上限 512000 字节，单个返回文本字段最多 8000 字符。筛选后结果必须至少有字段，序列化文本最多 12000 字符。写操作还要核对业务回执编号。工具所填异常说明帮助维护者处理问题，不能把接口错误变成成功结果。
+网关在解析业务凭据前和实际发出前复验连接、操作、路由与授权。当前通用接入对 `stock.read` 核验 `json_rows` 只读适配器，对 `stock.submit` 核验 `stock_order`、原业务号、防重、查单及双人复核条件。其他未经核实的动作只可保留为需求。
 
-生成托管工具后先停用、清空授权并保留审批要求。核对并授权才可使用。更新同一连接上的工具时会递增版本，保留最近 10 份原映射。换另一条连接要新建工具。草稿上限 64 份。底层来源有独立的 64 项上限，和组合服务的名额分开计算。
+新定义通过核验并由获准维护者确认后发布。发布不会向既有助手追加工具或扩大应用权限。服务、工具或路由改变时，消费方按用途和真实版本重新选用。
 
 ## 04　从工具到服务再到授权
 
@@ -67,11 +67,11 @@
 
 ### 服务版本怎样影响使用方
 
-旧版的组合数量限制供历史实现审核。原工作台可创建最多 64 个组合服务。每个服务有 1 至 64 个工具，名称最多 48 字，说明最多 180 字，不能与已有来源或组合服务同名。正式服务只接纳已核实的受管接口工具。示例限隔离联测。
+已登记操作也可单项接入。选取获准连接与操作，填写服务和工具标识，核实方法、相对路径、输入与可返回字段。`onboarding/verifyTools` 核对定义与隔离样例，不提交业务单。写入操作还须满足双人复核、本人确认和企业许可要求。
 
-- 组合服务记录底层来源、工具 ID、定义摘要、名称和版本。保存时核对工具定义和服务原更新时间。修改名称、说明或选择就产生新的服务版本。启停改变访问修订。重新启用要求所有引用仍匹配且来源已授权。
+- `onboarding/publishService` 按核验结果发布选定操作。服务版本包含连接、工具版本、定义摘要和受信路由。字段、来源或操作改变后需重新核验，不能沿用旧回执。
 - Agent 编辑器把服务作为分组。同一底层工具已从另一服务选用时，需要先解除原选择。Agent 绑定记录本次选定的路由与具体定义。组内新增工具不扩充旧 Agent。拒绝旧直连绑定。新绑定只接受已发布服务的核准工具版本，调用由独立网关发出。
-- 若任一草稿、候选、正式投放或试点仍从服务引用某工具，移除该工具会提示先解除引用。紧急停用服务会改变该服务的可用性，不必逐个删除工具。接口升级后定义不再相符时，旧引用不能静默改用新字段。
+- `onboarding/retireService` 停用确切版本，原地址停止接收新调用。已有业务按原办理记录核对。停用不把旧绑定切换到新版本。
 - 外部应用绑定的是明确的服务版本地址。修改服务后旧地址不能自动跟随。对外连接、可调用范围及授权变化详见[MCP 网关](../07-MCP网关/README.md)。
 - 工具发布、内部 055 引用、外部 056 授权分别按工具标识和版本判定。映射相同动作的库存详情与商品可用量可独立开关并保持各自字段投影。目录、直接调用、补授权继续和交付都要核具体工具。令牌缓存、并发合并或更改复用模式不改变工具资格。
 
@@ -89,18 +89,25 @@ MCP 网关在 tools/list 时返回实际使用关系、执行主体、适用的�
 
 [接收入口](../../评审稿/企业接入数据库设计.md#cross-space-schema)按租户、接收种类与对象、资源类型及确切版本、消费 Agent 和版本、用途、交付方式确定。同一入口至多一份活动修订，修订号用于历史定位和并发核对，不得借不同修订重复激活。各来源许可单列并可分别撤回，不合并行列条件。仅有发现权者只可见获准摘要。旧链接、工具名和凭据缓存均不产生调用权。 每条依据保留稳定标识、原许可修订及是否中断。入口换修订逐项核连续性，撤成本不误停库存，同名重授不重接已断的审批、待发或历史结果。
 
+## 05 从已知接口到可接入服务
+
+[接入流程](../../AI辅助创建与能力匹配.md#mcp)以网关提交的确切版本为准。`onboarding/readResult` 按权限列出可见服务，按服务号与版本回读地址、无密钥配置、工具输入输出及说明。发布响应丢失，由原操作人用原操作号核对。可重新测试样例或从原稿另行修改。目录同步不影响已获准客户端取得配置。
+
+每项操作由受信适配器解释固定方法、路由、类型、返回投影、业务动作、风险和回执处理。AI 仅建议候选映射并标明出处，不能改变协议执行器。新服务复用现有审批体系，具体审核强度随已核策略确定。工具新增、改名、换源、换字段用[具体消费关系](../../评审稿/能力目录与创作契约.md#binding)核对。新工具不改平台代码的首个验收样例见 [T57](../../../../task/cards/T57-generic-mcp.md)。
+
 ### 实现入口
 
-- [MCP 页面](../../../../apps/web/src/modules/resources/mcp/index.vue)　`apps/web/src/modules/resources/mcp/index.vue`
-- [组合服务](../../../../apps/web/src/modules/resources/mcp/components/ServerEditor/index.vue)　`apps/web/src/modules/resources/mcp/components/ServerEditor/index.vue`
-- [从文档导入](../../../../apps/web/src/modules/resources/mcp/components/SpecImport/index.vue)　`apps/web/src/modules/resources/mcp/components/SpecImport/index.vue`
-- [字段与规格](../../../../packages/domain/src/tool-spec.ts)　`packages/domain/src/tool-spec.ts`
-- [工具草稿与更新](../../../../apps/api/src/modules/mcp/tool-commands.ts)　`apps/api/src/modules/mcp/tool-commands.ts`
-- [接口映射](../../../../apps/api/src/modules/mcp/business-tool.ts)　`apps/api/src/modules/mcp/business-tool.ts`
-- [团队服务命令](../../../../apps/api/src/modules/mcp/servers.ts)　`apps/api/src/modules/mcp/servers.ts`
-- [引用与服务地址](../../../../packages/domain/src/mcp-servers.ts)　`packages/domain/src/mcp-servers.ts`
-- [Agent 选择规则](../../../../packages/domain/src/mcp-bindings.ts)　`packages/domain/src/mcp-bindings.ts`
-- [上游同步](../../../../apps/api/src/modules/mcp/commands.ts)　`apps/api/src/modules/mcp/commands.ts`
+- [MCP 资源页](../../../../apps/web/src/modules/resources/mcp/pages/platform/index.vue)　`apps/web/src/modules/resources/mcp/pages/platform/index.vue`
+- [逐项核验](../../../../apps/web/src/modules/resources/mcp/components/OnboardingPanel/index.vue)　`apps/web/src/modules/resources/mcp/components/OnboardingPanel/index.vue`
+- [批量导入](../../../../apps/web/src/modules/resources/mcp/components/ImportPanel/index.vue)　`apps/web/src/modules/resources/mcp/components/ImportPanel/index.vue`
+- [网关管理](../../../../apps/web/src/modules/management/gateway/pages/platform/index.vue)　`apps/web/src/modules/management/gateway/pages/platform/index.vue`
+- [工具绑定](../../../../packages/contracts/src/tool-binding.ts)　`packages/contracts/src/tool-binding.ts`
+- [动作与后果](../../../../packages/contracts/src/tool-policy.ts)　`packages/contracts/src/tool-policy.ts`
+- [Java 接入](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java`
+- [Hono 接入](../../../../apps/api-hono/src/modules/onboarding/service.ts)　`apps/api-hono/src/modules/onboarding/service.ts`
+- [来源定义](../../../../services/gateway/src/onboarding-source.ts)　`services/gateway/src/onboarding-source.ts`
+- [服务核验和发布](../../../../services/gateway/src/onboarding.ts)　`services/gateway/src/onboarding.ts`
+- [双端接入](../../../../tests/platform/db03-onboarding.test.mjs)　`tests/platform/db03-onboarding.test.mjs`
 
 ---
 

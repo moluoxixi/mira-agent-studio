@@ -2,7 +2,7 @@ import type { RunEvent, ChatRequest, Turn } from '@mira/contracts/sessions'
 import { verifyAnswer, verificationSummary } from '../verification/public.ts'
 import { isEditor, examine, type Run } from '@mira/domain/types'
 import { allow, AppError, check, fingerprint, required, text, uid } from '@mira/runner/guards'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { generate, type Generate } from '../models/public.ts'
 import { registerCapabilities } from '../agents/public.ts'
 import { protectDistributedSteps } from '../skills/public.ts'
@@ -24,7 +24,6 @@ import { modelGateway } from './model.ts'
 import { collaborate } from './collaboration.ts'
 import { lookupGate, MissingLookup } from './lookup.ts'
 import { prepareAnswer } from './answer.ts'
-export type { Send } from './context.ts'
 
 type Memory = {
   scope: string
@@ -37,8 +36,8 @@ const threadScope = (scope: string, exec: Execution) =>
   fingerprint([scope, exec.login, exec.staff?.caseId, exec.staff?.delegated, exec.parentTask])
 const retention = 30 * 60 * 1000
 
-export class Runtime {
-  store: Store
+export class Runtime<T extends Workspace = Workspace> {
+  readonly store: T
   generate: Generate
   private history = new Map<string, Memory>()
   private children = new Map<string, AbortController>()
@@ -71,7 +70,7 @@ export class Runtime {
   private sandbox?: Runner
   private timeout: number
   constructor(
-    store: Store,
+    store: T,
     model = generate,
     sandbox?: Runner,
     timeout = Number(process.env.MIRA_RUN_TIMEOUT_MS || 120000),
@@ -617,8 +616,7 @@ export class Runtime {
             recheck()
           } catch {
             this.history.delete(thread)
-            send({ type: 'error', message: '无法确认当前权限或运行已超时，本次回答未交付' })
-            return
+            terminal = { type: 'error', message: '无法确认当前权限或运行已超时，本次回答未交付' }
           }
         }
         send(terminal)

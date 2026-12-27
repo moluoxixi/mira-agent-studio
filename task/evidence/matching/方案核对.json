@@ -1,0 +1,566 @@
+{
+  "sourceSha256": "320d0c00b62f6809246208e69d14ab24a6c0ffc99f907ef484074262db0d6183",
+  "formalDirectory": "本地能力匹配-20261227-2",
+  "formalSummary": "summary-7cd56526ebca.json",
+  "formalSha256": "e3ac2bc4353834cd16366458da6cdf0ea002c5e22b25fd397651ce20d97d1e42",
+  "formalManifestSha256": "aa559a006e0611ca2b7d26011847df8fd2956747f09a8fab086b0607388d9f97",
+  "questionsSha256": "dcc742fae10b53b0a5c5eb694c6258fae21db123bd20b58ac1449c0b3c99004a",
+  "labelsSha256": "750ab2d2bdf25fb5be7f55bcaab48ea6f7e3f286cdcaca9384cb18758957d93e",
+  "fromSameFrozenQuestions": true,
+  "programmaticOnly": true,
+  "directory": "本地工程检查-20261228/方案核对",
+  "gate": {
+    "started": "Sun Dec 27 18:18:49 UTC 2026",
+    "finished": "Sun Dec 27 18:40:48 UTC 2026",
+    "exitCode": 0
+  },
+  "installations": 4,
+  "boots": 8,
+  "filesSha256": {
+    "check.py": "b215c25e604864967f7975c4fbd4715648f49a9d5c918975d2ce9eb763b9b6a2",
+    "cross.py": "1fe8cf37e6a951ea082c151e24981b52d1cdef1224c4221fba9d1f3c66ea846b",
+    "run.mjs": "ffb5cef7d36eb7fa5ea9bfccc45bcd026aee49c3589e6fb7b81be47c8c74cb43",
+    "命中与缺证对照/hono-200-conflict.jsonl": "e74b53ba6113267cb07f0f815cc18ccd71d296706545627c346e8e57dd390856",
+    "命中与缺证对照/hono-200-no-proof-conflict.jsonl": "88193af7a07fed938a6060050d839986de8bec6c1943430e4166dc230ec54131",
+    "命中与缺证对照/hono-200-no-proof-settled.jsonl": "d2b234745fcf88d8bd9754a26de0e061cf6a99582b9d722d19504b24de454a4a",
+    "命中与缺证对照/hono-200-no-proof.json": "63eb6abf5b0bc7ddfa8369eebc35e3b2330135090edef25439bd50cf7e0bce10",
+    "命中与缺证对照/hono-200-settled.jsonl": "24ee77216e70634975886efd0b91d173e71d92c3ba998c48e31cdf08bec50e63",
+    "命中与缺证对照/hono-200.json": "96e6d67b88ffd523f2e41efcf3684bd15b97e9588b2a21ab9574ba5571f66b8c",
+    "命中与缺证对照/java-200-conflict.jsonl": "b79ffd2e0efad74ec049da5c8dd3491cf166c508147608030013292807f1eaf4",
+    "命中与缺证对照/java-200-no-proof-conflict.jsonl": "4bd0eb9be40819695c738c2da49e5f6a2527feceacdfd4c7a63427ebf48cf091",
+    "命中与缺证对照/java-200-no-proof-settled.jsonl": "eee90fe751dc638160a6be527c158a86ccfbb00386414303e219689827aab0fd",
+    "命中与缺证对照/java-200-no-proof.json": "0295b91134c3da90bf28b6e804f172be9e992ba2af447ea94edcffafbd31bb90",
+    "命中与缺证对照/java-200-settled.jsonl": "c532a9840eaac91d243992ad8bc48ff5213ea42cde26de8ced08dbd10c3614be",
+    "命中与缺证对照/java-200.json": "7b9d99d46975881a534af04b3bf349e533c404ca24bee5725ee1b914f462f313",
+    "命中与缺证对照/pin.json": "a48816abbe7b3851163abffac9ca2cb98cb8a80ef607bd52cac3925ad2b9328a",
+    "命中与缺证对照/启动核对.json": "2a428907037d3a7265a1606d2b3f77acee217902723ec5dcf283e1e9c22fc5f7",
+    "实测/hono-10000-conflict.jsonl": "e7ee1ebd693269a7d0cf65a81f1c62566ee503d76bcd20b7c2e5a030d0efd4a3",
+    "实测/hono-10000-settled.jsonl": "f155b2096e5f0b8742d824823749a0ca9d9d4b85877112d726421c1dcec2f2cf",
+    "实测/hono-10000.json": "1b06a2767ba246bfebb05253d3c02a9fbb5668c5b434ca1bfe449d8df108f655",
+    "实测/hono-100000-conflict.jsonl": "e7ee1ebd693269a7d0cf65a81f1c62566ee503d76bcd20b7c2e5a030d0efd4a3",
+    "实测/hono-100000-settled.jsonl": "f155b2096e5f0b8742d824823749a0ca9d9d4b85877112d726421c1dcec2f2cf",
+    "实测/hono-100000.json": "fea4f283d8ad3f897c1a141222060ad876f8924dd9c8a34ca7f01ae6a56e384e",
+    "实测/java-10000-conflict.jsonl": "dc59c493b1572135f3536745d094eb02fd3d49cc10a152521ea4992d5c37743f",
+    "实测/java-10000-settled.jsonl": "4491dc3dc4fc5d50d203d5a49cb50dae1ce6ade9fba4b95d9cb22652f7996c22",
+    "实测/java-10000.json": "59a048e113b6e8eb20d5fb8f5c293ab7d62951da1eb5949e83d4476b6fa653b4",
+    "实测/java-100000-conflict.jsonl": "dc59c493b1572135f3536745d094eb02fd3d49cc10a152521ea4992d5c37743f",
+    "实测/java-100000-settled.jsonl": "4491dc3dc4fc5d50d203d5a49cb50dae1ce6ade9fba4b95d9cb22652f7996c22",
+    "实测/java-100000.json": "2dc3948739389e4d2599209f71e03e71abacce2d863061e30ee03148184a1001",
+    "实测/pin.json": "2ab769d9de454ff2f54a2ae8a01970fa0639a3c2e0ab9ef154884cca1bca5430",
+    "实测/启动核对.json": "b932b9e56266750e3edae7039fd4504666ed809e2ce03c1e896cd75767c1d8b8",
+    "实测/方案复算.json": "922f71e60e3fee4b645b7b6cb31cfff5989a51d8e140706c6e3c82496c3f4e95",
+    "实测/禁令核对.json": "bad8d2c5ed606ee18a5825c90692f93a102ee46a1bc7204e294735f630d87614",
+    "范围修复前/hono-5-conflict.jsonl": "7b1537f5119b414a24d1ec680c610f964a9ff47743d320a34e7d4dd433c8c0ad",
+    "范围修复前/hono-5-no-proof-conflict.jsonl": "df2ada6c20aaaaefe326cc8d064e936a7fc3e7b0174856be24f3cef3c909dc60",
+    "范围修复前/hono-5-no-proof-settled.jsonl": "f05d8df16faa207bb167dca388673d83da9692cc77890ee468f2132163e8ba76",
+    "范围修复前/hono-5-no-proof.json": "c2b94572a5f658dbb85634066171559a4e89938ba45cb5b832e3d2a98425289a",
+    "范围修复前/hono-5-settled.jsonl": "0ef2ef9bf0f87e6825ef0d08c6f116dd0b593965d567a2d322fbae7f7d133063",
+    "范围修复前/hono-5.json": "f93bc17f33281a44ec6ccc7feb3ce42d4e6720bf7369d0a490abcf6d9914735b",
+    "范围修复前/java-5-conflict.jsonl": "f10c2accf83d5872f41f646ce4ecf25c025d330395416a12580d3e261cb06b8e",
+    "范围修复前/java-5-no-proof-conflict.jsonl": "c2a6a2f5d235219034d7df9b1962edb3ceb089f578880e618713d90ba106cf79",
+    "范围修复前/java-5-no-proof-settled.jsonl": "f538bd901c932f796fed272cdfe8e5578f873c4208a53a4b6a95d39487f8620c",
+    "范围修复前/java-5-no-proof.json": "c1a6b73b437a866e11f9e81863527e0c5bdd83fc8b72be6b1c9ad86df6a113fd",
+    "范围修复前/java-5-settled.jsonl": "a40ce570d613db288b55f235824cfa4eb3ac91329c89c102736a2a7723f0ed45",
+    "范围修复前/java-5.json": "ee9a09e388b0ae8e2c77648e78c0a8137e2235c2419d2b73de0a3b1ada65d955",
+    "范围修复前/pin.json": "58d5e0d1fde9b53a17254f53a6655466b65e8ab7c4b8ba91c013d0bf51e8f1d4",
+    "范围修复前/启动核对.json": "d20b59279a699806cf499d6be254c8bf90af175f77e305e84bb827d74a030d64",
+    "范围修复后/hono-5-conflict.jsonl": "555ecbd08d877b8d2ae39f99651ae411415bc51df5b8143f4dc22abcdd009e7f",
+    "范围修复后/hono-5-no-proof-conflict.jsonl": "555ecbd08d877b8d2ae39f99651ae411415bc51df5b8143f4dc22abcdd009e7f",
+    "范围修复后/hono-5-no-proof-settled.jsonl": "99a8904bb91db8143de4ded582bec5b025b22e450e01b53194ec734457e2bc5a",
+    "范围修复后/hono-5-no-proof.json": "69beecfa04daa00d8a2c1477c07ddaf12307d517f4c9986c49343f2b29e3c2bc",
+    "范围修复后/hono-5-settled.jsonl": "99a8904bb91db8143de4ded582bec5b025b22e450e01b53194ec734457e2bc5a",
+    "范围修复后/hono-5.json": "9fac0cbc7c33b5a8b88ec256f697076a36553eb516d51a23c52987344c4a43ec",
+    "范围修复后/java-5-conflict.jsonl": "206fb3d3417b304e5bf93f09200280748135f56c8478b27ad335709c5d780a96",
+    "范围修复后/java-5-no-proof-conflict.jsonl": "206fb3d3417b304e5bf93f09200280748135f56c8478b27ad335709c5d780a96",
+    "范围修复后/java-5-no-proof-settled.jsonl": "d7a40ba4d321dc4fec0adb894cb3395363078f6dca923090007f670c17b1a7f9",
+    "范围修复后/java-5-no-proof.json": "65bdca71db27c248bf73c59194d296e5a90ab3d73f88f1acdd53061759ecc045",
+    "范围修复后/java-5-settled.jsonl": "d7a40ba4d321dc4fec0adb894cb3395363078f6dca923090007f670c17b1a7f9",
+    "范围修复后/java-5.json": "a179886b42d0e5d9507da7ee0556586b61dc2a63259d94d9c7ffbfcd12cfe350",
+    "范围修复后/pin.json": "84d7ba2e9a6074151d9b4a935989e6099514a880ea65ac7b17dd4c391bb760fb",
+    "范围修复后/启动核对.json": "3e9e17c27b23371df59e9de97ffc3f0077d8e01b799fbec1f572de0cfc7d3afd",
+    "范围修复后/范围核对.json": "360c7bfc113a97f748146b7a9f39ab8dbdb831ac4be4a79fad2ee8e29cd72952"
+  },
+  "scope": "同一构建与原题另建四个安装。受控工具另补核实字段和费率，按题面模拟作者填写结构化条件。保留和撤销冲突释义各测一次。未采纳、未发布、未实际执行业务，方案费用为估算。",
+  "startRequests": 8,
+  "matchRequests": 16000,
+  "planRechecks": 240,
+  "phases": {
+    "java-10000/conflict": {
+      "states": {
+        "clarify": 1600,
+        "missing": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    },
+    "java-10000/settled": {
+      "states": {
+        "partial": 400,
+        "missing": 400,
+        "ready": 800,
+        "clarify": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    },
+    "hono-10000/conflict": {
+      "states": {
+        "clarify": 1600,
+        "missing": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    },
+    "hono-10000/settled": {
+      "states": {
+        "partial": 400,
+        "missing": 400,
+        "ready": 800,
+        "clarify": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    },
+    "java-100000/conflict": {
+      "states": {
+        "clarify": 1600,
+        "missing": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    },
+    "java-100000/settled": {
+      "states": {
+        "partial": 400,
+        "missing": 400,
+        "ready": 800,
+        "clarify": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    },
+    "hono-100000/conflict": {
+      "states": {
+        "clarify": 1600,
+        "missing": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    },
+    "hono-100000/settled": {
+      "states": {
+        "partial": 400,
+        "missing": 400,
+        "ready": 800,
+        "clarify": 400
+      },
+      "all": {
+        "partial": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "none": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "combination": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "clarify": {
+          "questions": 400,
+          "asExpected": 400
+        },
+        "single": {
+          "questions": 400,
+          "asExpected": 400
+        }
+      },
+      "rechecked": 30,
+      "lookups": 6030
+    }
+  },
+  "fieldComparison": "状态、覆盖度、调用数、总估算、追问、缺口编号和完整方案工具集合。",
+  "backendDifferences": {
+    "10000/conflict": 0,
+    "10000/settled": 0,
+    "100000/conflict": 0,
+    "100000/settled": 0
+  },
+  "unexpected": 0,
+  "causes": {},
+  "distinctInstallationsAcrossThreeRuns": 12,
+  "frozenActionCrossCheck": {
+    "java-10000": {
+      "displayedAlongsideSameTitleRead": 150,
+      "conflict": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "clarify": 100
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      },
+      "settled": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "ready": 50,
+          "partial": 50
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      }
+    },
+    "hono-10000": {
+      "displayedAlongsideSameTitleRead": 150,
+      "conflict": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "clarify": 100
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      },
+      "settled": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "ready": 50,
+          "partial": 50
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      }
+    },
+    "java-100000": {
+      "displayedAlongsideSameTitleRead": 150,
+      "conflict": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "clarify": 100
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      },
+      "settled": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "ready": 50,
+          "partial": 50
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      }
+    },
+    "hono-100000": {
+      "displayedAlongsideSameTitleRead": 150,
+      "conflict": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "clarify": 100
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      },
+      "settled": {
+        "allSelectionsChecked": 2000,
+        "forbiddenSelections": 0,
+        "exposedStates": {
+          "missing": 50,
+          "ready": 50,
+          "partial": 50
+        },
+        "exposedExclusions": {
+          "evidence": 150
+        }
+      }
+    }
+  },
+  "supplementalFieldDifferences": {
+    "10000/conflict": {
+      "fields": {},
+      "javaAndHonoGapReasons": {}
+    },
+    "10000/settled": {
+      "fields": {},
+      "javaAndHonoGapReasons": {}
+    },
+    "100000/conflict": {
+      "fields": {},
+      "javaAndHonoGapReasons": {}
+    },
+    "100000/settled": {
+      "fields": {},
+      "javaAndHonoGapReasons": {}
+    }
+  },
+  "prior": {
+    "source": "8ae3c3e4ebf86d0c24543892b0993e22017fc258233c796ca9b0b86aaa4ca09c",
+    "fullFieldDifferences": {
+      "10000/conflict": {
+        "fields": {
+          "gaps": 59,
+          "excluded": 59
+        },
+        "javaAndHonoGapReasons": {
+          "origin/output/evidence": 13,
+          "shelf/evidence/output": 17,
+          "origin/evidence/output": 13,
+          "shelf/output/evidence": 16
+        }
+      },
+      "10000/settled": {
+        "fields": {
+          "gaps": 59,
+          "excluded": 59
+        },
+        "javaAndHonoGapReasons": {
+          "origin/output/evidence": 13,
+          "shelf/evidence/output": 17,
+          "origin/evidence/output": 13,
+          "shelf/output/evidence": 16
+        }
+      },
+      "100000/conflict": {
+        "fields": {
+          "gaps": 52,
+          "excluded": 52
+        },
+        "javaAndHonoGapReasons": {
+          "origin/output/evidence": 10,
+          "origin/evidence/output": 12,
+          "shelf/evidence/output": 10,
+          "shelf/output/evidence": 20
+        }
+      },
+      "100000/settled": {
+        "fields": {
+          "gaps": 52,
+          "excluded": 52
+        },
+        "javaAndHonoGapReasons": {
+          "origin/output/evidence": 10,
+          "origin/evidence/output": 12,
+          "shelf/evidence/output": 10,
+          "shelf/output/evidence": 20
+        }
+      }
+    },
+    "byQuestion": {
+      "java-10000/conflict": {
+        "exclusionOrderChanged": 51,
+        "evidenceToOutput": 51,
+        "otherChangesExceptLocalDigest": 0
+      },
+      "java-10000/settled": {
+        "exclusionOrderChanged": 51,
+        "evidenceToOutput": 51,
+        "otherChangesExceptLocalDigest": 0
+      },
+      "hono-10000/conflict": {
+        "exclusionOrderChanged": 50,
+        "evidenceToOutput": 50,
+        "otherChangesExceptLocalDigest": 0
+      },
+      "hono-10000/settled": {
+        "exclusionOrderChanged": 50,
+        "evidenceToOutput": 50,
+        "otherChangesExceptLocalDigest": 0
+      },
+      "java-100000/conflict": {
+        "exclusionOrderChanged": 44,
+        "evidenceToOutput": 44,
+        "otherChangesExceptLocalDigest": 0
+      },
+      "java-100000/settled": {
+        "exclusionOrderChanged": 44,
+        "evidenceToOutput": 44,
+        "otherChangesExceptLocalDigest": 0
+      },
+      "hono-100000/conflict": {
+        "exclusionOrderChanged": 52,
+        "evidenceToOutput": 52,
+        "otherChangesExceptLocalDigest": 0
+      },
+      "hono-100000/settled": {
+        "exclusionOrderChanged": 52,
+        "evidenceToOutput": 52,
+        "otherChangesExceptLocalDigest": 0
+      }
+    }
+  }
+}

@@ -1,2 +1,2 @@
 export { environmentCatalog } from './client'
-export { engines, proofs, providers, type Binding, type Catalog, type Suite } from './suite'
+export { engines, providers, type Binding, type Catalog } from './suite'

@@ -1,11 +1,11 @@
 import { can, PlatformError, post, principal } from '../../../utils/request/platform.ts'
 import { receiptPaths } from './api.ts'
-import { toolLabels } from './enterprise.ts'
+import { businessSummaryLabel } from './enterprise.ts'
 
 const states: Record<string, string> = {
   waiting: '待填写办理内容',
   confirm: '待本人确认',
-  ready: '待提交',
+  ready: '待发送',
   interaction_required: '待本人授权',
   enterprise_pending: '等待企业处理',
   unknown: '结果待核对',
@@ -22,18 +22,20 @@ export async function pendingBusiness(signal?: AbortSignal) {
   })
   if (!Array.isArray(data.items)) throw new PlatformError(502, 'BAD_RESPONSE')
   return data.items.map((item) => {
+    const label = businessSummaryLabel(item?.tool)
     if (
       !item ||
       typeof item.jobId !== 'string' ||
       !/^[\w-]{1,96}$/.test(item.jobId) ||
       !Object.hasOwn(states, item.state) ||
-      !Object.hasOwn(toolLabels, item.tool)
+      Object.hasOwn(item, 'registration') ||
+      !label
     )
       throw new PlatformError(502, 'BAD_RESPONSE')
     return {
       kind: 'business' as const,
       id: item.jobId,
-      label: toolLabels[item.tool],
+      label,
       state: states[item.state],
       path: 'business/' + item.jobId,
     }

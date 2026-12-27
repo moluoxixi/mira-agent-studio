@@ -1,7 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestJobs = endpoint('jobs')
-
 export const jobEndpoints = {
   list: '/api/v1/jobs/list',
   read: '/api/v1/jobs/read',

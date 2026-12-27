@@ -1,16 +1,17 @@
+import { verificationQueries } from './repository.generated.ts'
 import type { Action } from '@mira/domain/types'
 import { verificationSummary } from '@mira/domain/verification'
-import { assertActive, checkTool } from '../operations/public.ts'
+import { assertActive, checkTool } from '../operation-policy/public.ts'
 import { allow, check, text } from '@mira/runner/guards'
-import { jobSourcesCurrent } from '../knowledge/public.ts'
+import { jobSourcesCurrent } from '../library-access/public.ts'
 import { context, jobOf, ownAnswer, recordQuality } from '../quality/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { verifyAnswer } from './verification-answer.ts'
 import { prepareVerification } from './verification-plan.ts'
 
 // The job is both the snapshot and the checkpoint. Deleting the conversation
 // removes both. No new model request, operation, log payload or external lookup.
-export function verificationApi(store: Store, user: string, x: Action) {
+export function verificationApi(store: Workspace, user: string, x: Action) {
   check(x.op === 'continue' || x.op === 'correct', '未知的数据核验操作')
   check(
     Object.keys(x).every((k) => ['op', 'team', 'id', 'runId', 'at'].includes(k)),
@@ -88,11 +89,14 @@ export function verificationApi(store: Store, user: string, x: Action) {
       text: resume ? '已继续核对原始数据' : '已按原始记录更正并复核',
       runId: run.id,
     })
-    const updated = store.db
-      .prepare(
-        "UPDATE jobs SET body=?,updated=? WHERE team=? AND user=? AND id=? AND status='done' AND updated=?",
-      )
-      .run(JSON.stringify(item), item.updated, item.team, user, item.id, revision)
+    const updated = verificationQueries(store.db).updateJobsBodyUpdatedByTeamUserId({
+      body: JSON.stringify(item),
+      updated: item.updated,
+      team: item.team,
+      user,
+      id: item.id,
+      revision,
+    })
     check(updated.changes === 1, '回答已更新，请刷新后再试', 409)
     recordQuality(store, item.team, run, '', '', item.verification)
     store.touch(item.team)

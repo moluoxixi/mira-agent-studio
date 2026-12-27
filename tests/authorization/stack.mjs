@@ -65,7 +65,8 @@ export async function stack(t, options = {}) {
       ...(options.installations ?? []).map((i) => ({
         client: i.id,
         target: i.origin + '/api/enterprise/events',
-        key: sha('events:' + clients.find((c) => c.id === i.id).secret),
+        key: random(),
+        authorityEpoch: 1,
       })),
     ]
   await options.identity?.(config, { resource, mcp, issuer, portal, clients })

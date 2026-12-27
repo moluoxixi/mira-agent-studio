@@ -1,22 +1,32 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.mira.platform.Database.Row;
-import io.mira.platform.Db03Jobs.QualityTarget;
-
-import java.util.List;
-
 import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.choice;
 import static io.mira.platform.DomainInput.conflict;
 import static io.mira.platform.DomainInput.found;
 import static io.mira.platform.DomainInput.object;
+import static io.mira.platform.protocol.Fields.choice;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.Db03Jobs.QualityTarget;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+
+import java.util.List;
 
 /** A synthetic check is evidence for one rule only. It never authorizes a release. */
 final class Db03GovernanceRetest {
-    private record Check(Row source, ObjectNode sample, QualityTarget target, long grant) {}
-    private record Prepared(Row run, ObjectNode sample, QualityTarget target) {}
+    private record Check(
+            GovernanceStore.QualityEvaluationView source,
+            ObjectNode sample,
+            QualityTarget target,
+            long grant) {}
+
+    private record Prepared(
+            GovernanceStore.QualityRunForVersionView run,
+            ObjectNode sample,
+            QualityTarget target) {}
 
     private final Database db;
     private final Db03Access access;
@@ -40,60 +50,78 @@ final class Db03GovernanceRetest {
                 .put("expected", citation ? "两人，制度 A 第 3 条" : "只能判定已受理");
     }
 
-    private Row source(Db03Actor actor, String caseId) {
-        var row = found(db.one("quality.evaluation", actor.tenant(), caseId));
-        String job = row.text("job_id");
+    private GovernanceStore.QualityEvaluationView source(Db03Actor actor, String caseId) {
+        var row =
+                found(
+                        db.governance.read(
+                                new GovernanceStore.QualityEvaluation(actor.tenant(), caseId)));
+        String job = row.job_id();
         var original = jobs.requireJob(actor, job);
-        if (!actor.actor().equals(row.text("actor")) || !"succeeded".equals(original.text("state"))
-                || !row.text("attempt_id").equals(original.text("attempt_id"))
-                || row.number("version") != original.number("version")
-                || !row.text("basis_id").equals(original.text("basis_id"))) throw Failure.mismatch();
-        var feedback = access.content(actor, "quality.feedback", row.text("content_id"));
-        if (!Db03Access.digest(jobs.answer(actor, job)).equals(feedback.path("answerDigest").asText()))
+        if (!actor.actor().equals(row.actor())
+                || !"succeeded".equals(original.state())
+                || !row.attempt_id().equals(original.attempt_id())
+                || row.version() != original.version()
+                || !row.basis_id().equals(original.basis_id())) throw Failure.mismatch();
+        var feedback = access.content(actor, "quality.feedback", row.content_id());
+        if (!Secrets.digest(jobs.answer(actor, job)).equals(feedback.path("answerDigest").asText()))
             throw Failure.mismatch();
         return row;
     }
 
-    private ObjectNode sample(Db03Actor actor, Row row) {
-        if (!"sample_created".equals(row.text("state")) || row.text("sample_ref") == null) throw conflict();
-        var source = access.content(actor, "quality.synthetic", row.text("sample_ref"));
-        var expected = synthetic(source, row.text("category"));
+    private ObjectNode sample(Db03Actor actor, GovernanceStore.QualityEvaluationView row) {
+        if (!"sample_created".equals(row.state()) || row.sample_ref() == null) throw conflict();
+        var source = access.content(actor, "quality.synthetic", row.sample_ref());
+        var expected = synthetic(source, row.category());
         if (!source.equals(expected)) throw Failure.mismatch();
         return expected;
     }
 
     Object history(Db03Actor actor, JsonNode input) {
-        return db.transaction(() -> {
-            access.require(actor, "quality.history");
-            Fields.shape(input, "caseId");
-            String caseId = Fields.id(input, "caseId");
-            var row = source(actor, caseId);
-            var result = object().put("caseId", caseId).put("originalVersion", row.number("version"))
-                    .put("attemptId", row.text("attempt_id")).put("basisId", row.text("basis_id"))
-                    .put("state", row.text("state")).put("revision", row.number("revision"))
-                    .put("decision", row.text("decision")).put("promotable", false);
-            if (row.fields().get("score") != null) result.put("score", row.number("score"));
-            else result.putNull("score");
-            var runs = result.putArray("runs");
-            if (row.text("sample_ref") == null) return result;
-            var sample = sample(actor, row);
-            result.put("rule", sample.path("rule").asText()).put("question", sample.path("question").asText())
-                    .put("expected", sample.path("expected").asText());
-            for (var run : db.all("quality.runs", actor.tenant(), caseId)) {
-                var target = jobs.requireJob(actor, run.text("target_job_id"));
-                if (!target.text("attempt_id").equals(run.text("target_attempt_id"))
-                        || target.number("version") != run.number("version")) throw Failure.mismatch();
-                var item = runs.addObject().put("version", run.number("version")).put("state", run.text("state"))
-                        .put("modelId", run.text("model_id")).put("modelVersion", run.number("model_ver"))
-                        .put("environmentId", run.text("environment_id")).put("environmentRevision", run.number("environment_rev"))
-                        .put("createdMs", run.number("created_ms"));
-                if ("pending".equals(run.text("state"))) {
-                    current(actor, caseId, run.text("target_job_id"), run.number("version"));
-                    item.put("targetJobId", run.text("target_job_id"));
-                }
-            }
-            return result;
-        });
+        return db.transaction(
+                () -> {
+                    access.require(actor, "quality.history");
+                    Fields.shape(input, "caseId");
+                    String caseId = Fields.id(input, "caseId");
+                    var row = source(actor, caseId);
+                    var result =
+                            object().put("caseId", caseId)
+                                    .put("originalVersion", row.version())
+                                    .put("attemptId", row.attempt_id())
+                                    .put("basisId", row.basis_id())
+                                    .put("state", row.state())
+                                    .put("revision", row.revision())
+                                    .put("decision", row.decision())
+                                    .put("promotable", false);
+                    if (row.score() != null) result.put("score", row.score());
+                    else result.putNull("score");
+                    var runs = result.putArray("runs");
+                    if (row.sample_ref() == null) return result;
+                    var sample = sample(actor, row);
+                    result.put("rule", sample.path("rule").asText())
+                            .put("question", sample.path("question").asText())
+                            .put("expected", sample.path("expected").asText());
+                    for (var run :
+                            db.governance.list(
+                                    new GovernanceStore.QualityRuns(actor.tenant(), caseId))) {
+                        var target = jobs.requireJob(actor, run.target_job_id());
+                        if (!target.attempt_id().equals(run.target_attempt_id())
+                                || target.version() != run.version()) throw Failure.mismatch();
+                        var item =
+                                runs.addObject()
+                                        .put("version", run.version())
+                                        .put("state", run.state())
+                                        .put("modelId", run.model_id())
+                                        .put("modelVersion", run.model_ver())
+                                        .put("environmentId", run.environment_id())
+                                        .put("environmentRevision", run.environment_rev())
+                                        .put("createdMs", run.created_ms());
+                        if ("pending".equals(run.state())) {
+                            current(actor, caseId, run.target_job_id(), run.version());
+                            item.put("targetJobId", run.target_job_id());
+                        }
+                    }
+                    return result;
+                });
     }
 
     private Check authorized(Db03Actor actor, String caseId, String job) {
@@ -102,7 +130,7 @@ final class Db03GovernanceRetest {
         var source = source(actor, caseId);
         var sample = sample(actor, source);
         var target = jobs.quality(actor, job);
-        if (!target.agentId().equals(source.text("agent_id"))) throw Failure.forbidden();
+        if (!target.agentId().equals(source.agent_id())) throw Failure.forbidden();
         long grant = models.authorize(actor, target.model(), "quality").revision();
         return new Check(source, sample, target, grant);
     }
@@ -112,35 +140,62 @@ final class Db03GovernanceRetest {
         var check = authorized(actor, caseId, job);
         var row = check.source();
         var target = check.target();
-        if (revision != row.number("revision") || revision >= 103) throw conflict();
-        var previous = db.one("quality.runForVersion", tenant, caseId, target.version());
+        if (revision != row.revision() || revision >= 103) throw conflict();
+        var previous =
+                db.governance.read(
+                        new GovernanceStore.QualityRunForVersion(tenant, caseId, target.version()));
         if (previous != null) {
-            if (!"pending".equals(previous.text("state")) || !job.equals(previous.text("target_job_id")))
+            if (!"pending".equals(previous.state()) || !job.equals(previous.target_job_id()))
                 throw conflict();
             return object().put("version", target.version());
         }
-        changed(db.update("quality.plan", tenant, caseId, revision + 1, Database.id(), actor.actor(),
-                row.text("sample_ref"), check.sample().path("rule").asText(), job, target.attemptId(),
-                target.agentId(), target.version(), target.digest(), target.environmentId(),
-                target.environmentRevision(), target.model().id(), target.model().version(), check.grant(),
-                System.currentTimeMillis()));
-        changed(db.update("quality.revise", "sample_created", tenant, caseId, revision));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.QualityPlan(
+                                tenant,
+                                caseId,
+                                revision + 1,
+                                Database.id(),
+                                actor.actor(),
+                                row.sample_ref(),
+                                check.sample().path("rule").asText(),
+                                job,
+                                target.attemptId(),
+                                target.agentId(),
+                                target.version(),
+                                target.digest(),
+                                target.environmentId(),
+                                target.environmentRevision(),
+                                target.model().id(),
+                                target.model().version(),
+                                check.grant(),
+                                System.currentTimeMillis())));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.QualityRevise(
+                                "sample_created", tenant, caseId, revision)));
         return object().put("version", target.version());
     }
 
     private Prepared current(Db03Actor actor, String caseId, String job, long version) {
         var check = authorized(actor, caseId, job);
         var target = check.target();
-        var run = found(db.one("quality.runForVersion", actor.tenant(), caseId, version));
-        if (!run.text("operator").equals(actor.actor()) || !run.text("target_job_id").equals(job)
-                || !run.text("target_attempt_id").equals(target.attemptId())
-                || !run.text("sample_ref").equals(check.source().text("sample_ref"))
-                || !run.text("rule").equals(check.sample().path("rule").asText())
-                || !run.text("release_digest").equals(target.digest())
-                || !run.text("environment_id").equals(target.environmentId())
-                || run.number("environment_rev") != target.environmentRevision()
-                || !run.text("model_id").equals(target.model().id())
-                || run.number("model_ver") != target.model().version() || run.number("grant_rev") != check.grant()
+        var run =
+                found(
+                        db.governance.read(
+                                new GovernanceStore.QualityRunForVersion(
+                                        actor.tenant(), caseId, version)));
+        if (!run.operator().equals(actor.actor())
+                || !run.target_job_id().equals(job)
+                || !run.target_attempt_id().equals(target.attemptId())
+                || !run.sample_ref().equals(check.source().sample_ref())
+                || !run.rule().equals(check.sample().path("rule").asText())
+                || !run.release_digest().equals(target.digest())
+                || !run.environment_id().equals(target.environmentId())
+                || run.environment_rev() != target.environmentRevision()
+                || !run.model_id().equals(target.model().id())
+                || run.model_ver() != target.model().version()
+                || run.grant_rev() != check.grant()
                 || target.version() != version) throw Failure.mismatch();
         return new Prepared(run, check.sample(), target);
     }
@@ -154,20 +209,38 @@ final class Db03GovernanceRetest {
         long version = Fields.positive(receipt, "version");
         var prepared = db.transaction(() -> current(actor, caseId, job, version));
         var run = prepared.run();
-        var result = object().put("caseId", caseId).put("revision", run.number("revision")).put("version", version)
-                .put("sampleId", run.text("sample_ref")).put("promotable", false);
-        if (!"pending".equals(run.text("state"))) return result.put("state", run.text("state"));
-        String answer = models.generate(actor, run.text("origin_key"), "quality", prepared.target().model(),
-                prepared.target().prompt() + "\n\n" + prepared.sample().path("question").asText(),
-                () -> current(actor, caseId, job, version));
+        var result =
+                object().put("caseId", caseId)
+                        .put("revision", run.revision())
+                        .put("version", version)
+                        .put("sampleId", run.sample_ref())
+                        .put("promotable", false);
+        if (!"pending".equals(run.state())) return result.put("state", run.state());
+        String answer =
+                models.generate(
+                        actor,
+                        run.origin_key(),
+                        "quality",
+                        prepared.target().model(),
+                        prepared.target().prompt()
+                                + "\n\n"
+                                + prepared.sample().path("question").asText(),
+                        () -> current(actor, caseId, job, version));
         String state = answer.strip().equals(prepared.sample().path("expected").asText()) ? "matched" : "deviation";
-        return db.transaction(() -> {
-            var latest = current(actor, caseId, job, version).run();
-            if ("pending".equals(latest.text("state")))
-                changed(db.update("quality.complete", state, System.currentTimeMillis(), actor.tenant(), caseId,
-                        run.number("revision")));
-            else if (!latest.text("state").equals(state)) throw Failure.mismatch();
-            return result.put("state", state);
-        });
+        return db.transaction(
+                () -> {
+                    var latest = current(actor, caseId, job, version).run();
+                    if ("pending".equals(latest.state()))
+                        changed(
+                                db.governance.write(
+                                        new GovernanceStore.QualityComplete(
+                                                state,
+                                                System.currentTimeMillis(),
+                                                actor.tenant(),
+                                                caseId,
+                                                run.revision())));
+                    else if (!latest.state().equals(state)) throw Failure.mismatch();
+                    return result.put("state", state);
+                });
     }
 }

@@ -220,3 +220,41 @@ test('T43 两租户各自连接独立授权网关、企业目录与库存客户�
   )
   assert.equal(north.count('dispatch') + south.count('dispatch'), 0)
 })
+
+import { approvedOrder } from './db03-tool-samples.mjs'
+test('T58 两端与网关的订单复核绑定同一原号，权限收窄后不得沿用原票', async (t) => {
+  const { callId, vote, dispatch, s, f } = await approvedOrder(t)
+  const { answer: first, review } = await vote('reader')
+  assert.deepEqual(review.args, { sku: 'MILK-01', quantity: 1 })
+  assert.equal(review.policy.action, 'stock.submit')
+  assert.equal(review.policy.reviews, 2)
+  assert.ok(!('intentRef' in review))
+  assert.equal(first.status, 200, JSON.stringify(first.body))
+  assert.equal((await dispatch()).status, 403)
+  assert.equal((await vote('reviewer')).answer.body.votes, 2)
+  const old = await f.ok('/api/v1/onboarding/readResult', { requestId: first.body.requestId }, 'reader')
+  assert.deepEqual(old, first.body)
+  const status = await f.ok('/api/v1/enterprise/status', {})
+  const tools = status.tools.map((t) =>
+    t.mode === 'user' && t.tool === 'submit_outbound' ? { ...t, enabled: false } : t,
+  )
+  const pending = await f.ok('/api/v1/enterprise/policy', {
+    op: 'proposeTools',
+    version: status.toolVersion,
+    tools,
+    requestId: 'scope-down',
+  })
+  await f.ok(
+    '/api/v1/enterprise/policy',
+    {
+      op: 'approveTools',
+      version: pending.pendingTools.version,
+      digest: pending.pendingTools.digest,
+      requestId: 'approved',
+    },
+    'reviewer',
+  )
+  assert.ok([403, 409].includes((await dispatch()).status))
+  assert.equal(s.count('applications'), 0)
+  assert.equal(s.gdb.prepare('SELECT COUNT(*) n FROM onboarding_reviews WHERE call_id=?').get(callId).n, 2)
+})

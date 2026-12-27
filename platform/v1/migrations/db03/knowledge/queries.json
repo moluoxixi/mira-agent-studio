@@ -1,0 +1,271 @@
+{
+  "kb.package": {
+    "mode": "write",
+    "params": {"provider": "text", "digest": "text", "installedMs": "int"},
+    "insert": "m_kb_package",
+    "values": {"provider": ":provider", "digest": ":digest", "installed_ms": ":installedMs"},
+    "conflict": {}
+  },
+  "kb.test": {
+    "mode": "write",
+    "params": {"tenantId": "text", "runId": "text", "provider": "text", "packageDigest": "text", "sourceId": "text", "sourceDigest": "text", "expectedRevision": "int", "actor": "text", "spaceId": "text", "membershipEpoch": "int", "grantRev": "int", "expiresMs": "int"},
+    "insert": "m_kb_verification",
+    "values": {"tenant_id": ":tenantId", "run_id": ":runId", "provider": ":provider", "package_digest": ":packageDigest", "source_id": ":sourceId", "source_digest": ":sourceDigest", "expected_revision": ":expectedRevision", "actor": ":actor", "space_id": ":spaceId", "membership_epoch": ":membershipEpoch", "grant_rev": ":grantRev", "expires_ms": ":expiresMs", "used_ms": null}
+  },
+  "kb.proof": {
+    "mode": "one",
+    "params": {"tenantId": "text", "runId": "text", "actor": "text", "spaceId": "text", "expectedRevision": "int", "expiresMs": "int"},
+    "select": ["tenant_id", "run_id", "provider", "package_digest", "source_id", "source_digest", "expected_revision", "actor", "space_id", "membership_epoch", "grant_rev", "expires_ms", "used_ms"],
+    "from": "m_kb_verification",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "run_id", ":runId"],
+      ["=", "actor", ":actor"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "expected_revision", ":expectedRevision"],
+      [">", "expires_ms", ":expiresMs"],
+      ["is", "used_ms", null]
+    ]
+  },
+  "kb.consume": {
+    "mode": "write",
+    "params": {"usedMs": "int?", "tenantId": "text", "runId": "text"},
+    "update": "m_kb_verification",
+    "set": {"used_ms": ":usedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "run_id", ":runId"], ["is", "used_ms", null]]
+  },
+  "kb.binding": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "select": ["tenant_id", "binding_id", "source_id", "source_identity", "source_digest", "revision", "connection_id", "conn_rev", "verification_id", "state"],
+    "from": "m_kb_binding",
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "kb.create": {
+    "mode": "write",
+    "params": {"tenantId": "text", "bindingId": "text", "sourceId": "text", "sourceIdentity": "text", "sourceDigest": "text", "connectionId": "text", "connRev": "int", "verificationId": "text"},
+    "insert": "m_kb_binding",
+    "values": {"tenant_id": ":tenantId", "binding_id": ":bindingId", "source_id": ":sourceId", "source_identity": ":sourceIdentity", "source_digest": ":sourceDigest", "revision": 1, "connection_id": ":connectionId", "conn_rev": ":connRev", "verification_id": ":verificationId", "state": {"value": "ready"}}
+  },
+  "kb.repair": {
+    "mode": "write",
+    "params": {"sourceId": "text", "sourceDigest": "text", "connectionId": "text", "connRev": "int", "verificationId": "text", "tenantId": "text", "sourceIdentity": "text", "revision": "int"},
+    "update": "m_kb_binding",
+    "set": {"source_id": ":sourceId", "source_digest": ":sourceDigest", "connection_id": ":connectionId", "conn_rev": ":connRev", "verification_id": ":verificationId", "state": {"value": "ready"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "source_identity", ":sourceIdentity"], ["=", "revision", ":revision"]]
+  },
+  "kb.disable": {
+    "mode": "write",
+    "params": {"tenantId": "text", "revision": "int"},
+    "update": "m_kb_binding",
+    "set": {"state": {"value": "offline"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "revision", ":revision"], ["=", "state", {"value": "ready"}]]
+  },
+  "kb.scope": {
+    "mode": "write",
+    "params": {"tenantId": "text", "bindingId": "text", "revision": "int", "spaceId": "text", "expiresMs": "int"},
+    "insert": "m_kb_scope",
+    "values": {"tenant_id": ":tenantId", "binding_id": ":bindingId", "revision": ":revision", "space_id": ":spaceId", "expires_ms": ":expiresMs"}
+  },
+  "kb.authorize": {
+    "mode": "write",
+    "params": {"tenantId": "text", "bindingId": "text", "revision": "int", "spaceId": "text", "action": "text"},
+    "insert": "m_knowledge_grant",
+    "values": {"tenant_id": ":tenantId", "binding_id": ":bindingId", "revision": ":revision", "space_id": ":spaceId", "action": ":action"}
+  },
+  "kb.allow": {
+    "mode": "one",
+    "params": {"tenantId": "text", "bindingId": "text?", "revision": "int", "spaceId": "text", "action": "text", "expiresMs": "int"},
+    "types": {"present": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": {"table": "m_kb_scope", "as": "s"},
+    "joins": [{"from": {"table": "m_knowledge_grant", "as": "g"}, "using": ["tenant_id", "binding_id", "revision", "space_id"]}],
+    "where": ["and",
+      ["=", "s.tenant_id", ":tenantId"],
+      ["=", "s.binding_id", ":bindingId"],
+      ["=", "s.revision", ":revision"],
+      ["=", "s.space_id", ":spaceId"],
+      ["=", "g.action", ":action"],
+      [">", "s.expires_ms", ":expiresMs"]
+    ]
+  },
+  "kb.event": {
+    "mode": "write",
+    "params": {"tenantId": "text", "bindingId": "text", "revision": "int", "actor": "text", "action": "text", "occurredMs": "int"},
+    "insert": "m_kb_access",
+    "values": {"tenant_id": ":tenantId", "binding_id": ":bindingId", "revision": ":revision", "actor": ":actor", "action": ":action", "occurred_ms": ":occurredMs"}
+  },
+  "kb.use": {
+    "mode": "write",
+    "params": {"tenantId": "text", "useId": "text", "actor": "text", "spaceId": "text", "membershipEpoch": "int", "action": "text", "sourceId": "text", "sourceDigest": "text", "revision": "int", "grantRev": "int", "createdMs": "int"},
+    "insert": "m_knowledge_use",
+    "values": {"tenant_id": ":tenantId", "use_id": ":useId", "actor": ":actor", "space_id": ":spaceId", "membership_epoch": ":membershipEpoch", "action": ":action", "source_id": ":sourceId", "source_digest": ":sourceDigest", "revision": ":revision", "grant_rev": ":grantRev", "state": {"value": "sent"}, "result_id": null, "created_ms": ":createdMs"}
+  },
+  "kb.finish": {
+    "mode": "write",
+    "params": {"state": "text", "resultId": "text?", "tenantId": "text", "useId": "text"},
+    "update": "m_knowledge_use",
+    "set": {"state": ":state", "result_id": ":resultId"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "use_id", ":useId"], ["=", "state", {"value": "sent"}]]
+  },
+  "kb.read": {
+    "mode": "one",
+    "params": {"tenantId": "text", "useId": "text", "actor": "text", "spaceId": "text"},
+    "select": ["tenant_id", "use_id", "actor", "space_id", "membership_epoch", "action", "source_id", "source_digest", "revision", "grant_rev", "state", "result_id", "created_ms"],
+    "from": "m_knowledge_use",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "use_id", ":useId"], ["=", "actor", ":actor"], ["=", "space_id", ":spaceId"]]
+  },
+  "kb.snapshot": {
+    "mode": "write",
+    "params": {"tenantId": "text", "citationId": "text", "useId": "text", "contentId": "text", "digest": "text"},
+    "insert": "m_citation",
+    "values": {"tenant_id": ":tenantId", "citation_id": ":citationId", "use_id": ":useId", "content_id": ":contentId", "digest": ":digest"}
+  },
+  "kb.cite": {
+    "mode": "one",
+    "params": {"tenantId": "text", "citationId": "text", "actor": "text", "spaceId": "text"},
+    "select": ["u.tenant_id", "u.use_id", "u.actor", "u.space_id", "u.membership_epoch", "u.action", "u.source_id", "u.source_digest", "u.revision", "u.grant_rev", "u.state", "u.result_id", "u.created_ms", "c.content_id", "c.digest"],
+    "from": {"table": "m_citation", "as": "c"},
+    "joins": [{"from": {"table": "m_knowledge_use", "as": "u"}, "using": ["tenant_id", "use_id"]}],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.citation_id", ":citationId"],
+      ["=", "u.actor", ":actor"],
+      ["=", "u.space_id", ":spaceId"],
+      ["=", "u.state", {"value": "done"}]
+    ]
+  },
+  "kb.lineage": {
+    "mode": "write",
+    "params": {"tenantId": "text", "citationId": "text", "subjectKind": "text", "subjectId": "text", "createdMs": "int"},
+    "insert": "m_lineage",
+    "values": {"tenant_id": ":tenantId", "citation_id": ":citationId", "subject_kind": ":subjectKind", "subject_id": ":subjectId", "created_ms": ":createdMs"}
+  },
+  "kb.folder": {
+    "mode": "write",
+    "params": {"tenantId": "text", "bindingId": "text", "folderId": "text"},
+    "insert": "m_kb_folder",
+    "values": {"tenant_id": ":tenantId", "binding_id": ":bindingId", "folder_id": ":folderId"},
+    "conflict": {}
+  },
+  "kb.doc": {
+    "mode": "write",
+    "params": {"tenantId": "text", "docId": "text", "folderId": "text?", "remoteDigest": "text"},
+    "insert": "m_document",
+    "values": {"tenant_id": ":tenantId", "doc_id": ":docId", "folder_id": ":folderId", "remote_digest": ":remoteDigest"},
+    "conflict": {}
+  },
+  "kb.page": {
+    "mode": "write",
+    "params": {"tenantId": "text", "docId": "text", "docVer": "text", "contentId": "text", "createdMs": "int"},
+    "insert": "m_document_version",
+    "values": {"tenant_id": ":tenantId", "doc_id": ":docId", "doc_ver": ":docVer", "content_id": ":contentId", "created_ms": ":createdMs"},
+    "conflict": {}
+  },
+  "kb.version": {
+    "mode": "one",
+    "params": {"tenantId": "text", "docId": "text", "docVer": "text"},
+    "types": {"present": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "m_document_version",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "doc_id", ":docId"], ["=", "doc_ver", ":docVer"]]
+  },
+  "kb.issue": {
+    "mode": "write",
+    "params": {"tenantId": "text", "docId": "text", "docVer": "text", "spaceId": "text", "actor": "text", "issuedMs": "int"},
+    "insert": "m_policy_issue",
+    "values": {"tenant_id": ":tenantId", "doc_id": ":docId", "doc_ver": ":docVer", "space_id": ":spaceId", "actor": ":actor", "issued_ms": ":issuedMs", "revoked_ms": null},
+    "conflict": {}
+  },
+  "kb.unissue": {
+    "mode": "write",
+    "params": {"revokedMs": "int?", "tenantId": "text", "docId": "text", "docVer": "text", "spaceId": "text"},
+    "update": "m_policy_issue",
+    "set": {"revoked_ms": ":revokedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "doc_id", ":docId"],
+      ["=", "doc_ver", ":docVer"],
+      ["=", "space_id", ":spaceId"],
+      ["is", "revoked_ms", null]
+    ]
+  },
+  "recovery.knowledge": {
+    "mode": "all",
+    "params": {"tenantId": "text", "category": "text", "cutoff": "int"},
+    "types": {"bound": "int", "shared": "int"},
+    "with": [
+      {"name": "scope", "fields": ["tenant_id", "category", "cutoff"], "values": [":tenantId", ":category", ":cutoff"]},
+      {"name": "refs", "query": {"union": [{"union": [{"select": [{"as": "ref", "expr": "r.content_id"}], "from": {"table": "m_document_version", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}, {"select": [{"as": "ref", "expr": "r.result_id"}], "from": {"table": "m_knowledge_use", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}], "all": true}, {"select": [{"as": "ref", "expr": "r.content_id"}], "from": {"table": "m_citation", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}], "all": true}}
+    ],
+    "select": [{"as": "object_id", "expr": "c.content_id"}, "c.content_id", "c.purpose", "c.digest", "c.created_ms", {"as": "bound", "expr": [">", ["count", "refs.ref"], 0]}, {"as": "shared", "expr": [">", ["count", "refs.ref"], 1]}],
+    "from": {"table": "m_tenant_content", "as": "c"},
+    "joins": [{"from": "scope", "using": ["tenant_id"]}, {"from": "refs", "left": true, "on": ["=", "refs.ref", "c.content_id"]}],
+    "where": ["and",
+      ["<=", "c.created_ms", "scope.cutoff"],
+      [">", ["length", "c.payload"], 0],
+      ["and", ["=", "scope.category", {"value": "knowledge"}], ["in", "c.purpose", {"value": "kb-doc"}, {"value": "kb-result"}, {"value": "citation"}]]
+    ],
+    "group": ["c.content_id"],
+    "order": ["c.content_id"]
+  },
+  "kb.chatSources": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobIds": "text"},
+    "select": ["citation_id"],
+    "distinct": true,
+    "from": "m_lineage",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "subject_kind", {"value": "job"}],
+      ["in", "subject_id", ["query", {"select": ["value"], "from": {"each": ":jobIds"}}]]
+    ]
+  },
+  "kb.chatBasis": {
+    "mode": "one",
+    "params": {"tenantId": "text", "citationId": "text"},
+    "select": ["subject_id"],
+    "from": "m_lineage",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "citation_id", ":citationId"], ["=", "subject_kind", {"value": "chatBasis"}]]
+  },
+  "kb.interrupted": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "update": "m_knowledge_use",
+    "set": {"state": {"value": "unknown"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "state", {"value": "sent"}]]
+  },
+  "index.knowledge": {
+    "mode": "all",
+    "params": {"tenantId":"text","after":"int"},
+    "select": [{"as":"position","expr":"x.rowid"},"x.space_id","x.expires_ms","x.binding_id","x.revision","b.source_id","b.source_digest"],
+    "from": {"table":"m_kb_scope","as":"x"},
+    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","b.state",{"value":"ready"}]],
+    "types": {"position":"int"},
+    "joins": [{"from":{"table":"m_kb_binding","as":"b"},"using":["tenant_id","binding_id","revision"]}],
+    "order": ["x.rowid"],
+    "limit": 100
+  },
+  "kb.traceJobs": {
+    "mode": "all",
+    "params": {"tenantId": "text", "useId": "text", "after": "text", "take": "int"},
+    "select": ["u.actor", "u.space_id", {"as": "job_id", "expr": "l.subject_id"}],
+    "distinct": true,
+    "from": {"table": "m_knowledge_use", "as": "u"},
+    "joins": [{"from": {"table": "m_lineage", "as": "l"}, "using": ["tenant_id"]}],
+    "where": ["and",
+      ["=", "u.tenant_id", ":tenantId"],
+      ["=", "u.use_id", ":useId"],
+      ["=", "u.state", {"value": "done"}],
+      ["=", "l.subject_kind", {"value": "job"}],
+      [">", "l.subject_id", ":after"],
+      ["in", "l.citation_id", ["query", {
+        "select": ["citation_id"],
+        "from": "m_citation",
+        "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "use_id", ":useId"]]
+      }]]
+    ],
+    "order": ["l.subject_id"],
+    "limit": ":take"
+  }
+}

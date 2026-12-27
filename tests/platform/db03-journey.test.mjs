@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agentId, baseConfig, journey, readyRelease } from './db03-journey.mjs'
@@ -22,7 +23,7 @@ test(
       },
     })
     const target = await readyRelease(f, {
-      config: { ...baseConfig, tools: ['submit_outbound', 'get_outbound'] },
+      config: { ...baseConfig, tools: ['submit_outbound', 'get_outbound'].map(stockBinding) },
       second: 'reader',
       fields: ['text', 'tools', 'files'],
     })
@@ -43,7 +44,7 @@ test(
         submissionId: key,
         basisId: target.basisId,
         text: '出库一盒',
-        tool: 'submit_outbound',
+        tool: stockBinding('submit_outbound'),
       }
       if (index === 1) submission.fileIds = [attachment.fileId]
       const job = await f.ok('/api/jobs', submission)

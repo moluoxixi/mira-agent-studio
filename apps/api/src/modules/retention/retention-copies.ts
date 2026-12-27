@@ -1,8 +1,9 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { retentionQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Run } from '@mira/domain/types'
 import type { TaskStep } from '@mira/domain/execution'
 import type { RetentionResult, copyLabels, holdLabels } from '@mira/domain/retention'
-import type { Issue, Kind } from '../quality/public.ts'
+import type { Issue, Kind } from '../../domain/quality-records.ts'
 import type { Group, Impact, JobRef, RetentionIndex, StoredJob } from './retention-index.ts'
 import { fingerprint, required } from '@mira/runner/guards'
 
@@ -197,9 +198,9 @@ export class Changes {
   result: RetentionResult
   ids: string[] = []
   private actions: (() => void)[] = []
-  private store: Store
+  private store: Workspace
   private team: string
-  constructor(store: Store, team: string, at: number) {
+  constructor(store: Workspace, team: string, at: number) {
     this.result = { at, count: 0, held: {}, copies: {} }
     this.store = store
     this.team = team
@@ -222,7 +223,7 @@ export class Changes {
 }
 
 function cleanQuality(
-  store: Store,
+  store: Workspace,
   team: string,
   changes: Changes,
   runs: Set<string>,
@@ -231,11 +232,9 @@ function cleanQuality(
 ) {
   if (!runs.size && !rows.size && !departed) return
   const db = store.db
-  const drop = db.prepare('DELETE FROM quality WHERE team=? AND kind=? AND id=?')
-  const change = db.prepare("UPDATE quality SET body=? WHERE team=? AND kind='case' AND id=?")
-  for (const row of db
-    .prepare("SELECT kind,id,body,updated FROM quality WHERE team=? AND kind<>'policy' ORDER BY rowid")
-    .iterate(team)) {
+  const drop = retentionQueries(db).removeQualityByTeamKindId
+  const change = retentionQueries(db).updateQualityBodyByTeamKindId
+  for (const row of retentionQueries(db).scanQualityByTeam({ team })) {
     const kind = row.kind as Kind,
       id = String(row.id)
     const selected = rows.has(qualityKey(kind, id))
@@ -260,7 +259,7 @@ function cleanQuality(
           if (issue.status === 'assigned') issue.status = 'open'
         }
         issue.rev++
-        changes.add([kind, id, row.body], () => change.run(JSON.stringify(issue), team, id), 'reviews')
+        changes.add([kind, id, row.body], () => change({ body: JSON.stringify(issue), team, id }), 'reviews')
         continue
       }
       remove = true
@@ -268,7 +267,7 @@ function cleanQuality(
     if (remove)
       changes.add(
         [kind, id, row.updated, row.body],
-        () => drop.run(team, kind, id),
+        () => drop({ team, kind, id }),
         selected ? undefined : 'reviews',
       )
   }
@@ -284,7 +283,7 @@ export type Targets = {
   departed?: string
 }
 export function planCopies(
-  store: Store,
+  store: Workspace,
   team: string,
   index: RetentionIndex,
   changes: Changes,
@@ -293,11 +292,11 @@ export function planCopies(
   const { entire, impact, files, samples, departed } = targets
   const db = store.db,
     at = changes.result.at
-  const deleteJob = db.prepare('DELETE FROM jobs WHERE team=? AND id=?')
-  const deleteSession = db.prepare('DELETE FROM conversations WHERE team=? AND id=?')
-  const deleteMemory = db.prepare('DELETE FROM staffMemories WHERE team=? AND id=?')
-  const updateJob = db.prepare('UPDATE jobs SET body=?,updated=? WHERE team=? AND id=?')
-  const updateCase = db.prepare('UPDATE staffCases SET body=? WHERE team=? AND id=?')
+  const deleteJob = retentionQueries(db).removeJobsByTeamId
+  const deleteSession = retentionQueries(db).removeConversationsByTeamId
+  const deleteMemory = retentionQueries(db).removeStaffMemoriesByTeamId
+  const updateJob = retentionQueries(db).updateJobsBodyUpdatedByTeamId
+  const updateCase = retentionQueries(db).updateStaffCasesBodyByTeamId
   for (const group of entire) {
     for (const id of group.sessions) {
       const s = index.sessions.get(id)
@@ -306,14 +305,9 @@ export function planCopies(
         // Keep a non-readable destination for a late cancellation receipt.
         // A future membership can never match this conversation's access.
         changes.add(['locked-session', id, s.hash], () =>
-          db
-            .prepare(
-              `UPDATE conversations SET scope='retention:erased',
-          body=json_set(body,'$.access','retention:erased','$.title','待核对') WHERE team=? AND id=?`,
-            )
-            .run(team, id),
+          retentionQueries(db).updateConversationsScopeBodyByTeamId({ team, id }),
         )
-      } else changes.add(['session', id, s.hash], () => deleteSession.run(team, id))
+      } else changes.add(['session', id, s.hash], () => deleteSession({ team, id }))
     }
     const c = group.file
     if (c) {
@@ -342,21 +336,20 @@ export function planCopies(
           retentionErased: true,
         }
         changes.add(['case', c], () =>
-          db
-            .prepare('UPDATE staffCases SET body=?,alarm=NULL WHERE team=? AND id=?')
-            .run(JSON.stringify(shell), team, c.id),
+          retentionQueries(db).updateStaffCasesBodyAlarmByTeamId({
+            body: JSON.stringify(shell),
+            team,
+            id: c.id,
+          }),
         )
-      } else
-        changes.add(['case', c], () =>
-          db.prepare('DELETE FROM staffCases WHERE team=? AND id=?').run(team, c.id),
-        )
+      } else changes.add(['case', c], () => retentionQueries(db).removeStaffCasesByTeamId({ team, id: c.id }))
     }
   }
   for (const id of impact.memories) {
     const m = required(index.memories.get(id))
     changes.add(
       ['memory', id, m],
-      () => deleteMemory.run(team, id),
+      () => deleteMemory({ team, id }),
       targets.originalMemories.has(id) ? undefined : 'memories',
     )
   }
@@ -365,15 +358,15 @@ export function planCopies(
     const j = required(index.jobs.get(id)),
       group = required(index.bySession.get(j.session))
     if (entire.has(group) && !j.blocked) {
-      changes.add(['job', id, j.hash], () => deleteJob.run(team, id), 'replies')
+      changes.add(['job', id, j.hash], () => deleteJob({ team, id }), 'replies')
       continue
     }
     changes.add(
       ['output', id, j.hash, files.has(id)],
       () => {
-        const raw = required(db.prepare('SELECT body FROM jobs WHERE team=? AND id=?').get(team, id))
+        const raw = required(retentionQueries(db).getJobsBodyByTeamId({ team, id }))
         const value = withoutOutput(JSON.parse(String(raw.body)), j, at, files.has(id), entire.has(group))
-        updateJob.run(JSON.stringify(value), value.updated, team, id)
+        updateJob({ body: JSON.stringify(value), updated: value.updated, team, id })
       },
       'replies',
     )
@@ -386,19 +379,19 @@ export function planCopies(
         conclusion: undefined,
         events: c.events.map((e) => ({ ...e, note: undefined })),
       }
-      changes.add(['case-notes', c], () => updateCase.run(JSON.stringify(next), team, c.id))
+      changes.add(['case-notes', c], () => updateCase({ body: JSON.stringify(next), team, id: c.id }))
     }
   }
   const runs = index.affectedRuns(impact, targets.runs)
-  const updateRun = db.prepare('UPDATE runs SET body=? WHERE id=? AND team=?')
+  const updateRun = retentionQueries(db).updateRunsBodyByIdTeam
   for (const id of runs) {
     const r = index.runs.get(id)
     if (!r || r.status === 'running') continue
     changes.add(
       ['run', id, r.hash],
       () => {
-        const run = required(db.prepare('SELECT body FROM runs WHERE id=? AND team=?').get(id, team))
-        updateRun.run(JSON.stringify(withoutDetails(JSON.parse(String(run.body)))), id, team)
+        const run = required(retentionQueries(db).getRunsBodyByIdTeam({ id, team }))
+        updateRun({ body: JSON.stringify(withoutDetails(JSON.parse(String(run.body)))), id, team })
       },
       'runs',
     )

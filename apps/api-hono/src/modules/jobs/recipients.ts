@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   changed,
@@ -12,14 +14,13 @@ import {
   string,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import { type Db03Deployments, type Selection, fields } from '../release/public.ts'
 import type { JobEvents } from './events.ts'
 
 interface Owner {
-  requireJob(a: Db03Actor, job: string): Row
+  requireJob(a: Db03Actor, job: string): Views['JobGetView']
 }
 
 // Delivery is a reference to the original final answer. The inbox contains no chat or execution handles.
@@ -57,9 +58,9 @@ export class JobRecipients {
         input,
         () => {
           const row = jobs.requireJob(a, job)
-          const prior = db.one('job.recipient', a.tenant, job)
-          if (revision !== (prior?.number('revision') ?? 0)) throw conflict()
-          if (recipient === null && prior?.fields.recipient == null) throw conflict()
+          const prior = db.jobs.jobRecipient({ tenantId: a.tenant, jobId: job })
+          if (revision !== (prior?.revision ?? 0)) throw conflict()
+          if (recipient === null && prior?.recipient == null) throw conflict()
           this.append(a, row, recipient, prior)
           return { revision: revision + 1 }
         },
@@ -77,7 +78,9 @@ export class JobRecipients {
       if (op === 'jobs.inbox') return this.inbox(a, input)
       shape(input, 'deliveryId')
       const deliveryId = id(input, 'deliveryId')
-      const item = found(db.one('job.received', a.tenant, a.actor, a.space, deliveryId))
+      const item = found(
+        db.jobs.jobReceived({ tenantId: a.tenant, recipient: a.actor, spaceId: a.space, deliveryId }),
+      )
       const row = this.available(a, item)
       if (!row) throw Failure.invisible()
       return { deliveryId, text: string(this.events.answer(a, row), 'text') }
@@ -87,155 +90,165 @@ export class JobRecipients {
   designate(a: Db03Actor, job: string, recipient: string) {
     this.access.require(a, 'jobs.deliver')
     this.access.require(a, 'jobs.read')
-    this.append(a, found(this.db.one('job.get', a.tenant, job)), recipient, null)
+    this.append(a, found(this.db.jobs.jobGet({ tenantId: a.tenant, jobId: job })), recipient, null)
   }
-  private append(a: Db03Actor, row: Row, recipient: string | null, prior: Row | null) {
-    let member: Row | null = null
+  private append(
+    a: Db03Actor,
+    row: Views['JobGetView'],
+    recipient: string | null,
+    prior: Views['JobRecipientView'] | null,
+  ) {
+    let member: Views['GrantMemberView'] | null = null
     if (recipient !== null) {
       if (!this.shareable(a, row)) throw Failure.forbidden()
       member = this.recipient(a, row, recipient)
       if (!member) throw Failure.forbidden()
-      if (prior?.fields.recipient === recipient && this.matches(member, prior)) throw conflict()
+      if (prior?.recipient === recipient && this.matches(member, prior)) throw conflict()
     }
-    const revision = (prior?.number('revision') ?? 0) + 1
+    const revision = (prior?.revision ?? 0) + 1
     changed(
-      this.db.update(
-        'job.deliver',
-        a.tenant,
-        row.text('job_id'),
+      this.db.jobs.jobDeliver({
+        tenantId: a.tenant,
+        jobId: row.job_id,
         revision,
-        Database.id(),
+        deliveryId: Database.id(),
         recipient,
-        member?.number('identity_epoch') ?? null,
-        member?.number('membership_epoch') ?? null,
-        Date.now(),
-      ),
+        identityEpoch: member?.identity_epoch ?? null,
+        membershipEpoch: member?.membership_epoch ?? null,
+        createdMs: Date.now(),
+      }),
     )
   }
-  private recipient(a: Db03Actor, row: Row, recipient: string) {
+  private recipient(a: Db03Actor, row: Views['JobGetView'], recipient: string) {
     const { db, access } = this
     const { tenant } = a
     if (
       !access.eligible(tenant, recipient, 'jobs.receive') ||
-      access.person(tenant, recipient) === access.person(tenant, row.text('actor'))
+      access.person(tenant, recipient) === access.person(tenant, row.actor)
     )
       return null
-    return db.one('grant.member', tenant, row.text('space_id'), recipient)
+    return db.release.grantMember({
+      tenantId: tenant,
+      spaceId: requiredColumn(row.space_id),
+      memberId: recipient,
+    })
   }
-  private live(a: Db03Actor, row: Row, item: Row) {
-    const member = this.recipient(a, row, item.text('recipient'))
+  private live(a: Db03Actor, row: Views['JobGetView'], item: Views['JobRecipientView']) {
+    const member = this.recipient(a, row, requiredColumn(item.recipient))
     return !!member && this.matches(member, item)
   }
-  private matches(member: Row, item: Row) {
-    return (
-      member.number('identity_epoch') === item.number('identity_epoch') &&
-      member.number('membership_epoch') === item.number('membership_epoch')
-    )
+  private matches(member: Views['GrantMemberView'], item: Views['JobRecipientView']) {
+    return member.identity_epoch === item.identity_epoch && member.membership_epoch === item.membership_epoch
   }
-  private status(a: Db03Actor, row: Row): Json {
-    const prior = this.db.one('job.recipient', a.tenant, row.text('job_id'))
-    const info = { revision: prior?.number('revision') ?? 0, allowed: this.shareable(a, row) }
+  private status(a: Db03Actor, row: Views['JobGetView']): Json {
+    const prior = this.db.jobs.jobRecipient({ tenantId: a.tenant, jobId: row.job_id })
+    const info = { revision: prior?.revision ?? 0, allowed: this.shareable(a, row) }
     if (!prior) return { ...info, state: 'none' }
-    if (prior.fields.recipient == null) return { ...info, state: 'revoked' }
+    if (prior.recipient == null) return { ...info, state: 'revoked' }
     if (!info.allowed || !this.live(a, row, prior)) return { ...info, state: 'blocked' }
     return {
       ...info,
-      recipient: prior.text('recipient'),
-      state: row.text('state') === 'succeeded' ? 'available' : 'waiting',
+      recipient: prior.recipient,
+      state: row.state === 'succeeded' ? 'available' : 'waiting',
     }
   }
-  private available(a: Db03Actor, item: Row) {
-    const row = this.db.one('job.get', a.tenant, item.text('job_id'))
+  private available(a: Db03Actor, item: Views['JobRecipientView']) {
+    const row = this.db.jobs.jobGet({ tenantId: a.tenant, jobId: item.job_id })
     if (
       !row ||
-      a.actor !== item.text('recipient') ||
-      a.identityEpoch !== item.number('identity_epoch') ||
+      a.actor !== item.recipient ||
+      a.identityEpoch !== item.identity_epoch ||
       !this.shareable(a, row) ||
       !this.live(a, row, item)
     )
       return null
-    const saved = this.db.one('job.answer', a.tenant, row.text('job_id'), row.text('attempt_id'))
-    return saved?.text('phase') === 'whole' ? row : null
+    const saved = this.db.jobs.jobAnswer({ tenantId: a.tenant, jobId: row.job_id, attemptId: row.attempt_id })
+    return saved?.phase === 'whole' ? row : null
   }
   private inbox(a: Db03Actor, input: Json): Json {
     only(input, 'after')
     let after = Object.hasOwn(input, 'after') ? id(input, 'after') : ''
     const items: Json[] = []
     for (;;) {
-      const records = this.db.all('job.inbox', a.tenant, a.actor, a.space, after)
+      const records = this.db.jobs.jobInbox({
+        tenantId: a.tenant,
+        recipient: a.actor,
+        spaceId: a.space,
+        deliveryId: after,
+      })
       for (const item of records) {
-        after = item.text('delivery_id')
+        after = item.delivery_id
         const row = this.available(a, item)
         if (!row) continue
         if (items.length === 50) return { items, more: true }
-        items.push({ deliveryId: after, completedMs: row.number('updated_ms') })
+        items.push({ deliveryId: after, completedMs: row.updated_ms })
       }
       if (records.length < 100) return { items, more: false }
     }
   }
-  private shareable(a: Db03Actor, job: Row) {
+  private shareable(a: Db03Actor, job: Views['JobGetView']) {
     const { db, access } = this
     const { tenant, space } = a,
-      owner = job.text('actor')
+      owner = job.actor
     if (
       !space ||
-      space !== job.fields.space_id ||
-      job.text('channel') !== 'chat' ||
-      job.number('round') !== 1 ||
-      job.fields.tool != null ||
-      !['queued', 'running', 'succeeded'].includes(job.text('state')) ||
+      space !== job.space_id ||
+      job.channel !== 'chat' ||
+      job.round !== 1 ||
+      job.tool != null ||
+      !['queued', 'running', 'succeeded'].includes(job.state) ||
       !access.eligible(tenant, owner, 'jobs.deliver') ||
       !access.eligible(tenant, owner, 'jobs.read')
     )
       return false
-    const session = db.one('chat.get', tenant, job.text('session_id'))
-    const sender = db.one('grant.member', tenant, space, owner)
+    const session = db.jobs.chatGet({ tenantId: tenant, sessionId: job.session_id })
+    const sender = db.release.grantMember({ tenantId: tenant, spaceId: space, memberId: owner })
     if (
       !sender ||
       !session ||
-      owner !== session.text('actor') ||
-      session.number('identity_epoch') !== sender.number('identity_epoch') ||
-      session.number('membership_epoch') !== sender.number('membership_epoch') ||
-      session.text('basis_id') !== job.text('basis_id')
+      owner !== session.actor ||
+      session.identity_epoch !== sender.identity_epoch ||
+      session.membership_epoch !== sender.membership_epoch ||
+      session.basis_id !== job.basis_id
     )
       return false
     let selected: Selection
     try {
-      selected = this.deployments.current(a, session.text('basis_id'), 'chat', true)
+      selected = this.deployments.current(a, session.basis_id, 'chat', true)
     } catch (error) {
       if (!(error instanceof Failure) || error.status >= 500) throw error
       return false
     }
     const { basis } = selected
-    const original = session.text('fields').split(',')
-    const allowed = basis.text('allowed_fields').split(',')
+    const original = session.fields.split(',')
+    const allowed = basis.allowed_fields.split(',')
     if (
       !selected.deliverable ||
-      basis.text('agent_id') !== job.text('agent_id') ||
-      basis.number('version') !== job.number('version') ||
-      basis.text('payer') !== session.text('payer') ||
-      basis.number('grant_rev') !== session.number('grant_rev') ||
-      basis.fields.accepted_fields == null ||
+      basis.agent_id !== job.agent_id ||
+      basis.version !== job.version ||
+      basis.payer !== session.payer ||
+      basis.grant_rev !== session.grant_rev ||
+      basis.accepted_fields == null ||
       !original.includes('text') ||
       !original.includes('deliver') ||
       !original.every((value) => allowed.includes(value) && fields(basis).has(value))
     )
       return false
     const empty = (value: unknown) => value === undefined || (Array.isArray(value) && value.length === 0)
-    const jobId = job.text('job_id')
-    if (db.all('job.files', tenant, jobId).length) return false
-    const sources = db.all('job.inputs', tenant, jobId)
+    const jobId = job.job_id
+    if (db.jobs.jobFiles({ tenantId: tenant, jobId }).length) return false
+    const sources = db.jobs.jobInputs({ tenantId: tenant, jobId })
     if (sources.length !== 1) return false
     // Only the sender opens the immutable input when designating a recipient.
     if (owner !== a.actor) return true
-    const input = access.content(a, 'job-input', sources[0].text('content_id'))
+    const input = access.content(a, 'job-input', sources[0].content_id)
     return (
       !input.needsInput &&
       empty(input.citationIds) &&
       empty(input.fileIds) &&
       !('tool' in input) &&
       !('sessionId' in input) &&
-      digest(input) === sources[0].text('digest')
+      digest(input) === sources[0].digest
     )
   }
 }

@@ -27,7 +27,7 @@ const offer: contract.AgentGrant = {
 }
 
 function host(t: TestContext, space: string, post: (path: string, input: Row) => object) {
-  const ui = visit(t, 'agents/sponsors', {})
+  const ui = visit(t, 'agents/sponsors')
   const principal = ref({ actor: 'approver', space })
   const { imports, read } = ui
   imports['@mira/contracts/platform'] = contract

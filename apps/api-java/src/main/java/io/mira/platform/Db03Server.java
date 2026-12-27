@@ -1,7 +1,11 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.sun.net.httpserver.Headers;
+import static io.mira.platform.Db03Http.single;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -29,7 +33,7 @@ final class Db03Server implements AutoCloseable {
     private static final int MAX_REQUEST = 8 * 1024 * 1024;
     private static final Set<String> CALLBACKS = Set.of("/api/gateway/events",
             "/api/gateway/dispatch-authorizations/check", "/api/gateway/dispatch-authorizations/consume");
-    private final Map<String, Handler> routes = new HashMap<>();
+    private final Map<String, Db03Http.Handler> routes = new HashMap<>();
     private final Db03TrialEvents trialEvents = new Db03TrialEvents();
     private final Set<String> installed = new java.util.HashSet<>();
     private final List<Runnable> ticks = new ArrayList<>();
@@ -42,11 +46,6 @@ final class Db03Server implements AutoCloseable {
     private final Db03Enterprise enterprise;
     private final Db03A2a a2a;
     private final Path web;
-
-    @FunctionalInterface
-    interface Handler {
-        Object handle(Db03Actor actor, String operation, JsonNode input);
-    }
 
     Db03Server(Database db, Db03Config config, Path web) {
         this.web = web;
@@ -63,7 +62,7 @@ final class Db03Server implements AutoCloseable {
             return;
         }
         access = new Db03Access(db, config);
-        identity = access.identity;
+        identity = new Db03Identity(db, access);
         delivery = new Db03Delivery(config);
         authority = new Db03Authority(db, access);
         directory = domains.contains("sp1") ? new Db03Directory(db, access) : null;
@@ -74,13 +73,17 @@ final class Db03Server implements AutoCloseable {
         if (domains.contains("budget")) register(Db03Budget.ROUTES, budget::handle);
         enterprise = domains.contains("enterprise") ? new Db03Enterprise(db, access, budget) : null;
         if (enterprise != null) register(Db03Enterprise.ROUTES, enterprise::handle);
+        if (domains.contains("onboarding")) {
+            if (enterprise == null) throw Failure.invalid();
+            register(Db03Onboarding.ROUTES, new Db03Onboarding(db, access, enterprise)::handle);
+        }
         if (domains.contains("runtime") && !domains.contains("budget")) throw Failure.invalid();
         var runtime = domains.contains("runtime") ? new Db03Runtime(db, access, budget) : null;
         if (runtime != null) register(Db03Runtime.ROUTES, runtime::handle);
         a2a = Db03Business.register(db, access, budget, enterprise, runtime, this::register, ticks::add);
     }
 
-    private void register(Map<String, Set<String>> paths, Handler handler) {
+    private void register(Map<String, Set<String>> paths, Db03Http.Handler handler) {
         paths.forEach((prefix, names) -> {
             installed.add(prefix);
             for (String name : names)
@@ -102,25 +105,6 @@ final class Db03Server implements AutoCloseable {
             }, 30, 30, TimeUnit.SECONDS);
         }
         System.out.println("MIRA_PLATFORM_READY http://127.0.0.1:" + event.getWebServer().getPort());
-    }
-
-    static String single(Headers headers, String name) {
-        var values = headers.get(name);
-        if (values == null) return null;
-        if (values.size() != 1) throw Failure.invalid();
-        return values.getFirst();
-    }
-
-    static String cookie(Headers headers, String name) {
-        String header = single(headers, "Cookie");
-        if (header == null) return null;
-        String result = null;
-        for (String value : header.split(";")) {
-            if (!value.strip().startsWith(name + "=")) continue;
-            if (result != null) throw Db03Access.unauthorized();
-            result = value.strip().substring(name.length() + 1);
-        }
-        return result;
     }
 
     @RequestMapping("/**")
@@ -167,7 +151,7 @@ final class Db03Server implements AutoCloseable {
         String path = exchange.request.getRequestURI();
         if (path.equals("/api/v1/profile") && "GET".equals(exchange.request.getMethod())
                 && exchange.request.getQueryString() == null)
-            return Map.of("schemaVersion", "DB03", "backend", Database.BACKEND);
+            return Map.of("schemaVersion", "DB03", "backend", Db03Config.BACKEND);
         if (identity != null && "GET".equals(exchange.request.getMethod())) {
             if (!path.startsWith("/api/")) {
                 var asset = Workbench.asset(web, path, exchange.request.getQueryString());
@@ -222,7 +206,7 @@ final class Db03Server implements AutoCloseable {
             return identity.begin(exchange, input, input.has("switch") ? authenticate(exchange) : null);
         if (path.equals("/api/logout")) return identity.logout(exchange, input);
         if (path.equals("/api/action")) {
-            String action = DomainInput.choice(input, "action", "agent.save", "agent.delete");
+            String action = Fields.choice(input, "action", "agent.save", "agent.delete");
             path = "/api/v1/agents/" + action.substring(6);
             input.remove("action");
         } else if (path.equals("/api/run")) path = "/api/v1/agents/trial";
@@ -233,7 +217,7 @@ final class Db03Server implements AutoCloseable {
         if (enterprise != null && CALLBACKS.contains(path)) return enterprise.gateway(path, headers, input);
         if (path.equals("/api/v1/agents/trialReceipt") && routes.containsKey("/api/v1/agents/trial"))
             return trialEvents.confirm(authenticate(exchange), input);
-        Handler handler = routes.get(path);
+        Db03Http.Handler handler = routes.get(path);
         boolean session = path.equals("/api/v1/session");
         if (!session && handler == null) throw Failure.invisible();
         Db03Actor actor = authenticate(exchange);

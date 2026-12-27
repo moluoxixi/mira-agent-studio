@@ -1,4 +1,5 @@
-import { recordChange } from '../../modules/jobs/public.ts'
+import { storageQueries } from './repository.generated.ts'
+import { recordChange } from '../../modules/job-events/public.ts'
 import { DatabaseSync, backup } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
@@ -23,7 +24,7 @@ import {
   latestErasure,
   inventory,
   type Inventory,
-} from '../../modules/recovery/public.ts'
+} from '../../modules/recovery-guard/public.ts'
 import type { WorkItem } from '@mira/domain/web'
 import type { Space } from '@mira/domain/types'
 import { defaultPlan } from '@mira/domain/recovery'
@@ -48,7 +49,7 @@ function inspect(file: string) {
     )
     return Boolean(
       db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='connections'").get() &&
-      db.prepare("SELECT 1 FROM connections WHERE secret<>'' LIMIT 1").get(),
+      storageQueries(db).hasConnections({}),
     )
   } finally {
     db.close()
@@ -170,11 +171,9 @@ export async function restoreData(dir: string, target: string, live?: DatabaseSy
 }
 
 function pauseJobs(db: DatabaseSync) {
-  const save = db.prepare("UPDATE jobs SET status='paused',due=NULL,updated=?,body=? WHERE id=?")
+  const save = storageQueries(db).updateJobsStatusDueById
   const at = Date.now()
-  for (const row of db
-    .prepare("SELECT id,body FROM jobs WHERE status IN ('approval','scheduled','queued','running','paused')")
-    .all()) {
+  for (const row of storageQueries(db).listJobsIdBodyByStatus({})) {
     const j = JSON.parse(String(row.body)) as WorkItem
     j.status = 'paused'
     j.pauseReason = 'manual'
@@ -195,13 +194,11 @@ function pauseJobs(db: DatabaseSync) {
       delete step.approvedBy
       delete step.approvedAt
     }
-    save.run(at, JSON.stringify(j), row.id)
+    save({ updated: at, body: JSON.stringify(j), id: row.id })
     if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='jobEvents'").get())
       recordChange(db, j, JSON.parse(String(row.body)))
   }
-  db.exec(
-    "UPDATE conversations SET body=json_set(body,'$.status','paused') WHERE json_extract(body,'$.status') IN ('approval','scheduled','queued','running')",
-  )
+  storageQueries(db).updateConversationsBody({})
 }
 
 export function pauseRestored(db: DatabaseSync): void {
@@ -223,36 +220,25 @@ export function pauseRestored(db: DatabaseSync): void {
   // Both the team and the recipient must opt in again. Receipts remain
   // durable so an uncertain delivery cannot become a fresh send.
   if (has('noticeRoutes')) db.exec('DELETE FROM noticeRoutes')
-  if (has('terminalNotices')) db.exec("UPDATE terminalNotices SET state='blocked' WHERE state<>'done'")
-  if (has('noticeDeliveries')) db.exec("UPDATE noticeDeliveries SET status='unknown' WHERE status='sending'")
+  if (has('terminalNotices')) storageQueries(db).updateTerminalNoticesState({})
+  if (has('noticeDeliveries')) storageQueries(db).updateNoticeDeliveriesStatusByStatus({})
   if (has('recoverySettings')) {
     if (setting(db, 'guard')) saveSetting(db, 'restored', true)
-    db.exec(`
-    DELETE FROM recoveryCopies;
-    DELETE FROM recoverySettings WHERE id IN ('handover','running','schedule','snapshot');
-    UPDATE recoverySettings SET body=json_set(body,'$.plan.enabled',json('false')) WHERE id='policy';
-  `)
+    db.exec('DELETE FROM recoveryCopies')
+    storageQueries(db).removeRecoverySettingsById({})
+    storageQueries(db).updateRecoverySettingsBodyById({})
   }
   // Previous approvals and schedules must not trigger external side effects.
-  if (has('staffPlans'))
-    db.exec(`
-    UPDATE staffPlans SET due=NULL,body=json_set(json_remove(body,'$.eventKey','$.epoch'),'$.active',json('false'),'$.error','备份恢复，待重新启用','$.rev',json_extract(body,'$.rev')+1) WHERE due IS NOT NULL OR json_extract(body,'$.repeat')='event' OR json_extract(body,'$.active')=1;
-    UPDATE staffCases SET alarm=NULL,body=json_set(body,'$.status','failed','$.jobStatus','paused','$.rev',json_extract(body,'$.rev')+1) WHERE json_extract(body,'$.status')='working';
-  `)
-  if (has('quality'))
-    db.exec(
-      `UPDATE quality SET due=NULL,body=json_set(json_remove(body,'$.nextTest','$.nextReview'),'$.warning','备份恢复，定期复测和评审已暂停') WHERE kind='policy' AND due IS NOT NULL`,
-    )
-  if (has('operations'))
-    db.exec(
-      `UPDATE operations SET body=json_set(body,'$.state','unknown') WHERE json_extract(body,'$.state')='sending'`,
-    )
+  if (has('staffPlans')) {
+    storageQueries(db).updateStaffPlansDueBodyByDue({})
+    storageQueries(db).updateStaffCasesAlarmBody({})
+  }
+  if (has('quality')) storageQueries(db).updateQualityDueBodyByKindDue({})
+  if (has('operations')) storageQueries(db).updateOperationsBody({})
   if (has('jobs')) pauseJobs(db)
-  if (has('jobLeases')) db.exec('UPDATE jobLeases SET until=0')
-  const save = db.prepare('UPDATE spaces SET body=? WHERE id=?')
-  for (const row of db
-    .prepare("SELECT id,body FROM spaces WHERE json_array_length(body,'$.reviews')>0")
-    .all()) {
+  if (has('jobLeases')) storageQueries(db).updateJobLeasesUntil({})
+  const save = storageQueries(db).updateSpacesBodyById
+  for (const row of storageQueries(db).listSpacesIdBody({})) {
     const team = JSON.parse(String(row.body)) as Space
     for (const review of team.reviews || [])
       if (review.status === 'pending') {
@@ -260,6 +246,6 @@ export function pauseRestored(db: DatabaseSync): void {
         review.reason = '备份恢复，请重新提交审批'
         review.decided = Date.now()
       }
-    save.run(JSON.stringify(team), row.id)
+    save({ body: JSON.stringify(team), id: row.id })
   }
 }

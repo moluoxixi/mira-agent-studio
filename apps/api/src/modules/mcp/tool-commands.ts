@@ -2,7 +2,7 @@ import type { Service } from '@mira/contracts/mcp'
 import type { WorkspaceCommand } from '../../domain/change.ts'
 import type { Action } from '@mira/domain/types'
 import { uid, allow, check, definition, fingerprint, required, text, credential } from '../../domain/core.ts'
-import { refreshCapabilities, updateGrants } from '../agents/public.ts'
+import { refreshCapabilities, updateGrants } from '../../domain/capability-grants.ts'
 import { newService } from './mcp.ts'
 import { cleanSpec } from './tool-spec.ts'
 import { businessSchema } from './business-tool.ts'
@@ -62,7 +62,7 @@ export function changeTool({ team, me, owner, now, audit, apiBinding }: Workspac
       at: Math.max(now, (old?.at || 0) + 1),
     }
     remove()
-    team.toolDrafts!.unshift(draft)
+    team.toolDrafts.unshift(draft)
     return audit('保存工具草稿', spec.name || '未命名工具', '未启用', draft.id)
   }
   check(x.op === 'service.define')

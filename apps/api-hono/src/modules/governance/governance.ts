@@ -1,21 +1,12 @@
-import { Failure, type Database, type Db03Actor, type Json, type Row } from '../core/public.ts'
+import { Failure, type Database, type Db03Actor, type Json } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
-import type { Db03Model } from '../model/public.ts'
-import type { Db03Jobs } from '../jobs/public.ts'
+import type { GovernanceJobs, GovernanceModel } from './services.ts'
 import { Retest } from './retest.ts'
 import { Recovery } from './recovery.ts'
 import { Quality } from './quality.ts'
 import { GovernanceLog } from './log.ts'
 import { Trace } from './trace.ts'
 import { Reminders } from './reminders.ts'
-
-export type GovernanceJobs = {
-  quality: Db03Jobs['quality']
-  requireJob(actor: Db03Actor, id: string): Row
-  answer(actor: Db03Actor, id: string): Json
-  material(actor: Db03Actor, id: string): Json
-}
 
 export class Db03Governance {
   static readonly ROUTES = {
@@ -32,8 +23,8 @@ export class Db03Governance {
   private readonly log: GovernanceLog
   private readonly trace: Trace
   private readonly reminders: Reminders
-  constructor(db: Database, access: Db03Access, budget: Db03Budget, models: Db03Model, jobs: GovernanceJobs) {
-    if (!budget || !models || !jobs) throw Failure.invalid()
+  constructor(db: Database, access: Db03Access, models: GovernanceModel, jobs: GovernanceJobs) {
+    if (!models || !jobs) throw Failure.invalid()
     this.recovery = new Recovery(db, access)
     this.quality = new Quality(db, access, jobs)
     this.retest = new Retest(db, access, models, jobs)

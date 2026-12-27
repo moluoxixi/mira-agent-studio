@@ -1,48 +1,55 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { installQuality } from '../../infrastructure/storage/schema.ts'
+import { qualityQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
+import type { Kind } from '../../domain/quality-records.ts'
 import type { Member } from '@mira/contracts/identity'
 import type { WorkItem } from '@mira/domain/web'
 import { type Agent, type Run, type Space, isEditor, canPublish } from '@mira/domain/types'
 import { ruleNames, type QualityRunFields, type Question } from '@mira/domain/quality'
 import type { CheckRule, Verification } from '@mira/contracts/quality'
-import type { Store } from '../../infrastructure/storage/store.ts'
-import { check, allow, required, list, text, fingerprint, number, canUse } from '../../domain/core.ts'
-import { jobSourcesVisible } from '../knowledge/public.ts'
-import { current, postVisible, privateScope, StaffData } from '../staff/public.ts'
-import { assertActive } from '../operations/public.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
+import {
+  privateScope,
+  check,
+  allow,
+  required,
+  list,
+  text,
+  fingerprint,
+  number,
+  canUse,
+} from '../../domain/core.ts'
+import { jobSourcesVisible } from '../library-access/public.ts'
+import { StaffData } from '../staff/public.ts'
+import { current, postVisible } from '../../domain/staff-access.ts'
+import { assertActive } from '../operation-policy/public.ts'
 
 export type AnswerRun = Run & QualityRunFields
 export type AnswerJob = WorkItem & { verification?: Verification }
-export type Context = { store: Store; team: Space; me: Member }
-export type Kind = 'answer' | 'case' | 'assessment' | 'policy' | 'batch' | 'grant' | 'notice'
+export type Context = { store: Workspace; team: Space; me: Member }
 export type AnswerIndex = {
   topic?: string
   access?: string
   verification?: Pick<Verification, 'at' | 'status'>
   decisions?: Pick<Verification, 'at' | 'status'>[]
 }
-export function initQuality(db: DatabaseSync) {
-  db.exec(`CREATE TABLE IF NOT EXISTS quality(
-    team TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL, agent TEXT NOT NULL,
-    updated INTEGER NOT NULL, due INTEGER, body TEXT NOT NULL, PRIMARY KEY(team,kind,id));
-    CREATE INDEX IF NOT EXISTS quality_team ON quality(team,kind,agent,updated);
-    CREATE INDEX IF NOT EXISTS quality_due ON quality(due) WHERE due IS NOT NULL;`)
+export function initQuality(db: Connection) {
+  installQuality(db)
 }
 
-export function get<T>(store: Store, team: string, kind: Kind, id: string): T | undefined {
-  const row = store.db
-    .prepare('SELECT body FROM quality WHERE team=? AND kind=? AND id=?')
-    .get(team, kind, id)
+export function get<T>(store: Workspace, team: string, kind: Kind, id: string): T | undefined {
+  const row = qualityQueries(store.db).getQualityBodyByTeamKindId({ team, kind, id })
   return row && JSON.parse(String(row.body))
 }
-export function rows<T>(store: Store, team: string, kind: Kind, agent?: string): T[] {
-  const where = agent ? ' AND agent=?' : ''
-  return store.db
-    .prepare('SELECT body FROM quality WHERE team=? AND kind=?' + where + ' ORDER BY updated DESC,rowid DESC')
-    .all(team, kind, ...(agent ? [agent] : []))
-    .map((row) => JSON.parse(String(row.body)))
+export function rows<T>(store: Workspace, team: string, kind: Kind, agent?: string): T[] {
+  return (
+    agent
+      ? qualityQueries(store.db).listQualityBodyByTeamKindAgent({ team, kind, agent })
+      : qualityQueries(store.db).listQualityBodyByTeamKind({ team, kind })
+  ).map((row) => JSON.parse(String(row.body)))
 }
 export function put(
-  store: Store,
+  store: Workspace,
   team: string,
   kind: Kind,
   id: string,
@@ -50,12 +57,15 @@ export function put(
   body: unknown,
   due?: number,
 ) {
-  store.db
-    .prepare(
-      `INSERT INTO quality(team,kind,id,agent,updated,due,body) VALUES(?,?,?,?,?,?,?)
-    ON CONFLICT(team,kind,id) DO UPDATE SET updated=excluded.updated, due=excluded.due, body=excluded.body`,
-    )
-    .run(team, kind, id, agent, Date.now(), due ?? null, JSON.stringify(body))
+  qualityQueries(store.db).saveQuality({
+    team,
+    kind,
+    id,
+    agent,
+    updated: Date.now(),
+    due: due ?? null,
+    body: JSON.stringify(body),
+  })
 }
 export function audit(ctx: Context, action: string, id: string, detail = '') {
   ctx.store.audit(ctx.team.id, { at: Date.now(), by: ctx.me.name, action, target: id, detail })
@@ -125,13 +135,13 @@ export function cleanQuestion(value: Question): Question {
 export function isAnswer(r: AnswerRun) {
   return r.status === 'done' && r.v != null && !r.parent && !r.checkId && !r.qualityKind
 }
-export function findRun(store: Store, team: string, id: string) {
-  const row = store.db.prepare('SELECT body FROM runs WHERE team=? AND id=?').get(team, id)
+export function findRun(store: Workspace, team: string, id: string) {
+  const row = qualityQueries(store.db).getRunsBodyByTeamId({ team, id })
   return row && (JSON.parse(String(row.body)) as AnswerRun)
 }
-export function jobOf(store: Store, team: string, r: AnswerRun): AnswerJob | undefined {
+export function jobOf(store: Workspace, team: string, r: AnswerRun): AnswerJob | undefined {
   if (!r.job) return
-  const row = store.db.prepare('SELECT body FROM jobs WHERE team=? AND id=?').get(team, r.job)
+  const row = qualityQueries(store.db).getJobsBodyByTeamId({ team, id: r.job })
   if (!row) return
   const j: AnswerJob = JSON.parse(String(row.body))
   if (
@@ -148,7 +158,7 @@ export function jobOf(store: Store, team: string, r: AnswerRun): AnswerJob | und
 // No conversation bodies, answer excerpts, source labels or credentials are
 // copied into the index, including for delegated and digital-employee runs.
 export function recordQuality(
-  store: Store,
+  store: Workspace,
   teamId: string,
   run: AnswerRun,
   question = '',
@@ -167,14 +177,14 @@ export function recordQuality(
   }
   if (!run.staffCase && !run.commissionedBy) {
     if (question) item.topic = fingerprint([teamId, run.agentId, run.v, question.normalize('NFKC').trim()])
-    const row = store.db.prepare('SELECT body FROM spaces WHERE id=?').get(teamId)
+    const row = qualityQueries(store.db).getSpacesBodyById({ id: teamId })
     const member = row && (JSON.parse(String(row.body)) as Space).members.find((m) => m.id === run.user)
     if (member) item.access ??= privateScope(member)
   }
   put(store, teamId, 'answer', run.id, run.agentId, item)
 }
 
-export function context(store: Store, user: string, teamId: string): Context {
+export function context(store: Workspace, user: string, teamId: string): Context {
   const { team, me } = store.space(user, teamId)
   allow(!me.digital)
   return { store, team, me }
@@ -228,9 +238,12 @@ export function sourceAccess(ctx: Context, r: AnswerRun) {
   const idx = get<AnswerIndex>(store, team.id, 'answer', r.id)
   if (idx?.access && idx.access !== privateScope(me)) return false
   if (!j) return !!idx?.access || !me.access
-  const row = store.db
-    .prepare('SELECT body FROM conversations WHERE team=? AND user=? AND agent=? AND id=?')
-    .get(team.id, me.id, a.id, j.session)
+  const row = qualityQueries(store.db).getConversationsBodyByTeamUserAgent({
+    team: team.id,
+    user: me.id,
+    agent: a.id,
+    id: j.session,
+  })
   return (
     !!row &&
     JSON.parse(String(row.body)).access === fingerprint([me.id, me.access, me.role]) &&

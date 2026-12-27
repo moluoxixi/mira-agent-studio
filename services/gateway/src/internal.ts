@@ -1,3 +1,6 @@
+import {builtin,isToolBinding,type ToolBinding} from '@mira/contracts/tool-binding'
+import {catalogBinding,checkWarehouseBinding} from './binding.ts'
+import { gatewayQueries } from './repository.generated.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import {
@@ -27,8 +30,10 @@ import {
   type Principal,
   type Config,
 } from './config.ts'
+import {onboarding,invokeRead} from './onboarding.ts'
+import {registration,registered,requireOrderReviews,scopedInput} from './onboarding-orders.ts'
 import { fulfillment, purchasingTools } from './procurement.ts'
-import { closeWaiting } from './first-use.ts'
+import { closeWaiting } from './first-cleanup.ts'
 import { reference, type Journal } from './journal.ts'
 import { probe, checkTarget } from './capabilities.ts'
 import { request } from './provider.ts'
@@ -51,7 +56,8 @@ const invocation = context.extend({
   chain: id,
   mode: z.enum(['user', 'position', 'delegated']),
   action: z.enum(actions),
-  tool: id.optional(),
+  tool: id,
+  registration:z.custom<ToolBinding>(isToolBinding).optional(),
   args: z.record(z.string(), z.unknown()),
   intentRef: id,
   intentRevision: z.int().nonnegative(),
@@ -106,7 +112,6 @@ async function administer(j: Journal, installation: Installation, input: unknown
   )
   ensure(!('tools' in p && p.op !== 'proposeTools') && !('rules' in p && p.op !== 'propose'))
   const checks = p.op === 'probe' ? await probe(j.cfg) : undefined
-  const table = isTool ? 'tool_revisions' : 'policies'
   const needsEvidence = op === 'approve' || op === 'propose'
   const target = needsEvidence ? await checkTarget(j.cfg).catch(() => undefined) : undefined
   const verify = (raw: unknown) => {
@@ -125,14 +130,19 @@ async function administer(j: Journal, installation: Installation, input: unknown
     j.write(() => {
       if (p.requestId) {
         const digest = sha(JSON.stringify([p.op, p.version, p.digest, p.rules, p.tools]))
-        const prior = j.db
-          .prepare('SELECT digest FROM admin_commands WHERE installation=? AND actor=? AND request=?')
-          .get(installation.id, p.actor, p.requestId)
+        const prior = gatewayQueries(j.db).getAdminCommandsDigestByInstallationActorRequest({
+          installation: installation.id,
+          actor: p.actor,
+          request: p.requestId,
+        })
         ensure(!prior || prior.digest === digest, 409, 'command_conflict')
         if (prior) return
-        j.db
-          .prepare('INSERT INTO admin_commands VALUES(?,?,?,?)')
-          .run(installation.id, p.actor, p.requestId, digest)
+        gatewayQueries(j.db).addAdminCommands({
+          installation: installation.id,
+          actor: p.actor,
+          request: p.requestId,
+          digest,
+        })
       }
       const current = isTool ? j.openings().toolVersion : j.published().version
       const next = current + 1
@@ -141,16 +151,31 @@ async function administer(j: Journal, installation: Installation, input: unknown
         const rules = JSON.stringify(verify(isTool ? p.tools : p.rules))
         ensure(p.version === current, 409, 'revision_conflict')
         ensure(
-          j.db
-            .prepare('INSERT OR IGNORE INTO ' + table + ' VALUES(?,?,?,?,NULL,?)')
-            .run(next, rules, sha(rules), p.actor, seconds()).changes,
+          (isTool
+            ? gatewayQueries(j.db).addToolRevisionsForAdminister({
+                version: next,
+                rules,
+                digest: sha(rules),
+                author: p.actor,
+                created: seconds(),
+              })
+            : gatewayQueries(j.db).addPoliciesForAdminister({
+                version: next,
+                rules,
+                digest: sha(rules),
+                author: p.actor,
+                created: seconds(),
+              })
+          ).changes,
           409,
           'pending_review',
         )
       } else {
         ensure(!p.tools && !p.rules)
         ensure(p.version === next, 409, 'revision_conflict')
-        const row = j.db.prepare('SELECT * FROM ' + table + ' WHERE version=? AND approver IS NULL').get(next)
+        const row = isTool
+          ? gatewayQueries(j.db).getToolRevisionsByVersionApprover({ version: next })
+          : gatewayQueries(j.db).getPoliciesByVersionApprover({ version: next })
         ensure(row && p.digest === row.digest && sha(String(row.rules)) === row.digest, 409, 'stale_review')
         ensure(
           op === 'withdraw' ? row.author === p.actor : row.author !== p.actor,
@@ -160,14 +185,24 @@ async function administer(j: Journal, installation: Installation, input: unknown
         if (op === 'approve') {
           verify(JSON.parse(String(row.rules)))
           ensure(
-            j.db
-              .prepare('UPDATE ' + table + ' SET approver=? WHERE version=? AND approver IS NULL')
-              .run(p.actor, next).changes,
+            (isTool
+              ? gatewayQueries(j.db).updateToolRevisionsApproverByVersionApprover({
+                  approver: p.actor,
+                  version: next,
+                })
+              : gatewayQueries(j.db).updatePoliciesApproverByVersionApprover({
+                  approver: p.actor,
+                  version: next,
+                })
+            ).changes,
             409,
           )
         } else
           ensure(
-            j.db.prepare('DELETE FROM ' + table + ' WHERE version=? AND approver IS NULL').run(next).changes,
+            (isTool
+              ? gatewayQueries(j.db).removeToolRevisionsByVersionApprover({ version: next })
+              : gatewayQueries(j.db).removePoliciesByVersionApprover({ version: next })
+            ).changes,
             409,
           )
       }
@@ -175,7 +210,7 @@ async function administer(j: Journal, installation: Installation, input: unknown
     })
   const answer: Record<string, unknown> = { management }
   if (management.some((right) => right.startsWith('tools.'))) {
-    const candidate = j.db.prepare('SELECT * FROM tool_revisions WHERE approver IS NULL').get()
+    const candidate = gatewayQueries(j.db).getToolRevisionsByApproverForAdminister({})
     ensure(!candidate || candidate.digest === sha(String(candidate.rules)), 503, 'tools_unavailable')
     Object.assign(answer, {
       ...j.openings(),
@@ -191,7 +226,7 @@ async function administer(j: Journal, installation: Installation, input: unknown
     })
   }
   if (!management.some((right) => right.startsWith('policy.'))) return answer
-  const pending = j.db.prepare('SELECT * FROM policies WHERE approver IS NULL').get()
+  const pending = gatewayQueries(j.db).getPoliciesByApproverForAdminister({})
   ensure(!pending || pending.digest === sha(String(pending.rules)), 503, 'policy_unavailable')
   return {
     ...answer,
@@ -218,21 +253,9 @@ async function administer(j: Journal, installation: Installation, input: unknown
     issuer: j.cfg.issuer,
     client: j.cfg.downstream.id,
     // A committed send intent is not proof that the receiver executed a business action.
-    usage: j.db
-      .prepare(
-        `SELECT c.origin AS channel,count(*) AS sent,
-    sum(d.outcome='received') AS received,sum(d.outcome='unknown') AS unconfirmed,
-    sum(c.source='hit') AS cacheHits,sum(c.source='merged') AS merged,sum(c.source='refresh') AS rotations
-    FROM dispatches d JOIN calls c ON c.id=d.call WHERE d.at>=?
-    GROUP BY c.origin ORDER BY c.origin`,
-      )
-      .all(Date.now() - 86400000),
-    measurements: j.db
-      .prepare(
-        "SELECT correlation AS kind,count(*) AS count FROM audit WHERE kind='measurement' AND at>=? GROUP BY correlation ORDER BY correlation",
-      )
-      .all(Date.now() - 86400000),
-    counts: j.db.prepare('SELECT state,count(*) AS count FROM calls GROUP BY state').all(),
+    usage: gatewayQueries(j.db).listDispatches({ at: Date.now() - 86400000 }),
+    measurements: gatewayQueries(j.db).listAuditKindCountByKind({ at: Date.now() - 86400000 }),
+    counts: gatewayQueries(j.db).listCallsStateCount({}),
   }
 }
 
@@ -255,7 +278,7 @@ export async function installationRoute(
   const install = cfg.installations.find((x) => equal(basic(x.id, x.secret), req.headers.authorization ?? ''))
   ensure(install, 401, 'unknown_installation')
   ensure(req.headers['content-type']?.split(';')[0] === 'application/json', 415)
-  const raw = await body(req)
+  const raw = await body(req, u.pathname==='/gateway/v1/onboarding'?262144:32768)
   const data = JSON.parse(raw)
   const base = context.parse({
     tenant: data.tenant,
@@ -286,6 +309,7 @@ export async function installationRoute(
     interactive: true,
     check: async () => j.valid(p, j.active().version),
   }
+  if (u.pathname === '/gateway/v1/onboarding') return reply(res,200,await onboarding(dispatcher,install,p,data))
   if (u.pathname === '/gateway/v1/operations/disclosure') {
     const { operationId } = context.extend({ operationId: id }).parse(data)
     const fields = j.receiptFields(p)
@@ -296,9 +320,7 @@ export async function installationRoute(
   if (u.pathname === '/gateway/v1/sessions/revoke') {
     context.parse(data)
     j.write(() => {
-      const row = j.db
-        .prepare("INSERT OR IGNORE INTO blocked VALUES(?,'session',?)")
-        .run(p.authority, seconds())
+      const row = gatewayQueries(j.db).addBlockedForInstallationRoute({ id: p.authority, at: seconds() })
       if (row.changes) j.audit('session_revoked', p.authority, install.id)
       closeWaiting(j.db, 'session_revoked', owner(cfg, p), p.authority)
     })
@@ -340,7 +362,9 @@ export async function installationRoute(
         ),
       ...(base.space
         ? {
-            tools: [...available, ...purchasingTools(cfg, openings.tools, install.id, space)],
+            tools: [...available, ...purchasingTools(cfg, openings.tools, install.id, space)].map(item=>({
+              ...item,binding:catalogBinding(j,p,space,item.tool,item.fields),
+            })),
             toolVersion: openings.toolVersion,
             policyVersion: current.version,
           }
@@ -361,18 +385,18 @@ export async function installationRoute(
         command: id.optional(),
       })
       .parse(data)
-    const row = j.db
-      .prepare(
-        'SELECT i.id FROM interactions i JOIN calls c ON c.id=i.call WHERE i.call=? AND i.owner=? AND i.authorization=? ORDER BY i.rowid DESC LIMIT 1',
-      )
-      .get(info.callId, owner(cfg, p), p.authority)
+    const row = gatewayQueries(j.db).getInteractionsIdByCallOwnerAuthorization({
+      call: info.callId,
+      owner: owner(cfg, p),
+      authorization: p.authority,
+    })
     ensure(row && (!info.interactionId || info.interactionId === row.id), 404, 'not_found')
     let i = j.interaction(String(row.id))
     if (u.pathname.endsWith('/cancel')) {
       ensure(info.command && info.interactionId === i.id)
       const cmd = info.command
       if (i.state === 'cancelled')
-        ensure(j.db.prepare('SELECT 1 FROM interactions WHERE id=? AND command=?').get(i.id, sha(cmd)), 409)
+        ensure(gatewayQueries(j.db).hasInteractionsByIdCommand({ id: i.id, command: sha(cmd) }), 409)
       else {
         ensure(
           info.stateRevision === i.revision && ['waiting', 'ready'].includes(i.state),
@@ -401,14 +425,41 @@ export async function installationRoute(
     403,
     'expired_or_disallowed',
   )
-  const tool = tools.find((t) => t.action === input.action && (!input.tool || input.tool === t.name))
+  const basis={tenant:cfg.tenant,installation:install.id,space}
+  const evidence=input.registration
+  const visitor=input.chain==='site' && input.step==='inventory' &&
+    input.action==='stock.read' && input.tool==='stock_availability'
+  ensure(input.mode!=='user'||visitor||evidence,403,'binding_required')
+  if(evidence && builtin(evidence)){
+    const verify=()=>{
+      const tool=checkWarehouseBinding(j,p,evidence.scope,evidence)
+      ensure(tool.name===input.tool && tool.policy.action===input.action,403,'binding_changed')
+    }
+    verify()
+    p.checkRegistration=verify
+  }
+  const selected=evidence && !builtin(evidence)?registration.parse(evidence):undefined
+  const checked=selected && registered(j,basis,p.actor,selected)
+  if(selected && checked){
+    ensure(input.mode==='user' && input.action===checked.tool.action && input.tool===checked.tool.name &&
+      input.chain===input.execution,403,'registration_conflict')
+    scopedInput(selected,input.args)
+    if(input.action==='stock.submit' && u.pathname==='/gateway/v1/invocations'){
+      const order={actor:p.actor,callId:input.callId,execution:input.execution,step:input.step,occurrence:input.occurrence,
+        registration:selected,args:input.args,intentRef:input.intentRef,intentRevision:input.intentRevision,intentExpires:input.intentExpires}
+      p.checkRegistration=()=>requireOrderReviews(j,p,basis,order)
+      p.checkRegistration()
+    }
+  }
+  const tool = tools.find((t) => t.action === input.action && (checked || input.tool === t.name))
   ensure(tool, 403, 'not_authorized')
-  const args = tool.schema.parse(input.args)
+  const customRead=checked && selected && input.action==='stock.read'
+  const args = customRead ? {} : tool.schema.parse(input.args)
   const business = sha(JSON.stringify([install.id, input.execution, input.step, input.occurrence]))
   const hash = sha(raw)
   p.mode = input.mode
   p.chain = sha(JSON.stringify([space, input.chain]))
-  j.requireTool(p, input.action, tool.name)
+  if(!customRead)j.requireTool(p, input.action, tool.name)
   p.interactive = input.mode === 'user'
   if (input.mode !== 'user') {
     ensure(
@@ -490,6 +541,13 @@ export async function installationRoute(
     })
   }
   ensure(u.pathname === '/gateway/v1/invocations', 404)
+  if(customRead && selected){
+    ensure(!input.ref && !input.renew && !res.destroyed,403)
+    const path='/api/mcp/t/'+cfg.tenant+'/svc-'+selected.serviceId+'/v'+selected.version
+    return reply(res,200,await invokeRead(dispatcher,p,path,selected.name,input.args,{
+      registration:selected,scope:basis,callId:input.callId,
+    }))
+  }
   const operation: Invocation = {
     projection: tool.name === 'stock_availability' ? tool.name : undefined,
     action: input.action,
@@ -511,5 +569,8 @@ export async function installationRoute(
     cfg.remoteStock && !p.duty && input.action === 'stock.read'
       ? await remote.run(operation)
       : await dispatcher.invoke(operation)
+  if(selected && result.status!=='interaction_required'){
+    return reply(res,200,Object.fromEntries(Object.entries(result).filter(([field])=>selected.fields.includes(field))))
+  }
   return reply(res, 200, result)
 }

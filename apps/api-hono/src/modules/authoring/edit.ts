@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   changed,
@@ -13,7 +15,6 @@ import {
   text,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import type { Db03Runtime } from '../runtime/public.ts'
@@ -39,23 +40,31 @@ export class Edit {
 
   handle(a: Db03Actor, op: string, input: Json) {
     if (op === 'siteedit.aiEdit') return this.generate(a, input)
-    const receipt = this.access.command(a, op, input, () => {
+    const receipt = this.access.resourceCommand(a, op, input, () => {
       const site = this.sites.edit(a, input),
-        key = site.text('site_id')
-      const current = site.number('current_version'),
+        key = site.site_id
+      const current = site.current_version,
         base = this.sites.version(a, site, current)
       if (op === 'siteedit.restoreAsDraft') {
         shape(input, 'siteId', 'requestId', 'expectedRevision', 'version')
         const version = positive(input, 'version')
         if (version >= current) throw Failure.invalid()
         const old = this.sites.version(a, site, version)
-        this.sites.append(a, site, old.text('job_id'), this.sites.body(a, old), 'restore', version)
+        this.sites.append(a, site, old.job_id, this.sites.body(a, old), 'restore', version)
       } else {
         shape(input, 'siteId', 'requestId', 'expectedRevision', 'editId')
         const edit = id(input, 'editId'),
           candidate = this.approved(a, input, edit, 'ready')
-        this.sites.append(a, site, base.text('job_id'), this.snapshot(a, candidate), 'edit', current)
-        changed(this.db.update('siteedit.save', a.tenant, a.space, edit, a.actor, Date.now()))
+        this.sites.append(a, site, base.job_id, this.snapshot(a, candidate), 'edit', current)
+        changed(
+          this.db.siteedit.siteeditSave({
+            tenantId: a.tenant,
+            spaceId: space(a),
+            editId: edit,
+            actor: a.actor,
+            expiresMs: Date.now(),
+          }),
+        )
       }
       return this.sites.stamp(a, key)
     })
@@ -70,31 +79,39 @@ export class Edit {
     this.access.require(a, 'models.use')
     const site = this.sites.edit(a, input)
     const candidate = found(
-      this.db.one('siteedit.byId', a.tenant, a.space, site.text('site_id'), edit, a.actor),
+      this.db.siteedit.siteeditById({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        siteId: site.site_id,
+        editId: edit,
+        actor: a.actor,
+      }),
     )
+    const pending = 'lookupOnly' in input && candidate.state === 'running'
     if (
-      state !== candidate.text('state') ||
-      site.number('revision') !== candidate.number('base_revision') ||
-      site.number('current_version') !== candidate.number('base_version')
+      (!pending && state !== candidate.state) ||
+      site.revision !== candidate.base_revision ||
+      site.current_version !== candidate.base_version
     )
       throw conflict()
-    if (candidate.number('expires_ms') <= Date.now()) throw new Failure(409, 'EDIT_EXPIRED')
-    const version = this.sites.version(a, site, site.number('current_version'))
-    if (version.text('job_id') !== candidate.text('job_id')) throw Failure.forbidden()
-    this.runtime.requireEnvironment(a, candidate.text('environment_id'))
+    if (candidate.expires_ms <= Date.now()) throw new Failure(409, 'EDIT_EXPIRED')
+    const version = this.sites.version(a, site, site.current_version)
+    if (version.job_id !== candidate.job_id) throw Failure.forbidden()
+    this.runtime.requireEnvironment(a, candidate.environment_id)
     const binding = {
       source: space(a),
       agent: '',
-      id: candidate.text('model_id'),
-      version: candidate.number('model_ver'),
+      id: candidate.model_id,
+      version: candidate.model_ver,
     }
     this.models.authorize(a, binding, 'edit')
+    if (pending) throw new Failure(409, 'DELIVERY_UNKNOWN')
     return candidate
   }
 
-  private snapshot(a: Db03Actor, candidate: Row) {
-    const data = this.access.content(a, 'siteedit.candidate', candidate.text('candidate_id'))
-    if (digest(data) !== candidate.text('candidate_digest')) throw Failure.unavailable()
+  private snapshot(a: Db03Actor, candidate: Views['SiteeditByIdView']) {
+    const data = this.access.content(a, 'siteedit.candidate', requiredColumn(candidate.candidate_id))
+    if (digest(data) !== candidate.candidate_digest) throw Failure.unavailable()
     return data
   }
 
@@ -108,12 +125,13 @@ export class Edit {
       'environmentId',
       'modelId',
       'modelVersion',
+      ...('lookupOnly' in input ? ['lookupOnly'] : []),
     )
     const task: { request?: EditRequest } = {}
-    const receipt = this.access.command(a, 'siteedit.aiEdit', input, () => {
+    const receipt = this.access.resourceCommand(a, 'siteedit.aiEdit', input, () => {
       this.access.require(a, 'models.use')
       const site = this.sites.edit(a, input),
-        base = this.sites.version(a, site, site.number('current_version'))
+        base = this.sites.version(a, site, site.current_version)
       const content = this.sites.body(a, base),
         key = Database.id(),
         env = id(input, 'environmentId')
@@ -132,22 +150,21 @@ export class Edit {
         string(content, 'html')
       const run = this.runtime.isolated(a, 'edit-' + key, env, 'edit')
       changed(
-        this.db.update(
-          'siteedit.begin',
-          a.tenant,
-          a.space,
-          site.text('site_id'),
-          key,
-          site.number('current_version'),
-          site.number('revision'),
-          a.actor,
-          run,
-          base.text('job_id'),
-          env,
-          binding.id,
-          binding.version,
-          Date.now() + 900000,
-        ),
+        this.db.siteedit.siteeditBegin({
+          tenantId: a.tenant,
+          spaceId: space(a),
+          siteId: site.site_id,
+          editId: key,
+          baseVersion: site.current_version,
+          baseRevision: site.revision,
+          actor: a.actor,
+          runId: run,
+          jobId: base.job_id,
+          environmentId: env,
+          modelId: binding.id,
+          modelVer: binding.version,
+          expiresMs: Date.now() + 900000,
+        }),
       )
       task.request = { edit: key, run, binding, prompt }
       return { editId: key }
@@ -159,8 +176,8 @@ export class Edit {
         data = this.snapshot(a, result)
       return {
         editId: edit,
-        siteId: result.text('site_id'),
-        expiresAt: result.number('expires_ms'),
+        siteId: result.site_id,
+        expiresAt: result.expires_ms,
         title: string(data, 'title'),
         html: frame(string(data, 'html')),
         sample: true,
@@ -189,20 +206,19 @@ export class Edit {
         throw Failure.forbidden()
       this.db.transaction(() => {
         const candidate = this.approved(a, input, request.edit, 'running')
-        const current = this.sites.version(a, this.sites.edit(a, input), candidate.number('base_version'))
+        const current = this.sites.version(a, this.sites.edit(a, input), candidate.base_version)
         const data = { ...this.sites.body(a, current), html }
         const ref = this.access.putContent(a, 'siteedit.candidate', data)
         changed(
-          this.db.update(
-            'siteedit.checkpoint',
-            ref,
-            digest(data),
-            a.tenant,
-            a.space,
-            request.edit,
-            a.actor,
-            Date.now(),
-          ),
+          this.db.siteedit.siteeditCheckpoint({
+            candidateId: ref,
+            candidateDigest: digest(data),
+            tenantId: a.tenant,
+            spaceId: space(a),
+            editId: request.edit,
+            actor: a.actor,
+            expiresMs: Date.now(),
+          }),
         )
         this.runtime.releaseIsolated(a, request.run, true)
       })
@@ -211,7 +227,14 @@ export class Edit {
       if (!saved)
         this.db.transaction(() => {
           this.runtime.releaseIsolated(a, request.run, false)
-          changed(this.db.update('siteedit.fail', a.tenant, a.space, request.edit, a.actor))
+          changed(
+            this.db.siteedit.siteeditFail({
+              tenantId: a.tenant,
+              spaceId: space(a),
+              editId: request.edit,
+              actor: a.actor,
+            }),
+          )
         })
     }
   }

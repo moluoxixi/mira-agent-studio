@@ -1,7 +1,10 @@
+import { inboxQueries } from './repository.generated.ts'
 import type { Alert, Grant } from '@mira/domain/billing'
 import { isEditor } from '@mira/domain/types'
+import type { Issue } from '../../domain/quality-records.ts'
 import { incidentTodos } from '../governance/public.ts'
-import { billingTodos, caseScope, assigned as alertOwner, entries } from '../billing/public.ts'
+import { billingTodos, assigned as alertOwner, entries } from '../billing/public.ts'
+import { caseScope } from '../case-access/public.ts'
 import { credential } from '../../domain/core.ts'
 import { accessOf, assigned, getSpace, grantStatus, ownerValid, receipts } from '../gateway/public.ts'
 import { day, daysAhead, type Feed } from './inbox-data.ts'
@@ -10,7 +13,6 @@ import { policyTodos } from '../knowledge/public.ts'
 import {
   caseView,
   notifications,
-  type Issue,
   rows,
   policyOf,
   reviewerOf,
@@ -22,9 +24,7 @@ function billing({ team, store, me, add, countOnly, now }: Feed) {
   // Collection, recovery, escalation and acknowledgements belong to COST-05.
   // Do not cause a logs sync on idle teams with no applicable rules.
   if (
-    !store.db
-      .prepare("SELECT 1 FROM billingEntries WHERE team=? AND kind IN ('rule','alert','grant') LIMIT 1")
-      .get(team.id) &&
+    !inboxQueries(store.db).hasBillingEntriesByTeamKind({ team: team.id }) &&
     !currentGaps(store, team.id).length
   )
     return
@@ -35,14 +35,7 @@ function billing({ team, store, me, add, countOnly, now }: Feed) {
   let cases: ReturnType<typeof caseScope> | undefined
   function readable(root?: string) {
     if (!root) return true
-    const refs = store.db
-      .prepare(
-        `SELECT json_extract(body,'$.staffCase') AS id FROM billingCalls
-      WHERE team=? AND root=? AND json_extract(body,'$.staffCase') IS NOT NULL
-      UNION SELECT json_extract(body,'$.staffCase') FROM runs WHERE team=? AND
-      coalesce(json_extract(body,'$.job'),json_extract(body,'$.trace'),id)=? AND json_extract(body,'$.staffCase') IS NOT NULL`,
-      )
-      .all(team.id, root, team.id, root)
+    const refs = inboxQueries(store.db).listReadable({ team: team.id, root })
     return refs.every((r) => (cases ??= caseScope(store, team, me)).canRead(String(r.id)))
   }
   for (const t of pending) {

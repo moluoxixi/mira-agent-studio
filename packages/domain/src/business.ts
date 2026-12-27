@@ -1,5 +1,5 @@
 import type { OperationKind, OperationState } from '@mira/contracts/operations'
-export type { OperationKind, OperationState } from '@mira/contracts/operations'
+export type { OperationState } from '@mira/contracts/operations'
 import type { WorkItem } from './web.ts'
 import type { ActionSummary } from '@mira/contracts/execution'
 export type BusinessRule = {

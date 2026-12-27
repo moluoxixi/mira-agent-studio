@@ -134,10 +134,19 @@ export class Issuer {
       })
     )
   }
-  private async verify(token: string, keyUrl: string): Promise<JWTPayload & { sub: string; sid: string }> {
+  private async verify(
+    token: string,
+    keyUrl: string,
+    logout = false,
+  ): Promise<JWTPayload & { sub: string; sid: string }> {
     try {
       const header = decodeProtectedHeader(token)
       allow(header.alg === 'RS256' && header.kid?.trim())
+      allow(
+        logout
+          ? header.typ?.toLowerCase() === 'logout+jwt'
+          : header.typ === undefined || header.typ.toUpperCase() === 'JWT',
+      )
       if (!this.keys || Date.now() >= this.refreshAt || !this.keys.keys.some((k) => k.kid === header.kid)) {
         const jwks = await this.remote(keyUrl)
         allow(Array.isArray(jwks.keys))
@@ -194,7 +203,7 @@ export class Issuer {
     return claims
   }
   async backchannel(raw: string) {
-    const claims = await this.verify(raw, string(await this.metadata(), 'jwks_uri'))
+    const claims = await this.verify(raw, string(await this.metadata(), 'jwks_uri'), true)
     allow(!Object.hasOwn(claims, 'nonce') && !!claims.jti?.trim())
     const events = asObject(claims.events)
     allow(

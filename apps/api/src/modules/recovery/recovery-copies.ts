@@ -1,14 +1,16 @@
+import { recoveryQueries } from './repository.generated.ts'
 import { basename, resolve } from 'node:path'
 import { existsSync, lstatSync, mkdtempSync, readdirSync, rmSync, rmdirSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import type { RecoveryCheck, RecoveryEvent, RecoveryPlan, StorageMode } from '@mira/domain/recovery'
-import { Store } from '../../infrastructure/storage/store.ts'
+import type { Store } from '../../infrastructure/storage/store.ts'
 import { tables } from '../../infrastructure/storage/tables.ts'
 import { archiveProjection, restoreProjection } from '../../infrastructure/storage/central-backup.ts'
 import { backupData, checksum, restoreData } from '../../infrastructure/storage/backup.ts'
 import { check, digest, uid, AppError } from '@mira/runner/guards'
-import { checkRecoveryGuard, latestErasure } from './recovery-ledger.ts'
 import {
+  checkRecoveryGuard,
+  latestErasure,
   canSignIn,
   currentChecks,
   databasePath,
@@ -18,8 +20,9 @@ import {
   verifyDrill,
   verifyKeys,
   type Inventory,
-  type BackupSource,
-} from './recovery-checks.ts'
+} from '../recovery-guard/public.ts'
+
+export type BackupSource = Store | { db: Store['db']; control?: never }
 
 type Copy = {
   epoch: string
@@ -37,18 +40,16 @@ export type Outcome = Omit<RecoveryEvent, 'id' | 'at' | 'kind' | 'trigger'>
 const root = () => resolve(process.env.MIRA_BACKUP_DIR || 'backups')
 const day = 86400000
 export function candidates(store: Store, now: number, expired = false): Candidate[] {
-  const condition = expired
-    ? "expires<=? ORDER BY COALESCE(json_extract(body,'$.heldAt'),0),expires LIMIT 32"
-    : 'expires>? ORDER BY at DESC,rowid DESC'
-  return store.db
-    .prepare('SELECT * FROM recoveryCopies WHERE ' + condition)
-    .all(now)
-    .map((r) => ({
-      id: String(r.id),
-      at: Number(r.at),
-      expires: Number(r.expires),
-      copy: JSON.parse(String(r.body)),
-    }))
+  return (
+    expired
+      ? recoveryQueries(store.db).listRecoveryCopies({ expires: now })
+      : recoveryQueries(store.db).listRecoveryCopiesForCandidates({ expires: now })
+  ).map((r) => ({
+    id: String(r.id),
+    at: Number(r.at),
+    expires: Number(r.expires),
+    copy: JSON.parse(String(r.body)),
+  }))
 }
 // Resolve only server-created random names under this deployment's current
 // root. A relocated volume, symlink or modified entry requires manual review.
@@ -86,7 +87,7 @@ export async function makeBackup(store: BackupSource, p: RecoveryPlan) {
     folder = root(),
     source = databasePath(store.db)
   check(!existsSync(folder) || lstatSync(folder).isDirectory(), '备份目录无效')
-  check(store.db.prepare('SELECT 1 FROM accounts LIMIT 1').get(), '没有可恢复的账号')
+  check(recoveryQueries(store.db).hasAccounts({}), '没有可恢复的账号')
   const base = { mode, root: digest(folder), schema: schemaOf(store.db, tables), profile: profile(mode) }
   verifyKeys(store.db, source, !!store.control)
   const expires = Date.now() + p.keepDays * day
@@ -120,9 +121,7 @@ export async function makeBackup(store: BackupSource, p: RecoveryPlan) {
     }
   }
   try {
-    store.db
-      .prepare('INSERT INTO recoveryCopies VALUES(?,?,?,?)')
-      .run(uid(), at, expires, JSON.stringify(copy))
+    recoveryQueries(store.db).addRecoveryCopies({ id: uid(), at, expires, body: JSON.stringify(copy) })
   } catch (error) {
     // Do not leave an untracked data copy when catalogue registration fails.
     await removeOwned(copy)
@@ -165,11 +164,11 @@ export async function expireCopies(store: Store, now = Date.now()): Promise<Outc
   for (const c of candidates(store, now, true)) {
     try {
       await removeOwned(c.copy)
-      store.db.prepare('DELETE FROM recoveryCopies WHERE id=?').run(c.id)
+      recoveryQueries(store.db).removeRecoveryCopiesById({ id: c.id })
       removed++
     } catch {
       // A damaged batch must not permanently block newer expirations.
-      store.db.prepare("UPDATE recoveryCopies SET body=json_set(body,'$.heldAt',?) WHERE id=?").run(now, c.id)
+      recoveryQueries(store.db).updateRecoveryCopiesBodyById({ now, id: c.id })
       held++
     }
   }
@@ -192,8 +191,10 @@ async function examine(store: Store, c: Candidate, operator?: string) {
   try {
     const target = resolve(folder, 'isolated')
     if (mode === 'sqlite') await restoreData(input, target, store.db)
-    test = new Store(mode === 'sqlite' ? resolve(target, 'mira.sqlite') : ':memory:', () => [])
-    test.telemetry = undefined
+    test = store.createRecoveryStore(
+      mode === 'sqlite' ? resolve(target, 'mira.sqlite') : ':memory:',
+      () => [],
+    )
     if (mode === 'central') await restoreProjection(test, input, false, store.db)
     else {
       verifyKeys(test.db, databasePath(store.db), false)

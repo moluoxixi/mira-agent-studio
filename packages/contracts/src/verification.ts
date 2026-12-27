@@ -3,7 +3,7 @@ import type { Verification } from './quality.ts'
 // Only the owner-visible job carries these fields. Runs and quality statistics
 // receive verificationSummary(), never the underlying rows or document values.
 export type Metric = '库存' | '数量' | '金额' | '退款'
-export type StateField = '付款状态' | '退款状态' | '办理结果'
+type StateField = '付款状态' | '退款状态' | '办理结果'
 export type Field = Metric | '订单号' | '编号' | '凭证号' | StateField
 export type Measure = { field: Metric; value: string; unit: string }
 export type CheckedRow = {

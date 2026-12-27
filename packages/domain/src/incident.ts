@@ -1,7 +1,4 @@
-// POST /api/incident. Mount IncidentPanel at #business/incident[/<id>] for
-// admins and for the publisher following a single assigned review from Inbox.
-// The server returns only permitted items. A route or notification grants no access.
-//
+// A route or notification grants no access. Return only permitted items.
 // Producers use emitEvent and the existing LogInput. Give every distinct outcome
 // a stable id, at, status, actor and source. Set code=EXPORT with count for
 // downloads, code=OUTBOUND (or source=egress) for sends. Use application, staff,
@@ -9,12 +6,7 @@
 // (category codes) when available. Use delivery=confirmed|blocked|unsent|
 // unknown|sent. Reuse operation/call for one attempt or corrects=<event id>
 // for a later receipt. Never include a payload, URL, name or credential.
-export const incidentRules = {
-  bulk: '异常批量导出',
-  denials: '连续访问被拒',
-  outbound: '数字员工异常外发',
-} as const
-export type IncidentRule = keyof typeof incidentRules
+export type IncidentRule = 'bulk' | 'denials' | 'outbound'
 export const incidentScopes = {
   application: '接入应用',
   staff: '数字员工工号',
@@ -22,17 +14,8 @@ export const incidentScopes = {
   share: '技能分享',
 } as const
 export type IncidentScope = keyof typeof incidentScopes
-export const incidentRoutes = { delivered: '已送达', blocked: '已阻止', unknown: '未知' } as const
-export type IncidentRoute = keyof typeof incidentRoutes
-export const incidentStages = {
-  new: '待认领',
-  handling: '处置中',
-  review: '待复核',
-  approved: '复核通过',
-  restored: '已恢复，待跟进',
-  closed: '已结案',
-} as const
-export type IncidentStage = keyof typeof incidentStages
+export type IncidentRoute = 'delivered' | 'blocked' | 'unknown'
+type IncidentStage = 'new' | 'handling' | 'review' | 'approved' | 'restored' | 'closed'
 export const incidentFindings = {
   restricted: '已收紧访问权限',
   recipient: '已核对接收方并限制使用',
@@ -51,24 +34,6 @@ export const incidentNotices = {
   protection: '已通知数据保护负责人',
   affected: '已通知受影响人员',
 } as const
-export const incidentActions = {
-  opened: '已通知团队管理员',
-  claimed: '已认领',
-  evidence: '收到新证据，需重新核对',
-  handover: '已转交当前管理员',
-  paused: '已暂停',
-  linked: '已关联同一暂停范围',
-  resolved: '已登记去向核实结果',
-  copy: '已更新副本跟进',
-  notified: '已登记后续通知',
-  submitted: '已提交独立复核',
-  rejected: '复核退回，需补充处置',
-  invalid: '复核资格已变化，需重新指派',
-  approved: '复核通过',
-  resumed: '已授权恢复',
-  released: '已解除本单限制，其他事件仍在暂停',
-  closed: '已结案',
-} as const
 export type IncidentSettings = {
   revision: number
   minutes: number
@@ -84,7 +49,23 @@ export type IncidentTarget = {
   held?: boolean
 }
 export type IncidentEntry = {
-  action: keyof typeof incidentActions
+  action:
+    | 'opened'
+    | 'claimed'
+    | 'evidence'
+    | 'handover'
+    | 'paused'
+    | 'linked'
+    | 'resolved'
+    | 'copy'
+    | 'notified'
+    | 'submitted'
+    | 'rejected'
+    | 'invalid'
+    | 'approved'
+    | 'resumed'
+    | 'released'
+    | 'closed'
   at: number
   by: string
   detail?: string

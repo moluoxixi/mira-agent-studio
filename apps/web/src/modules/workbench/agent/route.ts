@@ -1,26 +1,31 @@
-import type { PlatformRoute, Route } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
+import { agentTabs } from './permission.ts'
 import { Bot } from '@lucide/vue'
-import { canEdit, canUse } from './permission.ts'
-
-export default [
-  {
-    key: 'agents',
-    load: () => import('./index.vue'),
-    menu: { section: '工作空间', order: 2, label: 'Agent 中心', icon: Bot },
-  },
-  {
-    key: 'edit',
-    load: () => import('./pages/editor/index.vue'),
-    allow: canEdit,
-    fullscreen: true,
-    title: '编辑 Agent',
-  },
-  { key: 'use', load: () => import('./pages/use/index.vue'), allow: canUse, activeMenu: 'chat' },
-] satisfies Route[]
 
 export const platform = [
   {
     key: 'agents',
+    detail: (parts, can, space) => {
+      const [tab, , version] = parts
+      if (tab === 'new' || tab === 'edit')
+        return (
+          !!space &&
+          can('agents.save') &&
+          (tab === 'new'
+            ? parts.length === 1 ||
+              (parts.length === 3 &&
+                /^[1-9]\d*$/.test(version) &&
+                Number.isSafeInteger(Number(version)) &&
+                can('capabilities.describe') &&
+                can('catalog.resolve'))
+            : parts.length === 3 && can('agents.draft'))
+        )
+      if (!agentTabs(can, space).some((item) => item.key === tab)) return false
+      return (
+        parts.length === 1 ||
+        (tab === 'grants' && /^[1-9]\d*$/.test(version) && can('grants.issue') && can('agents.list'))
+      )
+    },
     group: '工作台',
     label: 'Agent 中心',
     order: 10,
@@ -28,6 +33,7 @@ export const platform = [
     any: [
       'agents.available',
       'agents.list',
+      'agents.curate',
       'agents.save',
       'grants.list',
       'grants.sponsors',

@@ -1,8 +1,9 @@
-import { createServer, type ServerResponse } from 'node:http'
+import { installPortal, openPortal } from './schema.ts'
+import { portalQueries } from './repository.generated.ts'
+import type { ServerResponse } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import {
   body,
@@ -13,7 +14,7 @@ import {
   escape,
   id,
   page,
-  readPrivate,
+  authorityServer, readPrivate,
   seconds,
   secret,
   setCookie,
@@ -176,13 +177,11 @@ function cards(tasks: Task[], form: string) {
 export async function servePortal(raw: unknown) {
   const c = settings.parse(raw),
     meta = await discover(c)
-  const db = new DatabaseSync(join(c.folder, 'portal.sqlite'))
-  db.exec(
-    'PRAGMA busy_timeout=5000;CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,tenant TEXT NOT NULL,app TEXT NOT NULL,actor TEXT NOT NULL,tool TEXT NOT NULL,args TEXT NOT NULL,digest TEXT NOT NULL,created INTEGER NOT NULL) STRICT',
-  )
+  const db = openPortal(join(c.folder, 'portal.sqlite'))
+  installPortal(db)
   const flows = new Map<string, { browser: string; verifier: string; expires: number }>(),
     sessions = new Map<string, Session>()
-  const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
+  const server = authorityServer(async (req, res) => {
     try {
       const u = new URL(req.url!, c.origin)
       ensure(req.headers.host === new URL(c.origin).host && u.origin === c.origin, 403)
@@ -199,11 +198,8 @@ export async function servePortal(raw: unknown) {
         ensure(q.code && !q.error && (!q.iss || q.iss === c.issuer), 403)
         const login = await authorize(c, meta, q.code, flow.verifier)
         const tasks = new Map<string, Task>()
-        for (const row of db
-          .prepare(
-            'SELECT * FROM requests WHERE tenant=? AND app=? AND actor=? ORDER BY created DESC LIMIT 30',
-          )
-          .all(c.tenant, c.application, login.actor)
+        for (const row of portalQueries(db)
+          .listRequestsByTenantAppActor({ tenant: c.tenant, app: c.application, actor: login.actor })
           .reverse()) {
           const task: Task = {
             id: String(row.id),
@@ -294,16 +290,16 @@ export async function servePortal(raw: unknown) {
         if (form.action === 'discard' && ['draft', 'expired'].includes(t.phase)) t.phase = 'cancelled'
         else {
           if (form.action === 'confirm' && writing(t) && t.phase === 'draft') {
-            db.prepare('INSERT INTO requests VALUES(?,?,?,?,?,?,?,?)').run(
-              t.id,
-              c.tenant,
-              c.application,
-              s.actor,
-              t.type,
-              JSON.stringify(t.args),
-              digest(t),
-              Date.now(),
-            )
+            portalQueries(db).addRequests({
+              id: t.id,
+              tenant: c.tenant,
+              app: c.application,
+              actor: s.actor,
+              tool: t.type,
+              args: JSON.stringify(t.args),
+              digest: digest(t),
+              created: Date.now(),
+            })
           }
           try {
             await s.act(t, form.action)

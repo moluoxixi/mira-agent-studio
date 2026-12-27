@@ -1,0 +1,201 @@
+{
+  "collab.link": {
+    "mode": "write",
+    "params": {"tenantId": "text", "agentId": "text", "version": "int", "position": "int", "otherAgent": "text", "otherVersion": "int", "basisId": "text", "grantRev": "int", "mandatory": "int", "fields": "text"},
+    "insert": "m_collaboration_link",
+    "values": {"tenant_id": ":tenantId", "agent_id": ":agentId", "version": ":version", "position": ":position", "other_agent": ":otherAgent", "other_version": ":otherVersion", "basis_id": ":basisId", "grant_rev": ":grantRev", "mandatory": ":mandatory", "fields": ":fields", "result_type": {"value": "verdict"}}
+  },
+  "collab.links": {
+    "mode": "all",
+    "params": {"tenantId": "text", "agentId": "text", "version": "int"},
+    "select": ["tenant_id", "agent_id", "version", "position", "other_agent", "other_version", "basis_id", "grant_rev", "mandatory", "fields", "result_type"],
+    "from": "m_collaboration_link",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "agent_id", ":agentId"], ["=", "version", ":version"]],
+    "order": ["position"]
+  },
+  "collab.root": {
+    "mode": "one",
+    "params": {"tenantId": "text", "jobId": "text", "nowMs": "int"},
+    "types": {"probe": "int", "exclude_node": "text?", "version": "int", "copy_id": "text?", "thread_id": "text?", "native_offset": "int?", "digest": "text?", "size_bytes": "int?", "finish_kind": "text?"},
+    "select": ["tenant_id", "space_id", "job_id", "workspace_id", "identity_epoch", "membership_epoch", "environment_id", "consumer_space", "created_ms", "not_before_ms", "job_state", "owner_id", "session_id", "suite_id", "revision", "synthetic", "scope_hash", "writer_epoch", "check_no", "active_check", "probe", "exclude_node", "provider", "engine", "timeout_seconds", "reserve_seconds", "idle_seconds", "proof_expires", "version", "copy_id", "thread_id", "native_offset", "digest", "size_bytes", "run_id", "node_id", "state", "deadline_ms", "instance_id", "resource_key", "acquired_epoch", "ended_ms", "job_epoch", "job_lease", "job_until", "job_end", "instance_epoch", "instance_lease", "instance_until", "instance_end", "allocation_id", "provider_receipt", "owner_kind", "owner_epoch", "holder_id", "expires_ms", "hold_until_ms", "rev", "mount_id", "candidate_id", "base_version", "issued_writer", "writer_end", "finish_kind"],
+    "from": "runtime_active",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "job_id", ":jobId"],
+      ["=", "state", {"value": "generating"}],
+      ["=", "job_state", {"value": "running"}],
+      ["is", "job_end", null],
+      ["is", "instance_end", null],
+      ["is", "writer_end", null],
+      ["=", "owner_kind", {"value": "active"}],
+      ["is", "finish_kind", null],
+      ["=", "holder_id", "instance_id"],
+      ["=", "acquired_epoch", "owner_epoch"],
+      ["=", "issued_writer", "writer_epoch"],
+      [">", ["min", "job_until", "instance_until", "deadline_ms", "expires_ms"], ":nowMs"]
+    ]
+  },
+  "collab.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "delegationId": "text", "jobId": "text?", "stepId": "text", "ordinal": "int", "parentRun": "text?", "rootRun": "text?", "kind": "text", "actor": "text", "target": "text", "version": "int", "basisId": "text", "requestHash": "text", "messageId": "text", "childRun": "text?", "childSpace": "text?", "state": "text", "createdMs": "int", "deadlineMs": "int"},
+    "insert": "m_delegation",
+    "values": {"tenant_id": ":tenantId", "delegation_id": ":delegationId", "job_id": ":jobId", "step_id": ":stepId", "ordinal": ":ordinal", "parent_run": ":parentRun", "root_run": ":rootRun", "kind": ":kind", "actor": ":actor", "target": ":target", "version": ":version", "basis_id": ":basisId", "request_hash": ":requestHash", "message_id": ":messageId", "child_run": ":childRun", "child_space": ":childSpace", "state": ":state", "created_ms": ":createdMs", "deadline_ms": ":deadlineMs"}
+  },
+  "collab.receipt": {
+    "mode": "write",
+    "params": {"tenantId": "text", "delegationId": "text", "revision": "int", "state": "text", "resultId": "text?", "remoteTask": "text?", "contextId": "text?", "receivedMs": "int"},
+    "insert": "m_delegation_receipt",
+    "values": {"tenant_id": ":tenantId", "delegation_id": ":delegationId", "revision": ":revision", "state": ":state", "result_id": ":resultId", "remote_task": ":remoteTask", "context_id": ":contextId", "received_ms": ":receivedMs"}
+  },
+  "collab.change": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "delegationId": "text", "previousState": "text"},
+    "update": "m_delegation",
+    "set": {"state": ":state"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "delegation_id", ":delegationId"], ["=", "state", ":previousState"]]
+  },
+  "collab.previous": {
+    "mode": "one",
+    "params": {"tenantId": "text", "jobId": "text?", "stepId": "text", "ordinal": "int"},
+    "select": ["d.tenant_id", "d.delegation_id", "d.job_id", "d.step_id", "d.ordinal", "d.parent_run", "d.root_run", "d.kind", "d.actor", "d.target", "d.version", "d.basis_id", "d.request_hash", "d.message_id", "d.child_run", "d.child_space", "d.state", "d.created_ms", "d.deadline_ms", "r.result_id"],
+    "from": {"table": "m_delegation", "as": "d"},
+    "joins": [{"from": {"table": "m_delegation_receipt", "as": "r"}, "left": true, "using": ["tenant_id", "delegation_id"]}],
+    "where": ["and", ["=", "d.tenant_id", ":tenantId"], ["=", "d.job_id", ":jobId"], ["=", "d.step_id", ":stepId"], ["=", "d.ordinal", ":ordinal"]],
+    "order": ["-r.revision"],
+    "limit": 1
+  },
+  "collab.items": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text?"},
+    "types": {"amount_e8": "int"},
+    "select": ["d.tenant_id", "d.delegation_id", "d.job_id", "d.step_id", "d.ordinal", "d.parent_run", "d.root_run", "d.kind", "d.actor", "d.target", "d.version", "d.basis_id", "d.request_hash", "d.message_id", "d.child_run", "d.child_space", "d.state", "d.created_ms", "d.deadline_ms", "r.result_id", "i.ended_ms", {"as": "amount_e8", "expr": ["query", {"select": [["coalesce", ["sum", "delta_e8"], 0]], "from": {"table": "m_invoice_line", "as": "b"}, "where": ["and", ["=", "b.tenant_id", "d.tenant_id"], ["in", "b.origin_key", "d.child_run", ["||", {"value": "delegate-"}, "d.delegation_id"], "w.child_run"]]}]}],
+    "from": {"table": "m_delegation", "as": "d"},
+    "joins": [
+      {"from": {"table": "m_runtime_instance", "as": "i"}, "on": ["and", ["=", "i.tenant_id", "d.tenant_id"], ["=", "i.space_id", "d.child_space"], ["=", "d.child_run", "i.run_id"]]},
+      {"from": {"table": "m_delegation_wait", "as": "w"}, "left": true, "on": ["and", ["=", "w.tenant_id", "d.tenant_id"], ["=", "w.delegation_id", "d.delegation_id"]]},
+      {"from": {"table": "m_delegation_receipt", "as": "r"}, "left": true, "on": ["and", ["=", "r.tenant_id", "d.tenant_id"], ["=", "d.delegation_id", "r.delegation_id"], ["=", "r.revision", 1]]}
+    ],
+    "where": ["and", ["=", "d.tenant_id", ":tenantId"], ["=", "d.job_id", ":jobId"], ["=", "d.kind", {"value": "internal"}]],
+    "order": ["d.step_id"]
+  },
+  "collab.child": {
+    "mode": "one",
+    "params": {"tenantId": "text", "delegationId": "text"},
+    "select": ["d.tenant_id", "d.delegation_id", "d.job_id", "d.step_id", "d.ordinal", "d.parent_run", "d.root_run", "d.kind", "d.actor", "d.target", "d.version", "d.basis_id", "d.request_hash", "d.message_id", "d.child_run", "d.child_space", "d.state", "d.created_ms", "d.deadline_ms", {"as": "consumer_space", "expr": "j.space_id"}, "i.instance_id", "i.resource_key", "l.lease_id", "p.rev", "p.owner_epoch", "h.outcome", "h.cleaned_ms"],
+    "from": {"table": "m_delegation", "as": "d"},
+    "joins": [
+      {"from": {"table": "m_runtime_instance", "as": "i"}, "on": ["and", ["=", "i.tenant_id", "d.tenant_id"], ["=", "i.space_id", "d.child_space"], ["=", "d.child_run", "i.run_id"]]},
+      {"from": {"table": "m_instance_lease", "as": "l"}, "using": ["tenant_id", "space_id", "instance_id"]},
+      {"from": {"table": "m_provider_resource", "as": "p"}, "using": ["tenant_id", "space_id", "resource_key"]},
+      {"from": {"table": "m_runtime_isolation", "as": "h"}, "on": ["and", ["=", "d.tenant_id", "h.tenant_id"], ["=", "d.child_run", "h.run_id"]]},
+      {"from": {"table": "m_job", "as": "j"}, "on": ["and", ["=", "d.tenant_id", "j.tenant_id"], ["=", "d.job_id", "j.job_id"]]}
+    ],
+    "where": ["and",
+      ["=", "d.tenant_id", ":tenantId"],
+      ["=", "d.delegation_id", ":delegationId"],
+      ["=", "d.state", {"value": "running"}],
+      ["is", "i.ended_ms", null]
+    ]
+  },
+  "collab.stale": {
+    "mode": "all",
+    "params": {"tenantId": "text", "deadlineMs": "int"},
+    "select": ["delegation_id"],
+    "from": "m_delegation",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "kind", {"value": "internal"}],
+      ["=", "state", {"value": "running"}],
+      ["<=", "deadline_ms", ":deadlineMs"]
+    ],
+    "limit": 50
+  },
+  "collab.pause": {
+    "mode": "write",
+    "params": {"stepId": "text", "savedMs": "int", "expiresMs": "int", "tenantId": "text", "delegationId": "text"},
+    "insert": "m_delegation_wait",
+    "fields": ["tenant_id", "delegation_id", "root_run", "parent_run", "child_space", "child_run", "step_id", "saved_ms", "expires_ms", "resumed_ms"],
+    "query": {"select": ["tenant_id", "delegation_id", "root_run", "parent_run", "child_space", "child_run", ":stepId", ":savedMs", ":expiresMs", null], "from": "m_delegation", "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "delegation_id", ":delegationId"], ["=", "state", {"value": "running"}], ["=", "kind", {"value": "internal"}]]}
+  },
+  "collab.wait": {
+    "mode": "one",
+    "params": {"tenantId": "text", "jobId": "text?"},
+    "select": ["w.step_id", "w.expires_ms", "d.delegation_id"],
+    "from": {"table": "m_delegation", "as": "d"},
+    "joins": [{"from": {"table": "m_delegation_wait", "as": "w"}, "using": ["tenant_id", "delegation_id"]}],
+    "where": ["and",
+      ["=", "d.tenant_id", ":tenantId"],
+      ["=", "d.job_id", ":jobId"],
+      ["=", "d.state", {"value": "waiting"}],
+      ["is", "w.resumed_ms", null]
+    ]
+  },
+  "collab.consume": {
+    "mode": "write",
+    "params": {"resumedMs": "int?", "tenantId": "text", "delegationId": "text", "expiresMs": "int"},
+    "update": {"table": "m_delegation_wait", "as": "w"},
+    "set": {"resumed_ms": ":resumedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "delegation_id", ":delegationId"],
+      ["is", "resumed_ms", null],
+      [">", "expires_ms", ":expiresMs"],
+      ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_delegation", "as": "d"}, "joins": [{"from": {"table": "m_job_wait", "as": "j"}, "using": ["tenant_id", "job_id"]}, {"from": {"table": "m_task_step", "as": "s"}, "on": ["and", ["=", "s.tenant_id", "j.tenant_id"], ["=", "s.job_id", "j.job_id"], ["=", "s.step_id", "j.step_id"]]}], "where": ["and", ["=", "d.tenant_id", "w.tenant_id"], ["=", "d.delegation_id", "w.delegation_id"], ["=", "d.state", {"value": "waiting"}], ["=", "j.step_id", "w.step_id"], ["is not", "j.closed_ms", null], [">=", "j.closed_ms", "w.saved_ms"], ["or", ["and", ["=", "j.step_id", {"value": "tool"}], ["=", "s.state", {"value": "succeeded"}], ["is not", "s.call_id", null]], ["and", ["=", "j.step_id", {"value": "input"}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_runtime_input", "as": "i"}, "where": ["and", ["=", "i.tenant_id", "j.tenant_id"], ["=", "i.job_id", "j.job_id"], ["=", "i.ordinal", 2]]}]]]]}]
+    ]
+  },
+  "collab.resume": {
+    "mode": "write",
+    "params": {"rootRun": "text?", "parentRun": "text?", "childRun": "text?", "deadlineMs": "int", "tenantId": "text", "delegationId": "text", "childSpace": "text"},
+    "update": "m_delegation",
+    "set": {"root_run": ":rootRun", "parent_run": ":parentRun", "child_run": ":childRun", "deadline_ms": ":deadlineMs", "state": {"value": "running"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "delegation_id", ":delegationId"],
+      ["=", "state", {"value": "waiting"}],
+      ["=", "child_space", ":childSpace"]
+    ]
+  },
+  "collab.parent": {
+    "mode": "one",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "types": {"amount_e8": "int", "instances": "int", "released": "int"},
+    "select": [{"as": "amount_e8", "expr": ["coalesce", ["sum", ["query", {"select": [["coalesce", ["sum", "delta_e8"], 0]], "from": {"table": "m_invoice_line", "as": "b"}, "where": ["and", ["=", "b.tenant_id", "a.tenant_id"], ["in", "b.origin_key", ["||", {"value": "job-"}, "a.attempt_id"], ["case", null, [[["=", "i.acquired_epoch", 1], "i.resource_key"]], null]]]}]], 0]}, {"as": "instances", "expr": ["count", "i.instance_id"]}, {"as": "released", "expr": ["count", "i.ended_ms"]}],
+    "from": {"table": "m_job_attempt", "as": "a"},
+    "joins": [
+      {"from": {"table": "m_execution_run", "as": "e"}, "left": true, "on": ["and", ["=", "e.tenant_id", "a.tenant_id"], ["=", "e.job_id", "a.execution_id"]]},
+      {"from": {"table": "m_runtime_instance", "as": "i"}, "left": true, "using": ["tenant_id", "space_id", "run_id"]}
+    ],
+    "where": ["and", ["=", "a.tenant_id", ":tenantId"], ["=", "a.job_id", ":jobId"]]
+  },
+  "collab.costOrigins": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text?"},
+    "types": {"uncertain": "int"},
+    "with": [
+      {"name": "branches", "query": {"select": ["d.tenant_id", "d.delegation_id", "d.child_run", {"as": "paused", "expr": "w.child_run"}], "from": {"table": "m_delegation", "as": "d"}, "joins": [{"from": {"table": "m_delegation_wait", "as": "w"}, "left": true, "using": ["tenant_id", "delegation_id"]}], "where": ["and", ["=", "d.tenant_id", ":tenantId"], ["=", "d.job_id", ":jobId"], ["=", "d.kind", {"value": "internal"}]]}}
+    ],
+    "union": [{"union": [{"select": [{"as": "origin", "expr": "child_run"}, {"as": "uncertain", "expr": 0}], "from": "branches"}, {"select": ["paused", 0], "from": "branches", "where": ["is not", "paused", null]}], "all": false}, {"select": ["m.origin_key", 0], "from": {"table": "branches", "as": "d"}, "joins": [{"from": {"table": "m_metered_call", "as": "m"}, "on": ["and", ["=", "m.tenant_id", "d.tenant_id"], ["=", "m.origin_key", ["||", {"value": "delegate-"}, "d.delegation_id"]]]}]}],
+    "all": false
+  },
+  "collab.traceOwners": {
+    "mode": "all",
+    "params": {"tenantId": "text", "delegationId": "text?", "origin": "text"},
+    "types": {"root_run": "text"},
+    "select": ["j.job_id", "d.root_run"],
+    "from": {"table": "m_delegation", "as": "d"},
+    "joins": [
+      {"from": {"table": "m_job", "as": "j"}, "using": ["tenant_id", "job_id"]},
+      {"from": {"table": "m_runtime_instance", "as": "i"}, "on": ["and", ["=", "i.tenant_id", "d.tenant_id"], ["=", "i.space_id", "d.child_space"], ["=", "i.run_id", "d.child_run"]]}
+    ],
+    "where": ["and",
+      ["=", "d.tenant_id", ":tenantId"],
+      ["=", "d.kind", {"value": "internal"}],
+      ["in", "d.delegation_id", ":delegationId", ["query", {
+        "select": ["delegation_id"],
+        "from": "m_delegation",
+        "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "child_run", ":origin"]]
+      }]]
+    ],
+    "limit": 2
+  }
+}

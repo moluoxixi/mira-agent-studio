@@ -1,5 +1,7 @@
 package io.mira.platform;
 
+import io.mira.platform.protocol.Failure;
+
 import org.springframework.boot.Banner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;

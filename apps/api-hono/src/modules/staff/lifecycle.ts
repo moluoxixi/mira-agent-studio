@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Failure,
   changed,
@@ -12,40 +13,41 @@ import {
   write,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import { summary, type StaffDirectory } from './directory.ts'
 import type { StaffCases } from './cases.ts'
 
-function stop(staff: StaffDirectory, row: Row) {
-  const tenant = row.text('tenant_id'),
-    employee = row.text('staff_id')
-  staff.db.update('staff.stop', tenant, employee)
-  staff.db.update('staff.pause', tenant, employee)
-  staff.db.update('staff.closePrivate', Date.now(), tenant, employee)
-  staff.db.update('staff.takeover', Date.now(), tenant, employee)
+function stop(staff: StaffDirectory, row: Views['StaffGetView']) {
+  const tenant = row.tenant_id,
+    employee = row.staff_id
+  staff.db.staff.staffStop({ tenantId: tenant, staffId: employee })
+  staff.db.staff.staffPause({ tenantId: tenant, staffId: employee })
+  staff.db.staff.staffClosePrivate({ updatedMs: Date.now(), tenantId: tenant, staffId: employee })
+  staff.db.staff.staffTakeover({ updatedMs: Date.now(), tenantId: tenant, staffId: employee })
 }
 
 export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Db03Actor, op: string, input: Json) {
   const key = id(input, 'staffId'),
     row = staff.profile(a, key)
-  revision(input, row.number('revision'))
-  const state = row.text('state')
+  revision(input, row.revision)
+  const state = row.state
   if (op === 'staff.hire') {
     write(input, 'staffId', 'caseId')
-    const trial = found(staff.db.one('staff.case', a.tenant, a.space, id(input, 'caseId')))
+    const trial = found(
+      staff.db.staff.staffCase({ tenantId: a.tenant, spaceId: space(a), caseId: id(input, 'caseId') }),
+    )
     if (
       state !== 'trial' ||
-      key !== trial.text('staff_id') ||
-      trial.number('trial') !== 1 ||
-      trial.text('state') !== 'closed' ||
-      trial.fields.verified_digest == null ||
-      row.text('supervisor') !== trial.fields.verified_by
+      key !== trial.staff_id ||
+      trial.trial !== 1 ||
+      trial.state !== 'closed' ||
+      trial.verified_digest == null ||
+      row.supervisor !== trial.verified_by
     )
       throw conflict()
-    const assignee = staff.executor(staff.assignment(a, trial.text('assignment_id')), true)
+    const assignee = staff.executor(staff.assignment(a, trial.assignment_id), true)
     cases.verifyDelivery(a, assignee, trial)
-    staff.state(row, 'active', trial.text('case_id'))
+    staff.state(row, 'active', trial.case_id)
   } else {
     write(input, 'staffId')
     switch (op) {
@@ -57,10 +59,11 @@ export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Db03Actor
       case 'staff.resume':
         if (state !== 'paused') throw conflict()
         staff.activeSupervisor(row)
-        staff.state(row, row.fields.hired_case == null ? 'trial' : 'active', null)
+        staff.state(row, row.hired_case == null ? 'trial' : 'active', null)
         break
       case 'staff.retire':
-        if (state !== 'paused' || staff.db.one('staff.openWork', a.tenant, key)) throw conflict()
+        if (state !== 'paused' || staff.db.staff.staffOpenWork({ tenantId: a.tenant, staffId: key }))
+          throw conflict()
         staff.state(row, 'retired', null)
         break
       default:
@@ -70,27 +73,27 @@ export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Db03Actor
   return summary(staff.profile(a, key))
 }
 
-function scope(staff: StaffDirectory, a: Db03Actor, row: Row, to: string) {
+function scope(staff: StaffDirectory, a: Db03Actor, row: Views['StaffGetView'], to: string) {
   const { db } = staff
-  const staffId = row.text('staff_id')
+  const staffId = row.staff_id
   const who = staff.supervisor(a.tenant, space(a), to)
-  if (to === row.text('supervisor') || row.text('state') === 'retired') throw Failure.forbidden()
-  const activities = db
-    .all('staff.cases', a.tenant, staffId, null)
-    .filter((item) => !['closed', 'cancelled'].includes(item.text('state')))
-    .map((item) => [item.text('case_id'), item.number('revision'), item.text('state')])
-  const notes = db
-    .all('staff.memories', a.tenant, staffId, null)
-    .map((item) => [item.text('memory_id'), item.number('revision')])
-  const schedules = db
-    .all('staff.transferPlans', a.tenant, staffId)
-    .map((item) => [item.text('plan_id'), item.number('revision'), item.number('enabled')])
+  if (to === row.supervisor || row.state === 'retired') throw Failure.forbidden()
+  const activities = db.staff
+    .staffCases({ tenantId: a.tenant, staffId, privateOwner: null })
+    .filter((item) => !['closed', 'cancelled'].includes(item.state))
+    .map((item) => [item.case_id, item.revision, item.state])
+  const notes = db.staff
+    .staffMemories({ tenantId: a.tenant, staffId, privateOwner: null })
+    .map((item) => [item.memory_id, item.revision])
+  const schedules = db.staff
+    .staffTransferPlans({ tenantId: a.tenant, staffId })
+    .map((item) => [item.plan_id, item.revision, item.enabled])
   const digest = sha256(
     JSON.stringify([
       a.tenant,
       a.space,
       staffId,
-      row.number('revision'),
+      row.revision,
       to,
       who.epoch,
       who.membership,
@@ -113,30 +116,29 @@ export function transfer(staff: StaffDirectory, a: Db03Actor, input: Json) {
   const staffId = id(input, 'staffId'),
     to = id(input, 'supervisor'),
     row = staff.profile(a, staffId)
-  const next = revision(input, row.number('revision'))
+  const next = revision(input, row.revision)
   if (scope(staff, a, row, to).digest !== string(input, 'digest')) throw conflict()
   const who = staff.supervisor(a.tenant, space(a), to)
   const handoverId = staff.access.handover(
     a,
     'staff',
     staffId,
-    row.text('supervisor'),
+    row.supervisor,
     to,
     next,
     id(input, 'requestId'),
   )
   stop(staff, row)
   changed(
-    staff.db.update(
-      'staff.transfer',
-      to,
-      who.epoch,
-      who.membership,
-      Date.now(),
-      a.tenant,
+    staff.db.staff.staffTransfer({
+      supervisor: to,
+      supervisorEpoch: who.epoch,
+      supervisorMembership: who.membership,
+      updatedMs: Date.now(),
+      tenantId: a.tenant,
       staffId,
-      row.number('revision'),
-    ),
+      revision: row.revision,
+    }),
   )
   return { ...summary(staff.profile(a, staffId)), handoverId }
 }

@@ -2,11 +2,9 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [17 文件与数据](../17-文件与数据/README.md)　/　下一章 [19 日志与治理](../19-日志与治理/README.md)　/　交互对应 [12 用量日志与恢复](../../交互设计/12-用量日志与恢复/README.md)
 
-**企业接入规则。** 平台只维护 AI 资源预算，企业决定业务限额。个人用量、运营汇总和改配额分别授权。[本地计价与独立权限](../../../../platform/v1/db03.md#4-扩展身份与业务能力)和[预留、补账用例](../../../../task/cards/T31-budget-settlement.md)说明 DB03 的实际范围。下文涉及旧团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**企业接入规则。** 平台只维护 AI 资源预算，企业决定业务限额。个人用量、运营汇总和改配额分别授权。[本地计价与独立权限](../../../../platform/v1/db03.md#4-扩展身份与业务能力)和[预留、补账用例](../../../../task/cards/T31-budget-settlement.md)说明 DB03 的实际范围。
 
 G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调用预留并按受信事件与调用号记一次 188。外部应用直接调用不计为 Mira 任务成本。共享资源固定核准的预算归属，成员调动不改历史。
-
-<a id="versions"></a>
 
 ### 多版本共用预算与跨空间分账
 
@@ -33,12 +31,12 @@ G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调�
 
 | 类别 | 用量依据 | 金额怎么算 |
 | --- | --- | --- |
-| 模型 | 输入词元与输出词元。供应方未完整提供时保留估算或待核对标记 | 输入量乘输入单价，加上输出量乘输出单价，合计除以一百万，按平台精度记录 |
+| 模型 | 按已核定的调用号、词元用量和价格修订核算。未提供完整用量时保留待核对状态 | 当前 DB03 的模型单价按词元登记，以 `rateE8` 记录单位金额 |
 | MCP、外部知识库、远端 A2A | 关联服务、计价单位、当次计量和可用回执 | 供应方计价、内部估算或未定价。未知金额不能按免费汇总 |
 | 工作区 | 实例和运行关联，按已登记的计量方式记录 | 申请或回收异常也保留调用状态，另看计费依据 |
-| 旧运行 | 只有没有对应调用账目的历史记录才按旧字段补充 | 同一次运行不能同时把调用行和运行汇总重复记入 |
+| 辅助创建 | `prepare` 按原调用预留，确认后 `send` 才发送 | 取消且能证实未发时释放预留。已发未明保留原号和费用占用 |
 
-**计价示例。** 假设模型每百万输入词元 2 元，每百万输出词元 8 元。一次输入 3000、输出 500，模型金额为 `(3000 × 2 + 500 × 8) ÷ 1000000 = 0.0100` 元。还调用库存工具时，其价格另行统计。工具未定价就不能把 0.01 元写成这项工作的确定总价。示例数字不代表项目实际报价。
+**计价示例。** 假设当前模型每个词元的 `rateE8` 为 200，即每百万词元 2 元。一次已核定用量为 3500 个词元，该次费用为 `3500 × 200 ÷ 100000000 = 0.007` 元。工具、知识或运行环境的费用另行核对，不能把一次模型费用当作任务总价。示例不代表实际报价。
 
 ## 02　一次调用占用多少预算
 
@@ -57,7 +55,7 @@ G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调�
 | 结束 | 写入已知用量、实际或估算金额、结果状态和缺失字段。供应方明确返回零与没有提供数值分开记录 |
 | 异常重启 | 只有能证明未发且不再使用的预留可释放。可能已发或已发出且失去结果的按异常待核对，不能假定没有发生费用 |
 
-普通日预算和自然月按控制端本地日期重置，单任务没有日切重置。外部 MCP 应用独立的每日调用额按 UTC 日期更新，不能用空间日额度推断某项应用授权剩余数。
+普通日预算和自然月按租户的 `budgetZone` 计算日期，未指定时使用控制端本地日期，单任务没有日切重置。外部 MCP 应用独立的每日调用额按 UTC 日期更新，不能用空间日额度推断某项应用授权剩余数。
 
 ### 临时额度与告警
 
@@ -75,7 +73,7 @@ G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调�
 
 岗位成本按事项汇集主运行、协作、工具及返工记录。核算节约时间还要独立登记人工基准、样本期和复核时间。有未定价或未结清记录时应保留提示。对于空间成员的工作结果，查看费用也不扩大其读取正文、原件或记忆的权限。
 
-### 租户配额与运行成本（待实现）
+### 租户配额与运行成本
 
 用量关联租户、任务和运行，按后端与套件版本区分费用。可分别限制租户总并发、按资源范围的并发和单次运行时长。申请本地实例前核对额度，同一创建请求只预留一次。创建或释放结果未知时保留额度，确认释放或证明未分配且不会迟建后只归还一次。纯远端 A2A 子运行记录外部用量、预算与审计，不预留或归还本地沙箱额度。有权人员看本企业统计，任务正文另行授权。
 
@@ -85,7 +83,7 @@ G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调�
 
 **保管期。** 阿里云成功问答交还会话后，释放本轮执行名额，持续保留物理容量。再领只转归属，按原身份、有效代次和时间区间去重。云端自动浅休眠时按实际账单核 vCPU、内存、磁盘和 AgenticFS。Fast 的共享空闲容量、实际运行与传输分开核，不能把同一笔预热费用分给多份任务。
 
-### 每个调用只选一个结算来源（待实现）
+### 每个调用只选一个结算来源
 
 发出前取得稳定调用号、价格版本、适用预算和唯一结算来源。由网关实际发出的以网关记录为准。独立调用按已验证通道预选运行时或供应方。多路报告分别保留。一个调用的分项合计为 8、网关和执行端各报 8，仍只结 8。两次独立调用各 8 才结 16。
 
@@ -99,14 +97,16 @@ G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调�
 
 ### 实现入口
 
-- [计量对象](../../../../packages/domain/src/billing.ts)　`packages/domain/src/billing.ts`
-- [调用与预留](../../../../apps/api/src/modules/billing/usage.ts)　`apps/api/src/modules/billing/usage.ts`
-- [预算规则](../../../../apps/api/src/modules/billing/billing-policy.ts)　`apps/api/src/modules/billing/billing-policy.ts`
-- [额度和对账](../../../../apps/api/src/modules/billing/billing-admin.ts)　`apps/api/src/modules/billing/billing-admin.ts`
-- [团队汇总](../../../../apps/api/src/modules/billing/billing-report.ts)　`apps/api/src/modules/billing/billing-report.ts`
-- [费用权限](../../../../apps/api/src/modules/billing/billing-access.ts)　`apps/api/src/modules/billing/billing-access.ts`
-- [业务视图](../../../../apps/web/src/modules/management/usage/index.vue)　`apps/web/src/modules/management/usage/index.vue`
-- [岗位核算](../../../../apps/api/src/modules/staff/performance.ts)　`apps/api/src/modules/staff/performance.ts`
+- [个人用量](../../../../apps/web/src/modules/management/usage/pages/mine/index.vue)　`apps/web/src/modules/management/usage/pages/mine/index.vue`
+- [租户用量](../../../../apps/web/src/modules/management/usage/pages/platform/index.vue)　`apps/web/src/modules/management/usage/pages/platform/index.vue`
+- [配额管理](../../../../apps/web/src/modules/management/usage/pages/quota/index.vue)　`apps/web/src/modules/management/usage/pages/quota/index.vue`
+- [Java 预算](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Budget.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Budget.java`
+- [Hono 预算](../../../../apps/api-hono/src/modules/budget/budget.ts)　`apps/api-hono/src/modules/budget/budget.ts`
+- [Java 付款方](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Funding.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Funding.java`
+- [Hono 付款方](../../../../apps/api-hono/src/modules/budget/funding.ts)　`apps/api-hono/src/modules/budget/funding.ts`
+- [Java 费率](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Rates.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Rates.java`
+- [Hono 费率](../../../../apps/api-hono/src/modules/budget/rates.ts)　`apps/api-hono/src/modules/budget/rates.ts`
+- [预留与结算](../../../../tests/platform/db03-budget.test.mjs)　`tests/platform/db03-budget.test.mjs`
 
 ---
 

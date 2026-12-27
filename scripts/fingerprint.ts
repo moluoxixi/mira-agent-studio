@@ -45,7 +45,7 @@ export function sourceDigest(root = process.cwd()) {
       if (entry.isDirectory()) collect(path)
       else if (
         entry.isFile() &&
-        /(?:\.(?:ts|mts|js|mjs|java|xml|sql|vue|css|html|svg|png|woff2|json|py|txt|md|csv|template|toml|ya?ml|dockerignore)|^Dockerfile)$/.test(
+        /(?:\.(?:ts|mts|js|mjs|java|xml|sql|vue|css|html|svg|png|woff2|json|py|txt|md|csv|template|toml|ya?ml|dockerignore)|^Dockerfile|^jvm\.config)$/.test(
           entry.name,
         )
       )

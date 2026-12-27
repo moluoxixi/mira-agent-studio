@@ -1,4 +1,3 @@
-import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
@@ -11,6 +10,7 @@ import {
   seconds,
   ensure,
   basic,
+  authorityServer,
   readPrivate,
   reply,
   json,
@@ -70,7 +70,7 @@ export async function serveStockMcp(raw: unknown) {
   const origin = new URL(cfg.origin)
   const resource = cfg.origin + '/mcp',
     metadata = cfg.origin + '/.well-known/oauth-protected-resource/mcp'
-  const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
+  const server = authorityServer(async (req, res) => {
     try {
       const u = new URL(req.url!, origin)
       ensure(req.headers.host === origin.host && !req.headers.origin, 403)

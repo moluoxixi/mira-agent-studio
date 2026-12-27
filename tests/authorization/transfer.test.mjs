@@ -230,3 +230,90 @@ test('AC63 新旧签发方的同号通知各处理一次，旧来源的重投不
     assert.equal(s.gdb.prepare('SELECT count(*) n FROM ' + table).get().n, 1)
   assert.equal(s.count('dispatch'), 0)
 })
+
+test('T60 目录按网关原号查验，投递暂停可回读，错来源或跳号不推进水位，退役立即生效', async (t) => {
+  const { createServer } = await import('node:http')
+  const { once } = await import('node:events')
+  const { readFileSync, writeFileSync } = await import('node:fs')
+  const { onboard, form, publishInput } = await import('./onboarding.mjs')
+  const { allow } = await import('../platform/db03-journey.mjs')
+  const { f, s, ok } = await onboard(t, {
+    backend: 'hono',
+    capabilities: ['capabilities'],
+    setup(f) {
+      for (const actor of ['reader', 'reviewer']) allow(f, actor, 'capabilities', 'describe')
+    },
+  })
+  const result = await ok('publishService', publishInput(await ok('verifyTools', form())))
+  const ref = { kind: 'service', id: result.serviceId, version: result.version }
+  const path = '/api/v1/capabilities/describe'
+  const watermark = () => f.sql((db) => db.prepare('SELECT count(*) n FROM m_capability_delivery').get().n)
+  await f.stop()
+  // Alter only this test installation's delivery stream. Exact-version reads still go to G.
+  let state = 'paused'
+  const relay = createServer(async (req, res) => {
+    assert.equal(req.url, '/gateway/v1/onboarding')
+    const chunks = []
+    for await (const part of req) chunks.push(part)
+    const body = Buffer.concat(chunks)
+    const events = JSON.parse(body).op === 'events'
+    if (events && state === 'paused') {
+      res.writeHead(503)
+      res.end()
+      return
+    }
+    const response = await fetch(s.g + req.url, {
+      method: 'POST',
+      body,
+      headers: { authorization: req.headers.authorization, 'content-type': 'application/json' },
+    })
+    const output = await response.json()
+    if (events && response.ok) {
+      if (state === 'other') output.events[0].installation = 'other'
+      if (state === 'gap') output.events[0].sequence++
+      if (state === 'epoch') output.sourceEpoch = random()
+    }
+    res.writeHead(response.status, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(output))
+  })
+  relay.listen(0, '127.0.0.1')
+  await once(relay, 'listening')
+  t.after(() => {
+    relay.closeAllConnections()
+    relay.close()
+  })
+  const file = f.env.MIRA_DB03_GATEWAY_CONFIG
+  const config = JSON.parse(readFileSync(file, 'utf8'))
+  writeFileSync(file, JSON.stringify({ ...config, gateway: 'http://127.0.0.1:' + relay.address().port }))
+  await f.start()
+  const first = await f.ok(path, ref, 'reader')
+  assert.equal(first.definition.digest, result.digest)
+  assert.equal(watermark(), 0)
+  for (state of ['other', 'gap']) {
+    await f.reject(404, 'NOT_VISIBLE', path, ref, 'reader')
+    assert.equal(watermark(), 0)
+  }
+  state = 'ready'
+  assert.deepEqual(await f.ok(path, ref, 'reader'), first)
+  assert.equal(watermark(), 1)
+  await f.reject(404, 'NOT_VISIBLE', path, ref, 'reviewer')
+  state = 'epoch'
+  await f.reject(404, 'NOT_VISIBLE', path, ref, 'reader')
+  assert.equal(watermark(), 1)
+  state = 'paused'
+  await ok('retireService', {
+    requestId: random(),
+    serviceId: ref.id,
+    version: ref.version,
+    digest: result.digest,
+  })
+  await f.reject(404, 'NOT_VISIBLE', path, ref, 'reader')
+  assert.equal(watermark(), 1)
+  state = 'ready'
+  await f.reject(404, 'NOT_VISIBLE', path, ref, 'reader')
+  assert.equal(watermark(), 2)
+  assert.equal(
+    f.sql((db) => db.prepare("SELECT count(*) n FROM m_capability WHERE state='active'").get().n),
+    0,
+  )
+})

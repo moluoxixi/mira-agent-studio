@@ -1,6 +1,6 @@
 package io.mira.platform.model;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import java.net.URI;
 

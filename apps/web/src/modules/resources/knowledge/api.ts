@@ -1,8 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestKnowledge = endpoint('knowledge')
-export const requestPolicyDoc = endpoint('policyDoc')
-
 export const libraryPaths = {
   status: 'knowledge/status',
   catalog: 'knowledge/catalog',

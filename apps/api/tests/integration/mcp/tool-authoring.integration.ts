@@ -7,7 +7,7 @@ import { checkResponseExample } from '../../../src/modules/authoring/response-ex
 import { propose } from '../../../src/modules/authoring/authoring.ts'
 import { openApiTools, toolIssue } from '@mira/domain/tool-spec'
 import { allowDestination } from '../../../../../tests/fixtures/allow-destination.ts'
-import { egressApi } from '../../../src/modules/connections/egress.ts'
+import { egressApi } from '../../../src/modules/egress/public.ts'
 import type { Action } from '@mira/domain/types'
 
 const documentation = `openapi: 3.0.1

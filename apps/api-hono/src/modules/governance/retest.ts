@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   changed,
@@ -11,11 +13,9 @@ import {
   shape,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
-import type { Db03Model } from '../model/public.ts'
-import type { GovernanceJobs } from './governance.ts'
+import type { GovernanceJobs, GovernanceModel } from './services.ts'
 
 export function synthetic(input: Json, category: string) {
   const rule = Object.hasOwn(input, 'rule')
@@ -37,34 +37,34 @@ export function synthetic(input: Json, category: string) {
 export class Retest {
   private readonly db: Database
   private readonly access: Db03Access
-  private readonly models: Db03Model
+  private readonly models: GovernanceModel
   private readonly jobs: GovernanceJobs
-  constructor(db: Database, access: Db03Access, models: Db03Model, jobs: GovernanceJobs) {
+  constructor(db: Database, access: Db03Access, models: GovernanceModel, jobs: GovernanceJobs) {
     this.db = db
     this.access = access
     this.models = models
     this.jobs = jobs
   }
   private source(actor: Db03Actor, caseId: string) {
-    const row = found(this.db.one('quality.evaluation', actor.tenant, caseId))
-    const job = row.text('job_id')
+    const row = found(this.db.governance.qualityEvaluation({ tenantId: actor.tenant, caseId }))
+    const job = row.job_id
     const original = this.jobs.requireJob(actor, job)
     if (
-      row.text('actor') !== actor.actor ||
-      original.text('state') !== 'succeeded' ||
-      original.text('attempt_id') !== row.text('attempt_id') ||
-      original.number('version') !== row.number('version') ||
-      original.text('basis_id') !== row.text('basis_id')
+      row.actor !== actor.actor ||
+      original.state !== 'succeeded' ||
+      original.attempt_id !== row.attempt_id ||
+      original.version !== row.version ||
+      original.basis_id !== row.basis_id
     )
       throw Failure.mismatch()
-    const feedback = this.access.content(actor, 'quality.feedback', row.text('content_id'))
+    const feedback = this.access.content(actor, 'quality.feedback', row.content_id)
     if (feedback.answerDigest !== digest(this.jobs.answer(actor, job))) throw Failure.mismatch()
     return row
   }
-  private sample(actor: Db03Actor, row: Row) {
-    if (row.text('state') !== 'sample_created' || row.fields.sample_ref == null) throw conflict()
-    const source = this.access.content(actor, 'quality.synthetic', row.text('sample_ref'))
-    const expected = synthetic(source, row.text('category'))
+  private sample(actor: Db03Actor, row: Views['QualityEvaluationView']) {
+    if (row.state !== 'sample_created' || row.sample_ref == null) throw conflict()
+    const source = this.access.content(actor, 'quality.synthetic', row.sample_ref)
+    const expected = synthetic(source, row.category)
     if (digest(source) !== digest(expected)) throw Failure.mismatch()
     return expected
   }
@@ -76,36 +76,33 @@ export class Retest {
       const row = this.source(actor, caseId)
       const result: Json = {
         caseId,
-        originalVersion: row.number('version'),
-        attemptId: row.text('attempt_id'),
-        basisId: row.text('basis_id'),
-        state: row.text('state'),
-        revision: row.number('revision'),
-        score: row.fields.score ?? null,
-        decision: row.fields.decision ?? null,
+        originalVersion: row.version,
+        attemptId: row.attempt_id,
+        basisId: row.basis_id,
+        state: row.state,
+        revision: row.revision,
+        score: row.score ?? null,
+        decision: row.decision ?? null,
         promotable: false,
         runs: [],
       }
-      if (row.fields.sample_ref == null) return result
+      if (row.sample_ref == null) return result
       const sample = this.sample(actor, row)
-      const runs = this.db.all('quality.runs', actor.tenant, caseId).map((run) => {
-        const target = this.jobs.requireJob(actor, run.text('target_job_id'))
-        if (
-          target.text('attempt_id') !== run.text('target_attempt_id') ||
-          target.number('version') !== run.number('version')
-        )
+      const runs = this.db.governance.qualityRuns({ tenantId: actor.tenant, caseId }).map((run) => {
+        const target = this.jobs.requireJob(actor, run.target_job_id)
+        if (target.attempt_id !== run.target_attempt_id || target.version !== run.version)
           throw Failure.mismatch()
-        const pending = run.text('state') === 'pending'
-        if (pending) this.current(actor, caseId, run.text('target_job_id'), run.number('version'))
+        const pending = run.state === 'pending'
+        if (pending) this.current(actor, caseId, run.target_job_id, run.version)
         return {
-          ...(pending ? { targetJobId: run.text('target_job_id') } : {}),
-          version: run.number('version'),
-          state: run.text('state'),
-          modelId: run.text('model_id'),
-          modelVersion: run.number('model_ver'),
-          environmentId: run.text('environment_id'),
-          environmentRevision: run.number('environment_rev'),
-          createdMs: run.number('created_ms'),
+          ...(pending ? { targetJobId: run.target_job_id } : {}),
+          version: run.version,
+          state: run.state,
+          modelId: run.model_id,
+          modelVersion: run.model_ver,
+          environmentId: run.environment_id,
+          environmentRevision: run.environment_rev,
+          createdMs: run.created_ms,
         }
       })
       return { ...result, rule: sample.rule, question: sample.question, expected: sample.expected, runs }
@@ -117,25 +114,25 @@ export class Retest {
     const row = this.source(actor, caseId)
     const sample = this.sample(actor, row)
     const target = this.jobs.quality(actor, targetJob)
-    if (target.agentId !== row.text('agent_id')) throw Failure.forbidden()
+    if (target.agentId !== row.agent_id) throw Failure.forbidden()
     const grant = this.models.authorize(actor, target.model, 'quality').revision
     return { row, sample, target, grant }
   }
   private current(actor: Db03Actor, caseId: string, job: string, version: number) {
     const { row, sample, target, grant } = this.authorized(actor, caseId, job)
-    const run = found(this.db.one('quality.runForVersion', actor.tenant, caseId, version))
+    const run = found(this.db.governance.qualityRunForVersion({ tenantId: actor.tenant, caseId, version }))
     if (
-      run.text('operator') !== actor.actor ||
-      run.text('target_job_id') !== job ||
-      run.text('target_attempt_id') !== target.attemptId ||
-      run.text('sample_ref') !== row.text('sample_ref') ||
-      run.text('rule') !== sample.rule ||
-      run.text('release_digest') !== target.digest ||
-      run.text('environment_id') !== target.environmentId ||
-      run.number('environment_rev') !== target.environmentRevision ||
-      run.text('model_id') !== target.model.id ||
-      run.number('model_ver') !== target.model.version ||
-      run.number('grant_rev') !== grant ||
+      run.operator !== actor.actor ||
+      run.target_job_id !== job ||
+      run.target_attempt_id !== target.attemptId ||
+      run.sample_ref !== row.sample_ref ||
+      run.rule !== sample.rule ||
+      run.release_digest !== target.digest ||
+      run.environment_id !== target.environmentId ||
+      run.environment_rev !== target.environmentRevision ||
+      run.model_id !== target.model.id ||
+      run.model_ver !== target.model.version ||
+      run.grant_rev !== grant ||
       target.version !== version
     )
       throw Failure.mismatch()
@@ -149,52 +146,57 @@ export class Retest {
     const { version } = this.access.command(actor, 'quality.run', input, () => {
       const { row, sample, target, grant } = this.authorized(actor, caseId, job)
       const revision = positive(input, 'expectedRevision')
-      if (revision !== row.number('revision') || revision >= 103) throw conflict()
-      const previous = this.db.one('quality.runForVersion', tenant, caseId, target.version)
+      if (revision !== row.revision || revision >= 103) throw conflict()
+      const previous = this.db.governance.qualityRunForVersion({
+        tenantId: tenant,
+        caseId,
+        version: target.version,
+      })
       if (previous) {
-        if (previous.text('state') !== 'pending' || previous.text('target_job_id') !== job) throw conflict()
+        if (previous.state !== 'pending' || previous.target_job_id !== job) throw conflict()
         return { version: target.version }
       }
       changed(
-        this.db.update(
-          'quality.plan',
-          tenant,
+        this.db.governance.qualityPlan({
+          tenantId: tenant,
           caseId,
-          revision + 1,
-          Database.id(),
-          actor.actor,
-          row.text('sample_ref'),
-          sample.rule,
-          job,
-          target.attemptId,
-          target.agentId,
-          target.version,
-          target.digest,
-          target.environmentId,
-          target.environmentRevision,
-          target.model.id,
-          target.model.version,
-          grant,
-          Date.now(),
-        ),
+          revision: revision + 1,
+          originKey: Database.id(),
+          operator: actor.actor,
+          sampleRef: requiredColumn(row.sample_ref),
+          rule: sample.rule,
+          targetJobId: job,
+          targetAttemptId: target.attemptId,
+          agentId: target.agentId,
+          version: target.version,
+          releaseDigest: target.digest,
+          environmentId: target.environmentId,
+          environmentRev: target.environmentRevision,
+          modelId: target.model.id,
+          modelVer: target.model.version,
+          grantRev: grant,
+          createdMs: Date.now(),
+        }),
       )
-      changed(this.db.update('quality.revise', 'sample_created', tenant, caseId, revision))
+      changed(
+        this.db.governance.qualityRevise({ state: 'sample_created', tenantId: tenant, caseId, revision }),
+      )
       return { version: target.version }
     })
     const current = () => this.current(actor, caseId, job, version)
     const { run, sample, target } = this.db.transaction(current)
     const receipt = (state: string) => ({
       caseId,
-      revision: run.number('revision'),
+      revision: run.revision,
       version,
       state,
-      sampleId: run.text('sample_ref'),
+      sampleId: run.sample_ref,
       promotable: false,
     })
-    if (run.text('state') !== 'pending') return receipt(run.text('state'))
+    if (run.state !== 'pending') return receipt(run.state)
     const answer = await this.models.generate(
       actor,
-      run.text('origin_key'),
+      run.origin_key,
       'quality',
       target.model,
       target.prompt + '\n\n' + sample.question,
@@ -205,9 +207,17 @@ export class Retest {
     const state = answer.trim() === sample.expected ? 'matched' : 'deviation'
     return this.db.transaction(() => {
       const latest = current().run
-      if (latest.text('state') === 'pending')
-        changed(this.db.update('quality.complete', state, Date.now(), tenant, caseId, run.number('revision')))
-      else if (latest.text('state') !== state) throw Failure.mismatch()
+      if (latest.state === 'pending')
+        changed(
+          this.db.governance.qualityComplete({
+            state,
+            finishedMs: Date.now(),
+            tenantId: tenant,
+            caseId,
+            revision: run.revision,
+          }),
+        )
+      else if (latest.state !== state) throw Failure.mismatch()
       return receipt(state)
     })
   }

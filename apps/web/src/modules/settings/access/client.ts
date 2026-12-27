@@ -1,6 +1,6 @@
-import { can, endSession, post, principal } from '../../../utils/request/platform'
-import { identityEndpoints } from './api'
-import { exitReceipt, issuerAddress } from './logout'
+import { can, endSession, post, principal } from '../../../utils/request/platform.ts'
+import { identityEndpoints } from './api.ts'
+import { exitReceipt, issuerAddress } from './logout.ts'
 
 export async function loginScope() {
   const { requiresTenant } = await post(identityEndpoints.login, { discover: true })

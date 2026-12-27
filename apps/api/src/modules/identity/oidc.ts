@@ -35,59 +35,6 @@ export class EnterpriseLogin {
         throw e
       }))
   }
-  // Only callers explicitly bound to a particular published agent may use a
-  // short-lived bearer token. A service token can never create a Web session.
-  async peer(store: Store, header: string, team: string, agent: string) {
-    const audience = process.env.MIRA_A2A_AUDIENCE
-    const token = header.match(/^Bearer ([A-Za-z0-9_.-]{20,8192})$/i)?.[1]
-    allow(this.enabled && audience && process.env.MIRA_A2A_CALLERS && token, '未开放该协作入口')
-    try {
-      const clients = JSON.parse(process.env.MIRA_A2A_CALLERS)
-      const config = await this.config()
-      const { issuer, jwks_uri } = config.serverMetadata()
-      const jwks = (this.jwks ??= createRemoteJWKSet(new URL(safeUrl(jwks_uri!, false)), {
-        timeoutDuration: 6000,
-      }))
-      const { payload } = await jwtVerify(token, jwks, {
-        issuer,
-        audience,
-        algorithms: ['RS256', 'ES256'],
-        requiredClaims: ['iat', 'exp', 'azp', 'sub'],
-        maxTokenAge: 300,
-      })
-      allow(payload.exp! - payload.iat! <= 300 && (!Array.isArray(payload.aud) || payload.aud.length === 1))
-      const caller = payload.azp
-      allow(
-        typeof caller === 'string' &&
-          Object.hasOwn(clients, caller) &&
-          Array.isArray(clients[caller]) &&
-          clients[caller].includes(team + '/' + agent),
-      )
-      const identity = store.db
-        .prepare('SELECT user FROM federation WHERE issuer=? AND subject=?')
-        .get(issuer, payload.sub!)
-      allow(identity)
-      const user = String(identity.user)
-      const expires = payload.exp! * 1000
-      return {
-        user,
-        caller: digest(issuer + '\0' + caller),
-        valid: () => {
-          const current = JSON.parse(process.env.MIRA_A2A_CALLERS || '{}')
-          allow(
-            process.env.MIRA_A2A_AUDIENCE === audience &&
-              Array.isArray(current[caller]) &&
-              current[caller].includes(team + '/' + agent) &&
-              Date.now() < expires &&
-              !!store.space(user, team).me,
-            '协作授权已失效',
-          )
-        },
-      }
-    } catch {
-      throw new AppError('协作凭据不可用或当前身份未获授权', 403)
-    }
-  }
   async start(base: string, code?: string) {
     const config = await this.config()
     const verifier = client.randomPKCECodeVerifier(),

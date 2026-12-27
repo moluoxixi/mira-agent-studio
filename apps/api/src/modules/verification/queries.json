@@ -1,0 +1,15 @@
+{
+  "updateJobsBodyUpdatedByTeamUserId": {
+    "mode": "run",
+    "params": {"body": "text", "updated": "int", "team": "text", "user": "text", "id": "text", "revision": "int"},
+    "update": "jobs",
+    "set": {"body": ":body", "updated": ":updated"},
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "user", ":user"],
+      ["=", "id", ":id"],
+      ["=", "status", {"value": "done"}],
+      ["=", "updated", ":revision"]
+    ]
+  }
+}

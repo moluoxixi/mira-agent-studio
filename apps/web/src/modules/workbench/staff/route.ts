@@ -1,17 +1,10 @@
-import type { Route, PlatformRoute } from '../../../router/routes'
+import type { PlatformRoute } from '../../../router/routes'
 import { ContactRound } from '@lucide/vue'
-
-export default [
-  {
-    key: 'staff',
-    load: () => import('./index.vue'),
-    menu: { section: '工作空间', order: 3, label: '数字员工', icon: ContactRound },
-  },
-] satisfies Route[]
 
 export const platform = [
   {
     key: 'staff',
+    detail: (parts) => parts.length <= 2,
     group: '工作台',
     label: '数字员工',
     icon: ContactRound,

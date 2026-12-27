@@ -107,7 +107,6 @@ function editor(t: Parameters<typeof visit>[0], auto?: AgentPath) {
   const { mount, imports, studio } = visit(
     t,
     'chat/clerk/sales' + (auto ? '/auto-pilot-2-' + offered.revision : ''),
-    {},
   )
   const current = { ...offered, revision: 5, fields: ['text'] } as AgentPath
   let reads = 0
@@ -321,7 +320,7 @@ test('同一尝试较新的零偏移全文可以更正前缀，过时帧不能�
 })
 
 test('对话页只渲染 SDK 更正后的片段，撤权清空临时答案与历史，恢复只读原任务', async (t) => {
-  const { mount, imports } = visit(t, 'chat/job/turn', {})
+  const { mount, imports } = visit(t, 'chat/job/turn')
   const pending = deferred<Response>()
   const result = snapshot('已核实 8 箱', 4, true)
   let reads = 0
@@ -434,7 +433,7 @@ test('同一尝试进入待办理时主动结束长连接，回读原任务供�
 })
 
 test('详情页只跟进原任务，编辑时停止订阅，忽略旧帧，确认后读到完整答复', async (t) => {
-  const { imports, mount, studio } = visit(t, 'tasks/turn', {})
+  const { imports, mount, studio } = visit(t, 'tasks/turn')
   const subscriptions: { signal: AbortSignal; next: ReturnType<typeof deferred<string>> }[] = []
   const saved = {
     ...first,
@@ -489,7 +488,7 @@ test('详情页只跟进原任务，编辑时停止订阅，忽略旧帧，确�
 
 test('详情订阅被拒立即清屏，静默断流只按原游标核权一次，普通断网保留已知进度', async (t) => {
   for (const mode of ['denied', 'closed', 'offline']) {
-    const { imports, mount } = visit(t, 'tasks/turn', {})
+    const { imports, mount } = visit(t, 'tasks/turn')
     const cursors: number[] = []
     let reads = 0
     imports['composables/useOperation'] = { useOperation }

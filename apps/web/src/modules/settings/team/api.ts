@@ -1,11 +1,3 @@
-export const directoryPaths = {
-  preview: 'directory/preview',
-  departure: 'directory/departure',
-  status: 'directory/status',
-  apply: 'directory/apply',
-  stop: 'directory/stop',
-} as const
-
 export const platformApi = {
   list: '/api/v1/spaces/list',
   members: '/api/v1/spaces/members',

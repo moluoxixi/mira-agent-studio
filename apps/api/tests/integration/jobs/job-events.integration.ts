@@ -13,7 +13,7 @@ import {
   trimJobEvents,
   recordChange,
   recordCall,
-} from '../../../src/modules/jobs/job-events.ts'
+} from '../../../src/modules/job-events/public.ts'
 import type { Run } from '@mira/domain/types'
 import type { Charge } from '@mira/domain/billing'
 import type { WorkItem } from '@mira/domain/web'

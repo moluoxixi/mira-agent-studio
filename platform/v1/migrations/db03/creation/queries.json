@@ -1,0 +1,227 @@
+{
+  "creation.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "actor": "text", "creationId": "text", "identityEpoch": "int", "membershipEpoch": "int"},
+    "types": {"batch": "int?", "origin_key": "text?", "billing": "text?", "max_e8": "int?", "send_deadline": "int?", "delivery": "text?", "response_id": "text?", "amount_e8": "int?"},
+    "select": ["c.revision","c.kind","c.phase","c.content_id","c.batch","c.origin_key",
+      {"expr":"b.state","as":"billing"},"b.max_e8","b.send_deadline",{"expr":"d.state","as":"delivery"},"d.response_id","u.amount_e8"],
+    "from": {"table":"m_creation","as":"c"},
+    "joins": [
+      {"left":true,"from":{"table":"m_metered_call","as":"b"},"on":["and",
+        ["=","b.tenant_id","c.tenant_id"],["=","b.origin_key","c.origin_key"],["=","b.space_id","c.space_id"],
+        ["=","b.producer","c.actor"],["=","b.payer","c.actor"],["=","b.purpose",{"value":"model.creation"}]
+      ]},
+      {"left":true,"from":{"table":"m_model_delivery","as":"d"},"on":["and",
+        ["=","d.tenant_id","b.tenant_id"],["=","d.origin","b.origin_key"],["=","d.space_id","b.space_id"],
+        ["=","d.actor","b.producer"],["=","d.purpose",{"value":"creation"}]
+      ]},
+      {"left":true,"from":{"table":"m_settlement","as":"s"},"on":["and",
+        ["=","s.tenant_id","b.tenant_id"],["=","s.origin_key","b.origin_key"]
+      ]},
+      {"left":true,"from":{"table":"m_usage_report","as":"u"},"on":["and",
+        ["=","u.tenant_id","s.tenant_id"],["=","u.origin_key","s.origin_key"],["=","u.revision","s.report_rev"]
+      ]}
+    ],
+    "where": ["and",["=","c.tenant_id",":tenantId"],["=","c.space_id",":spaceId"],["=","c.actor",":actor"],
+      ["=","c.creation_id",":creationId"],["=","c.identity_epoch",":identityEpoch"],["=","c.membership_epoch",":membershipEpoch"]],
+    "order":["-c.revision"],"limit":1
+  },
+  "creation.model": {
+    "mode":"one",
+    "params":{"tenantId":"text","modelId":"text","modelVersion":"int"},
+    "select":["m.context_limit","v.target_ref"],
+    "from":{"table":"m_model_config","as":"m"},
+    "joins":[{"from":{"table":"m_connection_version","as":"v"},"using":["tenant_id","connection_id","conn_rev"]}],
+    "where":["and",["=","m.tenant_id",":tenantId"],["=","m.model_id",":modelId"],["=","m.model_ver",":modelVersion"],["=","m.state",{"value":"enabled"}]]
+  },
+  "creation.pending": {
+    "mode":"one",
+    "params":{"tenantId":"text","spaceId":"text","actor":"text","agentId":"text?","draftId":"text"},
+    "select":["b.origin_key", "b.state", "b.send_deadline"],
+    "from":{"table":"m_metered_call","as":"b"},
+    "joins":[{"from":{"table":"m_creation","as":"c"},"on":["and",
+      ["=","c.tenant_id","b.tenant_id"],["=","c.space_id","b.space_id"],["=","c.actor","b.producer"],
+      ["=","c.origin_key","b.origin_key"],["=","c.batch","c.revision"]
+    ]}],
+    "where":["and",["=","b.tenant_id",":tenantId"],["=","b.space_id",":spaceId"],
+      ["=","b.producer",":actor"],["is","b.scoped_agent",":agentId"],["=","c.draft_id",":draftId"],
+      ["=","b.purpose",{"value":"model.creation"}],["in","b.state",{"value":"held"},{"value":"sent"}]],
+    "limit":1
+  },
+  "creation.append": {
+    "mode":"write",
+    "params":{"tenantId":"text","spaceId":"text","actor":"text","creationId":"text","expectedRevision":"int","identityEpoch":"int","membershipEpoch":"int","kind":"text","phase":"text","contentId":"text","draftId":"text?","batch":"int?","origin":"text?","changedMs":"int"},
+    "insert":"m_creation",
+    "fields":["tenant_id","space_id","actor","creation_id","revision","identity_epoch","membership_epoch","kind","phase","content_id","draft_id","batch","origin_key","changed_ms"],
+    "query":{
+      "select":[":tenantId",":spaceId",":actor",":creationId",["+",":expectedRevision",1],":identityEpoch",":membershipEpoch",":kind",":phase",":contentId",":draftId",":batch",":origin",":changedMs"],
+      "from":"m_space_member",
+      "where":["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","member_id",":actor"],["=","membership_epoch",":membershipEpoch"],["=","active",1],
+        ["=",":expectedRevision",["coalesce",["query",{
+          "select":[["case",null,[[["and",["<>","phase",{"value":"cancelled"}],["=","kind",":kind"],["=","identity_epoch",":identityEpoch"],["=","membership_epoch",":membershipEpoch"]],"revision"]],-1]],
+          "from":"m_creation",
+          "where":["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","actor",":actor"],["=","creation_id",":creationId"]],
+          "order":["-revision"],"limit":1
+        }],0]]
+      ]
+    }
+  },
+  "creation.dependency": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","dependencyId":"text"},
+    "select": ["tenant_id","space_id","dependency_id","author","author_epoch","author_membership","creation_id","creation_revision","draft_revision","plan_id","requirement_id","requirement_revision","kind","assignee","assignee_epoch","assignee_membership","scope_ref","scope_digest","revision","phase","result_ref","reason","accepted_revision","accepted_draft","changed_ms"],
+    "from": "m_creation_dependency",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","dependency_id",":dependencyId"]]
+  },
+  "creation.assign": {
+    "mode": "write",
+    "params": {"tenantId":"text","spaceId":"text","dependencyId":"text","author":"text","authorEpoch":"int","authorMembership":"int","creationId":"text","creationRevision":"int","draftRevision":"int","planId":"text","requirementId":"text","requirementRevision":"int","kind":"text","assignee":"text","assigneeEpoch":"int","assigneeMembership":"int","scopeRef":"text","scopeDigest":"text","changedMs":"int"},
+    "insert": "m_creation_dependency",
+    "values": {"tenant_id":":tenantId","space_id":":spaceId","dependency_id":":dependencyId","author":":author","author_epoch":":authorEpoch","author_membership":":authorMembership","creation_id":":creationId","creation_revision":":creationRevision","draft_revision":":draftRevision","plan_id":":planId","requirement_id":":requirementId","requirement_revision":":requirementRevision","kind":":kind","assignee":":assignee","assignee_epoch":":assigneeEpoch","assignee_membership":":assigneeMembership","scope_ref":":scopeRef","scope_digest":":scopeDigest","revision":1,"phase":{"value":"assigned"},"changed_ms":":changedMs"}
+  },
+  "creation.assigneePage": {
+    "mode": "all",
+    "params": {"tenantId":"text","spaceId":"text","assignee":"text","identityEpoch":"int","membershipEpoch":"int","afterId":"text"},
+    "select": ["d.dependency_id","d.revision","d.phase","d.kind","d.author"],
+    "from": {"table":"m_creation_dependency","as":"d"},
+    "joins": [{"from":{"table":"m_member","as":"m"},"on":["and",["=","m.tenant_id","d.tenant_id"],["=","m.member_id","d.author"],["=","m.identity_epoch","d.author_epoch"]]},{"from":{"table":"m_space_member","as":"r"},"on":["and",["=","r.tenant_id","d.tenant_id"],["=","r.space_id","d.space_id"],["=","r.member_id","d.author"],["=","r.membership_epoch","d.author_membership"]]},{"from":{"table":"m_creation","as":"c"},"left":true,"on":["and",["=","c.tenant_id","d.tenant_id"],["=","c.space_id","d.space_id"],["=","c.actor","d.author"],["=","c.creation_id","d.creation_id"],["=","c.phase",{"value":"cancelled"}]]}],
+    "where": ["and",["=","d.tenant_id",":tenantId"],["=","d.space_id",":spaceId"],["=","d.assignee",":assignee"],["=","d.assignee_epoch",":identityEpoch"],["=","d.assignee_membership",":membershipEpoch"],[">","d.dependency_id",":afterId"],["=","m.active",1],["=","m.node",0],["=","r.active",1],["is","c.creation_id",null]],
+    "order": ["d.dependency_id"],
+    "limit": 21
+  },
+  "creation.authorPage": {
+    "mode": "all",
+    "params": {"tenantId":"text","spaceId":"text","author":"text","creationId":"text","identityEpoch":"int","membershipEpoch":"int","afterId":"text"},
+    "select": ["d.dependency_id","d.revision","d.phase","d.kind","d.author"],
+    "from": {"table":"m_creation_dependency","as":"d"},
+    "where": ["and",["=","d.tenant_id",":tenantId"],["=","d.space_id",":spaceId"],["=","d.author",":author"],["=","d.creation_id",":creationId"],["=","d.author_epoch",":identityEpoch"],["=","d.author_membership",":membershipEpoch"],[">","d.dependency_id",":afterId"]],
+    "order": ["d.dependency_id"],
+    "limit": 21
+  },
+  "creation.openGaps": {
+    "mode": "all",
+    "params": {"tenantId":"text","spaceId":"text","author":"text","creationId":"text","planId":"text"},
+    "select": ["requirement_id","kind"],
+    "from": "m_creation_dependency",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","author",":author"],["=","creation_id",":creationId"],["=","plan_id",":planId"],["or",["=","phase",{"value":"assigned"}],["=","phase",{"value":"requirement"}],["=","phase",{"value":"submitted"}],["=","phase",{"value":"accepted"}]]],
+    "order": ["requirement_id","kind"],
+    "limit": 49
+  },
+  "creation.openDependency": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","author":"text","creationId":"text","planId":"text","requirementId":"text","kind":"text"},
+    "select": ["dependency_id"],
+    "from": "m_creation_dependency",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","author",":author"],["=","creation_id",":creationId"],["=","plan_id",":planId"],["=","requirement_id",":requirementId"],["=","kind",":kind"],["or",["=","phase",{"value":"assigned"}],["=","phase",{"value":"requirement"}],["=","phase",{"value":"submitted"}],["=","phase",{"value":"accepted"}]]]
+  },
+  "creation.adoptions": {
+    "mode": "all",
+    "params": {"tenantId":"text","spaceId":"text","author":"text","creationId":"text","planId":"text"},
+    "select": ["accepted_revision","accepted_draft"],
+    "from": "m_creation_dependency",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","author",":author"],["=","creation_id",":creationId"],["=","plan_id",":planId"],["=","phase",{"value":"accepted"}]],
+    "order": ["accepted_revision"],
+    "limit": 101
+  },
+  "creation.confirmed": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","actor":"text","creationId":"text","identityEpoch":"int","membershipEpoch":"int","requirementId":"text","kind":"text"},
+    "select": ["d.result_ref","p.content_id"],
+    "from": {"table":"m_creation_dependency","as":"d"},
+    "joins": [{"from":{"table":"m_matching_plan","as":"p"},"on":["and",
+      ["=","p.tenant_id","d.tenant_id"],["=","p.space_id","d.space_id"],["=","p.actor","d.author"],
+      ["=","p.creation_id","d.creation_id"],["=","p.plan_id","d.plan_id"]]}],
+    "where": ["and",["=","d.tenant_id",":tenantId"],["=","d.space_id",":spaceId"],["=","d.author",":actor"],
+      ["=","d.creation_id",":creationId"],["=","d.author_epoch",":identityEpoch"],["=","d.author_membership",":membershipEpoch"],
+      ["=","d.requirement_id",":requirementId"],["=","d.kind",":kind"],["=","d.phase",{"value":"accepted"}]],
+    "order": ["-d.accepted_revision"],
+    "limit": 1
+  },
+  "creation.advance": {
+    "mode": "write",
+    "params": {"phase":"text","resultRef":"text?","reason":"text?","acceptedRevision":"int?","acceptedDraft":"int?","changedMs":"int","tenantId":"text","spaceId":"text","dependencyId":"text","revision":"int"},
+    "update": "m_creation_dependency",
+    "set": {"revision":["+","revision",1],"phase":":phase","result_ref":":resultRef","reason":":reason","accepted_revision":":acceptedRevision","accepted_draft":":acceptedDraft","changed_ms":":changedMs"},
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","dependency_id",":dependencyId"],["=","revision",":revision"]]
+  },
+  "matching.latest": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","actor":"text","creationId":"text","identityEpoch":"int","membershipEpoch":"int"},
+    "select": ["requirement_revision","plan_id","creation_revision","draft_revision","content_id"],
+    "from": "m_matching_plan",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","space_id",":spaceId"],
+      ["=","actor",":actor"],
+      ["=","creation_id",":creationId"],
+      ["=","identity_epoch",":identityEpoch"],
+      ["=","membership_epoch",":membershipEpoch"]
+    ],
+    "order": ["-requirement_revision"],
+    "limit": 1
+  },
+  "matching.record": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "spaceId": "text",
+      "actor": "text",
+      "creationId": "text",
+      "identityEpoch": "int",
+      "membershipEpoch": "int",
+      "requirementRevision": "int",
+      "planId": "text",
+      "creationRevision": "int",
+      "draftRevision": "int",
+      "contentId": "text",
+      "createdMs": "int"
+    },
+    "insert": "m_matching_plan",
+    "values": {
+      "tenant_id": ":tenantId",
+      "space_id": ":spaceId",
+      "actor": ":actor",
+      "creation_id": ":creationId",
+      "identity_epoch": ":identityEpoch",
+      "membership_epoch": ":membershipEpoch",
+      "requirement_revision": ":requirementRevision",
+      "plan_id": ":planId",
+      "creation_revision": ":creationRevision",
+      "draft_revision": ":draftRevision",
+      "content_id": ":contentId",
+      "created_ms": ":createdMs"
+    }
+  },
+  "matching.draft": {
+    "mode": "one",
+    "params": {"tenantId":"text","spaceId":"text","actor":"text","draftId":"text"},
+    "select": [
+      "p.creation_id",
+      "p.creation_revision",
+      "p.requirement_revision",
+      "p.plan_id",
+      "p.draft_revision",
+      "p.identity_epoch",
+      "p.membership_epoch",
+      "p.content_id"
+    ],
+    "from": {"table":"m_matching_plan","as":"p"},
+    "joins": [
+      {
+        "from": {"table":"m_creation","as":"c"},
+        "on": [
+          "and",
+          ["=","c.tenant_id","p.tenant_id"],
+          ["=","c.space_id","p.space_id"],
+          ["=","c.actor","p.actor"],
+          ["=","c.creation_id","p.creation_id"],
+          ["=","c.revision","p.creation_revision"]
+        ]
+      }
+    ],
+    "where": ["and",["=","p.tenant_id",":tenantId"],["=","p.space_id",":spaceId"],["=","p.actor",":actor"],["=","c.draft_id",":draftId"]],
+    "order": ["-p.created_ms","-p.requirement_revision","p.plan_id"],
+    "limit": 1
+  }
+}

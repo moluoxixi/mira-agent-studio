@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   changed,
@@ -8,7 +10,6 @@ import {
   id,
   space,
   type Db03Actor,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import type { Db03Runtime } from '../runtime/public.ts'
@@ -26,7 +27,7 @@ export class ChildRuns {
   }
 
   root(tenant: string, execution: string) {
-    const root = this.db.one('collab.root', tenant, execution, Date.now())
+    const root = this.db.collaboration.collabRoot({ tenantId: tenant, jobId: execution, nowMs: Date.now() })
     if (!root) throw new Failure(409, 'EXECUTION_EXPIRED')
     return root
   }
@@ -34,7 +35,7 @@ export class ChildRuns {
   start(
     a: Db03Actor,
     child: Selection,
-    root: Row,
+    root: Views['CollabRootView'],
     job: string,
     parent: string,
     step: string,
@@ -44,123 +45,291 @@ export class ChildRuns {
     const { db, runtime, access } = this
     const t = a.tenant,
       s = space(child.executor),
-      device = root.text('node_id')
+      device = root.node_id
     const delegation = paused ?? Database.id(),
       key = Database.id(),
       instance = Database.id(),
       now = Date.now()
     let deadline = Math.min(
-      root.number('job_until'),
-      root.number('instance_until'),
-      root.number('deadline_ms') - 1000 * root.number('reserve_seconds'),
+      root.job_until,
+      root.instance_until,
+      root.deadline_ms - 1000 * root.reserve_seconds,
     )
     if (deadline <= now) throw conflict()
-    if (paused) changed(db.update('collab.consume', now, t, delegation, now))
-    const run = runtime.isolateDelegate(a, child, paused ? Database.id() : delegation, job)
-    const proof = found(db.one('runtime.isolation', t, s, run))
-    deadline = Math.min(deadline, proof.number('expires_ms'))
-    runtime.enqueue(a, child, run, delegation)
-    const workspace = found(db.one('runtime.job', t, s, run)).text('workspace_id')
-    access.member({ tenant: t, actor: device, space: s, sessionId: '', identityEpoch: 0, node: true }, s)
-    changed(db.update('runtime.node', t, s, device, now))
-    changed(db.update('runtime.claim', t, s, run, Date.now()))
-    changed(db.update('runtime.allocate', t, s, key, workspace, Database.id(), instance, deadline))
-    changed(db.update('runtime.capacity', t, s, key, now))
-    changed(db.update('runtime.run', t, s, run, run, device, 'active', now, deadline))
-    changed(db.update('runtime.instance', t, s, instance, run, key, 1))
-    changed(db.update('runtime.instanceLease', t, s, instance, Database.id(), device, deadline))
-    const evidence = hash('local', proof.text('file_key'), run)
-    changed(db.update('runtime.record', 'active', evidence, t, s, key, 1, instance, 1))
-    changed(db.update('runtime.observe', t, s, key, 1, Database.id(), 'created', evidence, now))
     if (paused)
-      changed(db.update('collab.resume', root.text('run_id'), parent, run, deadline, t, delegation, s))
+      changed(
+        db.collaboration.collabConsume({
+          resumedMs: now,
+          tenantId: t,
+          delegationId: delegation,
+          expiresMs: now,
+        }),
+      )
+    const run = runtime.isolateDelegate(a, child, paused ? Database.id() : delegation, job)
+    const proof = found(db.runtime.runtimeIsolation({ tenantId: t, spaceId: s, runId: run }))
+    deadline = Math.min(deadline, proof.expires_ms)
+    runtime.enqueue(a, child, run, delegation)
+    const workspace = found(db.runtime.runtimeJob({ tenantId: t, spaceId: s, jobId: run })).workspace_id
+    access.member({ tenant: t, actor: device, space: s, sessionId: '', identityEpoch: 0, node: true }, s)
+    changed(db.runtime.runtimeNode({ tenantId: t, spaceId: s, nodeId: device, seenMs: now }))
+    changed(db.runtime.runtimeClaim({ tenantId: t, spaceId: s, jobId: run, notBeforeMs: Date.now() }))
+    changed(
+      db.runtime.runtimeAllocate({
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        workspaceId: workspace,
+        allocationId: Database.id(),
+        holderId: instance,
+        expiresMs: deadline,
+      }),
+    )
+    changed(db.runtime.runtimeCapacity({ tenantId: t, spaceId: s, resourceKey: key, heldMs: now }))
+    changed(
+      db.runtime.runtimeRun({
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        jobId: run,
+        nodeId: device,
+        state: 'active',
+        startedMs: now,
+        deadlineMs: deadline,
+      }),
+    )
+    changed(
+      db.runtime.runtimeInstance({
+        tenantId: t,
+        spaceId: s,
+        instanceId: instance,
+        runId: run,
+        resourceKey: key,
+        acquiredEpoch: 1,
+      }),
+    )
+    changed(
+      db.runtime.runtimeInstanceLease({
+        tenantId: t,
+        spaceId: s,
+        instanceId: instance,
+        leaseId: Database.id(),
+        holder: device,
+        expiresMs: deadline,
+      }),
+    )
+    const evidence = hash('local', proof.file_key, run)
+    changed(
+      db.runtime.runtimeRecord({
+        ownerKind: 'active',
+        providerReceipt: evidence,
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: 1,
+        holderId: instance,
+        rev: 1,
+      }),
+    )
+    changed(
+      db.runtime.runtimeObserve({
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: 1,
+        requestId: Database.id(),
+        kind: 'created',
+        proofHash: evidence,
+        observedMs: now,
+      }),
+    )
+    if (paused)
+      changed(
+        db.collaboration.collabResume({
+          rootRun: root.run_id,
+          parentRun: parent,
+          childRun: run,
+          deadlineMs: deadline,
+          tenantId: t,
+          delegationId: delegation,
+          childSpace: s,
+        }),
+      )
     else
       changed(
-        db.update(
-          'collab.start',
-          t,
-          delegation,
-          job,
-          step,
-          1,
-          parent,
-          root.text('run_id'),
-          'internal',
-          a.actor,
-          child.agent,
-          child.version,
-          child.id,
-          digest,
-          Database.id(),
-          run,
-          s,
-          'running',
-          now,
-          deadline,
-        ),
+        db.collaboration.collabStart({
+          tenantId: t,
+          delegationId: delegation,
+          jobId: job,
+          stepId: step,
+          ordinal: 1,
+          parentRun: parent,
+          rootRun: root.run_id,
+          kind: 'internal',
+          actor: a.actor,
+          target: child.agent,
+          version: child.version,
+          basisId: child.id,
+          requestHash: digest,
+          messageId: Database.id(),
+          childRun: run,
+          childSpace: s,
+          state: 'running',
+          createdMs: now,
+          deadlineMs: deadline,
+        }),
       )
     return { id: delegation, run }
   }
 
   live(t: string, delegation: string) {
-    const row = found(this.db.one('collab.child', t, delegation))
-    if (row.number('deadline_ms') <= Date.now() || row.fields.outcome != null)
-      throw new Failure(409, 'EXECUTION_EXPIRED')
+    const row = found(this.db.collaboration.collabChild({ tenantId: t, delegationId: delegation }))
+    if (row.deadline_ms <= Date.now() || row.outcome != null) throw new Failure(409, 'EXECUTION_EXPIRED')
     return row
   }
 
   pause(t: string, delegation: string, reason: string, expires: number) {
     const now = Date.now()
     if (now >= expires) throw Failure.forbidden()
-    changed(this.db.update('collab.pause', reason, now, expires, t, delegation))
+    changed(
+      this.db.collaboration.collabPause({
+        stepId: reason,
+        savedMs: now,
+        expiresMs: expires,
+        tenantId: t,
+        delegationId: delegation,
+      }),
+    )
     this.finish(t, delegation, null, true)
   }
   finish(t: string, delegation: string, verdict: string | null, waiting = false) {
     const { db, runtime, access } = this
     const success = waiting || verdict != null
-    const row = success ? this.live(t, delegation) : db.one('collab.child', t, delegation)
+    const row = success
+      ? this.live(t, delegation)
+      : db.collaboration.collabChild({ tenantId: t, delegationId: delegation })
     if (!row) return
-    const run = row.text('child_run'),
-      s = row.text('child_space'),
-      key = row.text('resource_key')
+    const run = requiredColumn(row.child_run),
+      s = requiredColumn(row.child_space),
+      key = row.resource_key
     const request = Database.id(),
-      actor = row.text('actor'),
+      actor = row.actor,
       state = success ? 'done' : 'aborted'
     const owner = {
       tenant: t,
       actor,
-      space: row.text('consumer_space'),
+      space: row.consumer_space,
       sessionId: '',
       identityEpoch: 0,
       node: false,
     }
     const now = Date.now(),
-      epoch = row.number('owner_epoch'),
-      rev = row.number('rev')
-    changed(db.update('runtime.finish', t, s, run, state, now))
-    changed(db.update('runtime.retire', t, s, key, epoch, rev))
-    changed(db.update('runtime.releaseIntent', t, s, key, epoch, request, actor, now))
+      epoch = row.owner_epoch,
+      rev = row.rev
+    changed(db.runtime.runtimeFinish({ tenantId: t, spaceId: s, runId: run, kind: state, createdMs: now }))
+    changed(db.runtime.runtimeRetire({ tenantId: t, spaceId: s, resourceKey: key, ownerEpoch: epoch, rev }))
+    changed(
+      db.runtime.runtimeReleaseIntent({
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: epoch,
+        requestId: request,
+        holder: actor,
+        createdMs: now,
+      }),
+    )
     runtime.releaseIsolated(owner, run, success)
-    changed(db.update('runtime.observe', t, s, key, epoch, request, 'released', hash(run, request), now))
-    changed(db.update('runtime.releaseReceipt', now, t, s, key, epoch, actor))
-    changed(db.update('runtime.release', t, s, key, epoch, rev + 1))
-    changed(db.update('runtime.free', now, t, s, key))
-    changed(db.update('runtime.stopInstanceLease', now, t, s, row.text('instance_id'), row.text('lease_id')))
-    changed(db.update('runtime.stopInstance', now, state, t, s, row.text('instance_id'), epoch))
-    changed(db.update('runtime.state', 'released', t, s, run, 'active'))
-    changed(db.update('runtime.end', state, t, s, run))
-    changed(db.update('collab.change', waiting ? 'waiting' : state, t, delegation, 'running'))
+    changed(
+      db.runtime.runtimeObserve({
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: epoch,
+        requestId: request,
+        kind: 'released',
+        proofHash: hash(run, request),
+        observedMs: now,
+      }),
+    )
+    changed(
+      db.runtime.runtimeReleaseReceipt({
+        confirmedMs: now,
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: epoch,
+        holder: actor,
+      }),
+    )
+    changed(
+      db.runtime.runtimeRelease({
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: epoch,
+        rev: rev + 1,
+      }),
+    )
+    changed(db.runtime.runtimeFree({ releasedMs: now, tenantId: t, spaceId: s, resourceKey: key }))
+    changed(
+      db.runtime.runtimeStopInstanceLease({
+        endedMs: now,
+        tenantId: t,
+        spaceId: s,
+        instanceId: row.instance_id,
+        leaseId: row.lease_id,
+      }),
+    )
+    changed(
+      db.runtime.runtimeStopInstance({
+        endedMs: now,
+        outcome: state,
+        tenantId: t,
+        spaceId: s,
+        instanceId: row.instance_id,
+        acquiredEpoch: epoch,
+      }),
+    )
+    changed(
+      db.runtime.runtimeState({
+        state: 'released',
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        previousState: 'active',
+      }),
+    )
+    changed(db.runtime.runtimeEnd({ state, tenantId: t, spaceId: s, jobId: run }))
+    changed(
+      db.collaboration.collabChange({
+        state: waiting ? 'waiting' : state,
+        tenantId: t,
+        delegationId: delegation,
+        previousState: 'running',
+      }),
+    )
     if (waiting) return
     const proof = success ? access.putContent(owner, 'verdict', { result: verdict }) : null
-    changed(db.update('collab.receipt', t, delegation, 1, state, proof, null, null, now))
+    changed(
+      db.collaboration.collabReceipt({
+        tenantId: t,
+        delegationId: delegation,
+        revision: 1,
+        state,
+        resultId: proof,
+        remoteTask: null,
+        contextId: null,
+        receivedMs: now,
+      }),
+    )
   }
 
   tick() {
     for (const tenant of this.db.config.tenants) {
       const t = id(tenant, 'tenant')
       this.db.transaction(() => {
-        for (const row of this.db.all('collab.stale', t, Date.now()))
-          this.finish(t, row.text('delegation_id'), null)
+        for (const row of this.db.collaboration.collabStale({ tenantId: t, deadlineMs: Date.now() }))
+          this.finish(t, row.delegation_id, null)
       })
     }
   }

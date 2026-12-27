@@ -1,14 +1,9 @@
-export type { Link, AgentDirectory } from '@mira/contracts/agents'
 import type { Connector } from '@mira/contracts/connections'
-export type { EndpointKind, Connector } from '@mira/contracts/connections'
-export type { DocumentMeta, Excerpt } from '@mira/contracts/knowledge'
 import type { ResourceFile } from '@mira/contracts/files'
-export type { ResourceFile } from '@mira/contracts/files'
-import type { TurnStatus, Timeline, Conversation } from '@mira/contracts/jobs'
-export type { TurnStatus, Timeline, Conversation } from '@mira/contracts/jobs'
+import type { TurnStatus, Timeline, Conversation, PauseReason } from '@mira/contracts/jobs'
+export type { TurnStatus } from '@mira/contracts/jobs'
 import type { SandboxInfo } from '@mira/contracts/platform'
-export type { SandboxInfo } from '@mira/contracts/platform'
-import type { AgentConfig, Audience, Sample } from '@mira/contracts/agents'
+import type { Audience } from '@mira/contracts/agents'
 import type { ChatRequest } from '@mira/contracts/sessions'
 export type Endpoint = Connector & { key?: string }
 export const jobLabel: Record<TurnStatus, string> = {
@@ -27,7 +22,7 @@ export type WorkItem = {
   activity?: import('@mira/contracts/sessions').Activity
   runningSince?: number
   environments?: import('./execution.ts').Environment[]
-  pauseReason?: 'manual' | 'input' | 'login'
+  pauseReason?: PauseReason
   progress?: import('./execution.ts').Progress
   actions?: import('./execution.ts').ActionSummary[]
   suggestion?: string
@@ -59,7 +54,7 @@ export type WorkItem = {
   /** Read-time view of an explicit, approved business result. Never persisted on a job. */
   operationResult?: {
     id: string
-    kind: import('./business.ts').OperationKind
+    kind: import('@mira/contracts/operations').OperationKind
     source: string
     at: number
     fields: Record<string, string | number | boolean>
@@ -67,7 +62,7 @@ export type WorkItem = {
   }
   verification?: import('./quality.ts').Verification
   dataVerification?: import('./verification.ts').DataVerification
-  policyVerification?: import('./policy-doc.ts').PolicyVerification
+  policyVerification?: import('@mira/contracts/policies').PolicyVerification
   answer: string
   error?: string
   history: Timeline[]
@@ -168,7 +163,7 @@ export type Review = {
   members: string[]
   note: string
   restore?: number
-  proof?: import('./types.ts').TestProof
+  proof?: import('./quality.ts').TestProof
   releaseRev?: number
   pilot?: string[]
   assigned?: string
@@ -261,7 +256,6 @@ export type Metrics = {
   p95: number
   since: number
 }
-export type Snapshot = { config: AgentConfig; checks?: Sample[]; version: number }
 export type PlatformTeam = {
   id: string
   name: string
@@ -273,7 +267,7 @@ export type PlatformTeam = {
   budget: number
   ceiling: number
 }
-export type RuntimeReview = {
+type RuntimeReview = {
   at: number
   waiting: number
   expired: number

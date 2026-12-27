@@ -1,13 +1,19 @@
 package io.mira.platform;
 
+import static io.mira.platform.protocol.Fields.expected;
+import static io.mira.platform.protocol.Fields.list;
+import static io.mira.platform.protocol.Fields.only;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /** Contract checks common to DB03 resource commands. The actor and space are never client fields. */
 final class DomainInput {
@@ -18,14 +24,6 @@ final class DomainInput {
         return actor.space();
     }
 
-    static void only(JsonNode input, String... names) {
-        if (!input.isObject()) throw Failure.invalid();
-        var allowed = Set.of(names);
-        input.fieldNames().forEachRemaining(key -> {
-            if (!allowed.contains(key) || input.path(key).isNull()) throw Failure.invalid();
-        });
-    }
-
     static void write(JsonNode input, String... names) {
         Fields.id(input, "requestId");
         var allowed = new HashSet<>(List.of(names));
@@ -33,16 +31,6 @@ final class DomainInput {
         allowed.add("expectedRevision");
         only(input, allowed.toArray(String[]::new));
         expected(input);
-    }
-
-    static long expected(JsonNode input) {
-        return expected(input, "expectedRevision");
-    }
-
-    static long expected(JsonNode input, String name) {
-        var value = input.path(name);
-        if (value.isIntegralNumber() && value.canConvertToLong() && value.longValue() == 0) return 0;
-        return Fields.positive(input, name);
     }
 
     static long revision(JsonNode input, long actual) {
@@ -58,7 +46,7 @@ final class DomainInput {
         if (affected != 1) throw conflict();
     }
 
-    static Database.Row found(Database.Row row) {
+    static <T> T found(T row) {
         if (row == null) throw Failure.invisible();
         return row;
     }
@@ -66,20 +54,6 @@ final class DomainInput {
     static String text(JsonNode input, String field, int max) {
         String result = Fields.string(input, field);
         if (result.isBlank() || result.length() > max) throw Failure.invalid();
-        return result;
-    }
-
-    static String choice(JsonNode input, String field, String... allowed) {
-        String result = Fields.string(input, field);
-        if (!Set.of(allowed).contains(result)) throw Failure.invalid();
-        return result;
-    }
-
-    static List<JsonNode> list(JsonNode input, String field, int max) {
-        var values = input.path(field);
-        if (!values.isArray() || values.size() > max) throw Failure.invalid();
-        var result = new ArrayList<JsonNode>(values.size());
-        values.forEach(result::add);
         return result;
     }
 

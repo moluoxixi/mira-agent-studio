@@ -1,7 +1,8 @@
+import { gatewayQueries } from './repository.generated.ts'
 // No sockets or configurable endpoints. The local issuer and the simulated ERP have different
 // audiences and separate token stores. Only synthetic orders are ever created in this namespace.
 import { randomBytes } from 'node:crypto'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { allow, AppError, check, digest, fingerprint, uid } from '@mira/runner/guards'
 import {
   assertCap,
@@ -39,7 +40,7 @@ type Evidence = {
   audience: string
 }
 type Permit = Evidence & { until: number; hash: string }
-const downstream = new WeakMap<Store, Map<string, Permit>>()
+const downstream = new WeakMap<Workspace, Map<string, Permit>>()
 
 // Isolated fault injection for in-process integration tests. No request can provide an adapter or a URL.
 type Harness = {
@@ -47,19 +48,44 @@ type Harness = {
   received?: (evidence: Readonly<Evidence>) => void
   complete?: (evidence: Readonly<Evidence>) => Promise<void>
 }
-const harnesses = new WeakMap<Store, Harness>()
-export function gatewayLab(store: Store, hooks: Harness) {
+const harnesses = new WeakMap<Workspace, Harness>()
+export function gatewayLab(store: Workspace, hooks: Harness) {
   harnesses.set(store, hooks)
   return () => harnesses.delete(store)
 }
-export function seedGatewayOrders(store: Store, space: GatewaySpace) {
-  const insert = store.db.prepare(
-    'INSERT INTO gatewayOrders VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(team,storeId,code) DO NOTHING',
-  )
+export function seedGatewayOrders(store: Workspace, space: GatewaySpace) {
+  const insert = gatewayQueries(store.db).saveGatewayOrders
   const offset = space.enterprise === 'west' ? 50 : 0
-  insert.run(space.team, 'A', 'A01', 'S01', 16 + offset, 3600 + offset, '已入库', 1)
-  insert.run(space.team, 'A', 'A02', 'S02', 4 + offset, 5400 + offset, '备货中', 1)
-  insert.run(space.team, 'B', 'A01', 'S02', 29 + offset, 2800 + offset, '已签收', 1)
+  insert({
+    team: space.team,
+    storeId: 'A',
+    code: 'A01',
+    supplier: 'S01',
+    stock: 16 + offset,
+    price: 3600 + offset,
+    status: '已入库',
+    revision: 1,
+  })
+  insert({
+    team: space.team,
+    storeId: 'A',
+    code: 'A02',
+    supplier: 'S02',
+    stock: 4 + offset,
+    price: 5400 + offset,
+    status: '备货中',
+    revision: 1,
+  })
+  insert({
+    team: space.team,
+    storeId: 'B',
+    code: 'A01',
+    supplier: 'S02',
+    stock: 29 + offset,
+    price: 2800 + offset,
+    status: '已签收',
+    revision: 1,
+  })
 }
 function evidence(ctx: GatewayContext, cap: GatewayCap, call: string): Evidence {
   const { grant, app, space } = ctx
@@ -83,7 +109,7 @@ function evidence(ctx: GatewayContext, cap: GatewayCap, call: string): Evidence 
     audience: 'local-erp/' + space.enterprise + '/' + space.team + '/' + grant.service,
   }
 }
-function exchange(store: Store, ctx: GatewayContext, cap: GatewayCap, call: string, args: GatewayArgs) {
+function exchange(store: Workspace, ctx: GatewayContext, cap: GatewayCap, call: string, args: GatewayArgs) {
   assertCap(ctx, cap)
   const scope = evidence(ctx, cap, call)
   check(harnesses.get(store)?.exchange?.({ ...scope }) !== false, '下游授权不可用，请恢复身份服务后重试', 503)
@@ -97,10 +123,8 @@ function exchange(store: Store, ctx: GatewayContext, cap: GatewayCap, call: stri
   })
   return { token, audience: scope.audience }
 }
-function order(store: Store, team: string, storeId: string, code: string) {
-  return store.db
-    .prepare('SELECT * FROM gatewayOrders WHERE team=? AND storeId=? AND code=?')
-    .get(team, storeId, code)
+function order(store: Workspace, team: string, storeId: string, code: string) {
+  return gatewayQueries(store.db).getGatewayOrdersByTeamStoreIdCode({ team, storeId, code })
 }
 function deny(): never {
   throw new AppError('业务端未批准这项请求，请核对授权范围', 403)
@@ -109,15 +133,17 @@ function receiptStatus(item: BusinessReceipt) {
   if (item.status === 'pending' && item.expires <= Date.now()) return '已过期'
   return { pending: '待审批', approved: '已执行', rejected: '已拒绝', expired: '已过期' }[item.status]
 }
-function submit(store: Store, ctx: GatewayContext, args: GatewayArgs, call: string) {
+function submit(store: Workspace, ctx: GatewayContext, args: GatewayArgs, call: string) {
   const { space, grant, app, members } = ctx
   const code = String(args.code),
     to = Number(args.price)
   const actor = gatewayPeople[grant.principal]
   const operation = digest(String(args.operation))
-  const existing = store.db
-    .prepare('SELECT body FROM gatewayReceipts WHERE team=? AND app=? AND operation=?')
-    .get(space.team, app.id, operation)
+  const existing = gatewayQueries(store.db).getGatewayReceiptsBodyByTeamAppOperation({
+    team: space.team,
+    app: app.id,
+    operation,
+  })
   if (existing) {
     const old = JSON.parse(String(existing.body)) as BusinessReceipt
     if (old.grant !== grant.id || old.code !== code || old.to !== to) deny()
@@ -162,7 +188,7 @@ function submit(store: Store, ctx: GatewayContext, args: GatewayArgs, call: stri
   return { receipt: item.id, status: receiptStatus(item) }
 }
 export function decideGatewayOrder(
-  store: Store,
+  store: Workspace,
   space: GatewaySpace,
   me: Member,
   id: string,
@@ -182,11 +208,14 @@ export function decideGatewayOrder(
     '授权或版本已变更，请重新提交',
   )
   if (approve) {
-    const row = store.db
-      .prepare(
-        'UPDATE gatewayOrders SET price=?,revision=revision+1 WHERE team=? AND storeId=? AND code=? AND price=? AND revision=?',
-      )
-      .run(item.to, space.team, gatewayPeople[item.principal].store, item.code, item.from, item.orderRevision)
+    const row = gatewayQueries(store.db).updateGatewayOrdersPriceRevisionByTeamStoreIdCode({
+      price: item.to,
+      team: space.team,
+      storeId: gatewayPeople[item.principal].store,
+      code: item.code,
+      from: item.from,
+      revision: item.orderRevision,
+    })
     check(row.changes === 1, '价格已变化，请核对当前价格后重新提交', 409)
   }
   item.status = approve ? 'approved' : 'rejected'
@@ -207,7 +236,7 @@ export function decideGatewayOrder(
   })
 }
 
-function execute(store: Store, ctx: GatewayContext, scope: Evidence, args: GatewayArgs): GatewayArgs {
+function execute(store: Workspace, ctx: GatewayContext, scope: Evidence, args: GatewayArgs): GatewayArgs {
   const { grant, space, app } = ctx
   const identity = gatewayPeople[grant.principal]
   switch (scope.cap) {
@@ -221,12 +250,19 @@ function execute(store: Store, ctx: GatewayContext, scope: Evidence, args: Gatew
       return { status: '本人费用已核对' }
     case 'receipt_status': {
       const byRequest = typeof args.operation === 'string'
-      const row = store.db
-        .prepare(
-          'SELECT body FROM gatewayReceipts WHERE team=? AND app=? AND grantId=? AND ' +
-            (byRequest ? 'operation=?' : 'id=?'),
-        )
-        .get(space.team, app.id, grant.id, byRequest ? digest(String(args.operation)) : String(args.receipt))
+      const row = byRequest
+        ? gatewayQueries(store.db).getGatewayReceiptsBodyByTeamAppGrantId({
+            team: space.team,
+            app: app.id,
+            grantId: grant.id,
+            operation: digest(String(args.operation)),
+          })
+        : gatewayQueries(store.db).getGatewayReceiptsBodyByTeamAppGrantIdForExecute({
+            team: space.team,
+            app: app.id,
+            grantId: grant.id,
+            id: String(args.receipt),
+          })
       if (!row) deny()
       const item = JSON.parse(String(row.body)) as BusinessReceipt
       if (
@@ -257,7 +293,7 @@ function execute(store: Store, ctx: GatewayContext, scope: Evidence, args: Gatew
 }
 
 // Receiver validates a single-use, exact-action permit and reconstructs the actor from the directory.
-export function receiveGatewayErp(store: Store, token: string, audience: string, args: GatewayArgs) {
+export function receiveGatewayErp(store: Workspace, token: string, audience: string, args: GatewayArgs) {
   const tokens = downstream.get(store)
   const key = digest(token),
     permit = tokens?.get(key)
@@ -302,7 +338,7 @@ function project(ctx: GatewayContext, cap: GatewayCap, result: GatewayArgs) {
   )
 }
 export async function gatewayBusiness(
-  store: Store,
+  store: Workspace,
   ctx: GatewayContext,
   cap: GatewayCap,
   args: GatewayArgs,

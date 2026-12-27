@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { metrics } from '../../../src/modules/billing/usage.ts'
+import { metrics } from '../../../src/modules/billing/billing-report.ts'
 import { denied, fixture } from '../../helpers/workspace.ts'
 
 test('团队、成员、模型和 Agent 限制及统计按范围生效', async (t) => {

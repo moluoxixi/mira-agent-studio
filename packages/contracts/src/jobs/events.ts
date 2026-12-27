@@ -65,9 +65,9 @@ export type EventPage = {
   more: boolean
   status: TurnStatus
 }
-export type AnswerFrame = { attempt: number; offset: number; text: string; updated: number }
+type AnswerFrame = { attempt: number; offset: number; text: string; updated: number }
 export type DeliveryState = 'sending' | 'done' | 'waiting' | 'query' | 'blocked' | 'manual'
-export type Delivery = { id: string; state: DeliveryState; tries: number; due: number; updated: number }
+type Delivery = { id: string; state: DeliveryState; tries: number; due: number; updated: number }
 
 export type Frames = {
   job: JobEvent

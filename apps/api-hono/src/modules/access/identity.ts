@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { decodeJwt } from 'jose'
 import {
+  requiredColumn,
   Database,
   Failure,
   bool,
@@ -13,26 +14,12 @@ import {
   type Db03Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from './access.ts'
+import { cookie, sessionCookie, type AccessPolicy } from './access.ts'
 import { receive } from './authority.ts'
 import { Issuer, allow } from './issuer.ts'
 import { readBytes } from './delivery.ts'
 import type { Spaces } from './spaces.ts'
 
-function cookie(headers: Headers, name: string) {
-  const values = (headers.get('cookie') ?? '')
-    .split(';')
-    .map((x) => x.trim())
-    .filter((x) => x.startsWith(name + '='))
-  if (values.length > 1) throw Failure.unauthorized()
-  return values.length === 1 ? values[0].slice(name.length + 1) : null
-}
-export function sessionCookie(headers: Headers, rehearsal: boolean) {
-  const secure = cookie(headers, '__Host-mira')
-  const local = cookie(headers, 'mira_db03')
-  if (local !== null && (secure !== null || !rehearsal)) throw Failure.unauthorized()
-  return secure ?? local
-}
 function sessionName(issuer: Issuer) {
   return issuer.origin.startsWith('https:') ? '__Host-mira' : 'mira_db03'
 }
@@ -71,9 +58,9 @@ function token() {
 export class Identity {
   private readonly providers = new Map<string, Issuer>()
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: AccessPolicy
   private readonly spaces: Spaces
-  constructor(db: Database, access: Db03Access, spaces: Spaces) {
+  constructor(db: Database, access: AccessPolicy, spaces: Spaces) {
     this.db = db
     this.access = access
     this.spaces = spaces
@@ -131,8 +118,8 @@ export class Identity {
     const from = this.providers.get(actor.tenant),
       to = this.providers.get(target)
     if (!from || !to || actor.tenant === target || from.origin !== to.origin) return false
-    const binding = this.db.one('identity.binding', target)
-    return binding?.number('gap') === 0 && binding.text('binding_id') === to.binding
+    const binding = this.db.access.identityBinding({ tenantId: target })
+    return binding?.gap === 0 && binding.binding_id === to.binding
   }
 
   private async begin(request: Request, input: Json) {
@@ -176,26 +163,31 @@ export class Identity {
     const { db, access } = this
     db.transaction(() => {
       const now = Date.now()
-      const binding = db.one('identity.binding', tenant)
-      allow(binding && binding.number('gap') === 0 && binding.text('binding_id') === issuer.binding)
+      const binding = db.access.identityBinding({ tenantId: tenant })
+      allow(binding && binding.gap === 0 && binding.binding_id === issuer.binding)
       if (switching && source) {
         access.require(switching, action)
-        allow(db.update('identity.logout', now, switching.tenant, hash(source)) === 1)
+        allow(
+          db.access.identityLogout({
+            revokedMs: now,
+            tenantId: switching.tenant,
+            tokenHash: hash(source),
+          }) === 1,
+        )
       }
-      db.update('identity.sweepContent', tenant, tenant, now)
-      db.update('identity.sweep', tenant, now)
-      db.update('identity.purge', tenant)
+      db.access.identitySweepContent({ tenantId: tenant, expiresMs: now })
+      db.access.identitySweep({ tenantId: tenant, expiresMs: now })
+      db.access.identityPurge({ tenantId: tenant })
       const content = access.store(tenant, 'oidc.attempt', { verifier, returnTo })
-      db.update(
-        'identity.open',
-        tenant,
-        issuer.binding,
-        hash(state),
-        hash(browser),
-        hash(nonce),
-        content,
-        now + 300000,
-      )
+      db.access.identityOpen({
+        tenantId: tenant,
+        bindingId: issuer.binding,
+        stateHash: hash(state),
+        browserHash: hash(browser),
+        nonceHash: hash(nonce),
+        contentId: content,
+        expiresMs: now + 300000,
+      })
     })
     const headers = new Headers()
     if (switching) set(headers, issuer, sessionName(issuer), '', 0)
@@ -212,20 +204,20 @@ export class Identity {
     allow(browser)
     const attempt = db.transaction(() => {
       const now = Date.now()
-      const row = db.one('identity.attempt', key, hash(browser), now)
+      const row = db.access.identityAttempt({ stateHash: key, browserHash: hash(browser), expiresMs: now })
       allow(row)
-      const tenant = row.text('tenant_id')
+      const tenant = row.tenant_id
       allow(
-        row.text('binding_id') === this.provider(tenant).binding &&
-          db.update('identity.claim', now, tenant, key, now) === 1,
+        row.binding_id === this.provider(tenant).binding &&
+          db.access.identityClaim({ claimedMs: now, tenantId: tenant, stateHash: key, expiresMs: now }) === 1,
       )
-      const ref = row.text('content_id')
+      const ref = row.content_id
       const data = access.load(tenant, 'oidc.attempt', ref)
-      db.update('identity.clearClaim', tenant, key)
-      db.update('identity.erase', tenant, ref)
+      db.access.identityClearClaim({ tenantId: tenant, stateHash: key })
+      db.access.identityErase({ tenantId: tenant, contentId: ref })
       return {
         tenant,
-        nonce: row.text('nonce_hash'),
+        nonce: row.nonce_hash,
         destination: id(data, 'returnTo'),
         verifier: string(data, 'verifier'),
       }
@@ -241,50 +233,55 @@ export class Identity {
     }
     allow(code && code.trim() && !params.has('error'))
     const { sub, sid } = await issuer.redeem(code, attempt.verifier, attempt.nonce)
-    const before = db.transaction(() => db.one('identity.subject', tenant, issuer.issuer, sub))
-    allow(before && before.number('active') === 1)
+    const before = db.transaction(() =>
+      db.access.identitySubject({ tenantId: tenant, issuerKey: issuer.issuer, subjectKey: sub }),
+    )
+    allow(before && before.active === 1)
     const rights = await issuer.rights(sub, sid, 0)
     const value = token(),
       old = sessionCookie(request.headers, access.rehearsal())
     db.transaction(() => {
       db.requireRecovery()
       const now = Date.now()
-      const member = db.one('identity.subject', tenant, issuer.issuer, sub)
-      const binding = db.one('identity.binding', tenant)
+      const member = db.access.identitySubject({
+        tenantId: tenant,
+        issuerKey: issuer.issuer,
+        subjectKey: sub,
+      })
+      const binding = db.access.identityBinding({ tenantId: tenant })
       allow(
         member &&
-          member.number('active') === 1 &&
-          stable(member.fields) === stable(before.fields) &&
-          db.one('access.current', tenant, member.text('member_id')) &&
+          member.active === 1 &&
+          stable(member) === stable(before) &&
+          db.access.accessCurrent({ tenantId: tenant, memberId: member.member_id }) &&
           binding &&
-          binding.number('gap') === 0 &&
-          binding.text('binding_id') === issuer.binding &&
+          binding.gap === 0 &&
+          binding.binding_id === issuer.binding &&
           rights.until > now,
       )
       if (old !== null) {
-        const previous = db.one('identity.session', hash(old), now)
+        const previous = db.access.identitySession({ tokenHash: hash(old), expiresMs: now })
         if (previous) {
-          const prior = previous.text('tenant_id')
+          const prior = previous.tenant_id
           allow(this.provider(prior).origin === issuer.origin)
-          db.update('identity.logout', now, prior, hash(old))
+          db.access.identityLogout({ revokedMs: now, tenantId: prior, tokenHash: hash(old) })
         }
       }
       const content = access.store(tenant, 'oidc.sid', { sid })
-      db.update(
-        'identity.login',
-        tenant,
-        member.text('member_id'),
-        Database.id(),
-        issuer.binding,
-        member.number('identity_epoch'),
-        hash(value),
-        hash(sid),
-        now + 28800000,
-        content,
-        rights.grants,
-        rights.until,
-        rights.revision,
-      )
+      db.access.identityLogin({
+        tenantId: tenant,
+        memberId: member.member_id,
+        sessionId: Database.id(),
+        bindingId: issuer.binding,
+        identityEpoch: member.identity_epoch,
+        tokenHash: hash(value),
+        sidHash: hash(sid),
+        expiresMs: now + 28800000,
+        sidRef: content,
+        granted: rights.grants,
+        rightsUntil: rights.until,
+        rightsRev: rights.revision,
+      })
     })
     set(headers, issuer, sessionName(issuer), value, 28800)
     headers.set('Location', '/#' + attempt.destination)
@@ -293,32 +290,33 @@ export class Identity {
   async refresh(request: Request) {
     const token = sessionCookie(request.headers, this.access.rehearsal())
     if (token === null) return
-    const row = this.db.transaction(() => this.db.one('identity.session', hash(token), Date.now()))
+    const row = this.db.transaction(() =>
+      this.db.access.identitySession({ tokenHash: hash(token), expiresMs: Date.now() }),
+    )
     if (!row) throw Failure.unauthorized()
-    const tenant = row.text('tenant_id')
+    const tenant = row.tenant_id
     if (request.method === 'POST') allow(this.provider(tenant).origin === request.headers.get('origin'))
     await this.refreshPrincipal({
       tenant,
-      actor: row.text('member_id'),
+      actor: row.member_id,
       space: null,
-      sessionId: row.text('session_id'),
-      identityEpoch: row.number('identity_epoch'),
+      sessionId: row.session_id,
+      identityEpoch: row.identity_epoch,
       node: false,
     })
   }
   private live(actor: Db03Actor, issuer: Issuer) {
-    const row = this.db.one(
-      'identity.principal',
-      actor.tenant,
-      actor.actor,
-      actor.sessionId,
-      actor.identityEpoch,
-      Date.now(),
-    )
-    if (!row || issuer.binding !== row.text('binding_id')) throw Failure.unauthorized()
-    const sid = string(this.access.load(actor.tenant, 'oidc.sid', row.text('sid_ref')), 'sid')
-    if (hash(sid) !== row.text('sid_hash')) throw Failure.unauthorized()
-    return { key: row.text('subject_key'), sid, revision: row.number('rights_rev') }
+    const row = this.db.access.identityPrincipal({
+      tenantId: actor.tenant,
+      memberId: actor.actor,
+      sessionId: actor.sessionId,
+      identityEpoch: actor.identityEpoch,
+      expiresMs: Date.now(),
+    })
+    if (!row || issuer.binding !== row.binding_id) throw Failure.unauthorized()
+    const sid = string(this.access.load(actor.tenant, 'oidc.sid', requiredColumn(row.sid_ref)), 'sid')
+    if (hash(sid) !== row.sid_hash) throw Failure.unauthorized()
+    return { key: row.subject_key, sid, revision: row.rights_rev }
   }
   async refreshPrincipal(actor: Db03Actor) {
     const { db } = this
@@ -334,16 +332,15 @@ export class Identity {
         before.sid !== after.sid ||
         grant.until <= now ||
         after.revision > grant.revision ||
-        db.update(
-          'identity.refresh',
-          grant.grants,
-          grant.until,
-          grant.revision,
-          actor.tenant,
-          actor.sessionId,
-          grant.revision,
-          now,
-        ) !== 1
+        db.access.identityRefresh({
+          granted: grant.grants,
+          rightsUntil: grant.until,
+          rightsRev: grant.revision,
+          tenantId: actor.tenant,
+          sessionId: actor.sessionId,
+          previousRightsRev: grant.revision,
+          expiresMs: now,
+        }) !== 1
       )
         throw Failure.unauthorized()
     })
@@ -361,11 +358,11 @@ export class Identity {
     const { db } = this
     const row = db.deny(() => {
       const now = Date.now()
-      const current = db.one('identity.session', key, now)
+      const current = db.access.identitySession({ tokenHash: key, expiresMs: now })
       if (!current) return null
-      const tenant = current.text('tenant_id')
+      const tenant = current.tenant_id
       allow(this.provider(tenant).origin === request.headers.get('origin'))
-      db.update('identity.logout', now, tenant, key)
+      db.access.identityLogout({ revokedMs: now, tenantId: tenant, tokenHash: key })
       return current
     })
     if (!row) {
@@ -377,14 +374,14 @@ export class Identity {
       set(headers, known, sessionName(known), '', 0)
       return Response.json(done, { headers })
     }
-    const tenant = row.text('tenant_id')
+    const tenant = row.tenant_id
     const issuer = this.provider(tenant)
     const headers = new Headers()
     set(headers, issuer, sessionName(issuer), '', 0)
     if (enterprise) {
       try {
-        const sid = string(this.access.load(tenant, 'oidc.sid', row.text('sid_ref')), 'sid')
-        const endSessionUrl = await issuer.logout(row.text('subject_key'), sid)
+        const sid = string(this.access.load(tenant, 'oidc.sid', requiredColumn(row.sid_ref)), 'sid')
+        const endSessionUrl = await issuer.logout(row.subject_key, sid)
         return Response.json(
           { local: true, enterprise, scope: 'application_device', endSessionUrl },
           { headers },
@@ -416,25 +413,34 @@ export class Identity {
     const jwt = await issuer.backchannel(raw)
     const { db } = this
     return db.deny(() => {
-      const subject = db.one('identity.subject', tenant, issuer.issuer, jwt.sub)
+      const subject = db.access.identitySubject({
+        tenantId: tenant,
+        issuerKey: issuer.issuer,
+        subjectKey: jwt.sub,
+      })
       allow(subject)
-      const old = db.one('identity.previous', tenant, 'logout', jwt.jti)
-      if (old) allow(hash(raw) === old.text('digest'))
+      const old = db.access.identityPrevious({ tenantId: tenant, source: 'logout', eventId: jwt.jti })
+      if (old) allow(hash(raw) === old.digest)
       else {
-        const member = subject.text('member_id')
-        db.update('identity.device', Date.now(), tenant, issuer.binding, member, hash(jwt.sid))
-        const revision = db.one('identity.revision', tenant, 'logout', member)
+        const member = subject.member_id
+        db.access.identityDevice({
+          revokedMs: Date.now(),
+          tenantId: tenant,
+          bindingId: issuer.binding,
+          memberId: member,
+          sidHash: hash(jwt.sid),
+        })
+        const revision = db.access.identityRevision({ tenantId: tenant, source: 'logout', memberId: member })
         allow(revision)
-        db.update(
-          'identity.receive',
-          tenant,
-          member,
-          'logout',
-          revision.number('rev') + 1,
-          jwt.jti,
-          hash(raw),
-          null,
-        )
+        db.access.identityReceive({
+          tenantId: tenant,
+          memberId: member,
+          source: 'logout',
+          revision: revision.rev + 1,
+          eventId: jwt.jti,
+          digest: hash(raw),
+          sequence: null,
+        })
       }
       return { ended: true }
     })

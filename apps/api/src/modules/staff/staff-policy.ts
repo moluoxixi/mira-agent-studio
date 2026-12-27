@@ -1,9 +1,21 @@
+import {
+  current,
+  manages,
+  visible,
+  postVisible,
+  qualified,
+  person,
+  staffOf,
+  version,
+  laneFor,
+} from '../../domain/staff-access.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
+import { staffQueries } from './repository.generated.ts'
 import { pinHash } from '../../domain/impact-pins.ts'
-import { stopCoversPost, stopMessage } from '../operations/public.ts'
+import { stopCoversPost, stopMessage } from '../operation-policy/public.ts'
 import { liveOf, serving, type Space, type Action } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { Model } from '@mira/contracts/models'
-import type { ChatRequest } from '@mira/contracts/sessions'
 import { needsAttention, type Employee, type ToolGrant } from '@mira/domain/staff'
 import type { CaseStatus, Badge, Lane, StaffRecipient } from '@mira/contracts/staff'
 import {
@@ -18,40 +30,13 @@ import {
   trialHash,
   uid,
   fingerprint,
+  privateScope,
   resolveConfig,
 } from '../../domain/core.ts'
 
-export const manages = (m: Member, e: Employee) => !m.digital && (m.role === 'owner' || e.manager === m.id)
-export const visible = (m: Member, e: Employee) =>
-  manages(m, e) || (!m.digital && (e.status === 'active' || !!e.activated) && e.dispatchers.includes(m.id))
 export function badge(e: Employee): Badge {
   const { id, name, code, title, department, status, rev } = e
   return { id, name, code, title, department, status, rev }
-}
-export const privateScope = (m: Member) => fingerprint([m.id, m.role, m.access])
-export const postVisible = (m: Member, e: Employee, item: { postGrant?: string }) =>
-  manages(m, e) && (m.role === 'owner' || item.postGrant === e.postGrant)
-
-// A role may be renamed or handed over. A different job, set of releases or
-// permitted operation range must be demonstrated again before it can run live.
-export const trialGrant = (e: Employee) =>
-  fingerprint([
-    e.id,
-    e.code,
-    e.title,
-    e.department,
-    e.duties,
-    e.agents.map((a) => [a.id, a.v, a.hash]).sort(),
-    e.tools.map((t) => [t.service, t.cap, t.field, t.values?.slice().sort()]).sort(),
-  ])
-export function qualified(e: Employee) {
-  return (
-    !!e.trial &&
-    e.trial.staff === e.id &&
-    e.trial.code === e.code &&
-    e.trial.grant === trialGrant(e) &&
-    e.agents.some((a) => a.id === e.trial!.agent && a.v === e.trial!.v)
-  )
 }
 export function recipients(team: Space, e: Employee, input: unknown, lane: Lane) {
   const result = list(
@@ -70,31 +55,6 @@ export function recipients(team: Space, e: Employee, input: unknown, lane: Lane)
   )
   return result
 }
-export function laneFor(m: Member, e: Employee, lane: Lane) {
-  allow(visible(m, e), '没有该数字员工的使用权限')
-  if (lane === 'personal') return privateScope(m)
-  allow(lane === 'post' && manages(m, e), '岗位工作仅对负责人和管理员开放')
-  return 'post'
-}
-export function current(e: Employee, now = Date.now()) {
-  return (e.status === 'trial' || (e.status === 'active' && qualified(e))) && (!e.until || e.until > now)
-}
-export function staffOf(team: Space, id: string) {
-  return required(
-    team.employees?.find((e) => e.id === id),
-    '未找到该数字员工',
-  )
-}
-export function version(rev: number, input: Action) {
-  check(input.rev === rev, '内容已更新，请刷新后重试', 409)
-}
-export function person(team: Space, id: string) {
-  return required(
-    team.members.find((m) => m.id === id && !m.digital),
-    '请指定本团队的真人成员',
-  )
-}
-
 // A profile edit must authorize exactly the releases represented when the form was opened.
 export function staffStamp(team: Space) {
   return fingerprint(
@@ -163,22 +123,6 @@ export function capability(
     )
   }
   return pinned
-}
-export function permitTool(e: Employee, operation?: ChatRequest['operation']) {
-  if (!operation) return
-  allow(e.status === 'active' && current(e), '试岗时不能执行 MCP 操作，请在上岗后重试')
-  const g = e.tools.find((t) => t.service === operation.service && t.cap === operation.cap)
-  allow(g, '此岗位未获该 MCP 操作授权')
-  if (g.field) {
-    const a = operation.args
-    allow(
-      a &&
-        Object.hasOwn(a, g.field) &&
-        ['number', 'string'].includes(typeof a[g.field]) &&
-        g.values?.includes(String(a[g.field])),
-      '操作参数超出岗位获准的数据范围',
-    )
-  }
 }
 function toolList(input: Action, team: Space, agents: Employee['agents']) {
   const result = list(
@@ -287,22 +231,12 @@ export function saveProfile(team: Space, me: Member, input: Action, providers: M
 
 // The menu badge and the employee roster count the same set of visible cases.
 // Aggregate metadata once per board, including the grant generation for handovers.
-export function staffCounts(team: Space, me: Member, db: import('node:sqlite').DatabaseSync) {
+export function staffCounts(team: Space, me: Member, db: Connection) {
   const counts = new Map<string, { open: number; attention: number }>()
   const scopes = new Map((team.employees || []).filter((e) => visible(me, e)).map((e) => [e.id, e]))
   if (!scopes.size) return counts
   const now = Date.now()
-  const rows = db
-    .prepare(
-      `SELECT employee,lane,json_extract(body,'$.postGrant') AS grantId,
-            json_extract(body,'$.status') AS status,
-            json_extract(body,'$.escalated') IS NOT NULL AS escalated, count(*) AS n
-       FROM staffCases
-       WHERE team=? AND (lane='post' OR (lane=? AND coalesce(json_extract(body,'$.delegatedUntil'),json_extract(body,'$.deadline'))>?))
-       AND json_extract(body,'$.status') NOT IN ('closed','cancelled')
-       GROUP BY employee,lane,grantId,status,escalated`,
-    )
-    .all(team.id, privateScope(me), now)
+  const rows = staffQueries(db).listStaffCasesByTeamLane({ team: team.id, lane: privateScope(me), now })
   for (const r of rows) {
     const e = scopes.get(String(r.employee))
     if (!e) continue
@@ -317,7 +251,7 @@ export function staffCounts(team: Space, me: Member, db: import('node:sqlite').D
   }
   return counts
 }
-export function staffAttention(team: Space, me: Member, db: import('node:sqlite').DatabaseSync) {
+export function staffAttention(team: Space, me: Member, db: Connection) {
   let total = 0
   for (const count of staffCounts(team, me, db).values()) total += count.attention
   return total

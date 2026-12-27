@@ -1,18 +1,11 @@
-import { sourcesAvailable, mergeOrigins } from '../knowledge/public.ts'
+import { privateScope } from '../../domain/core.ts'
+import { sourcesAvailable, mergeOrigins } from '../library-access/public.ts'
 import { type WorkItem } from '@mira/domain/web'
 import { checkPlanGrant, planGrantLost } from '../gateway/public.ts'
 import { type StaffAuthority } from '@mira/domain/staff'
 import { allow, required, fingerprint } from '@mira/runner/guards'
-import {
-  capability,
-  laneFor,
-  person,
-  permitTool,
-  postVisible,
-  privateScope,
-  staffOf,
-  trialGrant,
-} from './staff-policy.ts'
+import { capability } from './staff-policy.ts'
+import { laneFor, person, permitTool, postVisible, staffOf, trialGrant } from '../../domain/staff-access.ts'
 import { currentRecipients } from './recipients.ts'
 import type { StaffRecords } from './records.ts'
 

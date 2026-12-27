@@ -2,17 +2,19 @@
 
 [系统设计总入口](../README.md)　/　[网页阅读版](index.html)　/　[独立 PDF](Mira-技术设计.pdf)　/　[切换到交互设计](../交互设计/README.md)
 
+**首装和辅助创建（本地实现）** [单一工作台](03-前端架构/README.md) · [类型化数据访问](../../../.agents/rules/data-access.md) · [Skill 依赖](05-Skills/README.md#05-可复用的业务依赖) · [通用接入](06-MCP服务与工具/README.md#05-从已知接口到可接入服务) · [匹配与冻结](04-Agent与Soul/README.md#05-ai-选配与版本冻结) · [来源与接口](../评审稿/能力目录与创作契约.md)。
+
 [企业接入与管理菜单](../企业接入与管理菜单.md) · [统一权限契约](../统一权限系统与接入契约.md) · [专项验收](../../../task/01-identity-and-space.md)
 
 从 [项目全景](00-项目全景/README.md) 了解技术架构，或直接看 [技术速览](00-项目全景/技术速览.md)。先沿一次消息看进程、协议与数据，再进入对应模块查看命令、表、状态与失效条件。分角色阅读路线、现状实现与拟议方案说明及跨卷章节对照见 [系统设计总入口](../README.md)；第 `17` 章第 `05–06` 节含个人网页与云端 AI 编辑拟议设计，第 `22` 章附五份源码自动提取索引表。
 
 [申报安装和历史矩阵](../平台演进方案.md#independent-backends) · [开发任务](../../../task/01-identity-and-space.md) · [独立验收](../../../task/01-identity-and-space.md)
 
-**本轮主线。** [多稿与多版本](04-Agent与Soul/README.md#versions) → [共享与授权路径](../业务空间与成员消息.md#decision) → [选版与迁移](04-Agent与Soul/README.md#routing) → [协作、业务原单和交付](21-跨模块调用链/README.md#joint) → [数据约束](../评审稿/企业接入数据库设计.md#release-model) → [联合验收](../../../task/03-agent-versions-and-sharing.md)。历史技术栈与图示按[本期范围](../平台演进方案.md#delivery)区分。
+**本轮主线。** [多稿与多版本](04-Agent与Soul/README.md#送审前核对) → [共享与授权路径](../业务空间与成员消息.md#decision) → [选版与迁移](04-Agent与Soul/README.md#新请求原任务和试点怎样选版) → [协作、业务原单和交付](21-跨模块调用链/README.md#跨空间库存助手的一次完整办理) → [数据约束](../评审稿/企业接入数据库设计.md#release-model) → [联合验收](../../../task/03-agent-versions-and-sharing.md)。历史技术栈与图示按[本期范围](../平台演进方案.md#delivery)区分。
 
-**技术选型。** [Spring Boot 与两端适配边界](01-工程与模块/README.md#technology) · [Spring AI 与 Vercel AI SDK 模型管理](09-模型与连接/README.md#model-management) · [Vue 自定义传输](03-前端架构/README.md#transport) · [八组交叉验收](../../../task/03-agent-versions-and-sharing.md)。
+**技术选型。** [Spring Boot 与两端适配边界](01-工程与模块/README.md#目标架构与技术选型) · [Spring AI 与 Vercel AI SDK 模型管理](09-模型与连接/README.md#模型管理与后端选型) · [Vue 自定义传输](03-前端架构/README.md#vue-与-mira-的任务事件) · [八组交叉验收](../../../task/03-agent-versions-and-sharing.md)。
 
-**代码链接边界。** 各章中的 apps/、packages/、services/、tests/ 和 platform/ 链接仅用于源码定位、历史审计或接口索引，不覆盖当前后端选型，也不能替代验收证据。当前正式业务以 Java 申报安装为主，[本地验收](../../../task/本地验收.md)按 Java、Hono 两套独立安装核对，真实环境另验。
+**代码链接边界。** 各章中的 apps/、packages/、services/、tests/ 和 platform/ 链接仅用于源码定位、历史审计或接口索引，不覆盖当前后端选型，也不能替代验收证据。当前正式业务以 Java 申报安装为主，[本轮验收](../../../task/本轮本地验收.md)按 Java、Hono 两套独立安装核对。真实环境另验。[原 50 卡记录](../../../task/本地验收.md)仅对应当时的版本。
 
 ![系统全景](00-项目全景/01-系统全景.svg)
 

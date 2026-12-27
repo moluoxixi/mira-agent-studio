@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Database,
   Failure,
@@ -15,7 +16,6 @@ import {
   string,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 
@@ -33,7 +33,13 @@ type Plan = {
   category: string
   digest: string
   revision: number
-  targets: Row[]
+  targets: (
+    | Views['RecoveryDocumentsView']
+    | Views['RecoveryFilesView']
+    | Views['RecoveryKnowledgeView']
+    | Views['RecoveryMemoryView']
+    | Views['RecoveryIntakeFilesView']
+  )[]
   skipped: Record<string, number>
 }
 
@@ -77,16 +83,16 @@ export class Recovery {
         .sort()
         .map((name) => [name, { category: name, days: days[name], automatic: false, revision: 0 }]),
     )
-    for (const row of db.all('recovery.plans', tenant)) {
-      const category = row.text('category')
+    for (const row of db.governance.recoveryPlans({ tenantId: tenant })) {
+      const category = row.category
       policies.set(category, {
         category,
-        days: row.number('days'),
-        automatic: row.number('automatic') === 1,
-        revision: row.number('revision'),
+        days: row.days,
+        automatic: row.automatic === 1,
+        revision: row.revision,
       })
     }
-    const install = found(db.one('installation'))
+    const install = found(db.core.installation())
     let ready = true
     try {
       db.requireRecovery()
@@ -94,16 +100,23 @@ export class Recovery {
       if (!(e instanceof Failure)) throw e
       ready = false
     }
-    if (afterCreatedMs && !db.one('recovery.holdCursor', tenant, afterCreatedMs, afterHoldId))
+    if (
+      afterCreatedMs &&
+      !db.governance.recoveryHoldCursor({ tenantId: tenant, createdMs: afterCreatedMs, holdId: afterHoldId })
+    )
       throw Failure.mismatch()
-    const holds = db.all('recovery.holds', tenant, afterCreatedMs, afterHoldId)
+    const holds = db.governance.recoveryHolds({
+      tenantId: tenant,
+      createdMs: afterCreatedMs,
+      holdId: afterHoldId,
+    })
     return {
       policies: [...policies.values()],
-      recoveryPoint: install.number('recovery_point'),
-      writerEpoch: install.number('writer_epoch'),
+      recoveryPoint: install.recovery_point,
+      writerEpoch: install.writer_epoch,
       ready,
       journal: db.config.environment.MIRA_DB03_JOURNAL_KEY !== undefined,
-      holds: holds.slice(0, 100).map((r) => r.fields),
+      holds: holds.slice(0, 100),
       more: holds.length > 100,
     }
   }
@@ -120,20 +133,19 @@ export class Recovery {
         const automatic = bool(input, 'automatic')
         if (automatic) access.require(actor, 'recovery.cleanup')
         const revision = expected(input),
-          current = db.one('recovery.policy', tenant, name)
-        if (revision !== (current?.number('revision') ?? 0)) throw conflict()
+          current = db.governance.recoveryPolicy({ tenantId: tenant, category: name })
+        if (revision !== (current?.revision ?? 0)) throw conflict()
         changed(
-          db.update(
-            'recovery.set',
-            tenant,
-            name,
+          db.governance.recoverySet({
+            tenantId: tenant,
+            category: name,
             days,
-            Number(automatic),
-            now,
-            now + day,
-            actor.actor,
+            automatic: Number(automatic),
+            updatedMs: now,
+            nextCheckMs: now + day,
+            operator: actor.actor,
             revision,
-          ),
+          }),
         )
         return { category: name, revision: revision + 1, nextCheck: now + day }
       }
@@ -142,16 +154,34 @@ export class Recovery {
         const holdId = Database.id(),
           name = category(input),
           object = id(input, 'objectId')
-        if (!this.objects(tenant, name, now).some((row) => row.text('object_id') === object))
+        if (!this.objects(tenant, name, now).some((row) => row.object_id === object))
           throw Failure.invisible()
         const reason = choice(input, 'reason', 'dispute', 'billing', 'investigation', 'legal')
-        changed(db.update('recovery.hold', tenant, holdId, name, object, actor.actor, reason, now))
+        changed(
+          db.governance.recoveryHold({
+            tenantId: tenant,
+            holdId,
+            scope: name,
+            objectId: object,
+            actor: actor.actor,
+            reason,
+            createdMs: now,
+          }),
+        )
         return { holdId, revision: 1 }
       }
       case 'recovery.release': {
         shape(input, 'requestId', 'holdId', 'expectedRevision')
         const revision = positive(input, 'expectedRevision')
-        changed(db.update('recovery.release', now, actor.actor, tenant, id(input, 'holdId'), revision))
+        changed(
+          db.governance.recoveryRelease({
+            releasedMs: now,
+            releasedBy: actor.actor,
+            tenantId: tenant,
+            holdId: id(input, 'holdId'),
+            revision,
+          }),
+        )
         return { released: true, revision: revision + 1 }
       }
       case 'recovery.preview': {
@@ -164,7 +194,7 @@ export class Recovery {
           digest: plan.digest,
           eligible: plan.targets.length,
           candidates: access.permissions(actor).has('recovery.hold')
-            ? plan.targets.slice(0, 50).map((row) => ({ objectId: row.text('object_id') }))
+            ? plan.targets.slice(0, 50).map((row) => ({ objectId: row.object_id }))
             : [],
           skipped: Object.values(plan.skipped).reduce((sum, n) => sum + n, 0),
           reasons: plan.skipped,
@@ -174,15 +204,17 @@ export class Recovery {
       case 'recovery.cleanup': {
         shape(input, 'requestId', 'previewId', 'digest')
         const previewId = id(input, 'previewId')
-        const preview = found(db.one('recovery.plan', tenant, previewId, actor.actor))
+        const preview = found(
+          db.governance.recoveryPlan({ tenantId: tenant, workId: previewId, actor: actor.actor }),
+        )
         if (
-          preview.fields.completed_ms !== null ||
-          preview.number('expires_ms') <= now ||
-          string(input, 'digest') !== preview.text('digest')
+          preview.completed_ms !== null ||
+          preview.expires_ms <= now ||
+          string(input, 'digest') !== preview.digest
         )
           throw conflict()
-        const plan = this.plan(tenant, preview.text('category'), now)
-        if (plan.digest !== preview.text('digest')) throw conflict()
+        const plan = this.plan(tenant, preview.category, now)
+        if (plan.digest !== preview.digest) throw conflict()
         return this.cleanup(tenant, previewId, plan, now)
       }
       default:
@@ -193,54 +225,58 @@ export class Recovery {
     const { db } = this
     switch (category) {
       case 'attachments':
-        return db.all(db.enabled('intake') ? 'recovery.intakeFiles' : 'recovery.files', tenant, cutoff)
+        return db.enabled('intake')
+          ? db.intake.recoveryIntakeFiles({ tenantId: tenant, createdMs: cutoff })
+          : db.governance.recoveryFiles({ tenantId: tenant, createdMs: cutoff })
       case 'chats':
       case 'samples':
-        return db.all('recovery.evidence', tenant, category, cutoff)
+        return db.governance.recoveryEvidence({ tenantId: tenant, category, cutoff })
       case 'memories':
-        return db.enabled('staff') ? db.all('recovery.memory', tenant, category, cutoff) : []
+        return db.enabled('staff') ? db.staff.recoveryMemory({ tenantId: tenant, category, cutoff }) : []
       case 'documents':
       case 'receipts':
-        return db.enabled('enterprise') ? db.all('recovery.documents', tenant, category, cutoff) : []
+        return db.enabled('enterprise')
+          ? db.enterprise.recoveryDocuments({ tenantId: tenant, category, cutoff })
+          : []
       case 'knowledge':
-        return db.enabled('knowledge') ? db.all('recovery.knowledge', tenant, category, cutoff) : []
+        return db.enabled('knowledge')
+          ? db.knowledge.recoveryKnowledge({ tenantId: tenant, category, cutoff })
+          : []
       default:
         throw Failure.invalid()
     }
   }
   private plan(tenant: string, category: string, now: number): Plan {
     const { db } = this
-    const current = db.one('recovery.policy', tenant, category)
-    const revision = current?.number('revision') ?? 0
-    const age = current?.number('days') ?? days[category]
-    const pending = found(db.one('recovery.uncertain', tenant, now)).number('pending') === 1
-    const targets: Row[] = [],
+    const current = db.governance.recoveryPolicy({ tenantId: tenant, category })
+    const revision = current?.revision ?? 0
+    const age = current?.days ?? days[category]
+    const pending = found(db.governance.recoveryUncertain({ tenantId: tenant, nowMs: now })).pending === 1
+    const targets: (
+        | Views['RecoveryDocumentsView']
+        | Views['RecoveryFilesView']
+        | Views['RecoveryKnowledgeView']
+        | Views['RecoveryMemoryView']
+      )[] = [],
       skipped: Record<string, number> = {},
       decisions: string[] = []
     for (const row of this.objects(tenant, category, now - age * day)) {
-      const key = row.text('object_id')
-      const holds = db.all('recovery.retained', tenant, category, key).map((hold) => hold.text('hold_id'))
+      const key = row.object_id
+      const holds = db.governance
+        .recoveryRetained({ tenantId: tenant, scope: category, objectId: key })
+        .map((hold) => hold.hold_id)
       const reason = holds.length
         ? 'hold'
         : pending
           ? 'pending'
-          : row.number('shared') === 1
+          : row.shared === 1
             ? 'shared'
-            : row.number('bound') === 1
+            : row.bound === 1
               ? 'evidence'
               : 'remove'
       if (reason === 'remove') targets.push(row)
       else skipped[reason] = (skipped[reason] ?? 0) + 1
-      decisions.push(
-        hash(
-          key,
-          row.text('content_id'),
-          row.text('digest'),
-          String(row.number('created_ms')),
-          reason,
-          holds.join(','),
-        ),
-      )
+      decisions.push(hash(key, row.content_id, row.digest, String(row.created_ms), reason, holds.join(',')))
     }
     return {
       category,
@@ -253,17 +289,16 @@ export class Recovery {
   private save(tenant: string, operator: string, category: string, plan: Plan, now: number) {
     const key = Database.id()
     changed(
-      this.db.update(
-        'recovery.work',
-        tenant,
-        key,
+      this.db.governance.recoveryWork({
+        tenantId: tenant,
+        workId: key,
         category,
-        operator,
-        plan.revision,
-        plan.digest,
-        now,
-        now + 600000,
-      ),
+        actor: operator,
+        policyRev: plan.revision,
+        digest: plan.digest,
+        createdMs: now,
+        expiresMs: now + 600000,
+      }),
     )
     return key
   }
@@ -271,20 +306,46 @@ export class Recovery {
     const { db } = this
     db.requireRecovery()
     for (const row of plan.targets) {
-      const key = row.text('object_id'),
-        ref = row.text('content_id')
+      const key = row.object_id,
+        ref = row.content_id
       if (plan.category === 'attachments') {
         this.access.load(tenant, 'file', ref)
-        changed(db.update('recovery.unbind', tenant, key, ref, row.text('digest'), tenant, key))
-        changed(db.update('recovery.erase', tenant, ref))
+        changed(
+          db.governance.recoveryUnbind({ tenantId: tenant, fileId: key, contentId: ref, digest: row.digest }),
+        )
+        changed(db.governance.recoveryErase({ tenantId: tenant, contentId: ref }))
       } else {
-        const purpose = row.text('purpose')
+        const purpose = row.purpose
         this.access.load(tenant, purpose, ref)
-        changed(db.update('recovery.eraseUnlinked', tenant, ref, purpose, row.text('digest')))
+        changed(
+          db.governance.recoveryEraseUnlinked({
+            tenantId: tenant,
+            contentId: ref,
+            purpose,
+            digest: row.digest,
+          }),
+        )
       }
-      changed(db.update('recovery.gc', tenant, key, plan.category, workId, row.text('digest'), now))
+      changed(
+        db.governance.recoveryGc({
+          tenantId: tenant,
+          objectId: key,
+          category: plan.category,
+          workId,
+          objectDigest: row.digest,
+          removedMs: now,
+        }),
+      )
     }
-    changed(db.update('recovery.complete', now, plan.targets.length, tenant, workId, now))
+    changed(
+      db.governance.recoveryComplete({
+        completedMs: now,
+        removed: plan.targets.length,
+        tenantId: tenant,
+        workId,
+        expiresMs: now,
+      }),
+    )
     return { workId, removed: plan.targets.length, externalCopiesVerified: false }
   }
   tick() {
@@ -293,19 +354,27 @@ export class Recovery {
       const tenant = id(company, 'tenant')
       db.transaction(() => {
         const now = Date.now()
-        for (const row of db.all('recovery.due', tenant, now)) {
-          const operator = row.text('operator')
+        for (const row of db.governance.recoveryDue({ tenantId: tenant, nextCheckMs: now })) {
+          const operator = row.operator
           if (
             !access.eligible(tenant, operator, 'recovery.cleanup') ||
             !access.eligible(tenant, operator, 'recovery.policy')
           )
             continue
-          const category = row.text('category'),
+          const category = row.category,
             plan = this.plan(tenant, category, now)
           const work = this.save(tenant, operator, category, plan, now)
           const result = this.cleanup(tenant, work, plan, now)
           access.audit(tenant, operator, 'recovery.scheduled', work, plan.digest, result)
-          changed(db.update('recovery.delay', now + day, tenant, category, plan.revision, now))
+          changed(
+            db.governance.recoveryDelay({
+              nextCheckMs: now + day,
+              tenantId: tenant,
+              category,
+              revision: plan.revision,
+              previousNextCheckMs: now,
+            }),
+          )
         }
       })
     }

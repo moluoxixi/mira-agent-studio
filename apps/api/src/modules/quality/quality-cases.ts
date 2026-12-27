@@ -1,9 +1,10 @@
+import { privateScope } from '../../domain/core.ts'
 import { isEditor, type Action } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { feedbackReasons, type Question } from '@mira/domain/quality'
-import type { Batch, CaseEvent, CaseStatus, CaseView, Notice } from '@mira/domain/quality-report'
+import type { Issue, Reporter } from '../../domain/quality-records.ts'
+import type { Batch, CaseStatus, CaseView, Notice } from '@mira/domain/quality-report'
 import { allow, check, fingerprint, required, text, uid } from '@mira/runner/guards'
-import { privateScope } from '../staff/public.ts'
 import { batchHistory } from './quality-runs.ts'
 import {
   audit,
@@ -22,34 +23,6 @@ import {
   type Context,
 } from './quality-data.ts'
 
-type Reporter = {
-  user: string
-  access: string
-  run: string
-  approved: boolean
-  suggestion?: string
-  at: number
-}
-export type Issue = {
-  id: string
-  agent: string
-  version: number
-  key: string
-  rev: number
-  at: number
-  status: CaseStatus
-  reason: string
-  reports: Reporter[]
-  private: boolean
-  reviewer?: string
-  assignee?: string
-  history: CaseEvent[]
-  sample?: string
-  stamp?: string
-  fixedVersion?: number
-  previous?: string
-  fixed?: string
-}
 type Delivery = Notice & { recipient: string; access?: string; run?: string }
 
 export function isDelegated(ctx: Context, r: AnswerRun) {

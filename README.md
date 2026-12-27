@@ -2,6 +2,8 @@
 
 ## 当前开发入口
 
+**当前开发与验收。** [从业务需求创建 Agent、Skill 与接入 MCP](docs/设计/AI辅助创建与能力匹配.md) · [对象化读写](.agents/rules/data-access.md) · [评审与删减决定](docs/设计/方案多维度审核报告.md#creation-review) · [T50–T76 与实施顺序](task/README.md#ai-cards)。Java 启动、双击脚本和工作台统一使用 DB03。Hono 可单独初始化并分库复验。
+
 在仓库根目录使用 Node.js 24.12 及以上版本，先执行 `npm ci`。开发与评审按改动范围阅读 [Vue](apps/web/AGENTS.md)、[Java](apps/api-java/AGENTS.md) 和 [Hono](apps/api-hono/AGENTS.md) 规范。[外部工程基准](.agents/rules/standards.md)收口上游标准与项目覆写，[目录规范](.agents/rules/directories.md)说明各工作区的职责。
 
 | 用途 | 运行方式 | 当前范围 |
@@ -9,8 +11,9 @@
 | Vue 开发 | `npm run dev` | Vite 单独启动前端。需要登录或业务数据时使用 Java 工作台。 |
 | Hono | `npm run dev:hono` 热重载，`npm start` 或 `npm run start:hono` 普通启动 | 默认监听 `127.0.0.1:4311`，未配置时仅提供 [GET /healthz](http://127.0.0.1:4311/healthz)。通过 `MIRA_HONO_PORT` 改端口。 |
 | DB03 本地独立安装 | 按[空库初始化与权限配置](platform/v1/db03.md)选择 Java 或 Hono | 分别配置 SQLite、独立见证和安装密钥。启用 `access` 后由所选后端托管同一份工作台构建。 |
-| Java 工作台 | 按[授权部署与联验](docs/授权部署与联验.md)构建和初始化，再执行 `npm run authorization -- java` 或双击 [启动 Mira.command](启动%20Mira.command) | 默认访问 [127.0.0.1:58150](http://127.0.0.1:58150/)，依赖 JDK 21、Maven 3.9 和独立仓储工程。 |
-| 构建与测试 | `npm run build` 后用 `npm run start:built` 启动 Hono。`npm test` 跑常规回归，`npm run platform:verify` 和 `npm run authorization:verify` 分别验证平台与授权 | [测试入口](docs/设计/技术设计/22-工程索引/05-测试入口.md)列出各套件。[本地验收记录](task/本地验收.md)区分双端独立回环和现场待验项。 |
+| Java 工作台 | 按[授权部署与联验](docs/授权部署与联验.md)构建，执行 `npm run authorization -- init java` 首装，再执行 `npm run authorization -- java` 或双击 [启动 Mira.command](启动%20Mira.command) | 默认访问 [127.0.0.1:58150](http://127.0.0.1:58150/)，依赖 JDK 21、Maven 3.9 和独立仓储工程。 |
+| Hono 工作台 | `npm run authorization -- init hono` 后执行 `npm run authorization -- hono` | 默认访问 [127.0.0.1:58160](http://127.0.0.1:58160/)，与 Java 使用不同安装、密钥、数据库和见证。 |
+| 构建与测试 | `npm run build` 后用 `npm run start:built` 启动 Hono。`npm test` 跑常规回归，`npm run platform:verify` 和 `npm run authorization:verify` 分别验证平台与授权 | [测试入口](docs/设计/技术设计/22-工程索引/05-测试入口.md)列出各套件。[本轮回归](task/本轮本地验收.md) · [工程检查](task/本轮本地验收.md#engineering) · [能力匹配](task/本轮本地验收.md#matching) · [现场待验项](task/本轮本地验收.md#pending) · [原 50 卡记录](task/本地验收.md)。 |
 
 NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、协议客户端及[本机备份与恢复](scripts/data.ts)、[中心备份与恢复](scripts/central.ts)所需代码。原库不会自动迁移。Java 是当前正式入口。DB03 两端分库部署，不转发业务请求，不能共用安装。
 
@@ -24,7 +27,7 @@ NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、�
 
 **[OIDC 登录与业务授权设计](docs/设计/OIDC与业务Token适配.md)**　默认 OIDC 与 OAuth 2.0。独立权限产品也可签发，网关按目标选择适配包，逐次验权并按需复用业务凭据。[新方案](docs/设计/OIDC与业务Token适配.md#reuse)将工具开放与 A 按工具、C 按业务系统复用分开。并发获取、减少重复取证和恢复边界见[复审与放行条件](docs/设计/方案多维度审核报告.md#lifecycle-review)。[历史复审](docs/设计/方案多维度审核报告.md#auth-review)与[52 项待验](task/02-mcp-gateway-and-reuse.md#reuse-cases)分开记录。[授权分工](task/02-mcp-gateway-and-reuse.md) · [136 项验收](task/02-mcp-gateway-and-reuse.md#ac) · [网关原 48 项](task/02-mcp-gateway-and-reuse.md#mc)。
 
-[Java 工作台](http://127.0.0.1:58150/)　·　[技术设计](docs/设计/技术设计/README.md)　·　[技术速览](docs/设计/技术设计/00-项目全景/技术速览.md)　·　[交互设计](docs/设计/交互设计/README.md)　·　[系统设计首页](docs/设计/index.html)　·　[部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md)　·　[数字员工](docs/设计/交互设计/07-数字员工/README.md)
+[Java 工作台](http://127.0.0.1:58150/)　·　[技术设计](docs/设计/技术设计/README.md)　·　[技术速览](docs/设计/技术设计/00-项目全景/技术速览.md)　·　[交互设计](docs/设计/交互设计/README.md)　·　[系统设计总览](docs/设计/README.md)　·　[部署与恢复](docs/设计/技术设计/20-部署与恢复/README.md)　·　[数字员工](docs/设计/交互设计/07-数字员工/README.md)
 
 **企业接入整体目标，部分实施。** [管理菜单与企业接入](docs/设计/企业接入与管理菜单.md) · [独立统一权限系统与接口契约](docs/设计/统一权限系统与接入契约.md) · [架构与审核](docs/设计/方案多维度审核报告.md#iam-review) · [开发任务](task/01-identity-and-space.md) · [场景验收](task/01-identity-and-space.md#ea)。企业掌握应用授权、人员、业务审批及执行。Mira 使用原工作台，不再要求加入团队。
 

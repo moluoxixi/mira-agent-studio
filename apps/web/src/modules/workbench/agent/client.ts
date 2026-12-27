@@ -1,18 +1,20 @@
-import { operations } from './api'
-import type { Agent } from '@mira/domain/types'
-import { act } from '../../../composables/useWorkspace'
-export function withdrawAgent(a: Agent) {
-  return act({
-    op: a.live ? operations.offline : operations.remove,
-    id: a.id,
-    rev: a.rev,
-    releaseRev: a.releaseRev ?? 0,
-  })
-}
-
-import { agentEndpoints } from './api'
-import { post } from '../../../utils/request/platform'
+import type { ResourceCommand } from '@mira/contracts/operations'
+import {
+  isMatchingPlan,
+  isMatchRequest,
+  type MatchingPlan,
+  type MatchRequest,
+} from '@mira/contracts/matching'
+import {
+  isFeedbackInput,
+  isFeedbackPage,
+  isFeedbackReceipt,
+  type FeedbackRecord,
+} from '@mira/contracts/catalog-maintenance'
+import { agentEndpoints, operations } from './api.ts'
+import { PlatformError, post, principal, requestId } from '../../../utils/request/platform.ts'
 import { isAgentPath, paymentReady, type AgentPath } from '@mira/contracts/platform'
+import { isCreationProgress, isCreationReceipt, type CreationCommands } from '@mira/contracts/creation'
 
 export async function availableAgents(delegation = false) {
   const endpoint = delegation ? agentEndpoints.collaborators : agentEndpoints.available
@@ -25,15 +27,15 @@ export async function availableAgents(delegation = false) {
   return result.items
 }
 
-import { requestId } from '../../../utils/request/platform'
 import {
-  isDraft,
-  isAgentVersion,
+  isAgentListQuery,
+  isAgentPage,
   isAgentSamples,
   isDraftContent,
   isEditorOptions,
   isAgentReview,
   type AgentDraft,
+  type AgentListQuery,
   type AgentVersion,
   type AgentReview,
   type AgentSamples,
@@ -47,14 +49,66 @@ export type DraftChange = DraftKey & { expectedRevision: number; requestId: stri
 function confirmResult(ok: boolean): asserts ok {
   if (!ok) throw Error('助手回执与请求不一致，请先刷新核对')
 }
-export async function listStudio() {
-  const data = await post<{ drafts: AgentDraft[]; versions: AgentVersion[] }>(agentEndpoints.agents + 'list')
+export async function matchCreation(input: MatchRequest) {
+  confirmResult(isMatchRequest(input))
+  const result = await post<unknown>(agentEndpoints.creation + 'match', input)
   confirmResult(
-    Array.isArray(data.drafts) &&
-      Array.isArray(data.versions) &&
-      data.drafts.every(isDraft) &&
-      data.versions.every(isAgentVersion),
+    isMatchingPlan(result) &&
+      result.creationId === input.creationId &&
+      result.revision === input.expectedRevision &&
+      result.costE8 <= input.maxCostE8,
   )
+  return result
+}
+
+export async function readMatchingPlan(creationId: string, planId?: string) {
+  const request = planId === undefined ? { creationId } : { creationId, planId }
+  const result = await post<unknown>(agentEndpoints.creation + 'plan', request)
+  confirmResult(
+    isMatchingPlan(result) && result.creationId === creationId && (!planId || result.planId === planId),
+  )
+  return result
+}
+
+export async function readCreation(creationId: string) {
+  const data = await post<unknown>(agentEndpoints.creation + 'read', { creationId })
+  confirmResult(isCreationProgress(data) && data.creationId === creationId)
+  if (data.call)
+    confirmResult(data.call.space === principal.value?.space && data.call.payer === principal.value?.actor)
+  return data
+}
+export async function creationCommand<K extends keyof CreationCommands>(op: K, input: CreationCommands[K]) {
+  const data = await post<unknown>(agentEndpoints.creation + op, input)
+  confirmResult(
+    isCreationReceipt(data) &&
+      data.creationId === input.creationId &&
+      data.revision === ('expectedRevision' in input ? input.expectedRevision + 1 : 1) &&
+      (!('batch' in input) || data.batch === input.batch),
+  )
+  if ('draft' in input)
+    confirmResult(
+      data.draft?.agentId === input.draft.agentId &&
+        data.draft.draftId === input.draft.draftId &&
+        data.draft.revision === input.draft.revision,
+    )
+  if ('skillDraft' in input && input.skillDraft)
+    confirmResult(
+      data.skillDraft?.id === input.skillDraft.id &&
+        data.skillDraft.revision === input.skillDraft.revision &&
+        data.skillDraft.digest === input.skillDraft.digest,
+    )
+  if ('step' in input && input.step === 'prepare') confirmResult(data.batch === data.revision)
+  if ('accepted' in input)
+    confirmResult(
+      ('draftDigest' in input ? data.skillDraft : data.draft)?.revision ===
+        input.draftRevision + (input.accepted.length ? 1 : 0),
+    )
+  return data
+}
+export async function listStudio(query: AgentListQuery) {
+  if (!isAgentListQuery(query)) throw Error('请选择草稿或发布版本，并从首页重新查看')
+  const data = await post<unknown>(agentEndpoints.agents + 'list', query)
+  confirmResult(isAgentPage(data, query))
   return data
 }
 export async function editorOptions(agentId: string) {
@@ -75,8 +129,10 @@ export async function compareDrafts(agentId: string, before: string, after: stri
   confirmResult(Array.isArray(data.changed) && data.changed.every((item) => typeof item === 'string'))
   return data.changed
 }
-export async function saveDraft(key: DraftChange, { title, config }: DraftContent) {
-  const saved = await post<AgentDraft>(agentEndpoints.save, {
+export async function saveDraft(key: DraftChange, { title, config, revision }: DraftContent) {
+  if (key.expectedRevision !== revision || !Number.isSafeInteger(revision) || revision < 0)
+    throw Error('草稿修订不一致，请重新读取后再保存')
+  const saved = await post(agentEndpoints.save, {
     action: operations.save,
     ...key,
     title,
@@ -85,9 +141,11 @@ export async function saveDraft(key: DraftChange, { title, config }: DraftConten
   confirmResult(
     saved.draftId === key.draftId &&
       saved.agentId === key.agentId &&
-      saved.revision === key.expectedRevision + 1,
+      saved.revision === revision + 1 &&
+      typeof saved.digest === 'string' &&
+      /^[a-f0-9]{64}$/.test(saved.digest),
   )
-  return saved.revision
+  return revision + 1
 }
 export async function archiveDraft({ agentId, draftId, revision }: AgentDraft) {
   const result = await post(agentEndpoints.save, {
@@ -124,14 +182,16 @@ export async function readSamples(agentId: string) {
   confirmResult(isAgentSamples(result))
   return result
 }
-export async function saveSamples(agentId: string, set: AgentSamples, key: string) {
+export async function saveSamples(agentId: string, set: AgentSamples, command: ResourceCommand) {
+  if (!isAgentSamples(set)) throw new PlatformError(400, 'INVALID_REQUEST')
   const result = await post(agentEndpoints.agents + 'setSamples', {
     agentId,
     samples: set.items,
     expectedRevision: set.revision,
-    requestId: key,
+    ...command,
   })
-  confirmResult(result.revision === set.revision + 1 && result.count === set.items.length)
+  if (result.revision !== set.revision + 1 || result.count !== set.items.length)
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return set.revision + 1
 }
 export async function submitDraft(key: DraftChange, reserve: boolean) {
@@ -153,8 +213,7 @@ export async function resolveRoute(agentId: string) {
 }
 
 import { isDeployment, isGrant, type AgentField, type AgentGrant } from '@mira/contracts/platform'
-import { actionRevision, sponsorshipAction, type SharingAction, type SharingTab } from './sharing'
-import { principal } from '../../../utils/request/platform'
+import { actionRevision, sponsorshipAction, type SharingAction, type SharingTab } from './sharing.ts'
 
 const sharingEndpoints = {
   grants: agentEndpoints.grants,
@@ -305,4 +364,43 @@ export async function updateSharing(
         sameFields(data.fields, extra.fields ?? row.fields),
     )
   }
+}
+
+export async function readMatchFeedback(plan: MatchingPlan) {
+  const { creationId, planId } = plan
+  const result = await post<unknown>(agentEndpoints.creation + 'feedback', {
+    action: 'list',
+    creationId,
+    planId,
+  })
+  confirmResult(
+    isFeedbackPage(result) &&
+      result.planId === planId &&
+      result.revision === plan.revision &&
+      result.unmet === plan.gaps.length &&
+      result.estimatedE8 === plan.costE8 &&
+      result.items.every(
+        (item) =>
+          plan.selections.some(
+            (row) => row.requirementId === item.requirementId && row.ref.kind === item.kind,
+          ) ||
+          plan.gaps.some((row) => row.requirementId === item.requirementId && row.expectedKind === item.kind),
+      ),
+  )
+  return result
+}
+
+export async function recordMatchFeedback(input: FeedbackRecord) {
+  confirmResult(isFeedbackInput(input))
+  const result = await post<unknown>(agentEndpoints.creation + 'feedback', input)
+  if (
+    !isFeedbackReceipt(result) ||
+    result.planId !== input.planId ||
+    result.requirementId !== input.requirementId ||
+    result.reason !== input.reason ||
+    result.revision !== input.expectedRevision ||
+    result.kind !== ('ref' in input ? input.ref.kind : input.expectedKind)
+  )
+    throw new PlatformError(502, 'BAD_RESPONSE')
+  return result
 }

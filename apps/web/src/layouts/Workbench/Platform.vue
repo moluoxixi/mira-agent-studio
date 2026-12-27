@@ -19,7 +19,7 @@ import {
   switchSpace,
 } from '../../utils/request/platform'
 import { type PlatformRoute, platformRoutes } from '../../router/routes'
-import { current, go, leave } from '../../router/navigation'
+import { current, go, leave, requestedSpace, resetNavigation } from '../../router/navigation'
 import { lazyView } from '../../router/lazyView'
 import { ui } from '../../composables/useUi'
 
@@ -59,8 +59,9 @@ let attempt = 0
 
 watch(
   principal,
-  (value) => {
+  (value, previous) => {
     epoch.value++
+    if (previous && previous.space !== value?.space) resetNavigation(value?.space)
     if (!value) drawer.value = false
     ui.dirty = false
     query.value = ''
@@ -81,16 +82,19 @@ async function sync(show = false) {
   const request = ++attempt
   if (show) loading.value = true
   try {
-    await refreshPrincipal()
+    await refreshPrincipal(principal.value ? principal.value.space : requestedSpace())
     if (request === attempt) problem.value = ''
   } catch (error) {
     if (request !== attempt || (error instanceof PlatformError && error.code === 'STALE_SCOPE')) return
-    if (error instanceof PlatformError && error.status === 401) {
+    if (error instanceof PlatformError && error.status === 401 && error.code === 'UNAUTHENTICATED') {
       if (principal.value) clearPrincipal()
       problem.value = ''
     } else {
       problem.value = explain(error)
-      if (error instanceof PlatformError && error.status === 403) clearPrincipal()
+      if (error instanceof PlatformError && error.status === 403) {
+        if (!principal.value && requestedSpace() !== undefined) resetNavigation()
+        clearPrincipal()
+      }
     }
   } finally {
     if (request === attempt) loading.value = false
@@ -137,7 +141,6 @@ async function selectSpace(event: Event) {
   try {
     await switchSpace(next)
     closeMenu()
-    go('home', true)
   } catch (error) {
     notice.value = explain(error)
   }
@@ -153,11 +156,9 @@ async function signOut(all: boolean, tenant?: string) {
   try {
     if (tenant) {
       const url = await beginEnterpriseLogin(tenant, 'home', true)
-      go('home', true)
       window.location.assign(url)
     } else {
       exit.value = await leaveEnterprise(all)
-      go('home', true)
     }
   } catch (error) {
     problem.value =
@@ -199,7 +200,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="problem" class="center-screen">
+  <div v-if="problem" class="center-screen" role="alert">
     <Empty title="暂时无法确认工作空间" :detail="problem">
       <Btn class="primary" @click="sync(true)"><RefreshCw :size="16" />重新检查</Btn>
     </Empty>

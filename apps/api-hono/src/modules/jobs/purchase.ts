@@ -1,9 +1,10 @@
-import { Database, Failure, changed, conflict, found, type Json, type Row } from '../core/public.ts'
+import type { Views } from '../core/public.ts'
+import { Database, Failure, changed, conflict, found, type Json } from '../core/public.ts'
 import { terminal, type JobEvents } from './events.ts'
 
 export const purchaseTool = 'purchase_fulfillment'
 export const recorded = '办理结果已记录，请核对原业务单。'
-export const purchase = (row: Row) => row.fields.tool === purchaseTool
+export const purchase = (row: Views['JobGetView']) => row.tool === purchaseTool
 
 export class PurchaseSteps {
   private readonly db: Database
@@ -12,86 +13,118 @@ export class PurchaseSteps {
     this.db = db
     this.events = events
   }
-  current(row: Row) {
-    return purchase(row) ? this.db.one('job.purchase', row.text('tenant_id'), row.text('job_id')) : null
+  current(row: Views['JobGetView']) {
+    return purchase(row) ? this.db.jobs.jobPurchase({ tenantId: row.tenant_id, jobId: row.job_id }) : null
   }
-  dispatch(row: Row) {
+  dispatch(row: Views['JobGetView']) {
     const step = this.current(row)
-    return step && !this.db.one('job.stepInfo', row.text('tenant_id'), row.text('job_id'), 'report')
+    return step && !this.db.jobs.jobStepInfo({ tenantId: row.tenant_id, jobId: row.job_id, stepId: 'report' })
       ? step
       : null
   }
-  project(row: Row, result: Json) {
+  project(row: Views['JobGetView'], result: Json) {
     const step = purchase(row)
       ? this.current(row)
-      : this.db.one('job.stepInfo', row.text('tenant_id'), row.text('job_id'), 'tool')
+      : this.db.jobs.jobStepInfo({ tenantId: row.tenant_id, jobId: row.job_id, stepId: 'tool' })
     if (!step) return
-    if (purchase(row)) result.purchaseStep = step.text('step_id')
-    if (step.fields.call_id != null) result.callId = step.text('call_id')
-    if (step.fields.operation_id != null) result.operationId = step.text('operation_id')
+    if (purchase(row)) result.purchaseStep = step.step_id
+    if (step.call_id != null) result.callId = step.call_id
+    if (step.operation_id != null) result.operationId = step.operation_id
   }
-  private waitFor(row: Row, step: string, retry = false) {
+  private waitFor(row: Views['JobGetView'], step: string, retry = false) {
     const { db, events } = this,
-      t = row.text('tenant_id'),
-      job = row.text('job_id'),
-      prior = row.text('attempt_id')
-    const previous = found(db.one('job.execution', t, job, prior))
-    if (!retry) changed(db.update('job.attemptState', 'succeeded', 0, t, job, prior))
+      t = row.tenant_id,
+      job = row.job_id,
+      prior = row.attempt_id
+    const previous = found(db.jobs.jobExecution({ tenantId: t, jobId: job, attemptId: prior }))
+    if (!retry)
+      changed(
+        db.jobs.jobAttemptState({
+          state: 'succeeded',
+          retryable: 0,
+          tenantId: t,
+          jobId: job,
+          attemptId: prior,
+        }),
+      )
     const next = Database.id()
-    changed(db.update('job.attempt', t, job, next, previous.number('attempt_no') + 1, next, 'waiting'))
+    changed(
+      db.jobs.jobAttempt({
+        tenantId: t,
+        jobId: job,
+        attemptId: next,
+        attemptNo: previous.attempt_no + 1,
+        executionId: next,
+        state: 'waiting',
+      }),
+    )
     // Retain the same operation and call. Only the confirmation has a new wait.
     const wait = retry ? next : step
-    changed(db.update('job.step', t, job, wait, retry ? 'reconfirm' : purchaseTool, 'waiting'))
-    changed(db.update('job.wait', t, job, wait, Date.now(), 'waiting'))
+    changed(
+      db.jobs.jobStep({
+        tenantId: t,
+        jobId: job,
+        stepId: wait,
+        kind: retry ? 'reconfirm' : purchaseTool,
+        state: 'waiting',
+      }),
+    )
+    changed(
+      db.jobs.jobWait({ tenantId: t, jobId: job, stepId: wait, enteredMs: Date.now(), reason: 'waiting' }),
+    )
     events.transition(row, next, 'waiting')
   }
-  planComplete(row: Row) {
+  planComplete(row: Views['JobGetView']) {
     this.waitFor(row, 'purchase')
   }
-  retry(row: Row, step: Row) {
-    if (step.text('state') !== 'not_delivered' || step.fields.operation_id == null) throw conflict()
-    const call = step.text('call_id')
+  retry(row: Views['JobGetView'], step: Views['JobStepInfoView']) {
+    if (step.state !== 'not_delivered' || step.operation_id == null) throw conflict()
+    const call = step.call_id
     changed(
-      this.db.update(
-        'job.changeStep',
-        call,
-        step.text('operation_id'),
-        'renew',
-        row.text('tenant_id'),
-        row.text('job_id'),
-        step.text('step_id'),
-        step.number('revision'),
-        call,
-      ),
+      this.db.jobs.jobChangeStep({
+        callId: call,
+        operationId: step.operation_id,
+        state: 'renew',
+        tenantId: row.tenant_id,
+        jobId: row.job_id,
+        stepId: step.step_id,
+        revision: step.revision,
+        previousCallId: call,
+      }),
     )
-    this.waitFor(row, step.text('step_id'), true)
+    this.waitFor(row, step.step_id, true)
     return call
   }
-  result(row: Row, call: string, status: string, operation: string | null, enqueue: () => void) {
+  result(
+    row: Views['JobGetView'],
+    call: string,
+    status: string,
+    operation: string | null,
+    enqueue: () => void,
+  ) {
     const { db, events } = this,
-      t = row.text('tenant_id'),
-      job = row.text('job_id'),
-      attempt = row.text('attempt_id')
+      t = row.tenant_id,
+      job = row.job_id,
+      attempt = row.attempt_id
     const step = found(this.current(row)),
-      prior = step.text('state'),
-      previous = step.fields.operation_id,
-      state = row.text('state')
-    if (step.fields.call_id != null && step.fields.call_id !== call) throw conflict()
+      prior = step.state,
+      previous = step.operation_id,
+      state = row.state
+    if (step.call_id != null && step.call_id !== call) throw conflict()
     if (previous != null && previous !== operation) throw conflict()
     if (prior === status && previous === operation) return
     if (terminal.has(prior) || prior === 'not_delivered' || terminal.has(state)) throw conflict()
     changed(
-      db.update(
-        'job.changeStep',
-        call,
-        operation,
-        status,
-        t,
-        job,
-        step.text('step_id'),
-        step.number('revision'),
-        call,
-      ),
+      db.jobs.jobChangeStep({
+        callId: call,
+        operationId: operation,
+        state: status,
+        tenantId: t,
+        jobId: job,
+        stepId: step.step_id,
+        revision: step.revision,
+        previousCallId: call,
+      }),
     )
     switch (status) {
       case 'confirmation':
@@ -100,14 +133,14 @@ export class PurchaseSteps {
         return
       case 'ready':
         if (!['waiting', 'confirm'].includes(state) || prior !== 'confirmation') throw conflict()
-        changed(db.update('job.endWait', Date.now(), t, job))
+        changed(db.jobs.jobEndWait({ closedMs: Date.now(), tenantId: t, jobId: job }))
         enqueue()
         events.transition(row, attempt, 'queued')
         return
       case 'rejected':
       case 'cancelled':
         if (!['waiting', 'confirm'].includes(state)) throw conflict()
-        changed(db.update('job.endWait', Date.now(), t, job))
+        changed(db.jobs.jobEndWait({ closedMs: Date.now(), tenantId: t, jobId: job }))
         events.transition(row, attempt, status)
         return
       case 'sending':
@@ -123,11 +156,11 @@ export class PurchaseSteps {
         throw Failure.invalid()
     }
   }
-  settle(row: Row, step: Row) {
-    const attempt = row.text('attempt_id'),
-      state = step.text('state')
+  settle(row: Views['JobGetView'], step: Views['JobStepInfoView']) {
+    const attempt = row.attempt_id,
+      state = step.state
     if (state === 'succeeded') {
-      switch (step.text('step_id')) {
+      switch (step.step_id) {
         case 'purchase':
           return this.waitFor(row, 'reserve')
         case 'reserve':

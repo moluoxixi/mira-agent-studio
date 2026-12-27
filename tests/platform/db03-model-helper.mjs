@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { key } from './fixture.mjs'
@@ -16,6 +17,11 @@ export const modelDraft = {
 }
 export const probe = { id: modelDraft.id, requestId: 'first-probe', expectedRevision: 1 }
 
+/**
+ * @param {import('node:test').TestContext} t
+ * @param {{env: Record<string, string>, config: {tenants: {targets?: object[]}[]}}} f
+ * @param {{ kind?: string, response?: string | null, keyEnv?: string }} [options]
+ */
 export async function modelServer(
   t,
   f,
@@ -27,7 +33,7 @@ export async function modelServer(
   const server = createServer(async (req, res) => {
     const body = []
     for await (const chunk of req) body.push(chunk)
-    const request = JSON.parse(Buffer.concat(body))
+    const request = JSON.parse(Buffer.concat(body).toString('utf8'))
     const valid =
       req.url === '/v1/chat/completions' && req.headers.authorization === 'Bearer ' + f.env[keyEnv]
     calls.push({ request, valid, origin: req.headers['x-mira-origin'] })
@@ -85,10 +91,12 @@ export async function modelServer(
     server.close()
     server.closeAllConnections()
   })
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
   const target = {
     ref: 'provider-a',
     kind,
-    url: 'http://127.0.0.1:' + server.address().port,
+    url: 'http://127.0.0.1:' + address.port,
     keyEnv,
     timeoutMs: 3000,
     unitE8: 1,

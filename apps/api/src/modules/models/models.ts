@@ -1,11 +1,11 @@
+import { smallJson } from '../../infrastructure/upstream.ts'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { LlamaModel } from 'node-llama-cpp'
-import { smallJson } from '../connections/public.ts'
 import type { Model } from '@mira/contracts/models'
 import { check, AppError, fingerprint } from '@mira/runner/guards'
 
-export const modelFile = resolve(process.env.MIRA_MODEL_FILE || '.data/models/qwen-local.gguf')
+const modelFile = resolve(process.env.MIRA_MODEL_FILE || '.data/models/qwen-local.gguf')
 const largerModelFile = resolve('.data/models/qwen-local-4b.gguf')
 const remoteBase = process.env.RESPONSES_BASE_URL
 const remoteModel = process.env.RESPONSES_MODEL

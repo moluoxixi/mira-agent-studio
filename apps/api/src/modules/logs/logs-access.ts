@@ -1,4 +1,6 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { hasGatewaySpaces, hasOperations } from '../../infrastructure/storage/schema.ts'
+import { logsQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { canPublish, isEditor, type Run, type Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { StaffCase } from '@mira/domain/staff'
@@ -7,19 +9,19 @@ import type { LogRow, LogInput } from '@mira/domain/logs'
 import type { GatewaySpace } from '@mira/domain/gateway'
 import { gatewayTableKey, assigned, gatewayTrust, trustRevision } from '../gateway/public.ts'
 import { activeGateway } from './logs-safe.ts'
-import { canUse, fingerprint } from '../../domain/core.ts'
-import { postVisible, privateScope, visible } from '../staff/public.ts'
-import { jobSourcesVisible, libraryScope, sourcesAvailable, original } from '../knowledge/public.ts'
+import { privateScope, canUse, fingerprint } from '../../domain/core.ts'
+import { postVisible, visible } from '../../domain/staff-access.ts'
+import { jobSourcesVisible, libraryScope, sourcesAvailable, original } from '../library-access/public.ts'
 import { effectiveEdition } from '@mira/domain/policy-doc'
-import { eligibleForTool } from '../operations/public.ts'
-import { canReadRoot } from '../billing/public.ts'
+import { eligibleForTool } from '../operation-policy/public.ts'
+import { canReadRoot } from '../case-access/public.ts'
 
 type JobScope = Pick<WorkItem, 'owner' | 'assignment' | 'agent'> & { access?: string; sources: boolean }
 type CaseScope = Pick<StaffCase, 'lane' | 'staff' | 'postGrant' | 'delegatedUntil'> & { scope: string }
 
 // Construct a fresh resolver per request. No membership, source authorization or
 // job-derived permission survives an export, re-open, or page request.
-export function logAccess(store: Store, team: Space, me: Member) {
+export function logAccess(store: Workspace, team: Space, me: Member) {
   const manager = me.role === 'owner'
   const jobs = new Map<string, JobScope | undefined>()
   const cases = new Map<string, CaseScope | undefined>()
@@ -28,22 +30,13 @@ export function logAccess(store: Store, team: Space, me: Member) {
   const employees = new Map(team.employees?.map((e) => [e.id, e]))
   const self = privateScope(me)
   const operations = new Map<string, boolean>()
-  const hasOperations = !!store.db
-    .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operations'")
-    .get()
+  const available = !!hasOperations(store.db)
   // Operations are reported by the business service. Only consult its live
   // authorization tuple here, never the request, receipt payload or amount.
   function operationAccess(id: string) {
-    if (!hasOperations) return
+    if (!available) return
     if (!operations.has(id)) {
-      const r = store.db
-        .prepare(
-          `SELECT json_extract(body,'$.owner') AS owner,
-        json_extract(body,'$.actorScope') AS access,json_extract(body,'$.delegate') AS delegate,
-        json_extract(body,'$.service') AS service,json_extract(body,'$.tool') AS tool
-        FROM operations WHERE team=? AND id=?`,
-        )
-        .get(team.id, id)
+      const r = logsQueries(store.db).getOperationsByTeamId({ team: team.id, id })
       if (!r) return
       const own = r.owner === me.id && r.access === fingerprint([me.id, me.access, me.role])
       const review =
@@ -56,13 +49,7 @@ export function logAccess(store: Store, team: Space, me: Member) {
   }
   function jobFor(id: string) {
     if (!jobs.has(id)) {
-      const row = store.db
-        .prepare(
-          `SELECT j.body,json_extract(c.body,'$.access') AS access
-      FROM jobs j LEFT JOIN conversations c ON c.team=j.team AND c.id=j.session AND c.user=j.user
-      WHERE j.team=? AND j.id=?`,
-        )
-        .get(team.id, id)
+      const row = logsQueries(store.db).getJobsBodyAccessByTeamId({ team: team.id, id })
       // The business resolver also checks nested evidence, permission stamps,
       // delegated resources and step-specific grants. Cache only its decision.
       const job: WorkItem | undefined = row ? JSON.parse(String(row.body)) : undefined
@@ -83,12 +70,7 @@ export function logAccess(store: Store, team: Space, me: Member) {
   }
   function caseFor(id: string) {
     if (!cases.has(id)) {
-      const row = store.db
-        .prepare(
-          `SELECT employee,lane,json_extract(body,'$.lane') AS kind,json_extract(body,'$.postGrant') AS postGrant,
-        json_extract(body,'$.delegatedUntil') AS expires FROM staffCases WHERE team=? AND id=?`,
-        )
-        .get(team.id, id)
+      const row = logsQueries(store.db).getStaffCasesByTeamId({ team: team.id, id })
       cases.set(
         id,
         row
@@ -109,8 +91,8 @@ export function logAccess(store: Store, team: Space, me: Member) {
     if (manager) return true
     if (gateway === undefined) {
       const r =
-        store.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='gatewaySpaces'").get() &&
-        store.db.prepare('SELECT body FROM gatewaySpaces WHERE team=?').get(gatewayTableKey(team.id))
+        hasGatewaySpaces(store.db) &&
+        logsQueries(store.db).getGatewaySpacesBodyByTeam({ team: gatewayTableKey(team.id) })
       const g: GatewaySpace | undefined = r ? JSON.parse(String(r.body)) : undefined
       gateway = false
       if (g && g.team === team.id && assigned(g, me, 'reviewers')) {
@@ -234,7 +216,7 @@ export function logAccess(store: Store, team: Space, me: Member) {
   return { readable, project }
 }
 
-export function runVisibility(store: Store, team: Space, me: Member) {
+export function runVisibility(store: Workspace, team: Space, me: Member) {
   const access = logAccess(store, team, me)
   return (r: Run) =>
     access.readable({

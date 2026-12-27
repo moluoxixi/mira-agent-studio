@@ -1,13 +1,14 @@
+import { knowledgeQueries } from './repository.generated.ts'
 import { requireLibraryAdmin } from './platform-library.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Service } from '@mira/contracts/mcp'
 import type { Endpoint } from '@mira/domain/web'
 import type { IndexBinding } from '@mira/contracts/knowledge'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { allow, check, required, text } from '@mira/runner/guards'
 import { ragflowData } from './ragflow-data.ts'
 import { searchableDocument } from '@mira/domain/knowledge'
-import { libraryScope } from './library-access.ts'
+import { libraryScope } from '../library-access/public.ts'
 import { normalized } from './knowledge.ts'
 
 type IndexedDocument = { dataset: string; remote: string; name: string; body: string }
@@ -65,7 +66,7 @@ function verify(team: Space, x: Action, user: string) {
   return { s, me }
 }
 
-async function prepare(store: Store, team: Space, s: Service, x: Action, confirm: () => void) {
+async function prepare(store: Workspace, team: Space, s: Service, x: Action, confirm: () => void) {
   const active = x.backend === 'ragflow'
   check(active || x.backend === 'local')
   if (!active && s.type === 'knowledge') return
@@ -79,7 +80,7 @@ async function prepare(store: Store, team: Space, s: Service, x: Action, confirm
   return { ep, rows }
 }
 
-export async function switchIndex(store: Store, user: string, x: Action, confirm: () => void) {
+export async function switchIndex(store: Workspace, user: string, x: Action, confirm: () => void) {
   const original = store.space(user, x.team).team
   requireLibraryAdmin(store, original, user, x.id)
   const current = verify(original, x, user).s
@@ -126,9 +127,12 @@ export async function switchIndex(store: Store, user: string, x: Action, confirm
       check(docs.length === rows.length, '两侧文档数量不一致，保留原检索方式')
       for (const doc of docs) {
         const local = required(
-          store.db
-            .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-            .get(team.id, s.id, doc.id, doc.v),
+          knowledgeQueries(store.db).getDocumentsBodyByTeamServiceDoc({
+            team: team.id,
+            service: s.id,
+            doc: doc.id,
+            v: doc.v,
+          }),
         )
         const target = ep.allowIndexing
           ? s.copies?.find(

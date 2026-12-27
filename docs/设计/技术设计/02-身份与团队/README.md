@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [01 工程与模块](../01-工程与模块/README.md)　/　下一章 [03 前端架构](../03-前端架构/README.md)　/　交互对应 [11 企业接入与资源配置](../../交互设计/11-团队与平台设置/README.md)
 
-**企业接入规则。** 企业决定账号、状态、准入和基础角色上限。Mira 管理菜单、接口、[业务空间与共享](../../业务空间与成员消息.md)。默认 OIDC 登录和 OAuth 2.0 授权，当前安装按受信配置接入 [IAM-2](../../统一权限系统与接入契约.md)。业务系统裁定业务。旧团队登录和邀请退出生产路径。
+**企业接入规则。** 企业决定账号、状态、准入和基础角色上限。Mira 管理菜单、接口、[业务空间与共享](../../业务空间与成员消息.md)。默认 OIDC 登录和 OAuth 2.0 授权，当前安装按受信配置接入 [IAM-2](../../统一权限系统与接入契约.md)。业务系统裁定业务。
 
 ## 01　登录与企业上下文
 
@@ -43,7 +43,7 @@ Mira 从受信配置发现企业 OIDC 服务，核对签发方与回调，使用
 
 菜单和按钮只消费当前可用动作。请求、后台领取、执行、协作、恢复、下载和导出分别复核。企业无需维护内部路由。旧版四级角色和部署管理员标记不能直接变成新授权。
 
-### 返回给原工作台的范围
+### 工作台能读取的范围
 
 工作台从当前后端获得已授权的入口、允许的操作、授权版本和可见对象摘要。普通使用人可见能使用的助手和已发布能力，不附草稿、系统提示词、受众全名单、模型凭据或内部连接。编辑和审计视图也按对象过滤，管理资格不自动增加知识正文和原始对话的阅读权。搜索、补读、预览和导出遵循相同约束，不从缓存补回已隐藏的对象、数量或旧版本内容。
 
@@ -82,18 +82,18 @@ Mira 从受信配置发现企业 OIDC 服务，核对签发方与回调，使用
 
 切换前核完整映射、截止证明、名单差异及负责人。设置与成员同代次生效，旧消息不能复权。明确撤销即阻断，先收后用时区分接收与应用状态。详见[专项验收](../../../../task/01-identity-and-space.md)。
 
-### 历史实现入口
+### 实现入口
 
-以下源码只用于历史实现审计，不能作为 DB03 的授权、接口或数据输入依据。
-
-- [会话入口](../../../../apps/api-java/src/main/java/io/mira/platform/Workbench.java)　`apps/api-java/src/main/java/io/mira/platform/Workbench.java`（原 `session.controller.ts` 已随 NestJS HTTP 入口移除）
-- [企业登录与协作身份](../../../../apps/api/src/modules/identity/oidc.ts)　`apps/api/src/modules/identity/oidc.ts`
-- [角色策略](../../../../apps/api/src/modules/identity/access.ts)　`apps/api/src/modules/identity/access.ts`
-- [团队邀请](../../../../apps/api/src/modules/teams/membership.ts)　`apps/api/src/modules/teams/membership.ts`
-- [成员变更](../../../../apps/api/src/modules/teams/workspace.ts)　`apps/api/src/modules/teams/workspace.ts`
-- [工作区可见副本](../../../../apps/api/src/modules/teams/projection.ts)　`apps/api/src/modules/teams/projection.ts`
-- [账号与会话](../../../../apps/api/src/infrastructure/storage/store.ts)　`apps/api/src/infrastructure/storage/store.ts`
-- [部署身份](../../../../apps/api/src/modules/connections/registry.ts)　`apps/api/src/modules/connections/registry.ts`
+- [企业登录](../../../../apps/web/src/modules/settings/access/components/EnterpriseLogin/index.vue)　`apps/web/src/modules/settings/access/components/EnterpriseLogin/index.vue`
+- [Java 身份](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Identity.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Identity.java`
+- [Hono 身份](../../../../apps/api-hono/src/modules/access/identity.ts)　`apps/api-hono/src/modules/access/identity.ts`
+- [Java 授权](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Authority.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Authority.java`
+- [Hono 授权](../../../../apps/api-hono/src/modules/access/authority.ts)　`apps/api-hono/src/modules/access/authority.ts`
+- [Java 空间](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Spaces.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Spaces.java`
+- [Hono 空间](../../../../apps/api-hono/src/modules/access/spaces.ts)　`apps/api-hono/src/modules/access/spaces.ts`
+- [成员和责任人](../../../../apps/web/src/modules/settings/team/pages/platform/index.vue)　`apps/web/src/modules/settings/team/pages/platform/index.vue`
+- [登录回归](../../../../tests/platform/db03-identity.test.mjs)　`tests/platform/db03-identity.test.mjs`
+- [空间回归](../../../../tests/platform/db03-spaces.test.mjs)　`tests/platform/db03-spaces.test.mjs`
 
 ---
 

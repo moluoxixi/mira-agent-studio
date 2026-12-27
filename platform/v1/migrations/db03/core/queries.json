@@ -1,0 +1,47 @@
+{
+  "installation": {
+    "mode": "one",
+    "params": {},
+    "select": ["installation_id", "backend", "format_no", "dialect", "verifier_ref", "state", "writer_epoch", "recovery_point", "capabilities", "baseline", "installed_ms"],
+    "from": "m_installation"
+  },
+  "core.install": {
+    "mode": "write",
+    "params": {"installationId": "text", "verifierRef": "text", "capabilities": "text", "baseline": "text", "installedMs": "int"},
+    "insert": "m_installation",
+    "values": {"installation_id": ":installationId", "backend": {"value": "java"}, "format_no": 3, "dialect": {"value": "sqlite"}, "verifier_ref": ":verifierRef", "state": {"value": "serving"}, "writer_epoch": 1, "recovery_point": 0, "capabilities": ":capabilities", "baseline": ":baseline", "installed_ms": ":installedMs"}
+  },
+  "core.installHono": {
+    "mode": "write",
+    "params": {"installationId": "text", "verifierRef": "text", "capabilities": "text", "baseline": "text", "installedMs": "int"},
+    "insert": "m_installation",
+    "values": {"installation_id": ":installationId", "backend": {"value": "hono"}, "format_no": 3, "dialect": {"value": "sqlite"}, "verifier_ref": ":verifierRef", "state": {"value": "serving"}, "writer_epoch": 1, "recovery_point": 0, "capabilities": ":capabilities", "baseline": ":baseline", "installed_ms": ":installedMs"}
+  },
+  "core.reopen": {
+    "mode": "write",
+    "params": {"baseline": "text", "capabilities": "text", "installationId": "text", "writerEpoch": "int"},
+    "update": "m_installation",
+    "set": {"writer_epoch": ["+", "writer_epoch", 1], "baseline": ":baseline", "capabilities": ":capabilities"},
+    "where": ["and", ["=", "installation_id", ":installationId"], ["=", "writer_epoch", ":writerEpoch"], ["=", "state", {"value": "serving"}]]
+  },
+  "core.tenant": {
+    "mode": "write",
+    "params": {"tenantId": "text"},
+    "insert": "m_tenant",
+    "values": {"tenant_id": ":tenantId"},
+    "conflict": {}
+  },
+  "core.put": {
+    "mode": "write",
+    "params": {"tenantId": "text", "contentId": "text", "purpose": "text", "digest": "text", "payload": "blob", "createdMs": "int"},
+    "insert": "m_tenant_content",
+    "values": {"tenant_id": ":tenantId", "content_id": ":contentId", "purpose": ":purpose", "digest": ":digest", "payload": ":payload", "created_ms": ":createdMs"}
+  },
+  "core.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "purpose": "text", "contentId": "text"},
+    "select": ["payload", "digest"],
+    "from": "m_tenant_content",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "purpose", ":purpose"], ["=", "content_id", ":contentId"]]
+  }
+}

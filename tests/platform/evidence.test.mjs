@@ -100,6 +100,20 @@ test('T18 | no certificate for an empty group, skipped sample or unrelated boot'
   assert.throws(() => readSuite(padded, { ...input, minimum: 2 }), /重复/)
   assert.throws(() => readSuite(tap().replace('1..1', '1..2'), input))
   assert.throws(() => readSuite(tap() + '# fail 1\n', input))
+  const independent = { ...input, group: 'independent' }
+  const boot = { ...sample, group: independent.group }
+  const replay = (...changes) => {
+    const restart = (change, i) =>
+      '# DB03-PROFILE ' + JSON.stringify({ ...boot, pid: boot.pid + i + 1, ...change })
+    const raw = tap(boot).replace(/^# DB03-JOURNEY.+$/m, changes.map(restart).join('\n'))
+    return readSuite(raw, independent)
+  }
+  const restored = { storage: 'restored' }
+  assert.throws(() => replay({}), /恢复库/)
+  assert.throws(() => replay(restored, {}), /恢复库/)
+  assert.throws(() => replay({ ...restored, install: 'other' }), /安装/)
+  assert.throws(() => replay({ ...restored, account: 'other' }), /账户/)
+  assert.equal(replay({}, restored, restored).boots.length, 4)
 })
 test('BA64 | changing both reports to the same wrong decision, lost receipt or duplicated charge cannot pass', () => {
   for (const change of [

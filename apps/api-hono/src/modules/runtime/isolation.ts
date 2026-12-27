@@ -1,6 +1,7 @@
+import type { Views } from '../core/public.ts'
 import { lstatSync, mkdirSync, rmdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { Database, Failure, changed, found, hash, id, type Db03Actor, type Row } from '../core/public.ts'
+import { Database, Failure, changed, found, hash, id, type Db03Actor } from '../core/public.ts'
 import { RuntimePart, consumer, state, type RuntimeService } from './service.ts'
 
 // Empty one-off working directories, never handed to a remote process or client.
@@ -10,8 +11,8 @@ export class Isolation extends RuntimePart {
     if (!this.access.rehearsal()) return
     for (const tenant of this.access.config.tenants) {
       const t = id(tenant, 'tenant')
-      for (const r of this.db.all('runtime.outstanding', t)) {
-        this.schedule(t, r.text('space_id'), r.text('run_id'), r.text('file_key'), r.number('expires_ms'))
+      for (const r of this.db.runtime.runtimeOutstanding({ tenantId: t })) {
+        this.schedule(t, r.space_id, r.run_id, r.file_key, r.expires_ms)
       }
     }
   }
@@ -35,7 +36,7 @@ export class Isolation extends RuntimePart {
     origin: string,
     env: string,
     purpose: string,
-    suite: Row,
+    suite: Views['RuntimeLatestView'],
     usage?: { agent?: string; basisId?: string; jobId?: string },
   ) {
     if (!origin.trim() || origin.length > 256 || !['trial', 'edit', 'delegate'].includes(purpose))
@@ -43,19 +44,25 @@ export class Isolation extends RuntimePart {
     const t = a.tenant,
       source = hash(a.space ?? '', origin),
       now = Date.now()
-    const prior = this.db.one('runtime.priorIsolation', t, s, a.actor, source)
+    const prior = this.db.runtime.runtimePriorIsolation({
+      tenantId: t,
+      spaceId: s,
+      ownerId: a.actor,
+      originHash: source,
+    })
     if (prior) {
       state(
-        env === prior.text('environment_id') &&
-          purpose === prior.text('purpose') &&
-          prior.number('expires_ms') > now &&
-          prior.fields.outcome == null,
+        env === prior.environment_id &&
+          purpose === prior.purpose &&
+          prior.expires_ms > now &&
+          prior.outcome == null,
       )
-      return prior.text('run_id')
+      return prior.run_id
     }
-    if (found(this.db.one('runtime.occupied', t)).number('n') >= 8) throw new Failure(429, 'RUNTIME_CAPACITY')
-    const expires = Math.min(suite.number('expires_ms'), now + 1000 * suite.number('timeout_seconds'))
-    state(expires > now + suite.number('reserve_seconds') * 1000)
+    if (found(this.db.runtime.runtimeOccupied({ tenantId: t })).n >= 8)
+      throw new Failure(429, 'RUNTIME_CAPACITY')
+    const expires = Math.min(suite.expires_ms, now + 1000 * suite.timeout_seconds)
+    state(expires > now + suite.reserve_seconds * 1000)
     const run = Database.id()
     this.budget.reserve(a, run, 'runtime.' + purpose, 100, usage)
     const root = this.path(run)
@@ -69,7 +76,18 @@ export class Isolation extends RuntimePart {
     this.db.afterRollback(() => this.remove(run, key))
     this.schedule(t, s, run, key, expires)
     changed(
-      this.db.update('runtime.isolate', t, s, run, a.actor, source, purpose, env, key, a.space, expires),
+      this.db.runtime.runtimeIsolate({
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        ownerId: a.actor,
+        originHash: source,
+        purpose,
+        environmentId: env,
+        fileKey: key,
+        consumerSpace: a.space,
+        expiresMs: expires,
+      }),
     )
     this.budget.sent(a, run)
     return run
@@ -87,23 +105,22 @@ export class Isolation extends RuntimePart {
   }
 
   close(a: Db03Actor, run: string, success: boolean) {
-    const row = found(this.db.one('runtime.byOwner', a.tenant, a.actor, run))
+    const row = found(this.db.runtime.runtimeByOwner({ tenantId: a.tenant, ownerId: a.actor, runId: run }))
     if (consumer(row) !== a.space) throw Failure.invisible()
-    if (row.fields.outcome != null) {
-      state(success === (row.text('outcome') === 'done'))
+    if (row.outcome != null) {
+      state(success === (row.outcome === 'done'))
       return
     }
-    if (success) state(row.number('expires_ms') > Date.now())
-    this.remove(run, row.text('file_key'))
+    if (success) state(row.expires_ms > Date.now())
+    this.remove(run, row.file_key)
     changed(
-      this.db.update(
-        'runtime.cleaned',
-        success ? 'done' : 'aborted',
-        Date.now(),
-        a.tenant,
-        row.text('space_id'),
-        run,
-      ),
+      this.db.runtime.runtimeCleaned({
+        outcome: success ? 'done' : 'aborted',
+        cleanedMs: Date.now(),
+        tenantId: a.tenant,
+        spaceId: row.space_id,
+        runId: run,
+      }),
     )
     this.budget.settle(a, run, 60)
   }
@@ -113,15 +130,15 @@ export class Isolation extends RuntimePart {
       () => {
         try {
           this.db.transaction(() => {
-            const row = this.db.one('runtime.isolation', t, s, run)
+            const row = this.db.runtime.runtimeIsolation({ tenantId: t, spaceId: s, runId: run })
             if (!row) this.remove(run, key)
-            else if (row.fields.outcome == null) {
+            else if (row.outcome == null) {
               if (Date.now() < expires) this.schedule(t, s, run, key, expires)
               else
                 this.close(
                   {
                     tenant: t,
-                    actor: row.text('owner_id'),
+                    actor: row.owner_id,
                     space: consumer(row),
                     sessionId: '',
                     identityEpoch: 0,

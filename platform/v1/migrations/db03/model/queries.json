@@ -1,0 +1,246 @@
+{
+  "conn.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "connectionId": "text"},
+    "insert": "m_connection",
+    "values": {"tenant_id": ":tenantId", "connection_id": ":connectionId", "revision": 1, "state": {"value": "active"}}
+  },
+  "conn.head": {
+    "mode": "one",
+    "params": {"tenantId": "text", "connectionId": "text"},
+    "select": ["tenant_id", "connection_id", "revision", "state"],
+    "from": "m_connection",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "connection_id", ":connectionId"]]
+  },
+  "conn.save": {
+    "mode": "write",
+    "params": {"tenantId": "text", "connectionId": "text", "connRev": "int", "kind": "text", "targetRef": "text", "fingerprint": "text", "createdMs": "int"},
+    "insert": "m_connection_version",
+    "values": {"tenant_id": ":tenantId", "connection_id": ":connectionId", "conn_rev": ":connRev", "kind": ":kind", "target_ref": ":targetRef", "fingerprint": ":fingerprint", "created_ms": ":createdMs"}
+  },
+  "conn.change": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "connectionId": "text", "revision": "int"},
+    "update": "m_connection",
+    "set": {"revision": ["+", "revision", 1], "state": ":state"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "connection_id", ":connectionId"],
+      ["=", "state", {"value": "active"}],
+      ["=", "revision", ":revision"]
+    ]
+  },
+  "conn.version": {
+    "mode": "one",
+    "params": {"tenantId": "text", "connectionId": "text", "connRev": "int"},
+    "select": ["v.tenant_id", "v.connection_id", "v.conn_rev", "v.kind", "v.target_ref", "v.fingerprint", "v.created_ms", "c.state"],
+    "from": {"table": "m_connection_version", "as": "v"},
+    "joins": [{"from": {"table": "m_connection", "as": "c"}, "using": ["tenant_id", "connection_id"]}],
+    "where": ["and", ["=", "v.tenant_id", ":tenantId"], ["=", "v.connection_id", ":connectionId"], ["=", "v.conn_rev", ":connRev"]]
+  },
+  "conn.list": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": [{"as": "id", "expr": "v.connection_id"}, {"as": "version", "expr": "v.conn_rev"}, "c.revision", "c.state", "v.kind", {"as": "createdMs", "expr": "v.created_ms"}],
+    "from": {"table": "m_connection_version", "as": "v"},
+    "joins": [{"from": {"table": "m_connection", "as": "c"}, "using": ["tenant_id", "connection_id"]}],
+    "where": ["=", "v.tenant_id", ":tenantId"],
+    "order": ["v.connection_id", "-v.conn_rev"]
+  },
+  "conn.grant": {
+    "mode": "one",
+    "params": {"tenantId": "text", "connectionId": "text", "connRev": "int", "spaceId": "text", "purpose": "text", "agentId": "text"},
+    "select": ["tenant_id", "connection_id", "conn_rev", "space_id", "purpose", "agent_id", "revision", "state", "expires_ms"],
+    "from": "m_connection_grant",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "connection_id", ":connectionId"],
+      ["=", "conn_rev", ":connRev"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "purpose", ":purpose"],
+      ["=", "agent_id", ":agentId"]
+    ]
+  },
+  "conn.grants": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": [{"as": "id", "expr": "connection_id"}, {"as": "version", "expr": "conn_rev"}, {"as": "target", "expr": "space_id"}, "purpose", {"as": "agentId", "expr": "agent_id"}, "revision", "state", {"as": "expiresMs", "expr": "expires_ms"}],
+    "from": "m_connection_grant",
+    "where": ["=", "tenant_id", ":tenantId"],
+    "order": ["connection_id", "conn_rev", "space_id", "purpose"]
+  },
+  "conn.issue": {
+    "mode": "write",
+    "params": {"tenantId": "text", "connectionId": "text", "connRev": "int", "spaceId": "text", "purpose": "text", "agentId": "text", "revision": "int", "state": "text", "expiresMs": "int"},
+    "insert": "m_connection_grant",
+    "values": {"tenant_id": ":tenantId", "connection_id": ":connectionId", "conn_rev": ":connRev", "space_id": ":spaceId", "purpose": ":purpose", "agent_id": ":agentId", "revision": ":revision", "state": ":state", "expires_ms": ":expiresMs"},
+    "conflict": {"keys": ["tenant_id", "connection_id", "conn_rev", "space_id", "purpose", "agent_id"], "set": {"state": "excluded.state", "expires_ms": "excluded.expires_ms", "revision": "excluded.revision"}, "where": ["=", ["+", "revision", 1], "excluded.revision"]}
+  },
+  "conn.impact": {
+    "mode": "all",
+    "params": {"tenantId": "text", "connectionId": "text"},
+    "select": [{"as": "id", "expr": "model_id"}, {"as": "version", "expr": "model_ver"}, {"as": "connectionRevision", "expr": "conn_rev"}, "state"],
+    "from": "m_model_config",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "connection_id", ":connectionId"]],
+    "order": ["model_id", "model_ver"]
+  },
+  "conn.clear": {
+    "mode": "write",
+    "params": {"tenantId": "text", "connectionId": "text"},
+    "update": "m_tenant_settings",
+    "set": {"default_model_id": null, "default_model_ver": null, "model_settings_rev": ["+", "model_settings_rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_model_config", "as": "m"}, "where": ["and", ["=", "m.tenant_id", "m_tenant_settings.tenant_id"], ["=", "m.connection_id", ":connectionId"], ["=", "m.model_id", "m_tenant_settings.default_model_id"], ["=", "m.model_ver", "m_tenant_settings.default_model_ver"]]}]
+    ]
+  },
+  "model.save": {
+    "mode": "write",
+    "params": {"tenantId": "text", "modelId": "text", "modelVer": "int", "connectionId": "text", "connRev": "int", "model": "text", "contextLimit": "int", "maxOutput": "int", "digest": "text", "author": "text", "createdMs": "int"},
+    "insert": "m_model_config",
+    "values": {"tenant_id": ":tenantId", "model_id": ":modelId", "model_ver": ":modelVer", "connection_id": ":connectionId", "conn_rev": ":connRev", "model": ":model", "context_limit": ":contextLimit", "max_output": ":maxOutput", "digest": ":digest", "author": ":author", "created_ms": ":createdMs", "evidence_id": null, "state": {"value": "draft"}}
+  },
+  "model.last": {
+    "mode": "one",
+    "params": {"tenantId": "text", "modelId": "text"},
+    "types": {"revision": "int"},
+    "select": [{"as": "revision", "expr": ["coalesce", ["max", "model_ver"], 0]}],
+    "from": "m_model_config",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "model_id", ":modelId"]]
+  },
+  "model.version": {
+    "mode": "one",
+    "params": {"tenantId": "text", "modelId": "text", "modelVer": "int"},
+    "select": ["tenant_id", "model_id", "model_ver", "connection_id", "conn_rev", "model", "context_limit", "max_output", "digest", "author", "created_ms", "evidence_id", "state"],
+    "from": "m_model_config",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "model_id", ":modelId"], ["=", "model_ver", ":modelVer"]]
+  },
+  "model.change": {
+    "mode": "write",
+    "params": {"state": "text", "evidenceId": "text?", "tenantId": "text", "modelId": "text", "modelVer": "int", "previousState": "text"},
+    "update": "m_model_config",
+    "set": {"state": ":state", "evidence_id": ["coalesce", ":evidenceId", "evidence_id"]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "model_id", ":modelId"], ["=", "model_ver", ":modelVer"], ["=", "state", ":previousState"]]
+  },
+  "model.settings": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "select": ["default_model_id", "default_model_ver", "model_settings_rev"],
+    "from": "m_tenant_settings",
+    "where": ["=", "tenant_id", ":tenantId"]
+  },
+  "model.choose": {
+    "mode": "write",
+    "params": {"defaultModelId": "text?", "defaultModelVer": "int?", "tenantId": "text", "modelSettingsRev": "int"},
+    "update": "m_tenant_settings",
+    "set": {"default_model_id": ":defaultModelId", "default_model_ver": ":defaultModelVer", "model_settings_rev": ["+", "model_settings_rev", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "model_settings_rev", ":modelSettingsRev"]]
+  },
+  "model.clear": {
+    "mode": "write",
+    "params": {"tenantId": "text", "defaultModelId": "text", "defaultModelVer": "int"},
+    "update": "m_tenant_settings",
+    "set": {"default_model_id": null, "default_model_ver": null, "model_settings_rev": ["+", "model_settings_rev", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "default_model_id", ":defaultModelId"], ["=", "default_model_ver", ":defaultModelVer"]]
+  },
+  "model.list": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": [{"as": "id", "expr": "model_id"}, {"as": "version", "expr": "model_ver"}, {"as": "connectionId", "expr": "connection_id"}, {"as": "connectionRevision", "expr": "conn_rev"}, "model", {"as": "maxOutput", "expr": "max_output"}, {"as": "contextLimit", "expr": "context_limit"}, "state", {"as": "runId", "expr": "evidence_id"}],
+    "from": "m_model_config",
+    "where": ["=", "tenant_id", ":tenantId"],
+    "order": ["model_id", "-model_ver"]
+  },
+  "model.runs": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": [{"as": "runId", "expr": "run_id"}, {"as": "id", "expr": "target_id"}, {"as": "version", "expr": "target_rev"}, "state", {"as": "createdMs", "expr": "created_ms"}],
+    "from": "m_test_run",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "kind", {"value": "model"}]],
+    "order": ["-created_ms"],
+    "limit": 100
+  },
+  "model.impact": {
+    "mode": "all",
+    "params": {"tenantId": "text", "modelId": "text", "modelVer": "int"},
+    "types": {"calls": "int"},
+    "select": ["purpose", "state", {"as": "calls", "expr": ["count"]}],
+    "from": "m_model_delivery",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "model_id", ":modelId"], ["=", "model_ver", ":modelVer"]],
+    "group": ["purpose", "state"]
+  },
+  "test.start": {
+    "mode": "write",
+    "params": {"tenantId": "text", "runId": "text", "kind": "text", "targetId": "text", "targetRev": "int", "digest": "text", "actor": "text", "spaceId": "text", "createdMs": "int"},
+    "insert": "m_test_run",
+    "values": {"tenant_id": ":tenantId", "run_id": ":runId", "kind": ":kind", "target_id": ":targetId", "target_rev": ":targetRev", "digest": ":digest", "actor": ":actor", "space_id": ":spaceId", "state": {"value": "pending"}, "created_ms": ":createdMs", "finished_ms": null, "proof_id": null}
+  },
+  "test.finish": {
+    "mode": "write",
+    "params": {"state": "text", "finishedMs": "int?", "proofId": "text?", "tenantId": "text", "runId": "text"},
+    "update": "m_test_run",
+    "set": {"state": ":state", "finished_ms": ":finishedMs", "proof_id": ":proofId"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "run_id", ":runId"], ["=", "state", {"value": "pending"}]]
+  },
+  "test.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "runId": "text", "kind": "text"},
+    "select": ["tenant_id", "run_id", "kind", "target_id", "target_rev", "digest", "actor", "space_id", "state", "created_ms", "finished_ms", "proof_id"],
+    "from": "m_test_run",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "run_id", ":runId"], ["=", "kind", ":kind"]]
+  },
+  "test.allocate": {
+    "mode": "write",
+    "params": {"tenantId": "text", "runId": "text", "allocationId": "text", "environmentId": "text", "revision": "int", "createdMs": "int"},
+    "insert": "m_test_allocation",
+    "values": {"tenant_id": ":tenantId", "run_id": ":runId", "allocation_id": ":allocationId", "environment_id": ":environmentId", "revision": ":revision", "state": {"value": "held"}, "created_ms": ":createdMs", "released_ms": null}
+  },
+  "test.release": {
+    "mode": "write",
+    "params": {"releasedMs": "int?", "tenantId": "text", "runId": "text"},
+    "update": "m_test_allocation",
+    "set": {"state": {"value": "released"}, "released_ms": ":releasedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "run_id", ":runId"], ["=", "state", {"value": "held"}]]
+  },
+  "model.deliver": {
+    "mode": "write",
+    "params": {"tenantId": "text", "origin": "text", "actor": "text", "spaceId": "text", "purpose": "text", "modelId": "text", "modelVer": "int", "grantRev": "int", "inputDigest": "text", "createdMs": "int"},
+    "insert": "m_model_delivery",
+    "values": {"tenant_id": ":tenantId", "origin": ":origin", "actor": ":actor", "space_id": ":spaceId", "purpose": ":purpose", "model_id": ":modelId", "model_ver": ":modelVer", "grant_rev": ":grantRev", "input_digest": ":inputDigest", "state": {"value": "sent"}, "response_id": null, "tokens": null, "created_ms": ":createdMs", "finished_ms": null}
+  },
+  "model.finish": {
+    "mode": "write",
+    "params": {"state": "text", "responseId": "text?", "tokens": "int?", "finishedMs": "int?", "tenantId": "text", "origin": "text"},
+    "update": "m_model_delivery",
+    "set": {"state": ":state", "response_id": ":responseId", "tokens": ":tokens", "finished_ms": ":finishedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin", ":origin"], ["=", "state", {"value": "sent"}]]
+  },
+  "model.delivery": {
+    "mode": "one",
+    "params": {"tenantId": "text", "origin": "text"},
+    "select": ["tenant_id", "origin", "actor", "space_id", "purpose", "model_id", "model_ver", "grant_rev", "input_digest", "state", "response_id", "tokens", "created_ms", "finished_ms"],
+    "from": "m_model_delivery",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "origin", ":origin"]]
+  },
+  "model.pendingImpact": {
+    "mode": "one",
+    "params": {"tenantId": "text", "modelId": "text", "modelVer": "int"},
+    "types": {"pending": "int", "heldE8": "int"},
+    "select": [{"as": "pending", "expr": ["count"]}, {"as": "heldE8", "expr": ["coalesce", ["sum", "c.max_e8"], 0]}],
+    "from": {"table": "m_model_delivery", "as": "d"},
+    "joins": [{"from": {"table": "m_metered_call", "as": "c"}, "on": ["and", ["=", "c.tenant_id", "d.tenant_id"], ["=", "c.origin_key", "d.origin"]]}],
+    "where": ["and",
+      ["=", "d.tenant_id", ":tenantId"],
+      ["=", "d.model_id", ":modelId"],
+      ["=", "d.model_ver", ":modelVer"],
+      ["in", "c.state", {"value": "held"}, {"value": "sent"}]
+    ]
+  },
+  "model.interrupted": {
+    "mode": "write",
+    "params": {"finishedMs": "int?", "tenantId": "text"},
+    "update": "m_model_delivery",
+    "set": {"state": {"value": "unknown"}, "finished_ms": ":finishedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "state", {"value": "sent"}]]
+  }
+}

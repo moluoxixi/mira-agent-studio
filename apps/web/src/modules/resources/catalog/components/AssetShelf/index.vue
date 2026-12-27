@@ -7,7 +7,9 @@ import { ResourceNotice } from '../../../authoring/ui'
 import type { AssetDesk } from '../../composables/useAssetDesk'
 import { distributionIssue } from '../../assets'
 
-const { desk } = defineProps<{ desk: AssetDesk }>()
+const { desk, publishIssue } = defineProps<{ desk: AssetDesk; publishIssue?: string }>()
+const title = computed({ get: () => desk.title, set: (value) => desk.setTitle(value) })
+const before = computed({ get: () => desk.before, set: (value) => desk.setBefore(value) })
 const keyword = ref('')
 const filtered = computed(() =>
   desk.shelf.filter((item) => item.title.toLowerCase().includes(keyword.value.trim().toLowerCase())),
@@ -117,7 +119,7 @@ function selectVersion(event: Event) {
         <Btn
           v-if="desk.owner && desk.selected.state === 'draft' && can(domain + 'publish')"
           class="secondary"
-          :why="pristine || (!desk.active && '请先核对草稿内容并开通读取权限')"
+          :why="pristine || (!desk.active && '请先核对草稿内容并开通读取权限') || publishIssue"
           @click="desk.publish"
           >发布此修订</Btn
         >
@@ -128,17 +130,12 @@ function selectVersion(event: Event) {
         <code>{{ desk.selected.digest }}</code>
       </details>
       <section
-        v-if="
-          desk.selected?.state === 'published' &&
-          desk.previous.length &&
-          desk.eligible &&
-          can(domain + 'diff')
-        "
+        v-if="desk.selected?.state === 'published' && desk.previous.length && desk.canCompare"
         class="comparison"
       >
         <div class="p-row">
           <label class="p-row"
-            >对比版本<select v-model="desk.before" @change="desk.diff = undefined">
+            >对比版本<select v-model="before">
               <option v-for="entry in desk.previous" :key="entry.revision" :value="entry.revision">
                 版本 {{ entry.revision }}
               </option>
@@ -165,7 +162,7 @@ function selectVersion(event: Event) {
         </p>
         <label class="p-field"
           >{{ name }}名称<input
-            v-model="desk.title"
+            v-model="title"
             required
             maxlength="100"
             :readonly="desk.readonly || !!desk.op.reason"

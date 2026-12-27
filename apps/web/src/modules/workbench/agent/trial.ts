@@ -1,4 +1,5 @@
 import { isTrialFrame, isAgentReview, type AgentReview, type TrialResult } from '@mira/contracts/agent-studio'
+import type { ResourceCommand } from '@mira/contracts/operations'
 import { PlatformError, post, trialStream } from '../../../utils/request/platform.ts'
 import { agentEndpoints } from './api.ts'
 import type { DraftChange } from './client.ts'
@@ -17,7 +18,9 @@ type Check = {
   review?: AgentReview
 }
 
-export async function trialStatus(key: Omit<DraftChange, 'requestId'>, signal: AbortSignal) {
+type DraftRevision = Omit<DraftChange, 'requestId'>
+
+export async function trialStatus(key: DraftRevision, signal: AbortSignal) {
   const data = await post<Check>(agentEndpoints.agents + 'readiness', key, signal)
   check(
     data.draftRevision === key.expectedRevision &&
@@ -43,21 +46,33 @@ export async function trialStatus(key: Omit<DraftChange, 'requestId'>, signal: A
 }
 
 export async function testDraft(
-  change: DraftChange,
-  test: ({ question: string } | { sampleId: string }) & { delivery?: 'stream' | 'whole' },
+  change: DraftRevision & ResourceCommand & { expectedSampleRevision?: number },
+  test: ({ question: string; sampleId?: never } | { sampleId: string; question?: never }) & {
+    delivery?: 'stream' | 'whole'
+  },
   signal: AbortSignal,
   progress: (result: TrialResult, confirming: boolean) => void,
+  isolated = false,
 ) {
   let current: TrialResult | undefined
   let received = false
   for await (const raw of trialStream(agentEndpoints.trial, { ...change, ...test }, signal)) {
     const lines = raw.split(/\r?\n/)
     check(lines.length === 2 && lines[1].startsWith('data: '))
-    const frame: unknown = JSON.parse(lines[1].slice(6))
+    let frame: unknown
+    try {
+      frame = JSON.parse(lines[1].slice(6))
+    } catch {
+      throw new PlatformError(502, 'BAD_RESPONSE')
+    }
     check(isTrialFrame(frame) && lines[0] === 'event: ' + frame.type)
     if (frame.type === 'error') throw new PlatformError(409, frame.code)
+    if (change.lookupOnly) check(frame.type === 'result')
     if (frame.type === 'result') {
       const result = frame.result
+      check(!test.delivery || result.delivery === test.delivery)
+      if (result.report) check(isolated && 'sampleId' in test && result.report.sampleId === test.sampleId)
+      if (isolated && ['verified', 'failed'].includes(result.state)) check(result.report)
       // A replay can consist solely of the already committed result.
       if (current) {
         check(result.runId === current.runId && result.delivery === current.delivery)

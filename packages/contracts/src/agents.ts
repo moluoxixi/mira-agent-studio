@@ -3,7 +3,7 @@ import type { CheckRule } from './quality.ts'
 
 // Keep the original endpoint and capability IDs for approval, evidence and
 // employee grants. Each selected tool can additionally be pinned to one MCP.
-export type McpRoute = {
+type McpRoute = {
   id: string
   server: string
   definition: string
@@ -43,7 +43,7 @@ export type Sample = {
   required?: boolean
 }
 export type Score = { passed: number; failed: number; untested: number }
-export type Link = { id: string; v: number; brief: string; review?: boolean; requireLookup?: boolean }
+type Link = { id: string; v: number; brief: string; review?: boolean; requireLookup?: boolean }
 export type AgentDirectory = {
   id: string
   name: string

@@ -1,4 +1,4 @@
-import { availableForReview } from '../agents/public.ts'
+import { availableForReview } from '../../domain/agent-releases.ts'
 import { canPublish, liveOf, roles, type Action } from '@mira/domain/types'
 import { allow, check, number, required, text, uid } from '../../domain/core.ts'
 import { revokeSkillGrants } from '../skills/public.ts'

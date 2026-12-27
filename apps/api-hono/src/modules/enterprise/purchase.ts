@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -12,10 +14,8 @@ import {
   space,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
-import { INPUT, OUTPUT, RECEIPT, WRITE, expect, optional, type Ledger } from './ledger.ts'
-import { Shipment } from './shipment.ts'
+import { INPUT, OUTPUT, RECEIPT, WRITE, expect, type Ledger } from './ledger.ts'
 
 export const TOOL = 'purchase_fulfillment'
 export type Buyer = { actor: Db03Actor; approver: string; staffId?: string }
@@ -25,43 +25,18 @@ const fingerprint = (step: string, args: Json) => hash(TOOL, step, digest(args))
 // registered assignment determine the buyer, never the submitted form.
 export class Purchase {
   readonly ledger: Ledger
-  readonly dispatch: Shipment
   constructor(ledger: Ledger) {
     this.ledger = ledger
-    this.dispatch = new Shipment(this)
   }
 
-  private operation(a: Db03Actor, input: Json) {
+  operation(a: Db03Actor, input: Json) {
     const { db, endpoint } = this.ledger
-    return db
-      .one('enterprise.purchaseOperation', a.tenant, endpoint.client, space(a), id(input, 'operationId'))
-      ?.text('call_id')
-  }
-  handles(a: Db03Actor, input: Json) {
-    if ('id' in input)
-      return this.ledger.db.transaction(
-        () => this.ledger.row(a.tenant, id(input, 'id')).text('tool') === TOOL,
-      )
-    if ('operationId' in input) return this.ledger.db.transaction(() => !!this.operation(a, input))
-    return input.tool === TOOL
-  }
-
-  handle(a: Db03Actor, operation: string, input: Json) {
-    switch (operation) {
-      case 'enterprise.prepare':
-        return this.prepare(a, input)
-      case 'enterprise.confirm':
-        return this.confirm(a, input)
-      case 'enterprise.receipt': {
-        shape(input, 'id' in input ? 'id' : 'operationId')
-        const call =
-          'id' in input ? id(input, 'id') : this.ledger.db.transaction(() => this.operation(a, input))
-        if (!call) throw Failure.invisible()
-        return this.dispatch.receipt(a, call)
-      }
-      default:
-        throw Failure.forbidden()
-    }
+    return db.enterprise.enterprisePurchaseOperation({
+      tenantId: a.tenant,
+      installationRef: endpoint.client,
+      spaceId: space(a),
+      operationId: id(input, 'operationId'),
+    })?.call_id
   }
 
   private buyer(a: Db03Actor, job: string, write: boolean): Buyer {
@@ -74,16 +49,16 @@ export class Purchase {
     return buyer
   }
 
-  owner(a: Db03Actor, item: Row, write: boolean) {
-    if (item.text('tool') !== TOOL || item.text('space_id') !== space(a)) throw Failure.forbidden()
-    const buyer = this.buyer(a, item.text('job_id'), write)
-    this.ledger.owned(buyer.actor, item.text('call_id'))
+  owner(a: Db03Actor, item: Views['EnterpriseOriginalView'], write: boolean) {
+    if (item.tool !== TOOL || item.space_id !== space(a)) throw Failure.forbidden()
+    const buyer = this.buyer(a, requiredColumn(item.job_id), write)
+    this.ledger.owned(buyer.actor, item.call_id)
     return buyer
   }
 
-  current(buyer: Buyer, item: Row) {
-    const state = this.ledger.jobs.purchaseState(buyer.actor, item.text('job_id'))
-    expect(state.purchaseStep === item.text('step_id') && state.callId === item.text('call_id'))
+  current(buyer: Buyer, item: Views['EnterpriseOriginalView']) {
+    const state = this.ledger.jobs.purchaseState(buyer.actor, requiredColumn(item.job_id))
+    expect(state.purchaseStep === item.step_id && state.callId === item.call_id)
     return state
   }
 
@@ -92,48 +67,48 @@ export class Purchase {
     const key = step === 'reserve' ? 'purchase' : step === 'ship' ? 'reserve' : null
     if (!key) throw Failure.invalid()
     const { db, endpoint, access } = this.ledger
-    const prior = found(db.one('enterprise.original', a.tenant, endpoint.client, job, key, 1))
-    this.ledger.owned(a, prior.text('call_id'))
-    expect(
-      prior.text('tool') === TOOL &&
-        prior.text('state') === 'succeeded' &&
-        prior.fields.operation_status === 'done' &&
-        !!prior.fields.operation_id &&
-        !!prior.fields.receipt_ref,
+    const prior = found(
+      db.enterprise.enterpriseOriginal({
+        tenantId: a.tenant,
+        installationRef: endpoint.client,
+        jobId: job,
+        stepId: key,
+        ordinal: 1,
+      }),
     )
-    const receipt = access.content(a, OUTPUT, prior.text('receipt_ref'))
+    this.ledger.owned(a, prior.call_id)
     expect(
-      receipt.operationId === prior.text('operation_id') && receipt.step === key && receipt.status === 'done',
+      prior.tool === TOOL &&
+        prior.state === 'succeeded' &&
+        prior.operation_status === 'done' &&
+        !!prior.operation_id &&
+        !!prior.receipt_ref,
     )
+    const receipt = access.content(a, OUTPUT, requiredColumn(prior.receipt_ref))
+    expect(receipt.operationId === prior.operation_id && receipt.step === key && receipt.status === 'done')
     return prior
   }
-  previousId(a: Db03Actor, item: Row) {
-    const prior = this.previous(a, item.text('job_id'), item.text('step_id'))
+  previousId(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+    const prior = this.previous(a, requiredColumn(item.job_id), item.step_id)
     if (!prior) return null
-    expect(prior.text('input_ref') === item.text('input_ref'))
-    return prior.text('operation_id')
+    expect(prior.input_ref === item.input_ref)
+    return prior.operation_id
   }
-  args(a: Db03Actor, item: Row) {
-    const params = this.ledger.access.content(a, INPUT, item.text('input_ref'))
-    expect(fingerprint(item.text('step_id'), params) === item.text('input_digest'))
+  args(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+    const params = this.ledger.access.content(a, INPUT, item.input_ref)
+    expect(fingerprint(item.step_id, params) === item.input_digest)
     return params
   }
-  view(a: Db03Actor, item: Row): Json {
-    return { ...this.ledger.view(item), step: item.text('step_id'), args: this.args(a, item) }
+  view(a: Db03Actor, item: Views['EnterpriseOriginalView']): Json {
+    return { ...this.ledger.view(item), step: item.step_id, args: this.args(a, item) }
   }
 
   private announce(a: Db03Actor, call: string) {
     const item = this.ledger.row(a.tenant, call)
-    this.ledger.jobs.toolResult(
-      a,
-      item.text('job_id'),
-      call,
-      item.text('state'),
-      optional(item, 'operation_id'),
-    )
+    this.ledger.jobs.toolResult(a, requiredColumn(item.job_id), call, item.state, item.operation_id)
     return this.view(a, item)
   }
-  private prepare(a: Db03Actor, input: Json) {
+  prepare(a: Db03Actor, input: Json) {
     shape(input, 'requestId', 'jobId', 'step', 'ordinal', 'tool', 'args')
     const job = id(input, 'jobId'),
       step = id(input, 'step'),
@@ -157,35 +132,40 @@ export class Purchase {
         expect(state.purchaseStep === step)
         const prior = this.previous(who, job, step)
         const args = prior ? this.args(who, prior) : params
-        const original = db.one('enterprise.original', a.tenant, endpoint.client, job, step, 1)
+        const original = db.enterprise.enterpriseOriginal({
+          tenantId: a.tenant,
+          installationRef: endpoint.client,
+          jobId: job,
+          stepId: step,
+          ordinal: 1,
+        })
         const key = fingerprint(step, args)
         if (original) {
-          this.ledger.owned(who, original.text('call_id'))
-          if (original.text('input_digest') !== key) throw new Failure(409, 'SUBMISSION_CONFLICT')
+          this.ledger.owned(who, original.call_id)
+          if (original.input_digest !== key) throw new Failure(409, 'SUBMISSION_CONFLICT')
           return this.view(who, original)
         }
         expect(state.state === 'waiting' && !state.callId)
         const call = Database.id()
         changed(
-          db.update(
-            'enterprise.prepare',
-            a.tenant,
-            call,
-            endpoint.client,
-            space(a),
-            who.actor,
-            who.identityEpoch,
-            access.member(who, space(who)),
-            job,
-            step,
-            1,
-            TOOL,
-            'procurement.' + step,
-            key,
-            prior ? prior.text('input_ref') : access.putContent(who, INPUT, args),
-            'confirmation',
-            Date.now(),
-          ),
+          db.enterprise.enterprisePrepare({
+            tenantId: a.tenant,
+            callId: call,
+            installationRef: endpoint.client,
+            spaceId: space(a),
+            memberId: who.actor,
+            identityEpoch: who.identityEpoch,
+            membershipEpoch: access.member(who, space(who)),
+            jobId: job,
+            stepId: step,
+            ordinal: 1,
+            tool: TOOL,
+            action: 'procurement.' + step,
+            inputDigest: key,
+            inputRef: prior ? prior.input_ref : access.putContent(who, INPUT, args),
+            state: 'confirmation',
+            updatedMs: Date.now(),
+          }),
         )
         return this.announce(who, call)
       },
@@ -195,12 +175,12 @@ export class Purchase {
       },
     )
   }
-  private confirm(a: Db03Actor, input: Json) {
+  confirm(a: Db03Actor, input: Json) {
     shape(input, 'requestId', 'id', 'expectedRevision', 'decision')
     const call = id(input, 'id'),
       decision = id(input, 'decision')
     if (!['confirm', 'reject'].includes(decision)) throw Failure.invalid()
-    const { db, access } = this.ledger
+    const { access } = this.ledger
     return access.command(
       a,
       'enterprise.confirm',
@@ -211,45 +191,18 @@ export class Purchase {
           buyer = this.owner(a, item, true)
         if (buyer.approver !== a.actor) throw Failure.forbidden()
         const revision = positive(input, 'expectedRevision')
-        expect(revision === item.number('revision') && item.text('state') === 'confirmation')
+        expect(revision === item.revision && item.state === 'confirmation')
         const state = this.current(buyer, item)
         expect(state.state === 'waiting' || state.state === 'confirm')
         this.args(buyer.actor, item)
         this.previousId(buyer.actor, item)
-        const now = Date.now(),
-          expires = now + 300000
         const intent = access.putContent(a, 'enterprise-confirmation', {
           session: a.sessionId,
           epoch: a.identityEpoch,
           membership: access.member(a, space(a)),
           attemptId: id(state, 'attemptId'),
         })
-        changed(
-          db.update(
-            'enterprise.intent',
-            a.tenant,
-            call,
-            revision,
-            intent,
-            a.actor,
-            item.text('input_digest'),
-            decision,
-            now,
-            expires,
-          ),
-        )
-        changed(
-          db.update(
-            'enterprise.confirm',
-            decision === 'confirm' ? 'ready' : 'cancelled',
-            intent,
-            expires,
-            now,
-            a.tenant,
-            call,
-            revision,
-          ),
-        )
+        this.ledger.recordIntent(a, item, decision, intent)
         return this.announce(buyer.actor, call)
       },
       'enterprise.confirm',
@@ -262,38 +215,32 @@ export class Purchase {
   retry(a: Db03Actor, job: string, call: string) {
     const item = this.ledger.owned(a, call),
       buyer = this.owner(a, item, true)
-    expect(
-      item.text('job_id') === job &&
-        this.current(buyer, item).state === 'waiting' &&
-        !!item.fields.receipt_ref,
-    )
-    const evidence = this.ledger.access.content(a, OUTPUT, item.text('receipt_ref'))
+    expect(item.job_id === job && this.current(buyer, item).state === 'waiting' && !!item.receipt_ref)
+    const evidence = this.ledger.access.content(a, OUTPUT, requiredColumn(item.receipt_ref))
     expect(
       evidence.status === 'not_delivered' &&
-        evidence.operationId === item.fields.operation_id &&
-        evidence.revision === item.number('operation_revision') &&
-        evidence.step === item.text('step_id'),
+        evidence.operationId === item.operation_id &&
+        evidence.revision === item.operation_revision &&
+        evidence.step === item.step_id,
     )
     this.previousId(a, item)
-    changed(this.ledger.db.update('enterprise.retry', Date.now(), a.tenant, call, item.number('revision')))
+    changed(
+      this.ledger.db.enterprise.enterpriseRetry({
+        updatedMs: Date.now(),
+        tenantId: a.tenant,
+        callId: call,
+        revision: item.revision,
+      }),
+    )
     this.announce(a, call)
   }
 
-  async execute(a: Db03Actor, job: string, attempt: string) {
-    await this.ledger.access.refreshPrincipal(a)
-    await this.dispatch.execute(a, job, attempt)
-  }
-
-  summary(a: Db03Actor, item: Row) {
+  summary(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
     this.owner(a, item, false)
     const args = this.args(a, item)
-    expect(
-      item.text('step_id') === 'ship' &&
-        item.fields.operation_status === 'done' &&
-        !!this.previousId(a, item),
-    )
-    const receipt = this.ledger.access.content(a, OUTPUT, item.text('receipt_ref'))
-    expect(item.fields.operation_id === receipt.operationId && receipt.status === 'done')
+    expect(item.step_id === 'ship' && item.operation_status === 'done' && !!this.previousId(a, item))
+    const receipt = this.ledger.access.content(a, OUTPUT, requiredColumn(item.receipt_ref))
+    expect(item.operation_id === receipt.operationId && receipt.status === 'done')
     return (
       '采购单 ' +
       args.reference +

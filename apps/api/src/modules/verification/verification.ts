@@ -6,9 +6,8 @@
 //   const text = dataVerification?.safeAnswer ?? output.text
 //   const verification = verificationSummary(dataVerification, policySummary)
 // Jobs: save dataVerification only on the private WorkItem, clear it on
-// withholding/retry. Workroom: <VerificationPanel :item="j" @changed="load" />.
-// HTTP: POST /api/verification uses the existing jobs and quality tables.
-export { prepareVerification, type VerificationPlan, type ScanOptions } from './verification-plan.ts'
+// withholding/retry.
+export { prepareVerification } from './verification-plan.ts'
 export { verifyAnswer } from './verification-answer.ts'
 export { verificationApi } from './verification-api.ts'
 

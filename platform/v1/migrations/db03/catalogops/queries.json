@@ -1,0 +1,138 @@
+{
+  "catalogOps.pending": {
+    "mode": "all",
+    "params": {"tenantId":"text","spaceId":"text","person":"text","mine":"int","kind":"text","after":"text"},
+    "select": ["d.capability_id","d.source_revision","d.source_digest","d.revision","d.title","d.reason","c.kind","c.version","c.resource_id","c.delivery_mode","c.reference_id","c.reference_version"],
+    "from": {"table":"m_catalog_description","as":"d"},
+    "joins": [{"from":{"table":"m_capability","as":"c"},"using":["tenant_id","capability_id"]}],
+    "where": ["and",["=","d.tenant_id",":tenantId"],["=","d.space_id",":spaceId"],["=","c.target_space",":spaceId"],
+      ["=","d.state",{"value":"pending"}],["=","c.state",{"value":"active"}],["<>","c.delivery_mode",{"value":"gateway"}],
+      ["=","c.revision","d.source_revision"],["=","c.digest","d.source_digest"],
+      ["=",["=","d.proposer",":person"],":mine"],
+      ["or",["=",":kind",{"value":"all"}],["=","c.kind",":kind"]],[">","d.capability_id",":after"]],
+    "order": ["d.capability_id"],
+    "limit": 50
+  },
+  "catalogOps.feedback": {
+    "mode": "all",
+    "params": {"tenantId":"text","spaceId":"text","actor":"text","creationId":"text","planId":"text"},
+    "select": ["requirement_id","kind","revision","target_hash","reason"],
+    "from": "m_catalog_feedback",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","space_id",":spaceId"],["=","actor",":actor"],["=","creation_id",":creationId"],["=","plan_id",":planId"]],
+    "order": ["requirement_id","kind"]
+  },
+  "catalogOps.record": {
+    "mode": "write",
+    "params": {"tenantId":"text","spaceId":"text","actor":"text","creationId":"text","planId":"text","requirementId":"text","kind":"text","revision":"int","targetHash":"text","reason":"text","createdMs":"int"},
+    "insert": "m_catalog_feedback",
+    "values": {"tenant_id":":tenantId","space_id":":spaceId","actor":":actor","creation_id":":creationId","plan_id":":planId","requirement_id":":requirementId","kind":":kind","revision":":revision","target_hash":":targetHash","reason":":reason","created_ms":":createdMs"}
+  },
+  "catalogOps.changes": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "after": "int", "take": "int"},
+    "select": ["tenant_id", "space_id", "sequence", "kind", "capability_id", "term", "revision", "changed_ms"],
+    "from": "m_catalog_change",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], [">", "sequence", ":after"]],
+    "order": ["sequence"],
+    "limit": ":take"
+  },
+  "catalogOps.watermark": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": [{"as": "sequence", "expr": ["coalesce", ["max", "sequence"], 0]}],
+    "from": "m_catalog_change",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"]],
+    "types": {"sequence": "int"}
+  },
+  "catalogOps.notify": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "sequence": "int", "kind": "text", "capabilityId": "text?", "term": "text?", "revision": "int", "changedMs": "int"},
+    "insert": "m_catalog_change",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "sequence": ":sequence", "kind": ":kind", "capability_id": ":capabilityId", "term": ":term", "revision": ":revision", "changed_ms": ":changedMs"}
+  },
+  "catalogOps.term": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "term": "text"},
+    "select": ["definition", "state", "revision"],
+    "from": "m_catalog_term",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "term", ":term"]]
+  },
+  "catalogOps.terms": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "activeOnly": "int", "afterTerm": "text", "afterSpace": "text", "take": "int"},
+    "select": ["t.space_id", "t.term", "t.definition", "t.state", "t.revision", {"as": "ambiguous", "expr": ["and", ["=", "t.state", {"value": "active"}], ["exists", {"select": [1], "from": {"table": "m_catalog_term", "as": "peer"}, "where": ["and", ["=", "peer.tenant_id", "t.tenant_id"], ["=", "peer.space_id", ["case", "t.space_id", [[{"value": "@tenant"}, ":spaceId"]], {"value": "@tenant"}]], ["=", "peer.term", "t.term"], ["=", "peer.state", {"value": "active"}], ["<>", "peer.definition", "t.definition"]]}]]}],
+    "from": {"table": "m_catalog_term", "as": "t"},
+    "where": ["and",
+      ["=", "t.tenant_id", ":tenantId"],
+      ["in", "t.space_id", {"value": "@tenant"}, ":spaceId"],
+      ["or", ["=", ":activeOnly", 0], ["=", "t.state", {"value": "active"}]],
+      [">", ["tuple", "t.term", "t.space_id"], ["tuple", ":afterTerm", ":afterSpace"]]
+    ],
+    "order": ["t.term", "t.space_id"],
+    "limit": ":take",
+    "types": {"ambiguous": "int"}
+  },
+  "catalogOps.insertTerm": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "term": "text", "definition": "text", "actor": "text", "reason": "text", "changedMs": "int"},
+    "insert": "m_catalog_term",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "term": ":term", "definition": ":definition", "state": {"value": "active"}, "revision": 1, "changed_by": ":actor", "reason": ":reason", "changed_ms": ":changedMs"}
+  },
+  "catalogOps.updateTerm": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "term": "text", "expectedRevision": "int", "state": "text", "definition": "text", "actor": "text", "reason": "text", "changedMs": "int"},
+    "update": "m_catalog_term",
+    "set": {"definition": ":definition", "state": ":state", "revision": ["+", "revision", 1], "changed_by": ":actor", "reason": ":reason", "changed_ms": ":changedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "term", ":term"], ["=", "revision", ":expectedRevision"]]
+  },
+  "catalogOps.description": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "capabilityId": "text"},
+    "select": ["source_digest", "source_revision", "revision", "state", "title", "proposer", "reason", "decision_reason"],
+    "from": "m_catalog_description",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "capability_id", ":capabilityId"]],
+    "order": ["-revision"],
+    "limit": 1
+  },
+  "catalogOps.approved": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "capabilityId": "text", "digest": "text"},
+    "select": ["d.title", "d.revision"],
+    "from": {"table": "m_catalog_description", "as": "d"},
+    "joins": [
+      {"from": {"table": "m_capability", "as": "c"}, "on": ["and", ["=", "c.tenant_id", "d.tenant_id"], ["=", "c.capability_id", "d.capability_id"], ["=", "c.digest", "d.source_digest"], ["=", "c.revision", "d.source_revision"]]}
+    ],
+    "where": ["and",
+      ["=", "d.tenant_id", ":tenantId"],
+      ["=", "d.space_id", ":spaceId"],
+      ["=", "d.capability_id", ":capabilityId"],
+      ["=", "d.source_digest", ":digest"],
+      ["=", "d.state", {"value": "approved"}],
+      ["=", "c.state", {"value": "active"}]
+    ],
+    "order": ["-d.revision"],
+    "limit": 1
+  },
+  "catalogOps.propose": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "capabilityId": "text", "digest": "text", "sourceRevision": "int", "revision": "int", "title": "text", "actor": "text", "reason": "text", "proposedMs": "int"},
+    "insert": "m_catalog_description",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "capability_id": ":capabilityId", "source_digest": ":digest", "source_revision": ":sourceRevision", "revision": ":revision", "title": ":title", "state": {"value": "pending"}, "proposer": ":actor", "reason": ":reason", "proposed_ms": ":proposedMs"}
+  },
+  "catalogOps.decide": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "capabilityId": "text", "digest": "text", "sourceRevision": "int", "expectedRevision": "int", "state": "text", "actor": "text", "reason": "text", "decidedMs": "int"},
+    "update": "m_catalog_description",
+    "set": {"state": ":state", "reviewer": ":actor", "decision_reason": ":reason", "decided_ms": ":decidedMs", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "capability_id", ":capabilityId"],
+      ["=", "source_digest", ":digest"],
+      ["=", "source_revision", ":sourceRevision"],
+      ["=", "revision", ":expectedRevision"],
+      ["=", "state", {"value": "pending"}],
+      ["<>", "proposer", ":actor"]
+    ]
+  }
+}

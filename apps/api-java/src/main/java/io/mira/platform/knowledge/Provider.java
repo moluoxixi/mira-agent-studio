@@ -2,7 +2,7 @@ package io.mira.platform.knowledge;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import java.util.ArrayList;
 import java.util.List;

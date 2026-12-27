@@ -141,6 +141,13 @@ export class Delivery {
   }
 }
 export function consume(db: Database, domain: Domain, proof: DeliveryProof) {
-  if (db.update('delivery.consume', proof.nonce, domain + '.delivery', proof.digest, Date.now()) !== 1)
+  if (
+    db.access.deliveryConsume({
+      eventId: proof.nonce,
+      action: domain + '.delivery',
+      digest: proof.digest,
+      occurredMs: Date.now(),
+    }) !== 1
+  )
     throw Failure.forbidden()
 }

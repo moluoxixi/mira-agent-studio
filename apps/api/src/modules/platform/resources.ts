@@ -1,21 +1,22 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { platformQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { parse } from '../../infrastructure/storage/row.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { PlatformInfo, PlatformTeam } from '@mira/domain/web'
 import { allow, check, text, required } from '@mira/runner/guards'
 import { number } from '../../domain/core.ts'
-import { targets, changeConnection } from '../connections/public.ts'
+import { targets } from '../connections/public.ts'
+import { changeConnection } from '../egress/public.ts'
 
 // The operations view is deliberately separate from member state. Deployment
 // privileges do not allow reading drafts, documents, logs, or conversations.
-export function platform(store: Store, user: string, input: Action) {
+export function platform(store: Workspace, user: string, input: Action) {
   allow(store.registry.operator(user), '仅部署管理员可管理团队资源')
   const actor = store.account(user)
   const op = text(input.op)
   if (op === 'list') {
-    const teams: PlatformTeam[] = store.db
-      .prepare('SELECT body FROM spaces ORDER BY rowid')
-      .all()
+    const teams: PlatformTeam[] = platformQueries(store.db)
+      .listSpacesBody({})
       .map((row) => {
         const t = parse<Space>(row)
         return {
@@ -30,13 +31,9 @@ export function platform(store: Store, user: string, input: Action) {
           ceiling: t.ceiling || 0,
         }
       })
-    const accounts = Number(store.db.prepare('SELECT count(*) AS n FROM accounts').get()?.n)
-    const pending = Number(
-      store.db
-        .prepare("SELECT count(*) AS n FROM jobs WHERE status IN ('approval','scheduled','queued')")
-        .get()?.n,
-    )
-    const active = Number(store.db.prepare("SELECT count(*) AS n FROM jobs WHERE status='running'").get()?.n)
+    const accounts = Number(platformQueries(store.db).getAccountsN({})?.n)
+    const pending = Number(platformQueries(store.db).getJobsNByStatus({})?.n)
+    const active = Number(platformQueries(store.db).getJobsNByStatusForPlatform({})?.n)
     const local = store.providers(teams[0]?.id || '').some((p) => p.provider === 'local' && p.ready)
     return {
       teams,
@@ -49,9 +46,7 @@ export function platform(store: Store, user: string, input: Action) {
     } satisfies PlatformInfo
   }
   const id = text(input.team)
-  const team = parse<Space>(
-    required(store.db.prepare('SELECT body FROM spaces WHERE id=?').get(id), '找不到目标团队'),
-  )
+  const team = parse<Space>(required(platformQueries(store.db).getSpacesBodyById({ id }), '找不到目标团队'))
   if (op === 'connections')
     return {
       connections: store.registry.list(team.id),

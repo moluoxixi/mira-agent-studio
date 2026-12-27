@@ -1,29 +1,13 @@
 import type { DistributionMode } from '@mira/contracts/skills'
-export type { DistributionMode, SkillDistribution } from '@mira/contracts/skills'
 import type { Contribution } from './web.ts'
-
-export const distributionModes = { reference: '受控引用', copy: '独立副本' } as const
 
 export type SkillListing = Contribution & {
   delivery?: 'request' | 'direct'
   summary?: string
 }
 
-export const distributionStates = {
-  pending: '待来源团队审批',
-  approved: '已批准，待接收',
-  rejected: '已驳回',
-  cancelled: '已撤销申请',
-  installed: '已接收',
-  revoked: '已撤回',
-  expired: '版本已替换',
-} as const
-export type DistributionState = keyof typeof distributionStates
-export const copyFollowUp = {
-  needed: '待接收方处置',
-  reported: '待来源方复核',
-  closed: '已完成复核',
-} as const
+export type DistributionState =
+  'pending' | 'approved' | 'rejected' | 'cancelled' | 'installed' | 'revoked' | 'expired'
 export const copyOutcomes = {
   disabled: '已停用并通知持有人',
   deleted: '已停用，已清理导出件',
@@ -63,7 +47,7 @@ export type DistributionView = {
   current: boolean
   blocked: boolean
   reviewIssue?: string
-  followUp?: keyof typeof copyFollowUp
+  followUp?: 'needed' | 'reported' | 'closed'
   outcome?: keyof typeof copyOutcomes
   receipt?: string
   events: DistributionEvent[]

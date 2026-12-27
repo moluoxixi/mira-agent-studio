@@ -9,7 +9,7 @@ import { can, requestId } from '../../../../../utils/request/platform'
 import { jobCommand, type JobAction } from '../../client'
 import JobMaterials from '../JobMaterials/index.vue'
 import IntakeReview from '../IntakeReview/index.vue'
-import { activeJob } from '../../status'
+import { activeJob, cancelableRead } from '../../status'
 
 const props = defineProps<{ job: JobDetail }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -18,7 +18,8 @@ const { busy, error, run } = useOperation()
 const canCancel = computed(
   () =>
     can('jobs.cancel') &&
-    ((activeJob(props.job.state) && !props.job.purchaseStep) ||
+    (cancelableRead(props.job) ||
+      (activeJob(props.job.state) && !props.job.purchaseStep) ||
       props.job.state === 'scheduled' ||
       props.job.state === 'needs_input' ||
       (props.job.state === 'waiting' && !props.job.callId)),
@@ -32,6 +33,7 @@ watch(text, () => {
 })
 
 function act(op: JobAction, receiptOnly?: boolean) {
+  if (busy.value || (op === 'cancel' && !canCancel.value)) return
   if (op === 'cancel' && !window.confirm('确认取消这项任务？已发生的费用仍会记录。')) return
   if (op === 'supply' && !text.value.trim()) return
   const extra = op === 'supply' ? { text: text.value.trim() } : op === 'resume' ? { receiptOnly } : {}

@@ -102,12 +102,15 @@ test('本地测试与完整验收隔离部署环境', () => {
   assert.equal(env.NODE_DISABLE_COMPILE_CACHE, '1')
 })
 
-test('DB03 对照仅选同一批固定样本，历史运行面单独保留', () => {
-  const { groups, legacy } = platformSuites('platform')
+test('DB03 对照仅选同一批固定样本，协议和离线归档独立执行', () => {
+  const { groups, independent } = platformSuites('platform')
   const auth = platformSuites('authorization')
   const names = groups.map((group) => group.group)
-  assert.ok(legacy.includes('tests/platform/evidence.test.mjs'))
-  assert.ok(legacy.every((path) => !path.includes('/db03-')))
+  for (const name of ['evidence', 'operations', 'storage', 'reference-node', 'aliyun-sandbox'])
+    assert.ok(independent.includes('tests/platform/' + name + '.test.mjs'))
+  assert.ok(independent.includes('tests/platform-ui/library.test.mjs'))
+  assert.equal(new Set(independent).size, independent.length)
+  assert.ok(independent.every((path) => !path.includes('/db03-')))
   assert.equal(new Set(names).size, names.length)
   assert.ok(groups.every((item) => item.minimum > 0))
   for (const item of auth.groups)

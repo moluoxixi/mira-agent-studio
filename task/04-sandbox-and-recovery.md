@@ -10,7 +10,7 @@
 | 共同执行链 | [T35](cards/T35-runtime-suite.md) 环境定义 → [T36](cards/T36-node-ownership.md) 领取与回执 → [T37](cards/T37-workspace-checkpoint.md) 整版保存 → [T38](cards/T38-harness-resume.md) 原生恢复 | 先用合成任务验证换代。实机闭环时按构建、存储、网络、引擎逐格回填 T35 证明 |
 | 真实组合 | Fast 由 [T39](cards/T39-fast-contract.md) 和 T38 汇入 [T17](cards/T17-opensandbox-fast-and-recovery.md)。阿里云由 T38 和 T42 汇入 [T19](cards/T19-deferred-aliyun-sandbox.md) | Fast 需要双节点，阿里云另等实联通知与获准现场。任一路径不通都不能自动改走另一条 |
 
-[本机模拟器](../platform/tools/aliyun-sandbox/README.md)的试验客户端会在找回实例后连接。[本次回环实验](../docs/设计/方案多维度审核报告.md#sandbox-baseline)给出了丢响应、重复命中、空配置与实际 HTTP 超时单位的对照。回环探针使用命名卷，只能证明模拟新实例读到测试数据。先运行 `node --test tests/platform/aliyun-sandbox.test.mjs`，再按模拟器说明用本次生成的 `client.json` 跑探针。对照 [Java 恢复演练](../tests/platform/aliyun-recovery.test.mjs) 和[参考节点](../tests/platform/reference-node.mjs)核对交接，不把文件恢复当作原生会话连续性。
+[本机模拟器](../platform/tools/aliyun-sandbox/README.md)的试验客户端会在找回实例后连接。[本次回环实验](../docs/设计/方案多维度审核报告.md#sandbox-baseline)给出了丢响应、重复命中、空配置与实际 HTTP 超时单位的对照。回环探针使用命名卷，只能证明模拟新实例读到测试数据。先运行 `node --test tests/platform/aliyun-sandbox.test.mjs`，再按模拟器说明用本次生成的 `client.json` 跑探针。分别核对[原申请接管与销毁回执](../tests/platform/aliyun-custody.test.mjs)、[空节点恢复与版本缺口](../tests/platform/harness-resume.test.mjs)和[隔离容器内的原生会话](../tests/isolation/harness-resume.integration.ts)。文件可读不能单独证明原生会话连续。
 
 <a id="sb"></a>
 

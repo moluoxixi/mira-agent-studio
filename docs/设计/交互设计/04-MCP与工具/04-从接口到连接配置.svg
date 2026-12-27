@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="876" viewBox="0 0 1440 876" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<title id="title">从接口到连接配置</title><desc id="desc">创建成功后的服务详情 · 地址绑定确切版本，授权按使用方分别核定。门店库存服务 / 回到原稿 / 第三版 · 已核验 · 索引更新中 · 已获准的使用方可直接接入 / 外部应用仍需独立授权。复制地址不会授予调用权限。。门店库存服务 · 第三版 → 已发布　可接入 → 工具　门店可用库存 → 访问　内部已获准 → 访问　外部待授权。接入和验证 → 查看地址与配置，复制内容不含密钥 → 输入门店代码，返回商品、可用数量、单位和时间 → 用示例数据试验，查看缺失字段和核验结果 → 回到门店补货助手查看本次补齐的能力。同一服务无需二次登记。新版本不会自动改变已发布助手。</desc>
+<rect x="0" y="0" width="1440" height="876" rx="0" fill="#f6f8fc"></rect>
+<rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
+<text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    MCP与工具</text>
+<text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">界面    /    04.04</text>
+<text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">从接口到连接配置</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">创建成功后的服务详情 · 地址绑定确切版本，授权按使用方分别核定。</text>
+<line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
+<line x1="50" y1="793" x2="1390" y2="793" stroke="#cdd9e7" stroke-width="1.4"></line>
+<rect x="50" y="821" width="7" height="24" rx="3" fill="#5142bd"></rect>
+<text x="76" y="840" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">同一服务无需二次登记。新版本不会自动改变已发布助手。</text>
+<rect x="50" y="203" width="1340" height="562" rx="18" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
+<rect x="82" y="231" width="8" height="38" rx="4" fill="#0a715c"></rect>
+<text x="109" y="260" fill="#192f50" font-size="28" font-weight="bold" text-anchor="start">门店库存服务</text>
+<rect x="1090" y="228" width="262" height="46" rx="10" fill="#0a715c"></rect>
+<text x="1221" y="258" fill="white" font-size="20" font-weight="bold" text-anchor="middle">回到原稿</text>
+<text x="84" y="304" fill="#4f6581" font-size="19" font-weight="normal" text-anchor="start">第三版 · 已核验 · 索引更新中 · 已获准的使用方可直接接入</text>
+<line x1="81" y1="329" x2="1359" y2="329" stroke="#cdd9e7" stroke-width="1.4"></line>
+<text x="82" y="371" fill="#15627c" font-size="21" font-weight="bold" text-anchor="start">门店库存服务 · 第三版</text>
+<rect x="82" y="394" width="432" height="54" rx="8" fill="#e7f3fa"></rect>
+<text x="101" y="429" fill="#15627c" font-size="20" font-weight="bold" text-anchor="start">已发布　可接入</text>
+<rect x="82" y="459" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">工具　门店可用库存</text>
+<rect x="82" y="524" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">访问　内部已获准</text>
+<rect x="82" y="589" width="432" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="101" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">访问　外部待授权</text>
+<text x="541" y="371" fill="#0a715c" font-size="21" font-weight="bold" text-anchor="start">接入和验证</text>
+<rect x="541" y="394" width="813" height="54" rx="8" fill="#e0f5ee"></rect>
+<text x="560" y="429" fill="#0a715c" font-size="20" font-weight="bold" text-anchor="start">查看地址与配置，复制内容不含密钥</text>
+<rect x="541" y="459" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="494" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">输入门店代码，返回商品、可用数量、单位和时间</text>
+<rect x="541" y="524" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="559" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">用示例数据试验，查看缺失字段和核验结果</text>
+<rect x="541" y="589" width="813" height="54" rx="8" fill="#f6f8fc"></rect>
+<text x="560" y="624" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">回到门店补货助手查看本次补齐的能力</text>
+<rect x="82" y="672" width="1272" height="61" rx="9" fill="#f1f5fb"></rect>
+<text x="104" y="710" fill="#192f50" font-size="20" font-weight="normal" text-anchor="start">外部应用仍需独立授权。复制地址不会授予调用权限。</text>
+</svg>

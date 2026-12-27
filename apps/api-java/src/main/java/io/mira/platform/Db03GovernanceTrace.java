@@ -1,19 +1,22 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.conflict;
+import static io.mira.platform.DomainInput.found;
+import static io.mira.platform.DomainInput.object;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.mira.platform.Database.Row;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.conflict;
-import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.object;
 
 /** The job owner may follow references. No segment grants an additional business permission. */
 final class Db03GovernanceTrace {
@@ -31,15 +34,30 @@ final class Db03GovernanceTrace {
         if (op.equals("governance.traceExport")) {
             Fields.shape(in, "jobId", "requestId");
             String job = Fields.id(in, "jobId");
-            return access.command(actor, op, "governance.export", in, receipt -> {
-                if (!Db03Access.digest(trace(actor, job)).equals(Db03Access.digest(receipt.path("summary")))) throw conflict();
-            }, () -> {
-                ObjectNode body = trace(actor, job);
-                String id = Database.id();
-                changed(db.update("trace.export", actor.tenant(), id, actor.actor(), job, Db03Access.digest(body),
-                        System.currentTimeMillis()));
-                return object().put("exportId", id).set("summary", body);
-            });
+            return access.command(
+                    actor,
+                    op,
+                    "governance.export",
+                    in,
+                    receipt -> {
+                        if (!Secrets.digest(trace(actor, job))
+                                .equals(Secrets.digest(receipt.path("summary"))))
+                            throw conflict();
+                    },
+                    () -> {
+                        ObjectNode body = trace(actor, job);
+                        String id = Database.id();
+                        changed(
+                                db.governance.write(
+                                        new GovernanceStore.TraceExport(
+                                                actor.tenant(),
+                                                id,
+                                                actor.actor(),
+                                                job,
+                                                Secrets.digest(body),
+                                                System.currentTimeMillis())));
+                        return object().put("exportId", id).set("summary", body);
+                    });
         }
         return db.transaction(() -> {
             access.require(actor, "jobs.read");
@@ -58,15 +76,17 @@ final class Db03GovernanceTrace {
     private ObjectNode search(Db03Actor actor, JsonNode in, boolean pending) {
         String tenant = actor.tenant(), user = actor.actor();
         String after = in.has("after") ? Fields.id(in, "after") : "";
-        List<Row> candidates;
+        List<GovernanceStore.TraceSearchView> candidates;
         ObjectNode response = object().put("more", false);
         ArrayNode items = response.putArray("items");
         if (pending) {
-            DomainInput.only(in, "after");
-            candidates = db.all("trace.pending", tenant, user, actor.space(), after);
+            Fields.only(in, "after");
+            candidates =
+                    db.governance.list(
+                            new GovernanceStore.TracePending(tenant, user, actor.space(), after));
         } else {
-            DomainInput.only(in, "kind", "value", "after");
-            String kind = DomainInput.choice(in, "kind", "job", "submission", "basis", "grant", "attempt",
+            Fields.only(in, "kind", "value", "after");
+            String kind = Fields.choice(in, "kind", "job", "submission", "basis", "grant", "attempt",
                     "call", "operation", "trace");
             String value = Fields.id(in, "value");
             if (kind.equals("call") || kind.equals("operation")) access.require(actor, "enterprise.receipt");
@@ -76,15 +96,21 @@ final class Db03GovernanceTrace {
                 if (value == null) return response;
                 kind = "job";
             }
-            candidates = db.all("trace.search", tenant, user, actor.space(), kind, value, after);
+            candidates =
+                    db.governance.list(
+                            new GovernanceStore.TraceSearch(
+                                    tenant, user, actor.space(), kind, value, after));
         }
         for (var candidate : candidates) {
             try {
-                Row job = jobs.requireJob(actor, candidate.text("job_id"));
+                JobsStore.JobGetView job = jobs.requireJob(actor, candidate.job_id());
                 if (items.size() == 50) return response.put("more", true);
-                items.addObject().put("jobId", job.text("job_id")).put("agentId", job.text("agent_id"))
-                        .put("version", job.number("version")).put("state", job.text("state"))
-                        .put("updatedMs", job.number("updated_ms"));
+                items.addObject()
+                        .put("jobId", job.job_id())
+                        .put("agentId", job.agent_id())
+                        .put("version", job.version())
+                        .put("state", job.state())
+                        .put("updatedMs", job.updated_ms());
             } catch (Failure hidden) {
                 if (hidden.status >= 500) throw hidden;
             }
@@ -101,10 +127,12 @@ final class Db03GovernanceTrace {
     }
 
     private String incidentJob(Db03Actor actor, String trace, Set<String> permissions, Db03GovernanceOrigins origins) {
-        Row entry = db.one("trace.source", actor.tenant(), actor.actor(), trace);
+        GovernanceStore.TraceSourceView entry =
+                db.governance.read(
+                        new GovernanceStore.TraceSource(actor.tenant(), actor.actor(), trace));
         if (entry == null) return null;
-        var context = access.content(actor, "incident.source", entry.text("source_ref"));
-        String category = entry.text("category");
+        var context = access.content(actor, "incident.source", entry.source_ref());
+        String category = entry.category();
         origins.link(category, context);
         if (!Db03GovernanceOrigins.allowed(permissions, category, context)) return null;
         return context.path("jobId").textValue();
@@ -113,11 +141,17 @@ final class Db03GovernanceTrace {
     private ObjectNode trace(Db03Actor actor, String job) {
         var row = jobs.requireJob(actor, job);
         String tenant = actor.tenant();
-        var basis = found(db.one("trace.basis", tenant, job));
-        var result = object().put("jobId", job).put("state", row.text("state")).put("agentId", row.text("agent_id"))
-                .put("version", row.number("version")).put("basisId", row.text("basis_id"))
-                .put("submissionId", basis.text("submission_id")).put("grantId", basis.text("grant_id"))
-                .put("grantRevision", basis.number("grant_rev")).put("attemptId", row.text("attempt_id"));
+        var basis = found(db.governance.read(new GovernanceStore.TraceBasis(tenant, job)));
+        var result =
+                object().put("jobId", job)
+                        .put("state", row.state())
+                        .put("agentId", row.agent_id())
+                        .put("version", row.version())
+                        .put("basisId", row.basis_id())
+                        .put("submissionId", basis.submission_id())
+                        .put("grantId", basis.grant_id())
+                        .put("grantRevision", basis.grant_rev())
+                        .put("attemptId", row.attempt_id());
         var groups = result.putArray("segments");
         var permissions = access.permissions(actor);
         var installed = access.config().capabilities();
@@ -128,60 +162,71 @@ final class Db03GovernanceTrace {
         boolean model = permissions.contains("models.use");
         var models = section(groups, "model", model);
         var deliveries = section(groups, "delivery", true);
-        for (Row item : db.all("trace.attempts", tenant, job)) {
-            String attempt = item.text("attempt_id");
-            record(attempts, attempt, item.text("state")).put("ordinal", item.number("attempt_no"));
+        for (GovernanceStore.TraceAttemptsView item :
+                db.governance.list(new GovernanceStore.TraceAttempts(tenant, job))) {
+            String attempt = item.attempt_id();
+            record(attempts, attempt, item.state()).put("ordinal", item.attempt_no());
             for (String category : List.of("job.unknown", "job.enterprise_pending"))
                 traces.add(Secrets.hash("incident", tenant, category, job, attempt));
-            if (item.text("run_id") != null) {
-                record(runs, item.text("run_id"), item.text("run_state"))
-                        .put("related", attempt).put("atMs", item.number("started_ms"));
-                if (item.text("resource_key") != null) origins.add(item.text("resource_key"));
+            if (item.run_id() != null) {
+                record(runs, item.run_id(), item.run_state())
+                        .put("related", attempt)
+                        .put("atMs", item.started_ms());
+                if (item.resource_key() != null) origins.add(item.resource_key());
             }
-            if (model && item.text("origin") != null) {
-                var line = record(models, Secrets.hash(tenant, item.text("origin")), item.text("model_state"))
-                        .put("related", attempt).put("atMs", item.number("created_ms"));
+            if (model && item.origin() != null) {
+                var line =
+                        record(models, Secrets.hash(tenant, item.origin()), item.model_state())
+                                .put("related", attempt)
+                                .put("atMs", item.created_ms());
                 if (permissions.contains("models.list"))
-                    line.put("kind", item.text("model_id")).put("version", item.number("model_ver"));
-                origins.add(item.text("origin"));
+                    line.put("kind", item.model_id()).put("version", item.model_ver());
+                origins.add(item.origin());
             }
-            if (item.text("phase") != null)
-                record(deliveries, attempt, item.text("phase")).put("atMs", item.number("updated_ms"));
+            if (item.phase() != null)
+                record(deliveries, attempt, item.phase()).put("atMs", item.updated_ms());
         }
         boolean knowledge = installed.contains("knowledge");
         boolean citations = permissions.contains("knowledge.citation");
         var sources = section(groups, "knowledge", !knowledge || citations);
         if (knowledge && citations) {
-            for (Row citation : db.all("kb.chatSources", tenant, json(List.of(job)))) {
-                String id = citation.text("citation_id");
-                var use = db.one("kb.cite", tenant, id, actor.actor(), actor.space());
+            for (KnowledgeStore.KbChatSourcesView citation :
+                    db.knowledge.list(
+                            new KnowledgeStore.KbChatSources(tenant, json(List.of(job))))) {
+                String id = citation.citation_id();
+                var use =
+                        db.knowledge.read(
+                                new KnowledgeStore.KbCite(
+                                        tenant, id, actor.actor(), actor.space()));
                 if (use == null) {
                     record(sources, id, "unknown");
                     continue;
                 }
-                record(sources, id, use.text("state")).put("version", use.number("revision"))
-                        .put("related", Secrets.hash(tenant, use.text("use_id"))).put("atMs", use.number("created_ms"));
-                origins.add(use.text("use_id"));
+                record(sources, id, use.state())
+                        .put("version", use.revision())
+                        .put("related", Secrets.hash(tenant, use.use_id()))
+                        .put("atMs", use.created_ms());
+                origins.add(use.use_id());
             }
         }
         boolean enterprise = installed.contains("enterprise");
         boolean receipts = permissions.contains("enterprise.receipt");
         var calls = section(groups, "mcp", !enterprise || receipts);
         if (enterprise && receipts) {
-            for (var step : db.all("trace.steps", tenant, job)) {
-                String call = step.text("call_id");
+            for (var step : db.governance.list(new GovernanceStore.TraceSteps(tenant, job))) {
+                String call = step.call_id();
                 if (call == null) continue;
-                var source = db.one("enterprise.call", tenant, call);
-                if (source == null || !job.equals(source.text("job_id"))) {
+                var source = db.enterprise.read(new EnterpriseStore.EnterpriseCall(tenant, call));
+                if (source == null || !job.equals(source.job_id())) {
                     record(calls, call, "unknown");
                     continue;
                 }
-                var line = record(calls, call, step.text("state")).put("kind", step.text("step_id"));
-                if (step.text("operation_id") != null) line.put("related", step.text("operation_id"));
-                var sent = db.one("enterprise.consumed", tenant, call);
+                var line = record(calls, call, step.state()).put("kind", step.step_id());
+                if (step.operation_id() != null) line.put("related", step.operation_id());
+                var sent = db.enterprise.read(new EnterpriseStore.EnterpriseConsumed(tenant, call));
                 if (sent != null) {
-                    line.put("atMs", sent.number("consumed_ms"));
-                    origins.add("enterprise/" + sent.text("outbox_id"));
+                    line.put("atMs", sent.consumed_ms());
+                    origins.add("enterprise/" + sent.outbox_id());
                 }
             }
         }
@@ -189,12 +234,15 @@ final class Db03GovernanceTrace {
         boolean readChildren = permissions.contains("agents.collab.read");
         var children = section(groups, "collaboration", !collab || readChildren);
         if (collab && readChildren) {
-            for (var child : db.all("collab.items", tenant, job)) {
-                String id = child.text("delegation_id");
-                record(children, id, child.text("state")).put("kind", child.text("step_id"))
-                        .put("version", child.number("version")).put("atMs", child.number("created_ms"));
+            for (var child :
+                    db.collaboration.list(new CollaborationStore.CollabItems(tenant, job))) {
+                String id = child.delegation_id();
+                record(children, id, child.state())
+                        .put("kind", child.step_id())
+                        .put("version", child.version())
+                        .put("atMs", child.created_ms());
                 origins.add("delegate-" + id);
-                if (child.text("child_run") != null) origins.add(child.text("child_run"));
+                if (child.child_run() != null) origins.add(child.child_run());
             }
         }
         boolean ledger = permissions.contains("budget.ledger");
@@ -205,40 +253,65 @@ final class Db03GovernanceTrace {
             references.add(reference);
             if (!ledger) continue;
             traces.add(Secrets.hash("incident", tenant, "meter.pending", origin, origin));
-            Row cost = db.one("budget.call", tenant, origin);
+            BudgetStore.BudgetCallView cost =
+                    db.budget.read(new BudgetStore.BudgetCall(tenant, origin));
             if (cost == null) continue;
-            var line = record(charges, reference, cost.text("state")).put("kind", cost.text("purpose"))
-                    .put("maximumE8", cost.number("max_e8")).put("atMs", cost.number("reserved_ms"));
-            if (cost.fields().get("amount_e8") != null) line.put("actualE8", cost.number("amount_e8"));
+            var line =
+                    record(charges, reference, cost.state())
+                            .put("kind", cost.purpose())
+                            .put("maximumE8", cost.max_e8())
+                            .put("atMs", cost.reserved_ms());
+            if (cost.amount_e8() != null) line.put("actualE8", cost.amount_e8());
         }
         if (permissions.contains("budget.alerts") && !references.isEmpty()) {
-            for (var alert : db.all("trace.alerts", tenant, json(references)))
-                traces.add(Secrets.hash("incident", tenant, "budget." + alert.text("kind"),
-                        alert.text("alert_id"), alert.text("origin_ref")));
+            for (var alert :
+                    db.governance.list(new GovernanceStore.TraceAlerts(tenant, json(references))))
+                traces.add(
+                        Secrets.hash(
+                                "incident",
+                                tenant,
+                                "budget." + alert.kind(),
+                                alert.alert_id(),
+                                alert.origin_ref()));
         }
         boolean inspect = permissions.contains("governance.inspect");
         boolean list = inspect && permissions.contains("notices.list");
         var incidents = section(groups, "incident", inspect);
         var notices = section(groups, "notice", list);
         var links = new Db03GovernanceOrigins(db, access, tenant);
-        if (inspect) for (var incident : db.all("trace.incidents", tenant, actor.actor(), json(traces))) {
-            String category = incident.text("category");
-            if ((category.startsWith("budget.") || category.equals("meter.pending"))
-                    && !job.equals(incidentJob(actor, incident.text("trace_id"), permissions, links))) continue;
-            String id = incident.text("incident_id");
-            record(incidents, id, incident.text("state")).put("related", incident.text("trace_id"))
-                    .put("kind", incident.text("category")).put("atMs", incident.number("occurred_ms"));
+        if (inspect)
+            for (var incident :
+                    db.governance.list(
+                            new GovernanceStore.TraceIncidents(
+                                    tenant, actor.actor(), json(traces)))) {
+                String category = incident.category();
+                if ((category.startsWith("budget.") || category.equals("meter.pending"))
+                        && !job.equals(incidentJob(actor, incident.trace_id(), permissions, links)))
+                    continue;
+                String id = incident.incident_id();
+                record(incidents, id, incident.state())
+                        .put("related", incident.trace_id())
+                        .put("kind", incident.category())
+                        .put("atMs", incident.occurred_ms());
             if (!list) continue;
-            for (var notice : db.all("trace.notices", tenant, id, actor.actor())) {
-                String noticeId = notice.text("notice_id");
-                String state = notice.fields().get("seen_ms") == null ? "unread" : "read";
-                record(notices, noticeId, state).put("kind", "inbox").put("related", id)
-                        .put("atMs", notice.number("created_ms"));
+                for (var notice :
+                        db.governance.list(
+                                new GovernanceStore.TraceNotices(tenant, id, actor.actor()))) {
+                    String noticeId = notice.notice_id();
+                    String state = notice.seen_ms() == null ? "unread" : "read";
+                    record(notices, noticeId, state)
+                            .put("kind", "inbox")
+                            .put("related", id)
+                            .put("atMs", notice.created_ms());
                 if (permissions.contains("notices.receipt")) {
-                    if (notice.text("inbox_state") != null)
-                        record(notices, noticeId, notice.text("inbox_state")).put("kind", "reminder").put("related", id);
-                    if (notice.text("external_state") != null)
-                        record(notices, noticeId, notice.text("external_state")).put("kind", "enterprise").put("related", id);
+                        if (notice.inbox_state() != null)
+                            record(notices, noticeId, notice.inbox_state())
+                                    .put("kind", "reminder")
+                                    .put("related", id);
+                        if (notice.external_state() != null)
+                            record(notices, noticeId, notice.external_state())
+                                    .put("kind", "enterprise")
+                                    .put("related", id);
                 }
             }
         }

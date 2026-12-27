@@ -1,5 +1,7 @@
+import type { Views } from '../core/public.ts'
 import type { Db03Budget } from '../budget/public.ts'
 import {
+  requiredColumn,
   Failure,
   amount,
   bool,
@@ -18,7 +20,6 @@ import {
   write,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { StaffCases } from './cases.ts'
 import type { StaffDirectory } from './directory.ts'
@@ -26,36 +27,36 @@ import type { StaffInventory, Proof } from './inventory.ts'
 import { StaffSchedule } from './schedule.ts'
 
 const body = 'staff.schedule'
-function enabled(row: Row) {
-  if (row.text('state') !== 'active') throw Failure.forbidden()
+function enabled(row: Views['StaffGetView']) {
+  if (row.state !== 'active') throw Failure.forbidden()
 }
-function summary(plan: Row): Json {
+function summary(plan: Views['StaffPlanView']): Json {
   const result: Json = {
-    planId: plan.text('plan_id'),
-    staffId: plan.text('staff_id'),
-    assignmentId: plan.text('assignment_id'),
-    revision: plan.number('revision'),
-    kind: plan.text('kind'),
-    enabled: plan.number('enabled') === 1,
-    effectiveMs: plan.number('effective_ms'),
+    planId: plan.plan_id,
+    staffId: plan.staff_id,
+    assignmentId: plan.assignment_id,
+    revision: plan.revision,
+    kind: plan.kind,
+    enabled: plan.enabled === 1,
+    effectiveMs: plan.effective_ms,
   }
-  if (plan.fields.next_due != null) result.nextDue = plan.number('next_due')
-  if (plan.fields.last_slot != null) result.lastSlot = plan.number('last_slot')
-  if (plan.fields.last_decision != null) result.lastDecision = plan.text('last_decision')
+  if (plan.next_due != null) result.nextDue = plan.next_due
+  if (plan.last_slot != null) result.lastSlot = plan.last_slot
+  if (plan.last_decision != null) result.lastDecision = plan.last_decision
   return result
 }
 function clock(kind: string, spec: Json) {
   const weekday = 'weekday' in spec ? positive(spec, 'weekday') : 0
   return new StaffSchedule(kind, string(spec, 'time'), weekday)
 }
-function receipt(row: Row, duplicate: boolean): Json {
+function receipt(row: Views['StaffReceiptView'], duplicate: boolean): Json {
   return {
-    caseId: row.text('case_id'),
-    jobId: row.text('job_id'),
-    operationKey: row.text('operation_key'),
+    caseId: row.case_id,
+    jobId: row.job_id,
+    operationKey: row.operation_key,
     duplicate,
-    planId: row.text('plan_id'),
-    planRevision: row.number('plan_revision'),
+    planId: row.plan_id,
+    planRevision: row.plan_revision,
   }
 }
 function details(input: Json): Json {
@@ -85,21 +86,23 @@ export class StaffPlans {
     this.budget = budget
   }
 
-  visible(a: Db03Actor, row: Row, supervisor: boolean) {
+  visible(a: Db03Actor, row: Views['StaffGetView'], supervisor: boolean) {
     const { staff } = this
     const items: Json[] = []
-    for (const plan of staff.db.all('staff.plans', a.tenant, row.text('staff_id'))) {
-      const role = staff.assignment(a, plan.text('assignment_id'))
-      if (role.text('mode') === 'position' ? !supervisor : a.actor !== plan.text('recipient')) continue
+    for (const plan of staff.db.staff.staffPlans({ tenantId: a.tenant, staffId: row.staff_id })) {
+      const role = staff.assignment(a, plan.assignment_id)
+      if (role.mode === 'position' ? !supervisor : a.actor !== plan.recipient) continue
       const value = summary(plan)
       try {
         staff.authorize(a, row, role)
         staff.executor(role, true)
-        const spec = staff.access.content(a, body, plan.text('body_id'))
-        const skips = found(staff.db.one('staff.skips', a.tenant, row.text('staff_id'), plan.text('plan_id')))
-        if (skips.number('skippedCount') > 0) {
-          value.skippedCount = skips.number('skippedCount')
-          value.lastSkippedMs = skips.number('lastSkippedMs')
+        const spec = staff.access.content(a, body, plan.body_id)
+        const skips = found(
+          staff.db.staff.staffSkips({ tenantId: a.tenant, staffId: row.staff_id, planId: plan.plan_id }),
+        )
+        if (skips.skippedCount > 0) {
+          value.skippedCount = skips.skippedCount
+          value.lastSkippedMs = skips.lastSkippedMs
         }
         for (const key of [
           'text',
@@ -125,7 +128,7 @@ export class StaffPlans {
   }
 
   private lookup(a: Db03Actor, plan: string) {
-    return this.staff.db.one('staff.plan', a.tenant, a.space, plan)
+    return this.staff.db.staff.staffPlan({ tenantId: a.tenant, spaceId: space(a), planId: plan })
   }
 
   change(a: Db03Actor, op: string, input: Json, proof: Proof | null) {
@@ -152,30 +155,25 @@ export class StaffPlans {
     const plan = id(input, 'planId'),
       previous = this.lookup(a, plan)
     if (toggle) found(previous)
-    const next = revision(input, previous?.number('revision') ?? 0)
-    const employee = toggle ? found(previous).text('staff_id') : id(input, 'staffId')
+    const next = revision(input, previous?.revision ?? 0)
+    const employee = toggle ? found(previous).staff_id : id(input, 'staffId')
     const row = staff.profile(a, employee)
     enabled(row)
     if (previous) {
-      if (employee !== previous.text('staff_id')) throw conflict()
-      staff.authorize(a, row, staff.assignment(a, previous.text('assignment_id')))
+      if (employee !== previous.staff_id) throw conflict()
+      staff.authorize(a, row, staff.assignment(a, previous.assignment_id))
     }
-    const role = staff.assignment(
-      a,
-      toggle ? found(previous).text('assignment_id') : id(input, 'assignmentId'),
-    )
+    const role = staff.assignment(a, toggle ? found(previous).assignment_id : id(input, 'assignmentId'))
     staff.authorize(a, row, role)
     const assignee = staff.executor(role, true)
-    const recipient = role.text('mode') === 'position' ? row.text('supervisor') : role.text('principal_id')
-    const kind = toggle
-      ? found(previous).text('kind')
-      : choice(input, 'kind', 'daily', 'weekdays', 'weekly', 'event')
+    const recipient = role.mode === 'position' ? row.supervisor : role.principal_id
+    const kind = toggle ? found(previous).kind : choice(input, 'kind', 'daily', 'weekdays', 'weekly', 'event')
     const active = !toggle || bool(input, 'enabled')
-    if (toggle && active === (found(previous).number('enabled') === 1)) throw conflict()
-    if (!previous && db.all('staff.plans', a.tenant, employee).length >= 24)
+    if (toggle && active === (found(previous).enabled === 1)) throw conflict()
+    if (!previous && db.staff.staffPlans({ tenantId: a.tenant, staffId: employee }).length >= 24)
       throw new Failure(409, 'PLAN_LIMIT')
     const now = Date.now()
-    const spec = toggle ? access.content(a, body, found(previous).text('body_id')) : details(input)
+    const spec = toggle ? access.content(a, body, found(previous).body_id) : details(input)
     let source = 'clock',
       due: number | null = null
     if (kind === 'event') {
@@ -193,25 +191,27 @@ export class StaffPlans {
     }
     if (active && 'inventoryId' in spec) this.inventory.check(spec, role)
     spec.budgetRevision = this.budget.balance(assignee).ruleRevision
-    if (previous) changed(db.update('staff.endPlan', now, a.tenant, plan, next - 1))
+    if (previous)
+      changed(
+        db.staff.staffEndPlan({ supersededMs: now, tenantId: a.tenant, planId: plan, revision: next - 1 }),
+      )
     changed(
-      db.update(
-        'staff.beginPlan',
-        a.tenant,
-        a.space,
-        employee,
-        plan,
-        next,
-        role.text('assignment_id'),
-        a.actor,
+      db.staff.staffBeginPlan({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        staffId: employee,
+        planId: plan,
+        revision: next,
+        assignmentId: role.assignment_id,
+        author: a.actor,
         recipient,
         kind,
         source,
-        active ? 1 : 0,
-        now,
-        due,
-        access.putContent(a, body, spec),
-      ),
+        enabled: active ? 1 : 0,
+        effectiveMs: now,
+        nextDue: due,
+        bodyId: access.putContent(a, body, spec),
+      }),
     )
     return summary(found(this.lookup(a, plan)))
   }
@@ -223,16 +223,13 @@ export class StaffPlans {
     const { staff } = this
     const authorized = () => {
       const plan = found(this.lookup(a, id(input, 'planId')))
-      if (event !== (plan.text('kind') === 'event') || plan.number('enabled') === 0) throw Failure.forbidden()
-      const employee = staff.profile(a, plan.text('staff_id'))
+      if (event !== (plan.kind === 'event') || plan.enabled === 0) throw Failure.forbidden()
+      const employee = staff.profile(a, plan.staff_id)
       enabled(employee)
       if (event) {
-        if (
-          plan.text('source') !== id(input, 'source') ||
-          a.actor !== staff.source(a.tenant, space(a), plan.text('source'))
-        )
+        if (plan.source !== id(input, 'source') || a.actor !== staff.source(a.tenant, space(a), plan.source))
           throw Failure.forbidden()
-      } else staff.authorize(a, employee, staff.assignment(a, plan.text('assignment_id')))
+      } else staff.authorize(a, employee, staff.assignment(a, plan.assignment_id))
       return { plan, employee }
     }
     return staff.access.command(
@@ -244,7 +241,7 @@ export class StaffPlans {
         if (event) {
           const key = id(input, 'eventId'),
             business = id(input, 'businessId')
-          const digest = hash(a.tenant, plan.text('source'), key, business)
+          const digest = hash(a.tenant, plan.source, key, business)
           return this.accept(plan, employee, key, digest, Date.now(), a.actor)
         }
         return this.due(plan, employee, Date.now())
@@ -254,35 +251,40 @@ export class StaffPlans {
     )
   }
 
-  private original(plan: Row, key: string) {
-    return this.staff.db.one(
-      'staff.receipt',
-      plan.text('tenant_id'),
-      plan.text('staff_id'),
-      plan.text('plan_id'),
-      plan.text('source'),
-      key,
-    )
+  private original(plan: Views['StaffPlanView'], key: string) {
+    return this.staff.db.staff.staffReceipt({
+      tenantId: plan.tenant_id,
+      staffId: plan.staff_id,
+      planId: plan.plan_id,
+      source: plan.source,
+      eventRef: key,
+    })
   }
 
-  private accept(plan: Row, employee: Row, key: string, digest: string, slot: number, initiator: string) {
+  private accept(
+    plan: Views['StaffPlanView'],
+    employee: Views['StaffGetView'],
+    key: string,
+    digest: string,
+    slot: number,
+    initiator: string,
+  ) {
     const { staff } = this,
       { db, access } = staff
-    const tenant = plan.text('tenant_id'),
-      scope = plan.text('space_id')
+    const tenant = plan.tenant_id,
+      scope = plan.space_id
     const old = this.original(plan, key)
     if (old) {
-      if (old.text('input_digest') !== digest) throw new Failure(409, 'SUBMISSION_CONFLICT')
+      if (old.input_digest !== digest) throw new Failure(409, 'SUBMISSION_CONFLICT')
       return receipt(old, true)
     }
-    const role = found(db.one('staff.assignment', tenant, plan.text('assignment_id'), scope))
-    const executor = staff.executor(role, true)
-    if (
-      plan.text('recipient') !==
-      (role.text('mode') === 'position' ? employee.text('supervisor') : role.text('principal_id'))
+    const role = found(
+      db.staff.staffAssignment({ tenantId: tenant, assignmentId: plan.assignment_id, spaceId: scope }),
     )
+    const executor = staff.executor(role, true)
+    if (plan.recipient !== (role.mode === 'position' ? employee.supervisor : role.principal_id))
       throw Failure.forbidden()
-    const spec = access.load(tenant, body, plan.text('body_id'))
+    const spec = access.load(tenant, body, plan.body_id)
     const balance = this.budget.balance(executor)
     if (
       balance.ruleRevision !== spec.budgetRevision ||
@@ -290,11 +292,7 @@ export class StaffPlans {
     )
       throw new Failure(409, 'BUDGET_REVIEW')
     const deadline = slot + positive(spec, 'hours') * 3_600_000
-    if (
-      slot < role.number('valid_from') ||
-      slot >= role.number('expires_ms') ||
-      slot < plan.number('effective_ms')
-    )
+    if (slot < role.valid_from || slot >= role.expires_ms || slot < plan.effective_ms)
       throw Failure.forbidden()
     const task = this.cases.create(
       employee,
@@ -307,38 +305,47 @@ export class StaffPlans {
       spec,
     )
     changed(
-      db.update(
-        'staff.accept',
-        tenant,
-        plan.text('staff_id'),
-        plan.text('plan_id'),
-        plan.number('revision'),
-        plan.text('source'),
-        key,
-        digest,
-        digest,
-        task.caseId,
-        task.jobId,
-        slot,
-        Date.now(),
-      ),
+      db.staff.staffAccept({
+        tenantId: tenant,
+        staffId: plan.staff_id,
+        planId: plan.plan_id,
+        planRevision: plan.revision,
+        source: plan.source,
+        eventRef: key,
+        operationKey: digest,
+        inputDigest: digest,
+        caseId: task.caseId,
+        jobId: task.jobId,
+        dueMs: slot,
+        createdMs: Date.now(),
+      }),
     )
     return receipt(found(this.original(plan, key)), false)
   }
 
-  private due(plan: Row, employee: Row, now: number): Json {
+  private due(plan: Views['StaffPlanView'], employee: Views['StaffGetView'], now: number): Json {
     enabled(employee)
-    const tenant = plan.text('tenant_id'),
-      key = plan.text('plan_id')
-    const spec = this.staff.access.load(tenant, body, plan.text('body_id'))
-    const schedule = clock(plan.text('kind'), spec)
+    const tenant = plan.tenant_id,
+      key = plan.plan_id
+    const spec = this.staff.access.load(tenant, body, plan.body_id)
+    const schedule = clock(plan.kind, spec)
     const slot = schedule.latest(now)
     const prior = this.original(plan, String(slot))
     if (prior) return receipt(prior, true)
-    if (slot < plan.number('next_due')) {
+    if (slot < requiredColumn(plan.next_due)) {
       if (
-        this.staff.db.one('staff.priorSkip', tenant, plan.text('staff_id'), key, slot) ||
-        this.staff.db.one('staff.skipped', tenant, plan.text('staff_id'), key, slot)
+        this.staff.db.staff.staffPriorSkip({
+          tenantId: tenant,
+          staffId: plan.staff_id,
+          planId: key,
+          dueMs: slot,
+        }) ||
+        this.staff.db.staff.staffSkipped({
+          tenantId: tenant,
+          staffId: plan.staff_id,
+          planId: key,
+          lastSlot: slot,
+        })
       )
         return { state: 'skipped', planId: key, slot }
       throw new Failure(409, 'NOT_DUE')
@@ -347,38 +354,29 @@ export class StaffPlans {
       eligible = !late || (bool(spec, 'catchup') && now - slot < positive(spec, 'hours') * 3_600_000)
     const decision = !eligible ? 'skipped' : late ? 'caught_up' : 'accepted'
     const skip = (time: number, reason: string) =>
-      this.staff.db.update(
-        'staff.skipSlot',
-        tenant,
-        plan.text('staff_id'),
-        key,
-        plan.number('revision'),
-        time,
-        now,
+      this.staff.db.staff.staffSkipSlot({
+        tenantId: tenant,
+        staffId: plan.staff_id,
+        planId: key,
+        planRevision: plan.revision,
+        dueMs: time,
+        recordedMs: now,
         reason,
-      )
-    for (const earlier of schedule.earlier(plan.number('next_due'), slot)) skip(earlier, 'earlier_slot')
+      })
+    for (const earlier of schedule.earlier(requiredColumn(plan.next_due), slot)) skip(earlier, 'earlier_slot')
     if (!eligible) skip(slot, bool(spec, 'catchup') ? 'deadline_elapsed' : 'catchup_disabled')
     changed(
-      this.staff.db.update(
-        'staff.cursor',
-        slot,
-        schedule.next(now),
-        decision,
-        tenant,
-        key,
-        plan.number('revision'),
-      ),
+      this.staff.db.staff.staffCursor({
+        lastSlot: slot,
+        nextDue: schedule.next(now),
+        lastDecision: decision,
+        tenantId: tenant,
+        planId: key,
+        revision: plan.revision,
+      }),
     )
     if (!eligible) return { state: decision, planId: key, slot }
-    return this.accept(
-      plan,
-      employee,
-      String(slot),
-      hash(tenant, key, String(slot)),
-      slot,
-      plan.text('recipient'),
-    )
+    return this.accept(plan, employee, String(slot), hash(tenant, key, String(slot)), slot, plan.recipient)
   }
 
   tick() {
@@ -387,25 +385,25 @@ export class StaffPlans {
       const tenant = id(entry, 'tenant'),
         now = Date.now()
       const ready = db.transaction(() => {
-        db.update('staff.expirePlans', tenant, now)
-        db.update('staff.expireCases', now, tenant, now)
-        db.update('staff.overdueCases', now, tenant, now)
-        return db.all('staff.due', tenant, now)
+        db.staff.staffExpirePlans({ tenantId: tenant, expiresMs: now })
+        db.staff.staffExpireCases({ updatedMs: now, tenantId: tenant, expiresMs: now })
+        db.staff.staffOverdueCases({ updatedMs: now, tenantId: tenant, dueMs: now })
+        return db.staff.staffDue({ tenantId: tenant, nextDue: now })
       })
       for (const row of ready) {
-        const plan = row.text('plan_id')
+        const plan = row.plan_id
         try {
           db.transaction(() => {
-            const current = db.one('staff.plan', tenant, row.text('space_id'), plan)
+            const current = db.staff.staffPlan({ tenantId: tenant, spaceId: row.space_id, planId: plan })
             if (
               !current ||
-              current.number('enabled') === 0 ||
-              current.number('revision') !== row.number('revision') ||
-              current.number('next_due') > now
+              current.enabled === 0 ||
+              current.revision !== row.revision ||
+              requiredColumn(current.next_due) > now
             )
               return
             const employee = found(
-              db.one('staff.get', tenant, row.text('space_id'), current.text('staff_id')),
+              db.staff.staffGet({ tenantId: tenant, spaceId: row.space_id, staffId: current.staff_id }),
             )
             this.due(current, employee, now)
           })
@@ -413,7 +411,12 @@ export class StaffPlans {
           if (!(error instanceof Failure)) throw error
           if (error.status < 500)
             db.transaction(() =>
-              db.update('staff.suspendPlan', 'review_required', tenant, plan, row.number('revision')),
+              db.staff.staffSuspendPlan({
+                lastDecision: 'review_required',
+                tenantId: tenant,
+                planId: plan,
+                revision: row.revision,
+              }),
             )
         }
       }

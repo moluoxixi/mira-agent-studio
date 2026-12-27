@@ -1,7 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestQuality = endpoint('quality')
-
 export const platformApi = {
   list: '/api/v1/quality/list',
   submit: '/api/v1/quality/submit',

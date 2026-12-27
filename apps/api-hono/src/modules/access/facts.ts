@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Failure,
   amount,
@@ -13,10 +14,9 @@ import {
   string,
   text,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import { time, type DeliveryProof } from './delivery.ts'
-import type { Db03Access } from './access.ts'
+import type { AccessPolicy } from './access.ts'
 
 export const CHECKPOINT = 'space.checkpoint',
   SNAPSHOT = 'space.members.snapshot',
@@ -25,7 +25,7 @@ export const REMOVE = 'space.member.removed',
   CREATE = 'space.created',
   DISABLE = 'space.disabled',
   UPDATE = 'space.updated'
-export type Batch = { external: string; revision: number; type: string; parts: Row[] }
+export type Batch = { external: string; revision: number; type: string; parts: Views['Sp1ReceiptView'][] }
 
 function checkHash(item: Json) {
   if (!/^[0-9a-f]{64}$/.test(string(item, 'digest'))) throw Failure.invalid()
@@ -131,27 +131,27 @@ export function validate(proof: DeliveryProof) {
     body,
   }
 }
-export function batches(rows: Row[]) {
+export function batches(rows: Views['Sp1ReceiptView'][]) {
   const result: Batch[] = []
   for (const row of rows) {
-    const external = row.text('external_id'),
-      revision = row.number('revision')
+    const external = row.external_id,
+      revision = row.revision
     const last = result.at(-1)
     if (!last || last.external !== external || last.revision !== revision)
-      result.push({ external, revision, type: row.text('event_type'), parts: [row] })
+      result.push({ external, revision, type: row.event_type, parts: [row] })
     else last.parts.push(row)
   }
   return result
 }
 export function hasConflict(batch: Batch) {
-  return batch.parts.some((part) => part.text('status') === 'conflict')
+  return batch.parts.some((part) => part.status === 'conflict')
 }
 export function integrity(value: Json, entries: unknown[]) {
   return entries.length === value.count && digest(entries) === value.digest
 }
-export function payload(access: Db03Access, row: Row) {
-  const event = access.load(row.text('tenant_id'), 'sp1.event', row.text('content_id'))
-  if (digest(event) !== row.text('digest')) throw Failure.unavailable()
+export function payload(access: AccessPolicy, row: Views['Sp1ReceiptView']) {
+  const event = access.load(row.tenant_id, 'sp1.event', row.content_id)
+  if (digest(event) !== row.digest) throw Failure.unavailable()
   return asObject(event.payload)
 }
 function header(item: Json) {
@@ -160,15 +160,15 @@ function header(item: Json) {
   delete copy.members
   return digest(copy)
 }
-export function snapshot(access: Db03Access, batch: Batch) {
+export function snapshot(access: AccessPolicy, batch: Batch) {
   const joined: Json[] = [],
     seen = new Set<string>()
   const metadata = payload(access, batch.parts[0]),
     expected = header(metadata)
   let previous = 0
   for (const item of batch.parts) {
-    if (item.text('event_type') !== SNAPSHOT) return null
-    const part = item.number('part')
+    if (item.event_type !== SNAPSHOT) return null
+    const part = item.part
     if (previous === part) continue
     if (previous + 1 !== part) return null
     previous = part

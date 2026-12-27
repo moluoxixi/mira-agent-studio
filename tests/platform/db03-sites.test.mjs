@@ -135,6 +135,8 @@ test('F4 · an interrupted edit keeps v1 online and cannot publish or recover ex
   let folder
   try {
     await Promise.race([entered.promise, editing.then(() => assert.fail('did not start editing'))])
+    await f.reject(409, 'DELIVERY_UNKNOWN', edit + 'aiEdit', { ...input, lookupOnly: true })
+    assert.equal(provider.calls.length, count + 1)
     const page = await f.ok(sites + 'read', { siteId, version }, 'reader')
     assert.match(page.html, /门店库存/)
     assert.doesNotMatch(page.html, /到期以后的候选/)
@@ -160,6 +162,7 @@ test('F4 · an interrupted edit keeps v1 online and cannot publish or recover ex
   assert.equal(existsSync(folder), false)
   await f.start()
   await f.reject(409, 'REVISION_CONFLICT', edit + 'aiEdit', input)
+  await f.reject(409, 'REVISION_CONFLICT', edit + 'aiEdit', { ...input, lookupOnly: true })
   assert.equal(provider.calls.length, count + 1)
   assert.match((await f.ok(sites + 'read', { siteId, version }, 'reader')).html, /门店库存/)
   assert.equal(
@@ -339,4 +342,140 @@ test('F4 · an isolated edit and rollback create candidates without changing the
       .n,
     0,
   )
+})
+
+test('T16/T34 · 按原号核对网页只读已完成回执，不创建草稿、调用模型或代查库存', async (t) => {
+  const { f, provider, saved, draft } = await setup(t, { inventory: true })
+  const { siteId, version } = saved
+  const read = { siteId, version }
+  const check = (input) => ({ ...input, lookupOnly: true })
+  const miss = (path, input, user = 'admin') => f.reject(409, 'DELIVERY_UNKNOWN', path, check(input), user)
+  const count = () =>
+    f.sql((db) =>
+      db
+        .prepare(
+          `SELECT held_e8, spent_e8, revision,
+        (SELECT COUNT(*) FROM m_audit_event) AS receipts,
+        (SELECT COUNT(*) FROM m_enterprise_call) AS calls,
+        (SELECT COUNT(*) FROM m_outbox) AS deliveries,
+        (SELECT COUNT(*) FROM m_site_edit) AS edits,
+        (SELECT COUNT(*) FROM m_runtime_isolation) AS runs
+        FROM m_budget_ledger WHERE tenant_id='north'`,
+        )
+        .get(),
+    )
+  const before = count()
+  await miss(sites + 'saveDraft', { ...draft, requestId: 'missing' })
+  assert.deepEqual(await f.ok(sites + 'saveDraft', check(draft)), saved)
+  await f.reject(400, 'INVALID_REQUEST', sites + 'saveDraft', { ...draft, lookupOnly: false })
+  await f.reject(409, 'SUBMISSION_CONFLICT', sites + 'saveDraft', check({ ...draft, title: '不同' }))
+  await f.reject(409, 'SUBMISSION_CONFLICT', sites + 'saveDraft', check(draft), 'admin', 'store')
+  await f.reject(403, 'FORBIDDEN', sites + 'saveDraft', check(draft), 'reader')
+  const preview = { ...read, requestId: 'preview-1' }
+  const submit = { ...read, requestId: 'pub-1', expectedRevision: saved.revision }
+  const review = { requestId: 'review-1', siteId, expectedRevision: 2, approve: true }
+  await miss(sites + 'preview', preview)
+  await miss(sites + 'publish', submit)
+  await miss(sites + 'review', review, 'reviewer')
+  assert.deepEqual(count(), before)
+  const active = await publish(f, saved)
+  assert.match((await f.ok(sites + 'preview', check(preview))).html, /门店库存/)
+  assert.equal((await f.ok(sites + 'publish', check(submit))).state, 'pending')
+  assert.deepEqual(await f.ok(sites + 'review', check(review), 'reviewer'), active)
+  const query = { ...read, requestId: 'stock', fields: ['sku', 'quantity'] }
+  const withdraw = { requestId: 'withdraw', siteId, expectedRevision: active.revision }
+  const generate = {
+    siteId,
+    requestId: 'generate',
+    expectedRevision: active.revision,
+    modelId: 'basic',
+    modelVersion: 1,
+    environmentId: 'stock',
+    instruction: '改成盘点表',
+  }
+  const ready = count()
+  const calls = provider.calls.length
+  provider.state.response = '<h1>盘点表</h1>'
+  await miss(sites + 'withdraw', withdraw)
+  await miss(sites + 'query', query)
+  await miss(edit + 'aiEdit', generate)
+  assert.equal(provider.calls.length, calls)
+  assert.deepEqual(count(), ready)
+  const result = await f.ok(sites + 'query', query)
+  const candidate = await f.ok(edit + 'aiEdit', generate)
+  const commit = { requestId: 'save', siteId, expectedRevision: active.revision, editId: candidate.editId }
+  const done = count()
+  await f.start()
+  assert.deepEqual(await f.ok(sites + 'query', check(query)), result)
+  await f.reject(409, 'SUBMISSION_CONFLICT', sites + 'query', check({ ...query, fields: ['sku'] }))
+  await miss(sites + 'query', query, 'reader')
+  assert.deepEqual(await f.ok(edit + 'aiEdit', check(generate)), candidate)
+  await miss(edit + 'saveDraft', commit)
+  assert.equal(provider.calls.length, calls + 1)
+  assert.deepEqual(count(), done)
+  const next = await f.ok(edit + 'saveDraft', commit)
+  assert.deepEqual(await f.ok(edit + 'saveDraft', check(commit)), next)
+  const restore = { requestId: 'restore', siteId, expectedRevision: next.revision, version }
+  await miss(edit + 'restoreAsDraft', restore)
+  const copy = await f.ok(edit + 'restoreAsDraft', restore)
+  assert.deepEqual(await f.ok(edit + 'restoreAsDraft', check(restore)), copy)
+  withdraw.expectedRevision = copy.revision
+  const withdrawn = await f.ok(sites + 'withdraw', withdraw)
+  assert.deepEqual(await f.ok(sites + 'withdraw', check(withdraw)), withdrawn)
+  await f.reject(404, 'NOT_VISIBLE', sites + 'query', check(query))
+})
+
+test('T16 · 网页已留号但库存未受理，恢复权限后查单仍不得发起请求', async (t) => {
+  const { f, saved } = await setup(t, { editing: false, inventory: true })
+  await publish(f, saved)
+  const { siteId, version } = saved
+  const member = f.config.tenants[0].members.find((row) => row.actor === 'admin')
+  const query = { requestId: 'recorded', siteId, version, fields: ['quantity'] }
+  const lookup = { ...query, lookupOnly: true }
+  const path = sites + 'query'
+  member.permissions = member.permissions.filter((scope) => scope !== 'enterprise.read')
+  await f.start()
+  await f.reject(403, 'FORBIDDEN', path, query)
+  await f.reject(403, 'FORBIDDEN', path, lookup)
+  member.permissions.push('enterprise.read')
+  await f.start()
+  await f.reject(409, 'DELIVERY_UNKNOWN', path, lookup)
+  const rows = f.sql((db) =>
+    db
+      .prepare(
+        `SELECT
+    (SELECT COUNT(*) FROM m_audit_event WHERE action='sites.query') AS queries,
+    (SELECT COUNT(*) FROM m_enterprise_call WHERE site_request_id IS NOT NULL) AS calls,
+    (SELECT COUNT(*) FROM m_metered_call WHERE purpose='enterprise.stock_availability') AS reservations`,
+      )
+      .get(),
+  )
+  assert.deepEqual({ ...rows }, { queries: 1, calls: 0, reservations: 0 })
+})
+
+test('T16 · 库存查询消费许可前失败可重新发起，消费后失联仍按原号待核', async (t) => {
+  const { f, saved } = await setup(t, { editing: false, inventory: true })
+  await publish(f, saved)
+  const { siteId, version } = saved
+  const path = sites + 'query'
+  const query = { siteId, version, fields: ['quantity'], requestId: 'before' }
+  const request = globalThis.fetch
+  let consume = false
+  let attempts = 0
+  const lost = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (String(url) !== f.base + '/api/gateway/dispatch-authorizations/consume') return request(url, init)
+    attempts++
+    if (consume) await (await request(url, init)).arrayBuffer()
+    return new Response('', { status: 503 })
+  })
+  await f.reject(409, 'SITE_QUERY_FAILED', path, query)
+  await f.reject(409, 'SITE_QUERY_FAILED', path, { ...query, lookupOnly: true })
+  assert.equal(attempts, 1)
+  consume = true
+  const pending = { ...query, requestId: 'after' }
+  await f.reject(503, 'CAPABILITY_UNAVAILABLE', path, pending)
+  await f.reject(409, 'DELIVERY_UNKNOWN', path, { ...pending, lookupOnly: true })
+  assert.equal(attempts, 2)
+  lost.mock.restore()
+  assert.equal((await f.ok(path, { ...query, requestId: 'fresh' })).quantity, 120)
 })

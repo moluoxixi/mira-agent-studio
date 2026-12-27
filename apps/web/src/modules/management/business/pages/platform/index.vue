@@ -25,7 +25,10 @@ import {
   receiptState,
   stockArgs,
   stockFields,
-  toolLabels,
+  businessSummaryLabel,
+  businessLabel,
+  boundArgs,
+  fieldLabels,
 } from '../../enterprise.ts'
 
 const [, jobId, routeId] = current.value.split('/')
@@ -35,7 +38,7 @@ const reference = ref(''),
 const searched = ref<Receipt>()
 const lookupType = ref<'operationId' | 'receiptId'>('operationId')
 const lookupLabel = computed(() => (lookupType.value === 'receiptId' ? '仓储回执号' : '原业务号'))
-const jobs = ref<BusinessJob[]>([])
+const jobs = ref<Awaited<ReturnType<typeof businessJobs>>>([])
 const job = ref<BusinessJob>()
 const receipt = ref<Receipt>()
 const lookup = ref(''),
@@ -57,15 +60,29 @@ const canRetry = computed(
     can('enterprise.write') &&
     can('jobs.retry'),
 )
+const selected = ref<Record<string, string>>({})
+const registered = computed(() => job.value?.registration)
 const args = computed(() =>
-  purchase.value
-    ? purchaseArgs(job.value?.purchaseStep, sku.value, quantity.value, reference.value, destination.value)
-    : job.value
-      ? stockArgs(job.value.tool, sku.value, quantity.value, original.value)
-      : null,
+  registered.value
+    ? boundArgs(registered.value, selected.value)
+    : purchase.value
+      ? purchaseArgs(job.value?.purchaseStep, sku.value, quantity.value, reference.value, destination.value)
+      : job.value
+        ? stockArgs(job.value.tool, sku.value, quantity.value, original.value)
+        : null,
 )
 const cancelling = computed(() => job.value?.tool === 'cancel_outbound')
-const instructions = computed(() => preparation(job.value?.tool ?? '', job.value?.purchaseStep))
+const instructions = computed(() =>
+  registered.value
+    ? {
+        hint: registered.value.policy.intent
+          ? '请先核对商品和出库数量，确认后还需两名指定审核人复核。'
+          : '从本版本获准的范围内选择查询条件。',
+        why: '请完整选择所有获准参数后再继续',
+        label: '核对本次内容',
+      }
+    : preparation(job.value?.tool ?? '', job.value?.purchaseStep),
+)
 const canChange = computed(() => can('enterprise.write') && (!cancelling.value || can('enterprise.cancel')))
 const state = computed(() => {
   const value = receiptState(receipt.value?.status ?? '')
@@ -111,11 +128,12 @@ const finishBlocked = computed(() => {
     ? '本次办理有协作步骤，请选择“继续复核与汇总”。'
     : '本次办理有协作步骤，请先取得模型使用权限，再继续汇总。'
 })
-const title = computed(() => (job.value ? toolLabels[job.value.tool] : '业务回执'))
+const title = computed(() => (job.value ? businessLabel(job.value.tool, job.value.registration) : '业务回执'))
 const jobStates: Record<string, string> = {
   waiting: '待办理',
   confirm: '待确认',
   confirmation: '待确认',
+  ready: '待发送',
   interaction_required: '待授权',
   enterprise_pending: '企业处理中',
   unknown: '待核对',
@@ -261,7 +279,7 @@ onMounted(reload)
       </form>
       <section class="p-panel p-stack" v-if="searched">
         <div class="p-between">
-          <h2>{{ purchaseLabels[searched.step ?? ''] ?? toolLabels[searched.tool] }}回执</h2>
+          <h2>{{ purchaseLabels[searched.step ?? ''] ?? businessSummaryLabel(searched.tool) }}回执</h2>
           <span class="p-badge">{{
             searched.status === 'unknown'
               ? '待核对'
@@ -297,7 +315,7 @@ onMounted(reload)
         </p>
         <button class="entry" v-for="item in jobs" :key="item.jobId" @click="go('business/' + item.jobId)">
           <span
-            ><strong>{{ toolLabels[item.tool] }}</strong
+            ><strong>{{ businessSummaryLabel(item.tool) }}</strong
             ><small>{{ item.agentId }} · {{ new Date(item.updatedMs).toLocaleString('zh-CN') }}</small></span
           >
           <span class="p-badge">{{ jobStates[item.state] ?? '查看进度' }}</span><ArrowRight />
@@ -334,7 +352,16 @@ onMounted(reload)
       >
         <h2>核对办理内容</h2>
         <p class="p-muted">{{ instructions.hint }}</p>
-        <div class="p-form" v-if="!purchase || job.purchaseStep === 'purchase'">
+        <div v-if="registered" class="p-form">
+          <label class="p-field" v-for="parameter in registered.parameters" :key="parameter.name">
+            {{ fieldLabels[parameter.name] ?? parameter.name }}
+            <select v-model="selected[parameter.name]">
+              <option value="">请选择</option>
+              <option v-for="value in parameter.choices" :key="value" :value="value">{{ value }}</option>
+            </select>
+          </label>
+        </div>
+        <div class="p-form" v-else-if="!purchase || job.purchaseStep === 'purchase'">
           <label class="p-field" v-if="purchase"
             >采购单号<input v-model="reference" maxlength="96" placeholder="企业采购参考号"
           /></label>
@@ -369,8 +396,25 @@ onMounted(reload)
           }}</span>
         </div>
         <p>{{ state.hint }}</p>
+        <p class="p-muted" v-if="registered?.policy.intent && receipt.status === 'ready'">
+          请将原单号
+          <code>{{ receipt.id }}</code>
+          交给两名指定审核人，在网关授权页按号复核。两人均同意后，请在本人确认的有效期内提交。
+        </p>
+        <dl v-if="registered && !registered.policy.intent" class="p-form">
+          <div v-for="parameter in registered.parameters" :key="parameter.name">
+            <dt>{{ fieldLabels[parameter.name] ?? parameter.name }}</dt>
+            <dd>{{ receipt.args?.[parameter.name] }}</dd>
+          </div>
+        </dl>
         <dl class="p-form">
-          <div v-for="[label, value] in stockFields(receipt.args, purchase)" :key="label">
+          <div
+            v-for="[label, value] in stockFields(
+              registered && !registered.policy.intent ? undefined : receipt.args,
+              purchase,
+            )"
+            :key="label"
+          >
             <dt>{{ label }}</dt>
             <dd>{{ value }}</dd>
           </div>
@@ -385,6 +429,15 @@ onMounted(reload)
         </dl>
         <div v-if="receipt.result" class="result">
           <h3>企业回执</h3>
+          <template v-if="registered && Array.isArray(receipt.result.rows)">
+            <p v-if="!receipt.result.rows.length">核准范围内暂无记录</p>
+            <dl v-for="(row, n) in receipt.result.rows" :key="n" class="p-form">
+              <div v-for="field in registered.fields" :key="field">
+                <dt>{{ fieldLabels[field] ?? field }}</dt>
+                <dd>{{ row[field] }}</dd>
+              </div>
+            </dl>
+          </template>
           <dl class="p-form">
             <div v-for="[label, value] in stockFields(receipt.result)" :key="label">
               <dt>{{ label }}</dt>

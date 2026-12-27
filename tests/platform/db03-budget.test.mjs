@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { db03Fixture } from './db03-fixture.mjs'
+import { accept, begin, creation, creationFixture, deliver, prepare } from './db03-creation.mjs'
 import { agentId, allow, journey, candidate, publish, route, readyRelease } from './db03-journey.mjs'
 import { modelsPath, probe } from './db03-model-helper.mjs'
 import { runNode } from './db03-runtime-helper.mjs'
@@ -357,4 +358,116 @@ test('EA17 | quota-only operators see no usage and can check a lost reply withou
   await f.stop()
   f.config.tenants[0].budgetE8 = 0
   await f.refuseStart()
+})
+
+test('T64 | cancelling before send releases only the original hold, a late response still settles once', async (t) => {
+  const { f, provider, read } = await creationFixture(t)
+  await f.ok(creation + 'start', begin)
+  const held = await f.ok(creation + 'generate', prepare)
+  assert.equal((await f.ok(api + 'balance')).heldE8, 8192)
+  const cancel = { creationId: begin.creationId, requestId: 'cancel', expectedRevision: 2 }
+  const cancelled = await f.ok(creation + 'cancel', cancel)
+  assert.equal(cancelled.origin, held.origin)
+  assert.deepEqual(await f.ok(creation + 'cancel', cancel), cancelled)
+  assert.equal((await read()).call.billing, 'released')
+  assert.equal((await f.ok(api + 'balance')).heldE8, 0)
+  await f.reject(409, 'REVISION_CONFLICT', creation + 'generate', deliver)
+  assert.equal(provider.calls.length, 1)
+  const creationId = 'second'
+  await f.ok(creation + 'start', { ...begin, creationId, requestId: 'begin2' })
+  const next = await f.ok(creation + 'generate', { ...prepare, creationId, requestId: 'prepare2' })
+  const pause = Promise.withResolvers(),
+    arrived = Promise.withResolvers()
+  provider.state.pause = () => {
+    arrived.resolve()
+    return pause.promise
+  }
+  const pending = f.call(creation + 'generate', { ...deliver, creationId, requestId: 'deliver2' })
+  try {
+    const early = await Promise.race([arrived.promise, pending])
+    assert.equal(early, undefined, 'expected a request to the local model')
+    assert.equal((await read(creationId)).call.billing, 'sent')
+    assert.equal(provider.calls.at(-1).origin, next.origin)
+    await f.ok(creation + 'cancel', { ...cancel, creationId, requestId: 'cancel2', expectedRevision: 3 })
+    assert.equal((await f.ok(api + 'balance')).heldE8, 8192)
+  } finally {
+    pause.resolve()
+    await pending
+  }
+  const closed = await read(creationId)
+  assert.equal(closed.state, 'cancelled')
+  assert.equal(closed.suggestions, undefined)
+  assert.equal(closed.call.billing, 'settled')
+  assert.equal(closed.call.amountE8, 10)
+  assert.equal(closed.origin, next.origin)
+  assert.equal((await f.ok(api + 'balance')).spentE8, 20)
+  assert.equal((await f.ok(api + 'balance')).heldE8, 0)
+  await f.reject(409, 'REVISION_CONFLICT', creation + 'accept', {
+    ...accept,
+    creationId,
+    expectedRevision: 4,
+  })
+  assert.equal((await f.ok('/api/v1/agents/list', { kind: 'drafts' })).items.length, 0)
+})
+
+test('T64 | unknown delivery blocks a second charge across restart and exhausted funds prevent sending', async (t) => {
+  const { f, provider, read } = await creationFixture(t, { budgetE8: 8202 })
+  await f.ok(creation + 'start', begin)
+  const held = await f.ok(creation + 'generate', prepare)
+  provider.state.response = null
+  const sent = await f.ok(creation + 'generate', deliver)
+  assert.equal(sent.origin, held.origin)
+  assert.equal((await read()).state, 'unknown')
+  await f.start()
+  assert.deepEqual(await f.ok(creation + 'generate', deliver), sent)
+  await f.reject(409, 'DELIVERY_UNKNOWN', creation + 'generate', {
+    ...prepare,
+    requestId: 'again',
+    expectedRevision: 3,
+  })
+  await f.ok(creation + 'cancel', { creationId: begin.creationId, requestId: 'cancel', expectedRevision: 3 })
+  const closed = await read()
+  assert.equal(closed.state, 'cancelled')
+  assert.equal(closed.call.billing, 'sent')
+  assert.equal(closed.origin, held.origin)
+  assert.equal((await f.ok(api + 'balance')).heldE8, 8192)
+  assert.equal((await f.ok(api + 'balance')).spentE8, 10)
+  await f.ok(creation + 'start', { ...begin, creationId: 'other', requestId: 'other' })
+  await f.reject(409, 'DELIVERY_UNKNOWN', creation + 'generate', {
+    ...prepare,
+    creationId: 'other',
+    requestId: 'new-number',
+  })
+  const creationId = 'empty'
+  await f.ok(creation + 'start', {
+    ...begin,
+    creationId,
+    requestId: 'start2',
+    draft: { agentId: 'spare', draftId: 'spare', revision: 0 },
+  })
+  await f.reject(429, 'BUDGET_EXCEEDED', creation + 'generate', {
+    ...prepare,
+    creationId,
+    requestId: 'prepare2',
+  })
+  assert.equal((await read(creationId)).state, 'editing')
+  assert.equal(provider.calls.length, 2)
+  assert.equal(provider.calls.at(-1).origin, held.origin)
+  const ledger = (await f.ok(api + 'ledger')).items.find((item) => item.origin === held.origin)
+  const late = {
+    requestId: 'late',
+    receipt: 'verified',
+    origin: held.origin,
+    expectedRevision: 0,
+    priceRevision: ledger.priceRevision,
+    quantity: 7,
+    actualE8: 7,
+  }
+  assert.deepEqual(await f.ok(api + 'correct', late), { revision: 1, deltaE8: 7 })
+  assert.deepEqual(await f.ok(api + 'correct', late), { revision: 1, deltaE8: 7 })
+  const corrected = await read()
+  assert.equal(corrected.state, 'cancelled')
+  assert.equal(corrected.call.amountE8, 7)
+  assert.equal((await f.ok(api + 'balance')).heldE8, 0)
+  assert.equal((await f.ok(api + 'balance')).spentE8, 17)
 })

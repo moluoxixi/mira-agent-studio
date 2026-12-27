@@ -1,9 +1,10 @@
-import { computed, onScopeDispose, reactive, shallowRef, watch } from 'vue'
+import type { ResourceCommand } from '@mira/contracts/operations'
+import { computed, onScopeDispose, reactive, shallowRef } from 'vue'
 import { useOperation } from '../../../../composables/useOperation'
-import { ui } from '../../../../composables/useUi'
+import { useUnsaved } from '../../../../composables/useUi'
 import { PlatformError, principal, requestId } from '../../../../utils/request/platform'
 
-type Request = { key: string; action: (key: string) => Promise<unknown>; message: string }
+type Request = { key: string; action: (command: ResourceCommand) => Promise<unknown>; message: string }
 export function useResourceAction(dirty: () => boolean = () => false) {
   const { busy, run, error, success } = useOperation()
   const pending = shallowRef<Request>()
@@ -16,30 +17,20 @@ export function useResourceAction(dirty: () => boolean = () => false) {
   const reason = computed(() =>
     busy.value ? '当前操作完成后可继续' : pending.value ? '请先按原操作号核对结果' : false,
   )
-  watch(
-    unsaved,
-    (v) => {
-      ui.dirty = v
-    },
-    { immediate: true, flush: 'sync' },
-  )
+  useUnsaved(() => unsaved.value)
   onScopeDispose(() => {
     active = false
-    ui.dirty = false
     pending.value = undefined
   })
   function execute(operation: Request) {
     return run(async () => {
       try {
         guard()
-        await operation.action(operation.key)
+        const requestId = operation.key
+        await operation.action(pending.value ? { requestId, lookupOnly: true } : { requestId })
         pending.value = undefined
       } catch (error) {
-        const uncertain =
-          error instanceof PlatformError
-            ? error.status >= 500 || ['DELIVERY_UNKNOWN', 'BAD_RESPONSE'].includes(error.code)
-            : error instanceof TypeError || error instanceof DOMException
-        pending.value = uncertain && active ? operation : undefined
+        pending.value = active && PlatformError.uncertain(error) ? operation : undefined
         throw error
       }
     }, operation.message)

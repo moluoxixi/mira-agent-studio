@@ -1,14 +1,17 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { privateScope } from '../../domain/core.ts'
+import { retentionQueries } from './repository.generated.ts'
+import { hasInboxHandovers, hasInboxReceipts } from '../../infrastructure/storage/schema.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Member } from '@mira/contracts/identity'
 import type { Space } from '@mira/domain/types'
 import type { WorkItem } from '@mira/domain/web'
 import type { RetentionPolicy } from '@mira/domain/retention'
 import type { Origin } from '@mira/contracts/knowledge'
-import type { Kind } from '../quality/public.ts'
+import type { Kind } from '../../domain/quality-records.ts'
 import { outstanding, type OperationRecord } from '@mira/domain/business'
 import { allow, check, required, text, uid } from '@mira/runner/guards'
-import { type StoredPlan, privateScope } from '../staff/public.ts'
-import { appendErasure } from '../recovery/public.ts'
+import type { StoredPlan } from '../../domain/staff-records.ts'
+import { appendErasure } from '../recovery-guard/public.ts'
 import { Changes, planCopies, qualityKey, type Reason, type Targets } from './retention-copies.ts'
 import { emptyImpact, RetentionIndex, type Impact } from './retention-index.ts'
 
@@ -64,25 +67,20 @@ function documentReferences(index: RetentionIndex) {
   }
 }
 function catalogCopies(
-  store: Store,
+  store: Workspace,
   team: string,
   changes: Changes,
   selected: Map<string, Set<number> | 'all'>,
 ) {
   const db = store.db
-  const rows = db
-    .prepare(
-      `SELECT id,body,json_extract(body,'$.source') AS source,json_extract(body,'$.version') AS version
-      FROM catalog WHERE team=? AND json_extract(body,'$.kind')='knowledge' ORDER BY rowid`,
-    )
-    .iterate(team)
+  const rows = retentionQueries(db).scanCatalogByTeam({ team })
   for (const row of rows) {
     const versions = selected.get(String(row.source))
     if (!versions || (versions !== 'all' && !versions.has(Number(row.version)))) continue
     const id = row.id
     changes.add(
       ['catalog', id, row.body],
-      () => db.prepare('DELETE FROM catalog WHERE team=? AND id=?').run(team, id),
+      () => retentionQueries(db).removeCatalogByTeamId({ team, id }),
       'catalog',
     )
   }
@@ -90,7 +88,7 @@ function catalogCopies(
 
 type Select = (reason?: Reason) => boolean
 function knowledge(
-  store: Store,
+  store: Workspace,
   team: Space,
   index: RetentionIndex,
   cutoff: number,
@@ -100,17 +98,16 @@ function knowledge(
 ) {
   const db = store.db
   const shared = new Set<string>()
-  for (const row of db.prepare('SELECT body FROM policyLinks WHERE team=?').iterate(team.id)) {
+  for (const row of retentionQueries(db).scanPolicyLinksBodyByTeam({ team: team.id })) {
     const link = JSON.parse(String(row.body))
     for (const doc of link.docs) shared.add(link.library + '/' + doc)
   }
   const references = documentReferences(index)
   const documents = new Map<string, Set<number>>()
   const labels = new Set<string>()
-  const drop = db.prepare('DELETE FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-  const rows = db.prepare(`SELECT service,doc,v,meta,body FROM documents
-    WHERE team=? AND json_extract(meta,'$.at')<=? ORDER BY service,doc,v`)
-  for (const row of rows.iterate(team.id, cutoff)) {
+  const drop = retentionQueries(db).removeDocumentsByTeamServiceDoc
+  const rows = retentionQueries(db).scanDocumentsByTeam
+  for (const row of rows({ team: team.id, cutoff })) {
     const library = String(row.service),
       doc = String(row.doc),
       v = Number(row.v)
@@ -136,24 +133,28 @@ function knowledge(
     const versions = documents.get(doc) || new Set<number>()
     versions.add(v)
     documents.set(doc, versions)
-    changes.add(['version', library, doc, v, row.meta, row.body], () => drop.run(team.id, library, doc, v))
+    changes.add(['version', library, doc, v, row.meta, row.body], () =>
+      drop({ team: team.id, service: library, doc, v }),
+    )
   }
   if (!documents.size) return
   catalogCopies(store, team.id, changes, documents)
   // The FTS metadata columns are unindexed. Scan them once, then remove only
   // exact historical rows by rowid, never the current or another team's index.
-  const passages = db.prepare('DELETE FROM passages WHERE rowid=? AND team=?')
-  for (const row of db
-    .prepare('SELECT rowid,service,doc,label FROM passages WHERE team=? ORDER BY rowid')
-    .iterate(team.id)) {
+  const passages = retentionQueries(db).removePassagesByRowidTeam
+  for (const row of retentionQueries(db).scanPassagesByTeam({ team: team.id })) {
     if (!labels.has(JSON.stringify([row.service, row.doc, row.label]))) continue
     const id = row.rowid
-    changes.add(['passage', id, row.service, row.doc, row.label], () => passages.run(id, team.id), 'indexes')
+    changes.add(
+      ['passage', id, row.service, row.doc, row.label],
+      () => passages({ rowid: id, team: team.id }),
+      'indexes',
+    )
   }
 }
 
 function receipts(
-  store: Store,
+  store: Workspace,
   team: string,
   index: RetentionIndex,
   cutoff: number,
@@ -162,10 +163,9 @@ function receipts(
   select: Select,
 ) {
   const db = store.db
-  const rows = db.prepare(`SELECT body FROM operations WHERE team=? AND json_extract(body,'$.updated')<=?
-    AND json_extract(body,'$.retentionErased') IS NULL ORDER BY rowid`)
-  const update = db.prepare('UPDATE operations SET body=? WHERE team=? AND id=?')
-  for (const row of rows.iterate(team, cutoff)) {
+  const rows = retentionQueries(db).scanOperationsBodyByTeam
+  const update = retentionQueries(db).updateOperationsBodyByTeamId
+  for (const row of rows({ team, cutoff })) {
     const r = JSON.parse(String(row.body)) as OperationRecord
     if (outstanding(r.state)) {
       select('reconciliation')
@@ -240,12 +240,12 @@ function receipts(
       trace,
       retentionErased: true,
     }
-    changes.add(['receipt', id, row.body], () => update.run(JSON.stringify(minimal), team, id))
+    changes.add(['receipt', id, row.body], () => update({ body: JSON.stringify(minimal), team, id }))
   }
 }
 
 function samples(
-  store: Store,
+  store: Workspace,
   team: string,
   index: RetentionIndex,
   cutoff: number,
@@ -253,27 +253,21 @@ function samples(
   select: Select,
 ) {
   const active = new Set<string>(index.running)
-  for (const row of store.db
-    .prepare("SELECT id,body FROM quality WHERE team=? AND kind='case'")
-    .iterate(team)) {
+  for (const row of retentionQueries(store.db).scanQualityIdBodyByTeamKind({ team })) {
     const issue = JSON.parse(String(row.body))
     if (!['closed', 'rejected'].includes(issue.status)) {
       active.add(String(row.id))
       for (const report of issue.reports) if (report.run) active.add(report.run)
     }
   }
-  for (const row of store.db
-    .prepare("SELECT id,body FROM quality WHERE team=? AND kind='assessment'")
-    .iterate(team)) {
+  for (const row of retentionQueries(store.db).scanQualityIdBodyByTeamKindForSamples({ team })) {
     const assessment = JSON.parse(String(row.body))
     if (assessment.rounds?.at(-1)?.pending) active.add(String(row.id))
   }
   for (const g of index.groups.values())
     if (g.active || g.running) for (const j of g.jobs) if (j.run) active.add(j.run)
-  const rows = store.db.prepare(
-    "SELECT kind,id,body FROM quality WHERE team=? AND kind<>'policy' AND updated<=? ORDER BY rowid",
-  )
-  for (const row of rows.iterate(team, cutoff)) {
+  const rows = retentionQueries(store.db).scanQualityByTeamForSamples
+  for (const row of rows({ team, updated: cutoff })) {
     const kind = row.kind as Kind,
       id = String(row.id)
     const value = JSON.parse(String(row.body))
@@ -293,7 +287,7 @@ function samples(
   }
 }
 
-export function planRetention(store: Store, team: Space, policy: RetentionPolicy, at: number) {
+export function planRetention(store: Workspace, team: Space, policy: RetentionPolicy, at: number) {
   const cutoff = at - policy.days * day
   const changes = new Changes(store, team.id, at)
   const select: Select = (reason) => {
@@ -341,23 +335,21 @@ export function planRetention(store: Store, team: Space, policy: RetentionPolicy
   return changes
 }
 
-function atomic(store: Store, fn: () => void) {
+function atomic(store: Workspace, fn: () => void) {
   if (store.db.isTransaction) fn()
   else store.atomic(fn)
 }
-function readSpace(store: Store, team: string): Space {
-  const row = required(store.db.prepare('SELECT body FROM spaces WHERE id=?').get(team), '团队不存在')
+function readSpace(store: Workspace, team: string): Space {
+  const row = required(retentionQueries(store.db).getSpacesBodyById({ id: team }), '团队不存在')
   return JSON.parse(String(row.body))
 }
-export function eraseConversation(store: Store, teamId: string, userId: string, sessionId: string) {
+export function eraseConversation(store: Workspace, teamId: string, userId: string, sessionId: string) {
   atomic(store, () => {
     const { team, me } = store.space(userId, teamId)
     const id = text(sessionId)
     allow(
       !me.digital &&
-        store.db
-          .prepare('SELECT 1 FROM conversations WHERE team=? AND user=? AND id=?')
-          .get(team.id, userId, id),
+        retentionQueries(store.db).hasConversationsByTeamUserId({ team: team.id, user: userId, id }),
       '无法删除此对话',
     )
     const index = new RetentionIndex(store, team)
@@ -387,18 +379,21 @@ function running(index: RetentionIndex, out: Targets) {
   for (const id of out.runs) if (index.runs.get(id)?.status === 'running') return true
   return false
 }
-function defer(store: Store, team: string, out: Targets) {
+function defer(store: Workspace, team: string, out: Targets) {
   const pending: Pending = {
     entire: Array.from(out.entire, (g) => g.id),
     jobs: [...out.impact.jobs],
     memories: [...out.impact.memories],
     runs: [...out.runs],
   }
-  store.db
-    .prepare('INSERT INTO retentionPending VALUES (?,?,?,?)')
-    .run(team, uid(), Date.now() + 30000, JSON.stringify(pending))
+  retentionQueries(store.db).addRetentionPending({
+    team,
+    id: uid(),
+    due: Date.now() + 30000,
+    body: JSON.stringify(pending),
+  })
 }
-export function processPending(store: Store, team: string, id: string, body: string, now: number) {
+export function processPending(store: Workspace, team: string, id: string, body: string, now: number) {
   const p = JSON.parse(body) as Pending
   const index = new RetentionIndex(store, readSpace(store, team))
   const out = targets()
@@ -413,13 +408,13 @@ export function processPending(store: Store, team: string, id: string, body: str
   index.expand(out.impact, [...out.entire], p.jobs, p.memories, new Set(p.jobs))
   out.runs = new Set(p.runs)
   if (running(index, out)) {
-    store.db.prepare('UPDATE retentionPending SET due=? WHERE team=? AND id=?').run(now + 30000, team, id)
+    retentionQueries(store.db).updateRetentionPendingDueByTeamId({ due: now + 30000, team, id })
     return
   }
   const changes = new Changes(store, team, now)
   planCopies(store, team, index, changes, out)
   changes.execute()
-  store.db.prepare('DELETE FROM retentionPending WHERE team=? AND id=?').run(team, id)
+  retentionQueries(store.db).removeRetentionPendingByTeamId({ team, id })
   store.audit(team, {
     at: now,
     by: '系统',
@@ -430,7 +425,7 @@ export function processPending(store: Store, team: string, id: string, body: str
   appendErasure(store.db, team, 'deferred', [id, ...changes.ids])
 }
 
-export function documentRemoved(store: Store, teamId: string, library: string, doc: string) {
+export function documentRemoved(store: Workspace, teamId: string, library: string, doc: string) {
   atomic(store, () => {
     const team = readSpace(store, teamId)
     check(
@@ -458,10 +453,10 @@ export function documentRemoved(store: Store, teamId: string, library: string, d
   })
 }
 
-function disableOldAccess(store: Store, team: Space, user: string, index: RetentionIndex) {
+function disableOldAccess(store: Workspace, team: Space, user: string, index: RetentionIndex) {
   const db = store.db
   // A removed recipient must never be added back by an old repeating plan.
-  const plans = db.prepare('SELECT body FROM staffPlans WHERE team=?').all(team.id)
+  const plans = retentionQueries(db).listStaffPlansBodyByTeam({ team: team.id })
   for (const row of plans) {
     const plan = JSON.parse(String(row.body)) as StoredPlan
     if (plan.by !== user && !plan.recipients?.some((m) => m.id === user)) continue
@@ -471,28 +466,21 @@ function disableOldAccess(store: Store, team: Space, user: string, index: Retent
     plan.error = '办理人或接收人已离开团队，请核对计划后重新启用'
     delete plan.epoch
     delete plan.eventKey
-    db.prepare('UPDATE staffPlans SET body=?,due=NULL WHERE team=? AND id=?').run(
-      JSON.stringify(plan),
-      team.id,
-      plan.id,
-    )
+    retentionQueries(db).updateStaffPlansBodyDueByTeamId({
+      body: JSON.stringify(plan),
+      team: team.id,
+      id: plan.id,
+    })
   }
   for (const c of index.files.values()) {
     if (c.lane !== 'post' || !c.recipients?.some((m) => m.id === user)) continue
     c.rev++
     c.recipients = c.recipients.filter((m) => m.id !== user)
-    db.prepare('UPDATE staffCases SET body=? WHERE team=? AND id=?').run(JSON.stringify(c), team.id, c.id)
+    retentionQueries(db).updateStaffCasesBodyByTeamId({ body: JSON.stringify(c), team: team.id, id: c.id })
   }
   // Invalidate outstanding decisions, never rewrite the approval in an
   // operation that was already dispatched or an immutable audit event.
-  for (const row of db
-    .prepare(
-      `SELECT body FROM jobs WHERE team=? AND status IN ('scheduled','queued','approval','paused','error')
-    AND (json_extract(body,'$.approvedBy')=? OR json_extract(body,'$.approvalSeal.by')=?
-    OR json_extract(body,'$.assignedReviewer')=? OR EXISTS(SELECT 1 FROM json_each(body,'$.progress.steps')
-      WHERE json_extract(value,'$.approvedBy')=?))`,
-    )
-    .all(team.id, user, user, user, user)) {
+  for (const row of retentionQueries(db).listJobsBodyByTeamStatus({ team: team.id, user })) {
     const job = JSON.parse(String(row.body)) as WorkItem
     if (job.assignedReviewer === user) {
       delete job.assignedReviewer
@@ -509,26 +497,24 @@ function disableOldAccess(store: Store, team: Space, user: string, index: Retent
         delete step.approvedAt
       }
     job.updated = Math.max(Date.now(), job.updated + 1)
-    db.prepare('UPDATE jobs SET body=?,updated=? WHERE team=? AND id=?').run(
-      JSON.stringify(job),
-      job.updated,
-      team.id,
-      job.id,
-    )
+    retentionQueries(db).updateJobsBodyUpdatedByTeamId({
+      body: JSON.stringify(job),
+      updated: job.updated,
+      team: team.id,
+      id: job.id,
+    })
   }
-  db.prepare('DELETE FROM skillDrafts WHERE team=? AND user=?').run(team.id, user)
-  db.prepare('DELETE FROM skillReceipts WHERE team=? AND user=?').run(team.id, user)
-  for (const table of ['inboxHandovers', 'inboxReceipts']) {
-    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))
-      db.prepare('DELETE FROM ' + table + ' WHERE team=? AND user=?').run(team.id, user)
-  }
+  retentionQueries(db).removeSkillDraftsByTeamUser({ team: team.id, user })
+  retentionQueries(db).removeSkillReceiptsByTeamUser({ team: team.id, user })
+  if (hasInboxHandovers(db)) retentionQueries(db).removeInboxHandoversByTeamUser({ team: team.id, user })
+  if (hasInboxReceipts(db)) retentionQueries(db).removeInboxReceiptsByTeamUser({ team: team.id, user })
   if (team.prompts?.some((p) => p.owner === user && p.scope === 'personal')) {
     team.prompts = team.prompts.filter((p) => p.owner !== user || p.scope !== 'personal')
     store.write(team)
   }
 }
 
-export function memberDeparted(store: Store, teamId: string, userId: string, previous?: Member) {
+export function memberDeparted(store: Workspace, teamId: string, userId: string, previous?: Member) {
   atomic(store, () => {
     const team = readSpace(store, teamId)
     const user = text(userId)

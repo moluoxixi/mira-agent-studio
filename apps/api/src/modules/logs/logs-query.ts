@@ -1,4 +1,6 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { logsQueries } from './repository.generated.ts'
+import { hasBillingCalls, hasBillingEntries } from '../../infrastructure/storage/schema.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import type { Alert, Charge, Decision, Balance, Volume } from '@mira/domain/billing'
@@ -16,7 +18,7 @@ import {
 import { allow, check, required, text, number, digest } from '../../domain/core.ts'
 import { auditLog, syncLogs, currentGaps } from './logs-data.ts'
 import { logAccess } from './logs-access.ts'
-import { libraryScope } from '../knowledge/public.ts'
+import { libraryScope } from '../library-access/public.ts'
 import { activeGateway, logRef, failureStatuses, eventKey } from './logs-safe.ts'
 import { applyLogs, logSettings, previewLogs, verifyLogs } from './logs-retention.ts'
 
@@ -55,36 +57,21 @@ function parseFilters(input: Action): LogFilter {
   return f
 }
 
-function eventRows(store: Store, team: string, f: LogFilter, anchor: number, exact?: string) {
-  const parameters: (string | number)[] = [team, anchor, f.from || 0, f.to ?? Number.MAX_SAFE_INTEGER]
-  const where = [
-    'e.team=?',
-    'e.rowid<=?',
-    'e.at BETWEEN ? AND ?',
-    '(e.body IS NOT NULL OR e.batch IS NOT NULL)',
-  ]
-  if (f.kind) {
-    where.push('e.kind=?')
-    parameters.push(f.kind)
-  }
-  if (exact) {
-    where.push('e.id=?')
-    parameters.push(exact)
-  }
-  if (f.scope === 'online') where.push('e.body IS NOT NULL')
-  if (f.scope === 'archive') where.push('e.batch IS NOT NULL')
-  // A kept online copy may later be archived in a second batch. Old batch
-  // links must continue to address the actual copy that was verified then.
-  if (f.batch) {
-    where.push('a.batch=?')
-    parameters.push(f.batch)
-  }
+function eventRows(store: Workspace, team: string, f: LogFilter, anchor: number, exact?: string) {
+  // An older archive link must address that exact copy, even when another batch kept the same event.
+  const filter = { batch: f.batch || null, kind: f.kind || null, id: exact || null }
   const rows: LogRow[] = []
-  const query = store.db
-    .prepare(`SELECT e.id,e.body,coalesce(a.batch,e.batch) AS batch,e.hash,a.body AS cold FROM logEvents e
-    LEFT JOIN logArchive a ON e.team=a.team AND e.id=a.id ${f.batch ? '' : 'AND e.batch=a.batch'}
-    WHERE ${where.join(' AND ')} ORDER BY e.at DESC,e.rowid DESC`)
-  for (const r of query.iterate(...parameters)) {
+  for (const r of logsQueries(store.db).scanLogEventsByTeamBodyBatch({
+    batch: filter.batch,
+    team,
+    rowid: anchor,
+    fromAt: f.from || 0,
+    toAt: f.to ?? Number.MAX_SAFE_INTEGER,
+    kind: filter.kind,
+    id: filter.id,
+    online: Number(f.scope === 'online'),
+    archive: Number(f.scope === 'archive'),
+  })) {
     const archived = f.scope === 'archive' || !r.body
     const data = archived ? r.cold : r.body
     check(
@@ -179,16 +166,11 @@ function matches(e: LogRow, f: LogFilter) {
 function volume(v?: Volume) {
   return { calls: Number(v?.calls) || 0, cost: Number(v?.cost) || 0, tokens: Number(v?.tokens) || 0 }
 }
-function billingProjection(store: Store, team: string, me: Member) {
-  const present = store.db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='billingCalls'")
-    .get()
-  const call = present && store.db.prepare('SELECT body FROM billingCalls WHERE team=? AND id=?')
-  const audit =
-    present && store.db.prepare("SELECT body FROM billingEntries WHERE team=? AND kind='audit' AND id=?")
+function billingProjection(store: Workspace, team: string, me: Member) {
+  const present = hasBillingCalls(store.db)
   return (e: LogRow) => {
-    if (e.kind === 'audit' && e.source === 'billing' && me.role === 'owner' && audit) {
-      const r = audit.get(team, e.id)
+    if (e.kind === 'audit' && e.source === 'billing' && me.role === 'owner' && present) {
+      const r = logsQueries(store.db).getBillingEntriesBodyByTeamKindId({ team, id: e.id })
       const d: Decision | undefined = r ? JSON.parse(String(r.body)) : undefined
       if (Array.isArray(d?.before))
         e.rules = (d.before as Balance[])
@@ -205,8 +187,8 @@ function billingProjection(store: Store, team: string, me: Member) {
             grants: Array.isArray(b.grants) ? b.grants.map(logRef).filter((v): v is string => !!v) : [],
           }))
     }
-    if (e.call && e.kind !== 'audit' && call) {
-      const row = call.get(team, e.call)
+    if (e.call && e.kind !== 'audit' && present) {
+      const row = logsQueries(store.db).getBillingCallsBodyByTeamId({ team, id: e.call })
       const c: Charge | undefined = row ? JSON.parse(String(row.body)) : undefined
       if (
         c &&
@@ -230,12 +212,12 @@ function billingProjection(store: Store, team: string, me: Member) {
   }
 }
 
-function search(store: Store, team: Space, me: Member, x: Action, exact?: string): LogPage {
+function search(store: Workspace, team: Space, me: Member, x: Action, exact?: string): LogPage {
   const f = parseFilters(x)
   const anchor =
     x.anchor != null
       ? number(x.anchor, Number.MAX_SAFE_INTEGER, 0)
-      : Number(store.db.prepare('SELECT max(rowid) AS n FROM logEvents WHERE team=?').get(team.id)?.n || 0)
+      : Number(logsQueries(store.db).getLogEventsNByTeam({ team: team.id })?.n || 0)
   const access = logAccess(store, team, me)
   const project = billingProjection(store, team.id, me)
   const rows: LogRow[] = []
@@ -287,7 +269,7 @@ function search(store: Store, team: Space, me: Member, x: Action, exact?: string
   }
 }
 
-function execute(store: Store, user: string, x: Action) {
+function execute(store: Workspace, user: string, x: Action) {
   const { team, me } = store.space(user, text(x.team))
   allow(!me.digital)
   const manage = me.role === 'owner'
@@ -375,13 +357,12 @@ function execute(store: Store, user: string, x: Action) {
           }),
         }
       }
-      if (manage && store.db.prepare("SELECT 1 FROM sqlite_master WHERE name='billingEntries'").get()) {
-        const alerts = store.db
-          .prepare(
-            `SELECT body FROM billingEntries WHERE team=? AND kind='alert' AND
-          (json_extract(body,'$.event')=? OR id=?) ORDER BY rowid DESC`,
-          )
-          .all(team.id, e.id, e.source === 'billing' ? e.target || '' : '')
+      if (manage && hasBillingEntries(store.db)) {
+        const alerts = logsQueries(store.db).listBillingEntriesBodyByTeamKindId({
+          team: team.id,
+          id: e.id,
+          idAlternative: e.source === 'billing' ? e.target || '' : '',
+        })
         if (alerts.length)
           e.alerts = alerts.map((row) => {
             const a: Alert = JSON.parse(String(row.body))
@@ -419,13 +400,13 @@ function execute(store: Store, user: string, x: Action) {
   }
 }
 
-export function logsApi(store: Store, user: string, x: Action) {
+export function logsApi(store: Workspace, user: string, x: Action) {
   return store.db.isTransaction ? execute(store, user, x) : store.atomic(() => execute(store, user, x))
 }
 
 /** Service-only signal feed. No rule, alert state or notification is owned here. */
-export function logSignals(store: Store, teamId: string, since = Date.now() - 3600000): LogSignal[] {
-  const row = store.db.prepare('SELECT body FROM spaces WHERE id=?').get(teamId)
+export function logSignals(store: Workspace, teamId: string, since = Date.now() - 3600000): LogSignal[] {
+  const row = logsQueries(store.db).getSpacesBodyById({ id: teamId })
   if (!row) return []
   const team: Space = JSON.parse(String(row.body))
   syncLogs(store, team)

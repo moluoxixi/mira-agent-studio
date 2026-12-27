@@ -1,6 +1,6 @@
 package io.mira.platform.governance;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

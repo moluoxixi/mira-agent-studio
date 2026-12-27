@@ -1,9 +1,12 @@
+import { deploymentChanged } from '../capabilities/public.ts'
+import type { Views } from '../core/public.ts'
 import { requireSponsor } from '../budget/public.ts'
+import type { Db03Enterprise } from '../enterprise/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import {
+  requiredColumn,
   Failure,
   type Db03Actor,
-  type Row,
   type Json,
   type Routes,
   type Database,
@@ -23,12 +26,12 @@ import {
 } from '../core/public.ts'
 import type { Db03Runtime } from '../runtime/public.ts'
 import type { Db03Model, ModelBinding } from '../model/public.ts'
-import { type Db03Agents, binding } from './agents.ts'
+import { type AgentContent, binding } from './agent-content.ts'
 import { type Db03Bindings, direct, fields, view } from './bindings.ts'
 
 export type Selection = {
-  basis: Row
-  release: Row
+  basis: Views['GrantGetView']
+  release: Views['AgentReleaseView']
   config: Json
   executor: Db03Actor
   id: string
@@ -44,15 +47,9 @@ function routed(item: Selection, choice: NonNullable<Selection['choice']>): Sele
   return { ...item, choice, summary: () => ({ ...item.summary(), choice }) }
 }
 function equivalent(a: Selection, b: Selection) {
-  return [
-    'agent_id',
-    'target_kind',
-    'target_id',
-    'purpose',
-    'payer',
-    'sponsor_space',
-    'accepted_fields',
-  ].every((key) => a.basis.fields[key] === b.basis.fields[key])
+  return (
+    ['agent_id', 'target_kind', 'target_id', 'purpose', 'payer', 'sponsor_space', 'accepted_fields'] as const
+  ).every((key) => a.basis[key] === b.basis[key])
 }
 export class Db03Deployments {
   static readonly ROUTES: Routes = {
@@ -61,54 +58,69 @@ export class Db03Deployments {
   }
   private readonly db: Database
   private readonly access: Db03Access
-  private readonly agents: Db03Agents
+  private readonly assets: AgentContent
   private readonly bindings: Db03Bindings
   private readonly models: Db03Model
   private readonly runtime: Db03Runtime
+  private readonly enterprise: Db03Enterprise | null
   constructor(
     db: Database,
     access: Db03Access,
-    agents: Db03Agents,
+    assets: AgentContent,
     bindings: Db03Bindings,
     models: Db03Model,
     runtime: Db03Runtime,
   ) {
     this.db = db
     this.access = access
-    this.agents = agents
+    this.assets = assets
     this.bindings = bindings
     this.models = models
     this.runtime = runtime
+    this.enterprise = assets.enterprise
   }
 
-  handle(a: Db03Actor, op: string, input: Json): object {
-    if (op === 'deployments.list' || op.startsWith('agents.'))
+  async handle(a: Db03Actor, op: string, input: Json) {
+    if (op.startsWith('agents.')) {
+      const resolve = op === 'agents.resolveRoute'
+      const read = () =>
+        this.db.transaction(() => {
+          this.access.require(a, op)
+          if (resolve) {
+            only(input, 'agentId', 'version', 'basisId')
+            return [this.resolve(a, input, 'chat').summary()]
+          }
+          shape(input)
+          return this.visible(a, null, 'chat').map((item) => item.summary())
+        })
+      let items = read()
+      if (this.enterprise && items.some((item) => Array.isArray(item.tools) && item.tools.length)) {
+        const allowed = await this.enterprise.checkOffers(a, items)
+        items = read().filter(allowed)
+      }
+      return resolve ? found(items[0]) : { items }
+    }
+    if (op === 'deployments.list')
       return this.db.transaction(() => {
         this.access.require(a, op)
-        if (op === 'agents.resolveRoute') {
-          only(input, 'agentId', 'version', 'basisId')
-          return this.resolve(a, input, 'chat').summary()
-        }
         shape(input)
-        if (op === 'agents.available')
-          return { items: this.visible(a, null, 'chat').map((item) => item.summary()) }
         return {
           items: this.bindings
             .list(a)
-            .filter((row) => this.bindings.audience(a, row) && row.text('state') !== 'pending')
+            .filter((row) => this.bindings.audience(a, row) && row.state !== 'pending')
             .map((row) => {
               const item = view(row)
-              if (row.fields.automatic != null) item.automatic = row.number('automatic') === 1
-              if (row.fields.activated_ms != null) item.activatedMs = row.number('activated_ms')
-              if (row.fields.stopped_ms != null) item.stoppedMs = row.number('stopped_ms')
-              if (row.fields.finish_until != null) item.finishUntil = row.number('finish_until')
+              if (row.automatic != null) item.automatic = row.automatic === 1
+              if (row.activated_ms != null) item.activatedMs = row.activated_ms
+              if (row.stopped_ms != null) item.stoppedMs = row.stopped_ms
+              if (row.finish_until != null) item.finishUntil = row.finish_until
               for (const type of ['default', 'pilot']) {
-                const route = this.selected(a, row.text('agent_id'), type)
-                item[type + 'Revision'] = route?.number('revision') ?? 0
-                if (route?.text('basis_id') !== row.text('basis_id')) continue
+                const route = this.selected(a, row.agent_id, type)
+                item[type + 'Revision'] = route?.revision ?? 0
+                if (route?.basis_id !== row.basis_id) continue
                 if (type === 'pilot') {
-                  if (route.fields.baseline == null || route.number('expires_ms') <= Date.now()) continue
-                  item.pilotExpiresMs = route.number('expires_ms')
+                  if (route.baseline == null || requiredColumn(route.expires_ms) <= Date.now()) continue
+                  item.pilotExpiresMs = route.expires_ms
                   if (!this.live(a, route)) {
                     item.pilotPaused = true
                     continue
@@ -123,47 +135,51 @@ export class Db03Deployments {
     return this.access.command(a, op, input, () => this.deploy(a, op, input))
   }
   private selected(a: Db03Actor, agent: string, type: string) {
-    return this.db.one('grant.selection', a.tenant, agent, a.space, type)
+    return this.db.release.grantSelection({
+      tenantId: a.tenant,
+      agentId: agent,
+      spaceId: a.space,
+      kind: type,
+    })
   }
 
   // A selection created before revision tracking has to be confirmed again.
-  private live(a: Db03Actor, route: Row) {
+  private live(a: Db03Actor, route: Views['GrantSelectionView']) {
     try {
-      const target = this.bindings.get(a.tenant, route.text('basis_id'))
+      const target = this.bindings.get(a.tenant, route.basis_id)
       this.bindings.current(a, target, false)
-      if (route.fields.basis_rev !== target.number('revision')) return false
-      if (route.text('kind') === 'default') return true
-      if (!route.fields.baseline || route.number('expires_ms') <= Date.now()) return false
-      const baseline = this.bindings.get(a.tenant, route.text('baseline'))
+      if (route.basis_rev !== target.revision) return false
+      if (route.kind === 'default') return true
+      if (!route.baseline || requiredColumn(route.expires_ms) <= Date.now()) return false
+      const baseline = this.bindings.get(a.tenant, route.baseline)
       this.bindings.current(a, baseline, false)
-      return route.fields.baseline_rev === baseline.number('revision')
+      return route.baseline_rev === baseline.revision
     } catch (error) {
       if (!(error instanceof Failure) || error.status >= 500) throw error
       return false
     }
   }
 
-  private named(a: Db03Actor, pilot: Row) {
-    return this.db.one(
-      'grant.isPilot',
-      a.tenant,
-      pilot.text('basis_id'),
-      pilot.number('revision'),
-      a.actor,
-      this.access.member(a, space(a)),
-      this.access.person(a.tenant, a.actor),
-    )
+  private named(a: Db03Actor, pilot: Views['GrantSelectionView']) {
+    return this.db.release.grantIsPilot({
+      tenantId: a.tenant,
+      basisId: pilot.basis_id,
+      revision: pilot.revision,
+      memberId: a.actor,
+      membershipEpoch: this.access.member(a, space(a)),
+      personHash: this.access.person(a.tenant, a.actor),
+    })
   }
 
-  checkFollowUp(a: Db03Actor, session: Row) {
-    requireSponsor(this.db, this.access, this.bindings.get(a.tenant, session.text('basis_id')))
-    if (session.fields.choice_kind !== 'pilot') return
-    const pilot = this.selected(a, session.text('agent_id'), 'pilot')
+  checkFollowUp(a: Db03Actor, session: Views['ChatGetView']) {
+    requireSponsor(this.db, this.access, this.bindings.get(a.tenant, session.basis_id))
+    if (session.choice_kind !== 'pilot') return
+    const pilot = this.selected(a, session.agent_id, 'pilot')
     if (
       !pilot ||
-      pilot.number('revision') !== session.number('choice_revision') ||
-      pilot.text('basis_id') !== session.text('basis_id') ||
-      session.number('pilot_expires_ms') <= Date.now() ||
+      pilot.revision !== session.choice_revision ||
+      pilot.basis_id !== session.basis_id ||
+      requiredColumn(session.pilot_expires_ms) <= Date.now() ||
       !this.live(a, pilot) ||
       !this.named(a, pilot)
     )
@@ -179,57 +195,78 @@ export class Db03Deployments {
     const now = Date.now()
     if (op === 'deployments.activate') {
       write(input, 'basisId', 'automatic')
-      const next = revision(input, row.number('revision'))
-      changed(db.update('grant.change', 'active', t, key, next - 1, 'accepted'))
-      changed(db.update('grant.scope', t, key, bool(input, 'automatic') ? 1 : 0, now))
-      return this.current(a, key, row.text('purpose'), false).summary()
+      const next = revision(input, row.revision)
+      changed(
+        db.release.grantChange({
+          state: 'active',
+          tenantId: t,
+          basisId: key,
+          revision: next - 1,
+          previousState: 'accepted',
+        }),
+      )
+      changed(
+        db.release.grantScope({
+          tenantId: t,
+          basisId: key,
+          automatic: bool(input, 'automatic') ? 1 : 0,
+          activatedMs: now,
+        }),
+      )
+      const selected = this.current(a, key, row.purpose, false)
+      deploymentChanged(db, a, selected.basis)
+      return selected.summary()
     }
     if (op === 'deployments.stop') {
       write(input, 'basisId', 'finishUntil')
-      const next = revision(input, row.number('revision')),
+      const next = revision(input, row.revision),
         until = 'finishUntil' in input ? positive(input, 'finishUntil') : now
-      if (until > row.number('expires_ms') || until < now) throw Failure.invalid()
-      changed(db.update('grant.stop', now, until, t, key))
-      changed(db.update('grant.change', 'stopped', t, key, next - 1, 'active'))
+      if (until > row.expires_ms || until < now) throw Failure.invalid()
+      changed(db.release.grantStop({ stoppedMs: now, finishUntil: until, tenantId: t, basisId: key }))
+      changed(
+        db.release.grantChange({
+          state: 'stopped',
+          tenantId: t,
+          basisId: key,
+          revision: next - 1,
+          previousState: 'active',
+        }),
+      )
+      if (db.enabled('capabilities')) deploymentChanged(db, a, bindings.get(t, key))
       return { basisId: key, revision: next, state: 'stopped' }
     }
     const pilot = op === 'deployments.pilot'
     if (pilot) write(input, 'basisId', 'members', 'expiresMs')
     else if (op === 'deployments.setDefault') write(input, 'basisId')
     else throw Failure.invisible()
-    if (direct(row) || row.text('purpose') !== 'chat') throw Failure.forbidden()
+    if (direct(row) || row.purpose !== 'chat') throw Failure.forbidden()
     const target = this.current(a, key, 'chat', false)
-    if (row.number('automatic') !== 1) throw conflict()
+    if (row.automatic !== 1) throw conflict()
     const type = pilot ? 'pilot' : 'default',
       agent = target.agent
     if (pilot) {
-      const prior = db.one('grant.currentPilot', t, agent)
-      if (prior && prior.number('expires_ms') > now) throw new Failure(409, 'PILOT_EXISTS')
-      db.update('grant.clearPilot', t, agent, now)
+      const prior = db.release.grantCurrentPilot({ tenantId: t, agentId: agent })
+      if (prior && requiredColumn(prior.expires_ms) > now) throw new Failure(409, 'PILOT_EXISTS')
+      db.release.grantClearPilot({ tenantId: t, agentId: agent, expiresMs: now })
     }
-    const next = revision(input, this.selected(a, agent, type)?.number('revision') ?? 0)
+    const next = revision(input, this.selected(a, agent, type)?.revision ?? 0)
     let baseline = null,
       baselineRevision = null,
       expires = null
     if (pilot) {
       const main = found(this.selected(a, agent, 'default'))
-      baseline = main.text('basis_id')
+      baseline = main.basis_id
       const base = this.current(a, baseline, 'chat', false)
-      baselineRevision = base.basis.number('revision')
-      if (
-        main.fields.basis_rev !== baselineRevision ||
-        !equivalent(base, target) ||
-        base.version === target.version
-      )
+      baselineRevision = base.basis.revision
+      if (main.basis_rev !== baselineRevision || !equivalent(base, target) || base.version === target.version)
         throw conflict()
       expires = positive(input, 'expiresMs')
-      if (expires <= now || expires > Math.min(row.number('expires_ms'), base.basis.number('expires_ms')))
-        throw Failure.invalid()
+      if (expires <= now || expires > Math.min(row.expires_ms, base.basis.expires_ms)) throw Failure.invalid()
       const members = ids(input, 'members', 100),
         people = new Set<string>()
       if (!members.length) throw Failure.invalid()
       for (const member of members) {
-        const relation = db.one('grant.member', t, space(a), member)
+        const relation = db.release.grantMember({ tenantId: t, spaceId: space(a), memberId: member })
         if (
           !relation ||
           !access.eligible(t, member, 'jobs.submit') ||
@@ -239,24 +276,32 @@ export class Db03Deployments {
         const person = access.person(t, member)
         if (people.has(person)) throw Failure.invalid()
         people.add(person)
-        changed(db.update('grant.pilot', t, key, next, member, relation.number('membership_epoch'), person))
+        changed(
+          db.release.grantPilot({
+            tenantId: t,
+            basisId: key,
+            revision: next,
+            memberId: member,
+            membershipEpoch: relation.membership_epoch,
+            personHash: person,
+          }),
+        )
       }
     }
     changed(
-      db.update(
-        'grant.select',
-        t,
-        agent,
-        space(a),
-        type,
-        next,
-        key,
+      db.release.grantSelect({
+        tenantId: t,
+        agentId: agent,
+        spaceId: space(a),
+        kind: type,
+        revision: next,
+        basisId: key,
         baseline,
-        expires,
-        now,
-        row.number('revision'),
-        baselineRevision,
-      ),
+        expiresMs: expires,
+        changedMs: now,
+        basisRev: row.revision,
+        baselineRev: baselineRevision,
+      }),
     )
     return { basisId: key, kind: type, revision: next }
   }
@@ -264,14 +309,11 @@ export class Db03Deployments {
   current(a: Db03Actor, key: string, purpose: string, continuing: boolean) {
     return this.checked(a, this.bindings.get(a.tenant, key), purpose, continuing)
   }
-  private checked(a: Db03Actor, row: Row, purpose: string, continuing: boolean): Selection {
+  private checked(a: Db03Actor, row: Views['GrantGetView'], purpose: string, continuing: boolean): Selection {
     this.bindings.current(a, row, continuing)
     const selected = this.inspect(a, row, purpose)
     const { executor, release } = selected
-    if (
-      this.runtime.requireEnvironment(executor, release.text('environment_id')) !==
-      release.number('environment_rev')
-    )
+    if (this.runtime.requireEnvironment(executor, release.environment_id) !== release.environment_rev)
       throw Failure.forbidden()
     this.models.authorize(a, selected.model, 'chat')
     return selected
@@ -283,37 +325,37 @@ export class Db03Deployments {
     this.models.checkReceiptGrant(a, selected.model)
     return selected
   }
-  private inspect(a: Db03Actor, row: Row, purpose: string): Selection {
-    const { db, access, agents } = this,
+  private inspect(a: Db03Actor, row: Views['GrantGetView'], purpose: string): Selection {
+    const { db, access, assets } = this,
       t = a.tenant
-    if (row.text('purpose') !== purpose) throw Failure.forbidden()
-    const agent = row.text('agent_id'),
-      version = row.number('version')
-    const release = found(db.one('agent.release', t, agent, version))
-    const source = release.text('space_id'),
-      publisher = release.text('publisher')
-    const author = db.one('grant.member', t, source, publisher)
+    if (row.purpose !== purpose) throw Failure.forbidden()
+    const agent = row.agent_id,
+      version = row.version
+    const release = found(db.release.agentRelease({ tenantId: t, agentId: agent, version }))
+    const source = release.space_id,
+      publisher = release.publisher
+    const author = db.release.grantMember({ tenantId: t, spaceId: source, memberId: publisher })
     if (
       !author ||
-      author.number('membership_epoch') !== release.number('member_epoch') ||
-      author.number('identity_epoch') !== release.number('identity_epoch') ||
+      author.membership_epoch !== release.member_epoch ||
+      author.identity_epoch !== release.identity_epoch ||
       !access.eligible(t, publisher, 'agents.publish')
     )
       throw Failure.forbidden()
-    const config = agents.config(a, release)
+    const config = assets.config(a, release)
     const executor: Db03Actor = {
       tenant: t,
       actor: publisher,
       space: source,
       sessionId: '',
-      identityEpoch: author.number('identity_epoch'),
+      identityEpoch: author.identity_epoch,
       node: false,
     }
-    agents.instructions(a, source, config)
-    const model = { ...binding(source, agent, config), basisId: row.text('basis_id') }
+    assets.instructions(a, source, config)
+    const model = { ...binding(source, agent, config), basisId: row.basis_id }
     const empty = (value: unknown) => value === undefined || (Array.isArray(value) && value.length === 0)
     const deliverable =
-      row.text('target_kind') === 'space' &&
+      row.target_kind === 'space' &&
       purpose === 'chat' &&
       fields(row).has('deliver') &&
       config.execution === 'answer' &&
@@ -329,7 +371,7 @@ export class Db03Deployments {
       release,
       config,
       executor,
-      id: row.text('basis_id'),
+      id: row.basis_id,
       agent,
       version,
       model,
@@ -348,8 +390,13 @@ export class Db03Deployments {
   }
   visible(a: Db03Actor, agent: string | null, purpose: string) {
     const items: Selection[] = []
-    for (const row of this.db.all('grant.visible', a.tenant, purpose, a.space, a.actor)) {
-      if (agent !== null && agent !== row.text('agent_id')) continue
+    for (const row of this.db.release.grantVisible({
+      tenantId: a.tenant,
+      purpose,
+      targetId: a.space,
+      targetIdAlternative: a.actor,
+    })) {
+      if (agent !== null && agent !== row.agent_id) continue
       try {
         items.push(this.checked(a, row, purpose, false))
       } catch (error) {
@@ -373,32 +420,31 @@ export class Db03Deployments {
     if (
       purpose !== 'chat' ||
       version ||
-      options.some((item) => !equivalent(first, item) || item.basis.number('automatic') !== 1)
+      options.some((item) => !equivalent(first, item) || item.basis.automatic !== 1)
     )
       throw new Failure(409, 'ROUTE_REQUIRED')
     const pilot = this.selected(a, agent, 'pilot')
-    if (pilot?.fields.baseline && pilot.number('expires_ms') > Date.now() && this.named(a, pilot)) {
-      const baseline = options.find((item) => item.id === pilot.fields.baseline)
-      const target = options.find((item) => item.id === pilot.text('basis_id'))
+    if (pilot?.baseline && requiredColumn(pilot.expires_ms) > Date.now() && this.named(a, pilot)) {
+      const baseline = options.find((item) => item.id === pilot.baseline)
+      const target = options.find((item) => item.id === pilot.basis_id)
       if (
         !baseline ||
         !target ||
-        pilot.fields.basis_rev !== target.basis.number('revision') ||
-        pilot.fields.baseline_rev !== baseline.basis.number('revision')
+        pilot.basis_rev !== target.basis.revision ||
+        pilot.baseline_rev !== baseline.basis.revision
       )
         throw new Failure(409, 'NO_ROUTE')
       return routed(target, {
         kind: 'pilot',
-        revision: pilot.number('revision'),
-        expiresMs: pilot.number('expires_ms'),
+        revision: pilot.revision,
+        expiresMs: requiredColumn(pilot.expires_ms),
       })
     }
     const selected = this.selected(a, agent, 'default')
     if (selected) {
-      const base = options.find((item) => item.id === selected.text('basis_id'))
-      if (!base || selected.fields.basis_rev !== base.basis.number('revision'))
-        throw new Failure(409, 'NO_ROUTE')
-      return routed(base, { kind: 'default', revision: selected.number('revision') })
+      const base = options.find((item) => item.id === selected.basis_id)
+      if (!base || selected.basis_rev !== base.basis.revision) throw new Failure(409, 'NO_ROUTE')
+      return routed(base, { kind: 'default', revision: selected.revision })
     }
     if (options.length === 1) return routed(first, { kind: 'only', revision: 0 })
     throw new Failure(409, 'ROUTE_REQUIRED')

@@ -35,15 +35,3 @@ export type McpAccessPage = {
   grants: McpAccessView[]
   canRequest: boolean
 }
-export type McpAccessAction =
-  | { op: 'list' }
-  | {
-      op: 'request'
-      version: number
-      client: string
-      tools: string[]
-      reason: string
-      days: number
-      limit: number
-    }
-  | { op: 'approve' | 'reject' | 'revoke'; id: string; at: number }

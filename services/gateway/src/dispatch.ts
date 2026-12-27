@@ -1,3 +1,4 @@
+import { gatewayQueries } from './repository.generated.ts'
 import { resourcePath } from './config.ts'
 import { checkTarget } from './capabilities.ts'
 import { sign } from 'node:crypto'
@@ -133,7 +134,7 @@ export class Dispatch {
       if (p.channel === 'reconcile')
         ensure(
           order.action === 'stock.submit' &&
-            j.db.prepare('SELECT 1 FROM dispatches WHERE operation=?').get(order.operation),
+            gatewayQueries(j.db).hasDispatchesByOperation({ operation: order.operation }),
           403,
         )
       if (!args.operationId || terminal(order.status) || order.status === 'unsent') {
@@ -377,7 +378,7 @@ export class Dispatch {
         if (action === 'stock.read') ensure(data.sku === args.sku, 502, 'stock_mismatch')
       } catch (e) {
         j.write(() => {
-          j.db.prepare("UPDATE calls SET state='unknown' WHERE id=?").run(call)
+          gatewayQueries(j.db).updateCallsStateByIdForInvoke({ id: call })
           j.audit('target_unknown', call)
         })
         if (write && order) {
@@ -394,10 +395,8 @@ export class Dispatch {
           const original = String(data.original)
           j.fact(original, { ...data, operationId: original }, 'warehouse', p.channel !== 'reconcile')
         }
-        j.db
-          .prepare("UPDATE dispatches SET outcome='received',elapsed=?-at WHERE epoch=?")
-          .run(Date.now(), epoch)
-        j.db.prepare("UPDATE calls SET state='finished' WHERE id=?").run(call)
+        gatewayQueries(j.db).updateDispatchesOutcomeElapsedByEpoch({ at: Date.now(), epoch })
+        gatewayQueries(j.db).updateCallsStateByIdForInvokeFromDispatch({ id: call })
         j.audit('received', call)
       })
       await p.check()

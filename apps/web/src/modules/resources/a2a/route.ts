@@ -1,6 +1,6 @@
+import type { PlatformRoute } from '../../../router/routes'
 import { Network } from '@lucide/vue'
-import type { PlatformRoute, Route } from '../../../router/routes'
-export default [] satisfies Route[]
+
 export const platform = [
   {
     key: 'a2a',

@@ -1,0 +1,597 @@
+{
+  "staff.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text"},
+    "select": ["tenant_id", "space_id", "staff_id", "principal_id", "title", "supervisor", "supervisor_epoch", "supervisor_membership", "state", "hired_case", "revision", "created_ms", "updated_ms"],
+    "from": "m_staff",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "staff_id", ":staffId"]]
+  },
+  "staff.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": ["tenant_id", "space_id", "staff_id", "principal_id", "title", "supervisor", "supervisor_epoch", "supervisor_membership", "state", "hired_case", "revision", "created_ms", "updated_ms"],
+    "from": "m_staff",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"]],
+    "order": ["staff_id"]
+  },
+  "staff.create": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text", "principalId": "text", "title": "text", "supervisor": "text", "supervisorEpoch": "int", "supervisorMembership": "int", "createdMs": "int", "updatedMs": "int"},
+    "insert": "m_staff",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "staff_id": ":staffId", "principal_id": ":principalId", "title": ":title", "supervisor": ":supervisor", "supervisor_epoch": ":supervisorEpoch", "supervisor_membership": ":supervisorMembership", "state": {"value": "trial"}, "hired_case": null, "revision": 1, "created_ms": ":createdMs", "updated_ms": ":updatedMs"}
+  },
+  "staff.state": {
+    "mode": "write",
+    "params": {"state": "text", "hiredCase": "text?", "updatedMs": "int", "tenantId": "text", "staffId": "text", "revision": "int"},
+    "update": "m_staff",
+    "set": {"state": ":state", "hired_case": ["coalesce", ":hiredCase", "hired_case"], "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["=", "revision", ":revision"]]
+  },
+  "staff.transfer": {
+    "mode": "write",
+    "params": {"supervisor": "text", "supervisorEpoch": "int", "supervisorMembership": "int", "updatedMs": "int", "tenantId": "text", "staffId": "text", "revision": "int"},
+    "update": "m_staff",
+    "set": {"state": {"value": "paused"}, "supervisor": ":supervisor", "supervisor_epoch": ":supervisorEpoch", "supervisor_membership": ":supervisorMembership", "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["=", "revision", ":revision"]]
+  },
+  "staff.stop": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text"},
+    "update": "m_staff_assignment",
+    "set": {"state": {"value": "revoked"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["<>", "state", {"value": "revoked"}]]
+  },
+  "staff.pause": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text"},
+    "update": "m_staff_trigger",
+    "set": {"enabled": 0, "last_decision": {"value": "paused"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["is", "superseded_ms", null], ["=", "enabled", 1]]
+  },
+  "staff.takeover": {
+    "mode": "write",
+    "params": {"updatedMs": "int", "tenantId": "text", "staffId": "text"},
+    "update": "m_staff_case",
+    "set": {"state": {"value": "human"}, "updated_ms": ":updatedMs", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["not", ["in", "state", {"value": "closed"}, {"value": "cancelled"}, {"value": "human"}]],
+      ["is", "private_owner", null]
+    ]
+  },
+  "staff.expireCases": {
+    "mode": "write",
+    "params": {"updatedMs": "int", "tenantId": "text", "expiresMs": "int"},
+    "update": "m_staff_case",
+    "set": {"state": ["case", null, [[["is", "private_owner", null], {"value": "human"}]], {"value": "cancelled"}], "updated_ms": ":updatedMs", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["not", ["in", "state", {"value": "closed"}, {"value": "cancelled"}]],
+      ["or", ["<>", "state", {"value": "human"}], ["is not", "private_owner", null]],
+      ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_staff_assignment", "as": "a"}, "where": ["and", ["=", "a.tenant_id", "m_staff_case.tenant_id"], ["=", "a.assignment_id", "m_staff_case.assignment_id"], ["or", ["=", "a.state", {"value": "revoked"}], ["<=", "a.expires_ms", ":expiresMs"]]]}]
+    ]
+  },
+  "staff.overdueCases": {
+    "mode": "write",
+    "params": {"updatedMs": "int", "tenantId": "text", "dueMs": "int"},
+    "update": "m_staff_case",
+    "set": {"state": {"value": "human"}, "updated_ms": ":updatedMs", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["not", ["in", "state", {"value": "closed"}, {"value": "cancelled"}, {"value": "human"}]],
+      ["<=", "due_ms", ":dueMs"]
+    ]
+  },
+  "staff.assign": {
+    "mode": "write",
+    "params": {"tenantId": "text", "assignmentId": "text", "staffId": "text", "spaceId": "text", "mode": "text", "principalId": "text", "identityEpoch": "int", "membershipEpoch": "int", "supervisor": "text", "basisId": "text", "agentId": "text", "version": "int", "grantRev": "int", "contractHash": "text", "creator": "text", "validFrom": "int", "expiresMs": "int"},
+    "insert": "m_staff_assignment",
+    "values": {"tenant_id": ":tenantId", "assignment_id": ":assignmentId", "staff_id": ":staffId", "space_id": ":spaceId", "mode": ":mode", "principal_id": ":principalId", "identity_epoch": ":identityEpoch", "membership_epoch": ":membershipEpoch", "supervisor": ":supervisor", "basis_id": ":basisId", "agent_id": ":agentId", "version": ":version", "grant_rev": ":grantRev", "contract_hash": ":contractHash", "creator": ":creator", "revision": 1, "state": {"value": "current"}, "valid_from": ":validFrom", "expires_ms": ":expiresMs"}
+  },
+  "staff.replace": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text", "mode": "text", "principalId": "text", "agentId": "text"},
+    "update": "m_staff_assignment",
+    "set": {"state": {"value": "superseded"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["=", "mode", ":mode"],
+      ["=", "principal_id", ":principalId"],
+      ["=", "agent_id", ":agentId"],
+      ["=", "state", {"value": "current"}]
+    ]
+  },
+  "staff.assignment": {
+    "mode": "one",
+    "params": {"tenantId": "text", "assignmentId": "text", "spaceId": "text"},
+    "select": ["tenant_id", "assignment_id", "staff_id", "space_id", "mode", "principal_id", "identity_epoch", "membership_epoch", "supervisor", "basis_id", "agent_id", "version", "grant_rev", "contract_hash", "creator", "revision", "state", "valid_from", "expires_ms"],
+    "from": "m_staff_assignment",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "assignment_id", ":assignmentId"], ["=", "space_id", ":spaceId"]]
+  },
+  "staff.assignments": {
+    "mode": "all",
+    "params": {"tenantId": "text", "staffId": "text", "expiresMs": "int"},
+    "select": ["tenant_id", "assignment_id", "staff_id", "space_id", "mode", "principal_id", "identity_epoch", "membership_epoch", "supervisor", "basis_id", "agent_id", "version", "grant_rev", "contract_hash", "creator", "revision", "state", "valid_from", "expires_ms"],
+    "from": "m_staff_assignment",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["=", "state", {"value": "current"}],
+      [">", "expires_ms", ":expiresMs"]
+    ],
+    "order": ["assignment_id"]
+  },
+  "staff.open": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text", "caseId": "text", "assignmentId": "text", "initiator": "text", "privateOwner": "text?", "trial": "int", "dueMs": "int", "createdMs": "int", "updatedMs": "int"},
+    "insert": "m_staff_case",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "staff_id": ":staffId", "case_id": ":caseId", "assignment_id": ":assignmentId", "initiator": ":initiator", "private_owner": ":privateOwner", "trial": ":trial", "state": {"value": "working"}, "revision": 1, "due_ms": ":dueMs", "created_ms": ":createdMs", "updated_ms": ":updatedMs", "verified_job": null, "verified_by": null, "verified_digest": null}
+  },
+  "staff.case": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "caseId": "text"},
+    "select": ["tenant_id", "space_id", "staff_id", "case_id", "assignment_id", "initiator", "private_owner", "trial", "state", "revision", "due_ms", "created_ms", "updated_ms", "verified_job", "verified_by", "verified_digest"],
+    "from": "m_staff_case",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "case_id", ":caseId"]]
+  },
+  "staff.cases": {
+    "mode": "all",
+    "params": {"tenantId": "text", "staffId": "text", "privateOwner": "text?"},
+    "select": ["tenant_id", "space_id", "staff_id", "case_id", "assignment_id", "initiator", "private_owner", "trial", "state", "revision", "due_ms", "created_ms", "updated_ms", "verified_job", "verified_by", "verified_digest"],
+    "from": "m_staff_case",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["or", ["is", "private_owner", null], ["=", "private_owner", ":privateOwner"]]
+    ],
+    "order": ["-created_ms", "case_id"]
+  },
+  "staff.advance": {
+    "mode": "write",
+    "params": {"state": "text", "updatedMs": "int", "verifiedJob": "text?", "verifiedBy": "text?", "verifiedDigest": "text?", "tenantId": "text", "caseId": "text", "revision": "int"},
+    "update": "m_staff_case",
+    "set": {"state": ":state", "updated_ms": ":updatedMs", "verified_job": ":verifiedJob", "verified_by": ":verifiedBy", "verified_digest": ":verifiedDigest", "revision": ["+", "revision", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "case_id", ":caseId"],
+      ["=", "revision", ":revision"],
+      ["not", ["in", "state", {"value": "closed"}, {"value": "cancelled"}]]
+    ]
+  },
+  "staff.round": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text", "caseId": "text", "round": "int", "jobId": "text", "assignmentId": "text", "memorySelection": "text", "createdMs": "int"},
+    "insert": "m_case_job",
+    "values": {"tenant_id": ":tenantId", "staff_id": ":staffId", "case_id": ":caseId", "round": ":round", "job_id": ":jobId", "assignment_id": ":assignmentId", "memory_selection": ":memorySelection", "created_ms": ":createdMs"}
+  },
+  "staff.rounds": {
+    "mode": "all",
+    "params": {"tenantId": "text", "caseId": "text"},
+    "select": ["tenant_id", "staff_id", "case_id", "round", "job_id", "assignment_id", "memory_selection", "created_ms"],
+    "from": "m_case_job",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "case_id", ":caseId"]],
+    "order": ["round"]
+  },
+  "staff.selected": {
+    "mode": "one",
+    "params": {"tenantId": "text", "jobId": "text", "spaceId": "text"},
+    "select": ["j.staff_id", "j.assignment_id", "j.memory_selection", "c.private_owner", "c.state", "c.due_ms", "c.case_id", "c.trial"],
+    "from": {"table": "m_case_job", "as": "j"},
+    "joins": [{"from": {"table": "m_staff_case", "as": "c"}, "using": ["tenant_id", "staff_id", "case_id"]}],
+    "where": ["and", ["=", "j.tenant_id", ":tenantId"], ["=", "j.job_id", ":jobId"], ["=", "c.space_id", ":spaceId"]]
+  },
+  "staff.action": {
+    "mode": "write",
+    "params": {"tenantId": "text", "caseId": "text", "actionId": "text", "actor": "text", "action": "text", "jobId": "text?", "contentId": "text", "createdMs": "int"},
+    "insert": "m_case_action",
+    "values": {"tenant_id": ":tenantId", "case_id": ":caseId", "action_id": ":actionId", "actor": ":actor", "action": ":action", "job_id": ":jobId", "content_id": ":contentId", "created_ms": ":createdMs"}
+  },
+  "staff.actions": {
+    "mode": "all",
+    "params": {"tenantId": "text", "caseId": "text"},
+    "select": ["actor", "action", "job_id", "created_ms", "content_id"],
+    "from": "m_case_action",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "case_id", ":caseId"]],
+    "order": ["created_ms", "action_id"]
+  },
+  "staff.memory": {
+    "mode": "one",
+    "params": {"tenantId": "text", "staffId": "text", "memoryId": "text"},
+    "select": ["tenant_id", "staff_id", "memory_id", "revision", "private_owner", "actor", "pinned", "state", "content_id", "changed_ms"],
+    "from": "m_staff_memory",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["=", "memory_id", ":memoryId"]],
+    "order": ["-revision"],
+    "limit": 1
+  },
+  "staff.activeSelections": {
+    "mode": "all",
+    "params": {"tenantId": "text", "staffId": "text", "privateOwner": "text?"},
+    "select": ["c.case_id", "c.revision", "j.memory_selection"],
+    "from": {"table": "m_staff_case", "as": "c"},
+    "joins": [{"from": {"table": "m_case_job", "as": "j"}, "using": ["tenant_id", "staff_id", "case_id"]}],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.staff_id", ":staffId"],
+      ["is", "c.private_owner", ":privateOwner"],
+      ["=", "c.state", {"value": "working"}],
+      ["=", "j.round", ["query", {"select": [["max", "r.round"]], "from": {"table": "m_case_job", "as": "r"}, "where": ["and", ["=", "r.tenant_id", "c.tenant_id"], ["=", "r.case_id", "c.case_id"]]}]]
+    ]
+  },
+  "staff.memories": {
+    "mode": "all",
+    "params": {"tenantId": "text", "staffId": "text", "privateOwner": "text?"},
+    "select": ["tenant_id", "staff_id", "memory_id", "revision", "private_owner", "actor", "pinned", "state", "content_id", "changed_ms"],
+    "from": "m_staff_memory",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["is", "private_owner", ":privateOwner"],
+      ["=", "state", {"value": "current"}]
+    ],
+    "order": ["-pinned", "-changed_ms", "memory_id"]
+  },
+  "staff.saveMemory": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text", "memoryId": "text", "revision": "int", "privateOwner": "text?", "actor": "text", "pinned": "int", "state": "text", "contentId": "text", "changedMs": "int"},
+    "insert": "m_staff_memory",
+    "values": {"tenant_id": ":tenantId", "staff_id": ":staffId", "memory_id": ":memoryId", "revision": ":revision", "private_owner": ":privateOwner", "actor": ":actor", "pinned": ":pinned", "state": ":state", "content_id": ":contentId", "changed_ms": ":changedMs"}
+  },
+  "staff.archiveMemory": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text", "memoryId": "text", "revision": "int"},
+    "update": "m_staff_memory",
+    "set": {"state": {"value": "past"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["=", "memory_id", ":memoryId"],
+      ["=", "revision", ":revision"],
+      ["=", "state", {"value": "current"}]
+    ]
+  },
+  "staff.plan": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "planId": "text"},
+    "select": ["tenant_id", "space_id", "staff_id", "plan_id", "revision", "assignment_id", "author", "recipient", "kind", "source", "enabled", "effective_ms", "superseded_ms", "next_due", "last_slot", "last_decision", "body_id"],
+    "from": "m_staff_trigger",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "plan_id", ":planId"], ["is", "superseded_ms", null]]
+  },
+  "staff.plans": {
+    "mode": "all",
+    "params": {"tenantId": "text", "staffId": "text"},
+    "select": ["tenant_id", "space_id", "staff_id", "plan_id", "revision", "assignment_id", "author", "recipient", "kind", "source", "enabled", "effective_ms", "superseded_ms", "next_due", "last_slot", "last_decision", "body_id"],
+    "from": "m_staff_trigger",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["is", "superseded_ms", null]],
+    "order": ["plan_id"]
+  },
+  "staff.due": {
+    "mode": "all",
+    "params": {"tenantId": "text", "nextDue": "int"},
+    "select": ["tenant_id", "space_id", "staff_id", "plan_id", "revision", "assignment_id", "author", "recipient", "kind", "source", "enabled", "effective_ms", "superseded_ms", "next_due", "last_slot", "last_decision", "body_id"],
+    "from": "m_staff_trigger",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["is", "superseded_ms", null], ["=", "enabled", 1], ["<=", "next_due", ":nextDue"]],
+    "order": ["next_due", "plan_id"],
+    "limit": 32
+  },
+  "staff.beginPlan": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text", "planId": "text", "revision": "int", "assignmentId": "text", "author": "text", "recipient": "text", "kind": "text", "source": "text", "enabled": "int", "effectiveMs": "int", "nextDue": "int?", "bodyId": "text"},
+    "insert": "m_staff_trigger",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "staff_id": ":staffId", "plan_id": ":planId", "revision": ":revision", "assignment_id": ":assignmentId", "author": ":author", "recipient": ":recipient", "kind": ":kind", "source": ":source", "enabled": ":enabled", "effective_ms": ":effectiveMs", "superseded_ms": null, "next_due": ":nextDue", "last_slot": null, "last_decision": null, "body_id": ":bodyId"}
+  },
+  "staff.endPlan": {
+    "mode": "write",
+    "params": {"supersededMs": "int?", "tenantId": "text", "planId": "text", "revision": "int"},
+    "update": "m_staff_trigger",
+    "set": {"superseded_ms": ":supersededMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "plan_id", ":planId"], ["=", "revision", ":revision"], ["is", "superseded_ms", null]]
+  },
+  "staff.cursor": {
+    "mode": "write",
+    "params": {"lastSlot": "int?", "nextDue": "int?", "lastDecision": "text?", "tenantId": "text", "planId": "text", "revision": "int"},
+    "update": "m_staff_trigger",
+    "set": {"last_slot": ":lastSlot", "next_due": ":nextDue", "last_decision": ":lastDecision"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "plan_id", ":planId"],
+      ["=", "revision", ":revision"],
+      ["is", "superseded_ms", null],
+      ["=", "enabled", 1]
+    ]
+  },
+  "staff.skipped": {
+    "mode": "one",
+    "params": {"tenantId": "text", "staffId": "text", "planId": "text", "lastSlot": "int"},
+    "types": {"present": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "m_staff_trigger",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["=", "plan_id", ":planId"],
+      ["=", "source", {"value": "clock"}],
+      ["=", "last_slot", ":lastSlot"],
+      ["=", "last_decision", {"value": "skipped"}]
+    ],
+    "limit": 1
+  },
+  "staff.suspendPlan": {
+    "mode": "write",
+    "params": {"lastDecision": "text?", "tenantId": "text", "planId": "text", "revision": "int"},
+    "update": "m_staff_trigger",
+    "set": {"enabled": 0, "last_decision": ":lastDecision"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "plan_id", ":planId"],
+      ["=", "revision", ":revision"],
+      ["is", "superseded_ms", null],
+      ["=", "enabled", 1]
+    ]
+  },
+  "staff.receipt": {
+    "mode": "one",
+    "params": {"tenantId": "text", "staffId": "text", "planId": "text", "source": "text", "eventRef": "text"},
+    "select": ["tenant_id", "staff_id", "plan_id", "plan_revision", "source", "event_ref", "operation_key", "input_digest", "case_id", "job_id", "due_ms", "created_ms"],
+    "from": "m_trigger_receipt",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["=", "plan_id", ":planId"],
+      ["=", "source", ":source"],
+      ["=", "event_ref", ":eventRef"]
+    ]
+  },
+  "staff.accept": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text", "planId": "text", "planRevision": "int", "source": "text", "eventRef": "text", "operationKey": "text", "inputDigest": "text", "caseId": "text", "jobId": "text", "dueMs": "int", "createdMs": "int"},
+    "insert": "m_trigger_receipt",
+    "values": {"tenant_id": ":tenantId", "staff_id": ":staffId", "plan_id": ":planId", "plan_revision": ":planRevision", "source": ":source", "event_ref": ":eventRef", "operation_key": ":operationKey", "input_digest": ":inputDigest", "case_id": ":caseId", "job_id": ":jobId", "due_ms": ":dueMs", "created_ms": ":createdMs"}
+  },
+  "staff.revoke": {
+    "mode": "write",
+    "params": {"tenantId": "text", "assignmentId": "text"},
+    "update": "m_staff_assignment",
+    "set": {"state": {"value": "revoked"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "assignment_id", ":assignmentId"], ["<>", "state", {"value": "revoked"}]]
+  },
+  "staff.stopPlan": {
+    "mode": "write",
+    "params": {"tenantId": "text", "assignmentId": "text"},
+    "update": "m_staff_trigger",
+    "set": {"enabled": 0, "last_decision": {"value": "revoked"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "assignment_id", ":assignmentId"], ["is", "superseded_ms", null]]
+  },
+  "staff.openWork": {
+    "mode": "one",
+    "params": {"tenantId": "text", "staffId": "text"},
+    "types": {"present": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "m_staff_case",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["not", ["in", "state", {"value": "closed"}, {"value": "cancelled"}]]
+    ],
+    "limit": 1
+  },
+  "staff.transferPlans": {
+    "mode": "all",
+    "params": {"tenantId": "text", "staffId": "text"},
+    "select": ["p.plan_id", "p.revision", "p.enabled"],
+    "from": {"table": "m_staff_trigger", "as": "p"},
+    "joins": [{"from": {"table": "m_staff_assignment", "as": "a"}, "using": ["tenant_id", "assignment_id"]}],
+    "where": ["and",
+      ["=", "p.tenant_id", ":tenantId"],
+      ["=", "p.staff_id", ":staffId"],
+      ["is", "p.superseded_ms", null],
+      ["=", "a.mode", {"value": "position"}]
+    ],
+    "order": ["p.plan_id"]
+  },
+  "staff.closePrivate": {
+    "mode": "write",
+    "params": {"updatedMs": "int", "tenantId": "text", "staffId": "text"},
+    "update": "m_staff_case",
+    "set": {"state": {"value": "cancelled"}, "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "staff_id", ":staffId"],
+      ["is not", "private_owner", null],
+      ["not", ["in", "state", {"value": "closed"}, {"value": "cancelled"}]]
+    ]
+  },
+  "staff.expirePlans": {
+    "mode": "write",
+    "params": {"tenantId": "text", "expiresMs": "int"},
+    "update": "m_staff_trigger",
+    "set": {"enabled": 0, "last_decision": {"value": "review_required"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "enabled", 1],
+      ["is", "superseded_ms", null],
+      ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_staff_assignment", "as": "a"}, "where": ["and", ["=", "a.tenant_id", "m_staff_trigger.tenant_id"], ["=", "a.assignment_id", "m_staff_trigger.assignment_id"], ["or", ["<>", "a.state", {"value": "current"}], ["<=", "a.expires_ms", ":expiresMs"]]]}]
+    ]
+  },
+  "staff.inventoryJob": {
+    "mode": "one",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "select": ["j.space_id", "j.state", "r.assignment_id"],
+    "from": {"table": "m_case_job", "as": "r"},
+    "joins": [
+      {"from": {"table": "m_job", "as": "j"}, "using": ["tenant_id", "job_id"]},
+      {"from": {"table": "m_staff_case", "as": "c"}, "on": ["and", ["=", "c.tenant_id", "r.tenant_id"], ["=", "c.case_id", "r.case_id"]]}
+    ],
+    "where": ["and",
+      ["=", "j.tenant_id", ":tenantId"],
+      ["=", "j.job_id", ":jobId"],
+      ["=", "j.channel", {"value": "staff"}],
+      ["=", "j.tool", {"value": "stock_lookup"}],
+      ["=", "c.state", {"value": "working"}],
+      ["in", "j.state", {"value": "waiting"}, {"value": "ready"}, {"value": "receipt"}]
+    ]
+  },
+  "staff.inventoryDue": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": ["j.job_id"],
+    "from": {"table": "m_case_job", "as": "r"},
+    "joins": [
+      {"from": {"table": "m_job", "as": "j"}, "using": ["tenant_id", "job_id"]},
+      {"from": {"table": "m_staff_case", "as": "c"}, "on": ["and", ["=", "c.tenant_id", "r.tenant_id"], ["=", "c.case_id", "r.case_id"]]}
+    ],
+    "where": ["and",
+      ["=", "j.tenant_id", ":tenantId"],
+      ["=", "j.channel", {"value": "staff"}],
+      ["=", "j.tool", {"value": "stock_lookup"}],
+      ["=", "c.state", {"value": "working"}],
+      ["in", "j.state", {"value": "waiting"}, {"value": "ready"}, {"value": "receipt"}]
+    ],
+    "order": ["j.updated_ms", "j.job_id"],
+    "limit": 16
+  },
+  "staff.inventoryReview": {
+    "mode": "write",
+    "params": {"updatedMs": "int", "tenantId": "text", "jobId": "text"},
+    "update": "m_staff_case",
+    "set": {"state": {"value": "human"}, "revision": ["+", "revision", 1], "updated_ms": ":updatedMs"},
+    "where": ["and",
+      ["in", ["tuple", "tenant_id", "case_id"], ["query", {"select": ["tenant_id", "case_id"], "from": "m_case_job", "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "job_id", ":jobId"]]}]],
+      ["=", "state", {"value": "working"}]
+    ]
+  },
+  "staff.inventorySuspend": {
+    "mode": "write",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "update": "m_staff_trigger",
+    "set": {"enabled": 0, "last_decision": {"value": "review_required"}},
+    "where": ["and",
+      ["in", ["tuple", "tenant_id", "plan_id", "revision"], ["query", {"select": ["tenant_id", "plan_id", "plan_revision"], "from": "m_trigger_receipt", "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "job_id", ":jobId"]]}]],
+      ["is", "superseded_ms", null]
+    ]
+  },
+  "recovery.memory": {
+    "mode": "all",
+    "params": {"tenantId": "text", "category": "text", "cutoff": "int"},
+    "types": {"bound": "int", "shared": "int"},
+    "with": [
+      {"name": "scope", "fields": ["tenant_id", "category", "cutoff"], "values": [":tenantId", ":category", ":cutoff"]},
+      {"name": "refs", "query": {"select": [{"as": "ref", "expr": "r.content_id"}], "from": {"table": "m_staff_memory", "as": "r"}, "joins": [{"from": "scope", "using": ["tenant_id"]}]}}
+    ],
+    "select": [{"as": "object_id", "expr": "c.content_id"}, "c.content_id", "c.purpose", "c.digest", "c.created_ms", {"as": "bound", "expr": [">", ["count", "refs.ref"], 0]}, {"as": "shared", "expr": [">", ["count", "refs.ref"], 1]}],
+    "from": {"table": "m_tenant_content", "as": "c"},
+    "joins": [{"from": "scope", "using": ["tenant_id"]}, {"from": "refs", "left": true, "on": ["=", "refs.ref", "c.content_id"]}],
+    "where": ["and",
+      ["<=", "c.created_ms", "scope.cutoff"],
+      [">", ["length", "c.payload"], 0],
+      ["and", ["=", "scope.category", {"value": "memories"}], ["=", "c.purpose", {"value": "staff.memory"}]]
+    ],
+    "group": ["c.content_id"],
+    "order": ["c.content_id"]
+  },
+  "model.planImpact": {
+    "mode": "one",
+    "params": {"tenantId": "text", "modelId": "text", "modelVer": "int", "expiresMs": "int"},
+    "types": {"plans": "int"},
+    "select": [{"as": "plans", "expr": ["count"]}],
+    "from": {"table": "m_staff_trigger", "as": "t"},
+    "joins": [
+      {"from": {"table": "m_staff_assignment", "as": "a"}, "using": ["tenant_id", "staff_id", "assignment_id"]},
+      {"from": {"table": "m_agent_release", "as": "r"}, "using": ["tenant_id", "agent_id", "version"]}
+    ],
+    "where": ["and",
+      ["=", "t.tenant_id", ":tenantId"],
+      ["=", "r.model_id", ":modelId"],
+      ["=", "r.model_ver", ":modelVer"],
+      ["=", "t.enabled", 1],
+      ["is", "t.superseded_ms", null],
+      ["=", "a.state", {"value": "current"}],
+      [">", "a.expires_ms", ":expiresMs"]
+    ]
+  },
+  "staff.skipSlot": {
+    "mode": "write",
+    "params": {"tenantId": "text", "staffId": "text", "planId": "text", "planRevision": "int", "dueMs": "int", "recordedMs": "int", "reason": "text"},
+    "insert": "m_staff_skipped_slot",
+    "values": {"tenant_id": ":tenantId", "staff_id": ":staffId", "plan_id": ":planId", "plan_revision": ":planRevision", "due_ms": ":dueMs", "recorded_ms": ":recordedMs", "reason": ":reason"},
+    "conflict": {}
+  },
+  "staff.priorSkip": {
+    "mode": "one",
+    "params": {"tenantId": "text", "staffId": "text", "planId": "text", "dueMs": "int"},
+    "select": ["reason"],
+    "from": "m_staff_skipped_slot",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["=", "plan_id", ":planId"], ["=", "due_ms", ":dueMs"]]
+  },
+  "staff.skips": {
+    "mode": "one",
+    "params": {"tenantId": "text", "staffId": "text", "planId": "text"},
+    "types": {"skippedCount": "int", "lastSkippedMs": "int?"},
+    "select": [{"as": "skippedCount", "expr": ["count"]}, {"as": "lastSkippedMs", "expr": ["max", "due_ms"]}],
+    "from": "m_staff_skipped_slot",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "staff_id", ":staffId"], ["=", "plan_id", ":planId"]]
+  },
+  "staff.currentRound": {
+    "mode": "one",
+    "params": {"tenantId": "text", "caseId": "text"},
+    "select": ["job_id", "memory_selection"],
+    "from": "m_case_job",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "case_id", ":caseId"]],
+    "order": ["-round"],
+    "limit": 1
+  },
+  "staff.costVersions": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text"},
+    "select": ["tenant_id", "space_id", "staff_id", "baseline_ver", "sample_from", "sample_to", "sample_count", "duration_ms", "reviewer", "reviewed_ms", "proof_ref", "created_ms"],
+    "from": "m_staff_cost_baseline",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "staff_id", ":staffId"]],
+    "order": ["-baseline_ver"]
+  },
+  "staff.costVersion": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text"},
+    "types": {"ver": "int"},
+    "select": [{"as": "ver", "expr": ["coalesce", ["max", "baseline_ver"], 0]}],
+    "from": "m_staff_cost_baseline",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "staff_id", ":staffId"]]
+  },
+  "staff.costRecord": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text", "baselineVer": "int", "sampleFrom": "int", "sampleTo": "int", "sampleCount": "int", "durationMs": "int", "reviewer": "text", "reviewedMs": "int", "proofRef": "text", "createdMs": "int"},
+    "insert": "m_staff_cost_baseline",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "staff_id": ":staffId", "baseline_ver": ":baselineVer", "sample_from": ":sampleFrom", "sample_to": ":sampleTo", "sample_count": ":sampleCount", "duration_ms": ":durationMs", "reviewer": ":reviewer", "reviewed_ms": ":reviewedMs", "proof_ref": ":proofRef", "created_ms": ":createdMs"}
+  },
+  "staff.costReview": {
+    "mode": "write",
+    "params": {"reviewMs": "int?", "tenantId": "text", "spaceId": "text", "staffId": "text", "caseId": "text"},
+    "update": "m_staff_case_measure",
+    "set": {"review_ms": ":reviewMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "staff_id", ":staffId"],
+      ["=", "case_id", ":caseId"],
+      ["is", "review_ms", null]
+    ]
+  },
+  "staff.costMeasure": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "staffId": "text", "caseId": "text"},
+    "select": ["x.baseline_ver", "x.review_ms", "b.duration_ms"],
+    "from": {"table": "m_staff_case_measure", "as": "x"},
+    "joins": [{"from": {"table": "m_staff_cost_baseline", "as": "b"}, "left": true, "using": ["tenant_id", "space_id", "staff_id", "baseline_ver"]}],
+    "where": ["and", ["=", "x.tenant_id", ":tenantId"], ["=", "x.space_id", ":spaceId"], ["=", "x.staff_id", ":staffId"], ["=", "x.case_id", ":caseId"]]
+  },
+  "staff.costMain": {
+    "mode": "all",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "types": {"uncertain": "int"},
+    "with": [
+      {"name": "attempts", "query": {"select": ["tenant_id", "attempt_id", "execution_id"], "from": "m_job_attempt", "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "job_id", ":jobId"]]}}
+    ],
+    "union": [{"select": [{"as": "origin", "expr": "d.origin"}, {"as": "uncertain", "expr": ["in", "d.state", {"value": "sent"}, {"value": "unknown"}]}], "from": {"table": "attempts", "as": "a"}, "joins": [{"from": {"table": "m_model_delivery", "as": "d"}, "on": ["and", ["=", "d.tenant_id", "a.tenant_id"], ["=", "d.origin", ["||", {"value": "job-"}, "a.attempt_id"]]]}]}, {"select": [{"as": "origin", "expr": "i.resource_key"}, {"as": "uncertain", "expr": 0}], "from": {"table": "attempts", "as": "a"}, "joins": [{"from": {"table": "m_execution_run", "as": "e"}, "on": ["and", ["=", "e.tenant_id", "a.tenant_id"], ["=", "e.job_id", "a.execution_id"]]}, {"from": {"table": "m_runtime_instance", "as": "i"}, "on": ["and", ["=", "i.tenant_id", "e.tenant_id"], ["=", "i.space_id", "e.space_id"], ["=", "i.run_id", "e.run_id"]]}], "where": ["=", "i.acquired_epoch", 1]}],
+    "all": false
+  }
+}

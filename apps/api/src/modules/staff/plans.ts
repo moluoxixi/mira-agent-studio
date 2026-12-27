@@ -1,12 +1,25 @@
+import { staffQueries } from './repository.generated.ts'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Action, Space } from '@mira/domain/types'
 import type { EventPlanReceipt } from '@mira/contracts/staff'
 import type { Member } from '@mira/contracts/identity'
 import { checkPlanGrant, planGrantLost, planGrants, samePlanGrant } from '../gateway/public.ts'
 import { type Employee, type StaffPlan, repeatLabels } from '@mira/domain/staff'
-import { allow, check, required, number, text, uid, fingerprint, digest } from '../../domain/core.ts'
-import { nextShift, type StoredPlan } from './staff-data.ts'
-import { capability, current, manages, postVisible, privateScope, staffOf, version } from './staff-policy.ts'
+import {
+  privateScope,
+  allow,
+  check,
+  required,
+  number,
+  text,
+  uid,
+  fingerprint,
+  digest,
+} from '../../domain/core.ts'
+import type { StoredPlan } from '../../domain/staff-records.ts'
+import { nextShift } from './staff-data.ts'
+import { capability } from './staff-policy.ts'
+import { current, manages, postVisible, staffOf, version } from '../../domain/staff-access.ts'
 import { bindRecipients, currentRecipients, useMemory } from './recipients.ts'
 import type { StaffRecords } from './records.ts'
 import type { StaffCases } from './cases.ts'
@@ -46,7 +59,7 @@ export class StaffPlans {
     if (x.op === 'removePlan') {
       const p = required(prev)
       stopPrevious()
-      this.records.db.prepare('DELETE FROM staffPlans WHERE id=?').run(p.id)
+      staffQueries(this.records.db).removeStaffPlansById({ id: p.id })
       this.records.audit(team.id, me.name, '删除工作计划', e, p.id)
       return p.id
     }
@@ -162,9 +175,11 @@ export class StaffPlans {
       const id = identifier(input.eventId),
         reference = identifier(input.reference)
       const nonce = 'event-' + fingerprint([p.id, id])
-      const found = this.records.db
-        .prepare("SELECT id FROM staffCases WHERE team=? AND employee=? AND lane='post' AND nonce=?")
-        .get(teamId, e.id, nonce)
+      const found = staffQueries(this.records.db).getStaffCasesIdByTeamEmployeeLaneForEvent({
+        team: teamId,
+        employee: e.id,
+        nonce,
+      })
       if (found) {
         const prev = this.records.caseFile(team.id, String(found.id))
         check(prev.plan === p.id && prev.event?.reference === reference, '该事件编号已用于其他单号', 409)
@@ -208,10 +223,8 @@ export class StaffPlans {
     let changed = false
     let team: Space | undefined, employee: Employee | undefined
     let grants: ReturnType<typeof planGrants> = []
-    const linked = this.records.db.prepare(`SELECT team,employee,body FROM staffPlans
-      WHERE json_extract(body,'$.gatewayGrant') IS NOT NULL AND json_extract(body,'$.active')=1
-      ORDER BY team,employee`)
-    for (const row of linked.all()) {
+    const linked = staffQueries(this.records.db).listStaffPlans
+    for (const row of linked({})) {
       if (!team || team.id !== row.team) {
         team = this.records.store.space(String(row.employee), String(row.team)).team
         employee = undefined

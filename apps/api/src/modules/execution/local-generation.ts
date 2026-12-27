@@ -1,4 +1,4 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Run, Action } from '@mira/domain/types'
 import type { Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
@@ -6,7 +6,7 @@ import type { Environment } from '@mira/contracts/execution'
 import type { Generate } from '../models/public.ts'
 import type { Runner } from '@mira/runner/sandbox'
 import { check, allow, uid, required, AppError } from '../../domain/core.ts'
-import { assertActive } from '../operations/public.ts'
+import { assertActive } from '../operation-policy/public.ts'
 import { admit, beginCall, endCall } from '../billing/public.ts'
 
 type LocalPlan<T> = {
@@ -21,7 +21,7 @@ type LocalPlan<T> = {
 // The caller supplies a checked prompt. No tool dispatcher or conversation is
 // available in this path. Always close the workspace before returning a result.
 export async function generateLocal<T>(
-  store: Store,
+  store: Workspace,
   user: string,
   x: Action,
   generate: Generate,

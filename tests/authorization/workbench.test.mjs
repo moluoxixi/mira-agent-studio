@@ -1,293 +1,268 @@
-import { backends } from '../platform/fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { randomInt } from 'node:crypto'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
-import { authorizationProbe, workspace } from './workbench.mjs'
-import { approve, startConsent } from './stack.mjs'
-import { random, browser, data } from './support.mjs'
 import { join } from 'node:path'
-for (const backend of backends) {
-  test(backend + ' 独立工作台登录、补授权、仓储审批、查单、退出', async (t) => {
-    const { s, f, b, post, login, base } = await workspace(t, backend)
-    const html = await b.go(base + '/')
-    assert.equal(html.status, 200)
-    const script = html.body.match(/src="(\/assets\/index-[^"]+.js)"/)?.[1]
-    assert.ok(script)
-    assert.equal((await b.go(base + script)).status, 200)
-    assert.equal((await b.go(base + '/assets/oidc.json')).status, 404)
-    const start = await post('start')
-    assert.equal(start.data?.gate, 'login')
-    assert.equal(start.data?.enterpriseOnly, true)
-    assert.equal((await post('oidc', { returnTo: 'https://outside.invalid' })).status, 400)
-    const cb = await login()
-    const first = await b.go(cb)
-    assert.equal(first.status, 303)
-    assert.equal(first.location, base + '/#home')
-    assert.notEqual((await b.go(cb)).location, base + '/#home')
-    const session = await post('start')
-    assert.equal(session.data.me.id, 'operator')
-    assert.equal(session.data.team.id, 'sales')
-    assert.equal((await post('v1/session')).data.actor, 'operator')
-    assert.equal((await post('v1/knowledge/status')).data.state, 'unbound')
-    assert.equal((await post('v1/session', {}, { authorization: 'Bearer ' + f.env.ADMIN })).status, 403)
-    assert.equal((await post('v1/session', {}, { 'X-Mira-User': 'reviewer' })).status, 403)
-    assert.ok(!session.body.includes('access_token'))
-    assert.equal((await post('business', { op: 'list' }, { origin: 'https://outside.invalid' })).status, 403)
-    assert.equal((await post('business', { op: 'list' })).status, 200)
-    assert.equal((await post('gateway-admin', { op: 'status' })).status, 200)
-    assert.equal(s.count('dispatch'), 0)
-    const business = async (input) => {
-      const response = await post('business', input)
-      assert.equal(response.status, 200, JSON.stringify(response.data))
-      return response.data
+import { testEnvironment } from '../../scripts/test-suites.ts'
+import { backends, workspace } from './workbench.mjs'
+import { approve } from './stack.mjs'
+import { browser, data, eventually, random } from './support.mjs'
+
+async function ports() {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const listeners = []
+    try {
+      // Keep the server block out of the dynamic client-port range used by the OIDC flow.
+      const port = randomInt(18000, 40000)
+      for (let i = 0; i < 6; i++) {
+        const probe = createServer().listen(port + i, '127.0.0.1')
+        listeners.push(probe)
+        await once(probe, 'listening')
+      }
+      return String(port)
+    } catch (error) {
+      if (!['EADDRINUSE', 'ERR_SOCKET_BAD_PORT'].includes(error.code)) throw error
+    } finally {
+      for (const probe of listeners) probe.close()
     }
-    async function send(action, args) {
-      const id = random()
-      const draft = await business({ op: 'prepare', id, action, args })
-      assert.equal(draft.state, 'draft')
-      const waiting = await business({ op: 'confirm', id, revision: draft.revision })
-      assert.equal(waiting.state, 'waiting')
-      const before = s.count('dispatch')
-      assert.notEqual(
-        (await post('business', { op: 'continue', id, revision: waiting.revision })).status,
-        200,
-      )
-      assert.equal(s.count('dispatch'), before)
-      await approve(b, s, waiting.url)
-      assert.equal(s.count('dispatch'), before)
-      const ready = await business({ op: 'status', id })
-      assert.equal(ready.state, 'ready')
-      const attempt = { op: 'continue', id, revision: ready.revision }
-      const replies = await Promise.all([post('business', attempt), post('business', attempt)])
-      const result = replies.find((r) => r.status === 200)
-      assert.ok(result, JSON.stringify(replies.map((r) => r.data?.code)))
-      assert.equal(s.count('dispatch'), before + 1)
-      assert.equal(result.data.id, id)
-      return result.data
+  }
+  throw Error('找不到空闲端口')
+}
+
+async function launch(env, mode, ...args) {
+  const desktop = mode === 'desktop'
+  const child = spawn(
+    desktop ? './启动 Mira.command' : process.execPath,
+    desktop ? [] : ['scripts/authorization.mjs', mode, ...args],
+    { env, stdio: ['ignore', 'pipe', 'pipe'] },
+  )
+  const closed = once(child, 'close')
+  const stop = async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill()
+    await closed
+  }
+  const marker = mode === 'services' ? '外部门户已就绪' : 'DB03 工作台已启动'
+  let output = ''
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error('启动超时 ' + mode)), 30000)
+      child.stdout.setEncoding('utf8').on('data', (text) => {
+        output += text
+        if (output.includes(marker)) {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+      let failure
+      child.stderr.setEncoding('utf8').on('data', (text) => {
+        failure ??= text.match(
+          /EADDRINUSE|MIRA_PLATFORM_START_FAILED|MIRA_HONO_START_FAILED|ENOENT|ERR_MODULE_NOT_FOUND/,
+        )?.[0]
+      })
+      child.once('error', reject)
+      child.once('close', (code) => {
+        clearTimeout(timer)
+        reject(Error(mode + ' 未就绪，退出码 ' + code + ' ' + (failure ?? '')))
+      })
+    })
+    return stop
+  } catch (error) {
+    await stop()
+    throw error
+  }
+}
+
+async function installed(t, backend) {
+  const parent = data(t)
+  const port = await ports()
+  const env = {
+    ...testEnvironment(),
+    MIRA_ACCESS_HOME: parent,
+    [backend === 'java' ? 'MIRA_PLATFORM_PORT' : 'MIRA_HONO_PORT']: port,
+  }
+  const home = join(parent, backend)
+  const seed = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', backend], { env })
+  assert.equal(seed.status, 0)
+  const login = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8'))
+  assert.equal(login.workbench, 'http://127.0.0.1:' + port)
+  return { env, home, login }
+}
+
+async function checkWorkbench(backend, login, readOnly = false) {
+  const b = browser()
+  const base = login.workbench
+  const post = (path, body = {}, extra = {}) => b.go(base + '/api/' + path, body, extra, true)
+  assert.deepEqual((await b.go(base + '/api/v1/profile')).data, { schemaVersion: 'DB03', backend })
+  const html = await b.go(base + '/')
+  assert.equal(html.status, 200)
+  assert.equal(html.body, readFileSync('apps/web/dist/index.html', 'utf8'))
+  const script = html.body.match(/src="(\/assets\/index-[^"]+.js)"/)?.[1]
+  assert.ok(script)
+  assert.equal((await b.go(base + script)).status, 200)
+  assert.equal((await b.go(base + '/assets/oidc.json')).status, 404)
+  assert.equal((await post('v1/session')).status, 401)
+  assert.equal((await post('oidc', { returnTo: 'https://outside.invalid' })).status, 400)
+  const start = await post('oidc')
+  assert.equal(start.status, 200)
+  const cb = await b.login(start.data.url, 'operator', login.accounts[0].password)
+  const first = await b.go(cb.href)
+  assert.equal(first.status, 303)
+  assert.equal(first.location, base + '/#home')
+  assert.notEqual((await b.go(cb.href)).location, base + '/#home')
+  const session = await post('v1/session', {}, { 'X-Mira-Space': 'sales' })
+  assert.equal(session.data.actor, 'operator')
+  assert.equal(session.data.space, 'sales')
+  assert.equal((await post('v1/spaces/list')).data.items[0].spaceId, 'sales')
+  assert.ok(!session.body.includes('access_token'))
+  assert.equal((await post('v1/session', {}, { authorization: 'Bearer ' + random() })).status, 401)
+  assert.equal((await post('v1/session', {}, { 'X-Mira-User': 'reviewer' })).status, 401)
+  assert.equal((await post('v1/enterprise/catalog', {}, { origin: 'https://outside.invalid' })).status, 403)
+  assert.equal((await post('v1/enterprise/catalog')).data.state, 'ready')
+  const probe = await post('v1/enterprise/policy', { requestId: 'probe', op: 'probe' })
+  assert.equal(probe.data.checks.warehouse, true)
+  const draft = {
+    id: 'stock',
+    title: '库存核对',
+    requestId: 'draft',
+    expectedRevision: 0,
+    requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items: [] },
+    manifest: '---\nname: stock\ndescription: 只读核对\n---\n核对台账\n',
+    files: [],
+    deleted: [],
+  }
+  if (!readOnly) {
+    const saved = await post('v1/skills/save', draft)
+    assert.equal(saved.data.revision, 1)
+    const published = await post('v1/skills/publish', {
+      id: draft.id,
+      requestId: 'publish',
+      expectedRevision: 1,
+    })
+    assert.equal(published.data.version, 1)
+  }
+  assert.equal((await post('v1/skills/read', { id: draft.id, version: 1 })).data.manifest, draft.manifest)
+  assert.equal((await post('logout')).status, 200)
+  assert.equal((await post('v1/session')).status, 401)
+}
+
+async function purchasePortal(login, home) {
+  const b = browser()
+  const url = login.portal + '/'
+  const page = async () => (await b.go(url)).body
+  const post = async (action, fields) => {
+    const csrf = (await page()).match(/name="csrf" value="([^"]+)"/)?.[1]
+    assert.ok(csrf)
+    const result = await b.go(url, { action, csrf, ...fields })
+    assert.equal(result.status, 303)
+    return result.location
+  }
+  const pw = login.accounts[0].password
+  const callback = await b.login(await post('login'), 'operator', pw)
+  assert.equal((await b.go(callback.href)).status, 303)
+  return async () => {
+    await post('prepare', { type: 'stock_lookup', sku: 'MILK-01' })
+    const task = (await page()).match(/name="task" value="([^"]+)"/)?.[1]
+    assert.ok(task)
+    await post('confirm', { task })
+    const consent = (await page()).match(/href="([^"]+\/start)"/)?.[1]
+    if (consent) {
+      await approve(b, { pw }, consent)
+      await post('status', { task })
+      await post('continue', { task })
     }
-    assert.equal((await send('stock.read', { sku: 'MILK-01' })).result.available, 120)
-    const job = await send('stock.submit', { sku: 'MILK-01', quantity: 1 })
-    assert.equal(job.result.status, 'pending')
-    const operationId = job.result.operationId
-    assert.equal((await s.decide(operationId, 'approve')).status, 'approved')
-    assert.equal(s.stock(), 120)
-    assert.equal((await s.decide(operationId, 'execute')).status, 'done')
-    assert.equal(s.stock(), 119)
-    const read = await send('stock.receipt', { operationId })
-    assert.equal(read.result.status, 'done')
-    assert.equal(read.result.after, 119)
-    const original = (await business({ op: 'list' })).items.find((r) => r.id === job.id)
-    assert.equal(original.result.status, 'done', '原申请和回执显示同一进度')
-    assert.equal(original.result.receipt, read.result.receipt)
-    assert.notEqual(
-      (
-        await post('business', {
-          op: 'prepare',
-          id: random(),
-          action: 'stock.cancel',
-          args: { original: operationId },
+    assert.match(await page(), /120/)
+    const db = new DatabaseSync(join(home, 'warehouse/inventory.sqlite'), { readOnly: true })
+    try {
+      return db.prepare("SELECT COUNT(*) n FROM dispatch WHERE client='portal' AND action='stock'").get().n
+    } finally {
+      db.close()
+    }
+  }
+}
+
+for (const mode of ['java', 'desktop', 'hono']) {
+  test('T74 AI25 · ' + mode + ' 新装、OIDC、选空间、发布只读资源及独立门户核对', async (t) => {
+    const backend = mode === 'desktop' ? 'java' : mode
+    const { env, home, login } = await installed(t, backend)
+    const stops = []
+    try {
+      if (mode === 'desktop') {
+        stops.push(await launch(env, mode))
+      } else {
+        stops.push(await launch(env, 'services', backend))
+        stops.push(await launch(env, backend + '-only'))
+      }
+      await checkWorkbench(backend, login)
+      assert.ok(existsSync(join(home, 'control/db03.sqlite')))
+      assert.ok(existsSync(join(home, 'witness/control.sqlite')))
+      assert.equal(existsSync(join(home, 'java.sqlite')), false)
+      const stock = await purchasePortal(login, home)
+      assert.equal(await stock(), 1)
+      if (mode !== 'desktop') {
+        // Another process cannot announce success by querying the active owner's endpoint.
+        await assert.rejects(launch(env, backend + '-only'), /未就绪/)
+        assert.deepEqual(await (await fetch(login.workbench + '/api/v1/profile')).json(), {
+          backend,
+          schemaVersion: 'DB03',
         })
-      ).status,
-      200,
-    )
-    assert.equal(
-      s.gdb.prepare("SELECT count(*) n FROM calls WHERE origin='internal' AND state='finished'").get().n,
-      3,
-    )
-    const db = authorizationProbe(t, f)
-    assert.equal(db.prepare('SELECT count(*) n FROM dispatch_permit WHERE consumed IS NOT NULL').get().n, 3)
-    const old = [...b.cookies.get(base)].map(([k, v]) => k + '=' + v).join('; ')
-    await f.stop()
-    await f.start()
-    assert.equal((await post('business', { op: 'list' })).data.items.length, 3)
-    assert.equal((await post('logout')).status, 200)
-    assert.equal((await post('logout')).status, 200)
-    assert.equal((await post('business', { op: 'list' }, { cookie: old })).status, 401)
-    assert.equal((await post('start')).data.gate, 'login')
+        await stops.pop()()
+        await assert.rejects(fetch(login.workbench + '/api/v1/profile'))
+        assert.equal(await stock(), 2)
+        const profile = join(home, 'platform.json')
+        const original = readFileSync(profile)
+        const database = join(home, 'control/db03.sqlite')
+        const snapshot = readFileSync(database)
+        const mismatch = JSON.stringify({ ...JSON.parse(original), installationId: backend + '-different' })
+        writeFileSync(profile, mismatch)
+        await assert.rejects(launch(env, backend + '-only'), /未就绪/)
+        assert.deepEqual(readFileSync(database), snapshot)
+        assert.equal(readFileSync(profile, 'utf8'), mismatch)
+        writeFileSync(profile, original)
+      } else {
+        await stops.pop()()
+        stops.push(await launch(env, 'java'))
+        await checkWorkbench(backend, login, true)
+      }
+    } finally {
+      for (const stop of stops.reverse()) await stop()
+    }
   })
 }
 
-import { eventually } from './support.mjs'
-for (const backend of backends)
-  test(backend + ' AC49/79/81 企业终态和撤权经独立事件送达原安装', async (t) => {
-    const path = join(data(t), 'vault.sqlite')
-    const { s, f, b, login, post } = await workspace(t, backend, {
-      push: true,
-      gateway: { sharedVault: { path, key: random() } },
-    })
-    const vault = new DatabaseSync(path, { readOnly: true })
-    t.after(() => vault.close())
-    const pending = () =>
-      vault
-        .prepare('SELECT id FROM pending ORDER BY rowid')
-        .all()
-        .map((x) => x.id)
-    await b.go(await login())
-    const business = async (data) => (await post('business', data)).data
-    const id = random()
-    await business({ op: 'prepare', id, action: 'stock.submit', args: { sku: 'MILK-01', quantity: 1 } })
-    const waiting = await business({ op: 'confirm', id, revision: 1 })
-    await approve(b, s, waiting.url)
-    const ready = await business({ op: 'status', id })
-    const order = await business({ op: 'continue', id, revision: ready.revision })
-    assert.equal(order.result.status, 'pending')
-    const begin = async (action, args) => {
-      const id = random()
-      const draft = await business({ op: 'prepare', action, args, id })
-      const task = await business({ op: 'confirm', id, revision: draft.revision })
-      assert.equal(task.state, 'waiting')
-      return task
-    }
-    // One authorized receipt, one unfinished callback and an unrelated read.
-    const authorized = await begin('stock.receipt', { operationId: order.operationId })
-    await approve(b, s, authorized.url)
-    const unconfirmed = await begin('stock.receipt', { operationId: order.operationId })
-    const consent = await startConsent(b, s, unconfirmed.url)
-    const callback = await b.login(consent.location, 'operator', s.pw)
-    assert.equal(callback.pathname, '/oauth/callback')
-    const live = await begin('stock.read', { sku: 'MILK-01' })
-    await approve(b, s, live.url)
-    assert.deepEqual(
-      pending(),
-      [authorized, live].map((x) => x.url.split('/').at(-2)),
-    )
-    await f.stop()
-    await s.decide(order.operationId, 'approve')
-    await s.decide(order.operationId, 'execute')
-    await eventually(
-      () =>
-        s.gdb.prepare('SELECT status FROM orders WHERE operation=?').get(order.operationId).status === 'done',
-    )
-    assert.equal((await b.go(callback.href)).status, 409)
-    assert.deepEqual(pending(), [live.url.split('/').at(-2)])
-    await f.start()
-    await eventually(
-      () => s.gdb.prepare('SELECT count(*) n FROM outbox WHERE confirmed IS NOT NULL').get().n === 3,
-    )
-    assert.equal((await business({ op: 'list' })).items.find((x) => x.id === id).result.status, 'done')
-    for (const task of [authorized, unconfirmed]) {
-      assert.equal((await business({ op: 'status', id: task.id })).state, 'cancelled')
-      assert.equal(
-        (await post('business', { op: 'continue', id: task.id, revision: task.revision })).status,
-        409,
-      )
-    }
-    assert.equal(s.count('dispatch'), 1)
-    assert.equal(s.count('applications'), 1)
-    const active = await business({ op: 'status', id: live.id })
-    assert.equal(active.state, 'ready')
-    assert.equal(
-      (await business({ op: 'continue', id: live.id, revision: active.revision })).result.available,
-      119,
-    )
-    assert.deepEqual(pending(), [])
-    assert.equal(s.count('dispatch'), 2)
-    const admin = browser()
-    for (const input of [
-      { action: 'login', account: 'owner', password: s.iamAdmin },
-      { action: 'disable', subject: 'operator' },
-    ]) {
-      const csrf = (await admin.go(s.issuer + '/admin')).body.match(/name="csrf" value="([^"]+)"/)[1]
-      assert.equal((await admin.go(s.issuer + '/admin', { csrf, ...input })).status, 303)
-    }
-    const db = authorizationProbe(t, f)
-    await eventually(() => db.prepare('SELECT revoked FROM web_session').get().revoked)
-    assert.equal((await post('business', { op: 'list' })).status, 401)
-  })
+test('T74 AI25 · 启动时版本、方言、密钥错误均保留原件且不建库', async (t) => {
+  const { env, home } = await installed(t, 'java')
+  for (const [file, change] of [
+    ['platform', { schemaVersion: undefined }],
+    ['platform', { schemaVersion: 'DB02' }],
+    ['platform', { dialect: 'mysql' }],
+    ['private', { MIRA_DEPLOYMENT_KEY: undefined }],
+    ['private', { MIRA_DB03_JOURNAL_KEY: undefined }],
+    ['private', { MIRA_OIDC_KEY: undefined }],
+    ['private', { MIRA_IDENTITY_EVENTS_KEY: undefined }],
+    ['private', { MIRA_TEST_ADMIN: random() }],
+  ]) {
+    const path = join(home, file + '.json')
+    const before = readFileSync(path)
+    const invalid = JSON.stringify({ ...JSON.parse(before), ...change })
+    writeFileSync(path, invalid)
+    const failure = spawnSync(process.execPath, ['scripts/authorization.mjs', 'java'], { env, timeout: 5000 })
+    assert.equal(failure.status, 1)
+    assert.equal(readFileSync(path, 'utf8'), invalid)
+    for (const name of [
+      'control/db03.sqlite',
+      'witness/control.sqlite',
+      'java.sqlite',
+      'java.sqlite.authorization',
+    ])
+      assert.equal(existsSync(join(home, name)), false)
+    writeFileSync(path, before)
+  }
+})
 
-for (const backend of backends)
-  test(backend + ' AC40/76 过期后同一原号重新确认，旧等待和旧命令均不能继续', async (t) => {
-    const path = join(data(t), 'vault.sqlite')
-    const { s, f, b, login, post } = await workspace(t, backend, {
-      gateway: { sharedVault: { path, key: random() } },
-    })
-    const vault = new DatabaseSync(path, { readOnly: true })
-    t.after(() => vault.close())
-    const pending = () =>
-      vault
-        .prepare('SELECT id FROM pending')
-        .all()
-        .map((x) => x.id)
-    await b.go(await login())
-    const business = async (x) => {
-      const response = await post('business', x)
-      assert.equal(response.status, 200, JSON.stringify(response.data))
-      return response.data
-    }
-    const id = random()
-    await business({ op: 'prepare', id, action: 'stock.submit', args: { sku: 'MILK-01', quantity: 1 } })
-    const first = await business({ op: 'confirm', id, revision: 1 })
-    await approve(b, s, first.url)
-    assert.deepEqual(pending(), [first.url.split('/').at(-2)])
-    const db = new DatabaseSync(s.cfg.folder + '/gateway.sqlite')
-    db.exec('UPDATE interactions SET expires=1;UPDATE intents SET expires=1')
-    db.close()
-    const expired = await business({ op: 'status', id })
-    assert.equal(expired.state, 'expired')
-    const second = await business({ op: 'renew', id, revision: expired.revision })
-    assert.equal(second.operationId, first.operationId)
-    assert.notEqual(second.url, first.url)
-    assert.equal((await b.go(first.url)).status, 409)
-    assert.deepEqual(pending(), [])
-    await approve(b, s, second.url)
-    assert.deepEqual(pending(), [second.url.split('/').at(-2)])
-    assert.equal((await post('business', { op: 'cancel', id, revision: first.revision })).status, 409)
-    const ready = await business({ op: 'status', id })
-    assert.equal((await business({ op: 'continue', id, revision: ready.revision })).result.status, 'pending')
-    assert.equal(s.count('applications'), 1)
-    assert.deepEqual(pending(), [])
-    assert.equal(s.gdb.prepare('SELECT count(*) n FROM intents').get().n, 2)
-    assert.equal(s.gdb.prepare('SELECT count(*) n FROM orders').get().n, 1)
-    const local = new DatabaseSync(f.database + '.authorization')
-    try {
-      local.exec('PRAGMA busy_timeout=5000')
-      local.prepare("UPDATE business_task SET state='sending',result=NULL WHERE id=?").run(id)
-      local.exec('UPDATE dispatch_permit SET expires=1')
-    } finally {
-      local.close()
-    }
-    const interrupted = (await business({ op: 'list' })).items.find((t) => t.id === id)
-    assert.equal(interrupted.state, 'unknown')
-    const recovered = await business({ op: 'recover', id, revision: interrupted.revision })
-    assert.equal(recovered.result.status, 'pending')
-    assert.equal(s.count('dispatch'), 1)
-  })
-for (const backend of backends)
-  test(backend + ' AC12/51 网关停机时工作台先退出，重启后补投本次会话撤销，门户不受影响', async (t) => {
-    const { serveGateway } = await import('../../services/gateway/src/main.ts')
-    const { portalClient, lookup } = await import('./stack.mjs')
-    const path = join(data(t), 'vault.sqlite')
-    const { s, f, b, post, login } = await workspace(t, backend, {
-      gateway: { sharedVault: { path, key: random() } },
-    })
-    const vault = new DatabaseSync(path, { readOnly: true })
-    t.after(() => vault.close())
-    await b.go(await login())
-    const portal = await portalClient(s)
-    const other = (await portal.call('stock_lookup', lookup)).error.data.elicitations[0]
-    await approve(portal.b, s, other.url)
-    const id = random()
-    await post('business', { op: 'prepare', action: 'stock.read', id, args: lookup })
-    const waiting = (await post('business', { op: 'confirm', id, revision: 1 })).data
-    await approve(b, s, waiting.url)
-    assert.equal((await post('business', { op: 'status', id })).data.state, 'ready')
-    assert.equal(vault.prepare('SELECT count(*) n FROM pending').get().n, 2)
-    await s.gateway.close()
-    const logout = await post('logout')
-    assert.equal(logout.status, 200)
-    assert.equal(logout.data.global, false)
-    assert.equal((await post('business', { op: 'list' })).status, 401)
-    await f.stop()
-    await f.start()
-    const second = await serveGateway(s.cfg)
-    t.after(second.close)
-    await eventually(() => s.gdb.prepare("SELECT 1 FROM interactions WHERE state='closed'").get())
-    assert.equal(s.gdb.prepare("SELECT count(*) n FROM blocked WHERE kind='session'").get().n, 1)
-    assert.equal((await portal.rpc('ping')).status, 200)
-    await eventually(() => vault.prepare('SELECT count(*) n FROM pending').get().n === 1)
-    assert.equal(vault.prepare('SELECT id FROM pending').get().id, other.elicitationId)
-    assert.equal(s.count('dispatch'), 0)
-  })
 for (const backend of backends)
   test(backend + ' AC10/47 刚登录即轮换签名密钥，新旧公钥过渡和停用旧键', async (t) => {
     const { s, login, b } = await workspace(t, backend)
@@ -323,15 +298,9 @@ for (const backend of backends)
     const { s, b, login, post, base } = await workspace(t, backend)
     await b.go(await login())
     const portal = await portalClient(s)
-    const saved = b.cookies.get(base).get('mira_session')
+    const saved = b.cookies.get(base).get('mira_db03')
     assert.ok(saved)
-    const old = { cookie: 'mira_session=' + saved }
-    const id = random()
-    await post('business', { op: 'prepare', id, action: 'stock.read', args: lookup })
-    const pending = (await post('business', { op: 'confirm', id, revision: 1 })).data
-    await approve(b, s, pending.url)
-    const ready = (await post('business', { op: 'status', id })).data
-    assert.equal(ready.state, 'ready')
+    const old = { cookie: 'mira_db03=' + saved }
     await s.iam.close()
     let seen = 0
     const silent = createServer((req, res) => {
@@ -348,24 +317,87 @@ for (const backend of backends)
       await closed
     }
     t.after(stop)
-    const logout = post('logout')
+    const logout = post('logout', { enterprise: true })
     await eventually(() => seen === 1)
-    assert.equal((await post('business', { op: 'continue', id, revision: ready.revision }, old)).status, 401)
+    assert.equal((await post('v1/session', {}, old)).status, 401)
     const ended = await logout
-    assert.equal(ended.status, 200)
-    assert.deepEqual(ended.data, { ok: true, upstream: false, global: false })
-    assert.deepEqual((await post('logout', {}, old)).data, ended.data)
+    assert.equal(ended.status, 503)
+    assert.deepEqual((await post('logout', { enterprise: true }, old)).data, {
+      local: true,
+      enterprise: false,
+    })
     assert.equal(seen, 1)
     await stop()
     const started = await serveIdentity(s.config)
     t.after(started.close)
-    assert.equal((await post('start', {}, old)).data.gate, 'login')
     assert.equal((await post('v1/session', {}, old)).status, 401)
-    assert.equal((await post('business', { op: 'list' }, old)).status, 401)
-    await eventually(() => s.gdb.prepare("SELECT 1 FROM interactions WHERE state='closed'").get())
+    assert.equal((await post('v1/enterprise/catalog', {}, old)).status, 401)
     assert.equal(s.count('dispatch'), 0)
     assert.equal((await portal.rpc('ping')).status, 200)
     const result = await continueCall(s, portal, 'stock_lookup', lookup)
     assert.equal(result.result.result.structuredContent.available, 120)
     assert.equal(s.count('dispatch'), 1)
   })
+
+import { handoff, request, resume } from '../platform/db03-dependencies.mjs'
+
+for (const backend of backends) {
+  test('T69 | ' + backend + ' 先补工具后补技能，重复提交不二次起稿', async (t) => {
+    const { f, read, update, assign, confirm, tool, skill, original, ok } = await handoff(t, backend)
+    const first = await assign('tool')
+    const second = await assign('skill')
+    const ref = await tool()
+    const submit = update(first, 'submit', { ref })
+    const ready = await f.ok(request, submit, 'reader')
+    const result = await f.ok(request, update(second, 'submit', { ref: await skill() }))
+    assert.deepEqual(await f.ok(request, submit, 'reader'), ready)
+    await f.reject(409, 'SUBMISSION_CONFLICT', request, { ...submit, ref: { ...ref, version: 2 } }, 'reader')
+    assert.deepEqual((await read(ready)).result.fields, ['sku', 'available'])
+    const proposal = await confirm(ready)
+    const author = await f.ok(request, proposal)
+    assert.deepEqual(await f.ok(request, proposal), author)
+    assert.equal(author.draftRevision, 2)
+    const accepted = await f.ok(request, await confirm(result))
+    assert.equal(accepted.draftRevision, 3)
+    const config = (await original()).config
+    assert.deepEqual(config.tools[0].fields, ['sku', 'available'])
+    assert.deepEqual(config.tools[0].forbidden, ['stock.submit'])
+    assert.equal(config.tools[0].serviceId, ref.serviceId)
+    assert.equal(config.tools[0].toolVersion, ref.version)
+    assert.deepEqual(config.skills, [{ id: 'reorder', version: 1 }])
+    assert.equal((await ok('readResult', { serviceId: ref.serviceId, version: 1 })).state, 'published')
+  })
+
+  test('T69 | ' + backend + ' 预览后撤权和服务退役均无版本泄露，接手人不能代作者确认', async (t) => {
+    const { f, read, update, assign, confirm, tool, original, ok } = await handoff(t, backend)
+    const ticket = await assign('tool')
+    const ref = await tool()
+    const submitted = await f.ok(request, update(ticket, 'submit', { ref }), 'reader')
+    const command = await confirm(submitted)
+    await f.reject(404, 'NOT_VISIBLE', request, command, 'reader')
+    const member = f.config.tenants[0].members.find((m) => m.actor === 'reader')
+    const permissions = member.permissions
+    member.permissions = permissions.filter((p) => p !== 'enterprise.tools.manage')
+    await f.start()
+    await f.reject(403, 'FORBIDDEN', resume, { dependencyId: ticket.dependencyId }, 'reader')
+    const hidden = await read(ticket)
+    assert.equal(hidden.check, 'unavailable')
+    assert.ok(!hidden.result)
+    await f.reject(403, 'FORBIDDEN', request, command)
+    member.permissions = permissions
+    await f.start()
+    const version = await ok('readResult', { serviceId: ref.serviceId, version: ref.serviceVersion })
+    await ok('retireService', {
+      requestId: random(),
+      serviceId: ref.serviceId,
+      version: ref.serviceVersion,
+      digest: version.digest,
+    })
+    const retired = await read(submitted)
+    assert.equal(retired.check, 'unavailable')
+    assert.ok(!retired.result)
+    const outcome = await f.call(request, command)
+    assert.ok([403, 404, 409].includes(outcome.status))
+    assert.equal((await original()).revision, 1)
+  })
+}

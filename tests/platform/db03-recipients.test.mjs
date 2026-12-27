@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -331,12 +332,12 @@ test('T11 X23 | an enterprise receipt mixed into an answer remains with its oper
   const { basisId } = await readyRelease(f, {
     fields: [...fields, 'tools'],
     second: 'reader',
-    config: { ...baseConfig, tools: [tool] },
+    config: { ...baseConfig, tools: [tool].map(stockBinding) },
   })
   const selection = (await f.ok('/api/v1/agents/available')).items.find((item) => item.basisId === basisId)
   assert.deepEqual(selection.fields, ['text', 'tools'])
-  assert.deepEqual(selection.tools, [tool])
-  const task = { ...input(basisId), tool, selection }
+  assert.deepEqual(selection.tools, [stockBinding(tool)])
+  const task = { ...input(basisId), tool: stockBinding(tool), selection }
   await f.reject(403, 'FORBIDDEN', '/api/jobs', task)
   assert.equal(gateway.count('dispatch'), 0)
   delete task.recipient

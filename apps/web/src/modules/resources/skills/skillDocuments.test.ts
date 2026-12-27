@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { zipSync, strToU8 } from 'fflate'
-import { addResources, fileIssue, importResources, openSkillFile, openSkillFolder } from './skillDocuments.ts'
+import { fileIssue } from './documentBytes.ts'
+import { addResources, importResources, openSkillFile, openSkillFolder } from './skillDocuments.ts'
 
 const md = '---\nname: handoff\ndescription: 核对交接内容\n---\n\n请查阅 references/说明.md'
 const original = [{ name: 'references/说明.md', text: '原稿' }]

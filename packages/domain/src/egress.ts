@@ -13,13 +13,7 @@ export const dataFields = {
   direct: '知识库页面直接查询',
 } as const
 export type DataField = keyof typeof dataFields
-export const purposes = {
-  model: '模型处理',
-  search: '知识检索',
-  peer: '协作分工',
-  public: '公共只读工具',
-} as const
-export type Purpose = keyof typeof purposes
+export type Purpose = 'model' | 'search' | 'peer' | 'public'
 export const options: Record<Purpose, DataField[]> = {
   model: [
     'question',

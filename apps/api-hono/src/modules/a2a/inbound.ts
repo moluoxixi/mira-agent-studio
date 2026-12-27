@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import {
   Failure,
   asObject,
@@ -15,7 +16,6 @@ import {
   type Database,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access, DeliveryProof } from '../access/public.ts'
 import { message } from './protocol.ts'
@@ -39,13 +39,13 @@ export type A2aDeployments = {
     basisId: string,
     purpose: 'a2a',
     continuing: boolean,
-  ): { basis: Row; agent: string; version: number; config: Json }
+  ): { basis: Views['GrantGetView']; agent: string; version: number; config: Json }
   visible(a: Db03Actor, agent: string | null, purpose: 'a2a'): { config: Json; summary: () => Json }[]
 }
 export type A2aJobs = {
   submit(a: Db03Actor, input: Json, channel: 'a2a'): Json
   cancelInbound(a: Db03Actor, job: string, requestId: string): void
-  requireJob(a: Db03Actor, job: string): Row
+  requireJob(a: Db03Actor, job: string): Views['JobGetView']
   answer(a: Db03Actor, job: string): Json
 }
 
@@ -163,18 +163,18 @@ export class Inbound {
       }
     }
     if (!matched) throw Failure.forbidden()
-    const member = found(this.db.one('access.current', proof.tenant, matched.actor))
+    const member = found(this.db.access.accessCurrent({ tenantId: proof.tenant, memberId: matched.actor }))
     const a = {
       tenant: proof.tenant,
       actor: matched.actor,
       space: matched.space,
       sessionId: 'a2a:' + matched.key,
-      identityEpoch: member.number('identity_epoch'),
+      identityEpoch: member.identity_epoch,
       node: false,
     }
     this.access.require(a, 'a2a.inbound')
     const selected = this.deployments.current(a, id(meta, 'basisId'), 'a2a', true)
-    const fields = selected.basis.fields.accepted_fields ?? selected.basis.fields.allowed_fields
+    const fields = selected.basis.accepted_fields ?? selected.basis.allowed_fields
     if (
       agent !== selected.agent ||
       version !== selected.version ||
@@ -205,20 +205,25 @@ export class Inbound {
           if (msg.role !== 'ROLE_USER') throw Failure.invalid()
           const key = id(msg, 'messageId'),
             sum = digest(params)
-          const previous = this.db.one('a2a.inbound', a.tenant, a.sessionId, key)
+          const previous = this.db.a2a.a2aInbound({
+            tenantId: a.tenant,
+            channelHash: a.sessionId,
+            messageId: key,
+          })
           let job: string
           if (previous) {
-            if (sum !== previous.text('digest')) throw new Failure(409, 'SUBMISSION_CONFLICT')
-            job = previous.text('job_id')
+            if (sum !== previous.digest) throw new Failure(409, 'SUBMISSION_CONFLICT')
+            job = previous.job_id
           } else {
             const ask: Json = { submissionId: hash(a.sessionId, key), text: message(msg) }
             if ('contextId' in msg) {
-              const session = found(this.db.one('chat.get', a.tenant, id(msg, 'contextId')))
-              if (session.text('channel') !== 'a2a' || basis !== session.text('basis_id'))
-                throw Failure.invisible()
-              this.jobs.requireJob(a, session.text('latest_job'))
+              const session = found(
+                this.db.jobs.chatGet({ tenantId: a.tenant, sessionId: id(msg, 'contextId') }),
+              )
+              if (session.channel !== 'a2a' || basis !== session.basis_id) throw Failure.invisible()
+              this.jobs.requireJob(a, session.latest_job)
               ask.sessionId = id(msg, 'contextId')
-              ask.expectedRound = session.number('round')
+              ask.expectedRound = session.round
             } else {
               ask.agentId = id(meta, 'agentId')
               ask.version = positive(meta, 'version')
@@ -226,19 +231,18 @@ export class Inbound {
             }
             job = id(this.jobs.submit(a, ask, 'a2a'), 'jobId')
             changed(
-              this.db.update(
-                'a2a.accept',
-                a.tenant,
-                a.sessionId,
-                key,
-                sum,
-                a.actor,
-                id(meta, 'agentId'),
-                positive(meta, 'version'),
-                basis,
-                job,
-                Date.now(),
-              ),
+              this.db.a2a.a2aAccept({
+                tenantId: a.tenant,
+                channelHash: a.sessionId,
+                messageId: key,
+                digest: sum,
+                actor: a.actor,
+                agentId: id(meta, 'agentId'),
+                version: positive(meta, 'version'),
+                basisId: basis,
+                jobId: job,
+                acceptedMs: Date.now(),
+              }),
             )
           }
           return { ...envelope, result: { task: this.task(a, job) } }
@@ -247,7 +251,14 @@ export class Inbound {
         case 'CancelTask': {
           shape(params, 'id', 'metadata')
           const job = id(params, 'id')
-          found(this.db.one('a2a.byJob', a.tenant, a.sessionId, job, basis))
+          found(
+            this.db.a2a.a2aByJob({
+              tenantId: a.tenant,
+              channelHash: a.sessionId,
+              jobId: job,
+              basisId: basis,
+            }),
+          )
           if (method === 'CancelTask') this.jobs.cancelInbound(a, job, envelope.id)
           return { ...envelope, result: this.task(a, job) }
         }
@@ -256,8 +267,14 @@ export class Inbound {
           const after = 'pageToken' in params ? id(params, 'pageToken') : ''
           const count = 'pageSize' in params ? positive(params, 'pageSize') : 20
           if (count > 100) throw Failure.invalid()
-          const rows = this.db.all('a2a.tasks', a.tenant, a.sessionId, basis, after, count + 1)
-          const tasks = rows.slice(0, count).map((r) => this.task(a, r.text('job_id')))
+          const rows = this.db.a2a.a2aTasks({
+            tenantId: a.tenant,
+            channelHash: a.sessionId,
+            basisId: basis,
+            jobId: after,
+            take: count + 1,
+          })
+          const tasks = rows.slice(0, count).map((r) => this.task(a, r.job_id))
           return {
             ...envelope,
             result: {
@@ -275,10 +292,10 @@ export class Inbound {
 
   private task(a: Db03Actor, job: string) {
     const item = this.jobs.requireJob(a, job)
-    const state = states.get(item.text('state')) ?? 'WORKING'
+    const state = states.get(item.state) ?? 'WORKING'
     return {
       id: job,
-      contextId: item.text('session_id'),
+      contextId: item.session_id,
       status: { state: 'TASK_STATE_' + state },
       ...(state === 'COMPLETED'
         ? { artifacts: [{ artifactId: job, parts: [{ text: string(this.jobs.answer(a, job), 'text') }] }] }

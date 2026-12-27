@@ -1,7 +1,8 @@
+import { smallJson } from '../../infrastructure/upstream.ts'
 import type { Endpoint } from '@mira/domain/web'
 import type { RemoteDocument } from '@mira/contracts/knowledge'
 import { allow, check, text } from '@mira/runner/guards'
-import { authorization, smallJson } from '../connections/public.ts'
+import { authorization } from '../connections/public.ts'
 
 const segment = (key: string) => {
   check(/^[a-zA-Z0-9_-]{1,128}$/.test(key), '索引标识格式无效')

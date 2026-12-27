@@ -1,274 +1,167 @@
+// Generated from platform/v1/migrations/db03/*/queries.json by db03-manifest.mjs. Do not edit.
 package io.mira.platform;
 
-import static io.mira.platform.Database.BACKEND;
-import static io.mira.platform.Database.id;
-
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import io.mira.platform.Database.Row;
-import io.mira.platform.Deployment.Actor;
-import io.mira.platform.Deployment.Source;
-import io.mira.platform.knowledge.Hit;
-
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-
 final class KnowledgeStore {
-    record Binding(
-            String id,
-            String provider,
-            String mode,
-            String origin,
-            String sourceId,
-            String receiver,
-            String requestId,
-            String requestHash,
-            String initialSource,
-            String state,
-            long revision,
-            long connRevision,
-            String proof,
-            String connectionState,
-            String backend,
-            List<String> scopes,
-            String ownerTeam) {
-        boolean matches(Source source) {
-            return provider.equals(source.provider())
-                    && mode.equals(source.mode())
-                    && origin.equals(source.originHash())
-                    && scopes.equals(source.scopeHashes());
-        }
+    private final BoundStatements db;
+    KnowledgeStore(BoundStatements db) { this.db = db; }
+    record KbPackage(String provider, String digest, long installedMs) {}
+    int write(KbPackage q) {
+        return db.writeBound("kb.package", "text text int", q.provider(), q.digest(), q.installedMs());
     }
-
-    record Citation(
-            String citationId,
-            String documentId,
-            String chunkId,
-            String title,
-            String text,
-            double score) {
-        Citation(Hit value) {
-            this(
-                    id(),
-                    value.documentId(),
-                    value.chunkId(),
-                    value.title(),
-                    value.text(),
-                    value.score());
-        }
+    record KbTest(String tenantId, String runId, String provider, String packageDigest, String sourceId, String sourceDigest, long expectedRevision, String actor, String spaceId, long membershipEpoch, long grantRev, long expiresMs) {}
+    int write(KbTest q) {
+        return db.writeBound("kb.test", "tenant text text text text text int text text int int int", q.tenantId(), q.runId(), q.provider(), q.packageDigest(), q.sourceId(), q.sourceDigest(), q.expectedRevision(), q.actor(), q.spaceId(), q.membershipEpoch(), q.grantRev(), q.expiresMs());
     }
-
-    private final Deployment deployment;
-    private final Database db;
-
-    KnowledgeStore(Deployment deployment, Database db) {
-        this.deployment = deployment;
-        this.db = db;
+    record KbProofView(String tenant_id, String run_id, String provider, String package_digest, String source_id, String source_digest, long expected_revision, String actor, String space_id, long membership_epoch, long grant_rev, long expires_ms, Long used_ms) {}
+    private static KbProofView decodeKbProofView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbProofView(r.text(1), r.text(2), r.text(3), r.text(4), r.text(5), r.text(6), r.integer(7), r.text(8), r.text(9), r.integer(10), r.integer(11), r.integer(12), r.optionalInteger(13));
     }
-
-    Binding current(String tenant) {
-        if (db.one("retiredLibrary", tenant, tenant) != null) throw Failure.unavailable();
-        Row row = db.one("current", tenant);
-        if (row == null) return null;
-        List<String> scopes =
-                db.all("scopes", tenant).stream().map(r -> r.text("scope_hash")).toList();
-        return new Binding(
-                row.text("binding_id"),
-                row.text("product"),
-                row.text("mode"),
-                row.text("origin_hash"),
-                row.text("source_id"),
-                row.text("receiver_key"),
-                row.text("request_id"),
-                row.text("request_hash"),
-                row.text("initial_source_id"),
-                row.text("state"),
-                row.number("rev"),
-                row.number("conn_rev"),
-                row.text("proof_ref"),
-                row.text("connection_state"),
-                row.text("backend"),
-                scopes,
-                row.text("owner_team"));
+    record KbProof(String tenantId, String runId, String actor, String spaceId, long expectedRevision, long expiresMs) {}
+    KbProofView read(KbProof q) {
+        return db.readBound("kb.proof", "tenant text text text int int", KnowledgeStore::decodeKbProofView, q.tenantId(), q.runId(), q.actor(), q.spaceId(), q.expectedRevision(), q.expiresMs());
     }
-
-    boolean enabled(String provider) {
-        return db.enabled(provider);
+    record KbConsume(Long usedMs, String tenantId, String runId) {}
+    int write(KbConsume q) {
+        return db.writeBound("kb.consume", "int? tenant text", q.usedMs(), q.tenantId(), q.runId());
     }
-
-    boolean claimedByOther(Source source) {
-        return db.one("credentialOwner", source.tenant(), deployment.secrets.credentialTag(source))
-                != null;
+    record KbBindingView(String tenant_id, String binding_id, String source_id, String source_identity, String source_digest, long revision, String connection_id, long conn_rev, String verification_id, String state) {}
+    private static KbBindingView decodeKbBindingView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbBindingView(r.text(1), r.text(2), r.text(3), r.text(4), r.text(5), r.integer(6), r.text(7), r.integer(8), r.text(9), r.text(10));
     }
-
-    void checkAvailable(Source source) {
-        if (db.one("occupied", source.originHash()) != null
-                || source.scopeHashes().stream()
-                        .anyMatch(scope -> db.one("scopeOccupied", scope) != null))
-            throw new Failure(409, "SCOPE_CONFLICT");
+    record KbBinding(String tenantId) {}
+    KbBindingView read(KbBinding q) {
+        return db.readBound("kb.binding", "tenant", KnowledgeStore::decodeKbBindingView, q.tenantId());
     }
-
-    Binding bind(Actor actor, Source source, String requestId, String requestHash) {
-        String id = id(), tenant = actor.tenant();
-        long now = System.currentTimeMillis();
-        checkAvailable(source);
-        db.update(
-                "bind",
-                tenant,
-                id,
-                requestId,
-                requestHash,
-                source.provider(),
-                source.mode(),
-                actor.team(),
-                source.originHash(),
-                source.proof(),
-                now);
-        for (String scope : source.scopeHashes())
-            db.update("scope", tenant, scope, id, source.proof(), now);
-        db.update("connection", tenant, id, source.originHash(), now, now);
-        connection(source, id, 1, now);
-        db.update(
-                "access",
-                tenant,
-                id,
-                id,
-                BACKEND,
-                source.provider(),
-                source.mode(),
-                source.proof(),
-                now,
-                now);
-        return current(tenant);
+    record KbCreate(String tenantId, String bindingId, String sourceId, String sourceIdentity, String sourceDigest, String connectionId, long connRev, String verificationId) {}
+    int write(KbCreate q) {
+        return db.writeBound("kb.create", "tenant text text text text text int text", q.tenantId(), q.bindingId(), q.sourceId(), q.sourceIdentity(), q.sourceDigest(), q.connectionId(), q.connRev(), q.verificationId());
     }
-
-    void disable(String tenant, long revision) {
-        if (db.update("disable", System.currentTimeMillis(), tenant, revision) != 1)
-            throw new Failure(409, "RECONFIRM_REQUIRED");
+    record KbRepair(String sourceId, String sourceDigest, String connectionId, long connRev, String verificationId, String tenantId, String sourceIdentity, long revision) {}
+    int write(KbRepair q) {
+        return db.writeBound("kb.repair", "text text text int text tenant text int", q.sourceId(), q.sourceDigest(), q.connectionId(), q.connRev(), q.verificationId(), q.tenantId(), q.sourceIdentity(), q.revision());
     }
-
-    void repair(Source source, Binding binding) {
-        long now = System.currentTimeMillis();
-        connection(source, binding.id(), binding.connRevision() + 1, now);
-        if (db.update("repair", source.proof(), now, source.tenant(), binding.revision()) != 1)
-            throw new Failure(409, "RECONFIRM_REQUIRED");
+    record KbDisable(String tenantId, long revision) {}
+    int write(KbDisable q) {
+        return db.writeBound("kb.disable", "tenant int", q.tenantId(), q.revision());
     }
-
-    void connection(Source source, String id, long revision, long now) {
-        String settings = id();
-        db.update(
-                "settings",
-                source.tenant(),
-                settings,
-                source.receiverKey(),
-                source.receiver().getBytes(StandardCharsets.UTF_8).length,
-                "config:" + source.id(),
-                now,
-                now);
-        db.update(
-                "connectionVersion",
-                source.tenant(),
-                id,
-                revision,
-                source.id(),
-                source.tokenEnv() + deployment.secrets.credentialTag(source),
-                settings,
-                source.receiverKey(),
-                source.proof(),
-                now);
+    record KbScope(String tenantId, String bindingId, long revision, String spaceId, long expiresMs) {}
+    int write(KbScope q) {
+        return db.writeBound("kb.scope", "tenant text int text int", q.tenantId(), q.bindingId(), q.revision(), q.spaceId(), q.expiresMs());
     }
-
-    boolean readDenied(Actor actor, Binding binding) {
-        String id = Secrets.hash(actor.tenant(), actor.team(), actor.actor(), binding.id());
-        return db.one("readDenied", actor.tenant(), actor.team(), id, System.currentTimeMillis()) != null;
+    record KbAuthorize(String tenantId, String bindingId, long revision, String spaceId, String action) {}
+    int write(KbAuthorize q) {
+        return db.writeBound("kb.authorize", "tenant text int text text", q.tenantId(), q.bindingId(), q.revision(), q.spaceId(), q.action());
     }
-
-    String grant(Actor actor, Binding binding, boolean create) {
-        String tenant = actor.tenant(), team = actor.team(), user = actor.actor();
-        String grantId = Secrets.hash(tenant, team, user, binding.id());
-        long now = System.currentTimeMillis();
-        if (create)
-            db.update(
-                    "grantRead",
-                    tenant,
-                    team,
-                    grantId,
-                    binding.id(),
-                    user,
-                    binding.proof(),
-                    now,
-                    now);
-        Row record = db.one("allowed", tenant, team, user, now);
-        if (record == null || !grantId.equals(record.text("grant_id")))
-            throw create ? Failure.forbidden() : Failure.invisible();
-        return grantId;
+    record KbAllowView(long present) {}
+    private static KbAllowView decodeKbAllowView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbAllowView(r.integer(1));
     }
-
-    void usage(Actor actor, Binding binding, String retrieval, String result, String runId) {
-        long now = System.currentTimeMillis();
-        db.update(
-                "use",
-                actor.tenant(),
-                actor.team(),
-                retrieval,
-                binding.id(),
-                binding.revision(),
-                actor.actor(),
-                binding.id(),
-                binding.connRevision(),
-                BACKEND,
-                binding.provider(),
-                "query",
-                result,
-                binding.proof(),
-                now,
-                now,
-                runId);
+    record KbAllow(String tenantId, String bindingId, long revision, String spaceId, String action, long expiresMs) {}
+    KbAllowView read(KbAllow q) {
+        return db.readBound("kb.allow", "tenant text? int text text int", KnowledgeStore::decodeKbAllowView, q.tenantId(), q.bindingId(), q.revision(), q.spaceId(), q.action(), q.expiresMs());
     }
-
-    List<Citation> capture(Actor actor, String retrieval, String grant, List<Hit> hits) {
-        var result = new ArrayList<Citation>();
-        long now = System.currentTimeMillis();
-        for (Hit hit : hits) {
-            Citation citation = new Citation(hit);
-            String citationId = citation.citationId();
-            byte[] bytes = Json.bytes(citation);
-            byte[] blob = deployment.secrets.seal(actor.aad(citationId), bytes);
-            db.update(
-                    "excerpt",
-                    actor.tenant(),
-                    actor.team(),
-                    citationId,
-                    Secrets.hash(bytes),
-                    bytes.length,
-                    deployment.keyName,
-                    blob,
-                    now,
-                    now);
-            db.update(
-                    "cite",
-                    actor.tenant(),
-                    actor.team(),
-                    retrieval,
-                    result.size() + 1,
-                    Secrets.hash(hit.documentId(), hit.chunkId()),
-                    citationId,
-                    grant,
-                    now);
-            result.add(citation);
-        }
-        return result;
+    record KbEvent(String tenantId, String bindingId, long revision, String actor, String action, long occurredMs) {}
+    int write(KbEvent q) {
+        return db.writeBound("kb.event", "tenant text int text text int", q.tenantId(), q.bindingId(), q.revision(), q.actor(), q.action(), q.occurredMs());
     }
-
-    ObjectNode read(Actor actor, String citationId, String grant) {
-        Row row =
-                db.one("citation", actor.tenant(), actor.team(), actor.actor(), citationId, grant);
-        if (row == null) throw Failure.invisible();
-        ObjectNode result =
-                deployment.secrets.open(
-                        actor.aad(citationId), row.bytes("cipher_body"), row.text("digest"));
-        if (!citationId.equals(result.path("citationId").textValue())) throw Failure.unavailable();
-        return result;
+    record KbUse(String tenantId, String useId, String actor, String spaceId, long membershipEpoch, String action, String sourceId, String sourceDigest, long revision, long grantRev, long createdMs) {}
+    int write(KbUse q) {
+        return db.writeBound("kb.use", "tenant text text text int text text text int int int", q.tenantId(), q.useId(), q.actor(), q.spaceId(), q.membershipEpoch(), q.action(), q.sourceId(), q.sourceDigest(), q.revision(), q.grantRev(), q.createdMs());
+    }
+    record KbFinish(String state, String resultId, String tenantId, String useId) {}
+    int write(KbFinish q) {
+        return db.writeBound("kb.finish", "text text? tenant text", q.state(), q.resultId(), q.tenantId(), q.useId());
+    }
+    record KbReadView(String tenant_id, String use_id, String actor, String space_id, long membership_epoch, String action, String source_id, String source_digest, long revision, long grant_rev, String state, String result_id, long created_ms) implements Projections.StoredAsset {}
+    private static KbReadView decodeKbReadView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbReadView(r.text(1), r.text(2), r.text(3), r.text(4), r.integer(5), r.text(6), r.text(7), r.text(8), r.integer(9), r.integer(10), r.text(11), r.optionalText(12), r.integer(13));
+    }
+    record KbRead(String tenantId, String useId, String actor, String spaceId) {}
+    KbReadView read(KbRead q) {
+        return db.readBound("kb.read", "tenant text text text", KnowledgeStore::decodeKbReadView, q.tenantId(), q.useId(), q.actor(), q.spaceId());
+    }
+    record KbSnapshot(String tenantId, String citationId, String useId, String contentId, String digest) {}
+    int write(KbSnapshot q) {
+        return db.writeBound("kb.snapshot", "tenant text text text text", q.tenantId(), q.citationId(), q.useId(), q.contentId(), q.digest());
+    }
+    record KbCiteView(String tenant_id, String use_id, String actor, String space_id, long membership_epoch, String action, String source_id, String source_digest, long revision, long grant_rev, String state, String result_id, long created_ms, String content_id, String digest) implements Projections.StoredAsset {}
+    private static KbCiteView decodeKbCiteView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbCiteView(r.text(1), r.text(2), r.text(3), r.text(4), r.integer(5), r.text(6), r.text(7), r.text(8), r.integer(9), r.integer(10), r.text(11), r.optionalText(12), r.integer(13), r.text(14), r.text(15));
+    }
+    record KbCite(String tenantId, String citationId, String actor, String spaceId) {}
+    KbCiteView read(KbCite q) {
+        return db.readBound("kb.cite", "tenant text text text", KnowledgeStore::decodeKbCiteView, q.tenantId(), q.citationId(), q.actor(), q.spaceId());
+    }
+    record KbLineage(String tenantId, String citationId, String subjectKind, String subjectId, long createdMs) {}
+    int write(KbLineage q) {
+        return db.writeBound("kb.lineage", "tenant text text text int", q.tenantId(), q.citationId(), q.subjectKind(), q.subjectId(), q.createdMs());
+    }
+    record KbFolder(String tenantId, String bindingId, String folderId) {}
+    int write(KbFolder q) {
+        return db.writeBound("kb.folder", "tenant text text", q.tenantId(), q.bindingId(), q.folderId());
+    }
+    record KbDoc(String tenantId, String docId, String folderId, String remoteDigest) {}
+    int write(KbDoc q) {
+        return db.writeBound("kb.doc", "tenant text text? text", q.tenantId(), q.docId(), q.folderId(), q.remoteDigest());
+    }
+    record KbPage(String tenantId, String docId, String docVer, String contentId, long createdMs) {}
+    int write(KbPage q) {
+        return db.writeBound("kb.page", "tenant text text text int", q.tenantId(), q.docId(), q.docVer(), q.contentId(), q.createdMs());
+    }
+    record KbVersion(String tenantId, String docId, String docVer) {}
+    KbAllowView read(KbVersion q) {
+        return db.readBound("kb.version", "tenant text text", KnowledgeStore::decodeKbAllowView, q.tenantId(), q.docId(), q.docVer());
+    }
+    record KbIssue(String tenantId, String docId, String docVer, String spaceId, String actor, long issuedMs) {}
+    int write(KbIssue q) {
+        return db.writeBound("kb.issue", "tenant text text text text int", q.tenantId(), q.docId(), q.docVer(), q.spaceId(), q.actor(), q.issuedMs());
+    }
+    record KbUnissue(Long revokedMs, String tenantId, String docId, String docVer, String spaceId) {}
+    int write(KbUnissue q) {
+        return db.writeBound("kb.unissue", "int? tenant text text text", q.revokedMs(), q.tenantId(), q.docId(), q.docVer(), q.spaceId());
+    }
+    record RecoveryKnowledgeView(String object_id, String content_id, String purpose, String digest, long created_ms, long bound, long shared) implements Projections.RecoveryTarget {}
+    private static RecoveryKnowledgeView decodeRecoveryKnowledgeView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new RecoveryKnowledgeView(r.text(1), r.text(2), r.text(3), r.text(4), r.integer(5), r.integer(6), r.integer(7));
+    }
+    record RecoveryKnowledge(String tenantId, String category, long cutoff) {}
+    java.util.List<RecoveryKnowledgeView> list(RecoveryKnowledge q) {
+        return db.listBound("recovery.knowledge", "tenant text int", KnowledgeStore::decodeRecoveryKnowledgeView, q.tenantId(), q.category(), q.cutoff());
+    }
+    record KbChatSourcesView(String citation_id) {}
+    private static KbChatSourcesView decodeKbChatSourcesView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbChatSourcesView(r.text(1));
+    }
+    record KbChatSources(String tenantId, String jobIds) {}
+    java.util.List<KbChatSourcesView> list(KbChatSources q) {
+        return db.listBound("kb.chatSources", "tenant text", KnowledgeStore::decodeKbChatSourcesView, q.tenantId(), q.jobIds());
+    }
+    record KbChatBasisView(String subject_id) {}
+    private static KbChatBasisView decodeKbChatBasisView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbChatBasisView(r.text(1));
+    }
+    record KbChatBasis(String tenantId, String citationId) {}
+    KbChatBasisView read(KbChatBasis q) {
+        return db.readBound("kb.chatBasis", "tenant text", KnowledgeStore::decodeKbChatBasisView, q.tenantId(), q.citationId());
+    }
+    record KbInterrupted(String tenantId) {}
+    int write(KbInterrupted q) {
+        return db.writeBound("kb.interrupted", "tenant", q.tenantId());
+    }
+    record IndexKnowledgeView(long position, String space_id, long expires_ms, String binding_id, long revision, String source_id, String source_digest) {}
+    private static IndexKnowledgeView decodeIndexKnowledgeView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new IndexKnowledgeView(r.integer(1), r.text(2), r.integer(3), r.text(4), r.integer(5), r.text(6), r.text(7));
+    }
+    record IndexKnowledge(String tenantId, long after) {}
+    java.util.List<IndexKnowledgeView> list(IndexKnowledge q) {
+        return db.listBound("index.knowledge", "tenant int", KnowledgeStore::decodeIndexKnowledgeView, q.tenantId(), q.after());
+    }
+    record KbTraceJobsView(String actor, String space_id, String job_id) {}
+    private static KbTraceJobsView decodeKbTraceJobsView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbTraceJobsView(r.text(1), r.text(2), r.text(3));
+    }
+    record KbTraceJobs(String tenantId, String useId, String after, long take) {}
+    java.util.List<KbTraceJobsView> list(KbTraceJobs q) {
+        return db.listBound("kb.traceJobs", "tenant text text tenant text limit", KnowledgeStore::decodeKbTraceJobsView, q.tenantId(), q.useId(), q.after(), q.tenantId(), q.useId(), q.take());
     }
 }

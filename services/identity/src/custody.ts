@@ -1,8 +1,8 @@
+import { identityQueries } from './repository.generated.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { errors, type Provider } from 'oidc-provider'
 import { z } from 'zod'
-import { custodyDefinition, type Directory, type Config } from './store.ts'
-import type { SignIn } from './protocol.ts'
+import { custodyDefinition, type Directory, type Config, type User } from './store.ts'
 import {
   body,
   cookie,
@@ -40,7 +40,7 @@ const binding = z.strictObject({
 
 function record(dir: Directory, c: Approval, kind: string) {
   dir.write(() =>
-    dir.db.prepare('INSERT INTO custody_log VALUES(?,?,?,?)').run(secret(), kind, c.id, seconds()),
+    identityQueries(dir.db).addCustodyLog({ id: secret(), kind, approval: c.id, at: seconds() }),
   )
 }
 function allowed(dir: Directory, c: Approval) {
@@ -53,7 +53,7 @@ function current(dir: Directory, c: Approval) {
   const row = dir.custodyRow(c)
   ensure(row, 403, 'consent_required')
   return {
-    grant: open<Grant>(dir.cfg.key, 'custody:' + c.id, row.material as Uint8Array),
+    grant: open<Grant>(dir.cfg.key, 'custody:' + c.id, row.material),
     expires: Number(row.expires),
   }
 }
@@ -92,7 +92,10 @@ async function issue(dir: Directory, provider: Provider, c: Approval, grantId: s
 export async function consent(
   dir: Directory,
   provider: Provider,
-  login: SignIn,
+  authenticate: (
+    account: string,
+    password: string,
+  ) => Promise<Pick<User, 'id' | 'actions' | 'revision'> | undefined>,
   req: IncomingMessage,
   res: ServerResponse,
   u: URL,
@@ -120,7 +123,7 @@ export async function consent(
   ensure(req.method === 'POST' && req.headers.origin === cfg.issuer, 403)
   const p = unique(new URLSearchParams(await body(req)))
   ensure(p.csrf && equal(cookie(req, name), p.csrf) && dir.use(p.csrf, seconds() + 300), 403)
-  const who = await login.authenticate(dir, p.account, p.password)
+  const who = await authenticate(p.account, p.password)
   ensure(
     who && (c.mode === 'position' ? who.actions.includes('iam.admin') : who.id === c.subject),
     403,
@@ -151,15 +154,13 @@ export async function consent(
         409,
       )
       dir.clearConsent(c.id)
-      dir.db
-        .prepare('INSERT INTO custody VALUES(?,?,?,?,?)')
-        .run(
-          c.id,
-          custodyDefinition(c, root?.family),
-          sha(grantId),
-          expires,
-          seal(cfg.key, 'custody:' + c.id, { grantId, token }),
-        )
+      identityQueries(dir.db).addCustody({
+        id: c.id,
+        definition: custodyDefinition(c, root?.family),
+        family: sha(grantId),
+        expires,
+        material: seal(cfg.key, 'custody:' + c.id, { grantId, token }),
+      })
     })
   } else dir.write(() => dir.clearConsent(c.id))
   record(dir, c, allow ? 'consent' : 'revoke')

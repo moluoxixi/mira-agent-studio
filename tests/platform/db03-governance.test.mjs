@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
@@ -634,6 +635,82 @@ test('T48 | missing compute receipt links only its own reservation and follows l
   assert.deepEqual(await incidents(), [])
 })
 
+test('T55 · 引用费用按租户和来源定位，多项任务共用同一引用时不猜归属', async (t) => {
+  const { bindSource, knowledgeSource } = await import('./db03-knowledge-helper.mjs')
+  let service
+  const { f } = await journey(t, {
+    capabilities: ['jobs', 'knowledge', 'governance'],
+    async setup(f) {
+      await setup(f)
+      service = await knowledgeSource(t, f, 'ragflow')
+      allow(f, 'reviewer', 'knowledge', 'search citation')
+    },
+  })
+  await bindSource(f, service, 'ragflow')
+  const { basisId } = await readyRelease(f, {
+    fields: ['text', 'knowledge'],
+    config: { ...baseConfig, knowledgeRevision: 1 },
+  })
+  const search = await f.ok('/api/v1/knowledge/search', {
+    requestId: 'read',
+    expectedRevision: 1,
+    query: '流程',
+  })
+  const citationId = search.items[0].citationId
+  const submit = async () => {
+    const { jobId } = await f.ok('/api/jobs', {
+      agentId,
+      submissionId: randomUUID(),
+      basisId,
+      citationIds: [citationId],
+      text: '复核引用',
+    })
+    assert.equal((await runNode(f, 'node', jobId)).state, 'done')
+    return jobId
+  }
+  async function investigate(kind) {
+    await f.stop()
+    const alertId = randomUUID()
+    const reference = f.sql((db) => {
+      const bill = db
+        .prepare(
+          `SELECT m.origin_key,m.origin_ref,m.rule_rev FROM m_citation c JOIN m_metered_call m
+           ON m.tenant_id=c.tenant_id AND m.origin_key=c.use_id WHERE c.tenant_id='north' AND c.citation_id=?`,
+        )
+        .get(citationId)
+      assert.equal(
+        bill.origin_ref,
+        createHash('sha256')
+          .update('north\n' + bill.origin_key)
+          .digest('hex'),
+      )
+      db.prepare("INSERT INTO m_usage_alert VALUES('north',?,?,?,?,?)").run(
+        alertId,
+        bill.rule_rev,
+        bill.origin_ref,
+        kind,
+        Date.now(),
+      )
+      return bill.origin_ref
+    }, false)
+    await f.start()
+    await f.ok(governance + 'scan', command({}))
+    const { incidentId } = (await f.ok(governance + 'list')).items.find(
+      (i) => i.category === 'budget.' + kind,
+    )
+    const detail = await f.ok(governance + 'inspect', { incidentId })
+    assert.equal(detail.alertId, alertId)
+    assert.equal(detail.reference, reference)
+    assert.equal(detail.charges[0].reference, reference)
+    assert.doesNotMatch(JSON.stringify(detail), /只读片段|蓝色门店|使用指南/)
+    return detail
+  }
+  const first = await submit()
+  assert.equal((await investigate('threshold')).jobId, first)
+  assert.notEqual(await submit(), first)
+  assert.equal((await investigate('overrun')).jobId, undefined)
+})
+
 test('T48 | an outstanding enterprise action correlates to the original order and billed dispatch', async (t) => {
   const { startEnterprise } = await import('./db03-enterprise-fixture.mjs')
   let gateway
@@ -651,7 +728,7 @@ test('T48 | an outstanding enterprise action correlates to the original order an
   const { basisId } = await readyRelease(f, {
     fields: ['text', 'tools'],
     second: 'reader',
-    config: { ...baseConfig, tools: ['submit_outbound'] },
+    config: { ...baseConfig, tools: ['submit_outbound'].map(stockBinding) },
   })
   const api = '/api/v1/enterprise/'
   const tool = 'submit_outbound'
@@ -660,7 +737,7 @@ test('T48 | an outstanding enterprise action correlates to the original order an
     text: '只允许经办人看到的原始出库依据',
     agentId,
     basisId,
-    tool,
+    tool: stockBinding(tool),
     submissionId,
   })
   const prepared = await f.ok(
@@ -1203,4 +1280,111 @@ test('EA17 | system event pages and audited export require separate rights, even
   await f.reject(403, 'FORBIDDEN', receipt, exportPage, 'reviewer')
   await f.reject(403, 'FORBIDDEN', receipt, { ...exportPage, requestId: 'new' }, 'reviewer')
   await f.reject(403, 'FORBIDDEN', download, { ...exportPage, requestId: 'new' }, 'reviewer')
+})
+
+import { upgradeScenario, upgradePath } from './db03-upgrades.mjs'
+import { saveDraft } from './db03-journey.mjs'
+
+test('T71 | 升级中途逐项撤销维护资格、另一位编辑先改，重开按原批次核对且无旁路', async (t) => {
+  const { f, list, publish, send, begin, advance } = await upgradeScenario(t, {
+    agents: ['clerk', 'desk', 'shelf', 'stockroom'],
+  })
+  await publish()
+  const { items } = await list()
+  assert.equal(items.length, 4)
+  await send('ignore', { requestId: 'later', key: items[3].key, reason: 'defer' })
+  await f.reject(400, 'INVALID_REQUEST', upgradePath, {
+    step: 'start',
+    requestId: 'forged',
+    items: [{ ...items[0].key, config: { tools: [] } }],
+  })
+  await f.reject(400, 'INVALID_REQUEST', upgradePath, {
+    step: 'start',
+    requestId: 'same',
+    items: [items[0].key, items[0].key],
+  })
+  const { batchId } = await begin(items.slice(0, 3))
+  const done = await advance(batchId, 0)
+  assert.equal(done.phase, 'created')
+  await f.ok('/api/v1/agents/withdraw', {
+    agentId: 'desk',
+    expectedRevision: 1,
+    requestId: 'withdraw-second',
+  })
+  const concurrent = {
+    ...saveDraft,
+    draftId: 'manual',
+    agentId: 'shelf',
+    requestId: 'manual',
+    config: { tools: [], prompt: '另一个人的修改' },
+  }
+  await f.ok('/api/action', concurrent, 'reader')
+  await f.start()
+  assert.deepEqual((await send('history', {}, 'reader')).items, [])
+  const query = { step: 'result', batchId, slot: 0 }
+  await f.reject(404, 'NOT_VISIBLE', upgradePath, query, 'reader')
+  await f.reject(403, 'FORBIDDEN', upgradePath, query, 'reviewer')
+  await f.reject(
+    404,
+    'NOT_VISIBLE',
+    upgradePath,
+    { step: 'advance', batchId, slot: 0, requestId: 'foreign' },
+    'reader',
+  )
+  await f.reject(400, 'INVALID_REQUEST', upgradePath, {
+    step: 'advance',
+    batchId,
+    slot: 3,
+    requestId: 'invalid',
+  })
+  assert.deepEqual(await advance(batchId, 0), done)
+  assert.deepEqual(await advance(batchId, 1), { batchId, slot: 1, phase: 'denied' })
+  assert.deepEqual(await advance(batchId, 2), { batchId, slot: 2, phase: 'conflict' })
+  assert.deepEqual(
+    (await f.ok('/api/v1/agents/draft', { agentId: 'shelf', draftId: 'manual' }, 'reader')).config,
+    concurrent.config,
+  )
+  assert.deepEqual(
+    (await list()).items.map((item) => item.key.agentId),
+    ['shelf'],
+  )
+  await f.ok('/api/v1/agents/withdraw', {
+    agentId: 'clerk',
+    expectedRevision: 1,
+    requestId: 'withdraw-first',
+  })
+  assert.deepEqual(await f.ok(upgradePath, query), { batchId, slot: 0, phase: 'denied' })
+  assert.deepEqual(await advance(batchId, 0), { batchId, slot: 0, phase: 'denied' })
+  assert.equal((await send('history')).items[0].processed, 3)
+})
+
+test('T71 | 选中后另一项冻结工具退役，只拒绝该助手，后续原版仍能起稿', async (t) => {
+  const { bindingOf, proposal } = await import('../authorization/onboarding.mjs')
+  const { f, ok, frozen, list, publish, begin, advance } = await upgradeScenario(t)
+  const other = await publish(proposal, 0, { serviceId: 'coastal', connectionId: 'coast' })
+  await readyRelease(f, {
+    agentId: 'audit',
+    draftId: 'audit-original',
+    fields: ['text', 'tools'],
+    config: { ...baseConfig, tools: [frozen, bindingOf(other)] },
+    key: 'audit',
+  })
+  await publish()
+  const { items } = await list()
+  assert.deepEqual(
+    items.map((item) => item.key.agentId),
+    ['audit', 'clerk'],
+  )
+  const { batchId } = await begin(items)
+  await ok('retireService', {
+    serviceId: other.serviceId,
+    version: other.version,
+    digest: other.digest,
+    requestId: 'retire-second',
+  })
+  assert.deepEqual(await advance(batchId, 0), { batchId, slot: 0, phase: 'denied' })
+  const created = await advance(batchId, 1)
+  assert.equal(created.phase, 'created')
+  assert.equal(created.agentId, 'clerk')
+  assert.deepEqual(await advance(batchId, 0), { batchId, slot: 0, phase: 'denied' })
 })

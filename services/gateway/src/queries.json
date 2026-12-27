@@ -1,0 +1,1159 @@
+{
+  "addEvents": {
+    "mode": "run",
+    "params": {"id": "text", "digest": "text", "received": "int"},
+    "insert": "events",
+    "ignore": true,
+    "values": {"id": ":id", "digest": ":digest", "received": ":received"}
+  },
+  "removeRotations": {
+    "mode": "run",
+    "params": {"expires": "int"},
+    "delete": "rotations",
+    "where": ["<=", "expires", ":expires"]
+  },
+  "saveRotations": {
+    "mode": "run",
+    "params": {"domain": "text", "expires": "int", "material": "blob"},
+    "insert": "rotations",
+    "replace": true,
+    "values": {"domain": ":domain", "expires": ":expires", "claim": null, "material": ":material"}
+  },
+  "hasBlockedById": {
+    "mode": "get",
+    "params": {"id": "text", "family": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "blocked",
+    "where": ["in", "id", ":id", ":family"],
+    "types": {"present": "int"}
+  },
+  "hasEventsByIdDigest": {
+    "mode": "get",
+    "params": {"id": "text", "digest": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "events",
+    "where": ["and", ["=", "id", ":id"], ["=", "digest", ":digest"]],
+    "types": {"present": "int"}
+  },
+  "hasBlockedByIdKind": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "blocked",
+    "where": ["and", ["=", "id", ":id"], ["=", "kind", {"value": "refresh_unknown"}]],
+    "types": {"present": "int"}
+  },
+  "updateRotationsClaimByDomainClaim": {
+    "mode": "get",
+    "params": {"claim": "text", "domain": "text", "expires": "int"},
+    "update": "rotations",
+    "set": {"claim": ":claim"},
+    "where": ["and", ["=", "domain", ":domain"], ["is", "claim", null], [">", "expires", ":expires"]],
+    "returning": ["material"]
+  },
+  "hasRotationsByDomainClaim": {
+    "mode": "get",
+    "params": {"domain": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "rotations",
+    "where": ["and", ["=", "domain", ":domain"], ["is not", "claim", null]],
+    "types": {"present": "int"}
+  },
+  "updateRotationsMaterialClaimByDomainClaim": {
+    "mode": "run",
+    "params": {"material": "blob", "domain": "text", "claim": "text"},
+    "update": "rotations",
+    "set": {"material": ":material", "claim": null},
+    "where": ["and", ["=", "domain", ":domain"], ["=", "claim", ":claim"]]
+  },
+  "addBlocked": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int"},
+    "insert": "blocked",
+    "ignore": true,
+    "values": {"id": ":id", "kind": {"value": "refresh_unknown"}, "at": ":at"}
+  },
+  "addBlockedForRotate": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int"},
+    "insert": "blocked",
+    "ignore": true,
+    "values": {"id": ":id", "kind": {"value": "rotation"}, "at": ":at"}
+  },
+  "removeRotationsByDomainClaim": {
+    "mode": "run",
+    "params": {"domain": "text", "claim": "text"},
+    "delete": "rotations",
+    "where": ["and", ["=", "domain", ":domain"], ["=", "claim", ":claim"]]
+  },
+  "addAudit": {
+    "mode": "run",
+    "params": {"at": "int", "correlation": "text", "detail": "text"},
+    "insert": "audit",
+    "values": {"at": ":at", "kind": {"value": "first_cleanup_pending"}, "correlation": ":correlation", "detail": ":detail"}
+  },
+  "updateInteractionsStateRevisionByStateOwnerAuthorization": {
+    "mode": "all",
+    "params": {"owner": "text", "authorization": "text"},
+    "update": "interactions",
+    "set": {"state": {"value": "closed"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["in", "state", {"value": "waiting"}, {"value": "ready"}], ["=", "owner", ":owner"], ["=", "authorization", ":authorization"]],
+    "returning": ["id", "round"]
+  },
+  "updateInteractionsStateRevisionByState": {
+    "mode": "all",
+    "params": {},
+    "update": "interactions",
+    "set": {"state": {"value": "closed"}, "revision": ["+", "revision", 1]},
+    "where": ["in", "state", {"value": "waiting"}, {"value": "ready"}],
+    "returning": ["id", "round"]
+  },
+  "updateInteractionsStateRevisionByStateCall": {
+    "mode": "all",
+    "params": {"call": "text"},
+    "update": "interactions",
+    "set": {"state": {"value": "closed"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["in", "state", {"value": "waiting"}, {"value": "ready"}], ["=", "call", ":call"]],
+    "returning": ["id", "round"]
+  },
+  "updateInteractionsStateRevisionByStateId": {
+    "mode": "all",
+    "params": {"id": "text"},
+    "update": "interactions",
+    "set": {"state": {"value": "closed"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["in", "state", {"value": "waiting"}, {"value": "ready"}], ["=", "id", ":id"]],
+    "returning": ["id", "round"]
+  },
+  "updateInteractionsStateRevisionByStateOperation": {
+    "mode": "all",
+    "params": {"operation": "text"},
+    "update": "interactions",
+    "set": {"state": {"value": "closed"}, "revision": ["+", "revision", 1]},
+    "where": ["and", ["in", "state", {"value": "waiting"}, {"value": "ready"}], ["=", "operation", ":operation"]],
+    "returning": ["id", "round"]
+  },
+  "hasInteractions": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "interactions",
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "getInteractionsStateRoundByIdState": {
+    "mode": "get",
+    "params": {"id": "text", "expires": "int", "expiry": "int"},
+    "select": ["state", "round"],
+    "from": "interactions",
+    "where": ["and",
+      ["=", "id", ":id"],
+      ["or", ["in", "state", {"value": "closed"}, {"value": "denied"}, {"value": "cancelled"}], ["<=", "expires", ":expires"], ["<=", ":expiry", ":expires"]],
+      ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": "events", "where": ["=", "id", ["||", {"value": "first:"}, "interactions.id"]]}]]
+    ]
+  },
+  "updateInteractionsExpiresById": {
+    "mode": "run",
+    "params": {"now": "int", "id": "text"},
+    "update": "interactions",
+    "set": {"expires": ["min", "expires", ":now"]},
+    "where": ["=", "id", ":id"]
+  },
+  "listInteractionsIdByState": {
+    "mode": "all",
+    "params": {"expires": "int", "take": "int"},
+    "select": ["id"],
+    "from": "interactions",
+    "where": ["and", ["in", "state", {"value": "waiting"}, {"value": "ready"}], ["<=", "expires", ":expires"]],
+    "limit": ":take"
+  },
+  "listEventsByState": {
+    "mode": "all",
+    "params": {"id": "text", "take": "int"},
+    "select": ["e.id", {"as": "interaction", "expr": "i.id"}, "i.round"],
+    "from": {"table": "events", "as": "e"},
+    "joins": [
+      {"from": {"table": "interactions", "as": "i"}, "on": ["and", ["=", "i.id", ["substr", "e.id", 7]], ["=", "e.digest", ["cast", "i.round", "text"]]]}
+    ],
+    "where": ["and",
+      ["glob", "e.id", {"value": "first:*"}],
+      [">", "e.id", ":id"],
+      ["in", "i.state", {"value": "closed"}, {"value": "denied"}, {"value": "cancelled"}, {"value": "consumed"}]
+    ],
+    "order": ["e.id"],
+    "limit": ":take"
+  },
+  "removeEventsByIdDigest": {
+    "mode": "run",
+    "params": {"id": "text", "digest": "text"},
+    "delete": "events",
+    "where": ["and", ["=", "id", ":id"], ["=", "digest", ":digest"]]
+  },
+  "addRegistration": {
+    "mode": "run",
+    "params": {"digest": "text", "tenant": "text"},
+    "insert": "registration",
+    "values": {"digest": ":digest", "tenant": ":tenant"}
+  },
+  "addToolRevisions": {
+    "mode": "run",
+    "params": {"rules": "text", "digest": "text", "created": "int"},
+    "insert": "tool_revisions",
+    "values": {"version": 1, "rules": ":rules", "digest": ":digest", "author": {"value": "deployment"}, "approver": {"value": "installation"}, "created": ":created"}
+  },
+  "addExternalGrants": {
+    "mode": "run",
+    "params": {"client": "text", "validFrom": "int", "expiresMs": "int", "dailyLimit": "int"},
+    "insert": "external_grants",
+    "values": {"client": ":client", "valid_from": ":validFrom", "expires_ms": ":expiresMs", "daily_limit": ":dailyLimit"}
+  },
+  "addPolicies": {
+    "mode": "run",
+    "params": {"rules": "text", "digest": "text", "created": "int"},
+    "insert": "policies",
+    "values": {"version": 1, "rules": ":rules", "digest": ":digest", "author": {"value": "deployment"}, "approver": {"value": "installation"}, "created": ":created"}
+  },
+  "hasRegistrationByDigest": {
+    "mode": "get",
+    "params": {"digest": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "registration",
+    "where": ["=", "digest", ":digest"],
+    "types": {"present": "int"}
+  },
+  "addAuditForAudit": {
+    "mode": "run",
+    "params": {"at": "int", "kind": "text", "correlation": "text", "detail": "text?"},
+    "insert": "audit",
+    "values": {"at": ":at", "kind": ":kind", "correlation": ":correlation", "detail": ":detail"}
+  },
+  "getPoliciesByApprover": {
+    "mode": "get",
+    "params": {},
+    "select": ["version", "rules", "digest", "author", "approver", "created"],
+    "from": "policies",
+    "where": ["is not", "approver", null],
+    "order": ["-version"],
+    "limit": 1
+  },
+  "getToolRevisionsByApprover": {
+    "mode": "get",
+    "params": {},
+    "select": ["version", "rules", "digest"],
+    "from": "tool_revisions",
+    "where": ["is not", "approver", null],
+    "order": ["-version"],
+    "limit": 1
+  },
+  "scanToolRevisionsByApprover": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["version", "rules", "digest"],
+    "from": "tool_revisions",
+    "where": ["is not", "approver", null],
+    "order": ["-version"]
+  },
+  "scanPoliciesByApprover": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["version", "rules", "digest"],
+    "from": "policies",
+    "where": ["is not", "approver", null],
+    "order": ["-version"]
+  },
+  "getCallToolsByCall": {
+    "mode": "get",
+    "params": {"call": "text"},
+    "select": ["t.call", "t.mode", "t.tool", "t.version", "t.generation", "t.client", "c.action", "c.policy"],
+    "from": {"table": "call_tools", "as": "t"},
+    "joins": [{"from": {"table": "calls", "as": "c"}, "on": ["=", "c.id", "t.call"]}],
+    "where": ["=", "call", ":call"]
+  },
+  "getCallsById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["origin", "owner", "digest", "action", "state"],
+    "from": "calls",
+    "where": ["=", "id", ":id"]
+  },
+  "getExternalGrantsByClient": {
+    "mode": "get",
+    "params": {"client": "text", "validFrom": "int"},
+    "select": ["client", "valid_from", "expires_ms", "daily_limit"],
+    "from": "external_grants",
+    "where": ["and", ["=", "client", ":client"], ["<=", "valid_from", ":validFrom"], [">", "expires_ms", ":validFrom"]]
+  },
+  "removeExternalUsageBySent": {
+    "mode": "run",
+    "params": {"deadline": "int"},
+    "delete": "external_usage",
+    "where": ["and", ["is", "sent", null], ["<=", "deadline", ":deadline"]]
+  },
+  "getExternalUsageNByClientDay": {
+    "mode": "get",
+    "params": {"client": "text", "day": "int"},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "external_usage",
+    "where": ["and", ["=", "client", ":client"], ["=", "day", ":day"]],
+    "types": {"n": "int"}
+  },
+  "addExternalUsage": {
+    "mode": "run",
+    "params": {"call": "text", "client": "text", "day": "int", "deadline": "int"},
+    "insert": "external_usage",
+    "values": {"call": ":call", "client": ":client", "day": ":day", "sent": null, "deadline": ":deadline"}
+  },
+  "removeExternalUsageByCallSent": {
+    "mode": "run",
+    "params": {"call": "text"},
+    "delete": "external_usage",
+    "where": ["and", ["=", "call", ":call"], ["is", "sent", null]]
+  },
+  "getExternalUsageDayByCallClientSent": {
+    "mode": "get",
+    "params": {"call": "text", "client": "text", "deadline": "int"},
+    "select": ["day"],
+    "from": "external_usage",
+    "where": ["and", ["=", "call", ":call"], ["=", "client", ":client"], [">", "deadline", ":deadline"], ["is", "sent", null]]
+  },
+  "updateExternalUsageSentByCallClientDay": {
+    "mode": "run",
+    "params": {"sent": "int", "call": "text", "client": "text", "day": "int"},
+    "update": "external_usage",
+    "set": {"sent": ":sent"},
+    "where": ["and", ["=", "call", ":call"], ["=", "client", ":client"], ["=", "day", ":day"], ["is", "sent", null]]
+  },
+  "addBlockedForBlock": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int"},
+    "insert": "blocked",
+    "ignore": true,
+    "values": {"id": ":id", "kind": {"value": "credential"}, "at": ":at"}
+  },
+  "addBlockedForBlockFromJournal": {
+    "mode": "run",
+    "params": {"at": "int", "id": "text"},
+    "insert": "blocked",
+    "ignore": true,
+    "fields": ["id", "kind", "at"],
+    "query": {"select": ["digest", {"value": "rotation"}, ":at"], "from": "events", "where": ["=", "id", ":id"]}
+  },
+  "hasBlockedByIdForValid": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": {"table": "blocked", "as": "b"},
+    "joins": [{"from": {"table": "events", "as": "e"}, "on": ["=", "b.id", "e.digest"]}],
+    "where": ["=", "e.id", ":id"],
+    "types": {"present": "int"}
+  },
+  "hasGapsBySource": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "gaps",
+    "where": ["=", "source", {"value": "authority"}],
+    "types": {"present": "int"}
+  },
+  "listAuthorityByActorClient": {
+    "mode": "all",
+    "params": {"actor": "text", "client": "text", "id": "text"},
+    "select": ["client", {"as": "at", "expr": ["max", "at"]}, {"as": "revision", "expr": ["max", "revision"]}, {"as": "denied", "expr": ["max", ["case", null, [[["in", "kind", {"value": "disable"}, {"value": "revoke"}], "sequence"]], 0]]}, {"as": "granted", "expr": ["max", ["case", null, [[["=", "kind", {"value": "enable"}], "sequence"]], 0]]}],
+    "from": "authority",
+    "where": ["and", ["=", "actor", ":actor"], ["or", ["is", "client", null], ["=", "client", ":client"], ["=", "client", ":id"]]],
+    "group": ["client"],
+    "types": {"at": "int", "revision": "int", "denied": "int", "granted": "int"}
+  },
+  "hasBlockedByIdForValidFromJournal": {
+    "mode": "get",
+    "params": {"id": "text?", "authority": "text", "idAlternative": "text", "idAlternative4": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "blocked",
+    "where": ["in", "id", ":id", ":authority", ":idAlternative", ":idAlternative4"],
+    "types": {"present": "int"}
+  },
+  "getOrdersByOperation": {
+    "mode": "get",
+    "params": {"operation": "text"},
+    "select": ["operation", "owner", "action", "business", "digest", "status", "revision", "intent", "fact", "origin", "created"],
+    "from": "orders",
+    "where": ["=", "operation", ":operation"]
+  },
+  "getOrdersByOwnerBusiness": {
+    "mode": "get",
+    "params": {"owner": "text", "business": "text"},
+    "select": ["operation", "owner", "action", "business", "digest", "status", "revision", "intent", "fact", "origin", "created"],
+    "from": "orders",
+    "where": ["and", ["=", "owner", ":owner"], ["=", "business", ":business"]]
+  },
+  "getCallsByIdForResolveOrder": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["owner", "operation", "digest", "origin"],
+    "from": "calls",
+    "where": ["=", "id", ":id"]
+  },
+  "hasDispatchesByCallOperation": {
+    "mode": "get",
+    "params": {"call": "text", "operation": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "dispatches",
+    "where": ["or", ["=", "call", ":call"], ["=", "operation", ":operation"]],
+    "types": {"present": "int"}
+  },
+  "updateCallsStateById": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "update": "calls",
+    "set": {"state": {"value": "sealed"}},
+    "where": ["=", "id", ":id"]
+  },
+  "updateCallToolsGenerationByCall": {
+    "mode": "run",
+    "params": {"generation": "text", "call": "text"},
+    "update": "call_tools",
+    "set": {"generation": ":generation"},
+    "where": ["=", "call", ":call"]
+  },
+  "hasCallToolsByCallGeneration": {
+    "mode": "get",
+    "params": {"call": "text", "generation": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "call_tools",
+    "where": ["and", ["=", "call", ":call"], ["=", "generation", ":generation"]],
+    "types": {"present": "int"}
+  },
+  "updateCallsStateByIdState": {
+    "mode": "run",
+    "params": {"state": "text", "id": "text"},
+    "update": "calls",
+    "set": {"state": ":state"},
+    "where": ["and", ["=", "id", ":id"], ["=", "state", {"value": "processing"}]]
+  },
+  "getIntentsByOperation": {
+    "mode": "get",
+    "params": {"operation": "text"},
+    "select": [{"as": "n", "expr": ["count"]}, {"as": "first", "expr": ["min", "revision"]}, {"as": "last", "expr": ["max", "revision"]}],
+    "from": "intents",
+    "where": ["=", "operation", ":operation"],
+    "types": {"n": "int", "first": "int?", "last": "int?"}
+  },
+  "addOrders": {
+    "mode": "run",
+    "params": {"operation": "text", "owner": "text", "action": "text", "business": "text", "digest": "text", "origin": "text?", "created": "int"},
+    "insert": "orders",
+    "values": {"operation": ":operation", "owner": ":owner", "action": ":action", "business": ":business", "digest": ":digest", "status": {"value": "unsent"}, "revision": 1, "intent": 0, "fact": null, "origin": ":origin", "created": ":created"}
+  },
+  "addOccurrences": {
+    "mode": "run",
+    "params": {"occurrence": "text", "operation": "text"},
+    "insert": "occurrences",
+    "ignore": true,
+    "values": {"occurrence": ":occurrence", "operation": ":operation"}
+  },
+  "hasOccurrencesByOccurrenceOperation": {
+    "mode": "get",
+    "params": {"occurrence": "text", "operation": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "occurrences",
+    "where": ["and", ["=", "occurrence", ":occurrence"], ["=", "operation", ":operation"]],
+    "types": {"present": "int"}
+  },
+  "getIntentsByOperationForOrder": {
+    "mode": "get",
+    "params": {"operation": "text"},
+    "select": ["ref", "operation", "revision", "expires", "created"],
+    "from": "intents",
+    "where": ["=", "operation", ":operation"],
+    "order": ["-revision"],
+    "limit": 1
+  },
+  "addIntents": {
+    "mode": "run",
+    "params": {"ref": "text", "operation": "text", "revision": "int", "expires": "int", "created": "int"},
+    "insert": "intents",
+    "ignore": true,
+    "values": {"ref": ":ref", "operation": ":operation", "revision": ":revision", "expires": ":expires", "created": ":created"}
+  },
+  "updateOrdersIntentByOperation": {
+    "mode": "run",
+    "params": {"intent": "int", "operation": "text"},
+    "update": "orders",
+    "set": {"intent": ":intent"},
+    "where": ["=", "operation", ":operation"]
+  },
+  "getInteractionsById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["id", "call", "domain", "owner", "actor", "display", "redirect", "action", "state", "revision", "expires", "operation", "digest", "kind", "authorization", "command", "round"],
+    "from": "interactions",
+    "where": ["=", "id", ":id"]
+  },
+  "getInteractionsNByCall": {
+    "mode": "get",
+    "params": {"call": "text"},
+    "select": [{"as": "n", "expr": ["+", ["coalesce", ["max", "round"], 0], 1]}],
+    "from": "interactions",
+    "where": ["=", "call", ":call"],
+    "types": {"n": "int"}
+  },
+  "addInteractions": {
+    "mode": "run",
+    "params": {"id": "text", "call": "text", "domain": "text", "owner": "text", "actor": "text", "display": "text", "redirect": "text", "action": "text", "expires": "int", "operation": "text?", "digest": "text", "kind": "text", "authorization": "text", "round": "int"},
+    "insert": "interactions",
+    "values": {"id": ":id", "call": ":call", "domain": ":domain", "owner": ":owner", "actor": ":actor", "display": ":display", "redirect": ":redirect", "action": ":action", "state": {"value": "waiting"}, "revision": 1, "expires": ":expires", "operation": ":operation", "digest": ":digest", "kind": ":kind", "authorization": ":authorization", "command": null, "round": ":round"}
+  },
+  "getCallToolsToolByCall": {
+    "mode": "get",
+    "params": {"call": "text"},
+    "select": ["tool"],
+    "from": "call_tools",
+    "where": ["=", "call", ":call"]
+  },
+  "updateCallsStateByIdForWait": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "update": "calls",
+    "set": {"state": {"value": "waiting"}},
+    "where": ["=", "id", ":id"]
+  },
+  "updateInteractionsStateRevisionByIdRevisionState": {
+    "mode": "run",
+    "params": {"state": "text", "command": "text?", "id": "text", "revision": "int", "previousState": "text", "expires": "int"},
+    "update": "interactions",
+    "set": {"state": ":state", "revision": ["+", "revision", 1], "command": ":command"},
+    "where": ["and", ["=", "id", ":id"], ["=", "revision", ":revision"], ["=", "state", ":previousState"], [">", "expires", ":expires"]]
+  },
+  "hasOrdersByOperationStatusRef": {
+    "mode": "get",
+    "params": {"operation": "text", "ref": "text", "expires": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": {"table": "orders", "as": "o"},
+    "joins": [{"from": {"table": "intents", "as": "i"}, "on": ["and", ["=", "i.operation", "o.operation"], ["=", "i.revision", "o.intent"]]}],
+    "where": ["and", ["=", "o.operation", ":operation"], ["=", "o.status", {"value": "unsent"}], ["=", "i.ref", ":ref"], [">", "i.expires", ":expires"]],
+    "types": {"present": "int"}
+  },
+  "updateCallsStatePolicyByIdState": {
+    "mode": "run",
+    "params": {"policy": "int", "id": "text"},
+    "update": "calls",
+    "set": {"state": {"value": "processing"}, "policy": ":policy"},
+    "where": ["and", ["=", "id", ":id"], ["=", "state", {"value": "waiting"}]]
+  },
+  "getCallsByIdState": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["id", "origin", "domain", "owner", "action", "digest", "operation", "policy", "state", "created", "source"],
+    "from": "calls",
+    "where": ["and", ["=", "id", ":id"], ["=", "state", {"value": "retryable"}]]
+  },
+  "updateCallsStatePolicyById": {
+    "mode": "run",
+    "params": {"policy": "int", "id": "text"},
+    "update": "calls",
+    "set": {"state": {"value": "processing"}, "policy": ":policy"},
+    "where": ["=", "id", ":id"]
+  },
+  "getCallsByIdForRecord": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["id", "origin", "domain", "owner", "action", "digest", "operation", "policy", "state", "created", "source"],
+    "from": "calls",
+    "where": ["=", "id", ":id"]
+  },
+  "hasDispatchesByCall": {
+    "mode": "get",
+    "params": {"call": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "dispatches",
+    "where": ["=", "call", ":call"],
+    "types": {"present": "int"}
+  },
+  "getInteractionsByCall": {
+    "mode": "get",
+    "params": {"call": "text"},
+    "select": ["id", "call", "domain", "owner", "actor", "display", "redirect", "action", "state", "revision", "expires", "operation", "digest", "kind", "authorization", "command", "round"],
+    "from": "interactions",
+    "where": ["=", "call", ":call"],
+    "order": ["-round"],
+    "limit": 1
+  },
+  "updateCallsStateDomainById": {
+    "mode": "run",
+    "params": {"domain": "text", "policy": "int", "id": "text"},
+    "update": "calls",
+    "set": {"state": {"value": "processing"}, "domain": ":domain", "policy": ":policy"},
+    "where": ["=", "id", ":id"]
+  },
+  "updateCallToolsVersionGenerationByCallModeTool": {
+    "mode": "run",
+    "params": {"version": "int", "generation": "text", "call": "text", "mode": "text", "tool": "text", "client": "text"},
+    "update": "call_tools",
+    "set": {"version": ":version", "generation": ":generation"},
+    "where": ["and", ["=", "call", ":call"], ["=", "mode", ":mode"], ["=", "tool", ":tool"], ["=", "client", ":client"]]
+  },
+  "addCalls": {
+    "mode": "run",
+    "params": {"id": "text", "origin": "text", "domain": "text", "owner": "text", "action": "text", "digest": "text", "operation": "text?", "policy": "int", "created": "int"},
+    "insert": "calls",
+    "ignore": true,
+    "values": {"id": ":id", "origin": ":origin", "domain": ":domain", "owner": ":owner", "action": ":action", "digest": ":digest", "operation": ":operation", "policy": ":policy", "state": {"value": "processing"}, "created": ":created", "source": null}
+  },
+  "addCallTools": {
+    "mode": "run",
+    "params": {"call": "text", "mode": "text", "tool": "text", "version": "int", "generation": "text", "client": "text"},
+    "insert": "call_tools",
+    "values": {"call": ":call", "mode": ":mode", "tool": ":tool", "version": ":version", "generation": ":generation", "client": ":client"}
+  },
+  "hasIntentsByOperationRevision": {
+    "mode": "get",
+    "params": {"operation": "text", "revision": "int", "expires": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "intents",
+    "where": ["and", ["=", "operation", ":operation"], ["=", "revision", ":revision"], [">", "expires", ":expires"]],
+    "types": {"present": "int"}
+  },
+  "updateOrdersStatusByOperationIntentStatus": {
+    "mode": "run",
+    "params": {"operation": "text", "intent": "int"},
+    "update": "orders",
+    "set": {"status": {"value": "unknown"}},
+    "where": ["and", ["=", "operation", ":operation"], ["=", "intent", ":intent"], ["=", "status", {"value": "unsent"}]]
+  },
+  "getCallsDomainById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["domain"],
+    "from": "calls",
+    "where": ["=", "id", ":id"]
+  },
+  "addWriteWindows": {
+    "mode": "run",
+    "params": {"credential": "text", "domain": "text", "deadline": "int"},
+    "insert": "write_windows",
+    "ignore": true,
+    "values": {"credential": ":credential", "domain": ":domain", "deadline": ":deadline"}
+  },
+  "hasWriteWindowsByCredentialDomain": {
+    "mode": "get",
+    "params": {"credential": "text", "domain": "text", "deadline": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "write_windows",
+    "where": ["and", ["=", "credential", ":credential"], ["=", "domain", ":domain"], [">", "deadline", ":deadline"]],
+    "types": {"present": "int"}
+  },
+  "hasDispatchesByCredentialExclusive": {
+    "mode": "get",
+    "params": {"credential": "text", "exclusive": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "dispatches",
+    "where": ["and", ["=", "credential", ":credential"], ["or", ["=", "exclusive", 1], ["=", ":exclusive", 1]]],
+    "types": {"present": "int"}
+  },
+  "updateCallsStateSourceByIdStatePolicy": {
+    "mode": "run",
+    "params": {"source": "text", "id": "text", "policy": "int"},
+    "update": "calls",
+    "set": {"state": {"value": "sending"}, "source": ":source"},
+    "where": ["and", ["=", "id", ":id"], ["=", "state", {"value": "processing"}], ["=", "policy", ":policy"]]
+  },
+  "addDispatches": {
+    "mode": "run",
+    "params": {"epoch": "text", "call": "text", "operation": "text?", "proof": "text", "credential": "text", "exclusive": "int", "at": "int"},
+    "insert": "dispatches",
+    "ignore": true,
+    "values": {"epoch": ":epoch", "call": ":call", "operation": ":operation", "proof": ":proof", "credential": ":credential", "exclusive": ":exclusive", "at": ":at", "outcome": {"value": "unknown"}, "elapsed": null}
+  },
+  "addReceipts": {
+    "mode": "run",
+    "params": {"id": "text", "operation": "text", "revision": "int", "source": "text", "fact": "text", "at": "int"},
+    "insert": "receipts",
+    "values": {"id": ":id", "operation": ":operation", "revision": ":revision", "source": ":source", "fact": ":fact", "at": ":at"}
+  },
+  "updateOrdersStatusRevisionByOperation": {
+    "mode": "run",
+    "params": {"status": "text", "revision": "int", "fact": "text", "operation": "text"},
+    "update": "orders",
+    "set": {"status": ":status", "revision": ":revision", "fact": ":fact"},
+    "where": ["=", "operation", ":operation"]
+  },
+  "addOutbox": {
+    "mode": "run",
+    "params": {"id": "text", "installation": "text", "operation": "text", "revision": "int", "kind": "text", "at": "int"},
+    "insert": "outbox",
+    "values": {"id": ":id", "installation": ":installation", "operation": ":operation", "revision": ":revision", "kind": ":kind", "at": ":at", "confirmed": null}
+  },
+  "addOutboxTicket": {
+    "mode": "run",
+    "params": {"event": "text", "receipt": "text"},
+    "insert": "outbox_ticket",
+    "values": {"event": ":event", "receipt": ":receipt"}
+  },
+  "getAuthorityN": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "n", "expr": ["coalesce", ["max", "sequence"], 0]}],
+    "from": "authority",
+    "types": {"n": "int"}
+  },
+  "hasBlockedByIdForVerify": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "blocked",
+    "where": ["=", "id", ":id"],
+    "types": {"present": "int"}
+  },
+  "hasDispatchesByOperation": {
+    "mode": "get",
+    "params": {"operation": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "dispatches",
+    "where": ["=", "operation", ":operation"],
+    "types": {"present": "int"}
+  },
+  "updateCallsStateByIdForInvoke": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "update": "calls",
+    "set": {"state": {"value": "unknown"}},
+    "where": ["=", "id", ":id"]
+  },
+  "updateDispatchesOutcomeElapsedByEpoch": {
+    "mode": "run",
+    "params": {"at": "int", "epoch": "text"},
+    "update": "dispatches",
+    "set": {"outcome": {"value": "received"}, "elapsed": ["-", ":at", "at"]},
+    "where": ["=", "epoch", ":epoch"]
+  },
+  "updateCallsStateByIdForInvokeFromDispatch": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "update": "calls",
+    "set": {"state": {"value": "finished"}},
+    "where": ["=", "id", ":id"]
+  },
+  "listOutboxByInstallationConfirmed": {
+    "mode": "all",
+    "params": {"installation": "text"},
+    "select": ["o.id", "o.installation", "o.operation", "o.revision", "o.kind", "o.at", "o.confirmed", "d.call"],
+    "from": {"table": "outbox", "as": "o"},
+    "joins": [{"from": {"table": "dispatches", "as": "d"}, "on": ["=", "d.operation", "o.operation"]}],
+    "where": ["and", ["=", "o.installation", ":installation"], ["is", "o.confirmed", null]],
+    "order": ["o.rowid"],
+    "limit": 20
+  },
+  "getOutboxTicketReceiptByEvent": {
+    "mode": "get",
+    "params": {"event": "text"},
+    "select": ["receipt"],
+    "from": "outbox_ticket",
+    "where": ["=", "event", ":event"]
+  },
+  "updateOutboxConfirmedByIdConfirmed": {
+    "mode": "run",
+    "params": {"confirmed": "int", "id": "text"},
+    "update": "outbox",
+    "set": {"confirmed": ":confirmed"},
+    "where": ["and", ["=", "id", ":id"], ["is", "confirmed", null]]
+  },
+  "getEventsDigestById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["digest"],
+    "from": "events",
+    "where": ["=", "id", ":id"]
+  },
+  "addEventsForRemember": {
+    "mode": "run",
+    "params": {"id": "text", "digest": "text", "received": "int"},
+    "insert": "events",
+    "values": {"id": ":id", "digest": ":digest", "received": ":received"}
+  },
+  "saveGaps": {
+    "mode": "run",
+    "params": {"expected": "int"},
+    "insert": "gaps",
+    "values": {"source": {"value": "authority"}, "expected": ":expected"},
+    "conflict": {"set": {"expected": ["max", "expected", "excluded.expected"]}}
+  },
+  "addAuthority": {
+    "mode": "run",
+    "params": {"sequence": "int", "actor": "text", "client": "text?", "kind": "text", "at": "int", "revision": "int"},
+    "insert": "authority",
+    "values": {"sequence": ":sequence", "actor": ":actor", "client": ":client", "kind": ":kind", "at": ":at", "revision": ":revision"}
+  },
+  "removeGapsBySource": {
+    "mode": "run",
+    "params": {"expected": "int"},
+    "delete": "gaps",
+    "where": ["and", ["=", "source", {"value": "authority"}], ["<=", "expected", ":expected"]]
+  },
+  "listInteractionsIdOwnerByActorState": {
+    "mode": "all",
+    "params": {"actor": "text"},
+    "select": ["id", "owner"],
+    "from": "interactions",
+    "where": ["and", ["=", "actor", ":actor"], ["in", "state", {"value": "waiting"}, {"value": "ready"}]]
+  },
+  "removeSessionsByActorApp": {
+    "mode": "run",
+    "params": {"actor": "text", "allApplications": "int", "app": "text?"},
+    "delete": "sessions",
+    "where": ["and", ["=", "actor", ":actor"], ["or", ":allApplications", ["=", "app", ":app"]]]
+  },
+  "getCallsOriginById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["origin"],
+    "from": "calls",
+    "where": ["=", "id", ":id"]
+  },
+  "hasBlockedByIdForLive": {
+    "mode": "get",
+    "params": {"id": "text", "idAlternative": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "blocked",
+    "where": ["in", "id", ":id", ":idAlternative"],
+    "types": {"present": "int"}
+  },
+  "hasCallsByIdState": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "calls",
+    "where": ["and", ["=", "id", ":id"], ["=", "state", {"value": "waiting"}]],
+    "types": {"present": "int"}
+  },
+  "addEventsForHandle": {
+    "mode": "run",
+    "params": {"id": "text", "received": "int"},
+    "insert": "events",
+    "ignore": true,
+    "values": {"id": ":id", "digest": {"value": "consent"}, "received": ":received"}
+  },
+  "getProcurementOperationsByOriginJobStep": {
+    "mode": "get",
+    "params": {"origin": "text", "job": "text", "step": "text"},
+    "select": ["operation", "origin", "owner", "job", "step", "reference", "arguments", "call", "status", "revision", "intent"],
+    "from": "procurement_operations",
+    "where": ["and", ["=", "origin", ":origin"], ["=", "job", ":job"], ["=", "step", ":step"]]
+  },
+  "hasProcurementOperationsByReferenceStep": {
+    "mode": "get",
+    "params": {"reference": "text", "step": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "procurement_operations",
+    "where": ["and", ["=", "reference", ":reference"], ["=", "step", ":step"]],
+    "types": {"present": "int"}
+  },
+  "addProcurementOperations": {
+    "mode": "run",
+    "params": {"operation": "text", "origin": "text", "owner": "text", "job": "text", "step": "text", "reference": "text", "arguments": "text", "call": "text"},
+    "insert": "procurement_operations",
+    "values": {"operation": ":operation", "origin": ":origin", "owner": ":owner", "job": ":job", "step": ":step", "reference": ":reference", "arguments": ":arguments", "call": ":call", "status": {"value": "prepared"}, "revision": 0, "intent": 0}
+  },
+  "updateProcurementOperationsStatusIntentByOperationIntentStatus": {
+    "mode": "run",
+    "params": {"intent": "int", "operation": "text", "previousIntent": "int", "status": "text"},
+    "update": "procurement_operations",
+    "set": {"status": {"value": "sending"}, "intent": ":intent"},
+    "where": ["and", ["=", "operation", ":operation"], ["=", "intent", ":previousIntent"], ["=", "status", ":status"]]
+  },
+  "addProcurementDispatches": {
+    "mode": "run",
+    "params": {"permit": "text", "operation": "text", "attempt": "text", "intent": "text", "revision": "int", "digest": "text", "sentMs": "int"},
+    "insert": "procurement_dispatches",
+    "values": {"permit": ":permit", "operation": ":operation", "attempt": ":attempt", "intent": ":intent", "revision": ":revision", "digest": ":digest", "sent_ms": ":sentMs"}
+  },
+  "updateProcurementOperationsStatusRevisionByOperation": {
+    "mode": "run",
+    "params": {"status": "text", "revision": "int", "operation": "text"},
+    "update": "procurement_operations",
+    "set": {"status": ":status", "revision": ":revision"},
+    "where": ["=", "operation", ":operation"]
+  },
+  "getAdminCommandsDigestByInstallationActorRequest": {
+    "mode": "get",
+    "params": {"installation": "text", "actor": "text", "request": "text"},
+    "select": ["digest"],
+    "from": "admin_commands",
+    "where": ["and", ["=", "installation", ":installation"], ["=", "actor", ":actor"], ["=", "request", ":request"]]
+  },
+  "addAdminCommands": {
+    "mode": "run",
+    "params": {"installation": "text", "actor": "text", "request": "text", "digest": "text"},
+    "insert": "admin_commands",
+    "values": {"installation": ":installation", "actor": ":actor", "request": ":request", "digest": ":digest"}
+  },
+  "addToolRevisionsForAdminister": {
+    "mode": "run",
+    "params": {"version": "int", "rules": "text", "digest": "text", "author": "text", "created": "int"},
+    "insert": "tool_revisions",
+    "ignore": true,
+    "values": {"version": ":version", "rules": ":rules", "digest": ":digest", "author": ":author", "approver": null, "created": ":created"}
+  },
+  "addPoliciesForAdminister": {
+    "mode": "run",
+    "params": {"version": "int", "rules": "text", "digest": "text", "author": "text", "created": "int"},
+    "insert": "policies",
+    "ignore": true,
+    "values": {"version": ":version", "rules": ":rules", "digest": ":digest", "author": ":author", "approver": null, "created": ":created"}
+  },
+  "getToolRevisionsByVersionApprover": {
+    "mode": "get",
+    "params": {"version": "int"},
+    "select": ["version", "rules", "digest", "author", "approver", "created"],
+    "from": "tool_revisions",
+    "where": ["and", ["=", "version", ":version"], ["is", "approver", null]]
+  },
+  "getPoliciesByVersionApprover": {
+    "mode": "get",
+    "params": {"version": "int"},
+    "select": ["version", "rules", "digest", "author", "approver", "created"],
+    "from": "policies",
+    "where": ["and", ["=", "version", ":version"], ["is", "approver", null]]
+  },
+  "updateToolRevisionsApproverByVersionApprover": {
+    "mode": "run",
+    "params": {"approver": "text", "version": "int"},
+    "update": "tool_revisions",
+    "set": {"approver": ":approver"},
+    "where": ["and", ["=", "version", ":version"], ["is", "approver", null]]
+  },
+  "updatePoliciesApproverByVersionApprover": {
+    "mode": "run",
+    "params": {"approver": "text", "version": "int"},
+    "update": "policies",
+    "set": {"approver": ":approver"},
+    "where": ["and", ["=", "version", ":version"], ["is", "approver", null]]
+  },
+  "removeToolRevisionsByVersionApprover": {
+    "mode": "run",
+    "params": {"version": "int"},
+    "delete": "tool_revisions",
+    "where": ["and", ["=", "version", ":version"], ["is", "approver", null]]
+  },
+  "removePoliciesByVersionApprover": {
+    "mode": "run",
+    "params": {"version": "int"},
+    "delete": "policies",
+    "where": ["and", ["=", "version", ":version"], ["is", "approver", null]]
+  },
+  "getToolRevisionsByApproverForAdminister": {
+    "mode": "get",
+    "params": {},
+    "select": ["version", "rules", "digest", "author", "approver", "created"],
+    "from": "tool_revisions",
+    "where": ["is", "approver", null]
+  },
+  "getPoliciesByApproverForAdminister": {
+    "mode": "get",
+    "params": {},
+    "select": ["version", "rules", "digest", "author", "approver", "created"],
+    "from": "policies",
+    "where": ["is", "approver", null]
+  },
+  "listDispatches": {
+    "mode": "all",
+    "params": {"at": "int"},
+    "select": [{"as": "channel", "expr": "c.origin"}, {"as": "sent", "expr": ["count"]}, {"as": "received", "expr": ["sum", ["=", "d.outcome", {"value": "received"}]]}, {"as": "unconfirmed", "expr": ["sum", ["=", "d.outcome", {"value": "unknown"}]]}, {"as": "cacheHits", "expr": ["sum", ["=", "c.source", {"value": "hit"}]]}, {"as": "merged", "expr": ["sum", ["=", "c.source", {"value": "merged"}]]}, {"as": "rotations", "expr": ["sum", ["=", "c.source", {"value": "refresh"}]]}],
+    "from": {"table": "dispatches", "as": "d"},
+    "joins": [{"from": {"table": "calls", "as": "c"}, "on": ["=", "c.id", "d.call"]}],
+    "where": [">=", "d.at", ":at"],
+    "group": ["c.origin"],
+    "order": ["c.origin"],
+    "types": {"sent": "int", "received": "int", "unconfirmed": "int", "cacheHits": "int", "merged": "int", "rotations": "int"}
+  },
+  "listAuditKindCountByKind": {
+    "mode": "all",
+    "params": {"at": "int"},
+    "select": [{"as": "kind", "expr": "correlation"}, {"as": "count", "expr": ["count"]}],
+    "from": "audit",
+    "where": ["and", ["=", "kind", {"value": "measurement"}], [">=", "at", ":at"]],
+    "group": ["correlation"],
+    "order": ["correlation"],
+    "types": {"count": "int"}
+  },
+  "listCallsStateCount": {
+    "mode": "all",
+    "params": {},
+    "select": ["state", {"as": "count", "expr": ["count"]}],
+    "from": "calls",
+    "group": ["state"],
+    "types": {"count": "int"}
+  },
+  "addBlockedForInstallationRoute": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int"},
+    "insert": "blocked",
+    "ignore": true,
+    "values": {"id": ":id", "kind": {"value": "session"}, "at": ":at"}
+  },
+  "getInteractionsIdByCallOwnerAuthorization": {
+    "mode": "get",
+    "params": {"call": "text", "owner": "text", "authorization": "text"},
+    "select": ["i.id"],
+    "from": {"table": "interactions", "as": "i"},
+    "joins": [{"from": {"table": "calls", "as": "c"}, "on": ["=", "c.id", "i.call"]}],
+    "where": ["and", ["=", "i.call", ":call"], ["=", "i.owner", ":owner"], ["=", "i.authorization", ":authorization"]],
+    "order": ["-i.rowid"],
+    "limit": 1
+  },
+  "hasInteractionsByIdCommand": {
+    "mode": "get",
+    "params": {"id": "text", "command": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "interactions",
+    "where": ["and", ["=", "id", ":id"], ["=", "command", ":command"]],
+    "types": {"present": "int"}
+  },
+  "getSessionsByIdAppActor": {
+    "mode": "get",
+    "params": {"id": "text", "app": "text", "actor": "text", "grantId": "text", "expiry": "int"},
+    "select": ["id", "app", "actor", "grant_id", "url", "expiry"],
+    "from": "sessions",
+    "where": ["and", ["=", "id", ":id"], ["=", "app", ":app"], ["=", "actor", ":actor"], ["=", "grant_id", ":grantId"], [">", "expiry", ":expiry"]]
+  },
+  "removeSessionsById": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "delete": "sessions",
+    "where": ["=", "id", ":id"]
+  },
+  "removeSessions": {
+    "mode": "run",
+    "params": {"expiry": "int"},
+    "delete": "sessions",
+    "where": ["<=", "expiry", ":expiry"]
+  },
+  "addSessions": {
+    "mode": "run",
+    "params": {"id": "text", "app": "text", "actor": "text", "grantId": "text", "url": "int", "expiry": "int"},
+    "insert": "sessions",
+    "values": {"id": ":id", "app": ":app", "actor": ":actor", "grant_id": ":grantId", "url": ":url", "expiry": ":expiry"}
+  },
+  "scanOrders": {
+    "mode": "iterate",
+    "params": {},
+    "select": ["operation", "owner", "action", "business", "digest", "status", "revision", "intent", "fact", "origin", "created"],
+    "from": "orders",
+    "order": ["operation"]
+  },
+  "getPoliciesVersionDigestByApprover": {
+    "mode": "get",
+    "params": {},
+    "select": ["version", "digest"],
+    "from": "policies",
+    "where": ["is not", "approver", null],
+    "order": ["-version"],
+    "limit": 1
+  },
+  "getToolRevisionsVersionDigestByApprover": {
+    "mode": "get",
+    "params": {},
+    "select": ["version", "digest"],
+    "from": "tool_revisions",
+    "where": ["is not", "approver", null],
+    "order": ["-version"],
+    "limit": 1
+  },
+  "hasHandoversByPreviousDecision": {
+    "mode": "get",
+    "params": {"previous": "text"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "handovers",
+    "where": ["and", ["=", "previous", ":previous"], ["=", "decision", {"value": "activate"}]],
+    "types": {"present": "int"}
+  },
+  "getFreeze": {
+    "mode": "get",
+    "params": {"expires": "int"},
+    "union": [{"union": [{"union": [{"union": [{"union": [{"union": [{"select": [{"as": "present", "expr": 1}], "from": "gaps"}, {"select": [{"as": "present", "expr": 1}], "from": "policies", "where": ["is", "approver", null]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "tool_revisions", "where": ["is", "approver", null]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "orders", "where": ["=", "status", {"value": "unsent"}]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "calls", "where": ["in", "state", {"value": "processing"}, {"value": "sending"}]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "interactions", "where": ["and", ["in", "state", {"value": "waiting"}, {"value": "ready"}], [">", "expires", ":expires"]]}], "all": true}, {"select": [{"as": "present", "expr": 1}], "from": "outbox", "where": ["is", "confirmed", null]}],
+    "all": true,
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasAuthority": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "authority",
+    "having": [">", ["max", ["case", null, [[["in", "kind", {"value": "disable"}, {"value": "revoke"}], "sequence"]], 0]], ["max", ["case", null, [[["=", "kind", {"value": "enable"}], "sequence"]], 0]]],
+    "group": ["actor", "client"],
+    "types": {"present": "int"}
+  },
+  "addHandovers": {
+    "mode": "run",
+    "params": {"id": "text", "previous": "text", "successor": "text", "plan": "text"},
+    "insert": "handovers",
+    "values": {"id": ":id", "previous": ":previous", "successor": ":successor", "plan": ":plan", "decision": null, "finished": null, "proof": null}
+  },
+  "updateRegistrationDigestByDigest": {
+    "mode": "run",
+    "params": {"digest": "text", "from": "text"},
+    "update": "registration",
+    "set": {"digest": ":digest"},
+    "where": ["=", "digest", ":from"]
+  },
+  "getHandoversPlanByDecisionTenant": {
+    "mode": "get",
+    "params": {"tenant": "text"},
+    "select": ["h.plan"],
+    "from": {"table": "handovers", "as": "h"},
+    "joins": [{"from": {"table": "registration", "as": "r"}, "on": ["=", "r.digest", ["||", {"value": "frozen:"}, "h.id"]]}],
+    "where": ["and", ["is", "h.decision", null], ["=", "r.tenant", ":tenant"]]
+  },
+  "addPreviousAuthority": {
+    "mode": "run",
+    "params": {"handover": "text"},
+    "insert": "previous_authority",
+    "fields": ["handover", "sequence", "actor", "client", "kind", "at", "revision"],
+    "query": {"select": [":handover", "sequence", "actor", "client", "kind", "at", "revision"], "from": "authority"}
+  },
+  "updateEventsId": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "update": "events",
+    "set": {"id": ["||", ["||", ["||", {"value": "retired:"}, ":id"], {"value": ":"}], "id"]},
+    "where": ["glob", "id", {"value": "authority:*"}]
+  },
+  "removeAuthorityBySequence": {
+    "mode": "run",
+    "params": {},
+    "delete": "authority",
+    "where": ["is not", "sequence", null]
+  },
+  "removeSessionsByIdForFinish": {
+    "mode": "run",
+    "params": {},
+    "delete": "sessions",
+    "where": ["is not", "id", null]
+  },
+  "updateCallsStateByState": {
+    "mode": "run",
+    "params": {},
+    "update": "calls",
+    "set": {"state": {"value": "failed"}},
+    "where": ["=", "state", {"value": "waiting"}]
+  },
+  "updateHandoversDecisionFinishedById": {
+    "mode": "run",
+    "params": {"decision": "text", "finished": "int", "proof": "text", "id": "text"},
+    "update": "handovers",
+    "set": {"decision": ":decision", "finished": ":finished", "proof": ":proof"},
+    "where": ["=", "id", ":id"]
+  },
+  "addAuditForFinish": {
+    "mode": "run",
+    "params": {"at": "int", "kind": "text", "correlation": "text", "detail": "text"},
+    "insert": "audit",
+    "values": {"at": ":at", "kind": ":kind", "correlation": ":correlation", "detail": ":detail"}
+  },
+  "updateRegistrationDigestByDigestForFinish": {
+    "mode": "run",
+    "params": {"digest": "text", "previousDigest": "text"},
+    "update": "registration",
+    "set": {"digest": ":digest"},
+    "where": ["=", "digest", ":previousDigest"]
+  }
+}

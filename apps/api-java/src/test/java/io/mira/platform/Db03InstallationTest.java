@@ -1,7 +1,10 @@
 package io.mira.platform;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import io.mira.platform.protocol.Failure;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -9,8 +12,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.util.Map;
 
 class Db03InstallationTest {
@@ -24,6 +29,20 @@ class Db03InstallationTest {
             System.out.println("READY");
             System.in.read();
         }
+    }
+
+    @Test
+    void materialIsBoundToExactRecipientAndCitation() {
+        Secrets secrets = new Secrets("a".repeat(64));
+        String context = "north\nsales\nlin\noriginal";
+        byte[] raw = "{\"text\":\"受限资料\"}".getBytes(StandardCharsets.UTF_8);
+        byte[] sealed = secrets.seal(context, raw);
+        String digest = Secrets.hash(raw);
+        assertEquals("受限资料", secrets.open(context, sealed, digest).path("text").textValue());
+        assertThrows(Failure.class, () -> secrets.open(context + "2", sealed, digest));
+        assertThrows(Failure.class, () -> secrets.open(context, sealed, "0".repeat(64)));
+        sealed[sealed.length - 1] ^= 1;
+        assertThrows(Failure.class, () -> secrets.open(context, sealed, digest));
     }
 
     @Test
@@ -48,8 +67,24 @@ class Db03InstallationTest {
         }
         try (var db = Database.open(CONTRACT, file, config)) {
             db.requireRecovery();
-            assertEquals(2, db.one("installation").number("writer_epoch"));
+            assertEquals(2, db.core.read(new CoreStore.Installation()).writer_epoch());
         }
+    }
+
+    @Test
+    void installationRejectsRootPathsBeforeCreatingFiles() throws Exception {
+        var profile = Files.writeString(folder.resolve("config.json"), """
+                {"schemaVersion":"DB03","dialect":"sqlite","installationId":"local",
+                "keyEnv":"DB_KEY","capabilities":["access"],"tenants":[]}
+                """);
+        var root = folder.getRoot();
+        var config = Db03Config.load(profile, Map.of(
+                "DB_KEY", "a".repeat(64), "MIRA_DB03_WITNESS_DB", root.toString()));
+        assertThrows(IOException.class, () -> Database.open(CONTRACT, root, config));
+        var file = folder.resolve("control.db");
+        assertThrows(IOException.class, () -> Database.open(CONTRACT, file, config));
+        assertEquals(false, Files.exists(file));
+        assertEquals(false, Files.exists(folder.resolve("control.db.writer")));
     }
 
     @Test
@@ -62,7 +97,13 @@ class Db03InstallationTest {
                 """), Map.of("DB_KEY", "a".repeat(64)));
         for (int pass = 0; pass < 2; pass++) {
             try (var db = Database.open(CONTRACT, file, config)) {
-                assertEquals("local", db.transaction(() -> db.one("installation").text("installation_id")));
+                assertEquals(
+                        "local",
+                        db.transaction(
+                                () ->
+                                        db.core
+                                                .read(new CoreStore.Installation())
+                                                .installation_id()));
                 assertThrows(IOException.class, () -> Database.open(CONTRACT, file, config));
                 var effects = new java.util.ArrayList<Integer>();
                 assertThrows(Failure.class, () -> db.afterRollback(() -> effects.add(0)));
@@ -80,6 +121,42 @@ class Db03InstallationTest {
                 assertEquals(false, TransactionSynchronizationManager.isActualTransactionActive());
                 assertEquals(false, TransactionSynchronizationManager.isSynchronizationActive());
             }
+        }
+    }
+
+    @Test
+    void mismatchedKeySchemaAndUnrelatedDatabaseRemainUntouched() throws Exception {
+        Path file = folder.resolve("mira data.sqlite");
+        Path profile =
+                Files.writeString(
+                        folder.resolve("config.json"),
+                        """
+                {"schemaVersion":"DB03","dialect":"sqlite","installationId":"local",
+                "keyEnv":"DB_KEY","capabilities":[],"tenants":[]}
+                """);
+        var config = Db03Config.load(profile, Map.of("DB_KEY", "a".repeat(64)));
+        var other = Db03Config.load(profile, Map.of("DB_KEY", "b".repeat(64)));
+        try (var db = Database.open(CONTRACT, file, config)) {
+            assertEquals(3, db.core.read(new CoreStore.Installation()).format_no());
+        }
+        byte[] original = Files.readAllBytes(file);
+        assertThrows(Failure.class, () -> Database.open(CONTRACT, file, other));
+        assertArrayEquals(original, Files.readAllBytes(file));
+        for (Path target : new Path[] {file, folder.resolve("existing.sqlite")}) {
+            try (var conn =
+                            DriverManager.getConnection(
+                                    "jdbc:sqlite:" + target.toUri().toASCIIString());
+                    var sql = conn.createStatement()) {
+                sql.execute("CREATE TABLE existing(v TEXT)");
+                sql.execute("INSERT INTO existing VALUES('keep')");
+            }
+            byte[] before = Files.readAllBytes(target);
+            if (target.equals(file))
+                assertThrows(IOException.class, () -> Database.open(CONTRACT, target, config));
+            else assertThrows(Failure.class, () -> Database.open(CONTRACT, target, config));
+            assertArrayEquals(before, Files.readAllBytes(target));
+            assertEquals(
+                    false, Files.exists(target.resolveSibling(target.getFileName() + ".writer")));
         }
     }
 }

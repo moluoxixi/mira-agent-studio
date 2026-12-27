@@ -1,66 +1,59 @@
-import type { DatabaseSync } from 'node:sqlite'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { installBilling } from '../../infrastructure/storage/schema.ts'
+import { billingQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Charge, Decision } from '@mira/domain/billing'
 import type { Run, Space } from '@mira/domain/types'
 import { uid } from '@mira/runner/guards'
 
-export function initBilling(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS billingCalls(id TEXT,team TEXT,run TEXT,root TEXT,at INTEGER,body TEXT NOT NULL,PRIMARY KEY(team,id));
-    CREATE INDEX IF NOT EXISTS billing_time ON billingCalls(team,at);
-    CREATE INDEX IF NOT EXISTS billing_task ON billingCalls(team,root,at);
-    CREATE INDEX IF NOT EXISTS billing_run ON billingCalls(team,run);
-    CREATE TABLE IF NOT EXISTS billingEntries(team TEXT,kind TEXT,id TEXT,at INTEGER,body TEXT NOT NULL,PRIMARY KEY(team,kind,id));
-    CREATE INDEX IF NOT EXISTS billing_history ON billingEntries(team,kind,at);
-  `)
+export function initBilling(db: Connection) {
+  installBilling(db)
 }
 type EntryKind = 'limit' | 'grant' | 'rate' | 'rule' | 'alert' | 'baseline' | 'invoice' | 'audit'
 export const parseRow = <T>(row: Record<string, unknown>): T => JSON.parse(String(row.body))
-export function entries<T>(s: Store, t: string, k: EntryKind): T[] {
-  return s.db
-    .prepare('SELECT body FROM billingEntries WHERE team=? AND kind=? ORDER BY at DESC,rowid DESC')
-    .all(t, k)
+export function entries<T>(s: Workspace, t: string, k: EntryKind): T[] {
+  return billingQueries(s.db)
+    .listBillingEntriesBodyByTeamKind({ team: t, kind: k })
     .map(parseRow<T>)
 }
-export function entry<T>(s: Store, t: string, k: EntryKind, id: string): T | undefined {
-  const row = s.db.prepare('SELECT body FROM billingEntries WHERE team=? AND kind=? AND id=?').get(t, k, id)
+export function entry<T>(s: Workspace, t: string, k: EntryKind, id: string): T | undefined {
+  const row = billingQueries(s.db).getBillingEntriesBodyByTeamKindId({ team: t, kind: k, id })
   return row && parseRow<T>(row)
 }
-export function put<T extends { id: string }>(s: Store, t: string, k: EntryKind, v: T) {
-  s.db
-    .prepare(
-      'INSERT INTO billingEntries(team,kind,id,at,body) VALUES(?,?,?,?,?) ON CONFLICT(team,kind,id) DO UPDATE SET at=excluded.at,body=excluded.body',
-    )
-    .run(t, k, v.id, Date.now(), JSON.stringify(v))
+export function put<T extends { id: string }>(s: Workspace, t: string, k: EntryKind, v: T) {
+  billingQueries(s.db).saveBillingEntries({
+    team: t,
+    kind: k,
+    id: v.id,
+    at: Date.now(),
+    body: JSON.stringify(v),
+  })
 }
-export function remove(s: Store, t: string, k: EntryKind, id: string) {
-  s.db.prepare('DELETE FROM billingEntries WHERE team=? AND kind=? AND id=?').run(t, k, id)
+export function remove(s: Workspace, t: string, k: EntryKind, id: string) {
+  billingQueries(s.db).removeBillingEntriesByTeamKindId({ team: t, kind: k, id })
 }
-export function charge(s: Store, t: string, id: string) {
-  const row = s.db.prepare('SELECT body FROM billingCalls WHERE team=? AND id=?').get(t, id)
+export function charge(s: Workspace, t: string, id: string) {
+  const row = billingQueries(s.db).getBillingCallsBodyByTeamId({ team: t, id })
   return row && parseRow<Charge>(row)
 }
-export function saveCharge(s: Store, t: string, v: Charge) {
-  s.db
-    .prepare(
-      'INSERT INTO billingCalls(id,team,run,root,at,body) VALUES(?,?,?,?,?,?) ON CONFLICT(team,id) DO UPDATE SET at=excluded.at,body=excluded.body',
-    )
-    .run(v.id, t, v.run, v.root, v.at, JSON.stringify(v))
+export function saveCharge(s: Workspace, t: string, v: Charge) {
+  billingQueries(s.db).saveBillingCalls({
+    id: v.id,
+    team: t,
+    run: v.run,
+    root: v.root,
+    at: v.at,
+    body: JSON.stringify(v),
+  })
 }
-export function charges(s: Store, t: string, since = 0, root = '') {
-  return s.db
-    .prepare(
-      'SELECT body FROM billingCalls WHERE team=? AND (at>=?' +
-        (root ? ' OR root=?' : '') +
-        ') ORDER BY at DESC,rowid DESC',
-    )
-    .all(t, since, ...(root ? [root] : []))
+export function charges(s: Workspace, t: string, since = 0, root = '') {
+  return billingQueries(s.db)
+    .listBillingCallsBodyByTeamRoot({ team: t, at: since, root: root || null })
     .map(parseRow<Charge>)
 }
-export function running(s: Store, t: string) {
-  return s.db
-    .prepare("SELECT body FROM runs WHERE team=? AND json_extract(body,'$.status')='running'")
-    .all(t)
+export function running(s: Workspace, t: string) {
+  return billingQueries(s.db)
+    .listRunsBodyByTeam({ team: t })
     .map(parseRow<Run>)
 }
 export const todayStart = (d = new Date(Date.now())) => d.setHours(0, 0, 0, 0)
@@ -68,7 +61,7 @@ export function monthStart(at = Date.now()) {
   const d = new Date(at)
   return new Date(d.getFullYear(), d.getMonth(), 1).getTime()
 }
-export function audit(s: Store, t: string, v: Omit<Decision, 'at' | 'id'>) {
+export function audit(s: Workspace, t: string, v: Omit<Decision, 'at' | 'id'>) {
   const event = { ...v, id: uid(), at: Date.now() }
   put(s, t, 'audit', event)
   // The general change feed is more widely visible than a cost decision.
@@ -80,7 +73,7 @@ export function audit(s: Store, t: string, v: Omit<Decision, 'at' | 'id'>) {
     action: event.action,
     target: event.id,
     detail: '用量与预算 · ' + event.id,
-  } as Parameters<Store['audit']>[1])
+  } as Parameters<Workspace['audit']>[1])
   return event
 }
 export const rootOf = (r: Run) => r.job || r.trace || r.parent || r.id
@@ -91,7 +84,7 @@ export const employeeOf = (t: Space, r: Run) =>
 // Never serialise either object: even the public connector includes its endpoint.
 type ModelPrice = { id: string; kind?: string; free?: boolean; inputPrice?: number; outputPrice?: number }
 export function recordModelPrice(
-  s: Store,
+  s: Workspace,
   t: string,
   actorId: string,
   before: ModelPrice | undefined,

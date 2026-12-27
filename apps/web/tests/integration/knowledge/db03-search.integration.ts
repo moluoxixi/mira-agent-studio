@@ -1,3 +1,4 @@
+import { renderView } from '../../helpers/vue.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
@@ -10,6 +11,91 @@ import { useKnowledgeSearch } from '../../../src/modules/resources/knowledge/com
 import { useExpiration } from '../../../src/modules/resources/authoring/composables/useExpiration.ts'
 import { jobTransport } from '../../../src/modules/workbench/chat/transport.ts'
 import { deferred, visit } from '../../helpers/studio.ts'
+
+test('T05 | 知识库断线后只按原号核对，缺失或不完整的回执不清除待核状态', async (t) => {
+  const root = 'modules/resources/knowledge/'
+  const { mount, imports, read, browser } = visit(t, 'knowledge')
+  Object.assign(browser, { confirm: () => true })
+  imports['composables/useOperation'] = { useOperation }
+  imports['utils/request/platform'] = platform
+  imports['modules/resources/authoring/public'] = {
+    ...read('modules/resources/authoring/composables/useResourceAction.ts'),
+    useExpiration,
+  }
+  imports[root + 'enterprise'] = enterprise
+  imports[root + 'composables/useKnowledgeSearch'] = { useKnowledgeSearch }
+  imports[root + 'pages/platform/client'] = read(root + 'pages/platform/client.ts')
+  platform.principal.value = {
+    tenant: 'north',
+    actor: 'admin',
+    space: 'sales',
+    identityEpoch: 1,
+    node: false,
+    permissions: 'status catalog probe bind repair disable documents chunks issue withdraw'
+      .split(' ')
+      .map((action) => 'knowledge.' + action),
+  }
+  t.after(() => {
+    platform.principal.value = null
+  })
+  const source = { sourceId: 'guide', provider: 'dify' }
+  const calls: { path: string; body: Record<string, unknown> }[] = []
+  let result: object
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/status')) return Response.json({ state: 'unbound', revision: 0 })
+    if (path.endsWith('/catalog')) return Response.json({ sources: [source] })
+    calls.push({ path, body: JSON.parse(String(init.body)) })
+    if (calls.length === 1) throw new TypeError('connection lost')
+    if (calls.length === 2) return Response.json({ code: 'DELIVERY_UNKNOWN' }, { status: 409 })
+    return Response.json(calls.length === 3 ? {} : result)
+  })
+  const page = await mount(root + 'pages/platform/index')
+  const knowledgeView = renderView(root + 'pages/platform/index', page)
+  async function recover(operation: string, run: () => Promise<unknown>, receipt: object) {
+    calls.length = 0
+    result = receipt
+    await run()
+    const key = page.op.key
+    assert.ok(key, operation)
+    if (operation === 'probe' && page.status.value.state === 'unbound') {
+      const locked = await knowledgeView()
+      assert.doesNotMatch(locked, /<select\b/)
+      assert.ok(locked.includes(source.sourceId) && locked.includes(page.op.reason))
+    }
+    const path = '/api/v1/knowledge/' + operation
+    assert.equal(calls[0].path, path)
+    assert.equal(calls[0].body.requestId, key)
+    assert.ok(!('lookupOnly' in calls[0].body))
+    for (let i = 1; i <= 3; i++) {
+      await page.op.retry()
+      assert.deepEqual(calls[i], { path, body: { ...calls[0].body, lookupOnly: true } })
+      assert.equal(page.op.key, i < 3 ? key : undefined)
+    }
+    assert.equal(page.op.error, '')
+  }
+  const proof = { ...source, confirmation: 'verified', expiresMs: Date.now() + 60000 }
+  const ready = { ...source, state: 'ready', bindingId: 'kb', revision: 1, canBrowse: true }
+  const doc = { id: 'doc', title: '手册', ready: true, documentVersion: 'v1' }
+  const documents = { page: 1, more: false, items: [doc] }
+  await recover('probe', page.probe, proof)
+  await recover('bind', page.enable, ready)
+  await recover('documents', () => page.list(1), documents)
+  await recover('chunks', () => page.read(doc, 1), {
+    page: 1,
+    more: false,
+    items: [{ id: 'piece', text: '已核对片段', truncated: false }],
+  })
+  assert.equal(page.current.value?.id, doc.id)
+  assert.equal(page.parts.value.items[0].text, '已核对片段')
+  page.closeDocument()
+  assert.equal(page.docs.value?.page, 1)
+  await recover('issue', () => page.issue(doc, true), { documentVersion: 'v1', active: true })
+  await recover('documents', () => page.list(1), documents)
+  await recover('withdraw', () => page.issue(doc, false), { documentVersion: 'v1', active: false })
+  await recover('disable', page.disable, { ...ready, revision: 2, state: 'offline' })
+  await recover('probe', page.probe, proof)
+  await recover('repair', page.enable, { ...ready, revision: 3 })
+})
 
 for (const chat of [false, true]) {
   const title = chat ? '聊天' : '企业知识库'
@@ -78,7 +164,7 @@ for (const chat of [false, true]) {
       checks.push(body)
       return Response.json({ items: [{ citationId: 'item', text: '过期' }] })
     })
-    const { mount, imports, read } = visit(t, chat ? 'chat/helper/desk' : 'knowledge', {})
+    const { mount, imports, read } = visit(t, chat ? 'chat/helper/desk' : 'knowledge')
     imports['@ai-sdk/vue'] = { Chat }
     imports['composables/useOperation'] = { useOperation }
     imports['utils/request/platform'] = platform

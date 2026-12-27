@@ -1,5 +1,6 @@
+import { gatewayQueries } from './repository.generated.ts'
 import { randomBytes } from 'node:crypto'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import { allow, AppError, check, digest, fingerprint, uid } from '@mira/runner/guards'
 import {
   capabilityIds,
@@ -49,7 +50,7 @@ type Proof = {
   edge?: string
 }
 const issuer = 'mira.local/test-directory'
-const tokens = new WeakMap<Store, Map<string, Proof>>()
+const tokens = new WeakMap<Workspace, Map<string, Proof>>()
 const bearer = () => 'mira_demo_' + randomBytes(32).toString('base64url')
 function binding(ctx: GatewayContext) {
   const { space, grant, app } = ctx
@@ -77,7 +78,7 @@ function binding(ctx: GatewayContext) {
 // Server-only fixture issuer. There is deliberately no HTTP route for this function. Short-lived,
 // opaque bearer references exist only in this process. The identity comes from an approved binding.
 export function issueGatewayDemo(
-  store: Store,
+  store: Workspace,
   team: string,
   grantId: string,
   version?: number,
@@ -111,7 +112,7 @@ export function issueGatewayDemo(
   if (edge) headers['x-upstream-authorization'] = 'Bearer ' + access
   return { path, headers, expires }
 }
-function authenticate(store: Store, path: string, headers: Record<string, unknown>) {
+function authenticate(store: Workspace, path: string, headers: Record<string, unknown>) {
   allow(!gatewayTrust(path.split('/')[3]))
   const parse = (header: unknown) =>
     typeof header === 'string' && /^Bearer mira_demo_[A-Za-z0-9_-]{43}$/.test(header)
@@ -134,12 +135,12 @@ function authenticate(store: Store, path: string, headers: Record<string, unknow
   return { ctx, proof }
 }
 
-function reserve(store: Store, ctx: GatewayContext, call: string) {
+function reserve(store: Workspace, ctx: GatewayContext, call: string) {
   const { space, grant, app } = ctx
   const now = Date.now(),
     enterprise = namespace(space.enterprise)
   store.atomic(() => {
-    store.db.prepare('DELETE FROM gatewayCalls WHERE at<=?').run(now - day)
+    gatewayQueries(store.db).removeGatewayCalls({ at: now - day })
     const meter = (label: string, limit: GatewayLimit, team?: string, service?: string, app?: string) => {
       const counts = gatewayUsage(store, space.enterprise, team, service, app)
       check(Number(counts.active) < limit.concurrent, label + '并发已满，请在在途请求结束后重试', 429)
@@ -149,13 +150,19 @@ function reserve(store: Store, ctx: GatewayContext, call: string) {
     meter('企业', corporateLimit(store, space.enterprise))
     meter('应用', app.limit, space.team, undefined, app.id)
     meter('服务', space.limits[grant.service], space.team, grant.service)
-    store.db
-      .prepare('INSERT INTO gatewayCalls VALUES(?,?,?,?,?,?,?)')
-      .run(call, space.team, enterprise, app.id, grant.service, now, now + 30000)
+    gatewayQueries(store.db).addGatewayCalls({
+      id: call,
+      team: space.team,
+      enterprise,
+      app: app.id,
+      service: grant.service,
+      at: now,
+      untilTime: now + 30000,
+    })
   })
 }
-function finish(store: Store, call: string) {
-  store.db.prepare('UPDATE gatewayCalls SET untilTime=0 WHERE id=?').run(call)
+function finish(store: Workspace, call: string) {
+  gatewayQueries(store.db).updateGatewayCallsUntilTimeById({ id: call })
 }
 function object(v: unknown): v is GatewayArgs {
   return !!v && typeof v === 'object' && !Array.isArray(v)
@@ -358,7 +365,7 @@ function rpcError(error: AppError, id: unknown, unknown = false) {
   }
 }
 async function invoke(
-  store: Store,
+  store: Workspace,
   path: string,
   headers: Record<string, unknown>,
   p: Packet,
@@ -514,7 +521,7 @@ async function invoke(
 }
 
 export async function gatewayTrial(
-  store: Store,
+  store: Workspace,
   team: string,
   id: string,
   name: unknown,
@@ -560,7 +567,7 @@ export async function gatewayTrial(
   }
 }
 export async function gatewayProbe(
-  store: Store,
+  store: Workspace,
   team: string,
   id: string,
 ): Promise<NonNullable<GatewayView['probe']>> {
@@ -587,7 +594,7 @@ export async function gatewayProbe(
 // Stateless Streamable HTTP in JSON mode. The transport has already checked
 // the request origin, source, protocol and body size.
 export async function gatewayMessage(
-  store: Store,
+  store: Workspace,
   path: string,
   headers: Record<string, unknown>,
   input: unknown,

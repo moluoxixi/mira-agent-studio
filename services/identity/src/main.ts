@@ -1,13 +1,13 @@
 import { startDelivery } from './delivery.ts'
 import { createPublicKey } from 'node:crypto'
-import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import { consent, resolve, assignment } from './custody.ts'
 import { Administration, enterprise } from './manage.ts'
-import { Directory, settings, initialize } from './store.ts'
+import { Directory, settings } from './store.ts'
+import { initialize } from './initialize.ts'
 import { authenticated, protocol, restrict, SignIn } from './protocol.ts'
-import { readPrivate, ensure, failure, reply } from '../../shared/src/authority.ts'
+import { authorityServer, readPrivate, ensure, failure, reply } from '../../shared/src/authority.ts'
 export { initialize }
 export async function serveIdentity(raw: unknown) {
   const cfg = settings.parse(raw)
@@ -17,7 +17,7 @@ export async function serveIdentity(raw: unknown) {
   let handler = provider.callback()
   const admin = new Administration()
   const login = new SignIn()
-  const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
+  const server = authorityServer(async (req, res) => {
     try {
       dir.check()
       const u = new URL(req.url!, base)
@@ -45,12 +45,13 @@ export async function serveIdentity(raw: unknown) {
         return reply(res, 200, { keys })
       }
       if (u.pathname === '/admin')
-        return await admin.handle(req, res, dir, login, () => {
+        return await admin.handle(req, res, dir, login, u.searchParams, () => {
           provider = protocol(dir)
           handler = provider.callback()
         })
       if (u.pathname === '/federation/callback') return await login.federation.callback(dir, req, res, u)
-      if (u.pathname.startsWith('/delegations/')) return await consent(dir, provider, login, req, res, u)
+      if (u.pathname.startsWith('/delegations/'))
+        return await consent(dir, provider, login.authenticate.bind(login, dir), req, res, u)
       if (
         ['/iam/v1/custody/existing', '/iam/v1/custody/exchange', '/iam/v1/delegations'].includes(u.pathname)
       ) {

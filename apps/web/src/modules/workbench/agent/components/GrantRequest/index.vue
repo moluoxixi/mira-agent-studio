@@ -8,12 +8,19 @@ import { current } from '../../../../../router/navigation'
 import { issueGrant } from '../../client'
 import { fieldLabels, purposes, sponsorIssue, targetId, untilIssue } from '../../sharing'
 
-const props = defineProps<{ versions: AgentVersion[] }>()
-const emit = defineEmits<{ sent: []; cancel: [] }>()
+const props = defineProps<{ versions: AgentVersion[]; more: boolean; loading: boolean }>()
+const emit = defineEmits<{ sent: []; cancel: []; load: [] }>()
 const { busy, run, error } = useOperation()
 const [, , agentId, number] = current.value.split('/')
-const review = ref(
-  props.versions.find((v) => v.agentId === agentId && String(v.version) === number)?.reviewId ?? '',
+const review = ref('')
+watch(
+  () => props.versions,
+  (items) => {
+    if (!items.length) review.value = ''
+    if (!review.value && agentId && number)
+      review.value = items.find((v) => v.agentId === agentId && String(v.version) === number)?.reviewId ?? ''
+  },
+  { immediate: true },
 )
 const selected = computed(() => props.versions.find((row) => row.reviewId === review.value))
 const kind = ref<AgentPath['targetKind']>('space'),
@@ -36,6 +43,7 @@ watch(payer, (method) => {
 })
 const reason = computed(() => {
   if (busy.value) return '正在提交，请稍候'
+  if (props.loading) return '正在读取版本，请稍后提交'
   if (!selected.value) return '请选择要授权的发布版本'
   if (!targetId(target.value)) return '请填写有效的接收方编号，可用字母、数字、短线和下划线'
   if (!payer.value) return '请核对费用归属，选择付款方'
@@ -81,6 +89,18 @@ function submit() {
         </option>
       </select>
     </label>
+    <div v-if="more || !versions.length || (agentId && !selected)" class="p-row">
+      <span v-if="agentId && !selected" class="p-muted" role="status">{{
+        more ? '所选版本尚未列出，请继续加载。' : '当前未找到该有效版本，请重新核对发布状态。'
+      }}</span>
+      <Btn
+        v-if="more || !versions.length"
+        class="secondary"
+        :why="busy ? '正在提交，请稍候' : loading && '正在读取版本，请稍候'"
+        @click="emit('load')"
+        >{{ more ? '加载更多有效版本' : '重新读取有效版本' }}</Btn
+      >
+    </div>
     <div class="p-form">
       <label class="p-field"
         >接收对象

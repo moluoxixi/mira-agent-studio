@@ -1,6 +1,10 @@
 package io.mira.platform;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Json;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -8,10 +12,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.TreeMap;
 
 import javax.crypto.Cipher;
-import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -24,6 +29,24 @@ final class Secrets {
         key = new SecretKeySpec(HexFormat.of().parseHex(hex), "AES");
     }
 
+    static Object canonical(JsonNode node) {
+        if (node.isObject()) {
+            var sorted = new TreeMap<String, Object>();
+            node.properties().forEach(e -> sorted.put(e.getKey(), canonical(e.getValue())));
+            return sorted;
+        }
+        if (node.isArray()) {
+            var items = new ArrayList<>();
+            node.forEach(value -> items.add(canonical(value)));
+            return items;
+        }
+        return node;
+    }
+
+    static String digest(JsonNode input) {
+        return Secrets.hash(Json.bytes(canonical(input)));
+    }
+
     static String hash(String... values) {
         return hash(String.join("\n", values).getBytes(StandardCharsets.UTF_8));
     }
@@ -33,34 +56,6 @@ final class Secrets {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
-        }
-    }
-
-    String confirmation(Deployment.Actor actor, Deployment.Source source, long revision) {
-        String scope =
-                String.join(
-                        "\n",
-                        "kb-probe-v1",
-                        actor.tenant(),
-                        actor.team(),
-                        actor.actor(),
-                        source.id(),
-                        Long.toString(revision),
-                        source.receiverKey());
-        return sign(scope);
-    }
-
-    String credentialTag(Deployment.Source source) {
-        return "@" + sign("kb-credential-v1\n" + source.credentialHash());
-    }
-
-    private String sign(String scope) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
-            return HexFormat.of().formatHex(mac.doFinal(scope.getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException e) {
-            throw Failure.unavailable();
         }
     }
 

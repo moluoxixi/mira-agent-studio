@@ -1,8 +1,9 @@
-import { Database, Failure, hash, type Db03Actor, type Row } from '../core/public.ts'
+import type { Views } from '../core/public.ts'
+import { Database, Failure, hash, type Db03Actor } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import type { Db03Budget } from '../budget/public.ts'
 
-export type RuntimeSelection = { executor: Db03Actor; release: Row; id: string }
+export type RuntimeSelection = { executor: Db03Actor; release: Views['AgentReleaseView']; id: string }
 
 export type RuntimeJobs = {
   refresh(tenant: string, execution: string): Promise<void>
@@ -22,8 +23,15 @@ export function current(ok: boolean): asserts ok {
   if (!ok) throw new Failure(409, 'STALE_RUNTIME_LEASE')
 }
 
-export function consumer(row: Row) {
-  return row.fields.consumer_space == null ? null : row.text('consumer_space')
+export function consumer(
+  row:
+    | Views['RuntimeActiveView']
+    | Views['RuntimeInspectView']
+    | Views['RuntimePriorIsolationView']
+    | Views['RuntimeSelectView']
+    | Views['RuntimeSweepView'],
+) {
+  return row.consumer_space == null ? null : row.consumer_space
 }
 
 export const provider = (suite: string) => (suite === 'E1' || suite === 'E2' ? 'aliyun' : 'fast')
@@ -74,38 +82,37 @@ export class RuntimeService {
       : hash('rehearsal-v3', scope, String(expires), String(checkNo))
   }
 
-  simulated(row: Row, now = Date.now()) {
-    const suite = row.text('suite_id')
+  simulated(row: Views['RuntimeBindingsView'] | Views['RuntimeLatestView'], now = Date.now()) {
+    const suite = row.suite_id
     return (
       this.access.rehearsal() &&
-      row.text('evidence') === 'simulated' &&
-      row.number('expires_ms') > now &&
-      !!row.text('scope_hash') &&
-      row.text('provider') === provider(suite) &&
-      row.text('engine') === engine(suite) &&
-      row.text('scope_hash') ===
+      row.evidence === 'simulated' &&
+      row.expires_ms > now &&
+      !!row.scope_hash &&
+      row.provider === provider(suite) &&
+      row.engine === engine(suite) &&
+      row.scope_hash ===
         this.scope(
-          row.text('tenant_id'),
-          row.text('space_id'),
+          row.tenant_id,
+          row.space_id,
           suite,
-          row.number('revision'),
-          row.number('timeout_seconds'),
-          row.number('reserve_seconds'),
-          row.number('idle_seconds'),
+          row.revision,
+          row.timeout_seconds,
+          row.reserve_seconds,
+          row.idle_seconds,
         ) &&
-      row.text('proof_hash') ===
-        this.proof(row.text('scope_hash'), row.number('expires_ms'), row.number('check_no'))
+      row.proof_hash === this.proof(row.scope_hash, row.expires_ms, row.check_no)
     )
   }
 
-  published(row: Row) {
+  published(row: Views['RuntimeBindingsView'] | Views['RuntimeLatestView']) {
     return (
       this.simulated(row) &&
-      row.text('provider') === 'fast' &&
-      row.fields.action === 'publish' &&
-      row.number('released_check') === row.number('check_no') &&
-      row.fields.allowed_sequence != null &&
-      row.number('sequence') === row.number('allowed_sequence')
+      row.provider === 'fast' &&
+      row.action === 'publish' &&
+      row.released_check === row.check_no &&
+      row.allowed_sequence != null &&
+      row.sequence === row.allowed_sequence
     )
   }
 }

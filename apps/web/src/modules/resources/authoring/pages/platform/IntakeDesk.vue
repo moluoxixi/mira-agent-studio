@@ -120,9 +120,9 @@ function create() {
   if (createReason.value || !agent.value) return
   const target = agent.value,
     text = instructions.value.trim()
-  return op.submit(async (id) => {
+  return op.submit(async ({ requestId, lookupOnly }) => {
     try {
-      update(await createIntake(id, target, text, !!op.key))
+      update(await createIntake(requestId, target, text, lookupOnly))
     } catch (error) {
       if (error instanceof PlatformError && error.code === 'CONTEXT_LIMIT')
         throw Error('当前模型没有足够空间接收 13 份原件，请精简要求或选择能接收更多内容的助手。')
@@ -131,6 +131,7 @@ function create() {
   }, '清单已建立，收齐原件并确认前不会生成任务。')
 }
 function filesChanged(event: Event) {
+  if (op.reason) return
   const files = Array.from((event.target as HTMLInputElement).files ?? [])
   op.error = op.success = ''
   if (files.length > (current.value?.missing.length ?? 0)) {
@@ -146,13 +147,14 @@ function upload() {
   const row = current.value,
     { batch: files, later } = selection.value
   const received: SourceFile[] = []
+  let batch: Awaited<ReturnType<typeof prepareBatch>> | undefined
   let sendingBatch = false
   return op.submit(
-    async (key) => {
+    async ({ requestId: key, lookupOnly }) => {
       progress.value = '正在核对本批原件'
       try {
-        if (op.key && sendingBatch) {
-          const saved = await inspectIntake(row.intakeId)
+        if (lookupOnly && sendingBatch) {
+          const saved = await inspectIntake(row)
           if (saved.revision === row.revision) throw new PlatformError(409, 'DELIVERY_UNKNOWN')
           update(saved)
           if (
@@ -171,8 +173,8 @@ function upload() {
           if (saved.count === 12) staged.value = later
           return
         }
-        const batch = await prepareBatch(row, files)
-        let recover = !!op.key
+        batch ??= await prepareBatch(row, files)
+        let recover = !!lookupOnly
         for (const entry of batch.slice(received.length)) {
           op.guard()
           if (expired(row.expiresAt)) throw Error('清单已过期，请重新创建清单')
@@ -180,7 +182,7 @@ function upload() {
           const uploadId = key + '-' + entry.position
           const fileId = recover
             ? await inspectUpload(row.intakeId, uploadId, entry.digest)
-            : await uploadJobFile(entry.file, uploadId)
+            : await uploadJobFile(entry.file, uploadId, entry.digest)
           received.push({ position: entry.position, digest: entry.digest, fileId })
           recover = false
         }
@@ -204,10 +206,10 @@ function upload() {
   )
 }
 function inspect() {
-  const key = selected.value
-  if (staged.value.length || op.reason) return
+  const prior = current.value
+  if (!prior || staged.value.length || op.reason) return
   return op.run(async () => {
-    const row = await inspectIntake(key).catch(checkFailure)
+    const row = await inspectIntake(prior).catch(checkFailure)
     update(row)
     if (row.state === 'ready') checked.value = row.manifestDigest
   }, '已核对原件、授权和文件摘要')
@@ -215,8 +217,8 @@ function inspect() {
 function confirm() {
   const row = current.value
   if (!row || confirmReason.value) return
-  return op.submit(async (key) => {
-    const saved = await (op.key ? inspectIntake(row.intakeId) : confirmIntake(key, row)).catch(checkFailure)
+  return op.submit(async ({ requestId, lookupOnly }) => {
+    const saved = await (lookupOnly ? inspectIntake(row) : confirmIntake(requestId, row)).catch(checkFailure)
     if (!saved.jobId || saved.manifestDigest !== row.manifestDigest)
       throw new PlatformError(409, 'DELIVERY_UNKNOWN')
     update(saved)
@@ -225,7 +227,7 @@ function confirm() {
 onMounted(refresh)
 </script>
 <template>
-  <ResourceNotice :op="op" />
+  <ResourceNotice :op="op" :retry-label="staged.length ? '按原号核对后继续本批上传' : undefined" />
   <div class="intakes">
     <section class="p-panel p-stack">
       <div class="p-row p-between">
@@ -284,8 +286,9 @@ onMounted(refresh)
       >
         <label class="p-field"
           >按顺序补入空位
+          <Btn v-if="op.reason" class="secondary" :why="op.reason">选择原件</Btn>
           <input
-            v-if="!op.reason"
+            v-else
             :key="picker"
             type="file"
             multiple
@@ -303,9 +306,10 @@ onMounted(refresh)
           个字符。当前模型还可接收 {{ current.modelRemainingBytes.toLocaleString('zh-CN') }} 个 UTF-8
           字节。文件名和分隔符也计入，文档按提取后的文本核对。</span
         >
-        <label v-if="selection.later.length && !op.reason" class="p-field"
+        <label v-if="selection.later.length" class="p-field"
           >留到第 2 批的原件
-          <select v-model="deferred">
+          <Btn v-if="op.reason" class="secondary" :why="op.reason">{{ selection.later[0].name }}</Btn>
+          <select v-else v-model="deferred">
             <option v-for="(file, i) in staged" :key="i" :value="i">
               {{ i + 1 }}. {{ file.name }} · {{ size(file.size) }}
             </option>
@@ -371,7 +375,11 @@ onMounted(refresh)
     <form v-else-if="can('intakes.create')" class="p-panel p-stack" @submit.prevent="create">
       <h2>新建材料清单</h2>
       <label class="p-field"
-        >处理助手<select v-model="basis" required>
+        >处理助手
+        <Btn v-if="op.reason" class="secondary" :why="op.reason">
+          {{ agent ? agent.title + ' · 版本 ' + agent.version + ' · ' + agent.target : '选择处理助手' }}
+        </Btn>
+        <select v-else v-model="basis" required>
           <option value="">选择能接收文件的助手</option>
           <option v-for="a in agents" :key="a.basisId" :value="a.basisId">
             {{ a.title }} · 版本 {{ a.version }} · {{ a.target }}

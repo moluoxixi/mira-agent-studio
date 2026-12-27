@@ -1,5 +1,4 @@
 export {
-  initLibraryRegistry,
   bindPlatformLibrary,
   storedServices,
   platformLibraryState,
@@ -7,17 +6,7 @@ export {
   requireLibraryAdmin,
 } from './platform-library.ts'
 export { changeKnowledge } from './commands.ts'
-export { Knowledge, excerpt, library, retrieve, searchLibrary } from './knowledge.ts'
-export {
-  jobOrigins,
-  jobSourcesCurrent,
-  jobSourcesVisible,
-  libraryScope,
-  mergeOrigins,
-  policyStamp,
-  projectedLibrary,
-  sourcesAvailable,
-} from './library-access.ts'
+export { Knowledge, excerpt, library, searchLibrary } from './knowledge.ts'
 export {
   confirmWording,
   recallableMemories,
@@ -25,11 +14,4 @@ export {
   reviewReason,
   storedMemories,
 } from './policy-doc-memory.ts'
-export { original, policyText } from './policy-doc-source.ts'
-export {
-  assertPolicyCurrent,
-  bindPolicySources,
-  initPolicyDoc,
-  policyTodos,
-  verifyPolicyAnswer,
-} from './policy-doc.ts'
+export { assertPolicyCurrent, policyTodos, verifyPolicyAnswer } from './policy-doc.ts'

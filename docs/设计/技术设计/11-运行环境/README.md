@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [10 对话与任务](../10-对话与任务/README.md)　/　下一章 [12 协作与A2A](../12-协作与A2A/README.md)　/　交互对应 [11 企业接入与资源配置](../../交互设计/11-团队与平台设置/README.md) · [06 对话与任务](../../交互设计/06-对话与任务/README.md)
 
-**企业接入规则。** 运行环境属于租户，具体开放范围由企业动作与资源关系限定。新分配号按五项生成，已发请求保留原号至查清。下文涉及历史团队或本地审批的源码仅作历史审核证据，不属于当前产品接口、权限边界或数据输入。
+**企业接入规则。** 运行环境属于租户，具体开放范围由企业动作与资源关系限定。新分配号按五项生成，已发请求保留原号至查清。
 
 **一套运行环境由沙箱与 Harness 组成。** 模板、镜像、通道、步骤和权限上限随绑定固定。当前从 Agent 配置里选择已有环境。第 06 节描述配置 Agent 时按两项组合选择已有的已发布环境。发起对话只使用这个 Agent 的绑定。沙箱提供工作区，Harness 在其中协调回合，控制端核验权限、预算、工具和数据交付。
 
@@ -16,20 +16,20 @@
 
 | 层次 | 当前实现 | 生命周期 |
 | --- | --- | --- |
-| 业务空间环境 | 名称、执行引擎、沙箱提供方、步数、操作权限、外部访问、启用与修订 | 空间环境管理员维护，指定具体沙箱还需部署权限。每个空间最多 12 套 |
-| 工作区提供方 | 跟随部署或 OpenSandbox | 启用时实际探测分配与回收，记录解析出的提供方和镜像标识 |
-| Harness | 业务可选 DSH 0.2.3a3 和 Codex 0.177.3。另有 1.0.0 的接入示例 | 跟随隔离镜像发布。示例只用于接入验证，业务选择器不开放 |
+| 业务空间环境 | 已发布的套件修订、环境配置和准用范围 | 管理员按资格绑定到当前空间，助手保存明确选择 |
+| 工作区提供方 | OpenSandbox Fast 与阿里云 Agent Sandbox 各有独立适配器 | 所选组合分别核实分配、握手、工作区恢复和回收 |
+| Harness | DSH 与 Codex 分别核对引擎和协议版本 | 只开放当前部署验证并发布的组合 |
 | 现行临时工作区 | 普通用户、关闭对外网络、只读根目录、限定资源 | 当前握手要求 UID 65532、1 个 CPU、64 个进程、512 MiB 内存。持久版本见第 08 节 |
 | 执行通道 | 本机管道，或控制端到独立节点的私有 HTTP 通道 | 绑定一个实例、任务、尝试、引擎和镜像，不在工作区内保存团队凭据 |
 | 权威状态 | 控制端业务库保存任务、运行、步骤、租约和回执 | 重启后按已持久化记录处理。不能靠容器是否还在判定任务成功 |
 
-默认「标准办公」环境选择 DSH，步数为 5。新环境可设 2 至 9 轮，启用前必须通过策略、引擎运行和工作区回收检查。编辑时核对修订与名称冲突。正式配置必须显式保存 `enforceAll=true`，缺失或为假时拒绝启用和执行。工具和外连限制同时覆盖手动、分步及委托。已有任务续办仍按保存的环境处理，当前策略若比原先严格到无法继续，就要求按现有权限重新提交。
+「运行环境」展示登记组合和检查结果。保存与销毁、跨节点恢复是两次独立演练。发布后绑定到当前空间才可选用。切换环境、镜像或策略时核对新修订，不能改写已有助手的绑定。
 
 配置独立沙箱时，先成功取得工作区，再进入需要执行的动作。无沙箱的运行服务只能用于隔离开发检查，不能作为正式业务运行路径，也不能据此认定已经发生隔离运行。追溯时看具体运行的隔离记录、引擎版本和回收状态。
 
-**运行套件设计要求（待实现）。** 沙箱与 Harness 可独立开发和换版，产品按完整运行套件验证发布。一个 Agent 发布版本绑定一套完整环境。实际执行前按对应 Agent 和环境版本验证。
+**运行套件设计要求。** 沙箱与 Harness 可独立开发和换版，产品按完整运行套件验证发布。一个 Agent 发布版本绑定一套完整环境。实际执行前按对应 Agent 和环境版本验证。
 
-OpenSandbox 与阿里云 Agent Sandbox 均须通过适配器接入。各自的适配器处理实例分配、检查、续期与回收，执行通道负责启动进程、传输协议帧和中断处理。阿里云接入尚未实现，也未联验。
+OpenSandbox 与阿里云 Agent Sandbox 分别通过适配器处理实例分配、检查、续期与回收。执行通道负责启动进程、传输协议帧和中断处理。阿里云接口模拟只核对适配协议，真实云资源、地域、网络、读回和销毁须分别实联验证。
 
 沙箱模板描述启动配置。逻辑实例只属于一次执行。物理资源按规则销毁或限时交还原会话。独立的持久工作区不随实例删除。实例启动成功不能代替整套套件契约验证。
 
@@ -50,7 +50,7 @@ OpenSandbox 与阿里云 Agent Sandbox 均须通过适配器接入。各自的�
 
 ### 一轮的消息
 
-`ready` 协商协议版本 1、引擎与版本、最大轮数和 `model`、`proposal`、`usage` 能力。目标协议要求完整握手，缺项、未知版本或能力不符时拒绝，镜像白名单不能绕过。单帧上限 1 MiB。运行总超时由 `MIRA_RUN_TIMEOUT_MS` 指定，可选 1000 至 120000 毫秒，默认 120000。握手另有各自的等待期限。
+`ready` 协商协议版本 1、引擎与版本、最大轮数和 `model`、`proposal`、`usage` 能力。目标协议要求完整握手，缺项、未知版本或能力不符时拒绝，镜像白名单不能绕过。单帧上限 1 MiB。执行总时限以及收尾提前量按所选套件和实例租约检查。
 
 1. 控制端根据当轮获准材料组织系统指令、当前消息和历史，通过 `turn` 发送回合序号和是否允许规划。
 2. Harness 通过容器内通道提出 `generate`。控制端核对输入摘要、序号、运行权限、模型和预算后才实际调用模型。等待生成请求的协议时限为 20 秒。
@@ -64,9 +64,9 @@ OpenSandbox 与阿里云 Agent Sandbox 均须通过适配器接入。各自的�
 
 ### 进度回传和仍在工作的判断
 
-平台把沙箱准备和就绪、模型请求与首个输出、知识检索、业务工具、协作、核验、释放等节点转为活动事件。`round` 表示当前轮，`delegated` 标记协作者。浏览器能显示“正在请求模型”或“正在等待协作”，即使正文要等完整结果才可见。模型长时间没有输出时，运行服务约每 750 毫秒重新检查访问、任务上下文与取消信号。它不会伪造生成进度。
+运行记录区分沙箱准备、模型请求、知识检索、业务操作、协作、核验与资源释放。工作台按任务和尝试读取获准的状态和回答。订阅仍连接时，最近一条状态也可能早已发出。收到连接心跳不能推断模型正在生成或业务已处理。
 
-控制端通过[受控模型调用](../09-模型与连接/README.md#model-contract)核最终输入和实际接收方。Harness 只能提出本步所需内容或工具建议，不指定提供商、代替审批、持有模型密钥、直接发送或按自身缓存恢复已失权材料。断流先核调用状态，不借更换节点或模型再次生成。
+控制端通过[受控模型调用](../09-模型与连接/README.md#两个后端遵守的模型调用契约)核最终输入和实际接收方。Harness 只能提出本步所需内容或工具建议，不指定提供商、代替审批、持有模型密钥、直接发送或按自身缓存恢复已失权材料。断流先核调用状态，不借更换节点或模型再次生成。
 
 | 信号 | 说明 | 不足以证明 |
 | --- | --- | --- |
@@ -82,9 +82,9 @@ OpenSandbox 与阿里云 Agent Sandbox 均须通过适配器接入。各自的�
 
 ### 部署节点与任务执行权
 
-控制进程负责领取到期且处于排队或定时状态的任务。`jobLeases` 按任务保存尝试、所有者、代次、心跳和到期时间。当前租期 18 秒，按四分之一租期续约。领取时比对任务更新时间与尝试。后续尝试使用新的执行权和递增代次，旧执行权失效后不能继续提交结果。
+任务和实例分别核对持有人、代次及有效期。领取时核对当前任务、尝试和调度条件。接管后旧持有人不能继续提交结果。需要收尾时先核对原资源，不能让两个执行者同时对外操作。
 
-独立节点只负责指定执行实例。控制端可以登记最多 16 个节点，以健康、容量、镜像和套件契约决定分配。节点没有团队数据库、队列、模型或 MCP 的长期访问凭据。可在资源允许时预热尚未交给任务的工作区，控制端和节点各自有并发上限。预热耗尽时仍以实际可用名额为准。
+执行节点只负责指定实例。按健康、容量、镜像和套件契约决定分配。节点不持有控制库、模型或 MCP 的长期访问凭据。下表列出节点私有通道，工作台不能直接调用。
 
 | 私有接口 | 交换内容 |
 | --- | --- |
@@ -97,11 +97,11 @@ OpenSandbox 与阿里云 Agent Sandbox 均须通过适配器接入。各自的�
 
 每节点使用独立身份和有时限的签名请求。节点的 `delivery.sqlite` 开启 SQLite WAL，限量保存响应凭证和序号，不持久化指令原文、模型答案和工具参数。控制端保存进度后确认，节点删掉已确认回执。节点重启将中断的执行标出。现有换节点逻辑能利用内存重组 SDK 交互，不能保证重启后复原已删除内容。任务事件、节点确认和来源补拉的差别见[对话与任务](../10-对话与任务/README.md)第 06 节。
 
-## 05　Session 绑定与 Runtime Instance（设计草稿）
+## 05　Session 绑定与 Runtime Instance
 
 ![实例收尾与恢复](05-实例收尾与恢复.svg)
 
-**设计状态（待实现）。** 本节为双后端目标。现有源码供对照，不代表已经具备完整登记、权威提交和跨进程恢复能力。
+**验证范围。** 本地 DB03 分别登记任务、实例、执行租约、资源观察和释放意图。下列跨进程与云上恢复条件须按当前安装、套件和提供方验证。单次回环演练不代表现场可用。
 
 ### 环境版本、套件版本与实例记录
 
@@ -194,7 +194,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 - `released` 要求实际终止、本地清理、适用的停写和原挂载失效有证。允许由终止导致挂载失效，须取得组合证据。永久副本清理单独记账。只缺结案按当前任务租约核原意图与结果后补记。
 - `cleanup-pending` 保留配额，找到原资源按已登记的阶段继续收尾。确认从未分配且不会迟建才记 `failed`。超时只升级告警。
 
-当前 runner 的实际顺序按文件如下。`remote-runner.ts` 的 `close()` 请求 live receipt 的 `/cancel`，检查 links，再更新内存中的 `audit.state` 并释放容量。它不直接持久化 `IsolationRecord`。`sandbox.ts` 的 `close()` 先停本地进程，调用 `lease.cleanup()` 或控制器 release，再调用 `Leases.finish`，之后才更新内存中的 `audit.state` 并释放容量。`execute.ts` 只有在 runtime 返回后才调用 `repo.save` 保存 hold、done 或 error，取消和服务停止路径另有 paused 分支。
+回收以控制端的 `m_release_intent` 和受信资源观察为准，进程关闭和节点本地容量释放均不能代替资源去向证明。演练需分别对照控制库的运行、实例、双租约和回收状态。
 
 握手失败或恢复失败的已分配实例先登记意图，注明是否产生可用版本，再安全回收。恢复扫描覆盖创建失联、收尾、交还未明、保管到期、释放、未知、凭证齐备后缺结案及仅待查单。旧证据供当前持有人复核，旧持有人不能再写。首次确认被拒或领取前取消按状态和修订结束，无运行不要求收尾意图。
 
@@ -219,17 +219,15 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 上述用例用于验证新环境管理设计。对外启用哪项能力，就需要对应的登记、持久化和节点回执证据。涉及 A2A 或外部写入时另验协作和业务回执。
 
-### 与现有 contracts、domain 和 runner 类型的对照
+### 运行契约与持久化记录
 
-| 设计对象 | 当前代码载体 | 需要补充或明确的内容 |
+| 对象 | 当前 DB03 记录 | 核对条件 |
 | --- | --- | --- |
-| Agent 与会话绑定 | Agent 发布记录、`Conversation`、`StoredConversation` | 发布记录持久化一套完整环境和套件引用。会话保存入口和本地协作路径快照，任务从中读原绑定 |
-| job 与 run 归属 | `WorkItem.session`、`WorkItem.id`、`WorkItem.attempt`，见 `packages/domain/src/web.ts` | 明确 `sessionId`、`jobId` 与 `attempt` 的正式 wire 命名，不提供旧字段映射 |
-| run 记录 | `Run.id`、`Run.job`、`Run.parent`，见 `packages/domain/src/types.ts` | 显式记录会话、任务、尝试、运行号、父运行号、任务代次、执行方式。委托另存稳定委托号、请求摘要和原目标 |
-| 实例 | `IsolationRecord` 的 `provider`、`engine`、`engineVersion`、`image`、`state`、`receipt`、`remote` | 补齐 `instanceId`、`runId`、实际绑定、`imageDigest`、`status` 和两条租约的独立标识 |
-| runner 传输 | `ExecutionOwner` 与 `RunSpec`，见 `packages/runner/src/ports.ts` 和 `packages/runner/src/worker-wire.ts` | 保留 `attempt`、`epoch`、`job`、`run` 的 fencing 语义，并在实例创建协议中携带 session、suite 和 instance 归属 |
-
-上述类型目前只作为核对依据，本次不修改源码。目标实现还须保证 `Run.id` 与 `runId` 的唯一映射，`Run.parent` 与 `parentRunId` 的唯一映射，以及现有 `IsolationRecord.state` 与 instance `status` 的状态映射规则。
+| 会话与绑定 | `m_conversation`、`m_session_binding` | 核实原入口、助手版本及使用路径 |
+| 任务与尝试 | `m_job`、`m_job_attempt`、`m_job_lease` | 按 `sessionId`、`jobId`、`attemptId` 区分任务及持有者 |
+| 执行与实例 | `m_execution_run`、`m_runtime_instance`、`m_instance_lease` | 核实运行、套件、实例和有效持有者 |
+| 资源与收尾 | `m_provider_resource`、`m_resource_observation`、`m_release_intent` | 依据原分配号检查资源去向，区分未发、未知、已释放和待结案 |
+| 节点传输 | `packages/runner/src/runtime-protocol.ts` | 校验握手、帧、回合和控制端确认。传输回执不代替任务、业务或文件的持久化记录 |
 
 ### 不变量与未决验证项
 
@@ -241,7 +239,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 仍需验证的项目包括套件登记与环境修订的持久化、session 的完整绑定策略、远端节点切换时 instanceId 与 receipt 的关系、清理租约的幂等性、旧回执在 job event 和任务快照中的拒绝条件，以及协作深度容量在父子并发下的上限。
 
-## 06　环境管理与跨后端执行通道（待实现）
+## 06　环境管理与跨后端执行通道
 
 ![Agent 绑定到实例回收](06-Agent绑定到实例回收.svg)
 
@@ -277,7 +275,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 重连只允许回到同一被核实的运行与实例。无法确定资源是否仍在、原通道是否停止或写操作是否已完成时，按原记录核对并阻断新动作。仅凭控制通道关闭不能判定释放成功。提供方无法回查时保留待核对记录并提示人工处理。恢复操作不得切换供应商或改用另一种 Harness。
 
-## 07　创建失联与回收凭证（待实现）
+## 07　创建失联与回收凭证
 
 ![创建结果核对](07-创建结果核对.svg)
 
@@ -302,7 +300,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 2. 获授权的运维人员只查看所需的脱敏归属与证据。复查须记录操作者、结论、时间和依据。冲突继续待核对，不提供手动假定成功的入口。冻结租户或成员撤权后仍可受限查单、清理和审计。
 3. 本地资源逐一核清后，仍要检查业务动作、远端委托及任务是否结束。已释放且确需继续运算时，获准后在原会话下开启新尝试。单纯缺少结案记录时只补交终态，不能再调用原动作。
 
-## 08　沙箱销毁后接续原会话（待实现）
+## 08　沙箱销毁后接续原会话
 
 ![沙箱销毁后接续原会话](08-沙箱销毁后接续原会话.svg)
 
@@ -310,7 +308,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 **恢复前核对。** 锁定原会话、使用关系、Agent 精确版本、依赖边、环境和实际尝试。验证当前人员关系、授权路径、续办期限与文件逐项可用性。失效内容不得借挂载、快照、原生历史或远程缓存重新进入模型。无法分离时隔离工作区。改版或改范围不复用原工作盘和连接。只补记回执时不分配实例。
 
-**资源回收。** 预留绑定原申请、供应方、持有人、尝试与截止时间。预留、已认领、创建未知、释放待确认和确认归还分开计数。部分成功逐项补偿，未知占用不得提前归还。无容量的可选协作按已批降级或保存等待并释放父实例。撤权先阻断新动作，终止受影响读写和外送并确认。失联后由仅具清理权的主体核销。旧执行者回连不得提交。见[等待与接管](../10-对话与任务/README.md#resume)。
+**资源回收。** 预留绑定原申请、供应方、持有人、尝试与截止时间。预留、已认领、创建未知、释放待确认和确认归还分开计数。部分成功逐项补偿，未知占用不得提前归还。无容量的可选协作按已批降级或保存等待并释放父实例。撤权先阻断新动作，终止受影响读写和外送并确认。失联后由仅具清理权的主体核销。旧执行者回连不得提交。见[等待与接管](../10-对话与任务/README.md#同一事项续办和新请求的界线)。
 
 | 记录 | 归属与内容 | 验证条件 |
 | --- | --- | --- |
@@ -352,7 +350,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 **补充实验。** 本地使用真实 Codex 0.177.3、DSH 0.2.3a3 和模拟模型，分别执行四轮连续提问。保持同一进程的对照组与每轮结束后换进程、恢复工作文件和历史、重建代理的实验组，均发出四次请求。各轮的合成问答标记依次出现且各一次。DSH 的原项目补丁与启用检查点策略的副本均在确认历史写入后通过。这里只验证引擎到回环代理，未验证平台网关、云端挂载和工具调用。
 
-### 生命周期由环境管理（待实现）
+### 生命周期由环境管理
 
 阿里云极速版与 OpenSandbox Fast Sandbox 分别核准入和恢复。现有 Docker 执行记录、阿里云模拟与节点副本演练分开留证。正式环境管理由申报安装按同一套件清单校验。可直连受信执行节点，无须另一业务后端提供调度。节点不决定用户权限、企业批准或最终结案。只验已存在的工具进程，也不能替代从原工作台发起的独立安装验收。
 
@@ -372,17 +370,20 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 ### 实现入口
 
-- [环境定义](../../../../packages/domain/src/execution.ts)　`packages/domain/src/execution.ts`
-- [保存与探测](../../../../apps/api/src/modules/execution/environments.ts)　`apps/api/src/modules/execution/environments.ts`
-- [可见状态与配置](../../../../apps/web/src/modules/settings/environments/index.vue)　`apps/web/src/modules/settings/environments/index.vue`
-- [协议协商](../../../../packages/runner/src/runtime-protocol.ts)　`packages/runner/src/runtime-protocol.ts`
+- [运行环境](../../../../apps/web/src/modules/settings/environments/pages/platform/index.vue)　`apps/web/src/modules/settings/environments/pages/platform/index.vue`
+- [环境目录](../../../../apps/web/src/modules/settings/runtime-catalog/pages/platform/index.vue)　`apps/web/src/modules/settings/runtime-catalog/pages/platform/index.vue`
+- [Java 运行控制](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java`
+- [Hono 运行控制](../../../../apps/api-hono/src/modules/runtime/service.ts)　`apps/api-hono/src/modules/runtime/service.ts`
+- [Java 双租约](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java`
+- [Hono 双租约](../../../../apps/api-hono/src/modules/runtime/leases.ts)　`apps/api-hono/src/modules/runtime/leases.ts`
+- [独立节点](../../../../apps/executor/src/main.ts)　`apps/executor/src/main.ts`
+- [运行协议](../../../../packages/runner/src/runtime-protocol.ts)　`packages/runner/src/runtime-protocol.ts`
 - [回合管理](../../../../packages/runner/src/harness.ts)　`packages/runner/src/harness.ts`
-- [沙箱控制](../../../../packages/runner/src/sandbox.ts)　`packages/runner/src/sandbox.ts`
-- [预热池](../../../../packages/runner/src/warm-pool.ts)　`packages/runner/src/warm-pool.ts`
-- [沙箱内入口](../../../../deploy/sandbox/worker.py)　`deploy/sandbox/worker.py`
-- [节点调用](../../../../apps/api/src/modules/execution/remote-runner.ts)　`apps/api/src/modules/execution/remote-runner.ts`
-- [节点响应记录](../../../../apps/executor/src/journal/worker-log.ts)　`apps/executor/src/journal/worker-log.ts`
-- [任务租约](../../../../apps/api/src/modules/jobs/job-ownership.ts)　`apps/api/src/modules/jobs/job-ownership.ts`
+- [Fast 适配](../../../../packages/runner/src/fast.ts)　`packages/runner/src/fast.ts`
+- [阿里云适配](../../../../packages/runner/src/aliyun.ts)　`packages/runner/src/aliyun.ts`
+- [工作区校验](../../../../packages/runner/src/checkpoint.ts)　`packages/runner/src/checkpoint.ts`
+- [隔离回归](../../../../tests/platform/db03-runtime.test.mjs)　`tests/platform/db03-runtime.test.mjs`
+- [原会话恢复样本](../../../../tests/platform/harness-resume.test.mjs)　`tests/platform/harness-resume.test.mjs`
 
 ---
 

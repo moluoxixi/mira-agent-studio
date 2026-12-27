@@ -15,33 +15,33 @@ import {
   text,
 } from '../core/public.ts'
 import { consume, time, type DeliveryProof } from './delivery.ts'
-import type { Db03Access } from './access.ts'
+import type { AccessPolicy } from './access.ts'
 
 function restrict(db: Database, tenant: string, member: string, scope: string, deny: boolean) {
   const now = Date.now()
   if (scope === 'enterprise') {
-    db.update('identity.frozen', Number(deny), tenant)
-    db.update('identity.expire', now, tenant)
+    db.access.identityFrozen({ identityFrozen: Number(deny), tenantId: tenant })
+    db.access.identityExpire({ revokedMs: now, tenantId: tenant })
     return
   }
   if (scope !== 'identity' && scope !== 'application') return
-  db.update('identity.close', now, tenant, member)
+  db.access.identityClose({ revokedMs: now, tenantId: tenant, memberId: member })
   if (deny && scope === 'identity') {
-    db.update('identity.ownerLost', tenant, tenant, member)
-    db.update('identity.dropMemberships', tenant, member)
+    db.access.identityOwnerLost({ tenantId: tenant, memberId: member })
+    db.access.identityDropMemberships({ tenantId: tenant, memberId: member })
   }
   changed(
-    db.update(
-      scope === 'identity' ? 'identity.denyAccount' : 'identity.denyApplication',
-      Number(deny),
-      Number(deny),
-      tenant,
-      member,
-    ),
+    scope === 'identity'
+      ? db.access.identityDenyAccount({ identityDenied: Number(deny), tenantId: tenant, memberId: member })
+      : db.access.identityDenyApplication({
+          applicationDenied: Number(deny),
+          tenantId: tenant,
+          memberId: member,
+        }),
   )
 }
 
-export function receive(db: Database, access: Db03Access, proof: DeliveryProof) {
+export function receive(db: Database, access: AccessPolicy, proof: DeliveryProof) {
   const { input, tenant } = proof
   shape(
     input,
@@ -85,24 +85,40 @@ export function receive(db: Database, access: Db03Access, proof: DeliveryProof) 
   const fingerprint = digest(input)
   const apply = () => {
     consume(db, 'identity', proof)
-    const prior = db.one('identity.previous', tenant, source, eventId)
-    if (prior && prior.text('digest') === fingerprint) return true
+    const prior = db.access.identityPrevious({ tenantId: tenant, source, eventId })
+    if (prior && prior.digest === fingerprint) return true
     if (!deny) db.requireRecovery()
-    const row = db.one('identity.subject', tenant, proof.source, subjectId)
-    const next = 1 + found(db.one('identity.sequence', tenant, source)).number('seq')
+    const row = db.access.identitySubject({
+      tenantId: tenant,
+      issuerKey: proof.source,
+      subjectKey: subjectId,
+    })
+    const next = 1 + found(db.access.identitySequence({ tenantId: tenant, source })).seq
     if (prior || !row || sequence !== next || !['identity', 'application', 'enterprise'].includes(scope)) {
-      db.update('identity.block', Math.max(next, sequence), tenant)
-      if (deny && row && !prior && sequence > next) restrict(db, tenant, row.text('member_id'), scope, true)
+      db.access.identityBlock({ sequence: Math.max(next, sequence), tenantId: tenant })
+      if (deny && row && !prior && sequence > next) restrict(db, tenant, row.member_id, scope, true)
       return false
     }
-    const member = row.text('member_id')
-    if (revision <= found(db.one('identity.watermark', tenant, source, member, scope)).number('rev')) {
-      db.update('identity.block', sequence, tenant)
+    const member = row.member_id
+    if (
+      revision <=
+      found(db.access.identityWatermark({ tenantId: tenant, source, memberId: member, scope })).rev
+    ) {
+      db.access.identityBlock({ sequence, tenantId: tenant })
       return false
     }
     restrict(db, tenant, member, scope, deny)
-    db.update('identity.delivered', tenant, member, source, revision, eventId, fingerprint, sequence, scope)
-    db.update('identity.advance', tenant, sequence)
+    db.access.identityDelivered({
+      tenantId: tenant,
+      memberId: member,
+      source,
+      revision,
+      eventId,
+      digest: fingerprint,
+      sequence,
+      scope,
+    })
+    db.access.identityAdvance({ tenantId: tenant, identityGap: sequence })
     access.audit(tenant, member, 'identity.' + scope, hash(source, eventId), fingerprint, {
       revision,
       denied: deny,

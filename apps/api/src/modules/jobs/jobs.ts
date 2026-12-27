@@ -1,4 +1,5 @@
-import { trimJobEvents } from './job-events.ts'
+import { jobsQueries } from './repository.generated.ts'
+import { trimJobEvents } from '../job-events/public.ts'
 import { childSnapshot, CancelRemote } from '../../protocols/public.ts'
 import { setOperationOutcome } from '../operations/public.ts'
 import { tickTerminal } from './terminal-notices.ts'
@@ -10,7 +11,7 @@ import { tickRetention } from '../retention/public.ts'
 import { tickQuality } from '../quality/public.ts'
 import { nextStep } from '@mira/domain/business'
 import type { OperationState } from '@mira/contracts/operations'
-import { assignReviewer } from './approvals.ts'
+import { assignReviewer } from '../job-review/public.ts'
 import { Staff } from '../staff/public.ts'
 import { type Action } from '@mira/domain/types'
 import type { WorkItem } from '@mira/domain/web'
@@ -22,14 +23,14 @@ import type { Store } from '../../infrastructure/storage/store.ts'
 import { JobRepository, parse, request, type Grant } from './repository.ts'
 import { JobActivity, cancellationNotice } from './activity.ts'
 import { list as listJobs, agentTasks } from './queries.ts'
-import { originalAttachment, exportContent } from './exports.ts'
+import { exportContent } from './exports.ts'
 import { enqueue } from './enqueue.ts'
 import { update } from './update.ts'
 import { execute } from './execute.ts'
 
 export class Jobs {
   store: Store
-  runtime: Runtime
+  runtime: Runtime<Store>
   staff: Staff
   private readonly repo: JobRepository
   private readonly activity: JobActivity
@@ -39,7 +40,7 @@ export class Jobs {
   private deliveryTick = 0
   private dispatcher?: JobDispatcher
   private drained?: Promise<void>
-  constructor(runtime: Runtime, dispatcher?: JobDispatcher) {
+  constructor(runtime: Runtime<Store>, dispatcher?: JobDispatcher) {
     this.dispatcher = dispatcher
     this.runtime = runtime
     this.store = runtime.store
@@ -70,9 +71,6 @@ export class Jobs {
   agentTasks(user: string, teamId: string, agent: string) {
     return agentTasks(this.repo, user, teamId, agent)
   }
-  originalAttachment(user: string, x: Action) {
-    return originalAttachment(this.repo, user, x)
-  }
   exportContent(user: string, x: Action, audit = true) {
     return exportContent(this.repo, user, x, audit)
   }
@@ -101,8 +99,8 @@ export class Jobs {
     // The single-writer instance lock is held before this startup sweep.
     // No automatic replay of an in-flight request after an unclean stop.
     this.store.atomic(() => {
-      this.store.db.exec('UPDATE jobLeases SET until=0 WHERE until<>0')
-      for (const row of this.store.db.prepare("SELECT body FROM jobs WHERE status='running'").all()) {
+      jobsQueries(this.store.db).updateJobLeasesUntil({})
+      for (const row of jobsQueries(this.store.db).listJobsBodyByStatus({})) {
         const item = parse<WorkItem>(row)
         item.status = 'paused'
         for (const s of item.progress?.steps || []) {
@@ -113,11 +111,11 @@ export class Jobs {
             continue
           }
           if (s.kind !== 'operation' || s.status !== 'running') continue
-          const ledger = this.store.db
-            .prepare(
-              "SELECT json_extract(body,'$.state') AS state FROM operations WHERE team=? AND id=? AND job=?",
-            )
-            .get(item.team, s.id, item.id)
+          const ledger = jobsQueries(this.store.db).getOperationsStateByTeamIdJob({
+            team: item.team,
+            id: s.id,
+            job: item.id,
+          })
           const state = ledger?.state as OperationState | undefined
           setOperationOutcome(s, !state || state === 'sending' ? 'unknown' : state)
           s.updated = Date.now()
@@ -131,9 +129,7 @@ export class Jobs {
     })
     this.dispatcher?.start(async (id, attempt) => {
       if (this.activity.closing || (this.store.control && !this.store.control.info().online)) return
-      const row = this.store.db
-        .prepare("SELECT body FROM jobs WHERE id=? AND status IN ('scheduled','queued') AND due<=?")
-        .get(id, Date.now())
+      const row = jobsQueries(this.store.db).getJobsBodyByIdStatus({ id, due: Date.now() })
       if (!row) return
       const item = parse<WorkItem>(row)
       if (item.attempt === attempt) await this.take(item)
@@ -180,9 +176,7 @@ export class Jobs {
       return
     }
     this.nextEnterpriseCheck = Date.now() + 15000
-    const tasks = this.store.db
-      .prepare("SELECT body FROM jobs WHERE status IN ('scheduled','approval','queued')")
-      .all()
+    const tasks = jobsQueries(this.store.db).listJobsBodyByStatusForInvalidate({})
     if (!this.store.enterprise) for (const row of tasks) this.revalidate(parse<WorkItem>(row))
     this.seenRevision = this.store.revision
     if (this.store.enterprise && tasks.length && !this.pendingReview) {
@@ -233,31 +227,14 @@ export class Jobs {
         if (this.activity.closing) return
         for (const item of items) {
           if (this.activity.active.has(item.id)) continue
-          const row = this.store.db
-            .prepare('SELECT body FROM jobs WHERE id=? AND status=? AND updated=?')
-            .get(item.id, item.status, item.updated)
+          const row = jobsQueries(this.store.db).getJobsBodyByIdStatusUpdated({
+            id: item.id,
+            status: item.status,
+            updated: item.updated,
+          })
           if (row && row.body === JSON.stringify(item)) this.revalidate(item)
         }
       })
-    }
-  }
-  async prepareReview(user: string, x: Action, signal: AbortSignal) {
-    const platform = this.store.enterprise
-    if (!platform || typeof x.team !== 'string') return
-    const { team, me } = this.store.space(user, x.team)
-    if (!platform.service(team.id, user)) return
-    // Only load owners of reviews assigned to this account. The caller
-    // cannot select another identity or use its credential for retrieval.
-    const rows = this.store.db
-      .prepare(
-        `SELECT DISTINCT user FROM jobs WHERE team=? AND
-      json_extract(body,'$.assignedReviewer')=? AND user<>? AND
-      ((?='list' AND status='approval') OR id=?)`,
-      )
-      .all(team.id, me.id, user, x.op, typeof x.id === 'string' ? x.id : '')
-    for (const row of rows) {
-      signal.throwIfAborted()
-      await platform.prepare(team.id, String(row.user), signal)
     }
   }
   pump() {
@@ -307,17 +284,13 @@ export class Jobs {
     const staffChanged = this.staff.tick()
     this.invalidate()
     if ((changed || staffChanged) && this.store.control) void this.store.control.flush().catch(() => {})
-    const rows = this.store.db
-      .prepare(
-        "SELECT body FROM jobs WHERE status IN ('scheduled','queued') AND due<=? ORDER BY due,rowid LIMIT 80",
-      )
-      .all(Date.now())
+    const rows = jobsQueries(this.store.db).listJobsBodyByStatusForPump({ due: Date.now() })
     for (const row of rows) {
       if (this.activity.active.size >= 10) break
       const item = parse<WorkItem>(row)
       if (this.dispatcher) {
         if (!this.runtime.busy(item.owner, item.team)) this.dispatcher.offer(item.id, item.attempt)
-      } else this.take(item)
+      } else void this.take(item)
     }
   }
   private take(item: WorkItem) {
@@ -339,7 +312,7 @@ export class Jobs {
       ? platform.library.within(async () => {
           await platform.prepare(item.team, item.owner, ctl.signal)
           if (ctl.signal.aborted || !lease.matches()) return
-          const row = this.store.db.prepare('SELECT updated,status FROM jobs WHERE id=?').get(item.id)
+          const row = jobsQueries(this.store.db).getJobsUpdatedStatusById({ id: item.id })
           if (!row || row.updated !== item.updated || row.status !== item.status) return
           return run()
         })
@@ -348,11 +321,10 @@ export class Jobs {
       .finally(async () => {
         release()
         if (!this.activity.closing) {
-          const current = this.store.db
-            .prepare(
-              "SELECT j.body FROM jobs j JOIN jobLeases l ON j.id=l.job WHERE j.id=? AND l.owner=? AND j.status='running' AND l.until=0",
-            )
-            .get(item.id, lease.owner)
+          const current = jobsQueries(this.store.db).getJobsBodyByIdOwnerStatus({
+            id: item.id,
+            owner: lease.owner,
+          })
           if (current) {
             const saved = parse<WorkItem>(current)
             saved.status = 'paused'

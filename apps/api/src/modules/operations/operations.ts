@@ -1,6 +1,8 @@
-import { recordReceipt } from '../jobs/public.ts'
+import { installOperations } from '../../infrastructure/storage/schema.ts'
+import { operationsQueries } from './repository.generated.ts'
+import { recordReceipt } from '../job-events/public.ts'
 import { beginImpact } from '../governance/public.ts'
-import type { DatabaseSync } from 'node:sqlite'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import type { Action, Run, Space } from '@mira/domain/types'
 import type { Capability, Service } from '@mira/contracts/mcp'
 import type { Member } from '@mira/contracts/identity'
@@ -24,36 +26,31 @@ import {
   permittedResult,
   saveBusinessSettings,
   type Operation,
-} from './business-policy.ts'
+} from '../operation-policy/public.ts'
 import { emitEvent } from '../logs/public.ts'
-import { fetchContext } from '../mcp/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { fetchContext, type ToolResponse } from '../mcp/public.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Identity } from '../connections/public.ts'
 import { beginExternal, endExternal } from '../billing/public.ts'
 
-export function initOperations(db: DatabaseSync) {
-  db.exec(
-    'CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY,team TEXT,job TEXT,at INTEGER,request TEXT,body TEXT);' +
-      'CREATE INDEX IF NOT EXISTS operation_team ON operations(team,at);' +
-      'CREATE INDEX IF NOT EXISTS operation_key ON operations(team,request);' +
-      'CREATE INDEX IF NOT EXISTS operation_job ON operations(job)',
-  )
+export function initOperations(db: Connection) {
+  installOperations(db)
 }
 const parse = (row: Record<string, unknown>) => JSON.parse(String(row.body)) as OperationRecord
 const scope = (m: Member) => fingerprint([m.id, m.access, m.role])
 export const requestKey = (user: string, nonce: string, via: string, caller = '') =>
   fingerprint([user, via, caller, nonce])
-export function checkNewRequest(store: Store, team: string, key: string) {
+export function checkNewRequest(store: Workspace, team: string, key: string) {
   check(
-    !store.db.prepare('SELECT 1 FROM operations WHERE team=? AND request=?').get(team, key),
+    !operationsQueries(store.db).hasOperationsByTeamRequest({ team, request: key }),
     '该请求已有操作记录，请在业务回执中核实，不能重复提交',
     409,
   )
 }
-export function getOperation(store: Store, team: string, id: string) {
+export function getOperation(store: Workspace, team: string, id: string) {
   return parse(
     required(
-      store.db.prepare('SELECT body FROM operations WHERE team=? AND id=?').get(team, text(id, 128)),
+      operationsQueries(store.db).getOperationsBodyByTeamId({ team, id: text(id, 128) }),
       '未找到对应的业务操作',
     ),
   )
@@ -62,7 +59,7 @@ export function getOperation(store: Store, team: string, id: string) {
 // when the generated prose is inconclusive. Never include raw MCP content,
 // delegated/automatic steps, fields from a different policy, or draft replies.
 export function operationResult(
-  store: Store,
+  store: Workspace,
   team: Space,
   user: string,
   job: WorkItem,
@@ -150,15 +147,18 @@ export function operationResult(
     throw error
   }
 }
-function storeRecord(store: Store, r: OperationRecord) {
-  store.db
-    .prepare(
-      'INSERT INTO operations(id,team,job,at,request,body) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,body=excluded.body',
-    )
-    .run(r.id, r.team, r.job, r.at, r.request, JSON.stringify(r))
+function storeRecord(store: Workspace, r: OperationRecord) {
+  operationsQueries(store.db).saveOperations({
+    id: r.id,
+    team: r.team,
+    job: r.job,
+    at: r.at,
+    request: r.request,
+    body: JSON.stringify(r),
+  })
   store.touch(r.team)
 }
-function audit(store: Store, r: OperationRecord) {
+function audit(store: Workspace, r: OperationRecord) {
   recordReceipt(store.db, r)
   const state = r.state
   emitEvent(store, r.team, {
@@ -207,11 +207,9 @@ function audit(store: Store, r: OperationRecord) {
             : 'confirmed',
   })
 }
-export function recoverOperations(store: Store): void {
+export function recoverOperations(store: Workspace): void {
   if (!store.db.isTransaction) return store.atomic(() => recoverOperations(store))
-  for (const row of store.db
-    .prepare("SELECT body FROM operations WHERE json_extract(body,'$.state')='sending'")
-    .all()) {
+  for (const row of operationsQueries(store.db).listOperationsBody({})) {
     const r = parse(row)
     r.state = 'unknown'
     r.updated = Math.max(Date.now(), r.updated + 1)
@@ -219,14 +217,14 @@ export function recoverOperations(store: Store): void {
     audit(store, r)
   }
 }
-export function replacement(store: Store, t: Space, me: Member, id: string) {
+export function replacement(store: Workspace, t: Space, me: Member, id: string) {
   const prev = getOperation(store, t.id, id)
   allow(prev.owner === me.id && prev.actorScope === scope(me) && !prev.lane, '请由原办理人核对原单后另行申请')
   check(prev.state === 'done' && !prev.next, '原单尚未核对成功或已关联补救操作')
   return prev
 }
 type Start = {
-  store: Store
+  store: Workspace
   team: Space
   run: Run
   actor: Identity
@@ -239,8 +237,7 @@ function runningJob({ store, run, team }: Start) {
   const j: WorkItem | undefined = run.job
     ? JSON.parse(
         String(
-          required(store.db.prepare('SELECT body FROM jobs WHERE team=? AND id=?').get(team.id, run.job))
-            .body,
+          required(operationsQueries(store.db).getJobsBodyByTeamId({ team: team.id, id: run.job })).body,
         ),
       )
     : undefined
@@ -296,7 +293,7 @@ function begin(x: Start) {
     }
     const amount = rule?.amountField ? Number(op.args[rule.amountField]) : undefined
     const key = requestKey(run.user, j?.messageId || j?.id || run.id, j?.via || 'web', j?.caller)
-    const existing = store.db.prepare('SELECT body FROM operations WHERE id=?').get(s.id)
+    const existing = operationsQueries(store.db).getOperationsBodyById({ id: s.id })
     if (existing) {
       const prev = parse(existing)
       check(
@@ -355,7 +352,7 @@ function reference(value: unknown) {
   check(/^[\p{L}\p{N}_.\/-]+$/u.test(id) && !/^eyJ|^bearer|^sk-/i.test(id), '请仅登记业务单号或凭证编号')
   return id
 }
-function finish(store: Store, r: OperationRecord, state: OperationState, receipt?: string) {
+function finish(store: Workspace, r: OperationRecord, state: OperationState, receipt?: string) {
   return store.atomic(() => {
     const current = getOperation(store, r.team, r.id)
     if (current.state !== 'sending') return current.state
@@ -367,7 +364,6 @@ function finish(store: Store, r: OperationRecord, state: OperationState, receipt
     return state
   })
 }
-export type ToolResponse = { isError?: unknown; structuredContent?: unknown; _meta?: unknown }
 function facts(result: ToolResponse) {
   const payload = result.structuredContent
   return (payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}) as Record<
@@ -438,7 +434,7 @@ export function operationHooks(x: Start, guard: () => void) {
 const currentApproval = (t: Space, m: Member, r: OperationRecord) =>
   m.id !== r.owner && m.id !== r.delegate && eligibleForTool(t, m, { service: r.service, cap: r.tool })
 const sameOwner = (m: Member, r: OperationRecord) => m.id === r.owner && scope(m) === r.actorScope
-function lookupContext(store: Store, teamId: string, user: string, id: string) {
+function lookupContext(store: Workspace, teamId: string, user: string, id: string) {
   const { team, me } = store.space(user, teamId)
   const r = getOperation(store, team.id, id)
   allow(sameOwner(me, r) && !r.lane && ['accepted', 'unknown'].includes(r.state), '请由原办理人核对未结操作')
@@ -466,7 +462,7 @@ function lookupContext(store: Store, teamId: string, user: string, id: string) {
   return { team, r, service, cap, endpoint }
 }
 function reconcile(
-  store: Store,
+  store: Workspace,
   teamId: string,
   user: string,
   id: string,
@@ -487,7 +483,7 @@ function reconcile(
     r.evidence = evidence
     r.checkedBy = user
     storeRecord(store, r)
-    const row = store.db.prepare('SELECT body FROM jobs WHERE id=? AND team=?').get(r.job, team.id)
+    const row = operationsQueries(store.db).getJobsBodyByIdTeam({ id: r.job, team: team.id })
     if (row) {
       const j = JSON.parse(String(row.body)) as WorkItem
       const s = j.progress?.steps.find((s) => s.id === r.id)
@@ -499,9 +495,11 @@ function reconcile(
         j.error = s.detail + '，后续步骤未自动执行'
         j.updated = Math.max(r.updated, j.updated + 1)
         j.history.push({ at: r.updated, text: j.error })
-        store.db
-          .prepare('UPDATE jobs SET updated=?,body=? WHERE id=?')
-          .run(j.updated, JSON.stringify(j), r.job)
+        operationsQueries(store.db).updateJobsUpdatedBodyById({
+          updated: j.updated,
+          body: JSON.stringify(j),
+          id: r.job,
+        })
       }
     }
     audit(store, r)
@@ -514,14 +512,14 @@ function reconcile(
     })
   })
 }
-async function lookup(store: Store, teamId: string, user: string, id: string, login?: string) {
+async function lookup(store: Workspace, teamId: string, user: string, id: string, login?: string) {
   const current = () => lookupContext(store, teamId, user, id)
   const { team, r, service, cap, endpoint } = current()
   const actor = store.identity(user, teamId, r.trace, login)
   const run = JSON.parse(
     String(
       required(
-        store.db.prepare('SELECT body FROM runs WHERE id=? AND team=?').get(r.run, teamId),
+        operationsQueries(store.db).getRunsBodyByIdTeam({ id: r.run, team: teamId }),
         '运行记录已清理，请转人工核对',
       ).body,
     ),
@@ -562,12 +560,10 @@ async function lookup(store: Store, teamId: string, user: string, id: string, lo
   }
 }
 
-export function businessView(store: Store, user: string, teamId: string): BusinessView {
+export function businessView(store: Workspace, user: string, teamId: string): BusinessView {
   const { team, me } = store.space(user, teamId)
   const receipts: ReceiptView[] = []
-  for (const row of store.db
-    .prepare('SELECT body FROM operations WHERE team=? ORDER BY at DESC')
-    .iterate(teamId)) {
+  for (const row of operationsQueries(store.db).scanOperationsBodyByTeam({ team: teamId })) {
     const r = parse(row)
     const own = sameOwner(me, r),
       review = currentApproval(team, me, r)
@@ -626,7 +622,7 @@ export function businessView(store: Store, user: string, teamId: string): Busine
     settings: me.role === 'owner' ? team.business || { revision: 0, rules: [], stops: [] } : undefined,
   }
 }
-export async function businessApi(store: Store, user: string, x: Action, login?: string) {
+export async function businessApi(store: Workspace, user: string, x: Action, login?: string) {
   const teamId = text(x.team)
   if (x.op === 'lookup') await lookup(store, teamId, user, text(x.id, 128), login)
   else if (x.op === 'check') {

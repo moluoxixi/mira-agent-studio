@@ -17,7 +17,7 @@
 
 ### 01 · 架构偏差 · 回滚覆盖未发布的草稿
 
-分开管理草稿修订与发布修订。回滚只追加发布快照并切换线上版本。同步更新[回滚提示](../apps/web/src/modules/workbench/agent/components/Releases/index.vue#L203)、[旧测试](../apps/api/tests/integration/agents/domain.integration.ts)和[交互设计](../docs/设计/交互设计/02-Agent与Soul/README.md)。[回滚](../apps/api/src/modules/agents/commands.ts#L207) · [恢复草稿](../apps/api/src/modules/agents/commands.ts#L65)
+分开管理草稿修订与发布修订。回滚只追加发布快照并切换线上版本。同步更新[回滚提示](../apps/web/src/modules/workbench/agent/components/DraftList/index.vue)、[旧测试](../apps/api/tests/integration/agents/domain.integration.ts)和[交互设计](../docs/设计/交互设计/02-Agent与Soul/README.md)。[回滚](../apps/api/src/modules/agents/commands.ts#L207) · [恢复草稿](../apps/api/src/modules/agents/commands.ts#L65)
 
 - [x] **验收**　保留未发布的草稿 r9，线上 v3 回滚到 v1 后生成 v4。刷新后草稿内容和修订号均不变，已撤销的授权仍无效。仅在单独确认「恢复草稿」后改写草稿并递增修订号，线上仍为 v4。
 
@@ -33,7 +33,7 @@
 
 ### 03 · 架构偏差 · 发布审批未锁定具体试跑记录
 
-申请时固定试跑编号、各题结果、草稿修订、依赖摘要、题集版本和使用范围。审批页与发布快照使用同一份依据。[申请](../apps/api/src/modules/agents/commands.ts#L110) · [发布](../apps/api/src/modules/agents/commands.ts#L195) · [审核页](../apps/web/src/modules/management/reviews/index.vue) · [QA-01](../task/03-agent-versions-and-sharing.md)
+申请时固定试跑编号、各题结果、草稿修订、依赖摘要、题集版本和使用范围。审批页与发布快照使用同一份依据。[申请](../apps/api/src/modules/agents/commands.ts#L110) · [发布](../apps/api/src/modules/agents/commands.ts#L195) · [审核页](../apps/web/src/modules/management/reviews/pages/db03/index.vue) · [QA-01](../task/03-agent-versions-and-sharing.md)
 
 - [x] **验收**　用试跑 A 提交，审批期间同一配置又完成试跑 B。审核页与发布记录均关联 A。改变题集或关键依赖后旧申请失效，不能自动改用 B 放行，提示重新提交。
 
@@ -97,7 +97,7 @@
 
 ### 15 · Bug · 多轮模型调用拉低运行完成率
 
-用量页把成功运行数除以模型调用数。模拟 1 次成功运行、3 次调用时显示 33.3%。分开按运行、调用和业务任务统计。[用量汇总](../apps/api/src/modules/billing/usage.ts) · [页面公式](../apps/web/src/modules/management/usage/index.vue) · [COST-01](../task/03-agent-versions-and-sharing.md)
+用量页把成功运行数除以模型调用数。模拟 1 次成功运行、3 次调用时显示 33.3%。分开按运行、调用和业务任务统计。[用量汇总](../apps/api/src/modules/billing/usage.ts) · [页面公式](../apps/web/src/modules/management/usage/pages/platform/index.vue) · [COST-01](../task/03-agent-versions-and-sharing.md)
 
 - [x] **验收**　上述样例显示运行 1 次、调用 3 次、运行成功率 100%。再加入 1 次失败运行，运行成功率为 50%。待审任务不算已办完，未验收事项不算人工通过。页面、接口与导出口径一致。
 
@@ -115,7 +115,7 @@
 
 ### 05 · 已确认决策 C · 跨团队知识库接入能力尚需核实
 
-优先只读接入权威库，通过统一接口适配原库与自建库。仅对资料缺失或原库长期无法满足要求、且获准独立保管的范围自建。[检索](../apps/api/src/modules/knowledge/knowledge.ts) · [来源复核](../apps/api/src/modules/knowledge/library-access.ts#L189) · [QA-03](../task/03-agent-versions-and-sharing.md)
+优先只读接入权威库，通过统一接口适配原库与自建库。仅对资料缺失或原库长期无法满足要求、且获准独立保管的范围自建。[检索](../apps/api/src/modules/knowledge/knowledge.ts) · [来源复核](../apps/api/src/modules/library-access/public.ts#L189) · [QA-03](../task/03-agent-versions-and-sharing.md)
 
 - [ ] **验收**　与原库团队记录逐人授权、文档编号、版本定位、原文鉴权、撤权时限、并发、可用性和费用的确认结果。用两个权限不同的账号实测，结果与原库一致。撤权后在约定时限内阻止访问，来源或授权无法核实时暂停检索和历史复用。未完成对端验证的库保持待接入。
 
@@ -141,7 +141,7 @@
 
 ### 11 · 已确认决策 B · 数字员工没有试岗记录也能直接上岗
 
-首次上岗前至少完成一次试岗，记录本工号的交付物、确认人和确认时间。[上岗入口](../apps/web/src/modules/workbench/staff/components/TrialSteps/index.vue) · [状态切换](../apps/api/src/modules/staff/profiles.ts) · [产品 11](../task/README.md)
+首次上岗前至少完成一次试岗，记录本工号的交付物、确认人和确认时间。[上岗入口](../apps/web/src/modules/workbench/staff/components/PlatformProfile/index.vue) · [状态切换](../apps/api/src/modules/staff/profiles.ts) · [产品 11](../task/README.md)
 
 - [x] **验收**　无试岗、试岗未确认、借用其他工号的结果均无法上岗。按钮提示原因和试岗入口，服务端也拒绝。本人试岗交付物经有权人员确认后可上岗，此后才可启用计划和获准操作。
 
@@ -149,7 +149,7 @@
 
 ### 16 · 产品能力缺口 · 双人审批可能没有合格的审批人
 
-单人团队可以保存双人审批并提交发布申请，申请人不能自批，申请无人能处理。设置与提交时均检查资格和可用性。[规则设置](../apps/web/src/modules/management/reviews/index.vue) · [规则保存](../apps/api/src/modules/teams/workspace.ts#L41) · [产品 08](../task/README.md)
+单人团队可以保存双人审批并提交发布申请，申请人不能自批，申请无人能处理。设置与提交时均检查资格和可用性。[规则设置](../apps/web/src/modules/management/reviews/pages/db03/index.vue) · [规则保存](../apps/api/src/modules/teams/workspace.ts#L41) · [产品 08](../task/README.md)
 
 - [x] **验收**　单人团队配置时明确显示缺少审批人的原因和解决入口。无合格人时提交不能进入无人处理的待审队列。加入合格成员后可提交并由其审批，申请人仍不能自批。撤销唯一审批人的资格后原单提示重新分配。
 
@@ -157,6 +157,6 @@
 
 ### 18 · 产品能力缺口 · 知识更新后缺少关联记忆有效性复核
 
-本地样例中，新版文档已进入索引，旧版来源仍可通过可读性检查。历史查阅与当前适用性需分别判断。[来源检查](../apps/api/src/modules/knowledge/library-access.ts#L189) · [记忆引用](../apps/api/src/modules/staff/staff-data.ts#L227) · [产品 07](../task/README.md)
+本地样例中，新版文档已进入索引，旧版来源仍可通过可读性检查。历史查阅与当前适用性需分别判断。[来源检查](../apps/api/src/modules/library-access/public.ts#L189) · [记忆引用](../apps/api/src/modules/staff/staff-data.ts#L227) · [产品 07](../task/README.md)
 
 - [x] **验收**　采购审批门槛由 5,000 元改为 3,000 元生效后，引用旧版的岗位记忆标记待复核。4,000 元申请不得沿用旧门槛直接放行。在途任务执行前复核，有权限者可查历史依据，撤权后不可查看或复用。

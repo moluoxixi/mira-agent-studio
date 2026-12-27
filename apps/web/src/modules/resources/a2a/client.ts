@@ -1,8 +1,9 @@
+import type { ResourceCommand } from '@mira/contracts/operations'
 import { post, PlatformError, requestId } from '../../../utils/request/platform.ts'
 import type { ConnectionCatalog, Connection } from '../../settings/connections/public.ts'
 import { a2aPath } from './api.ts'
 
-export type LocalCard = {
+type LocalCard = {
   basisId: string
   agentId: string
   title: string
@@ -180,12 +181,12 @@ export async function reviewCard({ id, version }: Connection) {
     bad()
   return card
 }
-export async function bindCard(requestId: string, { id, version }: Connection, review: Review) {
+export async function bindCard(command: ResourceCommand, { id, version }: Connection, review: Review) {
   const row = await post<{ cardId: string; digest: string }>(a2aPath.bind, {
     id,
     version,
     digest: review.digest,
-    requestId,
+    ...command,
     expectedRevision: 0,
   })
   if (!key(row.cardId) || row.digest !== review.digest) bad()

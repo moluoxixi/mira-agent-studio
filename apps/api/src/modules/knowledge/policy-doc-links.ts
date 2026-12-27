@@ -1,3 +1,4 @@
+import { knowledgeQueries } from './repository.generated.ts'
 import { libraryGrant, searchable } from '@mira/domain/knowledge'
 import { effectiveEdition, type PolicyLinkView } from '@mira/domain/policy-doc'
 import type { Action, Space } from '@mira/domain/types'
@@ -5,21 +6,30 @@ import type { Member } from '@mira/contracts/identity'
 import type { Service } from '@mira/contracts/mcp'
 import { allow, check, fingerprint, ids, number, required, text, uid } from '../../domain/core.ts'
 import { library } from './knowledge.ts'
-import { libraryScope } from './library-access.ts'
-import { readLink, sourceOf, sourceDenied, policyText, type SourceLink } from './policy-doc-source.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import {
+  libraryScope,
+  readLink,
+  sourceOf,
+  sourceDenied,
+  policyText,
+  type SourceLink,
+} from '../library-access/public.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 const decisionLabel = { read: '原文与检索均允许', search: '仅检索，原文拒绝', denied: '检索与原文均拒绝' }
-function save(store: Store, link: SourceLink) {
+function save(store: Workspace, link: SourceLink) {
   link.rev++
-  store.db
-    .prepare('INSERT INTO policyLinks VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body')
-    .run(link.id, link.team, link.recipient, JSON.stringify(link))
+  knowledgeQueries(store.db).savePolicyLinks({
+    id: link.id,
+    team: link.team,
+    recipient: link.recipient,
+    body: JSON.stringify(link),
+  })
   store.touch(link.recipient)
   store.touch(link.team)
 }
 
-function offer(store: Store, team: Space, me: Member, x: Action): SourceLink {
+function offer(store: Workspace, team: Space, me: Member, x: Action): SourceLink {
   allow(me.role === 'owner')
   const s = required(team.services.find((s) => s.id === x.id))
   allow(
@@ -38,7 +48,7 @@ function offer(store: Store, team: Space, me: Member, x: Action): SourceLink {
   )
   const recipient = text(x.recipient)
   check(
-    recipient !== team.id && store.db.prepare('SELECT 1 FROM spaces WHERE id=?').get(recipient),
+    recipient !== team.id && knowledgeQueries(store.db).hasSpacesById({ id: recipient }),
     '请核对接收方团队编号',
   )
   check(x.confirmed === true, '请确认对端约定及提供范围')
@@ -60,7 +70,7 @@ function offer(store: Store, team: Space, me: Member, x: Action): SourceLink {
     probes: [],
   }
 }
-function probeContext(store: Store, team: Space, link: SourceLink, local: Service, user: string) {
+function probeContext(store: Workspace, team: Space, link: SourceLink, local: Service, user: string) {
   const actor = required(team.members.find((m) => m.id === user && !m.digital))
   const grant = libraryGrant(local, actor, true)
   allow(local.enabled && local.allowed.length && searchable(grant.level), '请先在接收团队给本人授予检索权限')
@@ -88,7 +98,7 @@ function probeContext(store: Store, team: Space, link: SourceLink, local: Servic
   ])
   return { upstream, service, principal, doc, rule, v, upstreamGrant, allowed, stamp }
 }
-function accountCheck(store: Store, team: Space, link: SourceLink, local: Service, user: string) {
+function accountCheck(store: Workspace, team: Space, link: SourceLink, local: Service, user: string) {
   const start = Date.now()
   const { upstream, service, principal, doc, rule, v, upstreamGrant, allowed, stamp } = probeContext(
     store,
@@ -119,9 +129,12 @@ function accountCheck(store: Store, team: Space, link: SourceLink, local: Servic
   allow(canRead === (allowed && upstreamGrant.level === 'read'), sourceDenied)
   if (canSearch) {
     const row = required(
-      store.db
-        .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-        .get(upstream.id, service.id, doc, v),
+      knowledgeQueries(store.db).getDocumentsBodyByTeamServiceDoc({
+        team: upstream.id,
+        service: service.id,
+        doc,
+        v,
+      }),
       sourceDenied,
     )
     const probe = (rule && effectiveEdition(rule)?.topic) || String(row.body).trim().slice(0, 80)
@@ -139,7 +152,7 @@ function paired(link: SourceLink) {
   return link.probes.some((p) => p.decision === 'read') && link.probes.some((p) => p.decision !== 'read')
 }
 
-export function linkAction(store: Store, team: Space, me: Member, x: Action) {
+export function linkAction(store: Workspace, team: Space, me: Member, x: Action) {
   const link = x.op === 'offer' ? offer(store, team, me, x) : readLink(store.db, text(x.link))
   const from = link.team === team.id
   allow(!me.digital && (from || team.id === link.recipient) && (x.op === 'probe' || me.role === 'owner'))
@@ -189,10 +202,9 @@ export function linkAction(store: Store, team: Space, me: Member, x: Action) {
   return { id: link.id, service: link.service }
 }
 
-export function linkViews(store: Store, team: Space, me: Member): PolicyLinkView[] {
-  return store.db
-    .prepare('SELECT body FROM policyLinks WHERE team=? OR recipient=? ORDER BY rowid DESC')
-    .all(team.id, team.id)
+export function linkViews(store: Workspace, team: Space, me: Member): PolicyLinkView[] {
+  return knowledgeQueries(store.db)
+    .listPolicyLinksBodyByTeamRecipient({ team: team.id })
     .flatMap((row): PolicyLinkView[] => {
       const link = JSON.parse(String(row.body)) as SourceLink
       const from = link.team === team.id

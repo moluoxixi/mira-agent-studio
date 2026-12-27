@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -16,7 +18,6 @@ import {
   text,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import { Rates, type Subjects } from './rates.ts'
@@ -42,14 +43,13 @@ function binding(
 }
 
 type Usage = { basisId?: string; jobId?: string; agent?: string; model?: string }
-function pinned(row: Row): Subjects {
-  const field = (key: string) => (row.fields[key] === null ? null : row.text(key))
+function pinned(row: Views['BudgetCallView']): Subjects {
   return {
-    agent: field('scoped_agent'),
-    root: field('scoped_root'),
-    model: field('scoped_model'),
-    job: field('scoped_job'),
-    staff: field('scoped_staff'),
+    agent: row.scoped_agent,
+    root: row.scoped_root,
+    model: row.scoped_model,
+    job: row.scoped_job,
+    staff: row.scoped_staff,
   }
 }
 function bindSubjects(digest: string, subjects: Subjects) {
@@ -93,11 +93,12 @@ export class Db03Budget {
         if (!Object.hasOwn(config, 'budgetE8')) continue
         const tenant = id(config, 'tenant'),
           limit = amount(config, 'budgetE8')
-        db.update('budget.rule', tenant, limit)
-        db.update('budget.init', tenant)
+        db.budget.budgetRule({ tenantId: tenant, limitE8: limit })
+        db.budget.budgetInit({ tenantId: tenant })
         this.rates.install(tenant, config)
         // The deployment value pins only the installation rule.
-        if (found(db.one('budget.ruleGet', tenant, 1)).number('limit_e8') !== limit) throw Failure.invalid()
+        if (found(db.budget.budgetRuleGet({ tenantId: tenant, revision: 1 })).limit_e8 !== limit)
+          throw Failure.invalid()
       }
     })
   }
@@ -105,7 +106,7 @@ export class Db03Budget {
     if (!this.db.enabled('budget') || !this.db.inTransaction()) throw Failure.unavailable()
   }
   private ledger(tenant: string) {
-    const row = this.db.one('budget.balance', tenant)
+    const row = this.db.budget.budgetBalance({ tenantId: tenant })
     if (!row) throw new Failure(503, 'BUDGET_UNAVAILABLE')
     return row
   }
@@ -121,11 +122,11 @@ export class Db03Budget {
         this.access.require(actor, applicant ? 'budget.exception' : 'budget.quota')
         shape(input)
         const row = this.ledger(actor.tenant)
-        if (applicant) return { ruleRevision: row.number('rule_rev') }
+        if (applicant) return { ruleRevision: row.rule_rev }
         return {
-          limitE8: row.number('limit_e8'),
-          revision: row.number('revision'),
-          ruleRevision: row.number('rule_rev'),
+          limitE8: row.limit_e8,
+          revision: row.revision,
+          ruleRevision: row.rule_rev,
         }
       })
     if (['budget.exception', 'budget.decide', 'budget.baseline', 'budget.quota'].includes(op))
@@ -148,7 +149,14 @@ export class Db03Budget {
       { tenant } = actor
     if (op === 'budget.baselines') {
       access.require(actor, 'budget.baseline')
-      return { items: access.history(op, tenant, input, (r) => r.text('baselineId')).map((r) => r.fields) }
+      return {
+        items: access.history(
+          input,
+          (recordedMs) => this.db.budget.budgetBaselines({ tenantId: tenant, recordedMs }),
+          (recordedMs) => this.db.budget.budgetBaselinesAt({ tenantId: tenant, recordedMs }),
+          (row) => row.baselineId,
+        ),
+      }
     }
     access.require(actor, op)
     if (op === 'budget.balance') {
@@ -164,70 +172,77 @@ export class Db03Budget {
       const cursor = { ...input }
       delete cursor.exceptionId
       delete cursor.pendingOnly
+      const filter = {
+        tenantId: tenant,
+        allApplicants: review,
+        applicant: actor.actor,
+        exceptionId: key,
+        pendingOnly: Number(pending),
+        expiresMs: this.now(),
+      }
       return {
-        items: access
-          .history(
-            op,
-            tenant,
-            cursor,
-            (r) => r.text('exceptionId'),
-            review,
-            actor.actor,
-            key,
-            key,
-            Number(pending),
-            this.now(),
-            actor.actor,
-          )
-          .map((r) => r.fields),
+        items: access.history(
+          cursor,
+          (requestedMs) => this.db.budget.budgetRequests({ ...filter, requestedMs }),
+          (requestedMs) => this.db.budget.budgetRequestsAt({ ...filter, requestedMs }),
+          (row) => row.exceptionId,
+        ),
       }
     }
     if (op === 'budget.alerts')
       return {
-        items: access
-          .history('budget.alerts', tenant, input, (row) => row.text('alertId'))
-          .map((row) => row.fields),
+        items: access.history(
+          input,
+          (createdMs) => this.db.budget.budgetAlerts({ tenantId: tenant, createdMs }),
+          (createdMs) => this.db.budget.budgetAlertsAt({ tenantId: tenant, createdMs }),
+          (row) => row.alertId,
+        ),
       }
     const mine = op === 'budget.mine'
     const correct = !mine && access.permissions(actor).has('budget.correct')
-    return {
-      ...(mine ? { totals: found(this.db.one('budget.mineTotals', tenant, actor.actor)).fields } : {}),
-      items: access
-        .history(
-          mine ? 'budget.mine' : 'budget.ledger',
-          tenant,
+    const personal = { tenantId: tenant, producer: actor.actor }
+    const key = (row: Views['BudgetLedgerView'] | Views['BudgetMineView']) => hash(tenant, row.origin_key)
+    const rows = mine
+      ? access.history(
           input,
-          (row) => hash(tenant, row.text('origin_key')),
-          ...(mine ? [actor.actor] : []),
+          (reservedMs) => this.db.budget.budgetMine({ ...personal, reservedMs }),
+          (reservedMs) => this.db.budget.budgetMineAt({ ...personal, reservedMs }),
+          key,
         )
-        .map((row) => {
-          const origin = row.text('origin_key')
-          const item: Json = {
-            reference: hash(tenant, origin),
-            purpose: row.text('purpose'),
-            state: row.text('state'),
-            reservedMs: row.number('reserved_ms'),
+      : access.history(
+          input,
+          (reservedMs) => this.db.budget.budgetLedger({ tenantId: tenant, reservedMs }),
+          (reservedMs) => this.db.budget.budgetLedgerAt({ tenantId: tenant, reservedMs }),
+          key,
+        )
+    return {
+      ...(mine ? { totals: found(this.db.budget.budgetMineTotals(personal)) } : {}),
+      items: rows.map((row) => {
+        const origin = row.origin_key
+        const item: Json = {
+          reference: hash(tenant, origin),
+          purpose: row.purpose,
+          state: row.state,
+          reservedMs: row.reserved_ms,
+        }
+        if ('covered' in row) {
+          item.covered = row.covered === 1
+          if (item.covered) return item
+          item.ruleRevision = row.rule_rev
+        }
+        item.maximumE8 = row.max_e8
+        item.priceRevision = row.price_rev
+        if (row.revision !== null) Object.assign(item, { revision: row.revision, actualE8: row.amount_e8 })
+        if (correct && 'source' in row) {
+          item.origin = origin
+          if (row.source !== null && row.source !== 'original') item.receipt = row.source
+          if (row.state === 'sent') {
+            const missing = this.missingBill(this.call(actor, origin))
+            if (missing) Object.assign(item, { revision: 0, ...missing })
           }
-          if (mine) {
-            item.covered = row.number('covered') === 1
-            if (item.covered) return item
-            item.ruleRevision = row.number('rule_rev')
-          }
-          item.maximumE8 = row.number('max_e8')
-          item.priceRevision = row.number('price_rev')
-          if (row.fields.revision !== null)
-            Object.assign(item, { revision: row.number('revision'), actualE8: row.number('amount_e8') })
-          if (correct) {
-            item.origin = origin
-            if (row.fields.source !== null && row.fields.source !== 'original')
-              item.receipt = row.text('source')
-            if (row.text('state') === 'sent') {
-              const missing = this.missingBill(this.call(actor, origin))
-              if (missing) Object.assign(item, { revision: 0, ...missing })
-            }
-          }
-          return item
-        }),
+        }
+        return item
+      }),
     }
   }
   private manage(actor: Db03Actor, op: string, input: Json) {
@@ -241,18 +256,17 @@ export class Db03Budget {
         end = positive(input, 'endMs')
       if (end <= start || end > now) throw Failure.invalid()
       changed(
-        db.update(
-          'budget.baseline',
-          tenant,
-          key,
-          text(input, 'purpose', 128),
-          amount(input, 'amountE8'),
-          start,
-          end,
-          positive(input, 'samples'),
-          actor.actor,
-          now,
-        ),
+        db.budget.budgetBaseline({
+          tenantId: tenant,
+          baselineId: key,
+          purpose: text(input, 'purpose', 128),
+          amountE8: amount(input, 'amountE8'),
+          startMs: start,
+          endMs: end,
+          samples: positive(input, 'samples'),
+          operator: actor.actor,
+          recordedMs: now,
+        }),
       )
       return { baselineId: key }
     }
@@ -261,15 +275,17 @@ export class Db03Budget {
       shape(input, 'requestId', 'expectedRevision', 'limitE8')
       const revision = positive(input, 'expectedRevision')
       const limitE8 = amount(input, 'limitE8')
-      if (revision !== ledger.number('revision') || limitE8 === ledger.number('limit_e8')) throw conflict()
-      const ruleRevision = found(db.one('budget.nextRule', tenant)).number('last') + 1
+      if (revision !== ledger.revision || limitE8 === ledger.limit_e8) throw conflict()
+      const ruleRevision = requiredColumn(found(db.budget.budgetNextRule({ tenantId: tenant })).last) + 1
       if (!Number.isSafeInteger(ruleRevision)) throw conflict()
-      const threshold = found(db.one('budget.thresholdGet', tenant, ledger.number('rule_rev'))).number(
-        'threshold',
+      const threshold = found(
+        db.budget.budgetThresholdGet({ tenantId: tenant, ruleRev: ledger.rule_rev }),
+      ).threshold
+      changed(db.budget.budgetNewQuota({ tenantId: tenant, revision: ruleRevision, limitE8 }))
+      changed(db.budget.budgetThreshold({ tenantId: tenant, ruleRev: ruleRevision, threshold }))
+      changed(
+        db.budget.budgetSetQuota({ ruleRev: ruleRevision, tenantId: tenant, revision, spentE8: limitE8 }),
       )
-      changed(db.update('budget.newQuota', tenant, ruleRevision, limitE8))
-      changed(db.update('budget.threshold', tenant, ruleRevision, threshold))
-      changed(db.update('budget.setQuota', ruleRevision, tenant, revision, limitE8))
       return { revision: revision + 1, ruleRevision, limitE8 }
     }
     if (op === 'budget.exception') {
@@ -277,59 +293,78 @@ export class Db03Budget {
       const expires = positive(input, 'expiresMs')
       if (expires <= now || expires - now > 31 * 86400000) throw Failure.invalid()
       const rule = positive(input, 'ruleRevision')
-      if (rule !== ledger.number('rule_rev')) throw conflict()
+      if (rule !== ledger.rule_rev) throw conflict()
       changed(
-        db.update(
-          'budget.exception',
-          tenant,
-          key,
-          rule,
-          actor.actor,
-          text(input, 'purpose', 128),
-          positive(input, 'amountE8'),
-          expires,
-          now,
-        ),
+        db.budget.budgetException({
+          tenantId: tenant,
+          exceptionId: key,
+          ruleRev: rule,
+          applicant: actor.actor,
+          purpose: text(input, 'purpose', 128),
+          amountE8: positive(input, 'amountE8'),
+          expiresMs: expires,
+          requestedMs: now,
+        }),
       )
       return { exceptionId: key, revision: 1, state: 'pending' }
     }
     shape(input, 'requestId', 'exceptionId', 'expectedRevision', 'decision')
     const request = id(input, 'exceptionId')
-    const row = found(db.one('budget.request', tenant, request))
-    const applicant = row.text('applicant')
+    const row = found(db.budget.budgetRequest({ tenantId: tenant, exceptionId: request }))
+    const applicant = row.applicant
     if (
       access.person(tenant, actor.actor) === access.person(tenant, applicant) ||
       !access.eligible(tenant, applicant, 'budget.exception')
     )
       throw Failure.forbidden()
-    if (row.number('rule_rev') !== ledger.number('rule_rev')) throw conflict()
+    if (row.rule_rev !== ledger.rule_rev) throw conflict()
     const revision = positive(input, 'expectedRevision'),
       decision = choice(input, 'decision', 'approved', 'rejected')
-    changed(db.update('budget.decide', actor.actor, decision, tenant, request, revision, now))
+    changed(
+      db.budget.budgetDecide({
+        reviewer: actor.actor,
+        state: decision,
+        tenantId: tenant,
+        exceptionId: request,
+        revision,
+        expiresMs: now,
+      }),
+    )
     return { exceptionId: request, revision: revision + 1, state: decision }
+  }
+  available(actor: Db03Actor) {
+    this.check()
+    const row = this.ledger(actor.tenant)
+    return Math.max(0, row.limit_e8 - row.held_e8 - row.spent_e8)
   }
   balance(actor: Db03Actor): Json {
     if (!this.db.enabled('budget')) throw Failure.unavailable()
     const row = this.ledger(actor.tenant)
     return {
-      limitE8: row.number('limit_e8'),
-      heldE8: row.number('held_e8'),
-      spentE8: row.number('spent_e8'),
-      currency: row.text('currency'),
-      revision: row.number('revision'),
-      ruleRevision: row.number('rule_rev'),
+      limitE8: row.limit_e8,
+      heldE8: row.held_e8,
+      spentE8: row.spent_e8,
+      currency: row.currency,
+      revision: row.revision,
+      ruleRevision: row.rule_rev,
     }
   }
-  private subjects(tenant: string, usage: Usage, basis?: Row): Subjects {
-    const agent = basis?.text('agent_id') ?? usage.agent ?? null
+  private subjects(tenant: string, usage: Usage, basis?: Views['GrantGetView']): Subjects {
+    const agent = basis?.agent_id ?? usage.agent ?? null
     let root = null,
       staff = null
     if (usage.jobId) {
-      const job = found(this.db.one('job.get', tenant, usage.jobId))
-      root = job.text('agent_id')
-      if (job.text('channel') === 'staff') {
-        const selected = found(this.db.one('staff.selected', tenant, usage.jobId, job.text('space_id')))
-        staff = selected.text('staff_id')
+      const job = found(this.db.jobs.jobGet({ tenantId: tenant, jobId: usage.jobId }))
+      root = job.agent_id
+      if (job.channel === 'staff') {
+        const selected = found(
+          this.db.staff.staffSelected({
+            tenantId: tenant,
+            jobId: usage.jobId,
+            spaceId: requiredColumn(job.space_id),
+          }),
+        )
+        staff = selected.staff_id
       }
     }
     return { agent, root, model: usage.model ?? null, job: usage.jobId ?? null, staff }
@@ -359,28 +394,29 @@ export class Db03Budget {
       { tenant } = producer
     db.requireRecovery()
     const { basisId } = usage
-    const basis = basisId === undefined ? undefined : found(db.one('grant.get', tenant, basisId))
+    const basis =
+      basisId === undefined ? undefined : found(db.release.grantGet({ tenantId: tenant, basisId }))
     const subjects = this.subjects(tenant, usage, basis)
     const actor = payer(db, this.access, producer, basis, this.now())
     text({ origin }, 'origin', 256)
     text({ purpose }, 'purpose', 128)
     amount({ maxE8 }, 'maxE8')
-    const previous = db.one('budget.call', tenant, origin)
+    const previous = db.budget.budgetCall({ tenantId: tenant, originKey: origin })
     if (previous) {
       this.owned(producer, origin)
       if (
         JSON.stringify(subjects) !== JSON.stringify(pinned(previous)) ||
-        basisId !== this.funding(previous)?.text('basis_id') ||
-        actor.actor !== previous.text('payer') ||
-        actor.space !== previous.fields.space_id ||
-        purpose !== previous.text('purpose') ||
-        maxE8 !== previous.number('max_e8') ||
-        previous.text('state') !== 'held'
+        basisId !== this.funding(previous)?.basis_id ||
+        actor.actor !== previous.payer ||
+        actor.space !== previous.space_id ||
+        purpose !== previous.purpose ||
+        maxE8 !== previous.max_e8 ||
+        previous.state !== 'held'
       )
         throw conflict()
       if (
         tokenRate !== undefined &&
-        rates.quote(actor, origin, purpose, maxE8, this.now(), tokenRate) !== previous.number('price_rev')
+        rates.quote(actor, origin, purpose, maxE8, this.now(), tokenRate) !== previous.price_rev
       )
         throw conflict()
       return
@@ -389,53 +425,58 @@ export class Db03Budget {
       now = this.now()
     const version = rates.quote(actor, origin, purpose, maxE8, now, tokenRate)
     const cap = rates.cap(actor, purpose, origin, maxE8, ledger, now, false, subjects)
-    if (db.update('budget.reserve', maxE8, tenant, ledger.number('revision'), cap, maxE8) !== 1)
+    if (
+      db.budget.budgetReserve({
+        heldE8: maxE8,
+        tenantId: tenant,
+        revision: ledger.revision,
+        spentE8: cap,
+        maxE8,
+      }) !== 1
+    )
       throw new Failure(429, 'BUDGET_EXCEEDED')
-    const revision = ledger.number('rule_rev')
+    const revision = ledger.rule_rev
     let digest = binding(tenant, actor.actor, actor.space, origin, purpose, maxE8, version, revision)
     if (basis)
-      digest = hash(
-        JSON.stringify([digest, producer.actor, producer.space, basisId, basis.number('revision')]),
-      )
+      digest = hash(JSON.stringify([digest, producer.actor, producer.space, basisId, basis.revision]))
     digest = bindSubjects(digest, subjects)
     const group =
       purpose.includes('trial') || purpose.includes('probe') || purpose === 'model.quality' ? 'test' : 'run'
     const deadline = purpose.startsWith('model.') ? now + 60000 : Number.MAX_SAFE_INTEGER
     changed(
-      db.update(
-        'budget.holdCall',
-        tenant,
-        origin,
+      db.budget.budgetHoldCall({
+        tenantId: tenant,
+        originKey: origin,
+        originRef: hash(tenant, origin),
         purpose,
-        producer.actor,
-        actor.actor,
-        actor.space,
-        version,
-        revision,
+        producer: producer.actor,
+        payer: actor.actor,
+        spaceId: actor.space,
+        priceRev: version,
+        ruleRev: revision,
         maxE8,
-        now,
-        digest,
-        deadline,
-        group,
-        subjects.agent,
-        subjects.root,
-        subjects.model,
-        subjects.job,
-        subjects.staff,
-      ),
+        reservedMs: now,
+        requestDigest: digest,
+        sendDeadline: deadline,
+        purposeGroup: group,
+        scopedAgent: subjects.agent,
+        scopedRoot: subjects.root,
+        scopedModel: subjects.model,
+        scopedJob: subjects.job,
+        scopedStaff: subjects.staff,
+      }),
     )
     if (basis)
       changed(
-        db.update(
-          'grant.fund',
-          tenant,
-          origin,
-          basis.text('basis_id'),
-          basis.number('revision'),
-          producer.space,
-        ),
+        db.release.grantFund({
+          tenantId: tenant,
+          originKey: origin,
+          basisId: basis.basis_id,
+          basisRevision: basis.revision,
+          producerSpace: producer.space,
+        }),
       )
-    changed(db.update('budget.hold', tenant, origin, maxE8))
+    changed(db.budget.budgetHold({ tenantId: tenant, originKey: origin, amountE8: maxE8 }))
   }
   sent(producer: Db03Actor, origin: string) {
     this.check()
@@ -443,121 +484,157 @@ export class Db03Budget {
     const row = this.owned(producer, origin),
       now = this.now()
     const pin = this.funding(row)
-    const basis = pin ? found(this.db.one('grant.get', producer.tenant, pin.text('basis_id'))) : undefined
-    if (pin && basis?.number('revision') !== pin.number('basis_revision')) throw conflict()
+    const basis = pin
+      ? found(this.db.release.grantGet({ tenantId: producer.tenant, basisId: pin.basis_id }))
+      : undefined
+    if (pin && basis?.revision !== pin.basis_revision) throw conflict()
     const actor = payer(this.db, this.access, producer, basis, now)
-    if (actor.actor !== row.text('payer') || actor.space !== row.fields.space_id) throw conflict()
+    if (actor.actor !== row.payer || actor.space !== row.space_id) throw conflict()
     if (
-      row.number('send_deadline') <= now ||
-      row.text('state') !== 'held' ||
-      this.rates.quote(actor, origin, row.text('purpose'), row.number('max_e8'), now) !==
-        row.number('price_rev')
+      requiredColumn(row.send_deadline) <= now ||
+      row.state !== 'held' ||
+      this.rates.quote(actor, origin, row.purpose, row.max_e8, now) !== row.price_rev
     )
       throw conflict()
-    this.rates.cap(
-      actor,
-      row.text('purpose'),
-      origin,
-      row.number('max_e8'),
-      this.ledger(actor.tenant),
-      now,
-      true,
-      pinned(row),
-    )
-    changed(this.db.update('budget.sent', now, actor.tenant, origin))
+    this.rates.cap(actor, row.purpose, origin, row.max_e8, this.ledger(actor.tenant), now, true, pinned(row))
+    changed(this.db.budget.budgetSent({ sentMs: now, tenantId: actor.tenant, originKey: origin }))
   }
-  private funding(row: Row) {
+  private funding(row: Views['BudgetCallView']) {
     return this.db.enabled('release')
-      ? this.db.one('grant.funding', row.text('tenant_id'), row.text('origin_key'))
+      ? this.db.release.grantFunding({ tenantId: row.tenant_id, originKey: row.origin_key })
       : undefined
   }
-  private producerSpace(row: Row) {
+  private producerSpace(row: Views['BudgetCallView']) {
     const pin = this.funding(row)
-    return pin ? pin.fields.producer_space : row.fields.space_id
+    return pin ? pin.producer_space : row.space_id
   }
   private call(actor: Db03Actor, origin: string) {
     this.check()
-    const row = found(this.db.one('budget.call', actor.tenant, origin))
+    const row = found(this.db.budget.budgetCall({ tenantId: actor.tenant, originKey: origin }))
     let digest = binding(
       actor.tenant,
-      row.text('payer'),
-      row.fields.space_id === null ? null : row.text('space_id'),
+      row.payer,
+      row.space_id === null ? null : row.space_id,
       origin,
-      row.text('purpose'),
-      row.number('max_e8'),
-      row.number('price_rev'),
-      row.number('rule_rev'),
+      row.purpose,
+      row.max_e8,
+      row.price_rev,
+      row.rule_rev,
     )
     const pin = this.funding(row)
     if (pin)
       digest = hash(
-        JSON.stringify([
-          digest,
-          row.text('producer'),
-          pin.fields.producer_space,
-          pin.text('basis_id'),
-          pin.number('basis_revision'),
-        ]),
+        JSON.stringify([digest, row.producer, pin.producer_space, pin.basis_id, pin.basis_revision]),
       )
-    else if (row.text('producer') !== row.text('payer')) throw Failure.forbidden()
-    if (bindSubjects(digest, pinned(row)) !== row.text('request_digest')) throw Failure.forbidden()
+    else if (row.producer !== row.payer) throw Failure.forbidden()
+    if (bindSubjects(digest, pinned(row)) !== row.request_digest) throw Failure.forbidden()
     return row
   }
   private owned(actor: Db03Actor, origin: string) {
     const row = this.call(actor, origin)
-    if (actor.actor !== row.text('producer') || actor.space !== this.producerSpace(row))
-      throw Failure.forbidden()
+    if (actor.actor !== row.producer || actor.space !== this.producerSpace(row)) throw Failure.forbidden()
     return row
   }
   releaseUnsent(actor: Db03Actor, origin: string) {
     const row = this.owned(actor, origin)
-    if (row.text('state') === 'released') return
-    changed(this.db.update('budget.finish', 'released', actor.tenant, origin, 'held'))
-    this.close(actor.tenant, origin, row.number('max_e8'), 0)
+    if (row.state === 'released') return
+    changed(
+      this.db.budget.budgetFinish({
+        state: 'released',
+        tenantId: actor.tenant,
+        originKey: origin,
+        previousState: 'held',
+      }),
+    )
+    this.close(actor.tenant, origin, row.max_e8, 0)
   }
   private close(tenant: string, origin: string, held: number, spent: number) {
-    changed(this.db.update('budget.clear', tenant, origin, held))
-    changed(this.db.update('budget.post', held, spent, tenant, held, spent))
+    changed(this.db.budget.budgetClear({ tenantId: tenant, originKey: origin, amountE8: held }))
+    changed(
+      this.db.budget.budgetPost({
+        heldE8: held,
+        spentE8: spent,
+        tenantId: tenant,
+        previousHeldE8: held,
+        previousSpentE8: spent,
+      }),
+    )
   }
   settle(actor: Db03Actor, origin: string, actualE8: number) {
     const { db } = this,
       { tenant } = actor
     const row = this.owned(actor, origin)
     amount({ actualE8 }, 'actualE8')
-    if (row.text('state') === 'settled') {
-      const previous = db.one('budget.previous', tenant, origin, 'original')
-      if (!previous || actualE8 !== previous.number('amount_e8')) throw conflict()
+    if (row.state === 'settled') {
+      const previous = db.budget.budgetPrevious({ tenantId: tenant, originKey: origin, source: 'original' })
+      if (!previous || actualE8 !== previous.amount_e8) throw conflict()
       return
     }
     this.recordCharge(actor, row, origin, 'original', actualE8)
   }
-  private recordCharge(actor: Db03Actor, row: Row, origin: string, receipt: string, actualE8: number) {
+  private recordCharge(
+    actor: Db03Actor,
+    row: Views['BudgetCallView'],
+    origin: string,
+    receipt: string,
+    actualE8: number,
+  ) {
     const { db } = this,
       { tenant } = actor
-    changed(db.update('budget.finish', 'settled', tenant, origin, 'sent'))
-    changed(db.update('budget.report', tenant, origin, 1, receipt, actualE8, this.now()))
-    changed(db.update('budget.settle', tenant, origin))
-    this.append(row, 1, actualE8, actualE8)
-    if (actualE8 > row.number('max_e8')) this.rates.alert(actor, origin, row.number('rule_rev'), 'overrun')
-    changed(db.update('budget.invoice', tenant, origin, 1, actor.actor, actualE8))
-    this.close(tenant, origin, row.number('max_e8'), actualE8)
-    if (!Number.isSafeInteger(this.ledger(tenant).number('spent_e8'))) throw Failure.invalid()
-  }
-  private append(row: Row, revision: number, amount: number, delta: number) {
-    const tenant = row.text('tenant_id'),
-      origin = row.text('origin_key')
-    changed(this.db.update('budget.metric', tenant, origin, revision, amount))
     changed(
-      this.db.update(
-        'budget.item',
-        tenant,
-        origin,
-        revision,
-        row.text('payer'),
-        row.number('price_rev'),
-        row.number('rule_rev'),
-        delta,
-      ),
+      db.budget.budgetFinish({
+        state: 'settled',
+        tenantId: tenant,
+        originKey: origin,
+        previousState: 'sent',
+      }),
+    )
+    changed(
+      db.budget.budgetReport({
+        tenantId: tenant,
+        originKey: origin,
+        revision: 1,
+        source: receipt,
+        amountE8: actualE8,
+        receivedMs: this.now(),
+      }),
+    )
+    changed(db.budget.budgetSettle({ tenantId: tenant, originKey: origin }))
+    this.append(row, 1, actualE8, actualE8)
+    if (actualE8 > row.max_e8) this.rates.alert(actor, origin, row.rule_rev, 'overrun')
+    changed(
+      db.budget.budgetInvoice({
+        tenantId: tenant,
+        originKey: origin,
+        reportRev: 1,
+        operator: actor.actor,
+        deltaE8: actualE8,
+      }),
+    )
+    this.close(tenant, origin, row.max_e8, actualE8)
+    if (!Number.isSafeInteger(this.ledger(tenant).spent_e8)) throw Failure.invalid()
+  }
+  private append(row: Views['BudgetCallView'], revision: number, amount: number, delta: number) {
+    const tenant = row.tenant_id,
+      origin = row.origin_key
+    changed(
+      this.db.budget.budgetMetric({
+        tenantId: tenant,
+        originKey: origin,
+        reportRev: revision,
+        quantity: amount,
+      }),
+    )
+    changed(
+      this.db.budget.budgetItem({
+        tenantId: tenant,
+        originKey: origin,
+        reportRev: revision,
+        payer: row.payer,
+        priceRev: row.price_rev,
+        ruleRev: row.rule_rev,
+        deltaE8: delta,
+      }),
     )
   }
   correct(actor: Db03Actor, input: Json) {
@@ -583,37 +660,44 @@ export class Db03Budget {
       return { count: items.length, deltaE8: Number(delta) }
     })
   }
-  private missingBill(row: Row) {
-    if (row.text('state') !== 'sent') return
+  private missingBill(row: Views['BudgetCallView']) {
+    if (row.state !== 'sent') return
     const { db } = this
-    const tenant = row.text('tenant_id'),
-      origin = row.text('origin_key'),
-      purpose = row.text('purpose'),
-      producer = row.text('producer'),
-      max = row.number('max_e8')
+    const tenant = row.tenant_id,
+      origin = row.origin_key,
+      purpose = row.purpose,
+      producer = row.producer,
+      max = row.max_e8
     let bill
     if (purpose.startsWith('model.') && db.enabled('model')) {
-      const d = db.one('model.delivery', tenant, origin)
+      const d = db.model.modelDelivery({ tenantId: tenant, origin })
       if (
         !d ||
-        d.text('actor') !== producer ||
-        purpose !== 'model.' + d.text('purpose') ||
-        d.text('state') !== 'unknown' ||
-        d.fields.tokens !== null
+        d.actor !== producer ||
+        purpose !== 'model.' + d.purpose ||
+        d.state !== 'unknown' ||
+        d.tokens !== null
       )
         return
-      const model = found(db.one('model.version', tenant, d.text('model_id'), d.number('model_ver')))
-      const limit = model.number('context_limit')
+      const model = found(
+        db.model.modelVersion({ tenantId: tenant, modelId: d.model_id, modelVer: d.model_ver }),
+      )
+      const limit = model.context_limit
       if (limit <= 0 || max % limit !== 0) return
       bill = { unit: 'token', unitE8: max / limit }
     } else if (purpose.startsWith('knowledge.') && db.enabled('knowledge')) {
-      const d = db.one('kb.read', tenant, origin, producer, this.producerSpace(row))
-      if (!d || purpose !== d.text('action') || !['unknown', 'mismatch'].includes(d.text('state'))) return
+      const d = db.knowledge.kbRead({
+        tenantId: tenant,
+        useId: origin,
+        actor: producer,
+        spaceId: requiredColumn(this.producerSpace(row)),
+      })
+      if (!d || purpose !== d.action || !['unknown', 'mismatch'].includes(d.state)) return
       bill = { unit: 'request', unitE8: max }
     } else return
-    const price = found(db.one('budget.rateGet', tenant, purpose, row.number('price_rev')))
-    if (price.fields.source_ref === null) return this.access.rehearsal() ? bill : undefined
-    if (bill.unit === price.text('unit') && bill.unitE8 === price.number('rate_e8')) return bill
+    const price = found(db.budget.budgetRateGet({ tenantId: tenant, purpose, revision: row.price_rev }))
+    if (price.source_ref === null) return this.access.rehearsal() ? bill : undefined
+    if (bill.unit === price.unit && bill.unitE8 === price.rate_e8) return bill
   }
   private amend(actor: Db03Actor, input: Json) {
     const { db } = this
@@ -630,35 +714,67 @@ export class Db03Budget {
       if (
         !bill ||
         receipt === 'original' ||
-        positive(input, 'priceRevision') !== row.number('price_rev') ||
+        positive(input, 'priceRevision') !== row.price_rev ||
         (bill.unit === 'request' && quantity > 1) ||
         bill.unitE8 * quantity !== actual
       )
         throw conflict()
       this.recordCharge(actor, row, origin, receipt, actual)
-      changed(db.update('budget.quantity', tenant, origin, quantity, bill.unit))
+      changed(db.budget.budgetQuantity({ tenantId: tenant, originKey: origin, quantity, unit: bill.unit }))
       return actual
     }
     only(input, 'origin', 'expectedRevision', 'receipt', 'previousReceipt', 'actualE8')
     const previous = Object.hasOwn(input, 'previousReceipt') ? id(input, 'previousReceipt') : 'original'
-    const prior = db.one('budget.previous', tenant, origin, previous)
+    const prior = db.budget.budgetPrevious({ tenantId: tenant, originKey: origin, source: previous })
     if (
       receipt === 'original' ||
-      row.text('state') !== 'settled' ||
-      revision !== row.number('revision') ||
+      row.state !== 'settled' ||
+      revision !== row.revision ||
       !prior ||
-      prior.number('revision') !== revision ||
-      db.one('budget.previous', tenant, origin, receipt)
+      prior.revision !== revision ||
+      db.budget.budgetPrevious({ tenantId: tenant, originKey: origin, source: receipt })
     )
       throw conflict()
-    const delta = actual - row.number('amount_e8')
-    changed(db.update('budget.report', tenant, origin, revision + 1, receipt, actual, this.now()))
-    changed(db.update('budget.invoice', tenant, origin, revision + 1, actor.actor, delta))
-    changed(db.update('budget.correct', revision + 1, tenant, origin, revision))
+    const delta = actual - requiredColumn(row.amount_e8)
+    changed(
+      db.budget.budgetReport({
+        tenantId: tenant,
+        originKey: origin,
+        revision: revision + 1,
+        source: receipt,
+        amountE8: actual,
+        receivedMs: this.now(),
+      }),
+    )
+    changed(
+      db.budget.budgetInvoice({
+        tenantId: tenant,
+        originKey: origin,
+        reportRev: revision + 1,
+        operator: actor.actor,
+        deltaE8: delta,
+      }),
+    )
+    changed(
+      db.budget.budgetCorrect({
+        reportRev: revision + 1,
+        tenantId: tenant,
+        originKey: origin,
+        previousReportRev: revision,
+      }),
+    )
     this.append(row, revision + 1, actual, delta)
-    if (actual > row.number('max_e8')) this.rates.alert(actor, origin, row.number('rule_rev'), 'overrun')
-    changed(db.update('budget.post', 0, delta, tenant, 0, delta))
-    if (!Number.isSafeInteger(this.ledger(tenant).number('spent_e8'))) throw Failure.invalid()
+    if (actual > row.max_e8) this.rates.alert(actor, origin, row.rule_rev, 'overrun')
+    changed(
+      db.budget.budgetPost({
+        heldE8: 0,
+        spentE8: delta,
+        tenantId: tenant,
+        previousHeldE8: 0,
+        previousSpentE8: delta,
+      }),
+    )
+    if (!Number.isSafeInteger(this.ledger(tenant).spent_e8)) throw Failure.invalid()
     return delta
   }
 }

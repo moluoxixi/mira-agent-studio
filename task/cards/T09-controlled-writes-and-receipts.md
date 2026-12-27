@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [门户](../../services/portal/src/main.ts)在确认时保存业务键和摘要，[客户端](../../services/portal/src/client.ts)按键定位后凭原号读回执。[网关账本](../../services/gateway/src/journal.ts)约束唯一原单，[发件处理](../../services/gateway/src/dispatch.ts)核逐笔证明，[首用材料管理](../../services/gateway/src/first-use.ts)处理领取与清理。[仓储夹具](../../tests/authorization/stack.mjs)启动独立库存项目 `mira-inventory`，分开核对审批和扣库。
+- [门户](../../services/portal/src/main.ts)在确认时保存业务键和摘要，[客户端](../../services/portal/src/client.ts)按键定位后凭原号读回执。[网关账本](../../services/gateway/src/journal.ts)约束唯一原单，[发件处理](../../services/gateway/src/dispatch.ts)核逐笔证明，[关闭事务](../../services/gateway/src/first-cleanup.ts)登记待清理轮次。[首用材料管理](../../services/gateway/src/first-use.ts)负责领取和提交后的删除核实。[仓储夹具](../../tests/authorization/stack.mjs)启动独立库存项目 `mira-inventory`，分开核对审批和扣库。
 - 回归核对[独立门户重开](../../tests/authorization/portal.test.mjs)、[首发丢响应与受限找回](../../tests/authorization/recovery.test.mjs)、[跨应用及跨副本竞争](../../tests/authorization/replicas.test.mjs)和[补授权回调清理](../../tests/authorization/interaction.test.mjs)。
 
 本地使用示例仓储和合成业务发生，企业认可的发生依据、审批系统及真实库存另验。

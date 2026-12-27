@@ -1,0 +1,21 @@
+{
+  "getJobsBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "jobs",
+    "where": ["=", "id", ":id"]
+  },
+  "getAuditNByTeam": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": [{"as": "n", "expr": ["count"]}],
+    "from": "audit",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", ["json_extract", "body", {"value": "$.action"}], {"value": "人工核对回执"}],
+      ["=", ["json_extract", "body", {"value": "$.target"}], ":id"]
+    ],
+    "types": {"n": "int"}
+  }
+}

@@ -97,3 +97,53 @@ test('T22 | 受控引用不能二次分发，独立副本和回源版本不混�
   assert.throws(() => readOffer({ ...received, mode: 'full' }))
   assert.throws(() => readOffer({ ...received, digest: undefined }))
 })
+
+test('T60 两个入口按确切版回读，变更选择后丢弃迟到结果，拒绝多余字段', async (t) => {
+  const { effectScope, ref } = await import('vue')
+  const { useCapability } = await import('./composables/useCapability.ts')
+  const { describeCapability } = await import('./client.ts')
+  const first = { kind: 'skill', id: 'apply', version: 1 } as const
+  const second = { ...first, version: 2 }
+  const detail = {
+    capabilityId: 'f'.repeat(64),
+    ref: first,
+    definition: { title: '申请说明', digest: 'a'.repeat(64) },
+    description: { title: '申请说明', revision: 1 },
+    access: { path: 'local', bind: true, request: false, copy: false },
+  }
+  let complete!: (value: Response) => void
+  const pending = new Promise<Response>((resolve) => {
+    complete = resolve
+  })
+  const replies = [
+    pending,
+    Response.json({ ...detail, ref: second }),
+    Response.json(detail),
+    Response.json({ ...detail, raw: 'private' }),
+  ]
+  const sent: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    sent.push([url, JSON.parse(String(init.body))])
+    return replies.shift()
+  })
+  const scope = effectScope()
+  t.after(() => scope.stop())
+  const version = ref(1)
+  const preview = scope.run(() => useCapability(() => ({ ...first, version: version.value })))!
+  const loading = preview.inspect()
+  version.value = 2
+  assert.equal(preview.busy.value, false)
+  await preview.inspect()
+  assert.deepEqual(preview.detail.value?.ref, second)
+  complete(Response.json(detail))
+  await loading
+  assert.deepEqual(preview.detail.value?.ref, second)
+  version.value = 1
+  assert.equal(preview.detail.value, undefined)
+  await assert.rejects(describeCapability(second), /摘要/)
+  await assert.rejects(describeCapability(first), /摘要/)
+  assert.deepEqual(
+    sent,
+    [first, second, second, first].map((item) => ['/api/v1/capabilities/describe', item]),
+  )
+})

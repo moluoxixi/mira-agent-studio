@@ -1,7 +1,3 @@
-import { endpoint } from '../../../utils/request/session'
-
-export const requestEnvironments = endpoint('environments')
-
 export const runtimePaths = {
   catalog: '/api/v1/environments/catalog',
   configure: '/api/v1/environments/configure',

@@ -1,6 +1,7 @@
+import { staffQueries } from './repository.generated.ts'
 import type { Baseline } from '@mira/domain/billing'
 import { entry as billingEntry } from '../billing/public.ts'
-import { sourcesAvailable } from '../knowledge/public.ts'
+import { sourcesAvailable } from '../library-access/public.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { type WorkItem, pendingJob, jobLabel } from '@mira/domain/web'
@@ -8,22 +9,22 @@ import { pendingReceipt } from '@mira/domain/business'
 import { checkPlanGrant } from '../gateway/public.ts'
 import { finalCase, type Assignment, type Employee, staffConclusions } from '@mira/domain/staff'
 import type { StaffMemory } from '@mira/contracts/staff'
-import { allow, check, required, number, text, uid, fingerprint } from '../../domain/core.ts'
+import { privateScope, allow, check, required, number, text, uid, fingerprint } from '../../domain/core.ts'
 import { claim, verifyOriginalsOnReplay } from '../files/public.ts'
-import { day, type CaseFile } from './staff-data.ts'
+import type { CaseFile } from '../../domain/staff-records.ts'
+import { day } from './staff-data.ts'
+import { capability } from './staff-policy.ts'
 import {
-  capability,
   current,
   laneFor,
   manages,
   person,
   permitTool,
   postVisible,
-  privateScope,
   staffOf,
   trialGrant,
   version,
-} from './staff-policy.ts'
+} from '../../domain/staff-access.ts'
 import { bindRecipients, stalePersonal, useMemory } from './recipients.ts'
 import type { StaffRecords } from './records.ts'
 
@@ -231,9 +232,12 @@ export class StaffCases {
     epoch?: string,
   ) {
     const scope = laneFor(me, e, x.lane)
-    const found = this.records.db
-      .prepare('SELECT id FROM staffCases WHERE team=? AND employee=? AND lane=? AND nonce=?')
-      .get(team.id, e.id, scope, text(x.nonce, 120))
+    const found = staffQueries(this.records.db).getStaffCasesIdByTeamEmployeeLane({
+      team: team.id,
+      employee: e.id,
+      lane: scope,
+      nonce: text(x.nonce, 120),
+    })
     const hash = fingerprint([
       me.id,
       x.title,

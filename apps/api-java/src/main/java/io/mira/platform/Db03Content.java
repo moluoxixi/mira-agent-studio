@@ -1,27 +1,32 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import io.mira.platform.assets.SkillPackage;
-
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-
 import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.choice;
 import static io.mira.platform.DomainInput.conflict;
 import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.list;
 import static io.mira.platform.DomainInput.object;
 import static io.mira.platform.DomainInput.revision;
 import static io.mira.platform.DomainInput.space;
 import static io.mira.platform.DomainInput.text;
 import static io.mira.platform.DomainInput.write;
+import static io.mira.platform.protocol.Fields.choice;
+import static io.mira.platform.protocol.Fields.list;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.agents.AgentBrief;
+import io.mira.platform.assets.PlainText;
+import io.mira.platform.assets.SkillPackage;
+import io.mira.platform.assets.SkillRequirements;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 final class Db03Content {
     static final Map<String, Set<String>> ROUTES = Map.of(
@@ -31,7 +36,7 @@ final class Db03Content {
     private final Database db;
     private final Db03Access access;
 
-    Db03Content(Database db, Db03Access access, Db03Budget budget) {
+    Db03Content(Database db, Db03Access access) {
         this.db = db;
         this.access = access;
     }
@@ -41,15 +46,15 @@ final class Db03Content {
         space(actor);
         return switch (operation) {
             case "souls.save", "souls.import", "skills.save" ->
-                    access.command(actor, operation, input, () -> save(actor, kind, input, operation.equals("souls.import")));
+                    access.resourceCommand(actor, operation, input, () -> save(actor, kind, input, operation.equals("souls.import")));
             case "souls.publish", "skills.publish" ->
-                    access.command(actor, operation, input, () -> publish(actor, kind, input));
+                    access.resourceCommand(actor, operation, input, () -> publish(actor, kind, input));
             case "catalog.submit", "skills.distribute" ->
-                    access.command(actor, operation, input, () -> submit(actor, input));
-            case "catalog.review" -> access.command(actor, operation, input, () -> decide(actor, input, false));
+                    access.resourceCommand(actor, operation, input, () -> submit(actor, input));
+            case "catalog.review" -> access.resourceCommand(actor, operation, input, () -> decide(actor, input, false));
             case "catalog.withdraw", "skills.revoke" ->
-                    access.command(actor, operation, input, () -> decide(actor, input, true));
-            case "catalog.accept" -> access.command(actor, operation, input, () -> accept(actor, input));
+                    access.resourceCommand(actor, operation, input, () -> decide(actor, input, true));
+            case "catalog.accept" -> access.resourceCommand(actor, operation, input, () -> accept(actor, input));
             default -> db.transaction(() -> {
                 access.require(actor, operation);
                 return read(actor, operation, kind, input);
@@ -61,14 +66,25 @@ final class Db03Content {
         switch (operation) {
             case "catalog.list", "souls.list", "skills.list" -> {
                 Fields.shape(in);
-                var rows = operation.equals("catalog.list")
-                        ? db.all("catalog.list", a.tenant(), a.space(), a.space())
-                        : db.all(kind + ".list", a.tenant(), a.space(), a.actor());
-                var items = new ArrayList<Map<String, Object>>();
+                var rows =
+                        operation.equals("catalog.list")
+                                ? db.content.list(
+                                        new ContentStore.CatalogList(a.tenant(), a.space()))
+                                : ("skill".equals(kind)
+                                        ? db.content.list(
+                                                new ContentStore.SkillList(
+                                                        a.tenant(), a.space(), a.actor()))
+                                        : db.content.list(
+                                                new ContentStore.SoulList(
+                                                        a.tenant(), a.space(), a.actor())));
+                var items = new ArrayList<ObjectNode>();
                 for (var row : rows) {
-                    var entry = new LinkedHashMap<>(row.fields());
-                    if (operation.equals("catalog.list")) entry.put("portable", copyPaths(a, row));
-                    else entry.put("imported", row.number("imported") == 1);
+                    var entry = Json.projection(row);
+                    if (row instanceof ContentStore.CatalogListView offer)
+                        entry.putPOJO("portable", copyPaths(a, offer));
+                    else if (row instanceof ContentStore.SoulListView asset)
+                        entry.put("imported", asset.imported() == 1);
+                    else throw Failure.unavailable();
                     items.add(entry);
                 }
                 return Map.of("items", items);
@@ -77,11 +93,22 @@ final class Db03Content {
                 Fields.shape(in, "kind", "id", "version");
                 var row = resolve(a, a.space(), choice(in, "kind", "skill", "soul"),
                         Fields.id(in, "id"), Fields.positive(in, "version"));
-                return Map.of("version", row.number("revision"), "title", row.text("title"), "digest", row.text("digest"));
+                return Map.of(
+                        "version", row.revision(), "title", row.title(), "digest", row.digest());
             }
             case "souls.draft", "skills.draft" -> {
                 Fields.shape(in, "id");
-                var row = found(db.one(kind + ".latest", a.tenant(), a.space(), Fields.id(in, "id")));
+                var row =
+                        found(
+                                ("skill".equals(kind)
+                                        ? db.content.read(
+                                                new ContentStore.SkillLatest(
+                                                        a.tenant(), a.space(), Fields.id(in, "id")))
+                                        : db.content.read(
+                                                new ContentStore.SoulLatest(
+                                                        a.tenant(),
+                                                        a.space(),
+                                                        Fields.id(in, "id")))));
                 return original(a, kind, row);
             }
             case "souls.read", "souls.export", "skills.read", "skills.export" -> {
@@ -103,19 +130,22 @@ final class Db03Content {
         }
     }
 
-    private List<String> copyPaths(Db03Actor a, Database.Row item) {
-        if (!"skill".equals(item.text("kind")) || !"copy".equals(item.text("mode"))) return List.of();
-        boolean local = a.space().equals(item.text("source")) || "installed".equals(item.text("received"));
-        String id = item.text("itemId");
-        Database.Row offer;
+    private List<String> copyPaths(Db03Actor a, ContentStore.CatalogListView item) {
+        if (!"skill".equals(item.kind()) || !"copy".equals(item.mode())) return List.of();
+        boolean local = a.space().equals(item.source()) || "installed".equals(item.received());
+        String id = item.itemId();
+        ContentStore.CatalogGetView offer;
         try {
-            offer = local ? found(db.one("catalog.get", a.tenant(), id)) : allowed(a, a.space(), id);
+            offer =
+                    local
+                            ? found(db.content.read(new ContentStore.CatalogGet(a.tenant(), id)))
+                            : allowed(a, a.space(), id);
         } catch (Failure failure) {
             if (failure.status == 403 || failure.status == 404) return List.of();
             throw failure;
         }
         var paths = new ArrayList<String>();
-        var snapshot = access.content(a, "portable", offer.text("portable_id"));
+        var snapshot = access.content(a, "portable", offer.portable_id());
         for (var file : snapshot.path("files")) paths.add(file.path("name").asText());
         return paths;
     }
@@ -123,34 +153,67 @@ final class Db03Content {
     private static Map<String, JsonNode> files(JsonNode snapshot) {
         var files = new TreeMap<String, JsonNode>();
         if (snapshot.has("body")) files.put("SOUL.md", snapshot.get("body"));
-        else files.put("SKILL.md", snapshot.get("manifest"));
+        else {
+            files.put("SKILL.md", snapshot.get("manifest"));
+            files.put(SkillRequirements.FILE, snapshot.get("requirements"));
+        }
         for (var file : snapshot.path("files")) files.put(file.path("name").asText(), file);
         return files;
     }
 
-    private Database.Row version(Db03Actor a, String kind, String id, long version) {
-        return found(db.one(kind + ".version", a.tenant(), a.space(), id, version));
+    private ContentStore.SoulLatestView version(Db03Actor a, String kind, String id, long version) {
+        return found(
+                ("skill".equals(kind)
+                        ? db.content.read(
+                                new ContentStore.SkillVersion(a.tenant(), a.space(), id, version))
+                        : db.content.read(
+                                new ContentStore.SoulVersion(a.tenant(), a.space(), id, version))));
     }
 
-    private static void owner(Db03Actor a, Database.Row row) {
-        if (row != null && !a.actor().equals(row.text("author"))) throw Failure.forbidden();
+    private static void owner(Db03Actor a, ContentStore.SoulLatestView row) {
+        if (row != null && !a.actor().equals(row.author())) throw Failure.forbidden();
     }
 
-    private ObjectNode original(Db03Actor a, String kind, Database.Row row) {
+    private ObjectNode original(Db03Actor a, String kind, ContentStore.SoulLatestView row) {
         owner(a, row);
         access.require(a, kind + "s.read");
-        return access.content(a, kind, row.text("content_id")).put("revision", row.number("revision"))
-                .put("title", row.text("title")).put("state", row.text("state"));
+        return access.content(a, kind, row.content_id())
+                .put("revision", row.revision())
+                .put("title", row.title())
+                .put("state", row.state());
+    }
+
+    record SkillDraft(String id, long revision, String digest, ObjectNode document) {}
+
+    SkillDraft skillDraft(Db03Actor a, String id) {
+        access.require(a, "skills.save");
+        access.require(a, "skills.draft");
+        var row = found(db.content.read(new ContentStore.SkillLatest(a.tenant(), space(a), id)));
+        return new SkillDraft(id, row.revision(), row.digest(), original(a, "skill", row));
+    }
+
+    SkillDraft saveCreation(Db03Actor a, JsonNode in) {
+        access.require(a, "skills.save");
+        save(a, "skill", in, false, true);
+        return skillDraft(a, Fields.id(in, "id"));
     }
 
     private Object save(Db03Actor a, String kind, JsonNode in, boolean importing) {
+        return save(a, kind, in, importing, false);
+    }
+
+    private Object save(
+            Db03Actor a, String kind, JsonNode in, boolean importing, boolean assisted) {
         String id = Fields.id(in, "id");
-        String title = SkillPackage.plain(text(in, "title", 100), 100);
-        var row = db.one(kind + ".latest", a.tenant(), a.space(), id);
+        String title = PlainText.require(text(in, "title", 100), 100);
+        var row =
+                ("skill".equals(kind)
+                        ? db.content.read(new ContentStore.SkillLatest(a.tenant(), a.space(), id))
+                        : db.content.read(new ContentStore.SoulLatest(a.tenant(), a.space(), id)));
         owner(a, row);
-        long rev = revision(in, row == null ? 0 : row.number("revision"));
-        var transfer = db.one("catalog.transfer", a.tenant(), a.space(), id);
-        if (transfer != null && !"copy".equals(transfer.text("delivery_mode"))) throw Failure.forbidden();
+        long rev = revision(in, row == null ? 0 : row.revision());
+        var transfer = db.content.read(new ContentStore.CatalogTransfer(a.tenant(), a.space(), id));
+        if (transfer != null && !"copy".equals(transfer.delivery_mode())) throw Failure.forbidden();
         ObjectNode data;
         if (kind.equals("soul")) {
             if (importing) {
@@ -158,52 +221,125 @@ final class Db03Content {
                 boolean overwrite = Fields.bool(in, "overwrite");
                 if (row != null && !overwrite) throw new Failure(409, "OVERWRITE_REQUIRED");
             } else write(in, "id", "title", "body");
-            data = object().put("body", SkillPackage.plain(text(in, "body", 6000), 6000));
+            data = object().put("body", PlainText.require(text(in, "body", 6000), 6000));
         } else {
-            write(in, "id", "title", "manifest", "files", "deleted");
+            write(in, "id", "title", "manifest", "requirements", "files", "deleted");
             var deleted = list(in, "deleted", 64).stream().map(JsonNode::textValue).toList();
-            data = SkillPackage.merge(row == null ? null : original(a, kind, row),
-                    Fields.string(in, "manifest"), list(in, "files", 64), deleted);
+            data =
+                    SkillPackage.merge(
+                            row == null ? null : original(a, kind, row),
+                            Fields.string(in, "manifest"),
+                            in.path("requirements"),
+                            list(in, "files", 64),
+                            deleted);
+            if (assisted) {
+                SkillPackage.validateFiles(data);
+                SkillLinks.validate(data);
+            }
         }
         return store(a, kind, id, rev, title, data);
     }
 
     private Object store(Db03Actor a, String kind, String id, long rev, String title, ObjectNode data) {
-        String digest = Db03Access.digest(data);
+        String digest = Secrets.digest(data);
         String content = access.putContent(a, kind, data);
-        changed(db.update(kind + ".save", a.tenant(), a.space(), id, rev, a.actor(), title,
-                content, digest, System.currentTimeMillis()));
+        changed(
+                ("skill".equals(kind)
+                        ? db.content.write(
+                                new ContentStore.SkillSave(
+                                        a.tenant(),
+                                        a.space(),
+                                        id,
+                                        rev,
+                                        a.actor(),
+                                        title,
+                                        content,
+                                        digest,
+                                        System.currentTimeMillis()))
+                        : db.content.write(
+                                new ContentStore.SoulSave(
+                                        a.tenant(),
+                                        a.space(),
+                                        id,
+                                        rev,
+                                        a.actor(),
+                                        title,
+                                        content,
+                                        digest,
+                                        System.currentTimeMillis()))));
         return Map.of("id", id, "revision", rev, "digest", digest);
     }
 
     private Object publish(Db03Actor a, String kind, JsonNode in) {
         write(in, "id");
         String id = Fields.id(in, "id");
-        var draft = found(db.one(kind + ".latest", a.tenant(), a.space(), id));
+        var draft =
+                found(
+                        ("skill".equals(kind)
+                                ? db.content.read(
+                                        new ContentStore.SkillLatest(a.tenant(), a.space(), id))
+                                : db.content.read(
+                                        new ContentStore.SoulLatest(a.tenant(), a.space(), id))));
         owner(a, draft);
-        long version = draft.number("revision");
+        long version = draft.revision();
         revision(in, version);
-        if (!"draft".equals(draft.text("state"))) throw conflict();
+        if (!"draft".equals(draft.state())) throw conflict();
         freeze(a, kind, id, draft);
-        return Map.of("id", id, "version", version, "digest", draft.text("digest"));
+        return Map.of("id", id, "version", version, "digest", draft.digest());
     }
 
-    private void freeze(Db03Actor a, String kind, String id, Database.Row draft) {
-        long now = System.currentTimeMillis(), rev = draft.number("revision");
+    private void freeze(Db03Actor a, String kind, String id, ContentStore.SoulLatestView draft) {
+        long now = System.currentTimeMillis(), rev = draft.revision();
         if (kind.equals("skill")) {
-            var data = access.content(a, kind, draft.text("content_id"));
+            var data = access.content(a, kind, draft.content_id());
             var published = SkillPackage.publish(data);
-            changed(db.update("skill.freeze", a.tenant(), a.space(), id, rev, draft.text("content_id"),
-                    published.slug(), draft.text("digest"), now));
+            changed(
+                    db.content.write(
+                            new ContentStore.SkillFreeze(
+                                    a.tenant(),
+                                    a.space(),
+                                    id,
+                                    rev,
+                                    draft.content_id(),
+                                    published.slug(),
+                                    draft.digest(),
+                                    now)));
             for (var file : data.path("files")) {
                 byte[] bytes = SkillPackage.bytes(file);
-                changed(db.update("skill.file", a.tenant(), a.space(), id, rev, Secrets.hash(file.path("name").asText()),
-                        file.path("encoding").asText("utf8"), bytes.length, Secrets.hash(bytes)));
+                changed(
+                        db.content.write(
+                                new ContentStore.SkillFile(
+                                        a.tenant(),
+                                        a.space(),
+                                        id,
+                                        rev,
+                                        Secrets.hash(file.path("name").asText()),
+                                        file.path("encoding").asText("utf8"),
+                                        bytes.length,
+                                        Secrets.hash(bytes))));
             }
-            changed(db.update("skill.receipt", a.tenant(), Database.id(), a.space(), a.actor(),
-                    draft.text("content_id"), draft.text("digest"), now));
+            changed(
+                    db.content.write(
+                            new ContentStore.SkillReceipt(
+                                    a.tenant(),
+                                    Database.id(),
+                                    a.space(),
+                                    a.actor(),
+                                    draft.content_id(),
+                                    draft.digest(),
+                                    now)));
         }
-        changed(db.update(kind + ".publish", now, a.tenant(), a.space(), id, rev, a.actor()));
+        changed(
+                ("skill".equals(kind)
+                        ? db.content.write(
+                                new ContentStore.SkillPublish(
+                                        now, a.tenant(), a.space(), id, rev, a.actor()))
+                        : db.content.write(
+                                new ContentStore.SoulPublish(
+                                        now, a.tenant(), a.space(), id, rev, a.actor()))));
+        if (CapabilityEvents.enabled(access))
+            CapabilityEvents.local(access, a, kind, id, rev, draft.title(), draft.digest())
+                    .write(db, true, false, now);
     }
 
     private Object submit(Db03Actor a, JsonNode in) {
@@ -215,8 +351,11 @@ final class Db03Content {
         long version = Fields.positive(in, "version"), expires = Fields.positive(in, "expiresMs");
         access.require(a, kind + "s.grant");
         long now = System.currentTimeMillis();
-        if (expires <= now || db.one("catalog.active", a.tenant(), target) == null) throw Failure.invalid();
-        if (db.one("catalog.transfer", a.tenant(), a.space(), id) != null) throw Failure.forbidden();
+        if (expires <= now
+                || db.content.read(new ContentStore.CatalogActive(a.tenant(), target)) == null)
+            throw Failure.invalid();
+        if (db.content.read(new ContentStore.CatalogTransfer(a.tenant(), a.space(), id)) != null)
+            throw Failure.forbidden();
         var asset = version(a, kind, id, version);
         owner(a, asset);
         var portable = object();
@@ -230,22 +369,73 @@ final class Db03Content {
                 portable.put("body", snapshot.path("body").asText());
             } else {
                 var available = files(snapshot);
-                var selected = allowedFiles.stream().map(name -> {
-                    if (!name.isTextual() || name.asText().equals("SKILL.md") || !available.containsKey(name.textValue()))
-                        throw Failure.invalid();
-                    return available.get(name.textValue());
-                }).toList();
-                portable = SkillPackage.merge(null, snapshot.path("manifest").asText(), selected, List.of());
+                var selected =
+                        allowedFiles.stream()
+                                .map(
+                                        name -> {
+                                            if (!name.isTextual()
+                                                    || name.asText().equals("SKILL.md")
+                                                    || name.asText().equals(SkillRequirements.FILE)
+                                                    || !available.containsKey(name.textValue()))
+                                                throw Failure.invalid();
+                                            return available.get(name.textValue());
+                                        })
+                                .toList();
+                portable =
+                        SkillPackage.merge(
+                                null,
+                                snapshot.path("manifest").asText(),
+                                snapshot.path("requirements"),
+                                selected,
+                                List.of());
                 SkillPackage.publish(portable);
             }
         }
         String item = Database.id(), review = Database.id(), grant = Database.id();
-        String digest = Secrets.hash(asset.text("digest"), target, mode, Db03Access.digest(in));
-        changed(db.update("review.start", a.tenant(), review, a.space(), "transfer", item, digest, a.actor(), now));
-        changed(db.update("policy.start", a.tenant(), grant, kind, item, mode, "pending"));
-        changed(db.update("policy.grant", a.tenant(), grant, grant, "space", target, "pending", now, expires));
-        changed(db.update("catalog.submit", a.tenant(), item, review, a.space(), kind, id, version, asset.text("digest"),
-                asset.text("title"), target, mode, grant, access.putContent(a, "portable", portable), expires));
+        String digest = Secrets.hash(asset.digest(), target, mode, Secrets.digest(in));
+        changed(
+                db.content.write(
+                        new ContentStore.ReviewStart(
+                                a.tenant(),
+                                review,
+                                a.space(),
+                                "transfer",
+                                item,
+                                digest,
+                                a.actor(),
+                                now)));
+        changed(
+                db.content.write(
+                        new ContentStore.PolicyStart(
+                                a.tenant(), grant, kind, item, mode, "pending")));
+        changed(
+                db.content.write(
+                        new ContentStore.PolicyGrant(
+                                a.tenant(),
+                                grant,
+                                grant,
+                                "space",
+                                target,
+                                "pending",
+                                now,
+                                expires)));
+        changed(
+                db.content.write(
+                        new ContentStore.CatalogSubmit(
+                                a.tenant(),
+                                item,
+                                review,
+                                a.space(),
+                                kind,
+                                id,
+                                version,
+                                asset.digest(),
+                                asset.title(),
+                                target,
+                                mode,
+                                grant,
+                                access.putContent(a, "portable", portable),
+                                expires)));
         return Map.of("itemId", item, "revision", 1, "digest", digest);
     }
 
@@ -253,35 +443,66 @@ final class Db03Content {
         if (withdraw) write(in, "itemId");
         else write(in, "itemId", "digest", "decision");
         String item = Fields.id(in, "itemId");
-        var row = found(db.one("catalog.get", a.tenant(), item));
-        if (!a.space().equals(row.text("space_id"))) throw Failure.forbidden();
-        long next = revision(in, row.number("item_rev"));
+        var row = found(db.content.read(new ContentStore.CatalogGet(a.tenant(), item)));
+        if (!a.space().equals(row.space_id())) throw Failure.forbidden();
+        long next = revision(in, row.item_rev());
         long now = System.currentTimeMillis();
         String state = withdraw ? "withdrawn" : choice(in, "decision", "approved", "rejected");
         if (!withdraw) {
-            if (access.person(a.tenant(), a.actor()).equals(access.person(a.tenant(), row.text("author"))))
-                throw Failure.forbidden();
-            if (now >= row.number("expires_ms") || !row.text("digest").equals(Fields.string(in, "digest"))) throw conflict();
-            changed(db.update("review.decide", state, a.actor(), now, a.tenant(), a.space(), row.text("review_id"),
-                    "transfer", row.text("digest"), a.actor()));
+            if (access.person(a.tenant(), a.actor())
+                    .equals(access.person(a.tenant(), row.author()))) throw Failure.forbidden();
+            if (now >= row.expires_ms() || !row.digest().equals(Fields.string(in, "digest")))
+                throw conflict();
+            changed(
+                    db.content.write(
+                            new ContentStore.ReviewDecide(
+                                    state,
+                                    a.actor(),
+                                    now,
+                                    a.tenant(),
+                                    a.space(),
+                                    row.review_id(),
+                                    "transfer",
+                                    row.digest(),
+                                    a.actor())));
         }
-        changed(db.update("catalog.change", state, a.tenant(), a.space(), item, next - 1, withdraw ? "approved" : "pending"));
+        changed(
+                db.content.write(
+                        new ContentStore.CatalogChange(
+                                state,
+                                a.tenant(),
+                                a.space(),
+                                item,
+                                next - 1,
+                                withdraw ? "approved" : "pending")));
         String policy = "approved".equals(state) ? "active" : "revoked";
         String from = withdraw ? "active" : "pending";
-        changed(db.update("policy.change", policy, a.tenant(), row.text("policy_id"), row.number("policy_rev"), from));
-        changed(db.update("policy.changeGrant", policy, a.tenant(), row.text("grant_id"), row.number("grant_rev"), from));
-        if (withdraw) db.update("catalog.revoke", a.tenant(), item);
+        changed(
+                db.content.write(
+                        new ContentStore.PolicyChange(
+                                policy, a.tenant(), row.policy_id(), row.policy_rev(), from)));
+        changed(
+                db.content.write(
+                        new ContentStore.PolicyChangeGrant(
+                                policy, a.tenant(), row.grant_id(), row.grant_rev(), from)));
+        if (withdraw) db.content.write(new ContentStore.CatalogRevoke(a.tenant(), item));
+        if (CapabilityEvents.enabled(access) && !"rejected".equals(state))
+            CapabilityEvents.offer(access, a, row).write(db, !withdraw, false, now);
         return Map.of("itemId", item, "revision", next, "state", state);
     }
 
-    private Database.Row allowed(Db03Actor a, String target, String item) {
-        var row = found(db.one("catalog.get", a.tenant(), item));
+    ContentStore.CatalogGetView allowed(Db03Actor a, String target, String item) {
+        var row = found(db.content.read(new ContentStore.CatalogGet(a.tenant(), item)));
         long now = System.currentTimeMillis();
-        if (!row.text("target_id").equals(target) || !row.text("state").equals("approved")
-                || !"approved".equals(row.text("review_state")) || !"active".equals(row.text("grant_state"))
-                || !"active".equals(row.text("policy_state")) || now < row.number("valid_from")
-                || now >= Math.min(row.number("grant_end"), row.number("expires_ms"))
-                || db.one("catalog.active", a.tenant(), row.text("space_id")) == null) throw Failure.forbidden();
+        if (!row.target_id().equals(target)
+                || !row.state().equals("approved")
+                || !"approved".equals(row.review_state())
+                || !"active".equals(row.grant_state())
+                || !"active".equals(row.policy_state())
+                || now < row.valid_from()
+                || now >= Math.min(row.grant_end(), row.expires_ms())
+                || db.content.read(new ContentStore.CatalogActive(a.tenant(), row.space_id()))
+                        == null) throw Failure.forbidden();
         return row;
     }
 
@@ -289,40 +510,84 @@ final class Db03Content {
         write(in, "itemId", "digest");
         String item = Fields.id(in, "itemId");
         var row = allowed(a, a.space(), item);
-        revision(in, row.number("item_rev"));
-        if (!row.text("digest").equals(Fields.string(in, "digest"))) throw conflict();
-        var prior = db.one("catalog.accepted", a.tenant(), a.space(), item);
+        revision(in, row.item_rev());
+        if (!row.digest().equals(Fields.string(in, "digest"))) throw conflict();
+        var prior = db.content.read(new ContentStore.CatalogAccepted(a.tenant(), a.space(), item));
         if (prior != null) return receipt(prior);
-        String mode = row.text("delivery_mode"), kind = row.text("kind"), local = Database.id();
+        String mode = row.delivery_mode(), kind = row.kind(), local = Database.id();
         if (mode.equals("copy")) {
             access.require(a, kind + "s.save");
             access.require(a, kind + "s.publish");
-            var portable = access.content(a, "portable", row.text("portable_id"));
-            store(a, kind, local, 1, row.text("title"), portable);
-            freeze(a, kind, local, found(db.one(kind + ".latest", a.tenant(), a.space(), local)));
+            var portable = access.content(a, "portable", row.portable_id());
+            store(a, kind, local, 1, row.title(), portable);
+            freeze(
+                    a,
+                    kind,
+                    local,
+                    found(
+                            ("skill".equals(kind)
+                                    ? db.content.read(
+                                            new ContentStore.SkillLatest(
+                                                    a.tenant(), a.space(), local))
+                                    : db.content.read(
+                                            new ContentStore.SoulLatest(
+                                                    a.tenant(), a.space(), local)))));
         }
-        changed(db.update("catalog.accept", a.tenant(), Database.id(), item, a.space(), a.actor(),
-                local, mode, System.currentTimeMillis()));
-        return receipt(found(db.one("catalog.accepted", a.tenant(), a.space(), item)));
+        changed(
+                db.content.write(
+                        new ContentStore.CatalogAccept(
+                                a.tenant(),
+                                Database.id(),
+                                item,
+                                a.space(),
+                                a.actor(),
+                                local,
+                                mode,
+                                System.currentTimeMillis())));
+        if (CapabilityEvents.enabled(access))
+            CapabilityEvents.offer(access, a, row)
+                    .write(db, true, true, System.currentTimeMillis());
+        return receipt(
+                found(
+                        db.content.read(
+                                new ContentStore.CatalogAccepted(a.tenant(), a.space(), item))));
     }
 
-    private static Object receipt(Database.Row transfer) {
-        return Map.of("transferId", transfer.text("transfer_id"), "localId", transfer.text("local_id"),
-                "mode", transfer.text("delivery_mode"), "state", transfer.text("state"));
+    private static Object receipt(ContentStore.CatalogTransferView transfer) {
+        return Map.of(
+                "transferId",
+                transfer.transfer_id(),
+                "localId",
+                transfer.local_id(),
+                "mode",
+                transfer.delivery_mode(),
+                "state",
+                transfer.state());
     }
 
     List<Map<String, Object>> received(Db03Actor a) {
         var items = new ArrayList<Map<String, Object>>();
         if (!access.permissions(a).containsAll(Set.of("catalog.list", "catalog.resolve"))) return items;
-        for (var row : db.all("catalog.list", a.tenant(), a.space(), a.space())) {
-            if (!a.space().equals(row.text("target")) || !"installed".equals(row.text("received"))
-                    || "copy".equals(row.text("mode"))) continue;
-            String id = row.text("localId"), kind = row.text("kind");
-            long version = row.number("version");
+        for (var row : db.content.list(new ContentStore.CatalogList(a.tenant(), a.space()))) {
+            if (!a.space().equals(row.target())
+                    || !"installed".equals(row.received())
+                    || "copy".equals(row.mode())) continue;
+            String id = row.localId(), kind = row.kind();
+            long version = row.version();
             try {
                 var asset = resolve(a, a.space(), kind, id, version);
-                items.add(Map.of("id", id, "kind", kind, "version", version, "mode", row.text("mode"),
-                        "title", asset.text("title")));
+                items.add(
+                        Map.of(
+                                "id",
+                                id,
+                                "kind",
+                                kind,
+                                "version",
+                                version,
+                                "mode",
+                                row.mode(),
+                                "title",
+                                asset.title()));
             } catch (Failure unavailable) {
                 if (unavailable.status >= 500) throw unavailable;
             }
@@ -330,23 +595,109 @@ final class Db03Content {
         return items;
     }
 
-    private Database.Row resolve(Db03Actor a, String source, String kind, String id, long version) {
-        var transfer = db.one("catalog.transfer", a.tenant(), source, id);
-        if (transfer == null || transfer.text("delivery_mode").equals("copy"))
-            return found(db.one(kind + ".version", a.tenant(), source, id, version));
-        if (!transfer.text("state").equals("installed")) throw Failure.forbidden();
-        var item = allowed(a, source, transfer.text("item_id"));
-        if (version != item.number("revision") || !kind.equals(item.text("kind"))) throw Failure.forbidden();
-        var row = found(db.one(kind + ".version", a.tenant(), item.text("space_id"), item.text("asset_id"), version));
-        if (!item.text("asset_digest").equals(row.text("digest"))) throw conflict();
+    private ContentStore.SoulLatestView resolve(
+            Db03Actor a, String source, String kind, String id, long version) {
+        var transfer = db.content.read(new ContentStore.CatalogTransfer(a.tenant(), source, id));
+        if (transfer == null || transfer.delivery_mode().equals("copy"))
+            return found(
+                    ("skill".equals(kind)
+                            ? db.content.read(
+                                    new ContentStore.SkillVersion(a.tenant(), source, id, version))
+                            : db.content.read(
+                                    new ContentStore.SoulVersion(
+                                            a.tenant(), source, id, version))));
+        if (!transfer.state().equals("installed")) throw Failure.forbidden();
+        var item = allowed(a, source, transfer.item_id());
+        if (version != item.revision() || !kind.equals(item.kind())) throw Failure.forbidden();
+        var row =
+                found(
+                        ("skill".equals(kind)
+                                ? db.content.read(
+                                        new ContentStore.SkillVersion(
+                                                a.tenant(),
+                                                item.space_id(),
+                                                item.asset_id(),
+                                                version))
+                                : db.content.read(
+                                        new ContentStore.SoulVersion(
+                                                a.tenant(),
+                                                item.space_id(),
+                                                item.asset_id(),
+                                                version))));
+        if (!item.asset_digest().equals(row.digest())) throw conflict();
         return row;
     }
 
+    // Incomplete drafts may keep references but must not read or execute another space's private
+    // content.
+    void checkReferences(Db03Actor a, JsonNode config) {
+        if (config.has("soul")) {
+            var soul = config.path("soul");
+            resolve(a, space(a), "soul", Fields.id(soul, "id"), Fields.positive(soul, "version"));
+        }
+        var blocked = AgentBrief.restricted(config);
+        for (var pin : config.path("skills")) {
+            var row =
+                    resolve(
+                            a,
+                            space(a),
+                            "skill",
+                            Fields.id(pin, "id"),
+                            Fields.positive(pin, "version"));
+            if (!blocked.isEmpty()) {
+                var declarations =
+                        SkillRequirements.read(
+                                access.content(a, "skill", row.content_id()).path("requirements"));
+                for (var item : declarations.items())
+                    if (item.required() && blocked.contains(item.action()))
+                        throw AgentBrief.restriction();
+            }
+        }
+    }
+
     // The caller has already checked the consumer release and its exact, immutable dependency.
-    String context(Db03Actor a, String source, String kind, JsonNode binding) {
+    String soulContext(Db03Actor a, String source, JsonNode binding) {
+        return snapshot(a, source, "soul", binding).path("body").textValue();
+    }
+
+    SkillRequirements dependencySkill(Db03Actor actor, JsonNode binding) {
+        access.require(actor, "catalog.resolve");
+        var data = snapshot(actor, space(actor), "skill", binding);
+        var declaration = SkillRequirements.read(data.path("requirements"));
+        if (!declaration.confirmed()) throw Failure.forbidden();
+        return declaration;
+    }
+
+    String skillContext(
+            Db03Actor a,
+            String source,
+            JsonNode binding,
+            JsonNode config,
+            java.util.List<SkillRequirements.Evidence> supplies) {
+        var data = snapshot(a, source, "skill", binding);
+        var declaration = SkillRequirements.read(data.path("requirements"));
+        for (var tool : config.path("tools")) {
+            String action = tool.path("policy").path("action").asText();
+            if (declaration.items().stream().anyMatch(row -> row.forbidden().contains(action)))
+                throw new Failure(409, "SKILL_ACTION_FORBIDDEN");
+        }
+        var selected = new java.util.HashMap<String, SkillRequirements.Evidence>();
+        for (var row : declaration.items()) {
+            var matches =
+                    supplies.stream()
+                            .filter(proof -> declaration.mismatch(row, source, proof) == null)
+                            .toList();
+            if (matches.size() == 1) selected.put(row.id(), matches.getFirst());
+        }
+        if (declaration.match(source, selected).stream()
+                .anyMatch(SkillRequirements.Issue::required))
+            throw new Failure(409, "SKILL_REQUIREMENTS_MISSING");
+        return SkillPackage.publish(data).context();
+    }
+
+    private ObjectNode snapshot(Db03Actor a, String source, String kind, JsonNode binding) {
         Fields.shape(binding, "id", "version");
         var row = resolve(a, source, kind, Fields.id(binding, "id"), Fields.positive(binding, "version"));
-        var data = access.content(a, kind, row.text("content_id"));
-        return kind.equals("skill") ? SkillPackage.publish(data).context() : data.path("body").textValue();
+        return access.content(a, kind, row.content_id());
     }
 }

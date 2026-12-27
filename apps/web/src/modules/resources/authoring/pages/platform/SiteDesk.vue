@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ResourceCommand } from '@mira/contracts/operations'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { Earth, Eye, Plus, RefreshCw, Undo2 } from '@lucide/vue'
 import type { JobSummary } from '@mira/contracts/platform'
@@ -34,6 +35,7 @@ const jobs = ref<JobSummary[]>([])
 const selected = ref<Site>()
 let visibility = 0
 const form = ref<InputPage>()
+const selectedJob = computed(() => jobs.value.find((job) => job.jobId === form.value?.jobId))
 const original = ref('')
 const models = ref<EditorModel[]>([])
 const environments = ref<Binding[]>([])
@@ -134,9 +136,13 @@ function refresh() {
     } else selected.value = rows.value[0]
   })
 }
-function change(site: Site, work: (key: string, s: Site) => Promise<Pick<Site, 'siteId'>>, message: string) {
-  return op.submit(async (key) => {
-    const result = await work(key, site)
+function change(
+  site: Site,
+  work: (command: ResourceCommand, s: Site) => Promise<Pick<Site, 'siteId'>>,
+  message: string,
+) {
+  return op.submit(async (command) => {
+    const result = await work(command, site)
     clear()
     selected.value = undefined
     rows.value = await listSites()
@@ -146,9 +152,9 @@ function change(site: Site, work: (key: string, s: Site) => Promise<Pick<Site, '
 function preview(site: Site) {
   if (!op.discard()) return
   clear()
-  return op.submit(async (key) => {
+  return op.submit(async (command) => {
     const epoch = visibility
-    const page = await previewSite(key, site)
+    const page = await previewSite(command, site)
     if (!document.hidden && epoch === visibility) frame.value = page
   }, '仅供本人和获准审核人预览，页面不会收到真实库存。')
 }
@@ -168,9 +174,9 @@ function query() {
   const current = frame.value
   if (!current || !published.value) return
   stock.value = undefined
-  return op.submit(async (key) => {
+  return op.submit(async (command) => {
     try {
-      const result = await lookupStock(key, current)
+      const result = await lookupStock(command, current)
       if (frame.value === current && !document.hidden) stock.value = result
     } catch (error) {
       stock.value = undefined
@@ -204,8 +210,8 @@ function save() {
   if (!form.value || draftReason.value) return
   const input = { ...form.value },
     site = selected.value
-  return op.submit(async (key) => {
-    const stored = await saveSite(key, input, site)
+  return op.submit(async (command) => {
+    const stored = await saveSite(command, input, site)
     clear()
     rows.value = [stored, ...rows.value.filter((s) => s.siteId !== stored.siteId)]
     selected.value = stored
@@ -232,21 +238,21 @@ function generate(site: Site) {
   const goal = instruction.value.trim(),
     target = env.value,
     choice = models.value[model.value]
-  return op.submit(async (key) => {
-    candidate.value = await editSite(key, site, goal, target, choice)
+  return op.submit(async (command) => {
+    candidate.value = await editSite(command, site, goal, target, choice)
   }, '已生成候选网页。请核对内容后另存草稿。')
 }
 function commit(site: Site) {
   if (!candidate.value || expired(candidate.value.expiresAt)) return
   const id = candidate.value?.editId
-  if (id) return change(site, (key, s) => commitEdit(key, s, id), '已另存草稿，已发布版本保持不变')
+  if (id) return change(site, (request, s) => commitEdit(request, s, id), '已另存草稿，已发布版本保持不变')
 }
 function restore(site: Site) {
   const version = prior.value
   if (!Number.isInteger(version) || version < 1 || version >= site.version) return
   return change(
     site,
-    (key, s) => restoreDraft(key, s, version),
+    (request, s) => restoreDraft(request, s, version),
     '已从旧版本生成草稿。发布前请重新预览、送审。',
   )
 }
@@ -259,7 +265,7 @@ function publication(site: Site, approve?: boolean) {
         : '退回后，作者可修改并重新送审。确认退回吗？'
   if (!window.confirm(message)) return
   if (approve === undefined) return change(site, publishSite, '已提交独立审核')
-  return change(site, (key, s) => reviewSite(key, s, approve), approve ? '已批准发布' : '已退回作者')
+  return change(site, (request, s) => reviewSite(request, s, approve), approve ? '已批准发布' : '已退回作者')
 }
 function jobLabel(job: JobSummary) {
   return (
@@ -351,7 +357,11 @@ onMounted(refresh)
   <form v-if="form" class="p-panel p-stack" @submit.prevent="save">
     <h2>{{ selected ? '另存新草稿' : '新建私有草稿' }}</h2>
     <label class="p-field"
-      >来源任务<select v-model="form.jobId" required>
+      >来源任务
+      <output v-if="op.reason"
+        >{{ selectedJob ? jobLabel(selectedJob) : form.jobId }} · {{ op.reason }}</output
+      >
+      <select v-else v-model="form.jobId" required>
         <option value="">选择已完成的任务</option>
         <option v-for="job in jobs" :key="job.jobId" :value="job.jobId">{{ jobLabel(job) }}</option>
       </select></label
@@ -468,7 +478,12 @@ onMounted(refresh)
         <summary>将旧版本另存为草稿</summary>
         <div class="p-row restore">
           <label class="p-field"
-            >旧版本号<input v-model.number="prior" type="number" min="1" :max="selected.version - 1"
+            >旧版本号<input
+              v-model.number="prior"
+              :readonly="!!op.reason"
+              type="number"
+              min="1"
+              :max="selected.version - 1"
           /></label>
           <Btn
             class="secondary"
@@ -493,7 +508,9 @@ onMounted(refresh)
       <form v-if="!candidate" class="p-stack" @submit.prevent="generate(selected)">
         <div class="p-form">
           <label class="p-field"
-            >运行环境<select v-model="env">
+            >运行环境
+            <output v-if="op.reason">{{ env }} · {{ op.reason }}</output>
+            <select v-else v-model="env">
               <option value="">选择环境</option>
               <option v-for="e in environments" :key="e.environmentId" :value="e.environmentId">
                 {{ e.environmentId }} · {{ e.suiteId }} 修订 {{ e.revision }}
@@ -501,7 +518,11 @@ onMounted(refresh)
             </select></label
           >
           <label class="p-field"
-            >模型<select v-model="model">
+            >模型
+            <output v-if="op.reason"
+              >{{ models[model]?.model }} · 版本 {{ models[model]?.version }} · {{ op.reason }}</output
+            >
+            <select v-else v-model="model">
               <option v-for="(m, i) in models" :key="m.id + '-' + m.version" :value="i">
                 {{ m.model }} · 版本 {{ m.version }}
               </option>

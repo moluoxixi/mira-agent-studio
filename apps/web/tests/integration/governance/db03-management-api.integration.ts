@@ -3,12 +3,7 @@ import assert from 'node:assert/strict'
 import { effectScope } from 'vue'
 import { PlatformError } from '../../../src/utils/request/platform.ts'
 
-const local = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-Object.defineProperty(globalThis, 'localStorage', { value: {}, configurable: true })
-const { checked, useReceipt, useSubmission } =
-  await import('../../../src/modules/management/governance/public.ts')
-if (local) Object.defineProperty(globalThis, 'localStorage', local)
-else Reflect.deleteProperty(globalThis, 'localStorage')
+import { checked, useReceipt, useSubmission } from '../../../src/modules/management/governance/public.ts'
 
 test('管理回执只接收声明字段，缺少必要字段或超出整数范围时拒绝', () => {
   const shape = { item: 'string', revision: 'number', source: 'string?' } as const

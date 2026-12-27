@@ -1,8 +1,10 @@
-import { recoveryOperator } from '../recovery/public.ts'
+import { installConnections } from '../../infrastructure/storage/schema.ts'
+import { connectionsQueries } from './repository.generated.ts'
+import { smallJson } from '../../infrastructure/upstream.ts'
 import { randomBytes, createCipheriv, createDecipheriv } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import type { DatabaseSync } from 'node:sqlite'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import { allow, check, fingerprint, required, text, number, list, uid, AppError } from '../../domain/core.ts'
 import type { Endpoint } from '@mira/domain/web'
 import type { Connector, EndpointKind } from '@mira/contracts/connections'
@@ -33,21 +35,6 @@ export type Identity = {
 }
 import { safeUrl } from '@mira/runner/guards'
 export { safeUrl } from '@mira/runner/guards'
-export async function smallJson(res: Response, limit = 2_000_000) {
-  check(res.ok && res.body, '上游连接失败（HTTP ' + res.status + '）', 502)
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const part of res.body as any) {
-    size += part.length
-    check(size <= limit, '上游应答过长', 502)
-    chunks.push(part)
-  }
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  } catch {
-    throw new AppError('上游应答格式不正确', 502)
-  }
-}
 // A route binds an audience to its one approved connector URL. A configured
 // route table takes precedence over the compatibility list of audience names.
 export function keycloakRoutes() {
@@ -293,15 +280,15 @@ const kinds: EndpointKind[] = [
 // Only a deployment operator can define network addresses and secrets. Workspace
 // administrators select from this registry and never receive the original credentials.
 export class Registry {
-  private db: DatabaseSync
+  private db: Connection
   private keyFile?: string
   private key?: Buffer
-  constructor(db: DatabaseSync, file: string) {
+  private readonly recoveryOperator: (db: Connection) => string | undefined
+  constructor(db: Connection, file: string, recoveryOperator: (db: Connection) => string | undefined) {
+    this.recoveryOperator = recoveryOperator
     this.db = db
     if (file !== ':memory:') this.keyFile = resolve(dirname(file), 'connectors.key')
-    db.exec(
-      'CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,team TEXT,body TEXT,secret TEXT); CREATE INDEX IF NOT EXISTS con_team ON connections(team)',
-    )
+    installConnections(db)
   }
   private master(create = false) {
     if (!this.key) {
@@ -309,10 +296,7 @@ export class Registry {
       else if (!this.keyFile) this.key = randomBytes(32)
       else {
         if (create && !existsSync(this.keyFile)) {
-          check(
-            !this.db.prepare("SELECT 1 FROM connections WHERE secret<>'' LIMIT 1").get(),
-            '已有加密凭据，请先恢复原连接密钥',
-          )
+          check(!connectionsQueries(this.db).hasConnections({}), '已有加密凭据，请先恢复原连接密钥')
           writeFileSync(this.keyFile, randomBytes(32), { mode: 0o600, flag: 'wx' })
         }
         check(existsSync(this.keyFile), '请恢复连接加密密钥')
@@ -341,9 +325,7 @@ export class Registry {
     }
   }
   verifySecrets() {
-    for (const r of this.db
-      .prepare("SELECT id,secret FROM connections WHERE secret IS NOT NULL AND secret<>''")
-      .iterate())
+    for (const r of connectionsQueries(this.db).scanConnectionsIdSecretBySecret({}))
       this.open(String(r.id), String(r.secret))
   }
   operator(user: string) {
@@ -352,18 +334,17 @@ export class Registry {
       .map((s) => s.trim())
       .filter(Boolean)
     if (list.length) return list.includes(user)
-    const successor = recoveryOperator(this.db)
+    const successor = this.recoveryOperator(this.db)
     if (successor) return successor === user
-    return this.db.prepare('SELECT id FROM accounts ORDER BY rowid LIMIT 1').get()?.id === user
+    return connectionsQueries(this.db).getAccountsId({})?.id === user
   }
   list(team: string) {
-    return this.db
-      .prepare('SELECT body FROM connections WHERE team=? ORDER BY rowid DESC')
-      .all(team)
+    return connectionsQueries(this.db)
+      .listConnectionsBodyByTeam({ team })
       .map((r) => JSON.parse(String(r.body)) as Connector)
   }
   get(team: string, id: string): Endpoint | undefined {
-    const r = this.db.prepare('SELECT * FROM connections WHERE team=? AND id=?').get(team, id)
+    const r = connectionsQueries(this.db).getConnectionsByTeamId({ team, id })
     if (!r) return
     const c: Connector = JSON.parse(String(r.body))
     if (!c.enabled || (c.sensitive && !c.target)) return
@@ -417,7 +398,7 @@ export class Registry {
     const at = Math.max(Date.now(), (prior?.at || 0) + 1)
     if (x.op === 'connector.remove') {
       const found = required(prior)
-      this.db.prepare('DELETE FROM connections WHERE id=? AND team=?').run(found.id, team)
+      connectionsQueries(this.db).removeConnectionsByIdTeam({ id: found.id, team })
       return { action: '移除连接', item: found }
     }
     if (x.op === 'connector.toggle') {
@@ -426,7 +407,7 @@ export class Registry {
         allow(item.target, '敏感数据必须按个人或工号授权。请先登记身份代理并新建连接')
       item.enabled = !item.enabled
       item.at = at
-      this.db.prepare('UPDATE connections SET body=? WHERE id=?').run(JSON.stringify(item), item.id)
+      connectionsQueries(this.db).updateConnectionsBodyById({ body: JSON.stringify(item), id: item.id })
       return { action: item.enabled ? '启用连接' : '停用连接', item }
     }
     check(x.op === 'connector.save')
@@ -468,7 +449,7 @@ export class Registry {
     const secret = value
       ? this.seal(id, value)
       : prior && !x.clearKey
-        ? (this.db.prepare('SELECT secret FROM connections WHERE id=?').get(id)?.secret as string)
+        ? (connectionsQueries(this.db).getConnectionsSecretById({ id })?.secret as string)
         : ''
     const item: Connector = {
       id,
@@ -519,11 +500,12 @@ export class Registry {
       if (prior)
         check(JSON.stringify(prior.datasets) === JSON.stringify(item.datasets), '请为不同数据集新建连接')
     }
-    this.db
-      .prepare(
-        'INSERT INTO connections VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body,secret=excluded.secret',
-      )
-      .run(id, team, JSON.stringify(item), secret || '')
+    connectionsQueries(this.db).saveConnections({
+      id,
+      team,
+      body: JSON.stringify(item),
+      secret: secret || '',
+    })
     return { action: prior ? '更新连接' : '登记连接', item }
   }
 }

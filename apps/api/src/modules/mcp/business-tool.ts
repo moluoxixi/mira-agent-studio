@@ -1,9 +1,9 @@
+import { smallJson } from '../../infrastructure/upstream.ts'
 import type { Space, Action } from '@mira/domain/types'
 import type { Endpoint } from '@mira/domain/web'
 import type { ApiBinding, ApiField } from '@mira/contracts/authoring'
 import { toolIssue, toolSchema } from '@mira/domain/tool-spec'
 import { allow, check, credential, fingerprint, text } from '../../domain/core.ts'
-import { smallJson } from '../connections/public.ts'
 import { cleanSpec } from './tool-spec.ts'
 
 export function bindTool(team: Space, ep: Endpoint | undefined, x: Action): ApiBinding {

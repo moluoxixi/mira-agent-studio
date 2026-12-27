@@ -9,5 +9,5 @@ export type Model = {
   context: number
 }
 
-export type ModelSelection = { models: string[]; defaultModel: string }
+type ModelSelection = { models: string[]; defaultModel: string }
 export type UpdateModels = ModelSelection & { op: 'model.update'; previous?: ModelSelection }

@@ -6,6 +6,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmdirSync,
   rmSync,
   symlinkSync,
   unlinkSync,
@@ -25,6 +26,9 @@ test('T40/42 · 来宾启用前须核原始预约，启用后不能用预约替�
   const key = digest(uid())
   const plan = { ticket, allocationId: uid(), resourceKey: uid(), scope: digest(uid()) }
   const owner = rehearsalHost(dir, key, plan, true)
+  const unreserved = mkdtempSync(join(owner.folder, 'guest-'))
+  assert.throws(() => owner.opened(unreserved, uid()))
+  rmdirSync(unreserved)
   const guest = owner.prepare()
   const opening = join(owner.folder, 'opening')
   const active = join(owner.folder, 'instance.json')
@@ -74,10 +78,10 @@ test('T36 · 清理须核验原实例、写入范围及节点与来宾双重停�
     providerReceipt: uid(),
   }
   const owner = rehearsalHost(dir, key, plan, true)
-  const root = mkdtempSync(join(owner.folder, 'guest-'))
+  const root = owner.prepare()
+  owner.opened(root, plan.providerReceipt)
   const data = join(root, 'data')
   mkdirSync(data, { mode: 0o700 })
-  owner.opened(root, plan.providerReceipt)
   assert.throws(() => rehearsalHost(dir, key, plan, false))
   owner.close()
   for (const wrong of [

@@ -17,6 +17,7 @@ export {
   only,
   parseObject,
   positive,
+  requiredColumn,
   revision,
   sha256,
   shape,
@@ -33,4 +34,5 @@ export {
 } from './input.ts'
 export { canonical as stable } from './input.ts'
 export { type Db03Config } from './config.ts'
-export { Database, Row } from './database.ts'
+export { Database } from './database.ts'
+export type { Views } from './repositories.ts'

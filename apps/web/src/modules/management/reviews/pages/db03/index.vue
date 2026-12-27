@@ -96,7 +96,10 @@ function apply(row: ReviewItem) {
         <span v-if="row.inventoryReviewers" class="p-badge"
           >{{ row.inventoryReviewers }} 位可接收只读库存回执</span
         >
-        <span v-for="tool in row.tools" :key="tool" class="p-badge">{{ toolLabel(tool) }}</span>
+        <span v-for="tool in row.tools" :key="tool.serviceDigest + tool.definitionDigest" class="p-badge"
+          >{{ toolLabel(tool.name) }} · {{ tool.serviceId }} v{{ tool.version }} ·
+          {{ tool.policy.effect === 'write' ? '写入' : '只读' }}</span
+        >
         <span v-if="!row.tools.length" class="p-muted">无业务工具</span>
         <span v-if="row.reservedVersion">预留 v{{ row.reservedVersion }}</span>
       </div>

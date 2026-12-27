@@ -1,7 +1,8 @@
+import { jobsQueries } from './repository.generated.ts'
 import { actions, operationResult, publicProgress } from '../operations/public.ts'
-import { jobSourcesVisible } from '../knowledge/public.ts'
+import { jobSourcesVisible } from '../library-access/public.ts'
 import { exportCheck } from '../governance/public.ts'
-import { approvalRequestId, mayProcess } from './approvals.ts'
+import { approvalRequestId, mayProcess } from '../job-review/public.ts'
 import { canPublish, type Action } from '@mira/domain/types'
 import { itemRevision, type WorkList, type WorkItem, type WorkSummary } from '@mira/domain/web'
 import type { Conversation } from '@mira/contracts/jobs'
@@ -46,19 +47,14 @@ const meta = (j: WorkItem, title: string): WorkSummary => ({
 })
 export function agentTasks(repo: JobRepository, user: string, teamId: string, agent: string) {
   const { team, me } = repo.store.space(user, teamId)
-  return repo.store.db
-    .prepare(
-      "SELECT body FROM jobs WHERE team=? AND user=? AND json_extract(body,'$.agent')=? AND json_extract(body,'$.via')='a2a' ORDER BY updated DESC",
-    )
-    .all(teamId, user, agent)
+  return jobsQueries(repo.store.db)
+    .listJobsBodyByTeamUser({ team: teamId, user, agent })
     .map((r) => parse<WorkItem>(r))
     .filter((j) => repo.canRead(team, me, repo.session(j.session).value) && jobSourcesVisible(team, j))
 }
 export function list(repo: JobRepository, user: string, x: Action): WorkList {
   const { team, me } = repo.store.space(user, x.team)
-  const rows = repo.store.db
-    .prepare('SELECT scope,body FROM conversations WHERE team=? AND user=? ORDER BY updated DESC')
-    .all(team.id, user)
+  const rows = jobsQueries(repo.store.db).listConversationsScopeBodyByTeamUser({ team: team.id, user })
   const visible = new Map<string, Conversation>()
   const scopeCache = new Map<string, string>()
   for (const row of rows) {
@@ -82,11 +78,7 @@ export function list(repo: JobRepository, user: string, x: Action): WorkList {
   // Search only private text of this user's accessible conversations. Never return other hits.
   const term = x.search ? text(x.search, 100, 0).toLowerCase() : ''
   if (term) {
-    const matches = repo.store.db
-      .prepare(
-        "SELECT id,session,json_extract(body,'$.text') AS question,json_extract(body,'$.answer') AS answer FROM jobs WHERE team=? AND user=? AND (instr(lower(json_extract(body,'$.text')),?) OR instr(lower(json_extract(body,'$.answer')),?)) ORDER BY rowid DESC",
-      )
-      .all(team.id, user, term, term)
+    const matches = jobsQueries(repo.store.db).listJobsByTeamUser({ team: team.id, user, term })
     for (const row of matches) {
       const c = visible.get(String(row.session))
       if (!c || c.match || !jobSourcesVisible(team, repo.record(String(row.id)))) continue
@@ -104,16 +96,13 @@ export function list(repo: JobRepository, user: string, x: Action): WorkList {
   )
   const jobs: WorkSummary[] = [],
     approvals: WorkSummary[] = []
-  const tasks = repo.store.db
-    .prepare(
-      "SELECT CASE WHEN user=? THEN substr(json_extract(body,'$.text'),1,65) END AS question, json_remove(body,'$.files','$.text','$.evidence','$.collaborators','$.answer','$.history','$.dataVerification','$.policyVerification','$.verification','$.progress.artifacts') AS body FROM jobs WHERE team=? AND (user=? OR (status='approval' AND ?=1)) ORDER BY updated DESC,rowid DESC",
-    )
-    .all(
-      user,
-      team.id,
-      user,
-      Number(canPublish(me.role) || team.business?.rules.some((r) => r.approvers.includes(me.id)) || false),
-    )
+  const tasks = jobsQueries(repo.store.db).listJobsQuestionBodyByTeamUserStatus({
+    user,
+    team: team.id,
+    canReadAll: Number(
+      canPublish(me.role) || team.business?.rules.some((r) => r.approvers.includes(me.id)) || false,
+    ),
+  })
   for (const row of tasks) {
     const j = parse<WorkItem>(row)
     const readable = jobSourcesVisible(team, j)
@@ -186,11 +175,10 @@ export function list(repo: JobRepository, user: string, x: Action): WorkList {
         })
       : []
   if (items.length) {
-    const rating = repo.store.db.prepare(
-      "SELECT json_extract(body,'$.rating') AS rating FROM runs WHERE team=? AND id=? AND json_extract(body,'$.user')=?",
-    )
+    const rating = jobsQueries(repo.store.db).getRunsRatingByTeamId
     for (const item of items)
-      if (item.runId) item.rating = rating.get(team.id, item.runId, user)?.rating as WorkItem['rating']
+      if (item.runId)
+        item.rating = rating({ team: team.id, id: item.runId, user })?.rating as WorkItem['rating']
   }
   // The browser may keep unchanged answers and extracted files between polls.
   // Only send identifiers after rechecking the conversation owner's access.

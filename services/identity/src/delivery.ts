@@ -1,5 +1,5 @@
+import { identityQueries } from './repository.generated.ts'
 import { createHash, createHmac } from 'node:crypto'
-import type { SQLOutputValue } from 'node:sqlite'
 import { z } from 'zod'
 import type { Config, Directory } from './store.ts'
 import { forward, deliver } from '../../shared/src/forward.ts'
@@ -8,7 +8,11 @@ import { id, seconds, secret, sha } from '../../shared/src/authority.ts'
 const receipt = z.strictObject({ eventId: id, revision: z.int().positive(), status: z.literal('applied') })
 const digest = (value: string) => createHash('sha256').update(value).digest('hex')
 
-async function deliverI5(cfg: Config, target: Config['events'][number], row: Record<string, SQLOutputValue>) {
+async function deliverI5(
+  cfg: Config,
+  target: Config['events'][number],
+  row: ReturnType<ReturnType<typeof identityQueries>['listDeliveryByClientConfirmed']>[number],
+) {
   if (row.kind !== 'disable' && row.kind !== 'enable' && row.kind !== 'revoke') return false
   const eventId = sha(JSON.stringify([target.client, row.event]))
   const body = JSON.stringify({
@@ -60,12 +64,7 @@ export function startDelivery(dir: Directory) {
     dir.check()
     await Promise.allSettled(
       cfg.events.map(async (target) => {
-        const pending = db
-          .prepare(
-            `SELECT d.event,d.revision,d.sequence,h.subject,h.client,h.kind,h.at FROM delivery d
-    JOIN history h ON h.event=d.event WHERE d.client=? AND d.confirmed IS NULL ORDER BY d.sequence LIMIT 16`,
-          )
-          .all(target.client)
+        const pending = identityQueries(db).listDeliveryByClientConfirmed({ client: target.client })
         for (const row of pending) {
           dir.check()
           const event = {
@@ -85,9 +84,11 @@ export function startDelivery(dir: Directory) {
             : await deliver(target.target, 'authority', target.key, event)
           if (!confirmed) break
           dir.write(() =>
-            db
-              .prepare('UPDATE delivery SET confirmed=? WHERE event=? AND client=? AND confirmed IS NULL')
-              .run(seconds(), row.event, target.client),
+            identityQueries(db).updateDeliveryConfirmedByEventClientConfirmed({
+              confirmed: seconds(),
+              event: row.event,
+              client: target.client,
+            }),
           )
         }
       }),

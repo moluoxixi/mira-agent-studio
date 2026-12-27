@@ -1,1 +1,1 @@
-export { listCandidates } from './client.ts'
+export { listCandidates, listPeople } from './client.ts'

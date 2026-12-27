@@ -1,10 +1,63 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { db03Fixture } from './db03-fixture.mjs'
+
+test('T74 | incomplete and incompatible profiles cannot create a control store or a second login service', async (t) => {
+  const f = await db03Fixture(t)
+  const valid = structuredClone(f.config)
+  for (const change of [
+    { schemaVersion: undefined },
+    { schemaVersion: 'DB01' },
+    { dialect: 'postgres' },
+    { keyEnv: 'ABSENT' },
+  ]) {
+    Object.assign(f.config, valid, change)
+    await f.refuseStart()
+  }
+  // The removed version-1 bootstrap was valid without schemaVersion.
+  for (const field of Object.keys(f.config)) delete f.config[field]
+  Object.assign(f.config, {
+    version: 1,
+    keyEnv: 'MIRA_TEST_DATA_KEY',
+    allowLoopback: true,
+    timeoutMs: 3000,
+    actors: [
+      {
+        tenant: 'north',
+        team: 'sales',
+        actor: 'admin',
+        admin: true,
+        read: true,
+        tokenEnv: 'TEST_NORTH_ADMIN',
+      },
+    ],
+    sources: [],
+  })
+  await f.refuseStart()
+  for (const field of Object.keys(f.config)) delete f.config[field]
+  Object.assign(f.config, valid)
+  await f.refuseStart({ MIRA_PLATFORM_CONFIG: undefined })
+  await f.refuseStart({ MIRA_PLATFORM_DB: undefined })
+  const home = join(f.dir, 'store')
+  const alias = join(f.dir, 'alias')
+  mkdirSync(home)
+  symlinkSync(home, alias, 'junction')
+  const file = join(home, 'control.db')
+  await f.refuseStart({ MIRA_PLATFORM_DB: file, MIRA_DB03_WITNESS_DB: join(alias, 'control.db') })
+  assert.equal(existsSync(file), false)
+  assert.equal(existsSync(file + '.writer'), false)
+  for (const suffix of ['', '.witness', '.authorization', '.writer'])
+    assert.equal(existsSync(f.database + suffix), false)
+  await f.start()
+  for (const path of ['/api/start', '/api/login', '/api/business', '/api/agent-tools']) {
+    const r = await f.call(path)
+    assert.equal(r.status, 404)
+  }
+})
 
 test('T31/T48 | a page boundary inside one millisecond never drops audit, alert or billing rows', async (t) => {
   const f = await db03Fixture(t)
@@ -318,6 +371,8 @@ test('PF07 DB03 | clean install, independent migration closure and additive upgr
   }, false)
 })
 
+const grantAdditions = ['release/003.sql', 'jobs/003.sql', 'budget/003.sql', 'budget/004.sql']
+
 // The archived 001/002 schema predates sponsor, recipient and charging scopes. Make a disposable
 // installation with only its compatible named queries. No released DDL is edited or rehashed.
 function priorGrantPlan(f) {
@@ -326,9 +381,14 @@ function priorGrantPlan(f) {
   const current = readFileSync(path, 'utf8')
   const plan = JSON.parse(current)
   const originals = new Map()
-  const additions = ['release/003.sql', 'jobs/003.sql', 'budget/003.sql']
-  assert.equal(plan.files.filter((entry) => additions.includes(entry.name)).length, additions.length)
-  plan.files = plan.files.filter((entry) => !additions.includes(entry.name))
+  assert.equal(
+    plan.files.filter((entry) => grantAdditions.includes(entry.name)).length,
+    grantAdditions.length,
+  )
+  plan.files = plan.files.filter(({ name }) => {
+    const migration = /^(?:release|jobs|budget)\/(\d{3})\.sql$/.exec(name)
+    return !migration || Number(migration[1]) <= 2
+  })
   for (const entry of plan.files) {
     if (!['jobs/statements.sql', 'release/statements.sql', 'budget/statements.sql'].includes(entry.name))
       continue
@@ -337,11 +397,11 @@ function priorGrantPlan(f) {
     assert.equal(digest(original), entry.sha256)
     originals.set(file, original)
     const earlier = original
-      .replaceAll('COALESCE(resource_kind,dimension) AS dimension', 'dimension')
+      .replaceAll('COALESCE(resource_kind, dimension) AS dimension', 'dimension')
       .split(/(?=^-- name: )/m)
       .filter(
         (block) =>
-          !/^-- name: grant\.issue\s|\b(?:m_job_recipient|m_basis_sponsorship|sponsor_space|m_charge_basis|scoped_agent|resource_kind)\b/.test(
+          !/^-- name: grant\.issue\s|\b(?:m_job_recipient|m_basis_sponsorship|sponsor_space|m_charge_basis|scoped_agent|resource_kind|m_test_curation)\b/.test(
             block,
           ),
       )
@@ -395,7 +455,7 @@ function addArchivedJobs(db) {
   db.exec("UPDATE m_budget_ledger SET spent_e8=24 WHERE tenant_id='north'; COMMIT")
 }
 
-test('PF07 T18 | release, jobs and budget 003 retain both historic payers, sessions, jobs and settled costs', async (t) => {
+test('PF07 T18/T55 | grant and charge migrations retain historic payers, sessions, jobs and settled costs', async (t) => {
   const f = await db03Fixture(t, { capabilities: ['content', 'model', 'runtime', 'release', 'jobs'] })
   f.config.tenants[0].members[0].permissions.push('grants.list')
   const restore = priorGrantPlan(f)
@@ -406,8 +466,8 @@ test('PF07 T18 | release, jobs and budget 003 retain both historic payers, sessi
   assert.equal(installed.backend, f.backend)
   for (const domain of ['release', 'jobs', 'budget']) {
     assert.ok(installed.baseline.includes(domain + '/002.sql@'))
-    assert.ok(!installed.baseline.includes(domain + '/003.sql@'))
   }
+  for (const entry of grantAdditions) assert.ok(!installed.baseline.includes(entry + '@'))
   f.sql(addArchivedJobs, false)
   const history = () =>
     f.sql((db) =>
@@ -430,7 +490,14 @@ test('PF07 T18 | release, jobs and budget 003 retain both historic payers, sessi
     row.sponsor_space = null
   }
   for (const row of immutable[5]) {
-    for (const key of ['scoped_agent', 'scoped_root', 'scoped_model', 'scoped_job', 'scoped_staff']) {
+    for (const key of [
+      'scoped_agent',
+      'scoped_root',
+      'scoped_model',
+      'scoped_job',
+      'scoped_staff',
+      'origin_ref',
+    ]) {
       assert.ok(!Object.hasOwn(row, key))
       row[key] = null
     }
@@ -452,8 +519,7 @@ test('PF07 T18 | release, jobs and budget 003 retain both historic payers, sessi
     assert.equal(migrated.installation_id, installed.installation_id)
     assert.equal(migrated.installed_ms, installed.installed_ms)
     assert.equal(migrated.writer_epoch, installed.writer_epoch + i + 1)
-    for (const domain of ['release', 'jobs', 'budget']) {
-      const entry = domain + '/003.sql'
+    for (const entry of grantAdditions) {
       const script = readFileSync(join(f.dir, 'platform/v1/migrations/db03', entry))
       assert.equal(
         migrated.baseline.split('\n').filter((key) => key === entry + '@' + digest(script)).length,

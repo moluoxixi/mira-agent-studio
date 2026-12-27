@@ -1,10 +1,21 @@
 package io.mira.platform;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import com.fasterxml.jackson.databind.JsonNode;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
+import com.nimbusds.jose.proc.DefaultJOSEObjectTypeVerifier;
 import com.nimbusds.jwt.SignedJWT;
+
+import io.mira.platform.protocol.BoundedJson;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
+
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
@@ -12,6 +23,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.text.ParseException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -19,8 +31,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class Db03Issuer {
     record Rights(long revision, long until, String grants) {}
@@ -44,8 +54,8 @@ final class Db03Issuer {
         issuer = trustedOrigin(Fields.string(config, "issuer"), deployment.rehearsal());
         origin = trustedOrigin(Fields.string(config, "origin"), deployment.rehearsal());
         client = Fields.id(config, "client");
-        profile = DomainInput.choice(config, "profile", "B", "C");
-        binding = Secrets.hash(tenant, Db03Access.digest(config));
+        profile = Fields.choice(config, "profile", "B", "C");
+        binding = Secrets.hash(tenant, Secrets.digest(config));
         String secret = deployment.environment().get(Fields.envName(config, "secretEnv"));
         if (!Fields.token(secret) || secret.length() < 32) throw Failure.invalid();
         auth = "Basic " + Base64.getEncoder().encodeToString((client + ":" + secret).getBytes(UTF_8));
@@ -103,7 +113,8 @@ final class Db03Issuer {
                 "code_challenge_method", "S256"));
     }
 
-    private synchronized NimbusJwtDecoder decoder(String kid, String uri) throws Exception {
+    private synchronized NimbusJwtDecoder decoder(String kid, String uri, boolean logout)
+            throws ParseException, JOSEException {
         long now = System.currentTimeMillis();
         if (keys == null || refreshAt <= now || keys.getKeyByKeyId(kid) == null) {
             keys = JWKSet.parse(remote(uri, null, null, false).toString());
@@ -114,35 +125,44 @@ final class Db03Issuer {
         var key = candidates.getFirst();
         allow(!key.isPrivate() && (key.getKeyUse() == null || KeyUse.SIGNATURE.equals(key.getKeyUse()))
                 && (key.getAlgorithm() == null || JWSAlgorithm.RS256.equals(key.getAlgorithm())));
-        return NimbusJwtDecoder.withPublicKey(key.toRSAKey().toRSAPublicKey()).build();
+        var decoder = NimbusJwtDecoder.withPublicKey(key.toRSAKey().toRSAPublicKey());
+        if (logout)
+            decoder.jwtProcessorCustomizer(
+                    processor ->
+                            processor.setJWSTypeVerifier(
+                                    new DefaultJOSEObjectTypeVerifier<>(
+                                            new JOSEObjectType("logout+jwt"))));
+        return decoder.build();
     }
 
-    private Jwt verify(String token, String uri) {
+    private Jwt verify(String token, String uri, boolean logout) {
         try {
             var header = SignedJWT.parse(token).getHeader();
             allow(JWSAlgorithm.RS256.equals(header.getAlgorithm())
                     && header.getKeyID() != null && !header.getKeyID().isBlank());
-            Jwt jwt = decoder(header.getKeyID(), uri).decode(token);
+            Jwt jwt = decoder(header.getKeyID(), uri, logout).decode(token);
             Instant now = Instant.now();
+            var issuedAt = jwt.getIssuedAt();
+            var expiresAt = jwt.getExpiresAt();
             allow(issuer.equals(jwt.getClaimAsString("iss"))
                     && jwt.getAudience().equals(List.of(client))
                     && (!jwt.hasClaim("azp") || client.equals(jwt.getClaimAsString("azp")))
-                    && jwt.getExpiresAt() != null && jwt.getExpiresAt().isAfter(now)
-                    && jwt.getIssuedAt() != null && !jwt.getIssuedAt().isAfter(now)
-                    && !jwt.getIssuedAt().isBefore(now.minusSeconds(300))
+                    && expiresAt != null && expiresAt.isAfter(now)
+                    && issuedAt != null && !issuedAt.isAfter(now)
+                    && !issuedAt.isBefore(now.minusSeconds(300))
                     && (!jwt.hasClaim("nbf") || !jwt.getClaimAsInstant("nbf").isAfter(now))
                     && jwt.getSubject() != null && !jwt.getSubject().isBlank()
                     && jwt.getClaim("sid") instanceof String sid && !sid.isBlank() && sid.length() <= 160);
             return jwt;
         } catch (Failure error) {
             throw error;
-        } catch (Exception error) {
+        } catch (ParseException | JOSEException | RuntimeException error) {
             throw Failure.forbidden();
         }
     }
 
     Jwt logoutToken(String token) {
-        var jwt = verify(token, Fields.string(metadata(), "jwks_uri"));
+        var jwt = verify(token, Fields.string(metadata(), "jwks_uri"), true);
         allow(!jwt.hasClaim("nonce") && jwt.getId() != null && !jwt.getId().isBlank()
                 && jwt.getClaim("events") instanceof Map<?, ?> events && events.size() == 1
                 && events.get("http://schemas.openid.net/event/backchannel-logout") instanceof Map<?, ?> event
@@ -156,7 +176,7 @@ final class Db03Issuer {
                 "code", code, "grant_type", "authorization_code", "code_verifier", verifier,
                 "redirect_uri", origin + "/api/oidc/callback")), true);
         allow("Bearer".equals(pair.path("token_type").textValue()));
-        var jwt = verify(Fields.string(pair, "id_token"), Fields.string(md, "jwks_uri"));
+        var jwt = verify(Fields.string(pair, "id_token"), Fields.string(md, "jwks_uri"), false);
         allow(jwt.getClaim("nonce") instanceof String nonce && Secrets.hash(nonce).equals(nonceHash));
         var info = remote(Fields.string(md, "userinfo_endpoint"),
                 "Bearer " + Fields.string(pair, "access_token"), null, false);

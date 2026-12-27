@@ -123,8 +123,8 @@ function probe() {
     rev = status.value?.revision
   if (!id || rev === undefined) return
   proof.value = undefined
-  return op.submit(async (key) => {
-    const result = await probeSource(key, id, rev)
+  return op.submit(async (command) => {
+    const result = await probeSource(command, id, rev)
     if (source.value !== id) throw Error('所选来源已变化，请验证当前来源')
     proof.value = result
   }, '验证通过。请核对知识源后确认。')
@@ -139,8 +139,8 @@ function enable() {
   )
     return
   return op.submit(
-    async (key) => {
-      status.value = await enableSource(key, data, rev)
+    async (command) => {
+      status.value = await enableSource(command, data, rev)
       reset()
       proof.value = undefined
     },
@@ -151,8 +151,8 @@ function disable() {
   const rev = status.value?.revision
   if (!rev || !window.confirm('停用后，所有空间的检索和旧引用都将停止使用。确认停用吗？')) return
   reset()
-  return op.submit(async (key) => {
-    status.value = await disableSource(key, rev)
+  return op.submit(async (command) => {
+    status.value = await disableSource(command, rev)
     proof.value = undefined
   }, '知识源已停用，可验证同一来源后恢复')
 }
@@ -193,21 +193,23 @@ function list(page: number) {
   const rev = status.value?.revision
   if (!rev || !browse.value) return
   reset()
-  return op.submit((key) =>
+  return op.submit((command) =>
     protect(async () => {
-      docs.value = await documents(key, rev, page)
+      docs.value = await documents(command, rev, page)
     }),
   )
 }
 function read(doc: Doc, page: number) {
   const rev = status.value?.revision,
-    origin = docs.value?.page
+    origin = docs.value
   if (!rev || !origin || !browse.value || !doc.ready) return
-  current.value = doc
   parts.value = undefined
-  return op.submit((key) =>
+  return op.submit((command) =>
     protect(async () => {
-      parts.value = await chunks(key, rev, doc.id, origin, page)
+      const result = await chunks(command, rev, doc.id, origin.page, page)
+      docs.value = origin
+      current.value = doc
+      parts.value = result
     }),
   )
 }
@@ -219,7 +221,7 @@ function issue(doc: Doc, active: boolean) {
   )
     return
   return op.submit(
-    (key) => protect(() => issueDocument(key, rev, doc, active)),
+    (command) => protect(() => issueDocument(command, rev, doc, active)),
     active ? '已授权当前文档版本' : '已撤回当前文档版本',
   )
 }
@@ -404,7 +406,9 @@ onMounted(refresh)
       <div class="p-stack manage">
         <template v-if="manage">
           <label v-if="status.state === 'unbound'" class="p-field"
-            >可用来源<select v-model="source">
+            >可用来源
+            <output v-if="op.reason">{{ source }} · {{ op.reason }}</output>
+            <select v-else v-model="source">
               <option value="">请选择已授权的知识源</option>
               <option v-for="s in catalog" :key="s.sourceId" :value="s.sourceId">
                 {{ s.title || s.sourceId }} · {{ products[s.provider] }}

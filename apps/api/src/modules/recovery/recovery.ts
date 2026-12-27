@@ -1,7 +1,7 @@
-// POST /api/recovery => await recoveryApi(store, user, input, login)
+import { recoveryQueries } from './repository.generated.ts'
+// The offline operator entry supplies synthetic drills. Automatic jobs never open a drill store.
 // login is the server-derived session digest, never a field from the request.
 // Worker: await recoveryTick(store), then await drainRecovery(store) on shutdown.
-// For Store, PostgreSQL, Registry and the profile panel see recovery-ledger.ts.
 import type { Action } from '@mira/domain/types'
 import {
   defaultPlan,
@@ -18,13 +18,22 @@ import {
 } from '@mira/domain/recovery'
 import { allow, check, fingerprint, text, uid } from '@mira/runner/guards'
 import type { Store } from '../../infrastructure/storage/store.ts'
-import { appendErasure, setting, saveSetting, latestErasure } from './recovery-ledger.ts'
-import { canSignIn, modeOf, type BackupSource } from './recovery-checks.ts'
-import { makeBackup, expireCopies, drill, type Outcome } from './recovery-copies.ts'
+import {
+  appendErasure,
+  setting,
+  saveSetting,
+  latestErasure,
+  canSignIn,
+  modeOf,
+} from '../recovery-guard/public.ts'
+import { makeBackup, expireCopies, drill, type BackupSource, type Outcome } from './recovery-copies.ts'
 
 type Policy = { plan: RecoveryPlan; revision: number; mode: StorageMode }
 type Schedule = { nextAt?: number; cleanupAfter?: number }
-type Job = 'backup' | 'drill' | 'preflight' | 'cleanup' | 'capacity' | 'faults'
+type Exercise = 'capacity' | 'faults'
+type Job = 'backup' | 'drill' | 'preflight' | 'cleanup' | Exercise
+type Work =
+  { kind: Exclude<Job, Exercise> } | { kind: Exercise; run: (plan: RecoveryPlan) => Promise<Outcome> }
 type Running = { at: number; kind: Job; trigger: 'manual' | 'auto' }
 type Offer = {
   id: string
@@ -49,20 +58,17 @@ function schedule(store: Store) {
 }
 function record(store: BackupSource, kind: EventKind, result: Outcome, trigger?: 'manual' | 'auto') {
   const event: RecoveryEvent = { id: uid(), at: Date.now(), kind, ...result, trigger }
-  store.db
-    .prepare('INSERT INTO recoveryEvents VALUES(?,?,?,?)')
-    .run(event.id, event.at, kind, JSON.stringify(event))
+  recoveryQueries(store.db).addRecoveryEvents({
+    id: event.id,
+    at: event.at,
+    kind,
+    body: JSON.stringify(event),
+  })
   // The copy catalogue is independent of this bounded operational history.
-  store.db
-    .prepare(
-      'DELETE FROM recoveryEvents WHERE id IN (SELECT id FROM recoveryEvents WHERE kind=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET 50)',
-    )
-    .run(kind)
+  recoveryQueries(store.db).removeRecoveryEventsById({ kind })
 }
 function latest(store: Store, kind: EventKind) {
-  const row = store.db
-    .prepare('SELECT body FROM recoveryEvents WHERE kind=? ORDER BY at DESC,rowid DESC LIMIT 1')
-    .get(kind)
+  const row = recoveryQueries(store.db).getRecoveryEventsBodyByKind({ kind })
   return row && (JSON.parse(String(row.body)) as RecoveryEvent)
 }
 function pending(store: Store) {
@@ -72,20 +78,11 @@ function pending(store: Store) {
 function board(store: Store, user: string): RecoveryBoard {
   const p = policy(store),
     now = Date.now()
-  const copies = store.db
-    .prepare(
-      'SELECT count(*) AS n,min(expires) AS expiry,max(at) AS last FROM recoveryCopies WHERE expires>?',
-    )
-    .get(now)!
+  const copies = recoveryQueries(store.db).getRecoveryCopies({ expires: now })!
   const lastAt = Number(copies.last) || undefined
-  const last = store.db
-    .prepare(
-      "SELECT json_extract(body,'$.epoch') AS stamp FROM recoveryCopies WHERE expires>? ORDER BY at DESC,rowid DESC LIMIT 1",
-    )
-    .get(now)
-  const events = store.db
-    .prepare('SELECT body FROM recoveryEvents ORDER BY at DESC,rowid DESC LIMIT 12')
-    .all()
+  const last = recoveryQueries(store.db).getRecoveryCopiesStamp({ expires: now })
+  const events = recoveryQueries(store.db)
+    .listRecoveryEventsBody({})
     .map((r) => JSON.parse(String(r.body)) as RecoveryEvent)
   const most: RecoveryBoard['latest'] = {}
   const alerts: string[] = []
@@ -102,7 +99,7 @@ function board(store: Store, user: string): RecoveryBoard {
   if (p.plan.enabled && (!lastAt || lastAt < now - p.plan.lossMinutes * minute))
     alerts.push('最近备份超出容许丢失窗口或尚未成功，请立即备份')
   if (nextAt && nextAt + minute < now) alerts.push('自动备份已逾期，请检查调度进程')
-  if (store.db.prepare('SELECT 1 FROM recoveryCopies WHERE expires<=? LIMIT 1').get(now))
+  if (recoveryQueries(store.db).hasRecoveryCopies({ expires: now }))
     alerts.push('有到期快照等待清理，请核对清理结果')
   return {
     ...p,
@@ -121,10 +118,7 @@ function board(store: Store, user: string): RecoveryBoard {
 
 function validSession(store: Store, user: string, login?: string) {
   allow(
-    login &&
-      store.db
-        .prepare('SELECT 1 FROM sessions WHERE digest=? AND user=? AND expires>?')
-        .get(login, user, Date.now()),
+    login && recoveryQueries(store.db).hasSessionsByDigestUser({ digest: login, user, expires: Date.now() }),
     '请重新登录后确认',
   )
 }
@@ -162,14 +156,14 @@ function handover(store: Store, user: string, x: Action, login?: string) {
       store.registry.operator(user) && !store.registry.operator(o.from),
       '管理员权限切换未生效，请核对部署配置',
     )
-    db.prepare("DELETE FROM recoverySettings WHERE id='handover'").run()
-    db.prepare('DELETE FROM sessions WHERE user=? OR (user=? AND digest<>?)').run(o.from, user, login!)
+    recoveryQueries(db).removeRecoverySettingsById({})
+    recoveryQueries(db).removeSessionsByUser({ user: o.from, previousUser: user, digest: login! })
     record(store, 'handover', { ok: true, message: '接任者已重新登录并确认，原管理员平台权限和旧会话已撤销' })
     appendErasure(db, o.team, 'operator', [o.from])
     return
   }
   if (x.op === 'cancel') {
-    db.prepare("DELETE FROM recoverySettings WHERE id='handover'").run()
+    recoveryQueries(db).removeRecoverySettingsById({})
     record(store, 'handover', { ok: true, message: '原管理员已撤回交接' })
     return
   }
@@ -179,9 +173,8 @@ function handover(store: Store, user: string, x: Action, login?: string) {
     id = uid()
   const access = membership(store, user, to, team)
   check(x.confirm === true, '请核对接任者并确认交接')
-  const old = db
-    .prepare('SELECT digest FROM sessions WHERE user=? AND expires>?')
-    .all(to, Date.now())
+  const old = recoveryQueries(db)
+    .listSessionsDigestByUser({ user: to, expires: Date.now() })
     .map((row) => fingerprint([id, row.digest]))
   saveSetting(db, 'handover', {
     id,
@@ -207,7 +200,7 @@ function savePolicy(store: Store, x: Action) {
   saveSetting(store.db, 'policy', { ...p, plan, revision: p.revision + 1 })
   const next = schedule(store)
   if (plan.enabled) {
-    const prior = Number(store.db.prepare('SELECT MAX(at) AS at FROM recoveryCopies').get()?.at)
+    const prior = Number(recoveryQueries(store.db).getRecoveryCopiesAt({})?.at)
     next.nextAt = prior ? prior + plan.intervalMinutes * minute : Date.now()
   } else delete next.nextAt
   saveSetting(store.db, 'schedule', next)
@@ -226,12 +219,13 @@ function interrupted(store: Store) {
   if (!job) return
   store.atomic(() => {
     record(store, job.kind, { ok: false, message: '上次执行中断，结果未确认，请检查介质后重试' }, job.trigger)
-    store.db.prepare("DELETE FROM recoverySettings WHERE id='running'").run()
+    recoveryQueries(store.db).removeRecoverySettingsByIdForInterrupted({})
     if (job.kind === 'backup')
       saveSetting(store.db, 'schedule', { ...schedule(store), nextAt: Date.now() + minute })
   })
 }
-async function perform(store: Store, kind: Job, user: string, trigger: 'manual' | 'auto') {
+async function perform(store: Store, work: Work, user: string, trigger: 'manual' | 'auto') {
+  const { kind } = work
   interrupted(store)
   const { plan } = policy(store)
   const job: Running = { at: Date.now(), kind, trigger }
@@ -239,14 +233,10 @@ async function perform(store: Store, kind: Job, user: string, trigger: 'manual' 
   let result: Outcome
   try {
     await store.control?.flush()
-    if (kind === 'backup') result = (await makeBackup(store, plan)).outcome
-    else if (kind === 'cleanup') result = await expireCopies(store)
-    else if (kind === 'preflight' || kind === 'drill')
-      result = await drill(store, user, plan, kind === 'preflight')
-    else {
-      const lab = await import('./recovery-exercise.ts')
-      result = kind === 'capacity' ? await lab.capacity(plan) : await lab.faults()
-    }
+    if ('run' in work) result = await work.run(plan)
+    else if (work.kind === 'backup') result = (await makeBackup(store, plan)).outcome
+    else if (work.kind === 'cleanup') result = await expireCopies(store)
+    else result = await drill(store, user, plan, work.kind === 'preflight')
   } catch {
     result = {
       ok: false,
@@ -257,7 +247,7 @@ async function perform(store: Store, kind: Job, user: string, trigger: 'manual' 
     }
   }
   store.atomic(() => {
-    store.db.prepare("DELETE FROM recoverySettings WHERE id='running'").run()
+    recoveryQueries(store.db).removeRecoverySettingsByIdForInterrupted({})
     record(store, kind, result, trigger)
     const next = schedule(store)
     if (kind === 'backup' && plan.enabled)
@@ -287,9 +277,9 @@ export async function backupCli(store: BackupSource) {
     throw e
   }
 }
-function launch(store: Store, kind: Job, user: string, trigger: 'manual' | 'auto') {
+function launch(store: Store, work: Work, user: string, trigger: 'manual' | 'auto') {
   check(!active.has(store), '已有备份或演练正在执行，请稍后重试', 409)
-  const task = perform(store, kind, user, trigger).finally(() => active.delete(store))
+  const task = perform(store, work, user, trigger).finally(() => active.delete(store))
   active.set(store, task)
   return task
 }
@@ -301,35 +291,47 @@ export async function recoveryTick(store: Store) {
   interrupted(store)
   const now = Date.now(),
     next = schedule(store)
-  if (policy(store).plan.enabled && (next.nextAt || 0) <= now) await launch(store, 'backup', '', 'auto')
+  if (policy(store).plan.enabled && (next.nextAt || 0) <= now)
+    await launch(store, { kind: 'backup' }, '', 'auto')
   if (
     !active.has(store) &&
     (next.cleanupAfter || 0) <= now &&
-    store.db.prepare('SELECT 1 FROM recoveryCopies WHERE expires<=? LIMIT 1').get(now)
+    recoveryQueries(store.db).hasRecoveryCopies({ expires: now })
   )
-    await launch(store, 'cleanup', '', 'auto')
+    await launch(store, { kind: 'cleanup' }, '', 'auto')
 }
-export async function recoveryApi(store: Store, user: string, x: Action, login?: string) {
-  if (x.op === 'notice') return notice(store, user, login)
-  const operator = () => {
-    allow(store.registry.operator(user), '仅部署管理员可查看或执行备份与演练')
-    if (login !== undefined) validSession(store, user, login)
-    store.space(user, text(x.team))
+export function createRecoveryApi(
+  exercise: (kind: Exercise, plan: RecoveryPlan, open: Store['createRecoveryStore']) => Promise<Outcome>,
+) {
+  return async function recoveryApi(store: Store, user: string, x: Action, login?: string) {
+    if (x.op === 'notice') return notice(store, user, login)
+    const operator = () => {
+      allow(store.registry.operator(user), '仅部署管理员可查看或执行备份与演练')
+      if (login !== undefined) validSession(store, user, login)
+      store.space(user, text(x.team))
+    }
+    if (x.op !== 'accept') operator()
+    if (x.op === 'board') return board(store, user)
+    check(!active.has(store), '已有备份或演练正在执行，请稍后重试', 409)
+    if (x.op === 'save') store.atomic(() => savePolicy(store, x))
+    else if (['offer', 'cancel', 'accept'].includes(x.op)) {
+      store.atomic(() => handover(store, user, x, login))
+      if (x.op === 'accept') return { ok: true }
+    } else {
+      const kind = x.op as Job
+      check(
+        ['backup', 'cleanup', 'drill', 'preflight', 'capacity', 'faults'].includes(kind),
+        '未知的恢复操作',
+      )
+      if (['backup', 'cleanup', 'drill', 'preflight'].includes(kind))
+        check(x.confirm === true, '请确认后再执行')
+      const work: Work =
+        kind === 'capacity' || kind === 'faults'
+          ? { kind, run: (plan) => exercise(kind, plan, store.createRecoveryStore) }
+          : { kind }
+      await launch(store, work, user, 'manual')
+    }
+    operator()
+    return board(store, user)
   }
-  if (x.op !== 'accept') operator()
-  if (x.op === 'board') return board(store, user)
-  check(!active.has(store), '已有备份或演练正在执行，请稍后重试', 409)
-  if (x.op === 'save') store.atomic(() => savePolicy(store, x))
-  else if (['offer', 'cancel', 'accept'].includes(x.op)) {
-    store.atomic(() => handover(store, user, x, login))
-    if (x.op === 'accept') return { ok: true }
-  } else {
-    const kind = x.op as Job
-    check(['backup', 'cleanup', 'drill', 'preflight', 'capacity', 'faults'].includes(kind), '未知的恢复操作')
-    if (['backup', 'cleanup', 'drill', 'preflight'].includes(kind))
-      check(x.confirm === true, '请确认后再执行')
-    await launch(store, kind, user, 'manual')
-  }
-  operator()
-  return board(store, user)
 }

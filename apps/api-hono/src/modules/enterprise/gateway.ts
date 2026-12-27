@@ -149,6 +149,7 @@ export class Gateway {
 
   async post(
     path:
+      | 'onboarding'
       | 'availability'
       | 'admin/policies'
       | 'invocations'

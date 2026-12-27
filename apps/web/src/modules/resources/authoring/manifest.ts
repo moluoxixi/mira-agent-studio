@@ -1,4 +1,5 @@
-import type { JobFile } from '@mira/contracts/jobs/platform'
+import { PlatformError } from '../../../utils/request/platform.ts'
+import { isJobFile, type JobFile } from '@mira/contracts/jobs/platform'
 
 export type SourceFile = { fileId: string; position: number; digest: string }
 export type Intake = {
@@ -15,24 +16,27 @@ export type Intake = {
   missing: number[]
   manifestDigest: string
   expiresAt: number
-  items: (SourceFile & { name: string; size: number; mediaType: string })[]
+  items: (SourceFile & JobFile)[]
 }
 
 export const positions = Array.from({ length: 13 }, (_, i) => i + 1)
+const id = (v: unknown) => typeof v === 'string' && /^[\w-]{1,96}$/.test(v)
 const digest = (s: string) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s)
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0
 export function readManifest(input: unknown) {
   const v = input as Intake
   if (
     !v ||
-    !v.intakeId ||
-    !v.agentId ||
-    !v.basisId ||
+    !id(v.intakeId) ||
+    !id(v.agentId) ||
+    !id(v.basisId) ||
+    (v.jobId !== undefined && !id(v.jobId)) ||
     !positive(v.version) ||
     !positive(v.revision) ||
     !positive(v.expiresAt) ||
     !Array.isArray(v.items) ||
     !Array.isArray(v.missing) ||
+    v.missing.some((n) => !positions.includes(n)) ||
     !Number.isSafeInteger(v.contextRemaining) ||
     v.contextRemaining < v.missing.length * 8 ||
     v.contextRemaining > 120000 ||
@@ -41,17 +45,14 @@ export function readManifest(input: unknown) {
     v.modelRemainingBytes > 1048576 ||
     v.items.length !== v.count ||
     !digest(v.manifestDigest) ||
-    v.items.some(
-      (x) =>
-        !x.fileId || !digest(x.digest) || !positive(x.size) || !x.name || !positions.includes(x.position),
-    ) ||
+    v.items.some((x) => !isJobFile(x) || !positions.includes(x.position)) ||
     new Set(v.items.map((x) => x.position)).size !== v.count ||
     new Set(v.items.map((x) => x.digest)).size !== v.count ||
     new Set(v.items.map((x) => x.fileId)).size !== v.count ||
     positions.filter((n) => !v.items.some((x) => x.position === n)).join(',') !== v.missing.join(',') ||
     (v.count < 13 ? v.state !== 'preparing' || !!v.jobId : v.state !== (v.jobId ? 'confirmed' : 'ready'))
   )
-    throw Error('清单与原件不一致，请重新核对后再继续')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return v
 }
 
@@ -76,7 +77,13 @@ export async function prepareBatch(current: Intake, files: File[]) {
       throw Error(file.name + ' 为空或超过 10 MiB，请换用有效原件')
     if (!/\.(txt|md|csv|tsv|json|log|pdf|docx|xlsx)$/i.test(file.name))
       throw Error(file.name + ' 格式不受支持，请改用文本、表格、Word 或 PDF 原件')
-    const bytes = await file.arrayBuffer()
+    let bytes: ArrayBuffer, hash: ArrayBuffer
+    try {
+      bytes = await file.arrayBuffer()
+      hash = await crypto.subtle.digest('SHA-256', bytes)
+    } catch {
+      throw Error(file.name + ' 无法读取或核对，请重新选择原件')
+    }
     // For office documents the server measures the extracted text before accepting the batch.
     let length = 1,
       utf8Length = 1
@@ -99,7 +106,6 @@ export async function prepareBatch(current: Intake, files: File[]) {
       throw Error('原件文本合计超过剩余容量，请精简本批内容或缩短文件名。已入册的原件不变。')
     if (remainingBytes < reserve)
       throw Error('本批原件超过当前模型可接收的 UTF-8 字节数，请精简内容或缩短文件名。已入册的原件不变。')
-    const hash = await crypto.subtle.digest('SHA-256', bytes)
     const digest = Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, '0')).join('')
     if (seen.has(digest))
       throw Error(file.name + ' 与原件 ' + seen.get(digest) + ' 重复，已保留原件，请另选文件')
@@ -218,7 +224,9 @@ export function readSite(value: unknown) {
   const s = value as Site
   if (
     !s ||
+    typeof s.siteId !== 'string' ||
     !s.siteId ||
+    (s.jobId !== undefined && (typeof s.jobId !== 'string' || !s.jobId)) ||
     !positive(s.version) ||
     typeof s.title !== 'string' ||
     !s.title ||
@@ -228,7 +236,7 @@ export function readSite(value: unknown) {
     (s.revision !== undefined && !positive(s.revision)) ||
     (s.liveVersion !== undefined && !positive(s.liveVersion))
   )
-    throw Error('网页版本信息不完整，请重新加载')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   return s
 }
 
@@ -237,13 +245,13 @@ const header =
   '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">\n' +
   "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'\">\n"
 export function frameBody(html: string) {
-  if (typeof html !== 'string' || !html.startsWith(header)) throw Error('网页缺少隔离策略，已停止加载')
+  if (typeof html !== 'string' || !html.startsWith(header)) throw new PlatformError(502, 'BAD_RESPONSE')
   return html.slice(header.length)
 }
 export function readFrame(value: unknown, siteId: string, version: number) {
   const v = readSite(value) as Frame
   if (v.siteId !== siteId || v.version !== version || Object.hasOwn(v, 'quantity'))
-    throw Error('网页身份或版本不匹配，请重新打开')
+    throw new PlatformError(502, 'BAD_RESPONSE')
   frameBody(v.html)
   return v
 }

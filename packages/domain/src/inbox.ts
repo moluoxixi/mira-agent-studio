@@ -1,39 +1,20 @@
-// App mounts Home at #home and InboxBadge inside its navigation button.
-// #home/item/:id revalidates an opaque InboxItem.id before routing. This is
-// also the entry for a reminder in the currently selected team.
-// Resolve these ids against the destination's authorized list before opening
-// its existing dialog. A hash is never an access grant.
-// #tasks/review/:id, #tasks/item/:id, #reviews/:id, #catalog/review/:id
-// #staff/:employee/:team/{case|plan}/:id, #staff//:team/delivery/:id
-// #business/receipts/:id, #business/incident/:id, #business/impact
-// #quality/{feedback|review}/:id
-// #gateway/{grants|orders|versions}/:id
-// Knowledge and Usage keep the routes returned by their own todo providers.
-export const inboxCategories = {
-  approval: '审批',
-  input: '补件',
-  delivery: '交付验收',
-  failure: '异常处理',
-  plan: '计划暂停',
-  knowledge: '知识变更',
-  access: '授权与到期',
-  billing: '预算与告警',
-  receipt: '回执核对',
-  quality: '质量复核',
-  task: '办理进度',
-  handover: '交接表',
-} as const
-export const inboxStatuses = {
-  todo: '待处理',
-  overdue: '已超时',
-  notice: '站内通知',
-  progress: '办理中',
-  done: '已办结',
-} as const
+// Resolve opaque item IDs against the current authorized list before opening a destination.
 export type InboxItem = {
   id: string
-  category: keyof typeof inboxCategories
-  status: keyof typeof inboxStatuses
+  category:
+    | 'approval'
+    | 'input'
+    | 'delivery'
+    | 'failure'
+    | 'plan'
+    | 'knowledge'
+    | 'access'
+    | 'billing'
+    | 'receipt'
+    | 'quality'
+    | 'task'
+    | 'handover'
+  status: 'todo' | 'overdue' | 'notice' | 'progress' | 'done'
   title: string
   action: string
   owner: string
@@ -54,8 +35,7 @@ export type InboxBoard = InboxCount & {
   asOf: number
 }
 export type InboxDestination = InboxCount & { path: string }
-export const handoverFields = { task: '事项', owner: '负责人', time: '时间', reviewer: '复核人' } as const
-export type HandoverField = keyof typeof handoverFields
+export type HandoverField = 'task' | 'owner' | 'time' | 'reviewer'
 export type HandoverCells = Partial<Record<HandoverField, string>>
 export type HandoverRow = {
   sheet: number

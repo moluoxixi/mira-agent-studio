@@ -1,10 +1,15 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.found;
+import static io.mira.platform.DomainInput.object;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import io.mira.platform.Database.Row;
-import io.mira.platform.assets.SkillPackage;
+import io.mira.platform.assets.PlainText;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -14,10 +19,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.object;
 
 final class Db03JobFiles {
     private static final int CONTEXT_LIMIT = 120000;
@@ -44,7 +45,7 @@ final class Db03JobFiles {
 
     private static byte[] chunks(JsonNode input) {
         var bytes = new ByteArrayOutputStream();
-        for (var chunk : DomainInput.list(input, "chunks", 32)) {
+        for (var chunk : Fields.list(input, "chunks", 32)) {
             if (!chunk.isTextual()) throw Failure.invalid();
             var value = decode(chunk.textValue());
             if (value.length == 0 || value.length > BLOCK || bytes.size() + value.length > LIMIT)
@@ -55,7 +56,7 @@ final class Db03JobFiles {
     }
 
     Object upload(Db03Actor a, JsonNode in) {
-        DomainInput.only(in, "requestId", "name", "mediaType", "data", "chunks", "extracted");
+        Fields.only(in, "requestId", "name", "mediaType", "data", "chunks", "extracted");
         if (in.has("chunks") == in.has("data")) throw Failure.invalid();
         byte[] bytes = in.has("chunks") ? chunks(in) : decode(Fields.string(in, "data"));
         String extracted = in.has("extracted") ? DomainInput.text(in, "extracted", 100000) : null;
@@ -66,7 +67,7 @@ final class Db03JobFiles {
         return a.space() == null ? a.identityEpoch() : access.member(a, a.space());
     }
 
-    ObjectNode upload(Db03Actor a, String name, String type, byte[] bytes, String extracted) {
+    private ObjectNode upload(Db03Actor a, String name, String type, byte[] bytes, String extracted) {
         access.require(a, "jobs.upload");
         if (bytes.length == 0 || bytes.length > LIMIT) throw new Failure(413, "FILE_SIZE");
         if (!name.matches("[^/\\\\:\\p{Cntrl}]{1,200}") || name.startsWith(".") || !name.equals(name.strip())
@@ -91,23 +92,35 @@ final class Db03JobFiles {
                     || !pdf && (bytes.length < 4 || bytes[0] != 'P' || bytes[1] != 'K')) throw Failure.invalid();
             data.put("text", extracted);
         }
-        changed(db.update("job.upload", a.tenant(), meta.path("fileId").asText(), a.actor(), a.space(), epoch(a),
-                type, bytes.length, meta.path("digest").asText(), access.putContent(a, "file", data), System.currentTimeMillis()));
+        changed(
+                db.jobs.write(
+                        new JobsStore.JobUpload(
+                                a.tenant(),
+                                meta.path("fileId").asText(),
+                                a.actor(),
+                                a.space(),
+                                epoch(a),
+                                type,
+                                bytes.length,
+                                meta.path("digest").asText(),
+                                access.putContent(a, "file", data),
+                                System.currentTimeMillis())));
         return meta;
     }
 
-    private Row permitted(Db03Actor a, String id) {
-        Row row = found(db.one("job.file", a.tenant(), id));
-        if (!a.actor().equals(row.text("actor")) || !Objects.equals(a.space(), row.text("space_id"))
-                || epoch(a) != row.number("membership_epoch")) throw Failure.invisible();
+    private JobsStore.JobFileView permitted(Db03Actor a, String id) {
+        JobsStore.JobFileView row = found(db.jobs.read(new JobsStore.JobFile(a.tenant(), id)));
+        if (!a.actor().equals(row.actor())
+                || !Objects.equals(a.space(), row.space_id())
+                || epoch(a) != row.membership_epoch()) throw Failure.invisible();
         return row;
     }
 
     ObjectNode file(Db03Actor a, String id, boolean download) {
         access.require(a, download ? "jobs.download" : "jobs.upload");
         var row = permitted(a, id);
-        var data = access.content(a, "file", row.text("content_id"));
-        if (!row.text("digest").equals(Secrets.hash(chunks(data)))) throw Failure.unavailable();
+        var data = access.content(a, "file", row.content_id());
+        if (!row.digest().equals(Secrets.hash(chunks(data)))) throw Failure.unavailable();
         data.remove("text");
         if (!download) data.remove("chunks");
         return data;
@@ -116,47 +129,48 @@ final class Db03JobFiles {
     void attach(Db03Actor a, String job, String id, int ordinal) {
         access.require(a, "jobs.upload");
         var row = permitted(a, id);
-        changed(db.update("job.attach", a.tenant(), job, id, ordinal, row.text("digest")));
+        changed(db.jobs.write(new JobsStore.JobAttach(a.tenant(), job, id, ordinal, row.digest())));
     }
 
     ObjectNode material(Db03Actor a, String id) {
         access.require(a, "jobs.download");
         var row = permitted(a, id);
-        var data = access.content(a, "file", row.text("content_id"));
-        if (!row.text("digest").equals(Secrets.hash(chunks(data)))) throw Failure.unavailable();
+        var data = access.content(a, "file", row.content_id());
+        if (!row.digest().equals(Secrets.hash(chunks(data)))) throw Failure.unavailable();
         data.remove("chunks");
         return data;
     }
 
     String context(Db03Actor a, String job) {
-        return context(a, db.all("job.files", a.tenant(), job));
+        return context(a, db.jobs.list(new JobsStore.JobFiles(a.tenant(), job)));
     }
 
-    ObjectNode remaining(Db03Actor a, List<Row> lines, int slots, long inputBytes) {
+    ObjectNode remaining(
+            Db03Actor a, List<IntakeStore.IntakeLinesView> lines, int slots, long inputBytes) {
         String text = context(a, lines);
         int characters = CONTEXT_LIMIT - text.length();
         long bytes = inputBytes - text.getBytes(StandardCharsets.UTF_8).length;
         // Even the smallest workbench document needs a name (a.md), text and separators.
-        if (Math.min(characters, bytes) < (slots - lines.size()) * 8) throw new Failure(422, "CONTEXT_LIMIT");
+        if (Math.min(characters, bytes) < (slots - lines.size()) * 8L) throw new Failure(422, "CONTEXT_LIMIT");
         return object().put("contextRemaining", characters).put("modelRemainingBytes", bytes);
     }
 
     record Source(String name, String text) {}
 
-    Source source(Db03Actor a, Row file) {
+    Source source(Db03Actor a, Projections.Attachment file) {
         access.require(a, "jobs.upload");
-        var row = permitted(a, file.text("file_id"));
-        if (!file.text("digest").equals(row.text("digest"))) throw Failure.forbidden();
-        var data = access.content(a, "file", row.text("content_id"));
-        if (!file.text("file_id").equals(data.path("fileId").textValue())
-                || !row.text("digest").equals(data.path("digest").textValue())
-                || row.number("size_bytes") != data.path("size").longValue()) throw Failure.unavailable();
+        var row = permitted(a, file.file_id());
+        if (!file.digest().equals(row.digest())) throw Failure.forbidden();
+        var data = access.content(a, "file", row.content_id());
+        if (!file.file_id().equals(data.path("fileId").textValue())
+                || !row.digest().equals(data.path("digest").textValue())
+                || row.size_bytes() != data.path("size").longValue()) throw Failure.unavailable();
         if (!data.hasNonNull("text")) throw new Failure(422, "TEXT_REQUIRED");
-        return new Source(SkillPackage.plain(data.path("name").asText(), 200),
-                SkillPackage.plain(data.path("text").asText(), 100000));
+        return new Source(PlainText.require(data.path("name").asText(), 200),
+                PlainText.require(data.path("text").asText(), 100000));
     }
 
-    private String context(Db03Actor a, List<Row> files) {
+    private String context(Db03Actor a, List<? extends Projections.Attachment> files) {
         var input = new StringBuilder();
         for (var file : files) {
             var source = source(a, file);

@@ -2,6 +2,9 @@ package io.mira.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -58,11 +61,11 @@ final class Db03Delivery {
 
     Proof authenticate(Db03Http exchange, String domain, byte[] raw) {
         var headers = exchange.headers;
-        String tenant = Db03Server.single(headers, "X-Mira-Tenant");
+        String tenant = Db03Http.single(headers, "X-Mira-Tenant");
         var binding = bindings.get(new Channel(domain, tenant));
-        String nonce = Db03Server.single(headers, "X-Mira-Nonce");
-        String issued = Db03Server.single(headers, "X-Mira-Time");
-        String signature = Db03Server.single(headers, "X-Mira-Signature");
+        String nonce = Db03Http.single(headers, "X-Mira-Nonce");
+        String issued = Db03Http.single(headers, "X-Mira-Time");
+        String signature = Db03Http.single(headers, "X-Mira-Signature");
         if (binding == null || headers.containsKey("Origin") || headers.containsKey("Cookie")
                 || headers.containsKey("Authorization") || nonce == null || !nonce.matches("[a-zA-Z0-9_-]{16,96}")
                 || issued == null || !issued.matches("[0-9]{13}")
@@ -86,7 +89,12 @@ final class Db03Delivery {
     }
 
     static void consume(Database db, String domain, Proof proof) {
-        if (db.update("delivery.consume", proof.nonce(), domain + ".delivery",
-                proof.hash(), System.currentTimeMillis()) != 1) throw Failure.forbidden();
+        if (db.access.write(
+                        new AccessStore.DeliveryConsume(
+                                proof.nonce(),
+                                domain + ".delivery",
+                                proof.hash(),
+                                System.currentTimeMillis()))
+                != 1) throw Failure.forbidden();
     }
 }

@@ -6,7 +6,7 @@
 
 **派单。** 原 T01 拆成 [T00](cards/T00-db03-install.md)、[T32](cards/T32-audit-and-witness.md)、[T01](cards/T01-db03-and-oidc-login.md)。原 T02 拆成 [T02](cards/T02-business-spaces-and-sp1.md)、[T20](cards/T20-space-push.md)，导航由 [T03](cards/T03-workbench-menu-and-settings.md) 接。原 T04 拆成 [T04](cards/T04-models-and-connections.md)、[T21](cards/T21-model-probe.md)，先在 [T31](cards/T31-budget-settlement.md) 验计量。知识用 [T05](cards/T05-knowledge-single-source.md)，内容制作与分发分别见 [T06](cards/T06-soul-and-skills.md)、[T22](cards/T22-asset-delivery.md)。自建身份端才加 [T49](cards/T49-identity-provider.md)。Java 用 [T43](cards/T43-java-release.md) 独立签收。原 T18 的实现拆给 [T44](cards/T44-hono-install.md)、[T45](cards/T45-hono-resources.md)、[T46](cards/T46-hono-execution.md)、[T47](cards/T47-hono-operations.md)，[T18](cards/T18-hono-backend-and-full-e2e.md) 负责最终比对。
 
-**用例读法。** BE01–24、IX01–13 为原专题号，按各组 T 卡派单。J 指仅装 Java。凡涉及 Hono 或两端比较，先在申报的 Java 安装独立核对，Hono 正式解锁后在另一空库复跑。静态包相同，存储、配置、外部仓库和操作号隔离。Hono 专属项未开时记不适用。原有回归、替身和故障注入分开留证。
+**用例读法。** BE01–24、IX01–13 为原专题号，按各组 T 卡派单。J 指仅装 Java。双端本地对照先在 Java 安装独立核对，再在 Hono 独立空库复跑。静态包相同，存储、配置、外部仓库和操作号隔离。未配置 Hono 时仅核 `GET /healthz`，正式现场按各自申报另验。原有回归、替身和故障注入分开留证。
 
 **样本。** 甲乙企业各有同名空间、同工号不同主体。甲的 U 为经办人，V 在企业侧审批，E 编辑，P 发布，M 管接入，O 管运维，S 为服务主体，X 无关。先给 U 只读档案，再单授确认、查单和仓储资格。A v3 用 E3，B v2 用 E4，另有仅 E 可见的 H。U 经门店空间与个人路径获准用 A。B/C 身份档各自验证，授权修订 41、截止 t、撤销 42，按已核上界 Δ 计时。手动和 SP-1 用不同租户或新装，各分支用独立库存 Q ≥ 4，每次 1 箱。
 
@@ -14,7 +14,7 @@
 
 ### BA05 入口清单
 
-从[工作台路由](../apps/web/src/router/routes.ts)、[Java 入口](../apps/api-java/src/main/java/io/mira/platform/Main.java)、[平台接口](../platform/v1/README.md)和[独立网关](../docs/设计/MCP统一授权网关.md)逐版导出已登记方法与动作。覆盖登录与退出、设置、资源、试跑、正式任务与事件、文件与交付、节点、企业回告和运维。按页面及机器调用方逐一对表。拒绝时核对未新增的授权、队列、外发和结算。
+从[工作台路由](../apps/web/src/router/routes.ts)、[Java 路由](../apps/api-java/src/main/java/io/mira/platform/Db03Server.java)、[Hono 路由](../apps/api-hono/src/http/platform.ts)、[平台接口](../platform/v1/README.md)和[独立网关](../docs/设计/MCP统一授权网关.md)逐版导出已登记方法与动作。覆盖登录与退出、设置、资源、试跑、正式任务与事件、文件与交付、节点、企业回告和运维。按页面及机器调用方逐一对表。拒绝时核对未新增的授权、队列、外发和结算。
 
 <a id="ba"></a>
 
@@ -26,7 +26,7 @@
 
 | 场景 · 原专题 | 操作与故障 | 判定与证据 |
 |---|---|---|
-| BA01 · BE01 | <a id="ba01"></a>仅装 J，核完后在独立现场仅装 Hono。无对端程序、对端配置、旧工作台库或共享账号。冷启动，深链接进入原工作台，再刷新 | 两端各自完成空库初始化，`/api/start` 进入正式引导或登录。进程、端口、请求和建库记录指向所选实现。静态首页 200 单独不算通过 |
+| BA01 · BE01 | <a id="ba01"></a>仅装 J，核完后在独立现场仅装 Hono。无对端程序、对端配置、旧工作台库或共享账号。冷启动，深链接进入工作台，再刷新 | 两端各自完成空库初始化。[工作台](../apps/web/src/utils/request/platform.ts)以 `GET /api/v1/profile` 确认 DB03 和所选后端，以 `POST /api/v1/session` 核对会话，未登录则按配置引导登录。旧 `/api/start` 仅作 [404 拒绝样本](../tests/platform/db03-core.test.mjs)。进程、端口、请求和建库记录指向所选实现。静态首页 200 单独不算通过 |
 | BA02 · BE01 | <a id="ba02"></a>同一份构建分别部署到两处，比较静态文件，检查首页、导航和登录，清除浏览器存储后再开 | HTML、JS、CSS 与资源清单摘要相同，部署地址由运行环境提供。无技术栈切换、体验身份或独立预览页。无另一端的 Cookie 也能工作 |
 | BA03 · BE01 | <a id="ba03"></a>全程拒绝到另一后端的出站连接。关闭所选 API，保留静态站点和外部系统，再恢复 API | 运行时无跨栈依赖请求。停机时明确失败，不改投、不创建任务，恢复后按原号回读。保存出口和路由记录，BA62–BA63 全程沿用 |
 | BA04 · BE01 | <a id="ba04"></a>对独立副本启动第二写者，给错安装标识、错误 DB03 版本摘要，再尝试另一技术栈打开该安装 | 拒绝冲突写权，不以空库替代，不消费队列。原库业务水位和外发计数不变。正确版本恢复后仅一个写者 |
@@ -208,7 +208,7 @@
 | 场景 · 原专题 | 操作与故障 | 判定与证据 |
 |---|---|---|
 | EA13 · IX04 | <a id="ea13"></a>U 从单企业进入，M 从多企业进入，打开未保存草稿，分别取消和确认切换 | 无团队、邀请、体验角色或技术栈选择。单企业不显示切换器。取消保留草稿，确认后清旧缓存，迟到响应不回写 |
-| EA14 · IX04 | <a id="ea14"></a>按[十项管理职责](../docs/设计/企业接入与管理菜单.md#navigation)逐个打开原工作台菜单和深链，另测 `directory`、`connections`、`changes`、`platform`，再由无权用户访问 | 每项都有可查去向和拒绝记录，无未登记链接。测试网关和本地业务授权不得从工作台直接发件，非正式路径写入为零 |
+| EA14 · IX04 | <a id="ea14"></a>按[十项管理职责](../docs/设计/企业接入与管理菜单.md#navigation)逐个核对当前正式菜单和深链。另测 `connections`、`audit` 与废弃的 `changes`、`platform`，再由无权用户访问 | 每项职责均有当前去向，废弃地址按未登记处理，不重定向。测试网关和本地业务授权不得从工作台直接发件，非正式路径写入为零 |
 | EA15 · IX04 | <a id="ea15"></a>U、E、P、M、O 各自打开首页、发布审核、审批旧链接和接入设置 | U 可查本人的企业结果，P 审核平台发布，M 只管获授设置，O 无客户正文。企业审批进入企业页面，不能在 Mira 批准。管理者仅能变更获准的工具或业务系统接入，按 AC92 检查混合提交和自审拒绝。用 AC119、AC129–AC130 对照路由变更、无关改配和同域切换 |
 | EA16 · IX04 | <a id="ea16"></a>授予模型查看但无凭据管理权限，另令环境暂不可用。用鼠标、键盘和直链访问 | 无密钥入口及数据泄漏。不可用环境的禁用控件外层可读原因和恢复条件，直调同样拒绝 |
 | EA17 · IX04 | <a id="ea17"></a>分开查看本人用量、改企业配额、查运行记录、看变更日志、导出系统日志 | 本人统计不包含同事数据，改额与导出独立判定，运行记录不越过原任务范围。预算页无业务金额或出库限额设置 |

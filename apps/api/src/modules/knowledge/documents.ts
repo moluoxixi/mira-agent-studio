@@ -1,9 +1,10 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { knowledgeQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Service } from '@mira/contracts/mcp'
 import type { DocumentMeta, KnowledgeFolder } from '@mira/contracts/knowledge'
 import { check, ids, list, required, text, uid } from '../../domain/core.ts'
-import { policyText } from './policy-doc-source.ts'
+import { policyText } from '../library-access/public.ts'
 
 export function folderOf(s: Service, folder: unknown) {
   return folder
@@ -57,7 +58,7 @@ export function editFolder(s: Service, x: Action) {
 }
 
 type Indexer = (doc: DocumentMeta, body: string) => void
-export function batchDocuments(db: DatabaseSync, team: Space, s: Service, x: Action, reindex: Indexer) {
+export function batchDocuments(db: Connection, team: Space, s: Service, x: Action, reindex: Indexer) {
   check(s.at === x.at, '资料已更新，请刷新并核对所选文件', 409)
   const rows = list(
     x.docs,
@@ -108,9 +109,12 @@ export function batchDocuments(db: DatabaseSync, team: Space, s: Service, x: Act
     }
     if (action === 'rebuild') {
       const row = required(
-        db
-          .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-          .get(team.id, s.id, doc.id, doc.v),
+        knowledgeQueries(db).getDocumentsBodyByTeamServiceDoc({
+          team: team.id,
+          service: s.id,
+          doc: doc.id,
+          v: doc.v,
+        }),
       )
       reindex(doc, String(row.body))
     }
@@ -131,17 +135,3 @@ export function batchDocuments(db: DatabaseSync, team: Space, s: Service, x: Act
 }
 
 // Only ancestors of visible documents may be listed for a limited reader.
-export function folderProjection(s: Service, docs?: DocumentMeta[], full = false) {
-  if (full) return s.folders
-  if (!docs?.length || !s.folders) return undefined
-  const byId = new Map(s.folders.map((f) => [f.id, f]))
-  const visible = new Set<string>()
-  for (const d of docs) {
-    let id = d.folder
-    while (id && !visible.has(id)) {
-      visible.add(id)
-      id = byId.get(id)?.parent
-    }
-  }
-  return s.folders.filter((f) => visible.has(f.id))
-}

@@ -1,9 +1,10 @@
-import { recordCall, recordRun } from '../jobs/public.ts'
+import { billingQueries } from './repository.generated.ts'
+import { recordCall, recordRun } from '../job-events/public.ts'
 import type { Run, Space, Action } from '@mira/domain/types'
 import type { Model } from '@mira/contracts/models'
 import { scopeLabels, type Quota } from '@mira/domain/web'
 import { check, text, number, required, uid } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import {
   priceOf,
   roundMoney,
@@ -42,7 +43,6 @@ import {
   snapshot,
   volumes,
 } from './billing-policy.ts'
-export { todayStart } from './billing-data.ts'
 
 export function setQuota(team: Space, models: Model[], x: Action) {
   const scope: Quota['scope'] = x.scope
@@ -73,20 +73,11 @@ export function setQuota(team: Space, models: Model[], x: Action) {
   )
 }
 
-export const cost = (m: Model, input: number, output: number) =>
-  priceOf(m) === 'priced' ? roundMoney((input * m.inputPrice! + output * m.outputPrice!) / 1e6) : 0
-
-export function todayCalls(s: Store, t: string): number {
-  return Number(
-    s.db
-      .prepare(
-        "SELECT count(*) AS n FROM billingCalls WHERE team=? AND at>=? AND json_extract(body,'$.kind')='model' AND json_extract(body,'$.status') NOT IN ('void','reserved')",
-      )
-      .get(t, todayStart())!.n,
-  )
+export function todayCalls(s: Workspace, t: string): number {
+  return Number(billingQueries(s.db).getBillingCallsNByTeam({ team: t, at: todayStart() })!.n)
 }
 
-export function admit(s: Store, t: Space, r: Run, m: Model) {
+export function admit(s: Workspace, t: Space, r: Run, m: Model) {
   s.atomic(() => {
     r.modelId ??= m.id
     const active = running(s, t.id)
@@ -105,37 +96,19 @@ export function admit(s: Store, t: Space, r: Run, m: Model) {
   })
 }
 
-function root(s: Store, t: Space, r: Run) {
+function root(s: Workspace, t: Space, r: Run) {
   if (!r.job && r.parent) {
-    const row = s.db.prepare('SELECT body FROM runs WHERE team=? AND id=?').get(t.id, r.parent)
+    const row = billingQueries(s.db).getRunsBodyByTeamId({ team: t.id, id: r.parent })
     if (row) return rootOf(parseRow<Run>(row))
   }
   return rootOf(r)
 }
-function newCharge(s: Store, t: Space, r: Run, kind: Charge['kind'], purpose?: Purpose): Charge {
+function newCharge(s: Workspace, t: Space, r: Run, kind: Charge['kind'], purpose?: Purpose): Charge {
   const task = root(s, t, r)
-  const job =
-    r.job &&
-    s.db
-      .prepare(
-        "SELECT json_extract(body,'$.assignment.previous') AS previous FROM jobs WHERE team=? AND id=?",
-      )
-      .get(t.id, r.job)
+  const job = r.job && billingQueries(s.db).getJobsPreviousByTeamId({ team: t.id, id: r.job })
   const staff =
-    r.staffCase &&
-    s.db
-      .prepare(
-        "SELECT json_extract(body,'$.trial') AS trial,json_extract(body,'$.reworks') AS reworks FROM staffCases WHERE team=? AND id=?",
-      )
-      .get(t.id, r.staffCase)
-  const retried =
-    !purpose &&
-    r.job &&
-    s.db
-      .prepare(
-        "SELECT 1 FROM runs WHERE team=? AND json_extract(body,'$.job')=? AND json_extract(body,'$.status')='error' LIMIT 1",
-      )
-      .get(t.id, r.job)
+    r.staffCase && billingQueries(s.db).getStaffCasesTrialReworksByTeamId({ team: t.id, id: r.staffCase })
+  const retried = !purpose && r.job && billingQueries(s.db).hasRunsByTeam({ team: t.id, job: r.job })
   return {
     id: uid(),
     at: Date.now(),
@@ -165,10 +138,9 @@ function modelCharge(c: Charge, m: Model) {
       ? roundMoney((c.reservedTokens * Math.max(m.inputPrice!, m.outputPrice!)) / 1e6)
       : 0
 }
-function syncRun(s: Store, t: string, r: Run) {
-  const all = s.db
-    .prepare('SELECT body FROM billingCalls WHERE team=? AND run=?')
-    .all(t, r.id)
+function syncRun(s: Workspace, t: string, r: Run) {
+  const all = billingQueries(s.db)
+    .listBillingCallsBodyByTeamRun({ team: t, run: r.id })
     .map(parseRow<Charge>)
     .filter((c) => c.kind === 'model' && c.status !== 'void')
   const requests = all.filter(issued)
@@ -189,13 +161,13 @@ function syncRun(s: Store, t: string, r: Run) {
   r.reservedTokens = held.tokens || undefined
   s.saveRun(t, r)
 }
-export function syncStoredRun(s: Store, t: string, id: string) {
-  const row = s.db.prepare('SELECT body FROM runs WHERE team=? AND id=?').get(t, id)
+export function syncStoredRun(s: Workspace, t: string, id: string) {
+  const row = billingQueries(s.db).getRunsBodyByTeamId({ team: t, id })
   if (row) syncRun(s, t, parseRow<Run>(row))
 }
 
 // Return a refusal from inside the transaction so its evidence commits before throwing 429.
-function authorize(s: Store, t: Space, r: Run, c: Charge) {
+function authorize(s: Workspace, t: Space, r: Run, c: Charge) {
   expireGrants(s, t, c.at)
   const { rules, rows, policies, active, grants } = snapshot(s, t, c.at, c.root)
   const previous = rows.filter((x) => x.id !== c.id)
@@ -249,7 +221,7 @@ function checked(result: { id: string; refusal: string }) {
   check(!result.refusal, result.refusal, 429)
   return result.id
 }
-export function beginCall(s: Store, t: Space, r: Run, m: Model, purpose?: Purpose): string {
+export function beginCall(s: Workspace, t: Space, r: Run, m: Model, purpose?: Purpose): string {
   return checked(
     s.atomic(() => {
       const c = newCharge(s, t, r, 'model', purpose)
@@ -260,7 +232,7 @@ export function beginCall(s: Store, t: Space, r: Run, m: Model, purpose?: Purpos
 }
 // Optional split phase for dispatchers which must acquire an upstream slot first.
 // Unsent holds never appear in request counts. Dispatch rechecks all live limits and prices.
-export function reserveCall(s: Store, t: Space, r: Run, m: Model, purpose?: Purpose): string {
+export function reserveCall(s: Workspace, t: Space, r: Run, m: Model, purpose?: Purpose): string {
   return checked(
     s.atomic(() => {
       const c = newCharge(s, t, r, 'model', purpose)
@@ -271,7 +243,7 @@ export function reserveCall(s: Store, t: Space, r: Run, m: Model, purpose?: Purp
     }),
   )
 }
-export function dispatchCall(s: Store, t: Space, r: Run, m: Model, id: string) {
+export function dispatchCall(s: Workspace, t: Space, r: Run, m: Model, id: string) {
   return checked(
     s.atomic(() => {
       const c = required(charge(s, t.id, id))
@@ -287,7 +259,7 @@ export function dispatchCall(s: Store, t: Space, r: Run, m: Model, id: string) {
     }),
   )
 }
-export function releaseReservation(s: Store, t: Space, r: Run, id: string) {
+export function releaseReservation(s: Workspace, t: Space, r: Run, id: string) {
   s.atomic(() => {
     const c = required(charge(s, t.id, id))
     check(c.run === r.id && c.status === 'reserved', '只能释放未发出的预留')
@@ -305,7 +277,7 @@ export function releaseReservation(s: Store, t: Space, r: Run, id: string) {
     })
   })
 }
-export function refreshAlerts(s: Store, t: Space, task?: string) {
+export function refreshAlerts(s: Workspace, t: Space, task?: string) {
   const now = Date.now()
   expireGrants(s, t, now)
   const { rules, rows, policies, active, grants } = snapshot(s, t, now, task)
@@ -314,7 +286,7 @@ export function refreshAlerts(s: Store, t: Space, task?: string) {
   return budget
 }
 
-export function endCall(s: Store, t: Space, r: Run, id: string, result: Result): void {
+export function endCall(s: Workspace, t: Space, r: Run, id: string, result: Result): void {
   s.atomic(() => {
     const c = required(charge(s, t.id, id))
     check(c.kind === 'model' && c.run === r.id && issued(c), '调用与运行不匹配')
@@ -335,7 +307,7 @@ export function endCall(s: Store, t: Space, r: Run, id: string, result: Result):
     refreshAlerts(s, t, c.root)
   })
 }
-export function beginExternal(s: Store, t: Space, r: Run, x: External): string {
+export function beginExternal(s: Workspace, t: Space, r: Run, x: External): string {
   return checked(
     s.atomic(() => {
       const c = newCharge(s, t, r, x.kind)
@@ -364,7 +336,7 @@ export function beginExternal(s: Store, t: Space, r: Run, x: External): string {
     }),
   )
 }
-export function endExternal(s: Store, t: Space, r: Run, id: string, result: ExternalResult): void {
+export function endExternal(s: Workspace, t: Space, r: Run, id: string, result: ExternalResult): void {
   s.atomic(() => {
     const c = required(charge(s, t.id, id))
     check(c.kind !== 'model' && c.root === root(s, t, r), '外部调用与任务不匹配')
@@ -390,13 +362,9 @@ export function endExternal(s: Store, t: Space, r: Run, id: string, result: Exte
   })
 }
 // Called after Store.recoverInterruptedRuns. Never infer that an interrupted request was free.
-export function recoverBilling(s: Store): void {
+export function recoverBilling(s: Workspace): void {
   if (!s.db.isTransaction) return s.atomic(() => recoverBilling(s))
-  const rows = s.db
-    .prepare(
-      "SELECT team,body FROM billingCalls WHERE json_extract(body,'$.status') IN ('reserved','running')",
-    )
-    .all()
+  const rows = billingQueries(s.db).listBillingCallsTeamBody({})
   for (const row of rows) {
     const c = parseRow<Charge>(row)
     const sent = c.status === 'running'
@@ -406,5 +374,3 @@ export function recoverBilling(s: Store): void {
     if (c.kind === 'model') syncStoredRun(s, String(row.team), c.run)
   }
 }
-
-export { metrics } from './billing-report.ts'

@@ -1,7 +1,6 @@
-import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
-import { readPrivate, ensure, failure } from '../../shared/src/authority.ts'
+import { authorityServer, readPrivate, ensure, failure } from '../../shared/src/authority.ts'
 import { config } from './config.ts'
 import { Journal, initializeGateway } from './journal.ts'
 import { Authority, discover } from './provider.ts'
@@ -30,7 +29,7 @@ export async function serveGateway(raw: unknown, listenPort?: number) {
   const dispatcher = new Dispatch(credentials)
   const interactions = new Interactions(credentials)
   const remote = new RemoteStock(dispatcher)
-  const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
+  const server = authorityServer(async (req, res) => {
     try {
       const u = new URL(req.url!, base)
       ensure(req.headers.host === base.host && u.origin === base.origin, 403)

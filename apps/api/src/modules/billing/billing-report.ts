@@ -1,3 +1,5 @@
+import { billingQueries } from './repository.generated.ts'
+import { hasOperations } from '../../infrastructure/storage/schema.ts'
 import { operationStates, outstanding } from '@mira/domain/business'
 import type { OperationState } from '@mira/contracts/operations'
 import {
@@ -9,12 +11,12 @@ import {
   sourceVerification,
   type Assessment,
 } from '../quality/public.ts'
-import { caseScope } from './billing-access.ts'
+import { caseScope } from '../case-access/public.ts'
 import { insights, staffing, type Task } from './billing-insights.ts'
 import { jobLabel, type WorkItem, type Metrics } from '@mira/domain/web'
 import { stageNames } from '@mira/domain/execution'
 import type { QualityRunFields } from '@mira/domain/quality'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action, Space, Run } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import {
@@ -156,7 +158,7 @@ const rank = (m: Map<string, Group>) =>
   [...m.values()].sort((a, b) => b.cost - a.cost || b.calls - a.calls || b.runs - a.runs)
 const count = (pass: number, total: number): Count => ({ pass, total })
 
-function calculate(s: Store, t: Space, me: Member | undefined, x: Action) {
+function calculate(s: Workspace, t: Space, me: Member | undefined, x: Action) {
   const now = Date.now()
   const { days, since, until, previous } = range(x, now)
   const current = (at: number) => at >= since && at < until
@@ -230,12 +232,7 @@ function calculate(s: Store, t: Space, me: Member | undefined, x: Action) {
     if (c.purpose === 'retry') counts.retry = roundMoney(counts.retry + (c.amount || 0))
     if (c.rework) counts.rework = roundMoney(counts.rework + (c.amount || 0))
   }
-  const runs = s.db
-    .prepare(
-      `SELECT body, NOT EXISTS (SELECT 1 FROM billingCalls b WHERE b.team=runs.team AND b.run=runs.id AND json_extract(b.body,'$.kind')='model') AS legacy
-    FROM runs WHERE team=? AND (at>=? OR at+coalesce(json_extract(body,'$.ms'),0)>=? OR json_extract(body,'$.status')='running') ORDER BY at,rowid`,
-    )
-    .all(t.id, previous, since)
+  const runs = billingQueries(s.db).listRunsBodyLegacyByTeam({ team: t.id, at: previous, since })
   const tasks = new Map<string, Task & Identity>()
   const durations: number[] = []
   const activeChains = new Set<string>()
@@ -319,18 +316,7 @@ function calculate(s: Store, t: Space, me: Member | undefined, x: Action) {
   }
   // Jobs survive pauses, approvals and retries. Their creation time and final status
   // take precedence over any individual attempt. Do not select bodies or arguments.
-  const jobs = s.db
-    .prepare(
-      `SELECT json_object('id',id,'status',status,'owner',user,'updated',updated,
-    'created',json_extract(body,'$.created'),'agent',json_extract(body,'$.agent'),
-    'assignment',json_extract(body,'$.assignment'),'progress',json_object('steps',
-      (SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'),'kind',json_extract(p.value,'$.kind'),
-      'status',json_extract(p.value,'$.status'),'outcome',json_extract(p.value,'$.outcome'),'remoteId',json_extract(p.value,'$.remoteId'),
-      'at',json_extract(p.value,'$.at'),'updated',json_extract(p.value,'$.updated')))
-      FROM json_each(jobs.body,'$.progress.steps') p))) AS body
-    FROM jobs WHERE team=? AND (updated>=? OR status IN ('queued','scheduled','running','approval','paused'))`,
-    )
-    .all(t.id, previous)
+  const jobs = billingQueries(s.db).listJobsBodyByTeamStatus({ team: t.id, updated: previous })
   for (const row of jobs) {
     const j = parseRow<Job>(row)
     const v: Identity = latest.get(j.id) ?? {
@@ -374,15 +360,8 @@ function calculate(s: Store, t: Space, me: Member | undefined, x: Action) {
   }
   // The operations ledger survives chat removal. Only project identifiers and
   // outcomes for an already-authorised task, never the request or receipt payload.
-  if (s.db.prepare("SELECT 1 FROM sqlite_master WHERE name='operations' AND type='table'").get()) {
-    const receipts = s.db
-      .prepare(
-        `SELECT id,job,at,json_extract(body,'$.state') AS state,
-        json_extract(body,'$.updated') AS updated,json_extract(body,'$.approver') AS approver,
-        json_extract(body,'$.staffCase') AS staffCase
-      FROM operations WHERE team=? AND (at>=? OR json_extract(body,'$.state') IN ('sending','unknown','accepted'))`,
-      )
-      .all(t.id, since)
+  if (hasOperations(s.db)) {
+    const receipts = billingQueries(s.db).listOperationsByTeam({ team: t.id, at: since })
     for (const op of receipts) {
       const id = String(op.job),
         state = String(op.state) as OperationState
@@ -493,13 +472,12 @@ function calculate(s: Store, t: Space, me: Member | undefined, x: Action) {
   // even when a long-running case began before both comparison periods.
   const cohort = me && manager ? final.filter((c) => canRead(c.id) && c.lane === 'post') : []
   const expenses = cohort.length
-    ? s.db
-        .prepare(
-          `SELECT body FROM billingCalls WHERE team=? AND at<?
-    AND json_extract(body,'$.staffCase') IN (SELECT value FROM json_each(?))
-    AND json_extract(body,'$.status') NOT IN ('reserved','void')`,
-        )
-        .all(t.id, until, JSON.stringify(cohort.map((c) => c.id)))
+    ? billingQueries(s.db)
+        .listBillingCallsBodyByTeam({
+          team: t.id,
+          at: until,
+          cohort: JSON.stringify(cohort.map((c) => c.id)),
+        })
         .map(parseRow<Charge>)
     : []
   const report: Report = {
@@ -559,19 +537,18 @@ function calculate(s: Store, t: Space, me: Member | undefined, x: Action) {
   }
   return { report, quotas, overview }
 }
-export function metrics(s: Store, t: Space, me: Member, x: Action): Report & Metrics {
+export function metrics(s: Workspace, t: Space, me: Member, x: Action): Report & Metrics {
   const { report, quotas } = calculate(s, t, me, x)
   return { ...report, quotas }
 }
-export function platformOverview(s: Store, user: string, x: Action) {
+export function platformOverview(s: Workspace, user: string, x: Action) {
   allow(s.registry.operator(user))
   check(
     !x.user && !x.agent && !x.employee && !x.model && !x.root && !x.staffCase && !x.call,
     '跨团队视图仅支持团队和时间筛选',
   )
-  return s.db
-    .prepare('SELECT body FROM spaces ORDER BY rowid')
-    .all()
+  return billingQueries(s.db)
+    .listSpacesBody({})
     .map(parseRow<Space>)
     .filter((t) => !x.target || x.target === t.id)
     .map((t) => calculate(s, t, undefined, x).overview)

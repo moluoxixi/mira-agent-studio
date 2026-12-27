@@ -6,7 +6,7 @@
 
 **派单。** 原 T10 和 T11 分成起稿 [T25](cards/T25-agent-drafts.md)、发布 [T10](cards/T10-agent-multiversion-and-gates.md)、两侧授权 [T11](cards/T11-cross-space-and-version-routing.md)、选择投放 [T26](cards/T26-version-routing.md)。原 T12 分为 [T12](cards/T12-chat-jobs-sse-and-intake.md)、[T27](cards/T27-events-and-streaming.md) 和条件开启的 [T28](cards/T28-intake.md)。协作与外部委托分给 [T13](cards/T13-collaboration-and-a2a.md)、[T29](cards/T29-a2a.md)，岗位和排程分给 [T14](cards/T14-digital-staff-lifecycle.md)、[T30](cards/T30-staff-triggers.md)。原 T15 按预算、审计、质量、交接、保全分给 [T31](cards/T31-budget-settlement.md)、[T32](cards/T32-audit-and-witness.md)、[T15](cards/T15-quality-billing-audit-and-recovery.md)、[T48](cards/T48-governance-and-notices.md)、[T33](cards/T33-retention-and-restore.md)。网页和 AI 编辑分别见 [T16](cards/T16-personal-web-and-ai-dashboard.md)、[T34](cards/T34-site-ai-edit.md)。
 
-**共同样本。** 跟随[跨模块调用链](../docs/设计/技术设计/21-跨模块调用链/README.md#joint)和[页面走查](../docs/设计/交互设计/13-业务全流程/README.md#joint)。商品中心的库存助手 A 向门店投放 v1、区域 v2、仓储 v3，区域以 v2 为基线试点 v4。小周有门店出库权、区域成本只读权和个人 v2，小林仅有个人直授。门店能查上海库存，不能看杭州成本。独立仓初值 Q ≥ 4，每笔 1 箱。
+**共同样本。** 跟随[跨模块调用链](../docs/设计/技术设计/21-跨模块调用链/README.md#跨空间库存助手的一次完整办理)和[页面走查](../docs/设计/交互设计/13-业务全流程/README.md#06-同一库存助手在三个空间长期并行)。商品中心的库存助手 A 向门店投放 v1、区域 v2、仓储 v3，区域以 v2 为基线试点 v4。小周有门店出库权、区域成本只读权和个人 v2，小林仅有个人直授。门店能查上海库存，不能看杭州成本。独立仓初值 Q ≥ 4，每笔 1 箱。
 
 **取证。** 每例先跑成功对照，复位后只改指定条件。原版共享不含子助手，委托样本另加 A v1 → B v2。记录选择、实际授权、提交、业务发生、投递、仓储台账、交付与结算各自的编号和增量。审批通过、仓储执行成功、回答完成和用户收到结果分别判断。下列 60 项为验收设计，索引依据见[18 项决议](../docs/设计/方案多维度审核报告.md#decisions)。
 
@@ -95,7 +95,7 @@
 
 ## 八组交叉验收
 
-26 个分支归入上方场景。每一分支都对照[交互走查](../docs/设计/交互设计/13-业务全流程/README.md#cross-walk)和[数据库断言](../docs/设计/评审稿/数据库验收场景.md#cross-eight)，互换两次提交的先后顺序并重放一次。截止取前一刻、恰好截止和之后，截止时已失效。
+26 个分支归入上方场景。每一分支都对照[交互走查](../docs/设计/交互设计/13-业务全流程/README.md#按同一笔事实走查八组变化)和[数据库断言](../docs/设计/评审稿/数据库验收场景.md#cross-eight)，互换两次提交的先后顺序并重放一次。截止取前一刻、恰好截止和之后，截止时已失效。
 
 | 分支 | 只改变这一项 | 原场景与应看到的结果 |
 |---|---|---|

@@ -1,4 +1,7 @@
+import type { Views } from '../core/public.ts'
 import {
+  space,
+  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -13,45 +16,43 @@ import {
   shape,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import { RuntimePart, consumer, current, state } from './service.ts'
 import { plan } from './grant.ts'
 
-function payer(a: Db03Actor, row: Row): Db03Actor {
+function payer(a: Db03Actor, row: Views['RuntimeActiveView'] | Views['RuntimeOwnedView']): Db03Actor {
   return {
     tenant: a.tenant,
-    actor: row.text('owner_id'),
-    space: 'consumer_space' in row.fields ? consumer(row) : a.space,
+    actor: row.owner_id,
+    space: 'consumer_space' in row ? consumer(row) : a.space,
     sessionId: '',
     identityEpoch: 0,
     node: false,
   }
 }
 
-function matches(row: Row, input: Json) {
+function matches(row: Views['RuntimeActiveView'] | Views['RuntimeOwnedView'], input: Json) {
   current(
-    row.number('owner_epoch') === positive(input, 'ownerEpoch') &&
-      row.number('rev') === positive(input, 'expectedRevision'),
+    row.owner_epoch === positive(input, 'ownerEpoch') && row.rev === positive(input, 'expectedRevision'),
   )
 }
 
 // Detachment ends both execution leases. Only the right to finish cleanup may change hands.
-function cleanupExpired(row: Row, at: number) {
-  return row.number('cleanup_since') <= at - 90_000
+function cleanupExpired(row: Views['RuntimeOwnedView'] | Views['RuntimeSweepView'], at: number) {
+  return requiredColumn(row.cleanup_since) <= at - 90_000
 }
 
 function inaccessible(error: unknown) {
   return error instanceof Failure && [401, 403, 404].includes(error.status)
 }
 
-function recovery(r: Row) {
-  return r.number('job_epoch') > 1 || r.number('instance_epoch') > 1
+function recovery(r: Views['RuntimeActiveView']) {
+  return r.job_epoch > 1 || r.instance_epoch > 1
 }
 
-export function proved(r: Row, input: Json) {
+export function proved(r: Views['RuntimeActiveView'] | Views['RuntimeOwnedView'], input: Json) {
   state(
-    id(input, 'providerReceipt') === r.fields.provider_receipt &&
+    id(input, 'providerReceipt') === r.provider_receipt &&
       bool(input, 'stop') &&
       bool(input, 'detached') &&
       bool(input, 'terminated') &&
@@ -60,31 +61,48 @@ export function proved(r: Row, input: Json) {
 }
 
 export class Leases extends RuntimePart {
-  owner(r: Row): Db03Actor {
-    const t = r.text('tenant_id'),
-      s = r.text('space_id'),
-      owner = r.text('owner_id')
-    const identity = this.db.one('access.current', t, owner),
+  owner(
+    r:
+      | Views['RuntimeActiveView']
+      | Views['RuntimeInspectView']
+      | Views['RuntimeSelectView']
+      | Views['RuntimeSweepView'],
+  ): Db03Actor {
+    const t = r.tenant_id,
+      s = r.space_id,
+      owner = r.owner_id
+    const identity = this.db.access.accessCurrent({ tenantId: t, memberId: owner }),
       scope = consumer(r)
-    const membership = scope == null ? identity : this.db.one('access.space', t, scope, owner, Date.now())
-    const suite = this.db.one('runtime.suite', t, s, r.text('suite_id'), r.number('revision'))
+    const membership =
+      scope == null
+        ? null
+        : this.db.access.accessSpace({ tenantId: t, spaceId: scope, memberId: owner, validUntil: Date.now() })
+    const suite = this.db.runtime.runtimeSuite({
+      tenantId: t,
+      spaceId: s,
+      suiteId: r.suite_id,
+      revision: r.revision,
+    })
     if (
       !identity ||
-      !membership ||
+      (scope != null && !membership) ||
       !suite ||
-      identity.number('identity_epoch') !== r.number('identity_epoch') ||
-      (scope == null ? identity.number('identity_epoch') : membership.number('membership_epoch')) !==
-        r.number('membership_epoch') ||
-      r.number('check_no') !== suite.number('check_no') ||
-      (suite.fields.action === 'withdraw' && r.number('probe') !== 1) ||
+      identity.identity_epoch !== r.identity_epoch ||
+      (scope == null ? identity.identity_epoch : membership?.membership_epoch) !== r.membership_epoch ||
+      r.check_no !== suite.check_no ||
+      (suite.action === 'withdraw' && r.probe !== 1) ||
       !this.runtime.simulated(suite)
     )
       throw Failure.forbidden()
-    if (r.number('synthetic') === 0) {
+    if (r.synthetic === 0) {
       if (!this.jobs) throw Failure.forbidden()
-      this.jobs.recheck(t, r.text('job_id'))
-      const env = this.db.one('runtime.environment', t, s, r.text('environment_id'))
-      if (!env || !this.runtime.published(env) || env.text('scope_hash') !== suite.text('scope_hash'))
+      this.jobs.recheck(t, r.job_id)
+      const env = this.db.runtime.runtimeEnvironment({
+        tenantId: t,
+        spaceId: s,
+        environmentId: requiredColumn(r.environment_id),
+      })
+      if (!env || !this.runtime.published(env) || env.scope_hash !== suite.scope_hash)
         throw Failure.forbidden()
     }
     return {
@@ -92,7 +110,7 @@ export class Leases extends RuntimePart {
       actor: owner,
       space: scope,
       sessionId: '',
-      identityEpoch: identity.number('identity_epoch'),
+      identityEpoch: identity.identity_epoch,
       node: false,
     }
   }
@@ -100,7 +118,14 @@ export class Leases extends RuntimePart {
   private candidates(a: Db03Actor, input: Json) {
     const provider = 'provider' in input ? choice(input, 'provider', 'fast', 'aliyun') : null
     const job = 'jobId' in input ? id(input, 'jobId') : null
-    return this.db.all('runtime.select', a.tenant, a.space, Date.now(), job, job, provider, provider, a.actor)
+    return this.db.runtime.runtimeSelect({
+      tenantId: a.tenant,
+      spaceId: space(a),
+      notBeforeMs: Date.now(),
+      jobId: job,
+      provider,
+      excludeNode: a.actor,
+    })
   }
 
   // Refresh the issuing principal outside the lease transaction, then recheck before every write.
@@ -111,7 +136,12 @@ export class Leases extends RuntimePart {
       this.access.require(a, action)
       if (
         'requestId' in input &&
-        this.db.one('access.receipt', a.tenant, a.actor, action, id(input, 'requestId'))
+        this.db.access.accessReceipt({
+          tenantId: a.tenant,
+          actor: a.actor,
+          action,
+          requestId: id(input, 'requestId'),
+        })
       )
         return []
       if (op === 'claim') return this.candidates(a, input)
@@ -120,12 +150,12 @@ export class Leases extends RuntimePart {
         current(op === 'status')
         return []
       }
-      return run.fields.job_end != null || run.text('state') === 'releasing' ? [] : [run]
+      return run.job_end != null || run.state === 'releasing' ? [] : [run]
     })
     for (const r of rows) {
-      if (r.number('synthetic') !== 0) continue
+      if (r.synthetic !== 0) continue
       try {
-        await this.jobs.refresh(a.tenant, r.text('job_id'))
+        await this.jobs.refresh(a.tenant, r.job_id)
       } catch (error) {
         if (op !== 'claim' || 'jobId' in input || !inaccessible(error)) throw error
       }
@@ -135,7 +165,7 @@ export class Leases extends RuntimePart {
   claim(a: Db03Actor, input: Json) {
     only(input, 'requestId', 'jobId', 'provider')
     const t = a.tenant,
-      s = a.space
+      s = space(a)
     for (const row of this.candidates(a, input)) {
       let responsible: Db03Actor
       try {
@@ -145,97 +175,143 @@ export class Leases extends RuntimePart {
         continue
       }
       const now = Date.now(),
-        workspace = row.text('workspace_id'),
+        workspace = row.workspace_id,
         run = Database.id(),
         instance = Database.id()
-      let expires = Math.min(row.number('proof_expires'), now + 1000 * row.number('timeout_seconds'))
-      const reserve = 1000 * row.number('reserve_seconds')
-      const resource = this.db.one('runtime.resource', t, s, workspace)
+      let expires = Math.min(row.proof_expires, now + 1000 * row.timeout_seconds)
+      const reserve = 1000 * row.reserve_seconds
+      const resource = this.db.runtime.runtimeResource({ tenantId: t, spaceId: s, workspaceId: workspace })
       let key: string, epoch: number
       if (!resource) {
-        if (found(this.db.one('runtime.occupied', t)).number('n') >= 8 || expires <= now + reserve) continue
+        if (found(this.db.runtime.runtimeOccupied({ tenantId: t })).n >= 8 || expires <= now + reserve)
+          continue
         key = Database.id()
         epoch = 1
         const job =
-          row.number('synthetic') === 0
-            ? found(this.db.one('job.byExecution', t, row.text('job_id')))
+          row.synthetic === 0
+            ? found(this.db.jobs.jobByExecution({ tenantId: t, executionId: row.job_id }))
             : undefined
         this.budget.reserve(
           responsible,
           key,
           'runtime.compute',
           100,
-          job ? { basisId: job.text('basis_id'), jobId: job.text('job_id') } : undefined,
+          job ? { basisId: job.basis_id, jobId: job.job_id } : undefined,
         )
-        changed(this.db.update('runtime.allocate', t, s, key, workspace, Database.id(), instance, expires))
-        changed(this.db.update('runtime.capacity', t, s, key, now))
+        changed(
+          this.db.runtime.runtimeAllocate({
+            tenantId: t,
+            spaceId: s,
+            resourceKey: key,
+            workspaceId: workspace,
+            allocationId: Database.id(),
+            holderId: instance,
+            expiresMs: expires,
+          }),
+        )
+        changed(this.db.runtime.runtimeCapacity({ tenantId: t, spaceId: s, resourceKey: key, heldMs: now }))
         this.budget.sent(responsible, key)
       } else {
-        expires = Math.min(
-          expires,
-          resource.number('expires_ms'),
-          this.authorizedUntil(a, resource.text('resource_key')),
-        )
+        expires = Math.min(expires, resource.expires_ms, this.authorizedUntil(a, resource.resource_key))
         if (
-          resource.text('owner_kind') !== 'custody' ||
-          row.text('provider') !== 'aliyun' ||
-          resource.number('hold_until_ms') <= now ||
+          resource.owner_kind !== 'custody' ||
+          row.provider !== 'aliyun' ||
+          resource.hold_until_ms <= now ||
           expires <= now + reserve
         )
           continue
-        key = resource.text('resource_key')
-        epoch = resource.number('owner_epoch') + 1
+        key = resource.resource_key
+        epoch = resource.owner_epoch + 1
         changed(
-          this.db.update(
-            'runtime.reuse',
-            instance,
-            t,
-            s,
-            key,
-            epoch - 1,
-            resource.number('rev'),
-            now,
-            now + reserve,
-          ),
+          this.db.runtime.runtimeReuse({
+            holderId: instance,
+            tenantId: t,
+            spaceId: s,
+            resourceKey: key,
+            ownerEpoch: epoch - 1,
+            rev: resource.rev,
+            holdUntilMs: now,
+            expiresMs: now + reserve,
+          }),
         )
       }
-      const job = row.text('job_id')
-      changed(this.db.update('runtime.node', t, s, a.actor, now))
-      changed(this.db.update('runtime.claim', t, s, job, now))
+      const job = row.job_id
+      changed(this.db.runtime.runtimeNode({ tenantId: t, spaceId: s, nodeId: a.actor, seenMs: now }))
+      changed(this.db.runtime.runtimeClaim({ tenantId: t, spaceId: s, jobId: job, notBeforeMs: now }))
       changed(
-        this.db.update(
-          'runtime.run',
-          t,
-          s,
-          run,
-          job,
-          a.actor,
-          resource ? 'allocated' : 'creating',
-          now,
-          expires,
-        ),
+        this.db.runtime.runtimeRun({
+          tenantId: t,
+          spaceId: s,
+          runId: run,
+          jobId: job,
+          nodeId: a.actor,
+          state: resource ? 'allocated' : 'creating',
+          startedMs: now,
+          deadlineMs: expires,
+        }),
       )
       changed(
-        this.db.update('runtime.lease', t, s, run, Database.id(), a.actor, Math.min(now + 120000, expires)),
-      )
-      changed(this.db.update('runtime.instance', t, s, instance, run, key, epoch))
-      changed(
-        this.db.update(
-          'runtime.instanceLease',
-          t,
-          s,
-          instance,
-          Database.id(),
-          a.actor,
-          Math.min(now + 90000, expires),
-        ),
+        this.db.runtime.runtimeLease({
+          tenantId: t,
+          spaceId: s,
+          runId: run,
+          leaseId: Database.id(),
+          holder: a.actor,
+          expiresMs: Math.min(now + 120000, expires),
+        }),
       )
       changed(
-        this.db.update('runtime.mountPlan', t, s, run, Database.id(), Database.id(), row.number('version')),
+        this.db.runtime.runtimeInstance({
+          tenantId: t,
+          spaceId: s,
+          instanceId: instance,
+          runId: run,
+          resourceKey: key,
+          acquiredEpoch: epoch,
+        }),
       )
-      changed(this.db.update('runtime.nextWriter', t, s, workspace, row.number('writer_epoch')))
-      changed(this.db.update('runtime.writer', t, s, workspace, row.number('writer_epoch') + 1, run))
-      return plan(a, found(this.db.one('runtime.active', t, s, run)), !!resource)
+      changed(
+        this.db.runtime.runtimeInstanceLease({
+          tenantId: t,
+          spaceId: s,
+          instanceId: instance,
+          leaseId: Database.id(),
+          holder: a.actor,
+          expiresMs: Math.min(now + 90000, expires),
+        }),
+      )
+      changed(
+        this.db.runtime.runtimeMountPlan({
+          tenantId: t,
+          spaceId: s,
+          runId: run,
+          mountId: Database.id(),
+          candidateId: Database.id(),
+          baseVersion: row.version,
+        }),
+      )
+      changed(
+        this.db.runtime.runtimeNextWriter({
+          tenantId: t,
+          spaceId: s,
+          workspaceId: workspace,
+          writerEpoch: row.writer_epoch,
+        }),
+      )
+      changed(
+        this.db.runtime.runtimeWriter({
+          tenantId: t,
+          spaceId: s,
+          workspaceId: workspace,
+          writerEpoch: row.writer_epoch + 1,
+          runId: run,
+        }),
+      )
+      return plan(
+        a,
+        found(this.db.runtime.runtimeActive({ tenantId: t, spaceId: s, runId: run })),
+        !!resource,
+      )
     }
     return { state: 'idle' }
   }
@@ -254,120 +330,128 @@ export class Leases extends RuntimePart {
       'ownerEpoch',
       'writerEpoch',
     )
-    const r = found(this.db.one('runtime.active', a.tenant, a.space, id(token, 'runId')))
-    current(
-      a.actor === r.text('node_id') &&
-        id(token, 'jobId') === r.text('job_id') &&
-        id(token, 'instanceId') === r.text('instance_id') &&
-        id(token, 'jobLease') === r.text('job_lease') &&
-        id(token, 'instanceLease') === r.text('instance_lease') &&
-        positive(token, 'jobEpoch') === r.number('job_epoch') &&
-        positive(token, 'instanceEpoch') === r.number('instance_epoch') &&
-        positive(token, 'ownerEpoch') === r.number('acquired_epoch') &&
-        positive(token, 'writerEpoch') === r.number('issued_writer'),
+    const r = found(
+      this.db.runtime.runtimeActive({ tenantId: a.tenant, spaceId: space(a), runId: id(token, 'runId') }),
     )
-    if (status && r.fields.job_end != null) return r
+    current(
+      a.actor === r.node_id &&
+        id(token, 'jobId') === r.job_id &&
+        id(token, 'instanceId') === r.instance_id &&
+        id(token, 'jobLease') === r.job_lease &&
+        id(token, 'instanceLease') === r.instance_lease &&
+        positive(token, 'jobEpoch') === r.job_epoch &&
+        positive(token, 'instanceEpoch') === r.instance_epoch &&
+        positive(token, 'ownerEpoch') === r.acquired_epoch &&
+        positive(token, 'writerEpoch') === r.issued_writer,
+    )
+    if (status && r.job_end != null) return r
     const now = Date.now()
     current(
-      r.fields.job_end == null &&
-        r.fields.instance_end == null &&
-        r.fields.writer_end == null &&
-        r.number('job_until') > now &&
-        r.number('instance_until') > now &&
-        r.number('owner_epoch') === r.number('acquired_epoch') &&
-        r.text('instance_id') === r.text('holder_id') &&
-        r.number('issued_writer') === r.number('writer_epoch') &&
-        r.text('job_state') === 'running',
+      r.job_end == null &&
+        r.instance_end == null &&
+        r.writer_end == null &&
+        r.job_until > now &&
+        r.instance_until > now &&
+        r.owner_epoch === r.acquired_epoch &&
+        r.instance_id === r.holder_id &&
+        r.issued_writer === r.writer_epoch &&
+        r.job_state === 'running',
     )
     if (recovery(r)) current(cleanup || status)
-    else if (!cleanup && !(status && r.text('state') === 'releasing')) {
-      current(r.number('deadline_ms') > now && r.number('expires_ms') > now)
+    else if (!cleanup && !(status && r.state === 'releasing')) {
+      current(r.deadline_ms > now && r.expires_ms > now)
       this.owner(r)
     }
     return r
   }
 
-  transition(r: Row, next: string) {
+  transition(r: Views['RuntimeActiveView'], next: string) {
     changed(
-      this.db.update(
-        'runtime.state',
-        next,
-        r.text('tenant_id'),
-        r.text('space_id'),
-        r.text('run_id'),
-        r.text('state'),
-      ),
+      this.db.runtime.runtimeState({
+        state: next,
+        tenantId: r.tenant_id,
+        spaceId: r.space_id,
+        runId: r.run_id,
+        previousState: r.state,
+      }),
     )
   }
 
-  observation(r: Row, input: Json, kind: string) {
+  observation(r: Views['RuntimeActiveView'] | Views['RuntimeOwnedView'], input: Json, kind: string) {
     changed(
-      this.db.update(
-        'runtime.observe',
-        r.text('tenant_id'),
-        r.text('space_id'),
-        r.text('resource_key'),
-        r.number('owner_epoch'),
-        id(input, 'requestId'),
+      this.db.runtime.runtimeObserve({
+        tenantId: r.tenant_id,
+        spaceId: r.space_id,
+        resourceKey: r.resource_key,
+        ownerEpoch: r.owner_epoch,
+        requestId: id(input, 'requestId'),
         kind,
-        digest(input),
-        Date.now(),
-      ),
+        proofHash: digest(input),
+        observedMs: Date.now(),
+      }),
     )
   }
 
-  renew(r: Row, input: Json) {
+  renew(r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId')
     const now = Date.now(),
-      tail = Math.min(r.number('expires_ms'), r.number('deadline_ms'))
+      tail = Math.min(r.expires_ms, r.deadline_ms)
     const job = Math.min(tail, now + 120000),
       instance = Math.min(tail, now + 90000)
-    current(tail > now && !['pending', 'releasing'].includes(r.text('state')))
+    current(tail > now && !['pending', 'releasing'].includes(r.state))
     changed(
-      this.db.update(
-        'runtime.renewJob',
-        job,
-        r.text('tenant_id'),
-        r.text('space_id'),
-        r.text('run_id'),
-        r.text('job_lease'),
-        r.number('job_epoch'),
-        r.text('node_id'),
-        now,
-      ),
+      this.db.runtime.runtimeRenewJob({
+        expiresMs: job,
+        tenantId: r.tenant_id,
+        spaceId: r.space_id,
+        runId: r.run_id,
+        leaseId: r.job_lease,
+        jobEpoch: r.job_epoch,
+        holder: r.node_id,
+        previousExpiresMs: now,
+      }),
     )
     changed(
-      this.db.update(
-        'runtime.renewInstance',
-        instance,
-        r.text('tenant_id'),
-        r.text('space_id'),
-        r.text('instance_id'),
-        r.text('instance_lease'),
-        r.number('instance_epoch'),
-        r.text('node_id'),
-        now,
-      ),
+      this.db.runtime.runtimeRenewInstance({
+        expiresMs: instance,
+        tenantId: r.tenant_id,
+        spaceId: r.space_id,
+        instanceId: r.instance_id,
+        leaseId: r.instance_lease,
+        instanceEpoch: r.instance_epoch,
+        holder: r.node_id,
+        previousExpiresMs: now,
+      }),
     )
     return { jobExpiresAt: job, instanceExpiresAt: instance }
   }
 
-  observe(a: Db03Actor, r: Row, input: Json) {
+  observe(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
     const result = choice(input, 'outcome', 'unique', 'unknown', 'unallocated')
-    state(['creating', 'pending'].includes(r.text('state')))
+    state(['creating', 'pending'].includes(r.state))
     const t = a.tenant,
-      s = a.space,
-      key = r.text('resource_key')
+      s = space(a),
+      key = r.resource_key
     let receipt: string | null = null
     if (result === 'unique') {
       shape(input, 'requestId', 'ticket', 'outcome', 'providerReceipt')
       receipt = id(input, 'providerReceipt')
-      if (this.db.one('runtime.findReceipt', receipt)) throw Failure.invisible()
+      if (this.db.runtime.runtimeFindReceipt({ providerReceipt: receipt })) throw Failure.invisible()
     } else if (result === 'unallocated') {
       shape(input, 'requestId', 'ticket', 'outcome', 'finalRefusal')
       state(bool(input, 'finalRefusal'))
-      changed(this.db.update('runtime.unallocated', t, s, key, r.number('owner_epoch'), r.number('rev')))
-      changed(this.db.update('runtime.free', Date.now(), t, s, key))
+      changed(
+        this.db.runtime.runtimeUnallocated({
+          tenantId: t,
+          spaceId: s,
+          resourceKey: key,
+          ownerEpoch: r.owner_epoch,
+          rev: r.rev,
+        }),
+      )
+      changed(
+        this.db.runtime.runtimeFree({ releasedMs: Date.now(), tenantId: t, spaceId: s, resourceKey: key }),
+      )
       this.budget.settle(payer(a, r), key, 0)
       this.observation(r, input, 'unallocated')
       this.close(a, r, 'aborted')
@@ -376,110 +460,189 @@ export class Leases extends RuntimePart {
     let next = result === 'unique' ? 'allocated' : 'pending'
     this.observation(r, input, result)
     changed(
-      this.db.update(
-        'runtime.record',
-        result === 'unique' ? 'active' : 'pending',
-        receipt,
-        t,
-        s,
-        key,
-        r.number('owner_epoch'),
-        r.text('instance_id'),
-        r.number('rev'),
-      ),
+      this.db.runtime.runtimeRecord({
+        ownerKind: result === 'unique' ? 'active' : 'pending',
+        providerReceipt: receipt,
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: r.owner_epoch,
+        holderId: r.instance_id,
+        rev: r.rev,
+      }),
     )
     if (result === 'unique' && recovery(r)) {
-      this.retire(a, found(this.db.one('runtime.active', t, s, r.text('run_id'))), id(input, 'requestId'))
+      this.retire(
+        a,
+        found(this.db.runtime.runtimeActive({ tenantId: t, spaceId: s, runId: r.run_id })),
+        id(input, 'requestId'),
+      )
       next = 'releasing'
     }
     this.transition(r, next)
     return { state: next }
   }
 
-  retire(a: Db03Actor, r: Row, request: string) {
-    const key = r.text('resource_key')
+  retire(a: Db03Actor, r: Views['RuntimeActiveView'] | Views['RuntimeOwnedView'], request: string) {
+    const key = r.resource_key
     changed(
-      this.db.update('runtime.retire', a.tenant, a.space, key, r.number('owner_epoch'), r.number('rev')),
+      this.db.runtime.runtimeRetire({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        resourceKey: key,
+        ownerEpoch: r.owner_epoch,
+        rev: r.rev,
+      }),
     )
     changed(
-      this.db.update(
-        'runtime.releaseIntent',
-        a.tenant,
-        a.space,
-        key,
-        r.number('owner_epoch'),
-        request,
-        a.actor,
-        Date.now(),
-      ),
+      this.db.runtime.runtimeReleaseIntent({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        resourceKey: key,
+        ownerEpoch: r.owner_epoch,
+        requestId: request,
+        holder: a.actor,
+        createdMs: Date.now(),
+      }),
     )
   }
 
-  abort(a: Db03Actor, r: Row, input: Json) {
+  abort(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId')
-    if (r.text('state') === 'releasing') {
-      changed(this.db.update('runtime.cancel', a.tenant, a.space, r.text('run_id')))
+    if (r.state === 'releasing') {
+      changed(this.db.runtime.runtimeCancel({ tenantId: a.tenant, spaceId: space(a), runId: r.run_id }))
       return { state: 'releasing' }
     }
-    state(r.text('owner_kind') === 'active')
-    if (r.fields.finish_kind === 'complete')
-      changed(this.db.update('runtime.cancel', a.tenant, a.space, r.text('run_id')))
-    else changed(this.db.update('runtime.finish', a.tenant, a.space, r.text('run_id'), 'abort', Date.now()))
+    state(r.owner_kind === 'active')
+    if (r.finish_kind === 'complete')
+      changed(this.db.runtime.runtimeCancel({ tenantId: a.tenant, spaceId: space(a), runId: r.run_id }))
+    else
+      changed(
+        this.db.runtime.runtimeFinish({
+          tenantId: a.tenant,
+          spaceId: space(a),
+          runId: r.run_id,
+          kind: 'abort',
+          createdMs: Date.now(),
+        }),
+      )
     this.retire(a, r, id(input, 'requestId'))
     this.transition(r, 'releasing')
     return { state: 'releasing' }
   }
 
-  free(a: Db03Actor, r: Row) {
+  free(a: Db03Actor, r: Views['RuntimeActiveView'] | Views['RuntimeOwnedView']) {
     const now = Date.now(),
       t = a.tenant,
-      s = a.space,
-      key = r.text('resource_key')
-    changed(this.db.update('runtime.releaseReceipt', now, t, s, key, r.number('owner_epoch'), a.actor))
-    changed(this.db.update('runtime.release', t, s, key, r.number('owner_epoch'), r.number('rev')))
-    changed(this.db.update('runtime.free', now, t, s, key))
+      s = space(a),
+      key = r.resource_key
+    changed(
+      this.db.runtime.runtimeReleaseReceipt({
+        confirmedMs: now,
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: r.owner_epoch,
+        holder: a.actor,
+      }),
+    )
+    changed(
+      this.db.runtime.runtimeRelease({
+        tenantId: t,
+        spaceId: s,
+        resourceKey: key,
+        ownerEpoch: r.owner_epoch,
+        rev: r.rev,
+      }),
+    )
+    changed(this.db.runtime.runtimeFree({ releasedMs: now, tenantId: t, spaceId: s, resourceKey: key }))
     this.budget.settle(payer(a, r), key, 60)
   }
 
-  close(a: Db03Actor, r: Row, outcome: string) {
+  close(a: Db03Actor, r: Views['RuntimeActiveView'], outcome: string) {
     const now = Date.now(),
       t = a.tenant,
-      s = a.space,
-      run = r.text('run_id'),
-      instance = r.text('instance_id')
-    changed(this.db.update('runtime.stopWriter', now, t, s, run, r.number('issued_writer')))
-    changed(this.db.update('runtime.stopInstance', now, outcome, t, s, instance, r.number('acquired_epoch')))
-    changed(this.db.update('runtime.stopInstanceLease', now, t, s, instance, r.text('instance_lease')))
-    changed(this.db.update('runtime.stopJobLease', now, t, s, run, r.text('job_lease')))
-    changed(this.db.update('runtime.end', outcome === 'aborted' ? 'aborted' : 'done', t, s, r.text('job_id')))
-    if (outcome === 'aborted' && r.number('synthetic') === 0) {
+      s = space(a),
+      run = r.run_id,
+      instance = r.instance_id
+    changed(
+      this.db.runtime.runtimeStopWriter({
+        endedMs: now,
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        writerEpoch: r.issued_writer,
+      }),
+    )
+    changed(
+      this.db.runtime.runtimeStopInstance({
+        endedMs: now,
+        outcome,
+        tenantId: t,
+        spaceId: s,
+        instanceId: instance,
+        acquiredEpoch: r.acquired_epoch,
+      }),
+    )
+    changed(
+      this.db.runtime.runtimeStopInstanceLease({
+        endedMs: now,
+        tenantId: t,
+        spaceId: s,
+        instanceId: instance,
+        leaseId: r.instance_lease,
+      }),
+    )
+    changed(
+      this.db.runtime.runtimeStopJobLease({
+        endedMs: now,
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        leaseId: r.job_lease,
+      }),
+    )
+    changed(
+      this.db.runtime.runtimeEnd({
+        state: outcome === 'aborted' ? 'aborted' : 'done',
+        tenantId: t,
+        spaceId: s,
+        jobId: r.job_id,
+      }),
+    )
+    if (outcome === 'aborted' && r.synthetic === 0) {
       if (!this.jobs) throw Failure.unavailable()
-      this.jobs.failed(t, r.text('job_id'), !this.db.one('runtime.result', t, s, run))
+      this.jobs.failed(t, r.job_id, !this.db.runtime.runtimeResult({ tenantId: t, spaceId: s, runId: run }))
     }
     this.transition(r, outcome)
   }
 
-  private dispatched(a: Db03Actor, row: Row, input: Json) {
-    if (a.actor !== row.fields.cleaner || id(input, 'cleanupRequest') !== row.fields.cleanup_request)
+  private dispatched(a: Db03Actor, row: Views['RuntimeOwnedView'], input: Json) {
+    if (a.actor !== row.cleaner || id(input, 'cleanupRequest') !== row.cleanup_request)
       throw Failure.invisible()
-    state(
-      row.text('owner_kind') === 'cleaning' &&
-        row.text('workspace_id') === row.text('holder_id') &&
-        row.fields.confirmed_ms == null,
-    )
+    state(row.owner_kind === 'cleaning' && row.workspace_id === row.holder_id && row.confirmed_ms == null)
     current(!cleanupExpired(row, Date.now()))
-    return row.fields.dispatched_ms != null
+    return row.dispatched_ms != null
   }
 
   cleanupStatus(a: Db03Actor, input: Json) {
     shape(input, 'resourceKey', 'ownerEpoch', 'expectedRevision', 'cleanupRequest')
-    const row = found(this.db.one('runtime.owned', a.tenant, a.space, id(input, 'resourceKey')))
+    const row = found(
+      this.db.runtime.runtimeOwned({
+        tenantId: a.tenant,
+        spaceId: space(a),
+        resourceKey: id(input, 'resourceKey'),
+      }),
+    )
     matches(row, input)
     return { state: 'cleaning', sent: this.dispatched(a, row, input) }
   }
 
   authorizedUntil(a: Db03Actor, key: string) {
-    return this.db.one('runtime.holdPolicy', a.tenant, a.space, key)?.number('authorized_until') ?? 0
+    return (
+      this.db.runtime.runtimeHoldPolicy({ tenantId: a.tenant, spaceId: space(a), originKey: key })
+        ?.authorized_until ?? 0
+    )
   }
 
   sweep(a: Db03Actor, input: Json) {
@@ -487,25 +650,30 @@ export class Leases extends RuntimePart {
     state(bool(input, 'sweep'))
     const at = Date.now()
     const provider = 'provider' in input ? choice(input, 'provider', 'aliyun', 'fast') : 'aliyun'
-    for (const row of this.db.all('runtime.sweep', a.tenant, a.space, provider, at)) {
-      const key = row.text('resource_key')
+    for (const row of this.db.runtime.runtimeSweep({
+      tenantId: a.tenant,
+      spaceId: space(a),
+      provider,
+      nowMs: at,
+    })) {
+      const key = row.resource_key
       const request = {
         resourceKey: key,
-        ownerEpoch: row.number('owner_epoch'),
-        expectedRevision: row.number('rev'),
+        ownerEpoch: row.owner_epoch,
+        expectedRevision: row.rev,
       }
-      if (row.fields.ended_ms == null) return { state: 'reclaim', ...request }
-      if (row.text('owner_kind') === 'cleaning') {
+      if (row.ended_ms == null) return { state: 'reclaim', ...request }
+      if (row.owner_kind === 'cleaning') {
         if (cleanupExpired(row, at))
-          return { state: 'takeover', ...request, cleanupRequest: row.text('cleanup_request') }
-        if (a.actor !== row.text('cleaner')) continue
+          return { state: 'takeover', ...request, cleanupRequest: row.cleanup_request }
+        if (a.actor !== row.cleaner) continue
         return {
           state: 'resume',
-          cleanupRequest: row.text('cleanup_request'),
-          plan: this.cleanupPlan(row, row.number('rev')),
+          cleanupRequest: row.cleanup_request,
+          plan: this.cleanupPlan(row, row.rev),
         }
       }
-      const expired = row.number('hold_until_ms') <= at
+      const expired = row.hold_until_ms <= at
       if (!expired && this.authorizedUntil(a, key) > at) {
         try {
           this.owner(row)
@@ -519,40 +687,56 @@ export class Leases extends RuntimePart {
     return { state: 'idle' }
   }
 
-  private cleanupPlan(row: Row, revision: number) {
+  private cleanupPlan(row: Views['RuntimeOwnedView'] | Views['RuntimeSweepView'], revision: number) {
     return {
       state: 'cleaning',
       revision,
-      resourceKey: row.text('resource_key'),
-      allocationId: row.text('allocation_id'),
-      providerReceipt: row.text('provider_receipt'),
-      ownerEpoch: row.number('owner_epoch'),
-      expiresAt: row.number('expires_ms'),
-      scope: row.text('scope_hash'),
-      version: row.number('version'),
+      resourceKey: row.resource_key,
+      allocationId: row.allocation_id,
+      providerReceipt: row.provider_receipt,
+      ownerEpoch: row.owner_epoch,
+      expiresAt: row.expires_ms,
+      scope: row.scope_hash,
+      version: row.version,
     }
   }
   cleanup(a: Db03Actor, input: Json) {
     const t = a.tenant,
-      s = a.space,
+      s = space(a),
       key = id(input, 'resourceKey')
-    const row = found(this.db.one('runtime.owned', t, s, key))
+    const row = found(this.db.runtime.runtimeOwned({ tenantId: t, spaceId: s, resourceKey: key }))
     matches(row, input)
     if ('takeover' in input) {
       shape(input, 'requestId', 'resourceKey', 'ownerEpoch', 'expectedRevision', 'cleanupRequest', 'takeover')
       this.access.require(a, 'runtime.reclaim')
       state(
         bool(input, 'takeover') &&
-          row.text('owner_kind') === 'cleaning' &&
-          row.text('workspace_id') === row.text('holder_id') &&
-          row.fields.confirmed_ms == null &&
-          id(input, 'cleanupRequest') === row.fields.cleanup_request,
+          row.owner_kind === 'cleaning' &&
+          row.workspace_id === row.holder_id &&
+          row.confirmed_ms == null &&
+          id(input, 'cleanupRequest') === row.cleanup_request,
       )
       current(cleanupExpired(row, Date.now()))
-      const epoch = row.number('owner_epoch'),
-        revision = row.number('rev')
-      changed(this.db.update('runtime.handoff', t, s, key, epoch, revision))
-      changed(this.db.update('runtime.assumeCleanup', a.actor, t, s, key, epoch))
+      const epoch = row.owner_epoch,
+        revision = row.rev
+      changed(
+        this.db.runtime.runtimeHandoff({
+          tenantId: t,
+          spaceId: s,
+          resourceKey: key,
+          ownerEpoch: epoch,
+          rev: revision,
+        }),
+      )
+      changed(
+        this.db.runtime.runtimeAssumeCleanup({
+          holder: a.actor,
+          tenantId: t,
+          spaceId: s,
+          resourceKey: key,
+          ownerEpoch: epoch,
+        }),
+      )
       this.observation(row, input, 'cleanup_takeover')
       return this.cleanupPlan(row, revision + 1)
     }
@@ -560,28 +744,24 @@ export class Leases extends RuntimePart {
       shape(input, 'requestId', 'resourceKey', 'ownerEpoch', 'expectedRevision', 'cleanupRequest', 'dispatch')
       state(bool(input, 'dispatch') && !this.dispatched(a, row, input))
       changed(
-        this.db.update(
-          'runtime.dispatchCleanup',
-          Date.now(),
-          t,
-          s,
-          key,
-          row.number('owner_epoch'),
-          a.actor,
-          id(input, 'cleanupRequest'),
-        ),
+        this.db.runtime.runtimeDispatchCleanup({
+          dispatchedMs: Date.now(),
+          tenantId: t,
+          spaceId: s,
+          resourceKey: key,
+          ownerEpoch: row.owner_epoch,
+          holder: a.actor,
+          requestId: id(input, 'cleanupRequest'),
+        }),
       )
       return { state: 'cleaning', sent: true }
     }
     if (!('terminated' in input)) {
       shape(input, 'requestId', 'resourceKey', 'ownerEpoch', 'expectedRevision', 'reason')
       const reason = choice(input, 'reason', 'expired', 'retire')
-      state(
-        row.text('owner_kind') === 'custody' &&
-          (reason === 'retire' || row.number('hold_until_ms') <= Date.now()),
-      )
+      state(row.owner_kind === 'custody' && (reason === 'retire' || row.hold_until_ms <= Date.now()))
       this.retire(a, row, id(input, 'requestId'))
-      return this.cleanupPlan(row, row.number('rev') + 1)
+      return this.cleanupPlan(row, row.rev + 1)
     }
     shape(
       input,
@@ -606,67 +786,83 @@ export class Leases extends RuntimePart {
   reclaim(a: Db03Actor, input: Json) {
     shape(input, 'requestId', 'resourceKey', 'ownerEpoch', 'expectedRevision')
     const t = a.tenant,
-      s = a.space,
+      s = space(a),
       key = id(input, 'resourceKey')
-    const r = found(this.db.one('runtime.expired', t, s, key))
+    const r = found(this.db.runtime.runtimeExpired({ tenantId: t, spaceId: s, resourceKey: key }))
     matches(r, input)
     const at = Date.now()
-    current(r.number('job_until') <= at || r.number('instance_until') <= at)
-    const run = r.text('run_id'),
-      kind = r.text('owner_kind')
-    changed(this.db.update('runtime.node', t, s, a.actor, at))
+    current(r.job_until <= at || r.instance_until <= at)
+    const run = r.run_id,
+      kind = r.owner_kind
+    changed(this.db.runtime.runtimeNode({ tenantId: t, spaceId: s, nodeId: a.actor, seenMs: at }))
     changed(
-      this.db.update(
-        'runtime.recoverJob',
-        Database.id(),
-        a.actor,
-        at + 120000,
-        t,
-        s,
-        run,
-        r.text('job_lease'),
-        r.number('job_epoch'),
-      ),
+      this.db.runtime.runtimeRecoverJob({
+        leaseId: Database.id(),
+        holder: a.actor,
+        expiresMs: at + 120000,
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        previousLeaseId: r.job_lease,
+        jobEpoch: r.job_epoch,
+      }),
     )
     changed(
-      this.db.update(
-        'runtime.recoverInstance',
-        Database.id(),
-        a.actor,
-        at + 90000,
-        t,
-        s,
-        r.text('instance_id'),
-        r.text('instance_lease'),
-        r.number('instance_epoch'),
-      ),
+      this.db.runtime.runtimeRecoverInstance({
+        leaseId: Database.id(),
+        holder: a.actor,
+        expiresMs: at + 90000,
+        tenantId: t,
+        spaceId: s,
+        instanceId: r.instance_id,
+        previousLeaseId: r.instance_lease,
+        instanceEpoch: r.instance_epoch,
+      }),
     )
     const allocated = kind === 'active' || kind === 'cleaning'
     if (kind === 'active') this.retire(a, r, id(input, 'requestId'))
     else {
-      changed(this.db.update('runtime.handoff', t, s, key, r.number('owner_epoch'), r.number('rev')))
+      changed(
+        this.db.runtime.runtimeHandoff({
+          tenantId: t,
+          spaceId: s,
+          resourceKey: key,
+          ownerEpoch: r.owner_epoch,
+          rev: r.rev,
+        }),
+      )
       if (kind === 'cleaning')
-        changed(this.db.update('runtime.assumeCleanup', a.actor, t, s, key, r.number('owner_epoch')))
+        changed(
+          this.db.runtime.runtimeAssumeCleanup({
+            holder: a.actor,
+            tenantId: t,
+            spaceId: s,
+            resourceKey: key,
+            ownerEpoch: r.owner_epoch,
+          }),
+        )
     }
-    if (r.fields.finish_kind == null) changed(this.db.update('runtime.finish', t, s, run, 'abort', at))
+    if (r.finish_kind == null)
+      changed(
+        this.db.runtime.runtimeFinish({ tenantId: t, spaceId: s, runId: run, kind: 'abort', createdMs: at }),
+      )
     else if (
-      r.fields.finish_kind === 'complete' &&
-      !this.db.one('runtime.candidate', t, s, r.text('candidate_id'), run)
+      r.finish_kind === 'complete' &&
+      !this.db.runtime.runtimeCandidate({ tenantId: t, spaceId: s, copyId: r.candidate_id, runId: run })
     )
-      changed(this.db.update('runtime.cancel', t, s, run))
+      changed(this.db.runtime.runtimeCancel({ tenantId: t, spaceId: s, runId: run }))
     changed(
-      this.db.update(
-        'runtime.recover',
-        a.actor,
-        allocated ? 'releasing' : 'pending',
-        t,
-        s,
-        run,
-        r.text('node_id'),
-        r.text('state'),
-      ),
+      this.db.runtime.runtimeRecover({
+        nodeId: a.actor,
+        state: allocated ? 'releasing' : 'pending',
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        previousNodeId: r.node_id,
+        previousState: r.state,
+      }),
     )
     this.observation(r, input, 'reclaim')
-    return plan(a, found(this.db.one('runtime.active', t, s, run)), allocated)
+    return plan(a, found(this.db.runtime.runtimeActive({ tenantId: t, spaceId: s, runId: run })), allocated)
   }
 }

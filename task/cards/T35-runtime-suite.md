@@ -14,7 +14,7 @@
 - [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)和 [Hono](../../apps/api-hono/src/modules/runtime/public.ts)独立处理配置、复验、发布、撤回及绑定，按[DB03 表结构](../../platform/v1/migrations/db03/runtime/001.sql)核套件修订、检查号和发布序号。
 - [工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)按动作权限展示[组合矩阵](../../apps/web/src/modules/settings/environments/components/SuiteMatrix/index.vue)。[请求端](../../apps/web/src/modules/settings/environments/client.ts)按[执行契约](../../packages/contracts/src/execution.ts)核对回执。[双端用例](../../tests/platform/db03-runtime.test.mjs)与[前端用例](../../apps/web/src/modules/settings/environments/suite.test.ts)覆盖缺证拒绝、修订变化和重发。
 
-本地仅允许 E3、E4 发布演练修订，撤回后同版重发须换节点验证恢复。[旧环境回归](../../tests/platform/environments.test.mjs)单列。正式放行仍须按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 SA09–12、SA56 核实现场证据。
+本地仅允许 E3、E4 发布演练修订，撤回后同版重发须换节点验证恢复。正式放行仍须按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 SA09–12、SA56 核实现场证据。
 
 ## 存储、接口与约束
 
@@ -36,7 +36,7 @@
 set -e
 mvn -f apps/api-java/pom.xml test
 npm run platform:verify
-node --test tests/platform/environments.test.mjs
+node --test tests/platform/db03-runtime.test.mjs
 npm run test:domain && npm run test:contracts && npm run test:contract
 npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
 npm run test:architecture

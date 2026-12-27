@@ -1,0 +1,105 @@
+{
+  "intake.create": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "intakeId": "text", "author": "text", "identityEpoch": "int", "membershipEpoch": "int", "agentId": "text", "version": "int", "basisId": "text", "grantRev": "int", "contentId": "text", "createdMs": "int", "expiresMs": "int"},
+    "insert": "m_intake",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "intake_id": ":intakeId", "author": ":author", "identity_epoch": ":identityEpoch", "membership_epoch": ":membershipEpoch", "agent_id": ":agentId", "version": ":version", "basis_id": ":basisId", "grant_rev": ":grantRev", "content_id": ":contentId", "created_ms": ":createdMs", "expires_ms": ":expiresMs", "revision": 1, "state": {"value": "preparing"}}
+  },
+  "intake.get": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "intakeId": "text", "author": "text"},
+    "select": ["i.tenant_id", "i.space_id", "i.intake_id", "i.author", "i.identity_epoch", "i.membership_epoch", "i.agent_id", "i.version", "i.basis_id", "i.grant_rev", "i.content_id", "i.created_ms", "i.expires_ms", "i.revision", "i.state", "c.job_id", "c.manifest_digest"],
+    "from": {"table": "m_intake", "as": "i"},
+    "joins": [{"from": {"table": "m_intake_confirmation", "as": "c"}, "left": true, "using": ["tenant_id", "space_id", "intake_id"]}],
+    "where": ["and", ["=", "i.tenant_id", ":tenantId"], ["=", "i.space_id", ":spaceId"], ["=", "i.intake_id", ":intakeId"], ["=", "i.author", ":author"]]
+  },
+  "intake.list": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "author": "text"},
+    "select": ["intake_id"],
+    "from": "m_intake",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "author", ":author"]],
+    "order": ["-created_ms", "intake_id"],
+    "limit": 50
+  },
+  "intake.lines": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "intakeId": "text"},
+    "select": ["tenant_id", "space_id", "intake_id", "position", "file_id", "digest", "size_bytes", "batch_revision", "verified_ms"],
+    "from": "m_intake_line",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "intake_id", ":intakeId"]],
+    "order": ["position"]
+  },
+  "intake.add": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "intakeId": "text", "position": "int", "fileId": "text", "digest": "text", "sizeBytes": "int", "batchRevision": "int", "verifiedMs": "int"},
+    "insert": "m_intake_line",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "intake_id": ":intakeId", "position": ":position", "file_id": ":fileId", "digest": ":digest", "size_bytes": ":sizeBytes", "batch_revision": ":batchRevision", "verified_ms": ":verifiedMs"},
+    "conflict": {}
+  },
+  "intake.advance": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "spaceId": "text", "intakeId": "text", "revision": "int", "expiresMs": "int"},
+    "update": "m_intake",
+    "set": {"revision": ["+", "revision", 1], "state": ":state"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "intake_id", ":intakeId"],
+      ["=", "revision", ":revision"],
+      ["<>", "state", {"value": "confirmed"}],
+      [">", "expires_ms", ":expiresMs"]
+    ]
+  },
+  "intake.confirm": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "intakeId": "text", "revision": "int", "manifestDigest": "text", "jobId": "text", "actor": "text", "confirmedMs": "int"},
+    "insert": "m_intake_confirmation",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "intake_id": ":intakeId", "revision": ":revision", "manifest_digest": ":manifestDigest", "job_id": ":jobId", "actor": ":actor", "confirmed_ms": ":confirmedMs"}
+  },
+  "intake.confirmed": {
+    "mode": "one",
+    "types": {"job_id": "text?", "manifest_digest": "text?"},
+    "params": {"tenantId": "text", "spaceId": "text", "actor": "text", "jobId": "text"},
+    "select": ["i.tenant_id", "i.space_id", "i.intake_id", "i.author", "i.identity_epoch", "i.membership_epoch", "i.agent_id", "i.version", "i.basis_id", "i.grant_rev", "i.content_id", "i.created_ms", "i.expires_ms", "i.revision", "i.state", "c.job_id", "c.manifest_digest"],
+    "from": {"table": "m_intake_confirmation", "as": "c"},
+    "joins": [{"from": {"table": "m_intake", "as": "i"}, "using": ["tenant_id", "space_id", "intake_id"]}],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.space_id", ":spaceId"],
+      ["=", "c.actor", ":actor"],
+      ["=", "c.job_id", ":jobId"],
+      ["=", "i.state", {"value": "confirmed"}],
+      ["=", "c.revision", "i.revision"]
+    ]
+  },
+  "intake.coverage": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "jobId": "text", "actor": "text"},
+    "types": {"count": "int"},
+    "select": [{"as": "count", "expr": ["count"]}],
+    "from": {"table": "m_intake_confirmation", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_intake_line", "as": "l"}, "using": ["tenant_id", "space_id", "intake_id"]},
+      {"from": {"table": "m_file_use", "as": "u"}, "on": ["and", ["=", "u.tenant_id", "c.tenant_id"], ["=", "u.job_id", "c.job_id"], ["=", "u.file_id", "l.file_id"], ["=", "u.ordinal", "l.position"], ["=", "u.digest", "l.digest"]]},
+      {"from": {"table": "m_file_asset", "as": "f"}, "on": ["and", ["=", "f.tenant_id", "l.tenant_id"], ["=", "f.file_id", "l.file_id"], ["=", "f.digest", "l.digest"], ["=", "f.size_bytes", "l.size_bytes"]]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.space_id", ":spaceId"],
+      ["=", "c.job_id", ":jobId"],
+      ["=", "c.actor", ":actor"],
+      ["=", "f.actor", "c.actor"],
+      ["=", "f.space_id", "c.space_id"]
+    ]
+  },
+  "recovery.intakeFiles": {
+    "mode": "all",
+    "params": {"tenantId": "text", "createdMs": "int"},
+    "types": {"purpose": "text", "bound": "int", "shared": "int"},
+    "select": [{"as": "object_id", "expr": "f.file_id"}, "f.content_id", {"as": "purpose", "expr": {"value": "file"}}, "f.digest", "f.created_ms", {"as": "bound", "expr": ["or", ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_file_use", "as": "u"}, "where": ["and", ["=", "u.tenant_id", "f.tenant_id"], ["=", "u.file_id", "f.file_id"]]}], ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_intake_line", "as": "i"}, "where": ["and", ["=", "i.tenant_id", "f.tenant_id"], ["=", "i.file_id", "f.file_id"]]}]]}, {"as": "shared", "expr": ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_file_asset", "as": "other"}, "where": ["and", ["=", "other.tenant_id", "f.tenant_id"], ["<>", "other.file_id", "f.file_id"], ["=", "other.content_id", "f.content_id"]]}]}],
+    "from": {"table": "m_file_asset", "as": "f"},
+    "where": ["and", ["=", "f.tenant_id", ":tenantId"], ["<=", "f.created_ms", ":createdMs"]],
+    "order": ["f.file_id"]
+  }
+}

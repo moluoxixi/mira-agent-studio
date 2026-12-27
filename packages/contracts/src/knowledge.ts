@@ -1,8 +1,9 @@
 import type { PolicyDocument } from './policies.ts'
-import type { ResourceFile } from './files.ts'
+import type { DocumentMeta, ResourceFile } from './files.ts'
+export type { Origin, DocumentMeta } from './files.ts'
 
 export type LibraryLevel = 'none' | 'discover' | 'search' | 'read'
-export type LibraryGrant = { id: string; level: Exclude<LibraryLevel, 'none'>; docs?: string[] }
+type LibraryGrant = { id: string; level: Exclude<LibraryLevel, 'none'>; docs?: string[] }
 export type LibraryShare = {
   team: string
   members: { id: string; access?: string }[]
@@ -29,17 +30,6 @@ export type LibraryPolicy = {
   formal?: boolean
   link?: string
   custody?: { reason: 'missing' | 'unavailable'; record: string; by: string; at: number }
-}
-export type Origin = {
-  library: string
-  doc?: string
-  version?: number
-  part?: string
-  scope?: string
-  topic?: string
-  link?: string
-  // For externally managed documents, bind the result to the exact registered connection.
-  external?: string
 }
 export type RemoteDocument = {
   id: string
@@ -69,23 +59,6 @@ export type IndexBinding = {
   active: boolean
 }
 export type KnowledgeFolder = { id: string; name: string; parent?: string }
-export type DocumentMeta = {
-  folder?: string
-  tags?: string[]
-  disabled?: boolean
-  archivedAt?: number
-  format?: string
-  bytes?: number
-  digest?: string
-  originalStored?: boolean
-  id: string
-  name: string
-  v: number
-  at: number
-  by: string
-  chars: number
-  chunks: number
-}
 export type Excerpt = ResourceFile & { score: number }
 
 export type DocumentVersion = {
@@ -95,8 +68,6 @@ export type DocumentVersion = {
   original?: boolean
   originalDenied?: string
 }
-export type DocumentRequest = { op: 'read'; team: string; id: string; doc: string; v: number }
-export type SearchRequest = { op: 'search'; team: string; id: string; question: string }
 
 export type SourceReview = {
   stamp: string

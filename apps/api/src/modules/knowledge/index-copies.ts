@@ -1,10 +1,11 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { knowledgeQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action } from '@mira/domain/types'
 import type { IndexCopy } from '@mira/contracts/knowledge'
 import { allow, check, required, uid } from '@mira/runner/guards'
 import { searchableDocument } from '@mira/domain/knowledge'
 import { requireLibraryAdmin } from './platform-library.ts'
-import { libraryScope } from './library-access.ts'
+import { libraryScope } from '../library-access/public.ts'
 import { normalized } from './knowledge.ts'
 import { ragflowData } from './ragflow-data.ts'
 
@@ -24,7 +25,7 @@ const auditLabel: Record<IndexCopy['state'], string> = {
 // record intent first, never repeat an ambiguous upload, reconcile by the
 // server-generated name and id. The active index changes only in switchIndex.
 export async function indexCopy(
-  store: Store,
+  store: Workspace,
   user: string,
   x: Action,
   signal: AbortSignal,
@@ -85,9 +86,12 @@ export async function indexCopy(
     ? ''
     : String(
         required(
-          store.db
-            .prepare('SELECT body FROM documents WHERE team=? AND service=? AND doc=? AND v=?')
-            .get(team.id, s.id, x.doc, x.v),
+          knowledgeQueries(store.db).getDocumentsBodyByTeamServiceDoc({
+            team: team.id,
+            service: s.id,
+            doc: x.doc,
+            v: x.v,
+          }),
         ).body,
       )
   let record: IndexCopy = current

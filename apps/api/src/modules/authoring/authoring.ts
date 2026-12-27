@@ -1,4 +1,4 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action } from '@mira/domain/types'
 import { isEditor } from '@mira/domain/types'
 import type { Generate } from '../models/public.ts'
@@ -10,7 +10,7 @@ import { proposal } from './proposals.ts'
 // Authoring can read only the submitted text and, for tool advice, the
 // discovered schema. It has no dispatcher, credentials, history or write path.
 export async function propose(
-  store: Store,
+  store: Workspace,
   user: string,
   x: Action,
   generate: Generate,

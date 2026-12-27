@@ -29,6 +29,7 @@ function fixture(t: TestContext) {
     USER: 'b'.repeat(64),
     FIRST: 'c'.repeat(64),
     SECOND: 'd'.repeat(64),
+    SOUTH: 'e'.repeat(64),
   }
   writeFileSync(
     env.MIRA_PLATFORM_CONFIG,
@@ -40,6 +41,12 @@ function fixture(t: TestContext) {
       capabilities: ['access', 'budget', 'runtime'],
       rehearsal: true,
       tenants: [
+        {
+          tenant: 'south',
+          budgetE8: 1000,
+          members: [{ actor: 'alice', tokenEnv: 'SOUTH', space: 'shop', permissions: ['runtime.catalog'] }],
+          spaces: [{ spaceId: 'shop', name: 'shop', owner: 'alice', members: ['alice'] }],
+        },
         {
           tenant: 'north',
           budgetE8: 1000,
@@ -77,8 +84,9 @@ function fixture(t: TestContext) {
   const db = Database.open(env)
   active = db
   db.transaction(() => {
-    assert.equal(db.one('runtime.occupied', 'north')?.number('n'), 0)
-    assert.equal(db.one('runtime.occupied', 'south')?.number('n'), 0)
+    assert.throws(() => db.runtime.runtimeOccupied({ tenantId: 'unknown' }), Failure)
+    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 0)
+    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'south' })?.n, 0)
   })
   const access = new Db03Access(db)
   const budget = new Db03Budget(db, access)
@@ -96,6 +104,25 @@ function fixture(t: TestContext) {
   })
   return { db, actor, runtime, budget, dir, first: authenticate(env.FIRST), second: authenticate(env.SECOND) }
 }
+
+test('演练安装未装配业务任务时不能按部署排队或预留费用', (t) => {
+  const { db, actor, runtime, budget } = fixture(t)
+  const selection = {
+    executor: actor,
+    id: 'basis',
+    get release(): never {
+      throw new Error('应先拒绝未装配的业务任务')
+    },
+  }
+  db.transaction(() => {
+    assert.throws(
+      () => runtime.enqueue(actor, selection, 'job', 'session'),
+      (e) => e instanceof Failure && e.code === 'CAPABILITY_UNAVAILABLE',
+    )
+    assert.equal(budget.balance(actor).heldE8, 0)
+    assert.equal(db.runtime.runtimeOccupied({ tenantId: actor.tenant })?.n, 0)
+  })
+})
 
 test('T42 · 短留从停写交还开始，至空闲、物理、证明及授权预算中最早的截止', () => {
   const at = (10 * 60 + 4) * 60000,
@@ -128,15 +155,15 @@ test('T46 · 一次按租户统计实例和独立工作区，无工作时不占�
   const first = db.transaction(() => runtime.isolated(actor, 'one', 'local', 'trial'))
   const second = db.transaction(() => runtime.isolated(actor, 'two', 'local', 'edit'))
   db.transaction(() => {
-    assert.equal(db.one('runtime.occupied', 'north')?.number('n'), 2)
-    assert.equal(db.one('runtime.occupied', 'south')?.number('n'), 0)
+    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 2)
+    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'south' })?.n, 0)
     assert.equal(runtime.isolated(actor, 'one', 'local', 'trial'), first)
     runtime.releaseIsolated(actor, first, true)
     runtime.releaseIsolated(actor, first, true)
     assert.equal(existsSync(join(dir, '.mira-isolated-' + first)), false)
     assert.equal(existsSync(join(dir, '.mira-isolated-' + second)), true)
     runtime.releaseIsolated(actor, second, false)
-    assert.equal(db.one('runtime.occupied', 'north')?.number('n'), 0)
+    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 0)
   })
 })
 
@@ -146,7 +173,7 @@ test('T46 · 续期至保存边界，两证中一证到期即换代，只能核�
   const { db, runtime, budget, actor, first, second } = fixture(t)
   const capacity = () =>
     db.transaction(() => ({
-      occupied: db.one('runtime.occupied', 'north')?.number('n'),
+      occupied: db.runtime.runtimeOccupied({ tenantId: 'north' })?.n,
       held: budget.balance(actor).heldE8,
       spent: budget.balance(actor).spentE8,
     }))
@@ -278,7 +305,7 @@ for (const frozen of [false, true])
     assert.deepEqual(await runtime.handle(second, 'runtime.release', close), { state: 'aborted' })
     assert.deepEqual(await runtime.handle(second, 'runtime.release', close), { state: 'aborted' })
     db.transaction(() => {
-      assert.equal(db.one('runtime.occupied', 'north')?.number('n'), 0)
+      assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 0)
       assert.equal(budget.balance(actor).heldE8, 0)
       assert.equal(budget.balance(actor).spentE8, 60)
     })

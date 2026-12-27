@@ -1,25 +1,12 @@
+import { jobsQueries } from './repository.generated.ts'
 import type { ApprovalReceipt } from '@mira/contracts/jobs'
 import type { Member } from '@mira/contracts/identity'
 import type { Action, Space } from '@mira/domain/types'
 import { allow, AppError, check, fingerprint } from '@mira/runner/guards'
-import { jobSourcesCurrent } from '../knowledge/public.ts'
-import { eligibleForTool } from '../operations/public.ts'
-import { approvalRequestId, mayProcess, qualified, subject } from './approvals.ts'
-import { type JobRepository, type StoredJob, stamp } from './repository.ts'
-
-// Keep the smallest replay record in the same durable job write as the decision.
-// No command body, raw command ID, tool arguments or attachment text is retained.
-type Decision = {
-  request: string
-  reviewer: string
-  stepId?: string
-  operation?: { service: string; cap: string }
-  receipt: ApprovalReceipt
-}
-export type ApprovalLedger = {
-  legacyReview?: string
-  approvalCommands?: Record<string, Decision>
-}
+import { jobSourcesCurrent } from '../library-access/public.ts'
+import { eligibleForTool } from '../operation-policy/public.ts'
+import { approvalRequestId, mayProcess, qualified, subject } from '../job-review/public.ts'
+import { type ApprovalDecision, type JobRepository, type StoredJob, stamp } from './repository.ts'
 
 class ApprovalConflict extends AppError {
   code: 'RECONFIRM_REQUIRED' | 'SUBMISSION_CONFLICT'
@@ -39,7 +26,7 @@ function identifier(value: unknown) {
   return value
 }
 
-function canReadReceipt(team: Space, me: Member, item: StoredJob, prior: Decision) {
+function canReadReceipt(team: Space, me: Member, item: StoredJob, prior: ApprovalDecision) {
   if (
     me.id === item.owner ||
     me.id === item.assignment?.by ||
@@ -125,11 +112,12 @@ export function reviewCommand(repo: JobRepository, team: Space, me: Member, item
   if (id !== current || x.expectedRevision !== item.updated) throw new ApprovalConflict('RECONFIRM_REQUIRED')
   // Existing installations store requests in jobs.body. Enforce the same
   // actor/team key across jobs while holding the single writer transaction.
-  const used = repo.store.db
-    .prepare(
-      'SELECT 1 FROM jobs WHERE team=? AND id<>? AND instr(body,?) AND json_type(body, ?) IS NOT NULL LIMIT 1',
-    )
-    .get(team.id, item.id, key, '$.approvalCommands."' + key + '"')
+  const used = jobsQueries(repo.store.db).hasJobsByTeam({
+    team: team.id,
+    id: item.id,
+    key,
+    commandPath: '$.approvalCommands."' + key + '"',
+  })
   if (used) throw new ApprovalConflict('SUBMISSION_CONFLICT')
   const op = subject(item)
   const stepId = item.progress?.steps.find((s) => s.status === 'review')?.id

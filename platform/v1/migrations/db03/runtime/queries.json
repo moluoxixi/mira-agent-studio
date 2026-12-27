@@ -1,0 +1,931 @@
+{
+  "runtime.template": {
+    "mode": "write",
+    "params": {"tenantId": "text", "templateId": "text", "provider": "text", "engine": "text"},
+    "insert": "m_sandbox_template",
+    "values": {"tenant_id": ":tenantId", "template_id": ":templateId", "provider": ":provider", "engine": ":engine"},
+    "conflict": {}
+  },
+  "runtime.configure": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int", "scopeHash": "text", "timeoutSeconds": "int", "reserveSeconds": "int", "idleSeconds": "int"},
+    "insert": "m_runtime_suite",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "suite_id": ":suiteId", "revision": ":revision", "scope_hash": ":scopeHash", "timeout_seconds": ":timeoutSeconds", "reserve_seconds": ":reserveSeconds", "idle_seconds": ":idleSeconds"}
+  },
+  "runtime.proof": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int", "evidence": "text", "proofHash": "text", "expiresMs": "int", "checkNo": "int"},
+    "insert": "m_suite_check",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "suite_id": ":suiteId", "revision": ":revision", "evidence": ":evidence", "proof_hash": ":proofHash", "expires_ms": ":expiresMs", "check_no": ":checkNo"}
+  },
+  "runtime.decide": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int", "sequence": "int", "action": "text", "actorId": "text", "atMs": "int", "checkNo": "int"},
+    "insert": "m_suite_release",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "suite_id": ":suiteId", "revision": ":revision", "sequence": ":sequence", "action": ":action", "actor_id": ":actorId", "at_ms": ":atMs", "check_no": ":checkNo"}
+  },
+  "runtime.allow": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int", "sequence": "int"},
+    "insert": "m_allowed_suite",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "suite_id": ":suiteId", "revision": ":revision", "sequence": ":sequence"},
+    "conflict": {"keys": ["tenant_id", "space_id", "suite_id", "revision"], "set": {"sequence": "excluded.sequence"}}
+  },
+  "runtime.disallow": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int"},
+    "delete": "m_allowed_suite",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "suite_id", ":suiteId"], ["=", "revision", ":revision"]]
+  },
+  "runtime.latest": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text"},
+    "types": {"released_check": "int?", "action": "text?", "allowed_sequence": "int?", "sequence": "int"},
+    "select": ["tenant_id", "space_id", "suite_id", "revision", "scope_hash", "timeout_seconds", "reserve_seconds", "idle_seconds", "provider", "engine", "evidence", "proof_hash", "expires_ms", "check_no", "action", "released_check", "sequence", "allowed_sequence"],
+    "from": "runtime_suite_status",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "suite_id", ":suiteId"]],
+    "order": ["-revision"],
+    "limit": 1
+  },
+  "runtime.suite": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int"},
+    "types": {"released_check": "int?", "action": "text?", "allowed_sequence": "int?", "sequence": "int"},
+    "select": ["tenant_id", "space_id", "suite_id", "revision", "scope_hash", "timeout_seconds", "reserve_seconds", "idle_seconds", "provider", "engine", "evidence", "proof_hash", "expires_ms", "check_no", "action", "released_check", "sequence", "allowed_sequence"],
+    "from": "runtime_suite_status",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "suite_id", ":suiteId"], ["=", "revision", ":revision"]]
+  },
+  "runtime.bind": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "environmentId": "text", "suiteId": "text", "revision": "int", "releaseSequence": "int"},
+    "insert": "m_environment",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "environment_id": ":environmentId", "suite_id": ":suiteId", "revision": ":revision", "release_sequence": ":releaseSequence"},
+    "conflict": {}
+  },
+  "runtime.grant": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "environmentId": "text", "authorId": "text", "grantedMs": "int"},
+    "insert": "m_environment_access",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "environment_id": ":environmentId", "author_id": ":authorId", "granted_ms": ":grantedMs"}
+  },
+  "runtime.default": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "environmentId": "text"},
+    "insert": "m_deployment_default",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "environment_id": ":environmentId"},
+    "conflict": {}
+  },
+  "runtime.bindings": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "expiresMs": "int?"},
+    "types": {"released_check": "int?", "action": "text?", "allowed_sequence": "int?", "sequence": "int"},
+    "select": [{"as": "environmentId", "expr": "e.environment_id"}, {"as": "suiteId", "expr": "e.suite_id"}, "s.tenant_id", "s.space_id", "s.suite_id", "s.revision", "s.scope_hash", "s.timeout_seconds", "s.reserve_seconds", "s.idle_seconds", "s.provider", "s.engine", "s.evidence", "s.proof_hash", "s.expires_ms", "s.check_no", "s.action", "s.released_check", "s.sequence", "s.allowed_sequence"],
+    "from": {"table": "m_environment", "as": "e"},
+    "joins": [
+      {"from": "m_environment_access", "using": ["tenant_id", "space_id", "environment_id"]},
+      {"from": {"table": "runtime_suite_status", "as": "s"}, "using": ["tenant_id", "space_id", "suite_id", "revision"]}
+    ],
+    "where": ["and",
+      ["=", "e.tenant_id", ":tenantId"],
+      ["=", "e.space_id", ":spaceId"],
+      ["=", "e.release_sequence", "s.sequence"],
+      ["=", "s.allowed_sequence", "s.sequence"],
+      ["=", "s.action", {"value": "publish"}],
+      [">", "s.expires_ms", ":expiresMs"]
+    ],
+    "order": ["e.environment_id"],
+    "limit": 100
+  },
+  "runtime.environment": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "environmentId": "text"},
+    "types": {"released_check": "int?", "action": "text?", "allowed_sequence": "int?", "sequence": "int"},
+    "select": ["s.tenant_id", "s.space_id", "s.suite_id", "s.revision", "s.scope_hash", "s.timeout_seconds", "s.reserve_seconds", "s.idle_seconds", "s.provider", "s.engine", "s.evidence", "s.proof_hash", "s.expires_ms", "s.check_no", "s.action", "s.released_check", "s.sequence", "s.allowed_sequence"],
+    "from": {"table": "m_environment", "as": "e"},
+    "joins": [
+      {"from": "m_environment_access", "using": ["tenant_id", "space_id", "environment_id"]},
+      {"from": {"table": "runtime_suite_status", "as": "s"}, "using": ["tenant_id", "space_id", "suite_id", "revision"]}
+    ],
+    "where": ["and",
+      ["=", "e.tenant_id", ":tenantId"],
+      ["=", "e.space_id", ":spaceId"],
+      ["=", "e.environment_id", ":environmentId"],
+      ["=", "e.release_sequence", "s.sequence"]
+    ]
+  },
+  "runtime.workspace": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "ownerId": "text", "sessionId": "text", "synthetic": "int"},
+    "types": {"head_version": "int", "checkpoint_state": "text"},
+    "select": ["created_order", "tenant_id", "space_id", "workspace_id", "owner_id", "session_id", "suite_id", "revision", "synthetic", "scope_hash", "writer_epoch", "check_no", "head_version", "checkpoint_state"],
+    "from": "runtime_workspace_status",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "owner_id", ":ownerId"],
+      ["=", "session_id", ":sessionId"],
+      ["=", "synthetic", ":synthetic"]
+    ]
+  },
+  "runtime.newWorkspace": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "workspaceId": "text", "ownerId": "text", "sessionId": "text", "suiteId": "text", "revision": "int", "synthetic": "int", "scopeHash": "text", "checkNo": "int"},
+    "insert": "m_workspace",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "workspace_id": ":workspaceId", "owner_id": ":ownerId", "session_id": ":sessionId", "suite_id": ":suiteId", "revision": ":revision", "synthetic": ":synthetic", "scope_hash": ":scopeHash", "check_no": ":checkNo"}
+  },
+  "runtime.job": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "jobId": "text"},
+    "select": ["tenant_id", "space_id", "job_id", "workspace_id", "identity_epoch", "membership_epoch", "environment_id", "consumer_space", "state", "created_ms", "not_before_ms"],
+    "from": "m_runtime_queue",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "job_id", ":jobId"]]
+  },
+  "runtime.enqueue": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "jobId": "text", "workspaceId": "text", "identityEpoch": "int", "membershipEpoch": "int", "environmentId": "text?", "consumerSpace": "text?", "createdMs": "int", "notBeforeMs": "int"},
+    "insert": "m_runtime_queue",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "job_id": ":jobId", "workspace_id": ":workspaceId", "identity_epoch": ":identityEpoch", "membership_epoch": ":membershipEpoch", "environment_id": ":environmentId", "consumer_space": ":consumerSpace", "state": {"value": "queued"}, "created_ms": ":createdMs", "not_before_ms": ":notBeforeMs"},
+    "conflict": {}
+  },
+  "runtime.resources": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "select": [{"as": "resourceKey", "expr": "resource_key"}, {"as": "allocationId", "expr": "allocation_id"}, {"as": "state", "expr": "owner_kind"}, {"as": "ownerEpoch", "expr": "owner_epoch"}, {"as": "expiresAt", "expr": "expires_ms"}, {"as": "holdUntil", "expr": "hold_until_ms"}, {"as": "revision", "expr": "rev"}],
+    "from": "m_provider_resource",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"]],
+    "order": ["-rowid"],
+    "limit": 100
+  },
+  "runtime.disks": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text"},
+    "types": {"headVersion": "int", "checkpointState": "text"},
+    "select": [{"as": "workspaceId", "expr": "workspace_id"}, {"as": "suiteId", "expr": "suite_id"}, "revision", {"as": "writerEpoch", "expr": "writer_epoch"}, {"as": "headVersion", "expr": "head_version"}, {"as": "checkpointState", "expr": "checkpoint_state"}],
+    "from": "runtime_workspace_status",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"]],
+    "order": ["-created_order"],
+    "limit": 100
+  },
+  "runtime.select": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "notBeforeMs": "int?", "jobId": "text?", "provider": "text?", "excludeNode": "text"},
+    "types": {"probe": "int", "exclude_node": "text?", "version": "int", "copy_id": "text?", "thread_id": "text?", "native_offset": "int?", "digest": "text?", "size_bytes": "int?"},
+    "select": ["q.tenant_id", "q.space_id", "q.job_id", "q.workspace_id", "q.identity_epoch", "q.membership_epoch", "q.environment_id", "q.consumer_space", "q.created_ms", "q.not_before_ms", "q.job_state", "q.owner_id", "q.session_id", "q.suite_id", "q.revision", "q.synthetic", "q.scope_hash", "q.writer_epoch", "q.check_no", "q.active_check", "q.probe", "q.exclude_node", "q.provider", "q.engine", "q.timeout_seconds", "q.reserve_seconds", "q.idle_seconds", "q.proof_expires", "q.version", "q.copy_id", "q.thread_id", "q.native_offset", "q.digest", "q.size_bytes"],
+    "from": {"table": "runtime_schedule", "as": "q"},
+    "where": ["and",
+      ["=", "q.tenant_id", ":tenantId"],
+      ["=", "q.space_id", ":spaceId"],
+      ["=", "q.job_state", {"value": "queued"}],
+      ["<=", "q.not_before_ms", ":notBeforeMs"],
+      ["or", ["is", ":jobId", null], ["=", "q.job_id", ":jobId"]],
+      ["or", ["is", ":provider", null], ["=", "q.provider", ":provider"]],
+      ["=", "q.check_no", "q.active_check"],
+      ["or", ["is", "q.exclude_node", null], ["<>", "q.exclude_node", ":excludeNode"]]
+    ],
+    "order": ["q.created_ms", "q.job_id"],
+    "limit": 32
+  },
+  "runtime.node": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "nodeId": "text", "seenMs": "int"},
+    "insert": "m_execution_node",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "node_id": ":nodeId", "seen_ms": ":seenMs"},
+    "conflict": {"keys": ["tenant_id", "space_id", "node_id"], "set": {"seen_ms": "excluded.seen_ms"}}
+  },
+  "runtime.resource": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "workspaceId": "text"},
+    "select": ["tenant_id", "space_id", "resource_key", "workspace_id", "allocation_id", "provider_receipt", "owner_kind", "owner_epoch", "holder_id", "expires_ms", "hold_until_ms", "rev", "pool_id"],
+    "from": "m_provider_resource",
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "workspace_id", ":workspaceId"],
+      ["<>", "owner_kind", {"value": "released"}]
+    ]
+  },
+  "runtime.occupied": {
+    "mode": "one",
+    "params": {"tenantId": "text"},
+    "types": {"n": "int"},
+    "with": [{"name": "scope", "fields": ["tenant"], "values": [":tenantId"]}],
+    "select": [{"as": "n", "expr": ["+", ["query", {"select": [["count"]], "from": "m_capacity_claim", "where": ["and", ["=", "tenant_id", "scope.tenant"], ["is", "released_ms", null]]}], ["query", {"select": [["count"]], "from": "m_runtime_isolation", "where": ["and", ["=", "tenant_id", "scope.tenant"], ["is", "cleaned_ms", null], ["<>", "purpose", {"value": "delegate"}]]}]]}],
+    "from": "scope"
+  },
+  "runtime.allocate": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "workspaceId": "text", "allocationId": "text", "holderId": "text", "expiresMs": "int"},
+    "insert": "m_provider_resource",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "resource_key": ":resourceKey", "workspace_id": ":workspaceId", "allocation_id": ":allocationId", "owner_kind": {"value": "creating"}, "owner_epoch": 1, "holder_id": ":holderId", "expires_ms": ":expiresMs"}
+  },
+  "runtime.capacity": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "heldMs": "int"},
+    "insert": "m_capacity_claim",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "resource_key": ":resourceKey", "held_ms": ":heldMs", "released_ms": null}
+  },
+  "runtime.claim": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "jobId": "text", "notBeforeMs": "int"},
+    "update": "m_runtime_queue",
+    "set": {"state": {"value": "running"}},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "job_id", ":jobId"],
+      ["=", "state", {"value": "queued"}],
+      ["<=", "not_before_ms", ":notBeforeMs"]
+    ]
+  },
+  "runtime.run": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "jobId": "text", "nodeId": "text", "state": "text", "startedMs": "int", "deadlineMs": "int"},
+    "insert": "m_execution_run",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "job_id": ":jobId", "node_id": ":nodeId", "state": ":state", "started_ms": ":startedMs", "deadline_ms": ":deadlineMs"}
+  },
+  "runtime.lease": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "leaseId": "text", "holder": "text", "expiresMs": "int"},
+    "insert": "m_job_lease",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "lease_id": ":leaseId", "job_epoch": 1, "holder": ":holder", "expires_ms": ":expiresMs", "ended_ms": null}
+  },
+  "runtime.instance": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "instanceId": "text", "runId": "text", "resourceKey": "text", "acquiredEpoch": "int"},
+    "insert": "m_runtime_instance",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "instance_id": ":instanceId", "run_id": ":runId", "resource_key": ":resourceKey", "acquired_epoch": ":acquiredEpoch"}
+  },
+  "runtime.instanceLease": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "instanceId": "text", "leaseId": "text", "holder": "text", "expiresMs": "int"},
+    "insert": "m_instance_lease",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "instance_id": ":instanceId", "lease_id": ":leaseId", "instance_epoch": 1, "holder": ":holder", "expires_ms": ":expiresMs", "ended_ms": null}
+  },
+  "runtime.mountPlan": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "mountId": "text", "candidateId": "text", "baseVersion": "int"},
+    "insert": "m_mount_request",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "mount_id": ":mountId", "candidate_id": ":candidateId", "base_version": ":baseVersion", "proof": null}
+  },
+  "runtime.nextWriter": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "workspaceId": "text", "writerEpoch": "int"},
+    "update": "m_workspace",
+    "set": {"writer_epoch": ["+", "writer_epoch", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "workspace_id", ":workspaceId"],
+      ["=", "writer_epoch", ":writerEpoch"]
+    ]
+  },
+  "runtime.writer": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "workspaceId": "text", "writerEpoch": "int", "runId": "text"},
+    "insert": "m_writer_grant",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "workspace_id": ":workspaceId", "writer_epoch": ":writerEpoch", "run_id": ":runId", "ended_ms": null}
+  },
+  "runtime.active": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text"},
+    "types": {"probe": "int", "exclude_node": "text?", "version": "int", "copy_id": "text?", "thread_id": "text?", "native_offset": "int?", "digest": "text?", "size_bytes": "int?", "finish_kind": "text?"},
+    "select": ["tenant_id", "space_id", "job_id", "workspace_id", "identity_epoch", "membership_epoch", "environment_id", "consumer_space", "created_ms", "not_before_ms", "job_state", "owner_id", "session_id", "suite_id", "revision", "synthetic", "scope_hash", "writer_epoch", "check_no", "active_check", "probe", "exclude_node", "provider", "engine", "timeout_seconds", "reserve_seconds", "idle_seconds", "proof_expires", "version", "copy_id", "thread_id", "native_offset", "digest", "size_bytes", "run_id", "node_id", "state", "deadline_ms", "instance_id", "resource_key", "acquired_epoch", "ended_ms", "job_epoch", "job_lease", "job_until", "job_end", "instance_epoch", "instance_lease", "instance_until", "instance_end", "allocation_id", "provider_receipt", "owner_kind", "owner_epoch", "holder_id", "expires_ms", "hold_until_ms", "rev", "mount_id", "candidate_id", "base_version", "issued_writer", "writer_end", "finish_kind"],
+    "from": "runtime_active",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "run_id", ":runId"]]
+  },
+  "runtime.state": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "spaceId": "text", "runId": "text", "previousState": "text"},
+    "update": "m_execution_run",
+    "set": {"state": ":state"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "run_id", ":runId"], ["=", "state", ":previousState"]]
+  },
+  "runtime.renewJob": {
+    "mode": "write",
+    "params": {"expiresMs": "int", "tenantId": "text", "spaceId": "text", "runId": "text", "leaseId": "text", "jobEpoch": "int", "holder": "text", "previousExpiresMs": "int"},
+    "update": "m_job_lease",
+    "set": {"expires_ms": ":expiresMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["=", "lease_id", ":leaseId"],
+      ["=", "job_epoch", ":jobEpoch"],
+      ["=", "holder", ":holder"],
+      ["is", "ended_ms", null],
+      [">", "expires_ms", ":previousExpiresMs"]
+    ]
+  },
+  "runtime.renewInstance": {
+    "mode": "write",
+    "params": {"expiresMs": "int", "tenantId": "text", "spaceId": "text", "instanceId": "text", "leaseId": "text", "instanceEpoch": "int", "holder": "text", "previousExpiresMs": "int"},
+    "update": "m_instance_lease",
+    "set": {"expires_ms": ":expiresMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "instance_id", ":instanceId"],
+      ["=", "lease_id", ":leaseId"],
+      ["=", "instance_epoch", ":instanceEpoch"],
+      ["=", "holder", ":holder"],
+      ["is", "ended_ms", null],
+      [">", "expires_ms", ":previousExpiresMs"]
+    ]
+  },
+  "runtime.observe": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "requestId": "text", "kind": "text", "proofHash": "text", "observedMs": "int"},
+    "insert": "m_resource_observation",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "resource_key": ":resourceKey", "owner_epoch": ":ownerEpoch", "request_id": ":requestId", "kind": ":kind", "proof_hash": ":proofHash", "observed_ms": ":observedMs"}
+  },
+  "runtime.findReceipt": {
+    "mode": "one",
+    "params": {"providerReceipt": "text"},
+    "types": {"occupied": "int"},
+    "select": [{"as": "occupied", "expr": 1}],
+    "from": "m_provider_resource",
+    "where": ["=", "provider_receipt", ":providerReceipt"]
+  },
+  "runtime.record": {
+    "mode": "write",
+    "params": {"ownerKind": "text", "providerReceipt": "text?", "tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "holderId": "text", "rev": "int"},
+    "update": "m_provider_resource",
+    "set": {"owner_kind": ":ownerKind", "provider_receipt": ["coalesce", "provider_receipt", ":providerReceipt"], "rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "holder_id", ":holderId"],
+      ["=", "rev", ":rev"],
+      ["in", "owner_kind", {"value": "creating"}, {"value": "pending"}, {"value": "active"}]
+    ]
+  },
+  "runtime.finish": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "kind": "text", "createdMs": "int"},
+    "insert": "m_finish_intent",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "kind": ":kind", "created_ms": ":createdMs"},
+    "conflict": {}
+  },
+  "runtime.retire": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "rev": "int"},
+    "update": "m_provider_resource",
+    "set": {"owner_kind": {"value": "cleaning"}, "rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "rev", ":rev"],
+      ["in", "owner_kind", {"value": "active"}, {"value": "custody"}]
+    ]
+  },
+  "runtime.releaseIntent": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "requestId": "text", "holder": "text", "createdMs": "int"},
+    "insert": "m_release_intent",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "resource_key": ":resourceKey", "owner_epoch": ":ownerEpoch", "request_id": ":requestId", "holder": ":holder", "created_ms": ":createdMs"}
+  },
+  "runtime.dispatchCleanup": {
+    "mode": "write",
+    "params": {"dispatchedMs": "int?", "tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "holder": "text", "requestId": "text"},
+    "update": "m_release_intent",
+    "set": {"dispatched_ms": ":dispatchedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "holder", ":holder"],
+      ["=", "request_id", ":requestId"],
+      ["is", "dispatched_ms", null],
+      ["is", "confirmed_ms", null]
+    ]
+  },
+  "runtime.releaseReceipt": {
+    "mode": "write",
+    "params": {"confirmedMs": "int?", "tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "holder": "text"},
+    "update": "m_release_intent",
+    "set": {"confirmed_ms": ":confirmedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "holder", ":holder"],
+      ["is", "confirmed_ms", null]
+    ]
+  },
+  "runtime.release": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "rev": "int"},
+    "update": "m_provider_resource",
+    "set": {"owner_kind": {"value": "released"}, "rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "rev", ":rev"],
+      ["=", "owner_kind", {"value": "cleaning"}]
+    ]
+  },
+  "runtime.unallocated": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "rev": "int"},
+    "update": "m_provider_resource",
+    "set": {"owner_kind": {"value": "released"}, "rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "rev", ":rev"],
+      ["is", "provider_receipt", null],
+      ["in", "owner_kind", {"value": "creating"}, {"value": "pending"}]
+    ]
+  },
+  "runtime.free": {
+    "mode": "write",
+    "params": {"releasedMs": "int?", "tenantId": "text", "spaceId": "text", "resourceKey": "text"},
+    "update": "m_capacity_claim",
+    "set": {"released_ms": ":releasedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "resource_key", ":resourceKey"], ["is", "released_ms", null]]
+  },
+  "runtime.stopWriter": {
+    "mode": "write",
+    "params": {"endedMs": "int?", "tenantId": "text", "spaceId": "text", "runId": "text", "writerEpoch": "int"},
+    "update": "m_writer_grant",
+    "set": {"ended_ms": ":endedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["=", "writer_epoch", ":writerEpoch"],
+      ["is", "ended_ms", null]
+    ]
+  },
+  "runtime.stopInstance": {
+    "mode": "write",
+    "params": {"endedMs": "int?", "outcome": "text?", "tenantId": "text", "spaceId": "text", "instanceId": "text", "acquiredEpoch": "int"},
+    "update": "m_runtime_instance",
+    "set": {"ended_ms": ":endedMs", "outcome": ":outcome"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "instance_id", ":instanceId"],
+      ["=", "acquired_epoch", ":acquiredEpoch"],
+      ["is", "ended_ms", null]
+    ]
+  },
+  "runtime.stopInstanceLease": {
+    "mode": "write",
+    "params": {"endedMs": "int?", "tenantId": "text", "spaceId": "text", "instanceId": "text", "leaseId": "text"},
+    "update": "m_instance_lease",
+    "set": {"ended_ms": ":endedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "instance_id", ":instanceId"],
+      ["=", "lease_id", ":leaseId"],
+      ["is", "ended_ms", null]
+    ]
+  },
+  "runtime.stopJobLease": {
+    "mode": "write",
+    "params": {"endedMs": "int?", "tenantId": "text", "spaceId": "text", "runId": "text", "leaseId": "text"},
+    "update": "m_job_lease",
+    "set": {"ended_ms": ":endedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["=", "lease_id", ":leaseId"],
+      ["is", "ended_ms", null]
+    ]
+  },
+  "runtime.end": {
+    "mode": "write",
+    "params": {"state": "text", "tenantId": "text", "spaceId": "text", "jobId": "text"},
+    "update": "m_runtime_queue",
+    "set": {"state": ":state"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "job_id", ":jobId"], ["=", "state", {"value": "running"}]]
+  },
+  "runtime.mount": {
+    "mode": "write",
+    "params": {"proof": "text?", "tenantId": "text", "spaceId": "text", "runId": "text", "mountId": "text"},
+    "update": "m_mount_request",
+    "set": {"proof": ":proof"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["=", "mount_id", ":mountId"],
+      ["is", "proof", null]
+    ]
+  },
+  "runtime.restore": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "scopeHash": "text", "proofHash": "text"},
+    "insert": "m_restore_check",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "scope_hash": ":scopeHash", "proof_hash": ":proofHash"}
+  },
+  "runtime.turn": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "origin": "text", "requestHash": "text"},
+    "insert": "m_runtime_turn",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "origin": ":origin", "request_hash": ":requestHash", "result_id": null, "result_hash": null}
+  },
+  "runtime.answer": {
+    "mode": "write",
+    "params": {"resultId": "text?", "resultHash": "text?", "tenantId": "text", "spaceId": "text", "runId": "text", "requestHash": "text"},
+    "update": "m_runtime_turn",
+    "set": {"result_id": ":resultId", "result_hash": ":resultHash"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["=", "request_hash", ":requestHash"],
+      ["is", "result_id", null]
+    ]
+  },
+  "runtime.result": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text"},
+    "select": ["tenant_id", "space_id", "run_id", "origin", "request_hash", "result_id", "result_hash"],
+    "from": "m_runtime_turn",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "run_id", ":runId"]]
+  },
+  "runtime.copy": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "copyId": "text", "workspaceId": "text", "digest": "text", "sizeBytes": "int", "confirmedMs": "int", "runId": "text", "threadId": "text", "nativeOffset": "int"},
+    "insert": "m_storage_copy",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "copy_id": ":copyId", "workspace_id": ":workspaceId", "digest": ":digest", "size_bytes": ":sizeBytes", "confirmed_ms": ":confirmedMs", "run_id": ":runId", "thread_id": ":threadId", "native_offset": ":nativeOffset"}
+  },
+  "runtime.checkpoint": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "workspaceId": "text", "version": "int", "runId": "text", "copyId": "text", "threadId": "text", "nativeOffset": "int"},
+    "insert": "m_checkpoint",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "workspace_id": ":workspaceId", "version": ":version", "run_id": ":runId", "copy_id": ":copyId", "thread_id": ":threadId", "native_offset": ":nativeOffset"}
+  },
+  "runtime.publish": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "workspaceId": "text", "version": "int"},
+    "insert": "m_workspace_head",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "workspace_id": ":workspaceId", "version": ":version"},
+    "conflict": {"keys": ["tenant_id", "space_id", "workspace_id"], "set": {"version": "excluded.version"}, "where": ["=", "m_workspace_head.version", ["-", "excluded.version", 1]]}
+  },
+  "runtime.handback": {
+    "mode": "write",
+    "params": {"holdUntilMs": "int", "tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "holderId": "text", "rev": "int"},
+    "update": "m_provider_resource",
+    "set": {"owner_kind": {"value": "custody"}, "owner_epoch": ["+", "owner_epoch", 1], "holder_id": "workspace_id", "hold_until_ms": ":holdUntilMs", "rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "holder_id", ":holderId"],
+      ["=", "rev", ":rev"],
+      ["=", "owner_kind", {"value": "active"}]
+    ]
+  },
+  "runtime.reuse": {
+    "mode": "write",
+    "params": {"holderId": "text", "tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "rev": "int", "holdUntilMs": "int", "expiresMs": "int"},
+    "update": "m_provider_resource",
+    "set": {"owner_kind": {"value": "active"}, "owner_epoch": ["+", "owner_epoch", 1], "holder_id": ":holderId", "hold_until_ms": 0, "rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "rev", ":rev"],
+      ["=", "owner_kind", {"value": "custody"}],
+      [">", "hold_until_ms", ":holdUntilMs"],
+      [">", "expires_ms", ":expiresMs"],
+      ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": {"table": "m_release_intent", "as": "r"}, "where": ["and", ["=", "r.tenant_id", "m_provider_resource.tenant_id"], ["=", "r.space_id", "m_provider_resource.space_id"], ["=", "r.resource_key", "m_provider_resource.resource_key"]]}]]
+    ]
+  },
+  "runtime.owned": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text"},
+    "types": {"version": "int", "cleanup_since": "int?"},
+    "select": ["p.tenant_id", "p.space_id", "p.resource_key", "p.workspace_id", "p.allocation_id", "p.provider_receipt", "p.owner_kind", "p.owner_epoch", "p.holder_id", "p.expires_ms", "p.hold_until_ms", "p.rev", "p.pool_id", "w.owner_id", "w.scope_hash", {"as": "version", "expr": ["coalesce", "h.version", 0]}, {"as": "cleanup_request", "expr": "i.request_id"}, {"as": "cleaner", "expr": "i.holder"}, "i.confirmed_ms", "i.dispatched_ms", {"as": "cleanup_since", "expr": ["coalesce", ["query", {"select": [["max", "o.observed_ms"]], "from": {"table": "m_resource_observation", "as": "o"}, "where": ["and", ["=", "o.tenant_id", "i.tenant_id"], ["=", "o.space_id", "i.space_id"], ["=", "o.resource_key", "i.resource_key"], ["=", "o.owner_epoch", "i.owner_epoch"], ["=", "o.kind", {"value": "cleanup_takeover"}]]}], "i.created_ms"]}],
+    "from": {"table": "m_provider_resource", "as": "p"},
+    "joins": [
+      {"from": {"table": "m_workspace", "as": "w"}, "using": ["tenant_id", "space_id", "workspace_id"]},
+      {"from": {"table": "m_workspace_head", "as": "h"}, "left": true, "using": ["tenant_id", "space_id", "workspace_id"]},
+      {"from": {"table": "m_release_intent", "as": "i"}, "left": true, "using": ["tenant_id", "space_id", "resource_key", "owner_epoch"]}
+    ],
+    "where": ["and", ["=", "p.tenant_id", ":tenantId"], ["=", "p.space_id", ":spaceId"], ["=", "p.resource_key", ":resourceKey"]]
+  },
+  "runtime.expired": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text"},
+    "types": {"probe": "int", "exclude_node": "text?", "version": "int", "copy_id": "text?", "thread_id": "text?", "native_offset": "int?", "digest": "text?", "size_bytes": "int?", "finish_kind": "text?"},
+    "select": ["tenant_id", "space_id", "job_id", "workspace_id", "identity_epoch", "membership_epoch", "environment_id", "consumer_space", "created_ms", "not_before_ms", "job_state", "owner_id", "session_id", "suite_id", "revision", "synthetic", "scope_hash", "writer_epoch", "check_no", "active_check", "probe", "exclude_node", "provider", "engine", "timeout_seconds", "reserve_seconds", "idle_seconds", "proof_expires", "version", "copy_id", "thread_id", "native_offset", "digest", "size_bytes", "run_id", "node_id", "state", "deadline_ms", "instance_id", "resource_key", "acquired_epoch", "ended_ms", "job_epoch", "job_lease", "job_until", "job_end", "instance_epoch", "instance_lease", "instance_until", "instance_end", "allocation_id", "provider_receipt", "owner_kind", "owner_epoch", "holder_id", "expires_ms", "hold_until_ms", "rev", "mount_id", "candidate_id", "base_version", "issued_writer", "writer_end", "finish_kind"],
+    "from": "runtime_active",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "resource_key", ":resourceKey"], ["is", "ended_ms", null]]
+  },
+  "runtime.sweep": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "provider": "text?", "nowMs": "int"},
+    "types": {"probe": "int", "exclude_node": "text?", "version": "int", "copy_id": "text?", "thread_id": "text?", "native_offset": "int?", "digest": "text?", "size_bytes": "int?", "finish_kind": "text?", "cleanup_since": "int?"},
+    "select": ["x.tenant_id", "x.space_id", "x.job_id", "x.workspace_id", "x.identity_epoch", "x.membership_epoch", "x.environment_id", "x.consumer_space", "x.created_ms", "x.not_before_ms", "x.job_state", "x.owner_id", "x.session_id", "x.suite_id", "x.revision", "x.synthetic", "x.scope_hash", "x.writer_epoch", "x.check_no", "x.active_check", "x.probe", "x.exclude_node", "x.provider", "x.engine", "x.timeout_seconds", "x.reserve_seconds", "x.idle_seconds", "x.proof_expires", "x.version", "x.copy_id", "x.thread_id", "x.native_offset", "x.digest", "x.size_bytes", "x.run_id", "x.node_id", "x.state", "x.deadline_ms", "x.instance_id", "x.resource_key", "x.acquired_epoch", "x.ended_ms", "x.job_epoch", "x.job_lease", "x.job_until", "x.job_end", "x.instance_epoch", "x.instance_lease", "x.instance_until", "x.instance_end", "x.allocation_id", "x.provider_receipt", "x.owner_kind", "x.owner_epoch", "x.holder_id", "x.expires_ms", "x.hold_until_ms", "x.rev", "x.mount_id", "x.candidate_id", "x.base_version", "x.issued_writer", "x.writer_end", "x.finish_kind", {"as": "cleanup_request", "expr": "i.request_id"}, {"as": "cleaner", "expr": "i.holder"}, {"as": "cleanup_since", "expr": ["coalesce", ["query", {"select": [["max", "o.observed_ms"]], "from": {"table": "m_resource_observation", "as": "o"}, "where": ["and", ["=", "o.tenant_id", "i.tenant_id"], ["=", "o.space_id", "i.space_id"], ["=", "o.resource_key", "i.resource_key"], ["=", "o.owner_epoch", "i.owner_epoch"], ["=", "o.kind", {"value": "cleanup_takeover"}]]}], "i.created_ms"]}],
+    "from": {"table": "runtime_active", "as": "x"},
+    "joins": [
+      {"from": {"table": "m_release_intent", "as": "i"}, "left": true, "on": ["and", ["=", "i.tenant_id", "x.tenant_id"], ["=", "i.space_id", "x.space_id"], ["=", "i.resource_key", "x.resource_key"], ["=", "i.owner_epoch", "x.owner_epoch"]]}
+    ],
+    "where": ["and",
+      ["=", "x.tenant_id", ":tenantId"],
+      ["=", "x.space_id", ":spaceId"],
+      ["=", "x.provider", ":provider"],
+      ["or", ["=", "x.provider", {"value": "fast"}], ["=", "x.synthetic", 1]],
+      ["or", ["and", ["is", "x.ended_ms", null], ["=", "x.holder_id", "x.instance_id"], ["=", "x.owner_epoch", "x.acquired_epoch"], ["<=", ["min", "x.job_until", "x.instance_until"], ":nowMs"]], ["and", ["=", "x.state", {"value": "detached"}], ["=", "x.holder_id", "x.workspace_id"], ["=", "x.owner_epoch", ["+", "x.acquired_epoch", 1]], ["or", ["=", "x.owner_kind", {"value": "custody"}], ["and", ["=", "x.owner_kind", {"value": "cleaning"}], ["is not", "i.holder", null], ["is", "i.confirmed_ms", null]]]]]
+    ],
+    "order": [{"expr": ["coalesce", "i.created_ms", ["nullif", "x.hold_until_ms", 0], "x.instance_until"], "desc": false}, "x.resource_key"]
+  },
+  "runtime.holdPolicy": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "originKey": "text"},
+    "types": {"authorized_until": "int"},
+    "select": [{"as": "authorized_until", "expr": ["case", null, [[["and", ["=", "l.rule_rev", "c.rule_rev"], ["=", "c.state", {"value": "sent"}], ["=", "h.amount_e8", "c.max_e8"]], ["case", null, [[["=", "st.space_mode", {"value": "manual"}], 9007199254740991]], ["coalesce", "st.valid_until", 0]]]], 0]}],
+    "from": {"table": "m_metered_call", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_budget_ledger", "as": "l"}, "using": ["tenant_id"]},
+      {"from": {"table": "m_tenant_settings", "as": "st"}, "using": ["tenant_id"]},
+      {"from": {"table": "m_budget_hold", "as": "h"}, "left": true, "using": ["tenant_id", "origin_key"]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.space_id", ":spaceId"],
+      ["=", "c.origin_key", ":originKey"],
+      ["=", "c.purpose", {"value": "runtime.compute"}]
+    ]
+  },
+  "runtime.isolate": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "ownerId": "text", "originHash": "text", "purpose": "text", "environmentId": "text", "fileKey": "text", "consumerSpace": "text?", "expiresMs": "int"},
+    "insert": "m_runtime_isolation",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "owner_id": ":ownerId", "origin_hash": ":originHash", "purpose": ":purpose", "environment_id": ":environmentId", "file_key": ":fileKey", "consumer_space": ":consumerSpace", "expires_ms": ":expiresMs", "outcome": null, "cleaned_ms": null}
+  },
+  "runtime.priorIsolation": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "ownerId": "text", "originHash": "text"},
+    "select": ["tenant_id", "space_id", "run_id", "owner_id", "origin_hash", "purpose", "environment_id", "file_key", "consumer_space", "expires_ms", "outcome", "cleaned_ms"],
+    "from": "m_runtime_isolation",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "owner_id", ":ownerId"], ["=", "origin_hash", ":originHash"]]
+  },
+  "runtime.isolation": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text"},
+    "select": ["tenant_id", "space_id", "run_id", "owner_id", "origin_hash", "purpose", "environment_id", "file_key", "consumer_space", "expires_ms", "outcome", "cleaned_ms"],
+    "from": "m_runtime_isolation",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "run_id", ":runId"]]
+  },
+  "runtime.byOwner": {
+    "mode": "one",
+    "params": {"tenantId": "text", "ownerId": "text", "runId": "text"},
+    "select": ["tenant_id", "space_id", "run_id", "owner_id", "origin_hash", "purpose", "environment_id", "file_key", "consumer_space", "expires_ms", "outcome", "cleaned_ms"],
+    "from": "m_runtime_isolation",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "owner_id", ":ownerId"], ["=", "run_id", ":runId"]]
+  },
+  "runtime.outstanding": {
+    "mode": "all",
+    "params": {"tenantId": "text"},
+    "select": ["tenant_id", "space_id", "run_id", "owner_id", "origin_hash", "purpose", "environment_id", "file_key", "consumer_space", "expires_ms", "outcome", "cleaned_ms"],
+    "from": "m_runtime_isolation",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["is", "cleaned_ms", null]]
+  },
+  "runtime.cleaned": {
+    "mode": "write",
+    "params": {"outcome": "text?", "cleanedMs": "int?", "tenantId": "text", "spaceId": "text", "runId": "text"},
+    "update": "m_runtime_isolation",
+    "set": {"outcome": ":outcome", "cleaned_ms": ":cleanedMs"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "run_id", ":runId"], ["is", "cleaned_ms", null]]
+  },
+  "runtime.sample": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "jobId": "text", "contentId": "text"},
+    "insert": "m_runtime_sample",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "job_id": ":jobId", "content_id": ":contentId"}
+  },
+  "runtime.example": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "jobId": "text"},
+    "select": ["c.content_id"],
+    "from": {"table": "m_runtime_sample", "as": "c"},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "job_id", ":jobId"]]
+  },
+  "runtime.inspect": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "ownerId": "text?", "jobId": "text?"},
+    "types": {"probe": "int", "exclude_node": "text?", "version": "int", "copy_id": "text?", "thread_id": "text?", "native_offset": "int?", "digest": "text?", "size_bytes": "int?"},
+    "select": ["q.tenant_id", "q.space_id", "q.job_id", "q.workspace_id", "q.identity_epoch", "q.membership_epoch", "q.environment_id", "q.consumer_space", "q.created_ms", "q.not_before_ms", "q.job_state", "q.owner_id", "q.session_id", "q.suite_id", "q.revision", "q.synthetic", "q.scope_hash", "q.writer_epoch", "q.check_no", "q.active_check", "q.probe", "q.exclude_node", "q.provider", "q.engine", "q.timeout_seconds", "q.reserve_seconds", "q.idle_seconds", "q.proof_expires", "q.version", "q.copy_id", "q.thread_id", "q.native_offset", "q.digest", "q.size_bytes", "r.state", "r.run_id", "a.result_id"],
+    "from": {"table": "runtime_schedule", "as": "q"},
+    "joins": [
+      {"from": {"table": "m_execution_run", "as": "r"}, "using": ["tenant_id", "space_id", "job_id"]},
+      {"from": {"table": "m_runtime_turn", "as": "a"}, "using": ["tenant_id", "space_id", "run_id"]}
+    ],
+    "where": ["and",
+      ["=", "q.tenant_id", ":tenantId"],
+      ["=", "q.space_id", ":spaceId"],
+      ["=", "q.owner_id", ":ownerId"],
+      ["=", "q.job_id", ":jobId"],
+      ["=", "q.synthetic", 1],
+      ["=", "q.job_state", {"value": "done"}]
+    ]
+  },
+  "runtime.history": {
+    "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "workspaceId": "text", "version": "int"},
+    "select": ["q.job_id", "a.result_id"],
+    "from": {"table": "m_runtime_queue", "as": "q"},
+    "joins": [
+      {"from": {"table": "m_execution_run", "as": "r"}, "using": ["tenant_id", "space_id", "job_id"]},
+      {"from": {"table": "m_runtime_turn", "as": "a"}, "using": ["tenant_id", "space_id", "run_id"]},
+      {"from": {"table": "m_checkpoint", "as": "c"}, "using": ["tenant_id", "space_id", "run_id", "workspace_id"]}
+    ],
+    "where": ["and",
+      ["=", "q.tenant_id", ":tenantId"],
+      ["=", "q.space_id", ":spaceId"],
+      ["=", "q.workspace_id", ":workspaceId"],
+      ["=", "q.state", {"value": "done"}],
+      ["<=", "c.version", ":version"]
+    ],
+    "order": ["c.version"]
+  },
+  "runtime.connectIntent": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text", "requestId": "text", "oldExpiry": "int"},
+    "insert": "m_runtime_connection",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "run_id": ":runId", "request_id": ":requestId", "old_expiry": ":oldExpiry", "new_expiry": null, "connected_ms": null}
+  },
+  "runtime.connected": {
+    "mode": "write",
+    "params": {"newExpiry": "int?", "connectedMs": "int?", "tenantId": "text", "spaceId": "text", "runId": "text", "oldExpiry": "int"},
+    "update": "m_runtime_connection",
+    "set": {"new_expiry": ":newExpiry", "connected_ms": ":connectedMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["is", "new_expiry", null],
+      [">=", "old_expiry", ":oldExpiry"]
+    ]
+  },
+  "runtime.window": {
+    "mode": "write",
+    "params": {"expiresMs": "int", "tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "holderId": "text", "rev": "int", "previousExpiresMs": "int"},
+    "update": "m_provider_resource",
+    "set": {"expires_ms": ":expiresMs", "rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "holder_id", ":holderId"],
+      ["=", "rev", ":rev"],
+      ["=", "owner_kind", {"value": "active"}],
+      [">=", "expires_ms", ":previousExpiresMs"]
+    ]
+  },
+  "runtime.cancel": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "runId": "text"},
+    "update": "m_finish_intent",
+    "set": {"kind": {"value": "abort"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "run_id", ":runId"], ["=", "kind", {"value": "complete"}]]
+  },
+  "runtime.candidate": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "copyId": "text", "runId": "text"},
+    "select": ["tenant_id", "space_id", "copy_id", "workspace_id", "digest", "size_bytes", "confirmed_ms", "run_id", "thread_id", "native_offset"],
+    "from": "m_storage_copy",
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "space_id", ":spaceId"], ["=", "copy_id", ":copyId"], ["=", "run_id", ":runId"]]
+  },
+  "runtime.cancelJob": {
+    "mode": "write",
+    "params": {"tenantId": "text", "jobId": "text"},
+    "update": "m_runtime_queue",
+    "set": {"state": {"value": "aborted"}},
+    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "job_id", ":jobId"], ["=", "state", {"value": "queued"}], ["is not", "environment_id", null]]
+  },
+  "runtime.recoverJob": {
+    "mode": "write",
+    "params": {"leaseId": "text", "holder": "text", "expiresMs": "int", "tenantId": "text", "spaceId": "text", "runId": "text", "previousLeaseId": "text", "jobEpoch": "int"},
+    "update": "m_job_lease",
+    "set": {"lease_id": ":leaseId", "holder": ":holder", "job_epoch": ["+", "job_epoch", 1], "expires_ms": ":expiresMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["=", "lease_id", ":previousLeaseId"],
+      ["=", "job_epoch", ":jobEpoch"],
+      ["is", "ended_ms", null]
+    ]
+  },
+  "runtime.recoverInstance": {
+    "mode": "write",
+    "params": {"leaseId": "text", "holder": "text", "expiresMs": "int", "tenantId": "text", "spaceId": "text", "instanceId": "text", "previousLeaseId": "text", "instanceEpoch": "int"},
+    "update": "m_instance_lease",
+    "set": {"lease_id": ":leaseId", "holder": ":holder", "instance_epoch": ["+", "instance_epoch", 1], "expires_ms": ":expiresMs"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "instance_id", ":instanceId"],
+      ["=", "lease_id", ":previousLeaseId"],
+      ["=", "instance_epoch", ":instanceEpoch"],
+      ["is", "ended_ms", null]
+    ]
+  },
+  "runtime.recover": {
+    "mode": "write",
+    "params": {"nodeId": "text", "state": "text", "tenantId": "text", "spaceId": "text", "runId": "text", "previousNodeId": "text", "previousState": "text"},
+    "update": "m_execution_run",
+    "set": {"node_id": ":nodeId", "state": ":state"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "run_id", ":runId"],
+      ["=", "node_id", ":previousNodeId"],
+      ["=", "state", ":previousState"]
+    ]
+  },
+  "runtime.assumeCleanup": {
+    "mode": "write",
+    "params": {"holder": "text", "tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int"},
+    "update": "m_release_intent",
+    "set": {"holder": ":holder"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["is", "confirmed_ms", null]
+    ]
+  },
+  "runtime.handoff": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "resourceKey": "text", "ownerEpoch": "int", "rev": "int"},
+    "update": "m_provider_resource",
+    "set": {"rev": ["+", "rev", 1]},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "resource_key", ":resourceKey"],
+      ["=", "owner_epoch", ":ownerEpoch"],
+      ["=", "rev", ":rev"],
+      ["in", "owner_kind", {"value": "creating"}, {"value": "pending"}, {"value": "active"}, {"value": "cleaning"}]
+    ]
+  },
+  "runtime.startProbe": {
+    "mode": "write",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int", "checkNo": "int", "sequence": "int", "inspector": "text", "firstJob": "text"},
+    "insert": "m_suite_probe",
+    "values": {"tenant_id": ":tenantId", "space_id": ":spaceId", "suite_id": ":suiteId", "revision": ":revision", "check_no": ":checkNo", "sequence": ":sequence", "inspector": ":inspector", "first_job": ":firstJob", "second_job": null}
+  },
+  "runtime.continueProbe": {
+    "mode": "write",
+    "params": {"secondJob": "text?", "tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int", "checkNo": "int", "sequence": "int", "inspector": "text"},
+    "update": "m_suite_probe",
+    "set": {"second_job": ":secondJob"},
+    "where": ["and",
+      ["=", "tenant_id", ":tenantId"],
+      ["=", "space_id", ":spaceId"],
+      ["=", "suite_id", ":suiteId"],
+      ["=", "revision", ":revision"],
+      ["=", "check_no", ":checkNo"],
+      ["=", "sequence", ":sequence"],
+      ["=", "inspector", ":inspector"],
+      ["is", "second_job", null]
+    ]
+  },
+  "runtime.probe": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "suiteId": "text", "revision": "int", "checkNo": "int", "sequence": "int"},
+    "types": {"phase": "text"},
+    "select": ["p.first_job", "p.inspector", {"as": "phase", "expr": ["case", null, [[["or", ["=", "q.state", {"value": "aborted"}], ["=", "next.state", {"value": "aborted"}]], {"value": "create"}], [["<>", "q.state", {"value": "done"}], {"value": "running"}], [["or", ["<>", "one.state", {"value": "released"}], ["is", "one.ended_ms", null], ["<>", "one.base_version", 0], ["is not", "first.version", 1], ["<>", "one.owner_kind", {"value": "released"}], ["<>", "one.synthetic", 1], ["<>", "one.probe", 1]], {"value": "blocked"}], [["is", "p.second_job", null], {"value": "restore"}], [["<>", "next.state", {"value": "done"}], {"value": "running"}], [["and", ["=", "two.state", {"value": "released"}], ["is not", "two.ended_ms", null], ["=", "two.owner_kind", {"value": "released"}], ["=", "two.synthetic", 1], ["=", "two.probe", 1], ["=", "two.base_version", 1], ["=", "second.version", 2], ["=", "first.workspace_id", "second.workspace_id"], ["=", "first.thread_id", "second.thread_id"], ["=", "first.native_offset", 1], ["=", "second.native_offset", 2], ["<>", "one.node_id", "two.node_id"], ["<>", "one.resource_key", "two.resource_key"], ["=", "restored.scope_hash", "two.scope_hash"]], {"value": "ready"}]], {"value": "blocked"}]}],
+    "from": {"table": "m_suite_probe", "as": "p"},
+    "joins": [
+      {"from": {"table": "m_runtime_queue", "as": "q"}, "on": ["and", ["=", "q.tenant_id", "p.tenant_id"], ["=", "q.space_id", "p.space_id"], ["=", "q.job_id", "p.first_job"]]},
+      {"from": {"table": "m_runtime_queue", "as": "next"}, "left": true, "on": ["and", ["=", "next.tenant_id", "p.tenant_id"], ["=", "next.space_id", "p.space_id"], ["=", "next.job_id", "p.second_job"]]},
+      {"from": {"table": "runtime_active", "as": "one"}, "left": true, "on": ["and", ["=", "one.tenant_id", "p.tenant_id"], ["=", "one.space_id", "p.space_id"], ["=", "one.job_id", "p.first_job"]]},
+      {"from": {"table": "runtime_active", "as": "two"}, "left": true, "on": ["and", ["=", "two.tenant_id", "p.tenant_id"], ["=", "two.space_id", "p.space_id"], ["=", "two.job_id", "p.second_job"]]},
+      {"from": {"table": "m_checkpoint", "as": "first"}, "left": true, "on": ["and", ["=", "first.tenant_id", "p.tenant_id"], ["=", "first.space_id", "p.space_id"], ["=", "first.run_id", "one.run_id"]]},
+      {"from": {"table": "m_checkpoint", "as": "second"}, "left": true, "on": ["and", ["=", "second.tenant_id", "p.tenant_id"], ["=", "second.space_id", "p.space_id"], ["=", "second.run_id", "two.run_id"]]},
+      {"from": {"table": "m_restore_check", "as": "restored"}, "left": true, "on": ["and", ["=", "restored.tenant_id", "p.tenant_id"], ["=", "restored.space_id", "p.space_id"], ["=", "restored.run_id", "two.run_id"]]}
+    ],
+    "where": ["and",
+      ["=", "p.tenant_id", ":tenantId"],
+      ["=", "p.space_id", ":spaceId"],
+      ["=", "p.suite_id", ":suiteId"],
+      ["=", "p.revision", ":revision"],
+      ["=", "p.check_no", ":checkNo"],
+      ["=", "p.sequence", ":sequence"]
+    ]
+  }
+}

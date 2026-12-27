@@ -10,7 +10,7 @@ import {
 import { check } from '@mira/runner/guards'
 import { safeUrl } from '../../modules/connections/public.ts'
 
-export const maxFileBytes = 10 * 1024 * 1024
+const maxFileBytes = 10 * 1024 * 1024
 const overhead = 28
 export const fileHash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 

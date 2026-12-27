@@ -4,13 +4,13 @@ import type { Space } from '@mira/domain/types'
 import { AppError, allow, fingerprint } from '@mira/runner/guards'
 import { approvedNow, getSpace, grantStatus } from './gateway-data.ts'
 import { gatewayTrust } from './gateway-trust.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 export const planGrantLost = '关联应用授权已到期、变更或无法核验，请管理员核对授权后重新启用计划'
 
 // This only gates a plan on an approved application registration. An incoming
 // client's ticket or verified scope never supplies a credential for a staff job.
-export function planGrants(store: Store, team: Space, employee: Employee, now = Date.now()) {
+export function planGrants(store: Workspace, team: Space, employee: Employee, now = Date.now()) {
   let trust
   try {
     trust = gatewayTrust(team.id)
@@ -80,7 +80,7 @@ export function samePlanGrant(grants: PlanGrant[], grant: PlanGrant) {
   )
 }
 
-export function checkPlanGrant(store: Store, team: Space, e: Employee, grant?: PlanGrant) {
+export function checkPlanGrant(store: Workspace, team: Space, e: Employee, grant?: PlanGrant) {
   if (!grant) return
   allow(samePlanGrant(planGrants(store, team, e), grant), planGrantLost)
 }

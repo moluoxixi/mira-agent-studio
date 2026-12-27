@@ -1,0 +1,142 @@
+{
+  "listRecoveryCopies": {
+    "mode": "all",
+    "params": {"expires": "int"},
+    "select": ["id", "at", "expires", "body"],
+    "from": "recoveryCopies",
+    "where": ["<=", "expires", ":expires"],
+    "order": [{"expr": ["coalesce", ["json_extract", "body", {"value": "$.heldAt"}], 0], "desc": false}, "expires", "id"],
+    "limit": 32
+  },
+  "listRecoveryCopiesForCandidates": {
+    "mode": "all",
+    "params": {"expires": "int"},
+    "select": ["id", "at", "expires", "body"],
+    "from": "recoveryCopies",
+    "where": [">", "expires", ":expires"],
+    "order": ["-at", "-rowid"]
+  },
+  "hasAccounts": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "accounts",
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "addRecoveryCopies": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int", "expires": "int", "body": "text"},
+    "insert": "recoveryCopies",
+    "values": {"id": ":id", "at": ":at", "expires": ":expires", "body": ":body"}
+  },
+  "removeRecoveryCopiesById": {
+    "mode": "run",
+    "params": {"id": "text"},
+    "delete": "recoveryCopies",
+    "where": ["=", "id", ":id"]
+  },
+  "updateRecoveryCopiesBodyById": {
+    "mode": "run",
+    "params": {"now": "int", "id": "text"},
+    "update": "recoveryCopies",
+    "set": {"body": ["json_set", "body", {"value": "$.heldAt"}, ":now"]},
+    "where": ["=", "id", ":id"]
+  },
+  "addRecoveryEvents": {
+    "mode": "run",
+    "params": {"id": "text", "at": "int", "kind": "text", "body": "text"},
+    "insert": "recoveryEvents",
+    "values": {"id": ":id", "at": ":at", "kind": ":kind", "body": ":body"}
+  },
+  "removeRecoveryEventsById": {
+    "mode": "run",
+    "params": {"kind": "text"},
+    "delete": "recoveryEvents",
+    "where": ["in", "id", ["query", {"select": ["id"], "from": "recoveryEvents", "where": ["=", "kind", ":kind"], "order": ["-at", "-rowid"], "limit": -1, "offset": 50}]]
+  },
+  "getRecoveryEventsBodyByKind": {
+    "mode": "get",
+    "params": {"kind": "text"},
+    "select": ["body"],
+    "from": "recoveryEvents",
+    "where": ["=", "kind", ":kind"],
+    "order": ["-at", "-rowid"],
+    "limit": 1
+  },
+  "getRecoveryCopies": {
+    "mode": "get",
+    "params": {"expires": "int"},
+    "select": [{"as": "n", "expr": ["count"]}, {"as": "expiry", "expr": ["min", "expires"]}, {"as": "last", "expr": ["max", "at"]}],
+    "from": "recoveryCopies",
+    "where": [">", "expires", ":expires"],
+    "types": {"n": "int", "expiry": "int?", "last": "int?"}
+  },
+  "getRecoveryCopiesStamp": {
+    "mode": "get",
+    "params": {"expires": "int"},
+    "select": [{"as": "stamp", "expr": ["json_extract", "body", {"value": "$.epoch"}]}],
+    "from": "recoveryCopies",
+    "where": [">", "expires", ":expires"],
+    "order": ["-at", "-rowid"],
+    "limit": 1,
+    "types": {"stamp": "text?"}
+  },
+  "listRecoveryEventsBody": {
+    "mode": "all",
+    "params": {},
+    "select": ["body"],
+    "from": "recoveryEvents",
+    "order": ["-at", "-rowid"],
+    "limit": 12
+  },
+  "hasRecoveryCopies": {
+    "mode": "get",
+    "params": {"expires": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "recoveryCopies",
+    "where": ["<=", "expires", ":expires"],
+    "limit": 1,
+    "types": {"present": "int"}
+  },
+  "hasSessionsByDigestUser": {
+    "mode": "get",
+    "params": {"digest": "text", "user": "text", "expires": "int"},
+    "select": [{"as": "present", "expr": 1}],
+    "from": "sessions",
+    "where": ["and", ["=", "digest", ":digest"], ["=", "user", ":user"], [">", "expires", ":expires"]],
+    "types": {"present": "int"}
+  },
+  "removeRecoverySettingsById": {
+    "mode": "run",
+    "params": {},
+    "delete": "recoverySettings",
+    "where": ["=", "id", {"value": "handover"}]
+  },
+  "removeSessionsByUser": {
+    "mode": "run",
+    "params": {"user": "text", "previousUser": "text", "digest": "text"},
+    "delete": "sessions",
+    "where": ["or", ["=", "user", ":user"], ["and", ["=", "user", ":previousUser"], ["<>", "digest", ":digest"]]]
+  },
+  "listSessionsDigestByUser": {
+    "mode": "all",
+    "params": {"user": "text", "expires": "int"},
+    "select": ["digest"],
+    "from": "sessions",
+    "where": ["and", ["=", "user", ":user"], [">", "expires", ":expires"]]
+  },
+  "getRecoveryCopiesAt": {
+    "mode": "get",
+    "params": {},
+    "select": [{"as": "at", "expr": ["max", "at"]}],
+    "from": "recoveryCopies",
+    "types": {"at": "int?"}
+  },
+  "removeRecoverySettingsByIdForInterrupted": {
+    "mode": "run",
+    "params": {},
+    "delete": "recoverySettings",
+    "where": ["=", "id", {"value": "running"}]
+  }
+}

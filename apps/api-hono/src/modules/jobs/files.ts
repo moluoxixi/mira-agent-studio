@@ -1,3 +1,4 @@
+import type { Views } from '../core/public.ts'
 import type { Db03Access } from '../access/public.ts'
 import { plain } from '../content/public.ts'
 import {
@@ -12,7 +13,6 @@ import {
   text,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 
 const contextLimit = 120000
@@ -98,37 +98,32 @@ export class JobFiles {
       data.text = extracted
     }
     changed(
-      this.db.update(
-        'job.upload',
-        a.tenant,
-        meta.fileId,
-        a.actor,
-        a.space,
-        this.epoch(a),
+      this.db.jobs.jobUpload({
+        tenantId: a.tenant,
+        fileId: meta.fileId,
+        actor: a.actor,
+        spaceId: a.space,
+        membershipEpoch: this.epoch(a),
         mediaType,
-        bytes.length,
-        meta.digest,
-        this.access.putContent(a, 'file', data),
-        Date.now(),
-      ),
+        sizeBytes: bytes.length,
+        digest: meta.digest,
+        contentId: this.access.putContent(a, 'file', data),
+        createdMs: Date.now(),
+      }),
     )
     return meta
   }
   private permitted(a: Db03Actor, id: string) {
-    const row = found(this.db.one('job.file', a.tenant, id))
-    if (
-      a.actor !== row.text('actor') ||
-      a.space !== row.fields.space_id ||
-      this.epoch(a) !== row.number('membership_epoch')
-    )
+    const row = found(this.db.jobs.jobFile({ tenantId: a.tenant, fileId: id }))
+    if (a.actor !== row.actor || a.space !== row.space_id || this.epoch(a) !== row.membership_epoch)
       throw Failure.invisible()
     return row
   }
   file(a: Db03Actor, id: string, kind: 'info' | 'download' | 'material') {
     this.access.require(a, kind === 'info' ? 'jobs.upload' : 'jobs.download')
     const row = this.permitted(a, id)
-    const data = this.access.content(a, 'file', row.text('content_id'))
-    if (row.text('digest') !== sha256(chunks(data))) throw Failure.unavailable()
+    const data = this.access.content(a, 'file', row.content_id)
+    if (row.digest !== sha256(chunks(data))) throw Failure.unavailable()
     if (kind !== 'material') delete data.text
     if (kind !== 'download') delete data.chunks
     return data
@@ -136,12 +131,14 @@ export class JobFiles {
   attach(a: Db03Actor, job: string, id: string, ordinal: number) {
     this.access.require(a, 'jobs.upload')
     const row = this.permitted(a, id)
-    changed(this.db.update('job.attach', a.tenant, job, id, ordinal, row.text('digest')))
+    changed(
+      this.db.jobs.jobAttach({ tenantId: a.tenant, jobId: job, fileId: id, ordinal, digest: row.digest }),
+    )
   }
   context(a: Db03Actor, job: string) {
-    return this.format(a, this.db.all('job.files', a.tenant, job))
+    return this.format(a, this.db.jobs.jobFiles({ tenantId: a.tenant, jobId: job }))
   }
-  remaining(a: Db03Actor, lines: Row[], slots: number, inputBytes: number) {
+  remaining(a: Db03Actor, lines: Views['IntakeLinesView'][], slots: number, inputBytes: number) {
     const text = this.format(a, lines)
     const contextRemaining = contextLimit - text.length
     const modelRemainingBytes = inputBytes - Buffer.byteLength(text)
@@ -150,21 +147,17 @@ export class JobFiles {
       throw new Failure(422, 'CONTEXT_LIMIT')
     return { contextRemaining, modelRemainingBytes }
   }
-  source(a: Db03Actor, file: Row) {
+  source(a: Db03Actor, file: Views['JobFilesView'] | Views['IntakeLinesView']) {
     this.access.require(a, 'jobs.upload')
-    const row = this.permitted(a, file.text('file_id'))
-    if (file.text('digest') !== row.text('digest')) throw Failure.forbidden()
-    const data = this.access.content(a, 'file', row.text('content_id'))
-    if (
-      data.fileId !== file.text('file_id') ||
-      data.digest !== row.text('digest') ||
-      data.size !== row.number('size_bytes')
-    )
+    const row = this.permitted(a, file.file_id)
+    if (file.digest !== row.digest) throw Failure.forbidden()
+    const data = this.access.content(a, 'file', row.content_id)
+    if (data.fileId !== file.file_id || data.digest !== row.digest || data.size !== row.size_bytes)
       throw Failure.unavailable()
     if (data.text == null) throw new Failure(422, 'TEXT_REQUIRED')
     return { name: plain(data.name, 200), text: plain(data.text, 100000) }
   }
-  private format(a: Db03Actor, files: Row[]) {
+  private format(a: Db03Actor, files: (Views['JobFilesView'] | Views['IntakeLinesView'])[]) {
     let input = ''
     for (const file of files) {
       const { name, text } = this.source(a, file)

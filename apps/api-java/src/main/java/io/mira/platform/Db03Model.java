@@ -1,9 +1,20 @@
 package io.mira.platform;
 
+import static io.mira.platform.DomainInput.changed;
+import static io.mira.platform.DomainInput.conflict;
+import static io.mira.platform.DomainInput.found;
+import static io.mira.platform.DomainInput.object;
+import static io.mira.platform.DomainInput.revision;
+import static io.mira.platform.DomainInput.space;
+import static io.mira.platform.DomainInput.write;
+import static io.mira.platform.protocol.Fields.expected;
+
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.mira.platform.model.ModelTarget;
 import io.mira.platform.model.OpenAiChat;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -11,15 +22,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-
-import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.conflict;
-import static io.mira.platform.DomainInput.expected;
-import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.DomainInput.object;
-import static io.mira.platform.DomainInput.revision;
-import static io.mira.platform.DomainInput.space;
-import static io.mira.platform.DomainInput.write;
 
 final class Db03Model {
     static final Map<String, Set<String>> ROUTES = Map.of(
@@ -49,30 +51,56 @@ final class Db03Model {
     Object handle(Db03Actor actor, String op, JsonNode input) {
         return switch (op) {
             case "models.probe" -> probe(actor, input);
-            case "models.list", "models.check", "models.impact" -> db.transaction(() -> {
-                access.require(actor, op);
-                if (op.equals("models.list")) {
-                    Fields.shape(input);
-                    var settings = found(db.one("model.settings", actor.tenant()));
-                    var result = new LinkedHashMap<String, Object>();
-                    result.put("settingsRevision", settings.number("model_settings_rev"));
-                    String selected = settings.text("default_model_id");
-                    result.put("defaultModel", selected == null ? null
-                            : Map.of("id", selected, "version", settings.number("default_model_ver")));
-                    result.put("items", db.all("model.list", actor.tenant()).stream().map(Database.Row::fields).toList());
-                    result.put("runs", db.all("model.runs", actor.tenant()).stream().map(Database.Row::fields).toList());
-                    return result;
-                }
-                Fields.shape(input, "id", "version");
-                String id = Fields.id(input, "id");
-                long version = Fields.positive(input, "version");
-                var row = model(actor, id, version);
-                if (op.equals("models.impact")) return impact(actor, id, version);
-                target(actor, row);
-                return Map.of("state", row.text("state"), "version", version, "id", id);
-            });
-            default -> access.command(actor, op, input, () -> op.equals("models.draft")
-                    ? draft(actor, input) : change(actor, op, input));
+            case "models.list", "models.check", "models.impact" ->
+                    db.transaction(
+                            () -> {
+                                access.require(actor, op);
+                                if (op.equals("models.list")) {
+                                    Fields.shape(input);
+                                    var settings =
+                                            found(
+                                                    db.model.read(
+                                                            new ModelStore.ModelSettings(
+                                                                    actor.tenant())));
+                                    var result = new LinkedHashMap<String, Object>();
+                                    result.put("settingsRevision", settings.model_settings_rev());
+                                    String selected = settings.default_model_id();
+                                    result.put(
+                                            "defaultModel",
+                                            selected == null
+                                                    ? null
+                                                    : Map.of(
+                                                            "id",
+                                                            selected,
+                                                            "version",
+                                                            settings.default_model_ver()));
+                                    result.put(
+                                            "items",
+                                            db.model.list(
+                                                    new ModelStore.ModelList(actor.tenant())));
+                                    result.put(
+                                            "runs",
+                                            db.model.list(
+                                                    new ModelStore.ModelRuns(actor.tenant())));
+                                    return result;
+                                }
+                                Fields.shape(input, "id", "version");
+                                String id = Fields.id(input, "id");
+                                long version = Fields.positive(input, "version");
+                                var row = model(actor, id, version);
+                                if (op.equals("models.impact")) return impact(actor, id, version);
+                                target(actor, row);
+                                return Map.of("state", row.state(), "version", version, "id", id);
+                            });
+            default ->
+                    access.command(
+                            actor,
+                            op,
+                            input,
+                            () ->
+                                    op.equals("models.draft")
+                                            ? draft(actor, input)
+                                            : change(actor, op, input));
         };
     }
 
@@ -82,32 +110,49 @@ final class Db03Model {
         var installed = access.config().capabilities();
         var permissions = access.permissions(a);
         var dependencies = new LinkedHashMap<String,Object>();
-        var pending = found(db.one("model.pendingImpact", tenant, id, version));
-        dependencies.put("pending", pending.number("pending"));
-        if (permissions.contains("budget.ledger")) dependencies.put("heldE8", pending.number("heldE8"));
+        var pending = found(db.model.read(new ModelStore.ModelPendingImpact(tenant, id, version)));
+        dependencies.put("pending", pending.pending());
+        if (permissions.contains("budget.ledger")) dependencies.put("heldE8", pending.heldE8());
         if (installed.contains("release")) {
-            dependencies.putAll(found(db.one("model.releaseImpact", tenant, id, version, now, now)).fields());
+            var impact =
+                    found(
+                            db.release.read(
+                                    new ReleaseStore.ModelReleaseImpact(tenant, id, version, now)));
+            dependencies.put("releases", impact.releases());
+            dependencies.put("deployments", impact.deployments());
+            dependencies.put("pilots", impact.pilots());
             if (permissions.contains("agents.reviewList")) {
                 long count = 0;
-                for (var candidate : db.all("model.candidateImpact", tenant)) {
-                    var model = access.content(a, "agent", candidate.text("content_id")).path("model");
+                for (var candidate :
+                        db.release.list(new ReleaseStore.ModelCandidateImpact(tenant))) {
+                    var model = access.content(a, "agent", candidate.content_id()).path("model");
                     if (id.equals(model.path("id").textValue()) && version == model.path("version").longValue()) count++;
                 }
                 dependencies.put("candidates", count);
             }
         }
-        if (installed.contains("jobs"))
-            dependencies.putAll(found(db.one("model.jobImpact", tenant, id, version)).fields());
+        if (installed.contains("jobs")) {
+            var impact = found(db.jobs.read(new JobsStore.ModelJobImpact(tenant, id, version)));
+            dependencies.put("jobs", impact.jobs());
+            dependencies.put("waiting", impact.waiting());
+        }
         if (installed.contains("staff"))
-            dependencies.putAll(found(db.one("model.planImpact", tenant, id, version, now)).fields());
-        return Map.of("dependencies", dependencies, "items",
-                db.all("model.impact", tenant, id, version).stream().map(Database.Row::fields).toList());
+            dependencies.put(
+                    "plans",
+                    found(db.staff.read(new StaffStore.ModelPlanImpact(tenant, id, version, now)))
+                            .plans());
+        return Map.of(
+                "dependencies",
+                dependencies,
+                "items",
+                db.model.list(new ModelStore.ModelImpact(tenant, id, version)));
     }
 
     private Object draft(Db03Actor a, JsonNode in) {
         write(in, "id", "connectionId", "connectionRevision", "model", "contextLimit", "maxOutput");
         String id = Fields.id(in, "id"), connection = Fields.id(in, "connectionId");
-        long version = revision(in, db.one("model.last", a.tenant(), id).number("revision"));
+        long version =
+                revision(in, db.model.read(new ModelStore.ModelLast(a.tenant(), id)).revision());
         long connRev = Fields.positive(in, "connectionRevision");
         long context = Fields.positive(in, "contextLimit"), output = Fields.positive(in, "maxOutput");
         String model = Fields.string(in, "model");
@@ -115,8 +160,20 @@ final class Db03Model {
                 || output >= context || output > 32768 || context < 128 || context > 1048576) throw Failure.invalid();
         checkKind(connections.version(a, connection, connRev));
         String digest = Secrets.hash(connection, Long.toString(connRev), model, Long.toString(context), Long.toString(output));
-        changed(db.update("model.save", a.tenant(), id, version, connection, connRev, model, context, output,
-                digest, a.actor(), System.currentTimeMillis()));
+        changed(
+                db.model.write(
+                        new ModelStore.ModelSave(
+                                a.tenant(),
+                                id,
+                                version,
+                                connection,
+                                connRev,
+                                model,
+                                context,
+                                output,
+                                digest,
+                                a.actor(),
+                                System.currentTimeMillis())));
         return Map.of("id", id, "version", version, "state", "draft");
     }
 
@@ -124,33 +181,39 @@ final class Db03Model {
         if (!Set.of("openai", "local").contains(target.kind())) throw Failure.invalid();
     }
 
-    private Database.Row model(Db03Actor a, String id, long version) {
-        return found(db.one("model.version", a.tenant(), id, version));
+    private ModelStore.ModelVersionView model(Db03Actor a, String id, long version) {
+        return found(db.model.read(new ModelStore.ModelVersion(a.tenant(), id, version)));
     }
 
-    private void target(Db03Actor a, Database.Row row) {
-        checkKind(connections.version(a, row.text("connection_id"), row.number("conn_rev")));
+    private void target(Db03Actor a, ModelStore.ModelVersionView row) {
+        checkKind(connections.version(a, row.connection_id(), row.conn_rev()));
     }
 
     private Object change(Db03Actor a, String op, JsonNode in) {
         String id = Fields.id(in, "id");
         long version = expected(in);
         var row = model(a, id, version);
-        String from = row.text("state"), to, evidence = null;
+        String from = row.state(), to, evidence = null;
         switch (op) {
             case "models.publish" -> {
                 write(in, "id", "runId");
                 evidence = Fields.id(in, "runId");
-                var run = db.one("test.get", a.tenant(), evidence, "model");
-                if (!"draft".equals(from) || run == null || !"verified".equals(run.text("state"))
-                        || !row.text("digest").equals(run.text("digest"))
-                        || !id.equals(run.text("target_id")) || version != run.number("target_rev")
-                        || !space(a).equals(run.text("space_id"))
-                        || System.currentTimeMillis() >= run.number("finished_ms") + EVIDENCE_MS)
+                var run = db.model.read(new ModelStore.TestGet(a.tenant(), evidence, "model"));
+                if (!"draft".equals(from)
+                        || run == null
+                        || !"verified".equals(run.state())
+                        || !row.digest().equals(run.digest())
+                        || !id.equals(run.target_id())
+                        || version != run.target_rev()
+                        || !space(a).equals(run.space_id())
+                        || System.currentTimeMillis() >= run.finished_ms() + EVIDENCE_MS)
                     throw new Failure(409, "PROBE_REQUIRED");
-                var grant = connections.grant(a, row.text("connection_id"), row.number("conn_rev"), a.space(), "probe", "");
-                if (grant.revision() != found(db.one("model.delivery", a.tenant(), evidence)).number("grant_rev"))
-                    throw new Failure(409, "PROBE_REQUIRED");
+                var grant =
+                        connections.grant(
+                                a, row.connection_id(), row.conn_rev(), a.space(), "probe", "");
+                if (grant.revision()
+                        != found(db.model.read(new ModelStore.ModelDelivery(a.tenant(), evidence)))
+                                .grant_rev()) throw new Failure(409, "PROBE_REQUIRED");
                 to = "published";
             }
             case "models.enable" -> {
@@ -164,18 +227,22 @@ final class Db03Model {
                 if (!"enabled".equals(from)) throw new Failure(409, "MODEL_INACTIVE");
                 target(a, row);
                 long settings = Fields.positive(in, "settingsRevision");
-                changed(db.update("model.choose", id, version, a.tenant(), settings));
+                changed(
+                        db.model.write(
+                                new ModelStore.ModelChoose(id, version, a.tenant(), settings)));
                 return Map.of("id", id, "version", version, "settingsRevision", settings + 1);
             }
             case "models.disable" -> {
                 write(in, "id");
                 if ("disabled".equals(from)) throw conflict();
-                db.update("model.clear", a.tenant(), id, version);
+                db.model.write(new ModelStore.ModelClear(a.tenant(), id, version));
                 to = "disabled";
             }
             default -> throw Failure.invisible();
         }
-        changed(db.update("model.change", to, evidence, a.tenant(), id, version, from));
+        changed(
+                db.model.write(
+                        new ModelStore.ModelChange(to, evidence, a.tenant(), id, version, from)));
         return Map.of("id", id, "version", version, "state", to);
     }
 
@@ -184,64 +251,103 @@ final class Db03Model {
         var pending = new AtomicReference<Send>();
         String id = Fields.id(in, "id");
         long version = expected(in);
-        Object receipt = access.command(a, "models.probe", in, () -> {
-            String runId = Database.id();
-            var row = model(a, id, version);
-            var binding = new Binding(space(a), "", id, version);
-            changed(db.update("test.start", a.tenant(), runId, "model", id, version, row.text("digest"),
-                    a.actor(), a.space(), System.currentTimeMillis()));
-            pending.set(prepare(a, runId, "probe", binding, PROBE));
-            return object().put("runId", runId);
-        });
+        Object receipt =
+                access.command(
+                        a,
+                        "models.probe",
+                        in,
+                        () -> {
+                            String runId = Database.id();
+                            var row = model(a, id, version);
+                            var binding = new Binding(space(a), "", id, version);
+                            changed(
+                                    db.model.write(
+                                            new ModelStore.TestStart(
+                                                    a.tenant(),
+                                                    runId,
+                                                    "model",
+                                                    id,
+                                                    version,
+                                                    row.digest(),
+                                                    a.actor(),
+                                                    a.space(),
+                                                    System.currentTimeMillis())));
+                            pending.set(prepare(a, runId, "probe", binding, PROBE));
+                            return object().put("runId", runId);
+                        });
         String runId = ((JsonNode) receipt).path("runId").asText();
         if (pending.get() != null) send(pending.get(), a, () -> access.require(a, "models.probe"), null);
-        return db.transaction(() -> {
-            access.require(a, "models.probe");
-            var run = found(db.one("test.get", a.tenant(), runId, "model"));
-            String state = run.text("state");
-            return Map.of("runId", runId, "id", id, "version", version,
-                    "state", "pending".equals(state) ? "unknown" : state);
-        });
+        return db.transaction(
+                () -> {
+                    access.require(a, "models.probe");
+                    var run =
+                            found(
+                                    db.model.read(
+                                            new ModelStore.TestGet(a.tenant(), runId, "model")));
+                    String state = run.state();
+                    return Map.of(
+                            "runId",
+                            runId,
+                            "id",
+                            id,
+                            "version",
+                            version,
+                            "state",
+                            "pending".equals(state) ? "unknown" : state);
+                });
     }
 
     void checkReceiptGrant(Db03Actor a, Binding binding) {
         var row = model(a, binding.id(), binding.version());
-        connections.grantRevision(a, row.text("connection_id"), row.number("conn_rev"),
-                binding.source(), "chat", binding.agent());
+        connections.grantRevision(
+                a, row.connection_id(), row.conn_rev(), binding.source(), "chat", binding.agent());
     }
 
     Db03Connections.Grant authorize(Db03Actor a, Binding binding, String purpose) {
         var row = model(a, binding.id(), binding.version());
-        if (!"enabled".equals(row.text("state")) && !(purpose.equals("probe") && "draft".equals(row.text("state"))))
+        if (!"enabled".equals(row.state())
+                && !(purpose.equals("probe") && "draft".equals(row.state())))
             throw new Failure(409, "MODEL_INACTIVE");
-        return connections.grant(a, row.text("connection_id"), row.number("conn_rev"),
-                binding.source(), purpose, binding.agent());
+        return connections.grant(
+                a, row.connection_id(), row.conn_rev(), binding.source(), purpose, binding.agent());
     }
 
-    private static long remainingBytes(Database.Row row, long output, String prompt) {
-        return row.number("context_limit") - output - prompt.getBytes(StandardCharsets.UTF_8).length;
+    private static long remainingBytes(
+            ModelStore.ModelVersionView row, long output, String prompt) {
+        return row.context_limit() - output - prompt.getBytes(StandardCharsets.UTF_8).length;
     }
 
     long remainingInput(Db03Actor a, Binding binding, String prompt) {
         var row = model(a, binding.id(), binding.version());
-        return remainingBytes(row, row.number("max_output"), prompt);
+        return remainingBytes(row, row.max_output(), prompt);
     }
 
     private Send prepare(Db03Actor a, String origin, String purpose, Binding binding, String prompt) {
         var grant = authorize(a, binding, purpose);
         var row = model(a, binding.id(), binding.version());
-        int output = (int) row.number("max_output");
+        int output = (int) row.max_output();
         if (purpose.equals("probe")) output = Math.min(output, 16);
-        long context = row.number("context_limit");
+        long context = row.context_limit();
         if (prompt.isBlank() || remainingBytes(row, output, prompt) < 0)
             throw new Failure(422, "CONTEXT_LIMIT");
         budget.reserveModel(a, origin, purpose, context, grant.target().unitE8(),
                 new Db03Budget.Usage("chat".equals(purpose) ? binding.basisId() : null, binding.jobId(),
                         binding.agent().isEmpty() ? null : binding.agent(), binding.id()));
-        changed(db.update("model.deliver", a.tenant(), origin, a.actor(), binding.source(), purpose,
-                binding.id(), binding.version(), grant.revision(), Secrets.hash(prompt), System.currentTimeMillis()));
+        changed(
+                db.model.write(
+                        new ModelStore.ModelDeliver(
+                                a.tenant(),
+                                origin,
+                                a.actor(),
+                                binding.source(),
+                                purpose,
+                                binding.id(),
+                                binding.version(),
+                                grant.revision(),
+                                Secrets.hash(prompt),
+                                System.currentTimeMillis())));
         budget.sent(a, origin);
-        return new Send(a, origin, purpose, binding, prompt, output, row.text("model"), grant);
+        return new Send(a, origin, purpose, binding, prompt, output, row.model(), grant);
     }
 
     private void send(Send out, Db03Actor requester, Runnable recheck, Consumer<String> stream) {
@@ -273,35 +379,57 @@ final class Db03Model {
             refreshed = false;
         }
         final boolean readable = refreshed;
-        db.transaction(() -> {
-            var a = out.actor();
-            String state = "unknown";
-            String answer = null;
-            if (result != null) {
-                budget.settle(a, out.origin(), Math.multiplyExact(result.tokens(), target.unitE8()));
-                state = "failed";
-                if (result.complete() && readable) {
-                    try {
-                        recheck.run();
-                        if (!authorize(a, out.binding(), out.purpose()).equals(out.grant())) throw Failure.forbidden();
-                        state = "done";
-                    } catch (Failure denied) {
-                        state = "rejected";
+        db.transaction(
+                () -> {
+                    var a = out.actor();
+                    String state = "unknown";
+                    String answer = null;
+                    if (result != null) {
+                        budget.settle(
+                                a,
+                                out.origin(),
+                                Math.multiplyExact(result.tokens(), target.unitE8()));
+                        state = "failed";
+                        if (result.complete() && readable) {
+                            try {
+                                recheck.run();
+                                if (!authorize(a, out.binding(), out.purpose()).equals(out.grant()))
+                                    throw Failure.forbidden();
+                                state = "done";
+                            } catch (Failure denied) {
+                                state = "rejected";
+                            }
+                            if ("done".equals(state)) {
+                                answer =
+                                        access.putContent(
+                                                a,
+                                                "generation",
+                                                object().put("answer", result.answer()));
+                            }
+                        }
                     }
-                    if ("done".equals(state)) {
-                        answer = access.putContent(a, "generation", object().put("answer", result.answer()));
+                    long now = System.currentTimeMillis();
+                    changed(
+                            db.model.write(
+                                    new ModelStore.ModelFinish(
+                                            state,
+                                            answer,
+                                            result == null ? null : (long) result.tokens(),
+                                            now,
+                                            a.tenant(),
+                                            out.origin())));
+                    if (out.purpose().equals("probe")) {
+                        changed(
+                                db.model.write(
+                                        new ModelStore.TestFinish(
+                                                state.equals("done") ? "verified" : state,
+                                                now,
+                                                null,
+                                                a.tenant(),
+                                                out.origin())));
                     }
-                }
-            }
-            long now = System.currentTimeMillis();
-            changed(db.update("model.finish", state, answer, result == null ? null : result.tokens(),
-                    now, a.tenant(), out.origin()));
-            if (out.purpose().equals("probe")) {
-                changed(db.update("test.finish", state.equals("done") ? "verified" : state, now,
-                        null, a.tenant(), out.origin()));
-            }
-            return null;
-        });
+                    return null;
+                });
     }
 
     // Never send from a database transaction. A lost reply leaves a durable origin for read-only recovery.
@@ -318,27 +446,40 @@ final class Db03Model {
             Consumer<String> stream, Db03Actor requester) {
         if (Thread.holdsLock(db)) throw new IllegalStateException("Generation inside transaction");
         access.refreshIfExpiring(requester);
-        var outbound = db.transaction(() -> {
-            recheck.run();
-            var previous = db.one("model.delivery", a.tenant(), origin);
-            if (previous == null) return prepare(a, origin, purpose, binding, prompt);
-            if (!a.actor().equals(previous.text("actor")) || !binding.source().equals(previous.text("space_id"))
-                    || !purpose.equals(previous.text("purpose")) || !binding.id().equals(previous.text("model_id"))
-                    || binding.version() != previous.number("model_ver")
-                    || !Secrets.hash(prompt).equals(previous.text("input_digest"))) throw conflict();
-            return null;
-        });
+        var outbound =
+                db.transaction(
+                        () -> {
+                            recheck.run();
+                            var previous =
+                                    db.model.read(new ModelStore.ModelDelivery(a.tenant(), origin));
+                            if (previous == null)
+                                return prepare(a, origin, purpose, binding, prompt);
+                            if (!a.actor().equals(previous.actor())
+                                    || !binding.source().equals(previous.space_id())
+                                    || !purpose.equals(previous.purpose())
+                                    || !binding.id().equals(previous.model_id())
+                                    || binding.version() != previous.model_ver()
+                                    || !Secrets.hash(prompt).equals(previous.input_digest()))
+                                throw conflict();
+                            return null;
+                        });
         if (outbound != null) send(outbound, requester, recheck, stream);
-        return db.transaction(() -> {
-            recheck.run();
-            var row = found(db.one("model.delivery", a.tenant(), origin));
-            if (authorize(a, binding, purpose).revision() != row.number("grant_rev")) throw Failure.forbidden();
-            return switch (row.text("state")) {
-                case "done" -> access.content(a, "generation", row.text("response_id")).path("answer").asText();
-                case "rejected" -> throw Failure.forbidden();
-                case "failed" -> throw Failure.malformed();
-                default -> throw new Failure(409, "DELIVERY_UNKNOWN");
-            };
-        });
+        return db.transaction(
+                () -> {
+                    recheck.run();
+                    var row =
+                            found(db.model.read(new ModelStore.ModelDelivery(a.tenant(), origin)));
+                    if (authorize(a, binding, purpose).revision() != row.grant_rev())
+                        throw Failure.forbidden();
+                    return switch (row.state()) {
+                        case "done" ->
+                                access.content(a, "generation", row.response_id())
+                                        .path("answer")
+                                        .asText();
+                        case "rejected" -> throw Failure.forbidden();
+                        case "failed" -> throw Failure.malformed();
+                        default -> throw new Failure(409, "DELIVERY_UNKNOWN");
+                    };
+                });
     }
 }

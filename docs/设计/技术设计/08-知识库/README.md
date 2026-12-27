@@ -6,7 +6,7 @@
 
 **空间范围。** 在同一绑定内按上游用户或已核实的文档范围检索。商品中心只分享商品说明时，门店不得触发包含采购成本的整库查询。适配包不能预先约束且不能证明整库均可读时不发送请求。结果、文档版本、引用、历史和导出再核现权。单源、空间使用授权和正文管理三者独立。
 
-第 01 至 05 节中涉及历史接入的内容仅供历史审核，不能作为 DB03 的建表、接口、验收或数据输入。新工作台不提供 Mira 自建库、通用检索接口、专用索引或换源入口。正式产品只接入经过验收的外部知识库适配包，历史资料不会被认领为当前来源。
+当前工作台只接已核准的外部知识库适配包，未接入时保持关闭。第 04、05 节列出不适用于 DB03 的历史方案及其风险。不能以历史资料开通自建库、通用检索、专用索引或换源。
 
 ## 01　知识内容与检索方式
 
@@ -14,7 +14,7 @@
 
 ### 来源能力与权限投影
 
-来源类型决定有哪些可用操作。文档读取、片段检索、管理权限与接入状态独立投影。`platform-library.ts` 解析平台来源，`library-access.ts` 计算当前访问范围，实际检索由 `knowledge.ts` 和 `providers.ts` 对接相应实现。外部系统不能区分文档权限时，Mira 无法构造不存在的逐文档过滤能力。
+来源类型决定可用操作。文档读取、片段检索、管理权限与接入状态独立判断。先核租户的固定来源、空间和外发许可，再由获准的产品适配器发起请求。上游不能区分文档权限时，只有能证明对整个数据集均有权的人才可检索。
 
 | 正式接入形态 | 谁持有正文和版本 | Mira 中可做的事 |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ RAGFlow 可以使用明确文档标识或已验证的元数据过滤。Dify、Fa
 
 **动态范围。** 固定清单明确文档及版本策略。整库、动态标签另外批准未来内容、责任人、同一可见范围的持续保证和变化前失效机制。标签改义、身份重用、密级变化或索引落后时先停受影响范围，重验证明后再开。混合密级只能使用来源已批准并能验证的分区或受限视图。仅能过滤整篇时不得发送含受限字段的原文。新字段不自动开放。
 
-**撤权传播。** 把片段、摘要、引用、向量、附件和后续回答关联到实际来源与使用路径。拒绝后不得通过总数、相似度、报错或旧历史显示受限信息。能按来源可靠分离才可用剩余材料重建，否则整份隔离。详见[模型输入与交付](../09-模型与连接/README.md#data-policy)。
+**撤权传播。** 把片段、摘要、引用、向量、附件和后续回答关联到实际来源与使用路径。拒绝后不得通过总数、相似度、报错或旧历史显示受限信息。能按来源可靠分离才可用剩余材料重建，否则整份隔离。详见[模型输入与交付](../09-模型与连接/README.md#资料从检索到最终交付的限制)。
 
 ## 03　历史审核：外部知识库的文档生命周期
 
@@ -109,15 +109,15 @@ RAGFlow 可以使用明确文档标识或已验证的元数据过滤。Dify、Fa
 
 ### 双后端的产品包验收
 
-下表是两种企业服务接入原 NestJS 工作台时的历史结果。当前按 Java 申报安装重新取证，Hono 在本地独立安装核对协议，真实产品和部署组合另行逐格取证。独立产品需从各自本端登录，走到正式对话、确认后检索与撤权。按[BA17–BA20](../../../../task/01-identity-and-space.md)逐格重新取证。
+Java 与 Hono 分别在独立 DB03 安装核对产品协议。下表列出[回环样本](../../../../tests/platform/db03-knowledge.test.mjs)覆盖范围，未接触真实企业资料。实际产品、部署和版本需按 [BA17–BA20](../../../../task/01-identity-and-space.md)逐格另行验证。
 
-| 产品包 | 历史 Java 对照 | 历史 NestJS 对照 | 核对重点 |
-| --- | --- | --- | --- |
-| RAGFlow | 本机实连 | 本机实连 | 只读整库检索、引用与获准文档浏览 |
-| Dify | 本机实连 | 本机实连 | 确认授权企业与数据集，回读片段和原始引用 |
-| FastGPT | 接口测试 | 接口测试 | 核实授权范围、命中归属和引用，区分越权与无命中 |
+| 产品 | 本地核对 | 企业环境另验 |
+| --- | --- | --- |
+| RAGFlow | 绑定、检索、引用、文档读取与同源修复 | 上游产品版本、可读数据集和文档范围 |
+| Dify | 数据集标识、文档与片段、授权和引用回读 | 企业实际权限与版本更新传播 |
+| FastGPT | 检索、引用与无浏览能力时的限制 | 真实数据集与命中归属、越权拒绝和断连 |
 
-每格独立记录后端、包和产品版本、真实测试范围及证据。分别用独立测试租户核对首次绑定、同源续连、授权命中、越权拒绝、引用回读、限流或断连和同来源版本回退。[本轮结果](../../../../task/01-identity-and-space.md)以实测版本为限。没有文档过滤能力时仅允许经核实拥有整库访问权的主体使用，不声称具备上游未验证的能力。
+每格独立记录后端、包和产品版本、真实测试范围及证据。分别用独立测试租户核对首次绑定、同源续连、授权命中、越权拒绝、引用回读、限流或断连和同来源版本回退。[验收结论](../../../../task/01-identity-and-space.md)以实测版本为限。没有文档过滤能力时仅允许经核实拥有整库访问权的主体使用，不声称具备上游未验证的能力。
 
 ### 首次启用、维护与阻断
 
@@ -132,31 +132,20 @@ RAGFlow 可以使用明确文档标识或已验证的元数据过滤。Dify、Fa
 
 ### 租户隔离与版本变更
 
-历史实现中的 `miraLibraryRoots` 只作代码审计证据。企业服务按企业、成员和来源修订复核资料与引用。不同租户使用同一产品时，必须核实远端数据范围彼此隔离，禁止复用可读对方数据的凭据。
+企业服务按企业、成员和来源修订复核资料与引用。不同租户使用同一产品时，必须核实远端数据范围彼此隔离，禁止复用可读对方数据的凭据。
 
 版本变更只由当前有效的来源负责人提交，保留当前文档、版本和引用。来源与目标空间必须同属一个租户。来源身份不可证或授权失效时，停止访问并重新核验原来源。无权、无命中、来源不可用和片段核验失败分别返回。现有引用、导出、缓存和后台任务均按当前授权读取。
 
-### 企业服务实现入口
+### 实现入口
 
-- [企业知识库](../../../../apps/web/src/modules/resources/knowledge/components/EnterpriseLibrary/index.vue) · [账号网关](../../../../apps/api/src/modules/platform/enterprise.ts)（原 `enterprise.controller.ts` 已移除）
-- [历史 Java 产品包](../../../../apps/api-java/src/main/java/io/mira/platform/knowledge) · [历史 NestJS 产品包](../../../../apps/api/src/modules/tenant-knowledge/providers)
-
-### 历史代码入口
-
-以下源码链接只用于审计当前开发版和旧实现，不代表正式产品提供对应的本地文档或换源能力。
-
-- [内容入口](../../../../apps/web/src/modules/resources/knowledge/index.vue)　`apps/web/src/modules/resources/knowledge/index.vue`
-- [目录与文件](../../../../apps/web/src/modules/resources/knowledge/components/DocumentExplorer/index.vue)　`apps/web/src/modules/resources/knowledge/components/DocumentExplorer/index.vue`
-- [来源能力及权限等级](../../../../packages/domain/src/knowledge.ts)　`packages/domain/src/knowledge.ts`
-- [唯一来源登记与共享](../../../../apps/api/src/modules/knowledge/platform-library.ts)　`apps/api/src/modules/knowledge/platform-library.ts`
-- [身份范围求交集](../../../../apps/api/src/modules/knowledge/library-access.ts)　`apps/api/src/modules/knowledge/library-access.ts`
-- [文档操作](../../../../apps/api/src/modules/knowledge/documents.ts)　`apps/api/src/modules/knowledge/documents.ts`
-- [检索与正文核对](../../../../apps/api/src/modules/knowledge/knowledge.ts)　`apps/api/src/modules/knowledge/knowledge.ts`
-- [来源适配器](../../../../apps/api/src/modules/knowledge/providers.ts)　`apps/api/src/modules/knowledge/providers.ts`
-- [索引对应关系](../../../../apps/api/src/modules/knowledge/knowledge-index.ts)　`apps/api/src/modules/knowledge/knowledge-index.ts`
-- [处理副本](../../../../apps/api/src/modules/knowledge/index-copies.ts)　`apps/api/src/modules/knowledge/index-copies.ts`
-- [制度审批](../../../../apps/api/src/modules/knowledge/policy-doc.ts)　`apps/api/src/modules/knowledge/policy-doc.ts`
-- [历史换源与封存](../../../../apps/api/src/modules/knowledge/source-change.ts)　`apps/api/src/modules/knowledge/source-change.ts`
+- [知识库工作台](../../../../apps/web/src/modules/resources/knowledge/pages/platform/index.vue)　`apps/web/src/modules/resources/knowledge/pages/platform/index.vue`
+- [Java 授权与检索](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Knowledge.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Knowledge.java`
+- [Java 来源调用](../../../../apps/api-java/src/main/java/io/mira/platform/Db03KnowledgeCalls.java)　`apps/api-java/src/main/java/io/mira/platform/Db03KnowledgeCalls.java`
+- [Java 产品适配](../../../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java)　`apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java`
+- [Hono 授权与检索](../../../../apps/api-hono/src/modules/knowledge/public.ts)　`apps/api-hono/src/modules/knowledge/public.ts`
+- [Hono 产品适配](../../../../apps/api-hono/src/modules/knowledge/products.ts)　`apps/api-hono/src/modules/knowledge/products.ts`
+- [来源协议](../../../../platform/v1/providers.md)　`platform/v1/providers.md`
+- [双端知识回归](../../../../tests/platform/db03-knowledge.test.mjs)　`tests/platform/db03-knowledge.test.mjs`
 
 ---
 

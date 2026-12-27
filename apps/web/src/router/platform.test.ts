@@ -23,7 +23,8 @@ test('空管理分组不展示，旧地址不能借新权限访问已退役的�
     routes.navigation(can, 'a').map((item) => item.title),
     ['平台治理'],
   )
-  assert.equal(routes.resolve('changes', can, 'a')?.key, 'audit')
+  assert.equal(routes.resolve('audit', can, 'a')?.key, 'audit')
+  assert.equal(routes.resolve('changes', can, 'a'), undefined)
   assert.equal(routes.resolve('changes/private', can, 'a'), undefined)
   assert.equal(
     routes.resolve('gateway', () => true, 'a'),

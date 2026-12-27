@@ -1,10 +1,12 @@
+import { gatewayQueries } from './repository.generated.ts'
+import { installHandovers } from './schema.ts'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { FencedDatabase, ensure, id, readPrivate, seconds, secret, sha } from '../../shared/src/authority.ts'
 import { type Config, config } from './config.ts'
-import { closeWaiting } from './first-use.ts'
+import { closeWaiting } from './first-cleanup.ts'
 import { Journal, registrationDigest } from './journal.ts'
 import { checkTarget } from './capabilities.ts'
 import { discover, validateMcp } from './provider.ts'
@@ -100,19 +102,13 @@ function bindings(before: Config, after: Config) {
 function ledger(j: FencedDatabase) {
   const orderHash = createHash('sha256')
   let operations = 0
-  for (const o of j.db.prepare('SELECT * FROM orders ORDER BY operation').iterate()) {
+  for (const o of gatewayQueries(j.db).scanOrders({})) {
     orderHash.update(JSON.stringify(o) + '\n')
     operations++
   }
-  const p = j.db
-    .prepare('SELECT version,digest FROM policies WHERE approver IS NOT NULL ORDER BY version DESC LIMIT 1')
-    .get()
-  const tools = j.db
-    .prepare(
-      'SELECT version,digest FROM tool_revisions WHERE approver IS NOT NULL ORDER BY version DESC LIMIT 1',
-    )
-    .get()
-  const high = j.db.prepare('SELECT coalesce(max(sequence),0) n FROM authority').get()!.n
+  const p = gatewayQueries(j.db).getPoliciesVersionDigestByApprover({})
+  const tools = gatewayQueries(j.db).getToolRevisionsVersionDigestByApprover({})
+  const high = gatewayQueries(j.db).getAuthorityN({})!.n
   return { operations, orderDigest: orderHash.digest('base64url'), policy: p, tools, sequence: high }
 }
 export function freeze(current: unknown, target: unknown, reference: string) {
@@ -122,46 +118,14 @@ export function freeze(current: unknown, target: unknown, reference: string) {
   const j = new Journal(before)
   try {
     return j.write(() => {
-      j.db.exec(`CREATE TABLE IF NOT EXISTS handovers (
-       id TEXT PRIMARY KEY,previous TEXT NOT NULL,successor TEXT NOT NULL,plan TEXT NOT NULL,
-       decision TEXT,finished INTEGER,proof TEXT
-     ) STRICT;
-     CREATE TABLE IF NOT EXISTS previous_authority (
-       handover TEXT NOT NULL REFERENCES handovers(id),sequence INTEGER NOT NULL,actor TEXT NOT NULL,
-       client TEXT,kind TEXT NOT NULL,at INTEGER NOT NULL,revision INTEGER NOT NULL,
-       PRIMARY KEY(handover,sequence)
-     ) STRICT;`)
+      installHandovers(j.db)
       ensure(
-        !j.db.prepare("SELECT 1 FROM handovers WHERE previous=? AND decision='activate'").get(after.issuer),
+        !gatewayQueries(j.db).hasHandoversByPreviousDecision({ previous: after.issuer }),
         409,
         'retired_issuer',
       )
-      ensure(
-        !j.db
-          .prepare(
-            `SELECT 1 FROM gaps
-       UNION ALL SELECT 1 FROM policies WHERE approver IS NULL
-       UNION ALL SELECT 1 FROM tool_revisions WHERE approver IS NULL
-       UNION ALL SELECT 1 FROM orders WHERE status='unsent'
-       UNION ALL SELECT 1 FROM calls WHERE state IN ('processing','sending')
-       UNION ALL SELECT 1 FROM interactions WHERE state IN ('waiting','ready') AND expires>?
-       UNION ALL SELECT 1 FROM outbox WHERE confirmed IS NULL LIMIT 1`,
-          )
-          .get(seconds()),
-        409,
-        'handover_not_drained',
-      )
-      ensure(
-        !j.db
-          .prepare(
-            `SELECT 1 FROM authority GROUP BY actor,client HAVING
-      max(CASE WHEN kind IN ('disable','revoke') THEN sequence ELSE 0 END) >
-      max(CASE WHEN kind='enable' THEN sequence ELSE 0 END)`,
-          )
-          .get(),
-        409,
-        'unresolved_revocation',
-      )
+      ensure(!gatewayQueries(j.db).getFreeze({ expires: seconds() }), 409, 'handover_not_drained')
+      ensure(!gatewayQueries(j.db).hasAuthority({}), 409, 'unresolved_revocation')
       j.active()
       const plan = {
         id: secret(),
@@ -176,12 +140,17 @@ export function freeze(current: unknown, target: unknown, reference: string) {
         ...ledger(j),
         frozenAt: seconds(),
       }
-      j.db
-        .prepare('INSERT INTO handovers VALUES(?,?,?,?,NULL,NULL,NULL)')
-        .run(plan.id, before.issuer, after.issuer, JSON.stringify(plan))
+      gatewayQueries(j.db).addHandovers({
+        id: plan.id,
+        previous: before.issuer,
+        successor: after.issuer,
+        plan: JSON.stringify(plan),
+      })
       ensure(
-        j.db.prepare('UPDATE registration SET digest=? WHERE digest=?').run('frozen:' + plan.id, plan.from)
-          .changes === 1,
+        gatewayQueries(j.db).updateRegistrationDigestByDigest({
+          digest: 'frozen:' + plan.id,
+          from: plan.from,
+        }).changes === 1,
         409,
       )
       j.audit('issuer_frozen', plan.id, plan.reference)
@@ -196,12 +165,7 @@ export function statement(plan: Plan, decision: Decision) {
   return 'mira-gateway-issuer-v1\n' + decisions.parse(decision) + '\n' + sha(JSON.stringify(plan)) + '\n'
 }
 function pending(j: FencedDatabase, c: Config, next: Config) {
-  const row = j.db
-    .prepare(
-      `SELECT h.plan FROM handovers h JOIN registration r ON r.digest='frozen:'||h.id
-  WHERE h.decision IS NULL AND r.tenant=?`,
-    )
-    .get(c.tenant)
+  const row = gatewayQueries(j.db).getHandoversPlanByDecisionTenant({ tenant: c.tenant })
   ensure(row, 409, 'no_pending_handover')
   const plan = JSON.parse(String(row.plan)) as Plan
   ensure(plan.from === registrationDigest(c) && plan.to === registrationDigest(next), 409, 'stale_plan')
@@ -237,34 +201,32 @@ export async function finish(current: unknown, target: unknown, action: Decision
       ensure(JSON.stringify({ ...plan, ...ledger(j) }) === JSON.stringify(plan), 409, 'ledger_changed')
       if (action === 'activate') {
         ensure(plan.frozenAt <= seconds() && plan.frozenAt + 3600 > seconds(), 409, 'approval_expired')
-        j.db
-          .prepare(
-            'INSERT INTO previous_authority SELECT ?,sequence,actor,client,kind,at,revision FROM authority',
-          )
-          .run(plan.id)
+        gatewayQueries(j.db).addPreviousAuthority({ handover: plan.id })
         // Keep the old authority's deduplication history. Only the new, active
         // issuer can use the live namespace. Warehouse notifications stay live.
-        j.db.prepare("UPDATE events SET id='retired:'||?||':'||id WHERE id GLOB 'authority:*'").run(plan.id)
+        gatewayQueries(j.db).updateEventsId({ id: plan.id })
         closeWaiting(j.db, 'issuer_transfer')
-        j.db.exec(`DELETE FROM authority;
-          DELETE FROM sessions;
-          UPDATE calls SET state='failed' WHERE state='waiting';`)
+        gatewayQueries(j.db).removeAuthorityBySequence({})
+        gatewayQueries(j.db).removeSessionsByIdForFinish({})
+        gatewayQueries(j.db).updateCallsStateByState({})
       }
-      j.db
-        .prepare('UPDATE handovers SET decision=?,finished=?,proof=? WHERE id=?')
-        .run(
-          action,
-          seconds(),
-          JSON.stringify(approvals.map((a) => ({ id: a.id, digest: sha(a.signature) }))),
-          plan.id,
-        )
-      j.db
-        .prepare('INSERT INTO audit(at,kind,correlation,detail) VALUES(?,?,?,?)')
-        .run(Date.now(), 'issuer_' + action, plan.id, plan.reference)
+      gatewayQueries(j.db).updateHandoversDecisionFinishedById({
+        decision: action,
+        finished: seconds(),
+        proof: JSON.stringify(approvals.map((a) => ({ id: a.id, digest: sha(a.signature) }))),
+        id: plan.id,
+      })
+      gatewayQueries(j.db).addAuditForFinish({
+        at: Date.now(),
+        kind: 'issuer_' + action,
+        correlation: plan.id,
+        detail: plan.reference,
+      })
       ensure(
-        j.db
-          .prepare('UPDATE registration SET digest=? WHERE digest=?')
-          .run(action === 'activate' ? plan.to : plan.from, 'frozen:' + plan.id).changes === 1,
+        gatewayQueries(j.db).updateRegistrationDigestByDigestForFinish({
+          digest: action === 'activate' ? plan.to : plan.from,
+          previousDigest: 'frozen:' + plan.id,
+        }).changes === 1,
         409,
       )
     })

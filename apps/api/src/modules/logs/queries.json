@@ -1,0 +1,349 @@
+{
+  "getOperationsByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": [{"as": "owner", "expr": ["json_extract", "body", {"value": "$.owner"}]}, {"as": "access", "expr": ["json_extract", "body", {"value": "$.actorScope"}]}, {"as": "delegate", "expr": ["json_extract", "body", {"value": "$.delegate"}]}, {"as": "service", "expr": ["json_extract", "body", {"value": "$.service"}]}, {"as": "tool", "expr": ["json_extract", "body", {"value": "$.tool"}]}],
+    "from": "operations",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]],
+    "types": {"owner": "text?", "access": "text?", "delegate": "text?", "service": "text?", "tool": "text?"}
+  },
+  "getJobsBodyAccessByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["j.body", {"as": "access", "expr": ["json_extract", "c.body", {"value": "$.access"}]}],
+    "from": {"table": "jobs", "as": "j"},
+    "joins": [
+      {"from": {"table": "conversations", "as": "c"}, "left": true, "on": ["and", ["=", "c.team", "j.team"], ["=", "c.id", "j.session"], ["=", "c.user", "j.user"]]}
+    ],
+    "where": ["and", ["=", "j.team", ":team"], ["=", "j.id", ":id"]],
+    "types": {"access": "text?"}
+  },
+  "getStaffCasesByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["employee", "lane", {"as": "kind", "expr": ["json_extract", "body", {"value": "$.lane"}]}, {"as": "postGrant", "expr": ["json_extract", "body", {"value": "$.postGrant"}]}, {"as": "expires", "expr": ["json_extract", "body", {"value": "$.delegatedUntil"}]}],
+    "from": "staffCases",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]],
+    "types": {"kind": "text?", "postGrant": "text?", "expires": "int?"}
+  },
+  "getGatewaySpacesBodyByTeam": {
+    "mode": "get",
+    "params": {"team": "text"},
+    "select": ["body"],
+    "from": "gatewaySpaces",
+    "where": ["=", "team", ":team"]
+  },
+  "saveLogEvents": {
+    "mode": "run",
+    "params": {"team": "text", "id": "text", "kind": "text", "at": "int", "body": "text", "hash": "text", "level": "int"},
+    "insert": "logEvents",
+    "fields": ["team", "id", "kind", "at", "body", "hash"],
+    "query": {"select": [":team", ":id", ":kind", ":at", ["case", null, [["keep", ":body"]], null], ["case", null, [["keep", ":hash"]], null]], "from": {"query": {"select": [{"as": "keep", "expr": [">=", ":level", ["coalesce", ["query", {"select": ["level"], "from": "logPolicies", "where": ["and", ["=", "team", ":team"], ["=", "kind", ":kind"]]}], 0]]}]}, "as": "policy"}, "where": 1},
+    "conflict": {"keys": ["team", "id"]}
+  },
+  "listLogDirtyOrdinalBodyByTeamSourceKind": {
+    "mode": "all",
+    "params": {"team": "text", "source": "text", "ordinal": "int"},
+    "select": [{"as": "ordinal", "expr": "s.rowid"}, "s.body"],
+    "from": {"table": "logDirty", "as": "d"},
+    "joins": [{"from": {"table": "billingEntries", "as": "s"}, "on": ["and", ["=", "s.rowid", "d.ordinal"], ["=", "s.team", "d.team"]]}],
+    "where": ["and", ["=", "d.team", ":team"], ["=", "d.source", ":source"], [">", "d.ordinal", ":ordinal"], ["=", "s.kind", {"value": "audit"}]],
+    "order": ["d.ordinal"],
+    "limit": 64
+  },
+  "listLogDirtyOrdinalBodyByTeamSource": {
+    "mode": "all",
+    "params": {"team": "text", "source": "text", "ordinal": "int"},
+    "select": [{"as": "ordinal", "expr": "s.rowid"}, "s.body"],
+    "from": {"table": "logDirty", "as": "d"},
+    "joins": [{"from": {"table": "gatewayEvents", "as": "s"}, "on": ["and", ["=", "s.rowid", "d.ordinal"], ["=", "s.team", "d.team"]]}],
+    "where": ["and", ["=", "d.team", ":team"], ["=", "d.source", ":source"], [">", "d.ordinal", ":ordinal"]],
+    "order": ["d.ordinal"],
+    "limit": 64
+  },
+  "listLogDirtyOrdinalBodyByTeamSourceForBillingCalls": {
+    "mode": "all",
+    "params": {"team": "text", "source": "text", "ordinal": "int"},
+    "select": [{"as": "ordinal", "expr": "s.rowid"}, "s.body"],
+    "from": {"table": "logDirty", "as": "d"},
+    "joins": [{"from": {"table": "billingCalls", "as": "s"}, "on": ["and", ["=", "s.rowid", "d.ordinal"], ["=", "s.team", "d.team"]]}],
+    "where": ["and", ["=", "d.team", ":team"], ["=", "d.source", ":source"], [">", "d.ordinal", ":ordinal"]],
+    "order": ["d.ordinal"],
+    "limit": 64
+  },
+  "listLogDirtyOrdinalBodyByTeamSourceForAudit": {
+    "mode": "all",
+    "params": {"team": "text", "source": "text", "ordinal": "int"},
+    "select": [{"as": "ordinal", "expr": "s.rowid"}, "s.body"],
+    "from": {"table": "logDirty", "as": "d"},
+    "joins": [{"from": {"table": "audit", "as": "s"}, "on": ["and", ["=", "s.rowid", "d.ordinal"], ["=", "s.team", "d.team"]]}],
+    "where": ["and", ["=", "d.team", ":team"], ["=", "d.source", ":source"], [">", "d.ordinal", ":ordinal"]],
+    "order": ["d.ordinal"],
+    "limit": 64
+  },
+  "listLogDirtyOrdinalBodyByTeamSourceForRuns": {
+    "mode": "all",
+    "params": {"team": "text", "source": "text", "ordinal": "int"},
+    "select": [{"as": "ordinal", "expr": "s.rowid"}, "s.body"],
+    "from": {"table": "logDirty", "as": "d"},
+    "joins": [{"from": {"table": "runs", "as": "s"}, "on": ["and", ["=", "s.rowid", "d.ordinal"], ["=", "s.team", "d.team"]]}],
+    "where": ["and", ["=", "d.team", ":team"], ["=", "d.source", ":source"], [">", "d.ordinal", ":ordinal"]],
+    "order": ["d.ordinal"],
+    "limit": 64
+  },
+  "listLogDirtyOrdinalBodyByTeamSourceForJobs": {
+    "mode": "all",
+    "params": {"team": "text", "source": "text", "ordinal": "int"},
+    "select": [{"as": "ordinal", "expr": "s.rowid"}, "s.body"],
+    "from": {"table": "logDirty", "as": "d"},
+    "joins": [{"from": {"table": "jobs", "as": "s"}, "on": ["and", ["=", "s.rowid", "d.ordinal"], ["=", "s.team", "d.team"]]}],
+    "where": ["and", ["=", "d.team", ":team"], ["=", "d.source", ":source"], [">", "d.ordinal", ":ordinal"]],
+    "order": ["d.ordinal"],
+    "limit": 64
+  },
+  "listLogDirtyOrdinalBodyByTeamSourceForStaffCases": {
+    "mode": "all",
+    "params": {"team": "text", "source": "text", "ordinal": "int"},
+    "select": [{"as": "ordinal", "expr": "s.rowid"}, "s.body"],
+    "from": {"table": "logDirty", "as": "d"},
+    "joins": [{"from": {"table": "staffCases", "as": "s"}, "on": ["and", ["=", "s.rowid", "d.ordinal"], ["=", "s.team", "d.team"]]}],
+    "where": ["and", ["=", "d.team", ":team"], ["=", "d.source", ":source"], [">", "d.ordinal", ":ordinal"]],
+    "order": ["d.ordinal"],
+    "limit": 64
+  },
+  "getRunsVJobByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": [{"as": "v", "expr": ["json_extract", "body", {"value": "$.v"}]}, {"as": "job", "expr": ["json_extract", "body", {"value": "$.job"}]}],
+    "from": "runs",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]],
+    "types": {"v": "int?", "job": "text?"}
+  },
+  "getBillingCallsNByTeamRoot": {
+    "mode": "get",
+    "params": {"team": "text", "root": "text", "run": "text", "at": "int", "agent": "text"},
+    "select": [{"as": "n", "expr": ["count", ["distinct", "run"]]}],
+    "from": "billingCalls",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "root", ":root"],
+      ["<>", "run", ":run"],
+      ["<=", "at", ":at"],
+      ["=", ["json_extract", "body", {"value": "$.kind"}], {"value": "model"}],
+      ["=", ["json_extract", "body", {"value": "$.agent"}], ":agent"],
+      ["=", ["json_extract", "body", {"value": "$.status"}], {"value": "error"}]
+    ],
+    "types": {"n": "int"}
+  },
+  "removeLogDirtyByTeamSource": {
+    "mode": "run",
+    "params": {"team": "text", "source": "text"},
+    "delete": "logDirty",
+    "where": ["and", ["=", "team", ":team"], ["=", "source", ":source"]]
+  },
+  "saveLogGaps": {
+    "mode": "run",
+    "params": {"team": "text", "id": "text", "source": "text", "since": "int", "dropped": "int"},
+    "insert": "logGaps",
+    "values": {"team": ":team", "id": ":id", "source": ":source", "since": ":since", "updated": ":since", "dropped": ":dropped"},
+    "conflict": {"keys": ["team", "source"], "indexWhere": ["is", "recovered", null], "set": {"updated": ["max", "logGaps.updated", "excluded.updated"], "dropped": ["+", "logGaps.dropped", "excluded.dropped"]}}
+  },
+  "getLogGapsByTeamSourceRecovered": {
+    "mode": "get",
+    "params": {"team": "text", "source": "text"},
+    "select": ["id", "since", "updated", "dropped"],
+    "from": "logGaps",
+    "where": ["and", ["=", "team", ":team"], ["=", "source", ":source"], ["is", "recovered", null]]
+  },
+  "updateLogGapsRecoveredByTeamId": {
+    "mode": "run",
+    "params": {"recovered": "int", "team": "text", "id": "text"},
+    "update": "logGaps",
+    "set": {"recovered": ":recovered"},
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "listLogGapsByTeamRecovered": {
+    "mode": "all",
+    "params": {"team": "text"},
+    "select": ["team", "id", "source", "since", "updated", "dropped", "recovered"],
+    "from": "logGaps",
+    "where": ["and", ["=", "team", ":team"], ["is", "recovered", null]]
+  },
+  "getLogPoliciesBodyByTeamKind": {
+    "mode": "get",
+    "params": {"team": "text", "kind": "text"},
+    "select": ["body"],
+    "from": "logPolicies",
+    "where": ["and", ["=", "team", ":team"], ["=", "kind", ":kind"]]
+  },
+  "listLogBatchesBodyByTeam": {
+    "mode": "all",
+    "params": {"team": "text", "mode": "text", "modeAlternative": "text"},
+    "select": ["body"],
+    "from": "logBatches",
+    "where": ["and", ["=", "team", ":team"], ["=", ["coalesce", ["json_extract", "body", {"value": "$.gatewayMode"}], ":mode"], ":modeAlternative"]],
+    "order": ["-at", "-rowid"],
+    "limit": 100
+  },
+  "listLogEventsByTeamKindBody": {
+    "mode": "all",
+    "params": {"team": "text", "kind": "text", "fromAt": "int", "end": "int", "mode": "text"},
+    "select": ["id", "at", "hash", "body", "batch"],
+    "from": "logEvents",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "kind", ":kind"],
+      ["between", "at", ":fromAt", ":end"],
+      ["is not", "body", null],
+      ["or", ["<>", ":mode", {"value": "keep"}], ["is", "batch", null]]
+    ],
+    "order": ["id"]
+  },
+  "listLogArchiveIdBodyByTeamBatch": {
+    "mode": "all",
+    "params": {"team": "text", "batch": "text"},
+    "select": ["id", "body"],
+    "from": "logArchive",
+    "where": ["and", ["=", "team", ":team"], ["=", "batch", ":batch"]],
+    "order": ["id"]
+  },
+  "getLogBatchesBodyByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["body"],
+    "from": "logBatches",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "saveLogPolicies": {
+    "mode": "run",
+    "params": {"team": "text", "kind": "text", "level": "int", "body": "text"},
+    "insert": "logPolicies",
+    "values": {"team": ":team", "kind": ":kind", "level": ":level", "body": ":body"},
+    "conflict": {"keys": ["team", "kind"], "set": {"level": "excluded.level", "body": "excluded.body"}}
+  },
+  "addLogArchive": {
+    "mode": "run",
+    "params": {"team": "text", "batch": "text", "id": "text", "body": "text"},
+    "insert": "logArchive",
+    "values": {"team": ":team", "batch": ":batch", "id": ":id", "body": ":body"}
+  },
+  "updateLogEventsBatchBodyByTeamIdHash": {
+    "mode": "run",
+    "params": {"batch": "text?", "keep": "int", "team": "text", "id": "text", "hash": "text", "body": "text"},
+    "update": "logEvents",
+    "set": {"batch": ["coalesce", ":batch", "batch"], "body": ["case", null, [[":keep", "body"]], null]},
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"], ["=", "hash", ":hash"], ["=", "body", ":body"]]
+  },
+  "addLogBatches": {
+    "mode": "run",
+    "params": {"team": "text", "id": "text", "at": "int", "body": "text"},
+    "insert": "logBatches",
+    "values": {"team": ":team", "id": ":id", "at": ":at", "body": ":body"}
+  },
+  "scanLogEventsByTeamBodyBatch": {
+    "mode": "iterate",
+    "params": {"batch": "text?", "team": "text", "rowid": "int", "fromAt": "int", "toAt": "int", "kind": "text?", "id": "text?", "online": "int", "archive": "int"},
+    "select": ["e.id", "e.body", {"as": "batch", "expr": ["coalesce", "a.batch", "e.batch"]}, "e.hash", {"as": "cold", "expr": "a.body"}],
+    "from": {"table": "logEvents", "as": "e"},
+    "joins": [
+      {"from": {"table": "logArchive", "as": "a"}, "left": true, "on": ["and", ["=", "e.team", "a.team"], ["=", "e.id", "a.id"], ["or", ["is not", ":batch", null], ["=", "e.batch", "a.batch"]]]}
+    ],
+    "where": ["and",
+      ["=", "e.team", ":team"],
+      ["<=", "e.rowid", ":rowid"],
+      ["between", "e.at", ":fromAt", ":toAt"],
+      ["or", ["is not", "e.body", null], ["is not", "e.batch", null]],
+      ["or", ["is", ":kind", null], ["=", "e.kind", ":kind"]],
+      ["or", ["is", ":id", null], ["=", "e.id", ":id"]],
+      ["or", ["=", ":online", 0], ["is not", "e.body", null]],
+      ["or", ["=", ":archive", 0], ["is not", "e.batch", null]],
+      ["or", ["is", ":batch", null], ["=", "a.batch", ":batch"]]
+    ],
+    "order": ["-e.at", "-e.rowid"],
+    "types": {"batch": "text?"}
+  },
+  "getBillingEntriesBodyByTeamKindId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["body"],
+    "from": "billingEntries",
+    "where": ["and", ["=", "team", ":team"], ["=", "kind", {"value": "audit"}], ["=", "id", ":id"]]
+  },
+  "getBillingCallsBodyByTeamId": {
+    "mode": "get",
+    "params": {"team": "text", "id": "text"},
+    "select": ["body"],
+    "from": "billingCalls",
+    "where": ["and", ["=", "team", ":team"], ["=", "id", ":id"]]
+  },
+  "getLogEventsNByTeam": {
+    "mode": "get",
+    "params": {"team": "text"},
+    "select": [{"as": "n", "expr": ["max", "rowid"]}],
+    "from": "logEvents",
+    "where": ["=", "team", ":team"],
+    "types": {"n": "int?"}
+  },
+  "listBillingEntriesBodyByTeamKindId": {
+    "mode": "all",
+    "params": {"team": "text", "id": "text", "idAlternative": "text"},
+    "select": ["body"],
+    "from": "billingEntries",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["=", "kind", {"value": "alert"}],
+      ["or", ["=", ["json_extract", "body", {"value": "$.event"}], ":id"], ["=", "id", ":idAlternative"]]
+    ],
+    "order": ["-rowid"]
+  },
+  "getSpacesBodyById": {
+    "mode": "get",
+    "params": {"id": "text"},
+    "select": ["body"],
+    "from": "spaces",
+    "where": ["=", "id", ":id"]
+  },
+  "getRunsNByTeam": {
+    "mode": "get",
+    "params": {"team": "text"},
+    "select": [{"as": "n", "expr": ["max", "rowid"]}],
+    "from": "runs",
+    "where": ["=", "team", ":team"],
+    "types": {"n": "int?"}
+  },
+  "getAuditNByTeam": {
+    "mode": "get",
+    "params": {"team": "text"},
+    "select": [{"as": "n", "expr": ["max", "rowid"]}],
+    "from": "audit",
+    "where": ["=", "team", ":team"],
+    "types": {"n": "int?"}
+  },
+  "scanRunsBodyByTeam": {
+    "mode": "iterate",
+    "params": {"team": "text", "rowid": "int", "since": "int?", "byUser": "text?", "status": "text?"},
+    "select": ["body"],
+    "from": "runs",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["<=", "rowid", ":rowid"],
+      ["or", ["is", ":since", null], [">=", "at", ":since"]],
+      ["or", ["is", ":byUser", null], ["=", ["json_extract", "body", {"value": "$.user"}], ":byUser"]],
+      ["or", ["is", ":status", null], ["=", ["json_extract", "body", {"value": "$.status"}], ":status"]]
+    ],
+    "order": ["-at", "-rowid"]
+  },
+  "scanAuditBodyByTeam": {
+    "mode": "iterate",
+    "params": {"operator": "int", "team": "text", "rowid": "int", "since": "int?", "operatorAlternative": "int"},
+    "select": [{"as": "body", "expr": ["mira_audit_view", "body", ":operator"]}],
+    "from": "audit",
+    "where": ["and",
+      ["=", "team", ":team"],
+      ["<=", "rowid", ":rowid"],
+      ["or", ["is", ":since", null], [">=", ["json_extract", ["mira_audit_view", "body", ":operatorAlternative"], {"value": "$.at"}], ":since"]]
+    ],
+    "order": ["-rowid"],
+    "types": {"body": "text"}
+  }
+}

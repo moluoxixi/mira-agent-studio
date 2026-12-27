@@ -8,7 +8,7 @@ import { deferred, visit } from '../../helpers/studio.ts'
 const account = { tenant: 'north', actor: 'reader', space: 'sales', identityEpoch: 1, node: false }
 
 test('EA13 | 仅多企业显示标识，未能核实接入范围时禁止继续', async (t) => {
-  const { imports, read, mount } = visit(t, 'home', {})
+  const { imports, read, mount } = visit(t, 'home')
   let value: unknown = 'false'
   const calls: unknown[] = []
   t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
@@ -36,7 +36,7 @@ test('EA13 | 仅多企业显示标识，未能核实接入范围时禁止继续'
 })
 
 test('EA13 | 取消切换保留草稿，确认立即停旧请求，按原账号发起目标企业登录', async (t) => {
-  const { browser, imports, mount, read, studio } = visit(t, 'agents/edit/one', {})
+  const { browser, imports, mount, read, studio } = visit(t, 'agents/edit/one')
   const auth = deferred<Response>(),
     late = deferred<Response>()
   const target = 'https://login.example.test/authorize'
@@ -88,7 +88,7 @@ test('EA13 | 取消切换保留草稿，确认立即停旧请求，按原账号�
 })
 
 test('窄屏导航在首尾循环，关闭先解除主区隔离，切回桌面不遗留遮罩', async (t) => {
-  const { browser, imports, mount } = visit(t, 'home', {})
+  const { browser, imports, mount } = visit(t, 'home')
   Object.assign(browser, { clearInterval() {} })
   imports['utils/request/platform'] = { ...platform, refreshPrincipal: async () => {} }
   imports['modules/settings/access/public'] = { enterpriseChoices: () => [] }
@@ -117,4 +117,58 @@ test('窄屏导航在首尾循环，关闭先解除主区隔离，切回桌面�
   width = 0
   browser.dispatchEvent(new Event('resize'))
   assert.equal(page.drawer.value, false)
+})
+
+test('刷新指定业务空间和个人空间时重新核权，失权后页面不自动回落到默认空间的同名资源', async (t) => {
+  const { browser, imports, mount, studio } = visit(t, 'agents/edit/a/d')
+  const scopes: (string | null)[] = []
+  let space: string | null | undefined = 'store'
+  let denied = false
+  Object.assign(browser, { clearInterval() {} })
+  Object.assign(studio, {
+    requestedSpace: () => space,
+    resetNavigation: (next?: string | null) => {
+      space = next
+      studio.current.value = 'home'
+    },
+  })
+  t.after(platform.clearPrincipal)
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, '/api/v1/session')
+    const requested = new Headers(init.headers).get('X-Mira-Space')
+    scopes.push(requested)
+    if (denied) return Response.json({ code: 'FORBIDDEN' }, { status: 403 })
+    return Response.json({
+      ...account,
+      space: requested === '@personal' ? null : (requested ?? 'sales'),
+      permissions: ['agents.save', 'agents.draft'],
+    })
+  })
+  imports['utils/request/platform'] = platform
+  imports['modules/settings/access/public'] = { enterpriseChoices: () => [], spaceOptions: async () => [] }
+  imports['router/routes'] = {
+    platformRoutes: () => ({ resolve: () => ({ key: 'agents' }), navigation: () => [] }),
+  }
+  const view = await mount('layouts/Workbench/Platform', { routes: [] })
+  assert.equal(platform.principal.value?.space, 'store')
+  assert.equal(studio.current.value, 'agents/edit/a/d')
+  view.unmount()
+  platform.clearPrincipal()
+  space = null
+  const personal = await mount('layouts/Workbench/Platform', { routes: [] })
+  assert.equal(platform.principal.value?.space, null)
+  personal.unmount()
+  platform.clearPrincipal()
+  space = 'store'
+  denied = true
+  const blocked = await mount('layouts/Workbench/Platform', { routes: [] })
+  assert.match(blocked.problem.value, /没有操作权限/)
+  assert.equal(platform.principal.value, null)
+  assert.equal(studio.current.value, 'home')
+  assert.deepEqual(scopes, ['store', '@personal', 'store'])
+  denied = false
+  await blocked.sync(true)
+  assert.equal(blocked.problem.value, '')
+  assert.equal(scopes.at(-1), null)
+  assert.equal(studio.current.value, 'home')
 })

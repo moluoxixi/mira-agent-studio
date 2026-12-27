@@ -4,155 +4,175 @@ import test from 'node:test'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { visit } from '../../helpers/studio.ts'
-import { emptyConfig, type State } from '@mira/domain/types'
-import { createRoutes, type Route, type RouteContext } from '../../../src/router/routes.ts'
+import { compileView } from '../../helpers/vue.ts'
+import { platformRoutes, type PlatformRoute } from '../../../src/router/routes.ts'
+import * as platform from '../../../src/utils/request/platform.ts'
 
 const modules = new URL('../../../src/modules/', import.meta.url)
-const routes: Route[] = []
+const routes: PlatformRoute[] = []
 for (const file of globSync('*/*/route.ts', { cwd: modules })) {
-  const { default: entries } = await import(new URL(file, modules).href)
-  routes.push(...entries)
+  const entries = await import(new URL(file, modules).href)
+  assert.deepEqual(Object.keys(entries), ['platform'], file)
+  routes.push(...entries.platform)
 }
-const { resolve, navigation } = createRoutes(routes)
-const member: State = {
-  role: 'member',
-  me: { id: 'm', name: '成员', login: 'm', teams: [] },
-  team: {
-    id: 'A',
-    name: 'A',
-    agents: [],
-    services: [],
-    skills: [],
-    members: [],
-    models: [],
-    defaultModel: '',
-    budget: 0,
-  },
-  providers: [],
-  sources: [],
-  runs: [],
-  audits: [],
-  today: 0,
-}
-const visitor: RouteContext = { state: member, path: 'home', admin: false, edit: false }
-const owner = {
-  ...visitor,
-  state: { ...member, role: 'owner', gatewayLab: true },
-  admin: true,
-  edit: true,
-} satisfies RouteContext
-function menu(context: RouteContext) {
-  return navigation(context).map((group) => group.items.map((item) => item.key).join(' '))
-}
+const { resolve, navigation } = platformRoutes(routes)
+const all = () => true
 
-test('模块声明保留工作台菜单分组、顺序和不出现在菜单里的深链', () => {
-  assert.deepEqual(menu(owner), [
-    'home agents staff chat tasks catalog',
-    'prompts skills mcp knowledge',
-    'reviews quality business gateway runs logs usage environments models team',
-  ])
-  assert.deepEqual(menu(visitor), [
-    'home agents staff chat tasks catalog',
-    'quality business runs logs usage team',
-  ])
-  assert.equal(resolve({ ...visitor, path: 'knowledge' })?.key, 'knowledge')
-  assert.equal(
-    menu({ ...visitor, state: { ...member, enterprise: { enabled: true, label: '', scope: 'A' } } })[0],
-    'home agents staff chat tasks catalog knowledge',
+test('只注册正式工作台的菜单和深链，空分组不展示', () => {
+  assert.deepEqual(
+    navigation(all, 'A').map((group) => group.items.map((item) => item.key).join(' ')),
+    [
+      'home agents chat tasks staff business',
+      'souls skills mcp knowledge environment-library catalog authoring a2a',
+      'integration',
+      'spaces',
+      'gateway-policy',
+      'models connections environments quota',
+      'reviews governance audit recovery logs',
+      'runs quality verification usage',
+      'notices my-usage',
+    ],
   )
-  for (const path of [
-    'prompts',
-    'skills',
-    'mcp',
-    'models',
-    'environments',
-    'reviews',
-    'changes',
-    'gateway',
-    'edit/new/A',
-  ]) {
-    assert.equal(resolve({ ...visitor, path }), undefined, path)
-    assert.ok(resolve({ ...owner, path }), path)
-  }
-  assert.equal(
-    resolve({ ...owner, path: 'gateway', state: { ...owner.state, gatewayLab: false } }),
-    undefined,
+  assert.deepEqual(
+    navigation(() => false, null).flatMap((g) => g.items.map((i) => i.key)),
+    ['home'],
   )
-  assert.equal(resolve({ ...owner, path: 'changes' })?.activeMenu, 'runs')
-  assert.equal(resolve({ ...visitor, path: 'directory' })?.activeMenu, 'agents')
-  assert.equal(resolve({ ...visitor, path: 'missing' }), undefined)
-  assert.throws(() => createRoutes([...routes, routes[0]]), /重复注册/)
+  assert.throws(() => platformRoutes([...routes, routes[0]]), /无效页面/)
+  for (const key of ['team', 'changes', 'gateway', 'platform'])
+    assert.throws(() => platformRoutes([{ ...routes[0], key }]), /无效页面/)
 })
 
-test('授权模式只使用本模式的实现，常规编辑权限不能替代授权动作', () => {
-  const authorization = { tenant: 'T', approve: false, configure: false, admin: false, actions: [] }
-  const limited = { ...owner, state: { ...owner.state, authorization } }
-  assert.deepEqual(menu(limited), ['home tasks business'])
+test('手输或刷新地址只受理已登记的确切目标，旧入口和多余后缀不触发页面加载', () => {
   for (const path of [
-    'agents',
-    'environments',
+    'audit',
     'reviews',
-    'gateway',
-    'chat/id/A/session',
-    'knowledge',
-    'edit/new/A',
-    'skills',
+    'agents/new',
+    'agents/drafts',
+    'agents/versions',
+    'agents/edit/a/d',
+    'agents/grants/a/1',
+    'chat/job/j',
+    'chat/a/b',
+    'chat/a/b/c',
+    'tasks/j',
+    'staff/s/c',
+    'business/staff/c',
+    'governance/g',
+    'job-trace/j',
+    'quota/q',
+    'skills/k',
+    'souls/s',
+    'authoring/site/2',
+    'catalog/skill/k/3',
   ])
-    assert.equal(resolve({ ...limited, path }), undefined, path)
-  const granted = {
-    ...visitor,
-    state: {
-      ...member,
-      authorization: { tenant: 'T', approve: true, configure: true, admin: true, actions: ['platform.read'] },
+    assert.equal(resolve(path, all, 'A')?.key, path.split('/')[0], path)
+  for (const path of [
+    'changes',
+    'changes/private',
+    'gateway',
+    'gateway/lab',
+    'team',
+    'team/A',
+    'directory',
+    'platform',
+    'edit/new/A',
+    'connections/B',
+    'use/a/A',
+    'home/team',
+    'reviews/1',
+    'audit/changes',
+    'agents/edit',
+    'agents/edit/a',
+    'agents/new/A',
+    'agents/other',
+    'agents/grants/a/zero',
+    'agents/grants/a/0',
+    'agents/versions/1',
+    'chat/a',
+    'chat/job/j/extra',
+    'tasks/j/extra',
+    'business/staff',
+    'quota/q/w',
+    'authoring/site/0',
+    'catalog/skill/k',
+    'catalog/other/k/1',
+    'skills//x',
+    'skills/..',
+    'skills/%2f',
+    'skills/' + 'x'.repeat(97),
+  ])
+    assert.equal(resolve(path, all, 'A'), undefined, path)
+})
+
+test('授权只对具体操作生效，根页面可见不代表可读深链', () => {
+  for (const [path, permission] of [
+    ['agents/edit/a/d', 'agents.save'],
+    ['agents/drafts', 'agents.available'],
+    ['agents/grants/a/1', 'grants.list'],
+    ['chat/job/j', 'jobs.submit'],
+    ['tasks/j', 'jobs.list'],
+    ['governance/c', 'governance.list'],
+    ['catalog/soul/s/1', 'catalog.list'],
+    ['quota/q', 'budget.quota'],
+  ]) {
+    const can = (value: string) => value === permission
+    assert.ok(resolve(path.split('/')[0], can, 'A'), path)
+    assert.equal(resolve(path, can, 'A'), undefined, path)
+  }
+  for (const path of [
+    'agents/new',
+    'agents/edit/a/d',
+    'agents/drafts',
+    'agents/versions',
+    'catalog/skill/s/1',
+  ])
+    assert.equal(resolve(path, all, null), undefined, path)
+})
+
+test('装配失败保留恢复动作，只重试当前配置接口', async (t) => {
+  const calls: string[] = []
+  const replies = [
+    () => new Response('内部配置', { status: 404 }),
+    () => Response.json({ backend: 'legacy', schemaVersion: 'DB03' }),
+    () => {
+      throw new DOMException('内部配置', 'TimeoutError')
+    },
+    () => new Response('内部配置', { status: 403 }),
+    () => Response.json({ backend: 'hono', schemaVersion: 'DB03' }),
+  ]
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    calls.push(url)
+    return replies.shift()!()
+  })
+  const { imports, mount } = visit(t, 'reviews')
+  imports['utils/request/platform'] = platform
+  const page = await mount('App', { routes })
+  for (const expected of [/尚未配置/, /无法识别/, /超时/, /没有操作权限/]) {
+    assert.equal(page.ready.value, false)
+    assert.match(page.problem.value, expected)
+    assert.doesNotMatch(page.problem.value, /内部配置/)
+    await page.boot()
+  }
+  assert.equal(page.ready.value, true)
+  assert.equal(page.problem.value, '')
+  assert.deepEqual(calls, Array(5).fill('/api/v1/profile'))
+})
+
+test('取消离开时还原草稿地址，切换后浏览器后退不在新空间打开同名内容', async (t) => {
+  let accept = false
+  const address = { hash: '#agents/edit/a/d' }
+  const history = {
+    state: null as null | { scope: string },
+    replaceState(value: { scope: string }, _: string, target?: string) {
+      this.state = value
+      if (target) address.hash = target
+    },
+    pushState(value: { scope: string }, _: string, target: string) {
+      this.replaceState(value, '', target)
     },
   }
-  assert.deepEqual(menu(granted), [
-    'home chat tasks reviews business knowledge',
-    'agents environments gateway',
-  ])
-  for (const path of [
-    'home',
-    'chat/id/A/session',
-    'tasks',
-    'reviews',
-    'business',
-    'knowledge',
-    'agents',
-    'environments',
-    'gateway',
-  ]) {
-    assert.equal(resolve({ ...granted, path })?.authorized, true, path)
-    assert.ok(resolve({ ...owner, path }) && !resolve({ ...owner, path })?.authorized, path)
-  }
-})
-
-test('编辑、已发布版本与跨团队连接管理分别核对目标和身份', () => {
-  const active = {
-    id: 'a',
-    owner: 'm',
-    draft: emptyConfig(''),
-    rev: 1,
-    releases: [],
-    live: null,
-    updated: 1,
-    created: 1,
-  }
-  assert.equal(resolve({ ...owner, path: 'edit/missing/A' }), undefined)
-  assert.equal(resolve({ ...owner, path: 'edit/a/A', active })?.fullscreen, true)
-  assert.equal(resolve({ ...visitor, path: 'use/a/A', active }), undefined)
-  assert.equal(resolve({ ...visitor, path: 'use/a/A', active: { ...active, live: 1 } })?.activeMenu, 'chat')
-  const operator = { ...visitor, state: { ...member, me: { ...member.me, operator: true } } }
-  assert.equal(resolve({ ...owner, path: 'connections/B' }), undefined)
-  assert.equal(resolve({ ...operator, path: 'connections' }), undefined)
-  assert.equal(resolve({ ...operator, path: 'connections/B' })?.activeMenu, 'models')
-  assert.equal(resolve({ ...operator, path: 'platform' })?.key, 'platform')
-})
-
-test('取消放弃草稿时还原原地址，确认后按深链团队重新加载', async (t) => {
-  let accept = false
-  const browser = Object.assign(new EventTarget(), { confirm: () => accept, scrollTo() {} })
-  const address = { hash: '#edit/new/A' }
-  for (const [key, value] of Object.entries({ location: address, localStorage: {}, window: browser })) {
+  const browser = Object.assign(new EventTarget(), { confirm: () => accept, history })
+  for (const [key, value] of Object.entries({ location: address, window: browser })) {
     const original = Object.getOwnPropertyDescriptor(globalThis, key)
     Object.defineProperty(globalThis, key, { configurable: true, value })
     t.after(() => {
@@ -160,36 +180,52 @@ test('取消放弃草稿时还原原地址，确认后按深链团队重新加�
       else Reflect.deleteProperty(globalThis, key)
     })
   }
-  const { data } = await import('../../../src/composables/useSession.ts')
   const { ui } = await import('../../../src/composables/useUi.ts')
-  const { current, go, listenForNavigation, routeTeam } = await import('../../../src/router/navigation.ts')
-  data.value = member
-  const loads: string[] = []
-  const stop = listenForNavigation(async () => {
-    loads.push(routeTeam.value)
-  })
+  const { current, go, listenForNavigation, requestedSpace, resetNavigation } =
+    await import('../../../src/router/navigation.ts')
+  const stop = listenForNavigation()
+  const previous = history.state
   ui.dirty = true
   go('home')
-  assert.equal(current.value, 'edit/new/A')
-  address.hash = '#chat/a/B/session'
+  assert.equal(current.value, 'agents/edit/a/d')
   browser.dispatchEvent(new Event('hashchange'))
-  assert.equal(address.hash, 'edit/new/A')
+  address.hash = '#tasks/j'
+  browser.dispatchEvent(new Event('hashchange'))
+  assert.equal(address.hash, '#agents/edit/a/d')
   assert.equal(ui.dirty, true)
-  assert.deepEqual(loads, [])
+  assert.equal(browser.dispatchEvent(new Event('beforeunload', { cancelable: true })), false)
   accept = true
-  address.hash = '#chat/a/B/session'
-  browser.dispatchEvent(new Event('hashchange'))
-  assert.equal(current.value, 'chat/a/B/session')
+  go('tasks/j')
+  assert.equal(current.value, 'tasks/j')
   assert.equal(ui.dirty, false)
-  assert.deepEqual(loads, ['B'])
+  resetNavigation('B')
+  assert.equal(requestedSpace(), 'B')
+  go('tasks/new')
+  assert.equal(Reflect.get(history.state!, 'space'), 'B')
+  go('home')
+  assert.equal(current.value, 'home')
+  assert.notDeepEqual(history.state, previous)
+  history.state = previous
+  address.hash = '#agents/edit/a/d'
+  for (const event of ['popstate', 'hashchange']) browser.dispatchEvent(new Event(event))
+  assert.equal(current.value, 'unavailable')
+  assert.equal(address.hash, '#unavailable')
+  assert.equal(Reflect.get(history.state!, 'space'), 'B')
+  assert.equal(resolve(current.value, all, 'B'), undefined)
   stop()
-  address.hash = '#chat/a/C/session'
+  address.hash = '#home'
   browser.dispatchEvent(new Event('hashchange'))
-  assert.deepEqual(loads, ['B'])
+  assert.equal(current.value, 'unavailable')
+})
+
+test('正式工作台的全部页面与组件模板均可编译', () => {
+  const files = globSync('**/*.vue', { cwd: new URL('../../../src/', import.meta.url) })
+  assert.ok(files.includes('App.vue'))
+  for (const file of files) compileView(file)
 })
 
 test('页面加载失败时保留未保存的草稿，提供手动刷新提示', async (t) => {
-  const { studio, read, imports } = visit(t, 'edit/new/A', {})
+  const { studio, read, imports } = visit(t, 'agents/new')
   studio.ui.dirty = true
   const placeholder = 'components/ViewState/index.vue'
   imports[placeholder] = read(placeholder, true)

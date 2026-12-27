@@ -177,6 +177,9 @@ onMounted(() => run(refresh))
         <p>核对异常影响，登记跟进和复核结果，确认处理完成后结案。</p>
       </div>
       <div class="p-row">
+        <Btn v-if="can('capabilities.repair')" class="secondary" :why="pending" @click="go('catalog')"
+          >核对目录异常</Btn
+        >
         <Btn class="secondary" :why="pending" @click="leave() && run(refresh)">刷新</Btn>
         <Btn
           v-if="can('governance.scan')"

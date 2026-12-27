@@ -1,3 +1,4 @@
+import { stockBinding } from './db03-tool-samples.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agentId, allow, baseConfig, journey, readyRelease, route } from './db03-journey.mjs'
@@ -46,13 +47,15 @@ async function team(t, inventory = false, collaboration = false) {
             sku: 'MILK-01',
           },
         ]
-        stack = await prepareInventory(t, f, tenant.staffInventory)
+        stack = await prepareInventory(t, f, tenant.staffInventory, inventory.positions)
       }
     },
   })
   const target = await readyRelease(f, {
     purpose: 'staff',
-    ...(inventory ? { config: { ...baseConfig, tools: ['stock_lookup'] }, fields: ['text', 'tools'] } : {}),
+    ...(inventory
+      ? { config: { ...baseConfig, tools: ['stock_lookup'].map(stockBinding) }, fields: ['text', 'tools'] }
+      : {}),
   })
   const command = (action, body, user = 'admin') => f.ok(api + action, body, user)
   const rejected = (status, code, action, body, user = 'admin') =>
@@ -974,12 +977,12 @@ test('T30 事件按企业、来源和规则去重，异文冲突，跨修订、�
   )
 })
 
-async function prepareInventory(t, f, grants) {
+async function prepareInventory(t, f, grants, positions = ['pos01']) {
   const { startEnterprise } = await import('./db03-enterprise-fixture.mjs')
   const { sha, browser, random } = await import('../authorization/support.mjs')
   const s = await startEnterprise(t, f, {
     oidc: true,
-    positions: ['pos01'],
+    positions,
     accounts: [
       {
         id: 'pos01',
@@ -1033,46 +1036,52 @@ async function prepareInventory(t, f, grants) {
   return { ...s, consent }
 }
 
+async function inventoryPlans(t, options = {}) {
+  const context = await team(t, options)
+  const { command, rejected, activate, assignment, bind } = context
+  const hired = await activate()
+  const personal = await command('assignments/bind', {
+    ...bind,
+    mode: 'delegated',
+    expectedRevision: hired.revision,
+    requestId: 'personal',
+  })
+  const plan = {
+    staffId: 'counter',
+    planId: 'check',
+    assignmentId: assignment.assignmentId,
+    kind: 'event',
+    source: 'W',
+    text: '检查登记商品可用库存',
+    hours: 24,
+    expectedRevision: 0,
+    requestId: 'check',
+    inventoryId: 'count',
+  }
+  await rejected(403, 'FORBIDDEN', 'plans/save', { ...plan, inventoryId: 'assisted', requestId: 'wrong' })
+  await rejected(400, 'INVALID_REQUEST', 'plans/save', { ...plan, sku: 'OTHER', requestId: 'unbound' })
+  await command('plans/save', plan)
+  await command('plans/save', {
+    ...plan,
+    planId: 'assisted',
+    inventoryId: 'assisted',
+    assignmentId: personal.assignmentId,
+    requestId: 'delegated',
+  })
+  const trigger = (planId, eventId, requestId) =>
+    command(
+      'plans/triggerOnce',
+      { planId, source: 'W', eventId, businessId: 'incoming', requestId },
+      'reviewer',
+    )
+  return { ...context, trigger }
+}
+
 test(
   'T30 DB03 岗位与本人只用各自登记的库存派工，事件复送及撤权不重复发件',
   { timeout: 120000 },
   async (t) => {
-    const { f, provider, command, rejected, activate, assignment, bind, stack } = await team(t, true)
-    const hired = await activate()
-    const personal = await command('assignments/bind', {
-      ...bind,
-      mode: 'delegated',
-      expectedRevision: hired.revision,
-      requestId: 'personal',
-    })
-    const plan = {
-      staffId: 'counter',
-      planId: 'check',
-      assignmentId: assignment.assignmentId,
-      kind: 'event',
-      source: 'W',
-      text: '检查登记商品可用库存',
-      hours: 24,
-      expectedRevision: 0,
-      requestId: 'check',
-      inventoryId: 'count',
-    }
-    await rejected(403, 'FORBIDDEN', 'plans/save', { ...plan, inventoryId: 'assisted', requestId: 'wrong' })
-    await rejected(400, 'INVALID_REQUEST', 'plans/save', { ...plan, sku: 'OTHER', requestId: 'unbound' })
-    await command('plans/save', plan)
-    await command('plans/save', {
-      ...plan,
-      planId: 'assisted',
-      inventoryId: 'assisted',
-      assignmentId: personal.assignmentId,
-      requestId: 'delegated',
-    })
-    const trigger = (planId, eventId, requestId) =>
-      command(
-        'plans/triggerOnce',
-        { planId, source: 'W', eventId, businessId: 'incoming', requestId },
-        'reviewer',
-      )
+    const { f, provider, command, rejected, stack, trigger } = await inventoryPlans(t)
     const before = provider.calls.length
     const assignments = (await command('list', {})).items[0].assignments
     assert.deepEqual(assignments.find((r) => r.mode === 'position').inventory, [
@@ -1132,3 +1141,77 @@ test(
     )
   },
 )
+
+test('AC17/65 同一发布版本核对本人、岗位、外部代办、应用与岗位委托的实际发件域', async (t) => {
+  const { portalClient, continueCall, lookup } = await import('../authorization/stack.mjs')
+  const { f, target, trigger, stack } = await inventoryPlans(t)
+  const chat = await route(f, target.version, { key: 'chat', fields: ['text', 'tools'] })
+  const tool = 'stock_lookup'
+  const { jobId } = await f.ok('/api/jobs', {
+    text: '查本店库存',
+    agentId,
+    tool: stockBinding(tool),
+    basisId: chat.basisId,
+    submissionId: 'query',
+  })
+  const post = (op, input) => f.ok('/api/v1/enterprise/' + op, { requestId: op, ...input })
+  const ready = await post('prepare', { jobId, tool, args: lookup, step: 'stock', ordinal: 1 })
+  const waiting = await post('dispatch', { id: ready.id, expectedRevision: ready.revision })
+  assert.equal(waiting.status, 'interaction_required')
+  await stack.authorize(waiting.url)
+  const own = await post('continue', { id: ready.id, expectedRevision: waiting.revision })
+  assert.equal(own.result.available, 120)
+  await trigger('check', 'E1', 'assigned')
+  const portal = await portalClient(stack)
+  assert.equal(
+    (await continueCall(stack, portal, tool, lookup)).result.result.structuredContent.available,
+    120,
+  )
+  const screen = await portalClient(stack, true)
+  assert.equal((await screen.call(tool, lookup)).result.structuredContent.available, 120)
+  for (const [name, args] of [
+    [tool, { ...lookup, actor: 'admin' }],
+    ['submit_outbound', { ...lookup, quantity: 1 }],
+  ]) {
+    const denied = await screen.call(name, args)
+    assert.ok(denied.result?.isError || denied.error)
+  }
+  await trigger('assisted', 'E2', 'delegated')
+  const rows = stack.wdb.prepare('SELECT actor,client,duty,credential FROM dispatch ORDER BY rowid').all()
+  assert.deepEqual(
+    rows.map((r) => [r.actor, r.client, r.duty ? JSON.parse(r.duty).position : null]),
+    [
+      ['admin', 'workbench', null],
+      ['pos01', 'workbench', 'pos01'],
+      ['admin', 'portal', null],
+      ['screenW', 'screenW', null],
+      ['admin', 'workbench', 'pos01'],
+    ],
+  )
+  assert.equal(new Set(rows.map((r) => r.credential)).size, 5)
+  const calls = stack.gdb
+    .prepare("SELECT source,policy,domain FROM calls WHERE state='finished' ORDER BY rowid")
+    .all()
+  assert.deepEqual(
+    calls.map((x) => x.source),
+    ['first', 'enterprise', 'first', 'machine', 'enterprise'],
+  )
+  assert.equal(new Set(calls.map((r) => r.domain)).size, 5)
+  assert.equal(new Set(calls.map((r) => r.policy)).size, 1)
+  assert.equal(stack.count('applications'), 0)
+})
+
+test('AC17 原人有仓库权限也不能绕过岗位的仓库限制', async (t) => {
+  const { f, stack, trigger, command } = await inventoryPlans(t, { positions: ['unrelated'] })
+  for (const plan of ['check', 'assisted']) {
+    const item = await trigger(plan, 'evt-' + plan, 'wrong-' + plan)
+    const result = await command('cases/read', { caseId: item.caseId })
+    const call = f.sql((db) =>
+      db.prepare('SELECT state,receipt_ref FROM m_enterprise_call WHERE job_id=?').get(item.jobId),
+    )
+    assert.equal(call.state, 'unknown')
+    assert.equal(call.receipt_ref, null)
+    assert.ok(!result.answer)
+  }
+  assert.equal(stack.count('dispatch'), 0)
+})

@@ -1,16 +1,19 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
 import static io.mira.platform.DomainInput.changed;
 import static io.mira.platform.DomainInput.conflict;
 import static io.mira.platform.DomainInput.found;
 import static io.mira.platform.DomainInput.object;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /** Incidents carry a correlation id. Resolving one never changes a job, a bill or an external receipt. */
 final class Db03GovernanceLog {
@@ -52,98 +55,142 @@ final class Db03GovernanceLog {
         });
     }
 
-    private List<Map<String, Object>> systemEvents(Db03Actor actor, JsonNode input) {
+    private List<GovernanceStore.LogReadView> systemEvents(Db03Actor actor, JsonNode input) {
         access.require(actor, "log.read");
         Fields.shape(input, "requestId", "traceIds");
         var ids = DomainInput.ids(input, "traceIds", 100);
         if (ids.isEmpty()) throw Failure.invalid();
-        return ids.stream().map(id -> found(db.one("log.export", actor.tenant(), id)).fields()).toList();
+        return ids.stream()
+                .map(
+                        id ->
+                                found(
+                                        db.governance.read(
+                                                new GovernanceStore.LogExport(actor.tenant(), id))))
+                .toList();
     }
 
     private Object read(Db03Actor actor, String operation, JsonNode in) {
         String tenant = actor.tenant();
         return switch (operation) {
-            case "log.read" -> Map.of("items", access.history(operation, tenant, in, row -> row.text("traceId"))
-                    .stream().map(Database.Row::fields).toList());
+            case "log.read" ->
+                    Map.of(
+                            "items",
+                            access.history(
+                                    in,
+                                    before ->
+                                            db.governance.list(
+                                                    new GovernanceStore.LogRead(tenant, before)),
+                                    before ->
+                                            db.governance.list(
+                                                    new GovernanceStore.LogReadAt(tenant, before)),
+                                    GovernanceStore.LogReadView::traceId));
             case "governance.list" -> {
-                DomainInput.only(in, "after");
+                Fields.only(in, "after");
                 String after = in.has("after") ? Fields.id(in, "after") : "";
-                yield Map.of("items", db.all("governance.list", tenant, actor.actor(), after).stream()
-                        .map(Database.Row::fields).toList());
+                yield Map.of(
+                        "items",
+                        db.governance.list(
+                                new GovernanceStore.GovernanceList(tenant, actor.actor(), after)));
             }
             case "governance.inspect" -> {
                 Fields.shape(in, "incidentId");
                 var row = incident(actor, in);
                 var result = summary(row);
-                var history = db.all("governance.facts", tenant, row.text("incident_id"));
+                var history =
+                        db.governance.list(
+                                new GovernanceStore.GovernanceFacts(tenant, row.incident_id()));
                 var facts = result.putArray("facts");
                 for (var fact : history)
-                    facts.addObject().put("revision", fact.number("revision")).put("decision", fact.text("decision"))
-                            .put("occurredMs", fact.number("occurredMs"));
-                var source = access.content(actor, "incident.source", row.text("source_ref"));
+                    facts.addObject()
+                            .put("revision", fact.revision())
+                            .put("decision", fact.decision())
+                            .put("occurredMs", fact.occurredMs());
+                var source = access.content(actor, "incident.source", row.source_ref());
                 var permissions = access.permissions(actor);
                 var review = review(actor, history);
                 result.put("independentReviewRequired", review.independent());
                 var decisions = result.putArray("allowedDecisions");
-                if (!row.text("state").equals("resolved") && permissions.contains("governance.resolve"))
+                if (!row.state().equals("resolved") && permissions.contains("governance.resolve"))
                     review.allowed().forEach(decisions::add);
-                String category = row.text("category");
+                String category = row.category();
                 new Db03GovernanceOrigins(db, access, tenant).link(category, source);
                 if (!Db03GovernanceOrigins.allowed(permissions, category, source)) yield result;
                 boolean ledger = permissions.contains("budget.ledger");
-                if (row.text("category").startsWith("budget.") && permissions.contains("budget.alerts")) {
+                if (row.category().startsWith("budget.") && permissions.contains("budget.alerts")) {
                     result.put("alertId", source.get("source").textValue())
                             .put("reference", source.get("origin").textValue());
                 }
                 boolean metered = source.has("meterOrigin");
-                if (ledger && metered) charge(result, tenant, source.path("meterOrigin").textValue());
+                if (ledger && metered)
+                    charge(result, tenant, source.path("meterOrigin").textValue());
                 if (source.has("jobId")) {
-                    Database.Row job;
+                    JobsStore.JobGetView job;
                     try {
                         job = jobs.requireJob(actor, source.get("jobId").textValue());
                     } catch (Failure denied) {
                         if (denied.status >= 500) throw denied;
                         yield result;
                     }
-                    result.put("jobId", job.text("job_id")).put("version", job.number("version"))
-                            .put("jobState", job.text("state"));
-                    var submission = db.one("trace.basis", tenant, job.text("job_id"));
-                    if (submission != null) result.put("submissionId", submission.text("submission_id"));
-                    if (metered && permissions.contains("enterprise.receipt")
-                            && access.config().capabilities().contains("enterprise")) business(result, tenant, source, false);
-                    // Older job alerts recorded the attempt as origin. A log gap's origin is only the job.
+                    result.put("jobId", job.job_id())
+                            .put("version", job.version())
+                            .put("jobState", job.state());
+                    var submission =
+                            db.governance.read(
+                                    new GovernanceStore.TraceBasis(tenant, job.job_id()));
+                    if (submission != null) result.put("submissionId", submission.submission_id());
+                    if (metered
+                            && permissions.contains("enterprise.receipt")
+                            && access.config().capabilities().contains("enterprise"))
+                        business(result, tenant, source, false);
+                    // Older job alerts recorded the attempt as origin. A log gap's origin is only
+                    // the job.
                     String attempt = source.path("attemptId").textValue();
-                    if (attempt == null && row.text("category").startsWith("job."))
+                    if (attempt == null && row.category().startsWith("job."))
                         attempt = source.path("origin").textValue();
-                    if (attempt == null || db.one("job.execution", tenant, job.text("job_id"), attempt) == null)
-                        yield result;
+                    if (attempt == null
+                            || db.jobs.read(
+                                            new JobsStore.JobExecution(
+                                                    tenant, job.job_id(), attempt))
+                                    == null) yield result;
                     result.put("attemptId", attempt);
                     if (ledger && !metered) charge(result, tenant, "job-" + attempt);
-                    if (!metered && permissions.contains("enterprise.receipt") && access.config().capabilities().contains("enterprise"))
+                    if (!metered
+                            && permissions.contains("enterprise.receipt")
+                            && access.config().capabilities().contains("enterprise"))
                         business(result, tenant, source, ledger);
                 }
                 yield result;
             }
             case "notices.list" -> {
                 access.require(actor, "governance.inspect");
-                DomainInput.only(in, "before", "after");
+                Fields.only(in, "before", "after");
                 if (in.has("before") != in.has("after")) throw Failure.invalid();
                 Long before = in.has("before") ? Fields.positive(in, "before") : null;
                 String after = in.has("after") ? Fields.id(in, "after") : "";
-                yield Map.of("items", db.all("notices.list", before, after, tenant, actor.actor(), System.currentTimeMillis())
-                        .stream().map(Database.Row::fields).toList());
+                yield Map.of(
+                        "items",
+                        db.governance.list(
+                                new GovernanceStore.NoticesList(
+                                        before,
+                                        after,
+                                        tenant,
+                                        actor.actor(),
+                                        System.currentTimeMillis())));
             }
             case "notices.settings" -> {
                 Fields.shape(in);
-                var settings = db.one("notices.settings", actor.actor(), tenant);
-                yield settings == null ? Map.of("enabled", 0, "revision", 0,
-                        "consent", 0, "consentRevision", 0) : settings.fields();
+                var settings =
+                        db.governance.read(
+                                new GovernanceStore.NoticesSettings(actor.actor(), tenant));
+                yield settings == null
+                        ? Map.of("enabled", 0, "revision", 0, "consent", 0, "consentRevision", 0)
+                        : settings;
             }
             case "notices.receipt" -> {
                 Fields.shape(in, "noticeId");
                 String id = Fields.id(in, "noticeId");
                 notice(actor, id, false);
-                yield found(db.one("notices.receipt", tenant, id)).fields();
+                yield found(db.governance.read(new GovernanceStore.NoticesReceipt(tenant, id)));
             }
             default -> throw Failure.invisible();
         };
@@ -151,61 +198,83 @@ final class Db03GovernanceLog {
 
     private void pinJob(ObjectNode context, String tenant, String job, String attempt) {
         context.put("jobId", job);
-        var current = db.one("job.get", tenant, job);
+        var current = db.jobs.read(new JobsStore.JobGet(tenant, job));
         if (current == null) return;
-        if (attempt == null) attempt = current.text("attempt_id");
+        if (attempt == null) attempt = current.attempt_id();
         context.put("attemptId", attempt);
-        if (!access.config().capabilities().contains("enterprise") || !attempt.equals(current.text("attempt_id")))
-            return;
-        var step = db.one("job.purchase", tenant, job);
-        if (step == null) step = db.one("job.stepInfo", tenant, job, "tool");
-        if (step == null || step.text("call_id") == null) return;
-        String call = step.text("call_id");
-        context.put("stepId", step.text("step_id")).put("callId", call);
-        if (step.text("operation_id") != null) context.put("operationId", step.text("operation_id"));
-        var sent = db.one("enterprise.consumed", tenant, call);
-        if (sent != null) context.put("outboxId", sent.text("outbox_id"));
+        if (!access.config().capabilities().contains("enterprise")
+                || !attempt.equals(current.attempt_id())) return;
+        var step = db.jobs.read(new JobsStore.JobPurchase(tenant, job));
+        if (step == null) step = db.jobs.read(new JobsStore.JobStepInfo(tenant, job, "tool"));
+        if (step == null || step.call_id() == null) return;
+        String call = step.call_id();
+        context.put("stepId", step.step_id()).put("callId", call);
+        if (step.operation_id() != null) context.put("operationId", step.operation_id());
+        var sent = db.enterprise.read(new EnterpriseStore.EnterpriseConsumed(tenant, call));
+        if (sent != null) context.put("outboxId", sent.outbox_id());
     }
 
     private void business(ObjectNode result, String tenant, JsonNode context, boolean ledger) {
         String call = context.path("callId").textValue();
         if (call == null) return;
-        var original = db.one("enterprise.call", tenant, call);
-        if (original == null || !context.path("jobId").textValue().equals(original.text("job_id"))) return;
+        var original = db.enterprise.read(new EnterpriseStore.EnterpriseCall(tenant, call));
+        if (original == null || !context.path("jobId").textValue().equals(original.job_id()))
+            return;
         result.put("callId", call).put("stepId", context.path("stepId").textValue());
         if (context.has("operationId")) result.put("operationId", context.get("operationId").textValue());
         if (ledger && context.has("outboxId")) {
             String outbox = context.get("outboxId").textValue();
-            if (db.one("enterprise.lookup", tenant, outbox, call) != null)
-                charge(result, tenant, "enterprise/" + outbox);
+            if (db.enterprise.read(new EnterpriseStore.EnterpriseLookup(tenant, outbox, call))
+                    != null) charge(result, tenant, "enterprise/" + outbox);
         }
     }
 
     private void charge(ObjectNode result, String tenant, String origin) {
-        var row = db.one("budget.call", tenant, origin);
+        var row = db.budget.read(new BudgetStore.BudgetCall(tenant, origin));
         if (row == null) return;
-        var item = result.withArray("charges").addObject().put("reference", Secrets.hash(tenant, origin))
-                .put("purpose", row.text("purpose")).put("priceRevision", row.number("price_rev"))
-                .put("state", row.text("state")).put("maximumE8", row.number("max_e8"));
-        if (row.fields().get("revision") != null) item.put("actualE8", row.number("amount_e8"));
+        var item =
+                result.withArray("charges")
+                        .addObject()
+                        .put("reference", Secrets.hash(tenant, origin))
+                        .put("purpose", row.purpose())
+                        .put("priceRevision", row.price_rev())
+                        .put("state", row.state())
+                        .put("maximumE8", row.max_e8());
+        if (row.revision() != null) item.put("actualE8", row.amount_e8());
     }
 
-    private Database.Row incident(Db03Actor actor, JsonNode in) {
+    private GovernanceStore.GovernanceIncidentView incident(Db03Actor actor, JsonNode in) {
         access.require(actor, "governance.inspect");
-        return found(db.one("governance.incident", actor.tenant(), Fields.id(in, "incidentId"), actor.actor()));
+        return found(
+                db.governance.read(
+                        new GovernanceStore.GovernanceIncident(
+                                actor.tenant(), Fields.id(in, "incidentId"), actor.actor())));
     }
 
-    private static ObjectNode summary(Database.Row row) {
-        var body = object().put("incidentId", row.text("incident_id")).put("revision", row.number("revision"))
-                .put("state", row.text("state")).put("traceId", row.text("trace_id"))
-                .put("category", row.text("category")).put("occurredMs", row.number("occurred_ms"));
-        if (row.fields().get("expected_count") != null)
-            body.put("expected", row.number("expected_count")).put("observed", row.number("observed_count"));
+    private static ObjectNode summary(GovernanceStore.GovernanceIncidentView row) {
+        var body =
+                object().put("incidentId", row.incident_id())
+                        .put("revision", row.revision())
+                        .put("state", row.state())
+                        .put("traceId", row.trace_id())
+                        .put("category", row.category())
+                        .put("occurredMs", row.occurred_ms());
+        if (row.expected_count() != null)
+            body.put("expected", row.expected_count()).put("observed", row.observed_count());
         return body;
     }
 
     private void notifyOwner(String tenant, String id, long revision, String recipient, long now) {
-        changed(db.update("notices.intent", tenant, Database.id(), recipient, id, revision, now, now + 2_592_000_000L));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.NoticesIntent(
+                                tenant,
+                                Database.id(),
+                                recipient,
+                                id,
+                                revision,
+                                now,
+                                now + 2_592_000_000L)));
     }
 
     private Object scan(Db03Actor actor, JsonNode input) {
@@ -215,50 +284,72 @@ final class Db03GovernanceLog {
         String batch = Database.id();
         long now = System.currentTimeMillis();
         int created = 0;
-        db.update("governance.policy", tenant);
-        changed(db.update("governance.batch", tenant, batch, now, actor.actor()));
+        db.governance.write(new GovernanceStore.GovernancePolicy(tenant));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.GovernanceBatch(tenant, batch, now, actor.actor())));
         var origins = new Db03GovernanceOrigins(db, access, tenant);
-        for (var signal : db.all("governance.scan", tenant, now - 60_000L)) {
-            String category = signal.text("category");
-            String source = signal.text("source");
-            String trace = Secrets.hash("incident", tenant, category, source, signal.text("origin"));
-            if (db.update("governance.event", tenant, batch, trace, category, signal.number("occurred")) == 0)
-                continue;
+        for (var signal :
+                db.governance.list(new GovernanceStore.GovernanceScan(tenant, now - 60_000L))) {
+            String category = signal.category();
+            String source = signal.source();
+            String trace = Secrets.hash("incident", tenant, category, source, signal.origin());
+            if (db.governance.write(
+                            new GovernanceStore.GovernanceEvent(
+                                    tenant, batch, trace, category, signal.occurred()))
+                    == 0) continue;
             String id = Database.id();
             String impact = Database.id();
-            var context = object().put("source", source).put("origin", signal.text("origin"))
-                    .put("occurredMs", signal.number("occurred"));
+            var context =
+                    object().put("source", source)
+                            .put("origin", signal.origin())
+                            .put("occurredMs", signal.occurred());
             origins.link(category, context);
             if (category.startsWith("job.") || category.equals("log.gap"))
-                pinJob(context, tenant, source, category.equals("log.gap") ? null : signal.text("origin"));
+                pinJob(
+                        context,
+                        tenant,
+                        source,
+                        category.equals("log.gap") ? null : signal.origin());
             if (category.equals("log.gap"))
-                changed(db.update("governance.gap", tenant, trace, signal.number("expected"), signal.number("observed")));
+                changed(
+                        db.governance.write(
+                                new GovernanceStore.GovernanceGap(
+                                        tenant, trace, signal.expected(), signal.observed())));
             String ref = access.putContent(actor, "incident.source", context);
-            changed(db.update("governance.impact", tenant, impact, trace, ref));
-            changed(db.update("governance.open", tenant, id, impact, actor.actor(), now));
-            changed(db.update("governance.fact", tenant, id, 1, actor.actor(), "detected", now));
+            changed(
+                    db.governance.write(
+                            new GovernanceStore.GovernanceImpact(tenant, impact, trace, ref)));
+            changed(
+                    db.governance.write(
+                            new GovernanceStore.GovernanceOpen(
+                                    tenant, id, impact, actor.actor(), now)));
+            changed(
+                    db.governance.write(
+                            new GovernanceStore.GovernanceFact(
+                                    tenant, id, 1, actor.actor(), "detected", now)));
             notifyOwner(tenant, id, 1, actor.actor(), now);
             created++;
         }
-        changed(db.update("governance.cursor", tenant, now, batch));
+        changed(db.governance.write(new GovernanceStore.GovernanceCursor(tenant, now, batch)));
         return Map.of("created", created, "batchId", batch, "scannedAt", now);
     }
 
     private record Review(List<String> allowed, boolean independent) {}
 
     // Handovers only change ownership. A pending repair still needs an independent review.
-    private Review review(Db03Actor actor, List<Database.Row> history) {
+    private Review review(Db03Actor actor, List<GovernanceStore.GovernanceFactsView> history) {
         String stage = "detected";
         boolean repaired = false;
         String pendingRepair = null;
         for (var fact : history) {
-            String decision = fact.text("decision");
+            String decision = fact.decision();
             if (decision.equals("assigned")) continue;
             stage = decision;
             if (decision.equals("reviewed")) pendingRepair = null;
             if (decision.equals("remediated")) {
                 repaired = true;
-                pendingRepair = fact.text("actor");
+                pendingRepair = fact.actor();
             }
         }
         boolean ownRepair = pendingRepair != null && (actor.actor().equals(pendingRepair)
@@ -278,18 +369,27 @@ final class Db03GovernanceLog {
     private Object decide(Db03Actor actor, String op, JsonNode input) {
         String tenant = actor.tenant();
         var row = incident(actor, input);
-        String id = row.text("incident_id");
+        String id = row.incident_id();
         long now = System.currentTimeMillis();
         if (op.equals("governance.export")) {
             Fields.shape(input, "requestId", "incidentId");
             String export = Database.id();
             var body = summary(row);
             String content = access.putContent(actor, "governance.export", body);
-            changed(db.update("governance.export", tenant, export, actor.actor(), id, content, now, now + 900_000));
+            changed(
+                    db.governance.write(
+                            new GovernanceStore.GovernanceExport(
+                                    tenant,
+                                    export,
+                                    actor.actor(),
+                                    id,
+                                    content,
+                                    now,
+                                    now + 900_000)));
             return Map.of("exportId", export, "summary", body);
         }
         long revision = Fields.positive(input, "expectedRevision");
-        if (revision != row.number("revision") || row.text("state").equals("resolved")) throw conflict();
+        if (revision != row.revision() || row.state().equals("resolved")) throw conflict();
         String recipient = actor.actor();
         String state;
         String decision;
@@ -303,40 +403,77 @@ final class Db03GovernanceLog {
             decision = "assigned";
         } else {
             Fields.shape(input, "requestId", "incidentId", "expectedRevision", "decision");
-            decision = DomainInput.choice(input, "decision", "reviewed", "false_positive",
+            decision = Fields.choice(input, "decision", "reviewed", "false_positive",
                     "remediated", "follow_up", "restored", "closed");
-            var review = review(actor, db.all("governance.facts", tenant, id));
+            var review =
+                    review(
+                            actor,
+                            db.governance.list(new GovernanceStore.GovernanceFacts(tenant, id)));
             if (review.independent() && decision.equals("reviewed")) throw Failure.forbidden();
             if (!review.allowed().contains(decision)) throw conflict();
             state = decision.equals("closed") || decision.equals("false_positive") ? "resolved" : "open";
         }
-        changed(db.update("governance.advance", recipient, state, now, tenant, id, actor.actor(), revision));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.GovernanceAdvance(
+                                recipient, state, now, tenant, id, actor.actor(), revision)));
         if (!state.equals("resolved")) notifyOwner(tenant, id, revision + 1, recipient, now);
-        changed(db.update("governance.fact", tenant, id, revision + 1, actor.actor(), decision, now));
-        changed(db.update("governance.review", tenant, row.text("impact_id"), revision + 1,
-                actor.actor(), decision, now));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.GovernanceFact(
+                                tenant, id, revision + 1, actor.actor(), decision, now)));
+        changed(
+                db.governance.write(
+                        new GovernanceStore.GovernanceReview(
+                                tenant,
+                                row.impact_id(),
+                                revision + 1,
+                                actor.actor(),
+                                decision,
+                                now)));
         return Map.of("incidentId", id, "state", state, "revision", revision + 1);
     }
 
     private Object configure(Db03Actor actor, String op, JsonNode in) {
         Fields.shape(in, "requestId", "expectedRevision", "enabled");
-        long expected = DomainInput.expected(in);
+        long expected = Fields.expected(in);
         int enabled = Fields.bool(in, "enabled") ? 1 : 0;
         boolean route = op.equals("notices.route");
         String tenant = actor.tenant();
-        var installed = db.one("notices.routeGet", tenant);
+        var installed = db.governance.read(new GovernanceStore.NoticesRouteGet(tenant));
         if (!route && installed == null) throw conflict();
-        var current = route ? installed : db.one("notices.consentGet", tenant, actor.actor());
-        if ((current == null ? 0 : current.number("revision")) != expected) throw conflict();
-        if (route) changed(db.update("notices.route", tenant, enabled, expected));
-        else changed(db.update("notices.consent", tenant, actor.actor(), enabled, expected));
+        var current =
+                route
+                        ? installed
+                        : db.governance.read(
+                                new GovernanceStore.NoticesConsentGet(tenant, actor.actor()));
+        if ((current == null ? 0 : current.revision()) != expected) throw conflict();
+        if (route)
+            changed(
+                    db.governance.write(
+                            new GovernanceStore.NoticesRoute(tenant, enabled, expected)));
+        else
+            changed(
+                    db.governance.write(
+                            new GovernanceStore.NoticesConsent(
+                                    tenant, actor.actor(), enabled, expected)));
         return Map.of("channel", "inbox", "enabled", enabled == 1, "revision", expected + 1);
     }
 
-    private Database.Row notice(Db03Actor actor, String id, boolean sending) {
+    private GovernanceStore.NoticesCurrentView notice(Db03Actor actor, String id, boolean sending) {
         access.require(actor, "governance.inspect");
-        var current = found(db.one("notices.current", actor.tenant(), id, actor.actor(), System.currentTimeMillis()));
-        if (sending && db.one("notices.allowed", actor.tenant(), actor.actor()) == null) throw Failure.forbidden();
+        var current =
+                found(
+                        db.governance.read(
+                                new GovernanceStore.NoticesCurrent(
+                                        actor.tenant(),
+                                        id,
+                                        actor.actor(),
+                                        System.currentTimeMillis())));
+        if (sending
+                && db.governance.read(
+                                new GovernanceStore.NoticesAllowed(actor.tenant(), actor.actor()))
+                        == null) throw Failure.forbidden();
         return current;
     }
 
@@ -347,12 +484,16 @@ final class Db03GovernanceLog {
         var current = notice(actor, id, send);
         long now = System.currentTimeMillis();
         if (!send) {
-            db.update("notices.seen", actor.tenant(), id, actor.actor(), now);
-            return Map.of("incidentId", current.text("incident_id"), "revision", current.number("incident_rev"));
+            db.governance.write(
+                    new GovernanceStore.NoticesSeen(actor.tenant(), id, actor.actor(), now));
+            return Map.of("incidentId", current.incident_id(), "revision", current.incident_rev());
         }
-        var prior = db.one("notices.receipt", actor.tenant(), id);
-        if (prior != null) return prior.fields();
-        changed(db.update("notices.delivery", actor.tenant(), id, Database.id(), now));
-        return found(db.one("notices.receipt", actor.tenant(), id)).fields();
+        var prior = db.governance.read(new GovernanceStore.NoticesReceipt(actor.tenant(), id));
+        if (prior != null) return prior;
+        changed(
+                db.governance.write(
+                        new GovernanceStore.NoticesDelivery(
+                                actor.tenant(), id, Database.id(), now)));
+        return found(db.governance.read(new GovernanceStore.NoticesReceipt(actor.tenant(), id)));
     }
 }

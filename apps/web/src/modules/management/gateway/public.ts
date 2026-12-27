@@ -1,1 +1,1 @@
-export { gatewayPermissions } from './approval.ts'
+export { gatewayPermissions, managementFor } from './approval.ts'

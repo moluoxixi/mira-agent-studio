@@ -1,7 +1,7 @@
 import { packages, packageHash, resourcePath } from '../services/gateway/src/config.ts'
 // Provision private loopback instances for operator acceptance. Services can also
 // be started individually with their documented configuration file.
-import { createHash, randomBytes, generateKeyPairSync } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, generateKeyPairSync } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync, writeFileSync, mkdirSync, existsSync, lstatSync } from 'node:fs'
@@ -16,21 +16,30 @@ const inventory = resolve(process.env.MIRA_INVENTORY_ROOT || join(root, '..', 'm
 const key = () => randomBytes(32).toString('base64url')
 const password = () => randomBytes(16).toString('base64url')
 const [arg, selection, ...extra] = process.argv.slice(2)
+const backend = selection ?? (arg?.split('-')[0] === 'hono' ? 'hono' : 'java')
 if (
   extra.length ||
-  !['init', 'java', 'services', 'java-only'].includes(arg) ||
-  (selection !== undefined && (selection !== 'java' || !['init', 'services'].includes(arg)))
-) {
-  throw Error('请选择 init [java]、java、services [java] 或 java-only')
-}
+  !['init', 'java', 'hono', 'services', 'java-only', 'hono-only'].includes(arg) ||
+  !['java', 'hono'].includes(backend) ||
+  (selection !== undefined && !['init', 'services'].includes(arg))
+)
+  throw Error('请选择 init [java|hono]、java、hono、services [java|hono]、java-only 或 hono-only')
 const stockProfile = process.env.MIRA_STOCK_PROFILE ?? 'standard'
 await installation()
 async function installation() {
-  const home = join(parent, 'java')
+  const home = join(parent, backend)
   const file = (name) => join(home, name + '.json')
   const put = (name, data) =>
     writeFileSync(file(name), JSON.stringify(data, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
-  const get = (name) => JSON.parse(readFileSync(file(name), 'utf8'))
+  const get = (name) => {
+    const info = lstatSync(file(name))
+    if (!info.isFile() || info.mode & 0o077 || info.nlink !== 1) throw Error('安装配置须为私有普通文件')
+    try {
+      return JSON.parse(readFileSync(file(name), 'utf8'))
+    } catch {
+      throw Error('请核对安装配置 ' + file(name))
+    }
+  }
   const checkHome = () => {
     const info = lstatSync(home)
     if (!info.isDirectory() || info.mode & 0o077) throw Error('授权数据目录须为私有目录')
@@ -38,10 +47,11 @@ async function installation() {
   const allowed = ['stock.read', 'stock.submit', 'stock.receipt', 'stock.cancel']
   async function init() {
     if (!['standard', 'dpop', 'rotation', 'assigned'].includes(stockProfile)) throw Error('未知仓储授权配置')
-    // Keep the existing Java installation's port offset.
-    const port = Number(process.env.MIRA_AUTH_PORT || 58140) + 10
-    if (!Number.isInteger(port) || port < 1024 || port > 65530)
-      throw Error('请选择有效的连续端口。Java 起始端口为 MIRA_AUTH_PORT 加 10。')
+    const port = Number(
+      backend === 'java' ? (process.env.MIRA_PLATFORM_PORT ?? 58150) : (process.env.MIRA_HONO_PORT ?? 58160),
+    )
+    if (!Number.isInteger(port) || port < 1024 || port > 65530 || process.env.MIRA_AUTH_PORT !== undefined)
+      throw Error('请用 MIRA_PLATFORM_PORT 或 MIRA_HONO_PORT 指定工作台起始端口，预留后续 5 个连续端口。')
     const at = (n) => 'http://127.0.0.1:' + (port + n)
     const origin = at(0),
       issuer = at(1),
@@ -60,6 +70,7 @@ async function installation() {
       mkdirSync(d, { mode: 0o700 })
       return d
     }
+    directory('control')
     const witness = directory('witness')
     const tenant = 'qinghe',
       team = 'sales',
@@ -68,13 +79,40 @@ async function installation() {
       secret = key(),
       gatewayKey = key(),
       callbackKey = key()
-    const scheduler =
-      stockProfile === 'assigned'
-        ? { id: 'roster', key: key(), assignments: ['count', 'assisted'] }
-        : undefined
+    const assigned = stockProfile === 'assigned'
     const actors = ['operator', 'reviewer']
-    const members = scheduler ? [...actors, 'counter'] : actors
-    const subjects = members.map((actor) => ({ sub: actor, actor }))
+    const subjects = (assigned ? [...actors, 'counter'] : actors).map((actor) => ({ sub: actor, actor }))
+    const common = [
+      'spaces.list',
+      'spaces.members',
+      'enterprise.read',
+      'onboarding.readResult',
+      'skills.list',
+      'skills.read',
+      'budget.balance',
+    ]
+    const permissions = [
+      [
+        ...common,
+        'skills.save',
+        'skills.draft',
+        'skills.publish',
+        'skills.diff',
+        'audit.list',
+        'integration.status',
+        'enterprise.admin',
+        'onboarding.importTools',
+        'onboarding.verifyTools',
+        'onboarding.publishService',
+        'onboarding.retireService',
+        'enterprise.confirm',
+        'enterprise.receipt',
+        ...(assigned
+          ? ['staff.admin', 'staff.read', 'staff.supervise', 'staff.assign', 'staff.plan', 'staff.trigger']
+          : []),
+      ],
+      [...common, 'enterprise.review', 'onboarding.reviewOrder'],
+    ]
     const identity = directory('identity')
     const signer = generateKeyPairSync('ed25519'),
       intent = generateKeyPairSync('ed25519')
@@ -106,17 +144,7 @@ async function installation() {
         redirect: origin + '/api/oidc/callback',
         logout: origin + '/api/backchannel/logout',
         scopes: ['openid'],
-        actionCatalog: [
-          'stock.read',
-          'stock.receipt',
-          'stock.submit',
-          'stock.cancel',
-          'platform.approve',
-          'platform.read',
-          'platform.edit',
-          'platform.run',
-          'gateway.admin',
-        ],
+        actionCatalog: [...new Set(['app.enter', ...permissions.flat(), ...allowed, 'gateway.admin'])],
       },
       {
         id: 'portal',
@@ -164,46 +192,39 @@ async function installation() {
         callbackKey,
       })
     }
-    const eventsKey = key(),
+    const identityKey = key(),
+      eventsKey = key(),
       receiptKey = key()
     const events = [
       { client: downstream.id, target: gateway + '/gateway/v1/authority/events', key: eventsKey, all: true },
       {
         client: clientId,
         target: origin + '/api/enterprise/events',
-        key: createHash('sha256')
-          .update('events:' + secret)
-          .digest('base64url'),
+        key: identityKey,
+        authorityEpoch: 1,
       },
     ]
     // Registration only. Each user must grant a specific client, target and
     // action separately. Signing into the workbench never grants a delegation.
     const adapters = dpop ? [] : ['existing', 'exchange', 'enterprise']
+    // DB03 job grants are bound to a concrete job. Only the fixed portal chain
+    // and, when configured, the two registered duties can be provisioned here.
     const custody = adapters.flatMap((adapter) =>
-      [clientId, 'portal'].flatMap((application) =>
-        allowed
-          .filter((scope) => !(remoteStock && scope === 'stock.read' && application === clientId))
-          .map((scope) => ({
-            id: [application, adapter, scope.split('.')[1]].join('-'),
-            adapter,
-            application,
-            scope,
-            resource,
-            subject: 'operator',
-            client: downstream.id,
-            mode: application === clientId ? 'user' : 'portal',
-            chain:
-              application === clientId
-                ? createHash('sha256')
-                    .update(JSON.stringify([team, 'workbench']))
-                    .digest('base64url')
-                : application,
-          })),
-      ),
+      allowed.map((scope) => ({
+        id: ['portal', adapter, scope.split('.')[1]].join('-'),
+        adapter,
+        application: 'portal',
+        scope,
+        resource,
+        subject: 'operator',
+        client: downstream.id,
+        mode: 'portal',
+        chain: 'portal',
+      })),
     )
-    if (scheduler) {
+    if (assigned) {
       const until = Math.floor(Date.now() / 1000) + 7 * 86400
-      for (const id of scheduler.assignments) {
+      for (const id of ['count', 'assisted']) {
         const person = id === 'assisted'
         custody.push({
           id,
@@ -237,13 +258,7 @@ async function installation() {
       name: i ? '林然' : '陈敏',
       password: password(),
       clients: ['workbench', 'authorize', 'portal', 'gateway'],
-      actions: [
-        ...(i ? ['platform.approve'] : allowed),
-        'gateway.admin',
-        'platform.edit',
-        'platform.read',
-        'platform.run',
-      ],
+      actions: ['app.enter', ...permissions[i], ...(i ? [] : allowed), 'gateway.admin'],
     }))
     accounts.push({
       id: 'admin',
@@ -252,7 +267,7 @@ async function installation() {
       actions: ['iam.admin'],
       clients: [],
     })
-    if (scheduler)
+    if (assigned)
       accounts.push({
         id: 'counter',
         name: '库存盘点岗',
@@ -317,12 +332,13 @@ async function installation() {
       installations: [
         {
           notify: true,
+          receiptIds: true,
           id: clientId,
           origin,
           secret: gatewayKey,
           callbackSecret: callbackKey,
           admins: actors,
-          ...(scheduler ? { modes: ['user', 'position', 'delegated'] } : {}),
+          ...(assigned ? { modes: ['user', 'position', 'delegated'] } : {}),
           actions: allowed,
         },
       ],
@@ -341,7 +357,7 @@ async function installation() {
           operator: 'operator',
           reviewer: 'reviewer',
           readers: [screen.id],
-          ...(scheduler ? { positions: ['counter'] } : {}),
+          ...(assigned ? { positions: ['counter'] } : {}),
           consoleHash: await passwordHash(stockPassword),
           brokerKey: key(),
         },
@@ -362,41 +378,70 @@ async function installation() {
         reconciler: reconciler.id,
       },
     })
-    put('workbench', {
-      origin,
-      issuer,
-      clientId,
-      secret,
-      tenant,
-      team,
-      teamName,
-      gateway,
-      gatewayKey,
-      callbackKey,
-      revision: 1,
-      ...(scheduler ? { scheduler } : {}),
-      subjects,
-    })
+    put('gateway-client', { tenant, clientId, gateway, gatewayKey, callbackKey })
     put('platform', {
-      version: 1,
+      schemaVersion: 'DB03',
+      dialect: 'sqlite',
+      installationId: backend + '-' + randomUUID(),
+      rehearsal: true,
       keyEnv: 'MIRA_DEPLOYMENT_KEY',
-      timeoutMs: 5000,
-      allowLoopback: true,
-      actors: members.map((actor) => ({
-        tenant,
-        team,
-        actor,
-        admin: actors.includes(actor),
-        read: true,
-        tokenEnv: 'USER_' + actor.toUpperCase(),
-      })),
-      sources: [],
+      capabilities: [
+        'access',
+        'budget',
+        'content',
+        'enterprise',
+        'onboarding',
+        ...(assigned ? ['model', 'runtime', 'release', 'jobs', 'staff'] : []),
+      ],
+      tenants: [
+        {
+          tenant,
+          budgetE8: 10000000000,
+          oidc: { issuer, origin, client: clientId, secretEnv: 'MIRA_OIDC_KEY', profile: 'C', epoch: 1 },
+          identityEvents: {
+            source: issuer,
+            audience: clientId,
+            keyEnv: 'MIRA_IDENTITY_EVENTS_KEY',
+            epoch: 1,
+          },
+          members: actors.map((actor, i) => ({
+            actor,
+            subject: actor,
+            space: team,
+            permissions: permissions[i],
+          })),
+          spaces: [{ spaceId: team, name: teamName, owner: 'operator', members: actors }],
+          ...(assigned
+            ? {
+                staffPrincipals: [{ staffId: 'counter', principal: 'counter', spaceId: team }],
+                staffInventory: [
+                  {
+                    id: 'count',
+                    spaceId: team,
+                    staffId: 'counter',
+                    actor: 'counter',
+                    mode: 'position',
+                    sku: 'MILK-01',
+                  },
+                  {
+                    id: 'assisted',
+                    spaceId: team,
+                    staffId: 'counter',
+                    actor: 'operator',
+                    mode: 'delegated',
+                    sku: 'MILK-01',
+                  },
+                ],
+              }
+            : {}),
+        },
+      ],
     })
     put('private', {
       MIRA_DEPLOYMENT_KEY: randomBytes(32).toString('hex'),
-      USER_OPERATOR: key(),
-      USER_REVIEWER: key(),
-      ...(scheduler ? { USER_COUNTER: key() } : {}),
+      MIRA_DB03_JOURNAL_KEY: randomBytes(32).toString('hex'),
+      MIRA_OIDC_KEY: secret,
+      MIRA_IDENTITY_EVENTS_KEY: identityKey,
     })
     put('portal', {
       origin: portal,
@@ -424,27 +469,52 @@ async function installation() {
     if (code !== 0) throw Error('仓库种子初始化失败')
     console.log('已初始化。账号和独立仓库入口见私有文件 ' + file('login'))
   }
-  function launch(exe, args, extra = {}) {
+  function launch(exe, args, extra = {}, stdout = 'inherit') {
     const env = Object.fromEntries(
       ['HOME', 'LANG', 'PATH', 'TMPDIR', 'TZ', 'JAVA_HOME']
         .filter((k) => process.env[k])
         .map((k) => [k, process.env[k]]),
     )
-    return spawn(exe, args, { cwd: root, env: { ...env, ...extra }, stdio: ['ignore', 'inherit', 'inherit'] })
+    return spawn(exe, args, { cwd: root, env: { ...env, ...extra }, stdio: ['ignore', stdout, 'inherit'] })
   }
-  async function waitFor(url) {
+  async function waitFor(url, stopped) {
     for (let n = 0; n < 100; n++) {
+      if (stopped()) throw Error('启动已停止，请核对安装及端口')
       try {
         const r = await fetch(url, { signal: AbortSignal.timeout(1200) })
+        await r.body?.cancel()
         if (r.ok) return
       } catch {}
       await pause(150)
     }
     throw Error('服务未就绪 ' + url)
   }
+  // A profile response alone could be from another installation already using this port.
+  function started(child, origin) {
+    const marker = (backend === 'java' ? 'MIRA_PLATFORM_READY ' : 'MIRA_HONO_LISTENING ') + origin
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => fail(), 30000)
+      function fail() {
+        clearTimeout(timeout)
+        reject(Error('未收到本次 DB03 安装的启动确认，请核对配置及端口'))
+      }
+      child.once('close', fail)
+      let pending = ''
+      child.stdout.pipe(process.stdout, { end: false })
+      function listen(chunk) {
+        const lines = (pending + chunk).split(/\r?\n/)
+        pending = lines.pop().slice(-256)
+        if (!lines.includes(marker)) return
+        clearTimeout(timeout)
+        child.off('close', fail)
+        child.stdout.off('data', listen)
+        resolve()
+      }
+      child.stdout.setEncoding('utf8').on('data', listen)
+    })
+  }
   async function start(mode) {
     checkHome()
-    const { origin, issuer, gateway } = get('workbench')
     const children = []
     let stopping = false
     const stop = () => {
@@ -453,7 +523,9 @@ async function installation() {
     }
     process.once('SIGTERM', stop)
     process.once('SIGINT', stop)
+    const ready = (url) => waitFor(url, () => stopping)
     function run(...args) {
+      if (stopping) throw Error('启动已停止')
       const child = launch(...args)
       children.push(child)
       child.once('exit', () => {
@@ -466,51 +538,95 @@ async function installation() {
         process.exitCode = 1
         stop()
       })
+      return child
     }
     try {
-      if (!mode.endsWith('-only')) {
-        run(process.execPath, ['services/identity/src/main.ts'], { IAM_CONFIG: file('identity') })
-        run(process.execPath, [join(inventory, 'src/main.ts')], { INVENTORY_CONFIG: file('warehouse') })
-        await waitFor(issuer + '/.well-known/openid-configuration')
-        const remote = get('gateway').remoteStock
-        if (remote) {
-          run(process.execPath, ['services/stock-mcp/src/main.ts'], { STOCK_MCP_CONFIG: file('stock-mcp') })
-          await waitFor(remote.origin + '/.well-known/oauth-protected-resource/mcp')
-        }
-        run(process.execPath, ['services/gateway/src/main.ts'], { GATEWAY_CONFIG: file('gateway') })
-        await waitFor(gateway + '/.well-known/oauth-protected-resource' + resourcePath(get('gateway').tenant))
-        await waitFor('http://127.0.0.1:' + get('warehouse').port + '/')
-        run(process.execPath, ['services/portal/src/main.ts'], { PORTAL_CONFIG: file('portal') })
-        await waitFor(get('portal').origin + '/')
-        console.log('授权中心、网关、仓储和外部门户已就绪。采购门户 ' + get('portal').origin)
-      }
+      let origin
       if (mode !== 'services') {
-        const app = 'apps/api-java/target/mira-api-java.jar'
-        if (!existsSync(join(root, app)) || !existsSync(join(root, 'apps/web/dist/index.html')))
-          throw Error('请先构建所选后端和原工作台')
-        const optional = Object.fromEntries(
-          ['MIRA_BACKEND_BUILD', 'MIRA_ENVIRONMENTS_CONFIG', 'MIRA_APPROVAL_POLICY', 'MIRA_RUNTIME_CONFIG']
-            .filter((name) => process.env[name])
-            .map((name) => [name, process.env[name]]),
+        const platform = get('platform')
+        const keys = get('private')
+        const tenant = platform.tenants?.[0]
+        origin = tenant?.oidc?.origin
+        if (
+          platform.schemaVersion !== 'DB03' ||
+          platform.dialect !== 'sqlite' ||
+          !platform.installationId?.startsWith(backend + '-') ||
+          platform.tenants.length !== 1 ||
+          Object.keys(keys).length !== 4 ||
+          new Set(Object.values(keys)).size !== 4 ||
+          tenant.oidc?.secretEnv !== 'MIRA_OIDC_KEY' ||
+          tenant.identityEvents?.keyEnv !== 'MIRA_IDENTITY_EVENTS_KEY' ||
+          tenant.members?.some((member) => 'tokenEnv' in member) ||
+          platform.keyEnv !== 'MIRA_DEPLOYMENT_KEY' ||
+          !/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(origin) ||
+          !/^[a-f0-9]{64}$/.test(keys.MIRA_DEPLOYMENT_KEY) ||
+          !/^[a-f0-9]{64}$/.test(keys.MIRA_DB03_JOURNAL_KEY) ||
+          !/^[\w-]{43}$/.test(keys.MIRA_OIDC_KEY) ||
+          !/^[\w-]{43}$/.test(keys.MIRA_IDENTITY_EVENTS_KEY)
         )
-        const localJre = join(root, '.runtime/platform-java/bin/java')
-        const javaExe = process.env.JAVA_HOME
-          ? join(process.env.JAVA_HOME, 'bin', 'java')
-          : existsSync(localJre)
-            ? localJre
-            : 'java'
-        run(javaExe, ['-jar', app], {
-          ...get('private'),
-          ...optional,
+          throw Error('请核对 DB03 安装配置、版本和密钥')
+        const port = new URL(origin).port
+        const control = {
+          MIRA_DEPLOYMENT_KEY: keys.MIRA_DEPLOYMENT_KEY,
+          MIRA_DB03_JOURNAL_KEY: keys.MIRA_DB03_JOURNAL_KEY,
+          MIRA_OIDC_KEY: keys.MIRA_OIDC_KEY,
+          MIRA_IDENTITY_EVENTS_KEY: keys.MIRA_IDENTITY_EVENTS_KEY,
           MIRA_PLATFORM_ROOT: root,
           MIRA_PLATFORM_CONFIG: file('platform'),
-          MIRA_AUTHORIZATION_CONFIG: file('workbench'),
-          MIRA_PLATFORM_PORT: new URL(origin).port,
-          MIRA_PLATFORM_DB: join(home, 'java.sqlite'),
-        })
-        await waitFor(origin + '/')
-        console.log('原工作台已启动 ' + origin + '，账号见 ' + file('login'))
+          MIRA_DB03_GATEWAY_CONFIG: file('gateway-client'),
+          MIRA_PLATFORM_DB: join(home, 'control', 'db03.sqlite'),
+          MIRA_DB03_WITNESS_DB: join(home, 'witness', 'control.sqlite'),
+        }
+        const app =
+          backend === 'java'
+            ? 'apps/api-java/target/mira-api-java.jar'
+            : 'apps/api-hono/dist/bootstrap/main.js'
+        if (!existsSync(join(root, app)) || !existsSync(join(root, 'apps/web/dist/index.html')))
+          throw Error('请先构建所选后端和工作台')
+        if (backend === 'java') {
+          const localJre = join(root, '.runtime/platform-java/bin/java')
+          const java = process.env.JAVA_HOME
+            ? join(process.env.JAVA_HOME, 'bin', 'java')
+            : existsSync(localJre)
+              ? localJre
+              : 'java'
+          await started(run(java, ['-jar', app], { ...control, MIRA_PLATFORM_PORT: port }, 'pipe'), origin)
+        } else {
+          await started(
+            run(
+              process.execPath,
+              ['--conditions=mira-built', app],
+              { ...control, MIRA_HONO_PORT: port },
+              'pipe',
+            ),
+            origin,
+          )
+        }
+        const profile = await (
+          await fetch(origin + '/api/v1/profile', { signal: AbortSignal.timeout(1200) })
+        ).json()
+        if (profile.schemaVersion !== 'DB03' || profile.backend !== backend)
+          throw Error('监听端口与本次 DB03 安装不符')
+        await ready(origin + '/')
       }
+      if (!mode.endsWith('-only')) {
+        const { issuer } = get('identity')
+        const { origin: gateway, remoteStock: remote, tenant } = get('gateway')
+        run(process.execPath, ['services/identity/src/main.ts'], { IAM_CONFIG: file('identity') })
+        run(process.execPath, [join(inventory, 'src/main.ts')], { INVENTORY_CONFIG: file('warehouse') })
+        await ready(issuer + '/.well-known/openid-configuration')
+        if (remote) {
+          run(process.execPath, ['services/stock-mcp/src/main.ts'], { STOCK_MCP_CONFIG: file('stock-mcp') })
+          await ready(remote.origin + '/.well-known/oauth-protected-resource/mcp')
+        }
+        run(process.execPath, ['services/gateway/src/main.ts'], { GATEWAY_CONFIG: file('gateway') })
+        await ready(gateway + '/.well-known/oauth-protected-resource' + resourcePath(tenant))
+        await ready('http://127.0.0.1:' + get('warehouse').port + '/')
+        run(process.execPath, ['services/portal/src/main.ts'], { PORTAL_CONFIG: file('portal') })
+        await ready(get('portal').origin + '/')
+        console.log('授权中心、网关、仓储和外部门户已就绪。采购门户 ' + get('portal').origin)
+      }
+      if (origin) console.log('DB03 工作台已启动 ' + origin + '，账号见 ' + file('login'))
     } catch (e) {
       stop()
       throw e

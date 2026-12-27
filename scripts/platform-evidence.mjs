@@ -1,8 +1,21 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 
-function summary({ boots, journey }) {
+function checkRecovery(boots) {
+  const [original] = boots
+  const cut = boots.findIndex((boot) => boot.storage !== original.storage)
+  assert.ok(cut > 0, '独立验收缺少从原库切换到恢复库的证明')
+  for (const [i, boot] of boots.entries()) {
+    assert.equal(boot.install, original.install, '恢复前后必须是同一安装')
+    assert.equal(boot.account, original.account, '恢复前后必须是同一账户')
+    if (i >= cut) assert.equal(boot.storage, boots[cut].storage, '切换后只能重开恢复库')
+  }
+  return { originalBoots: cut, restoredBoots: boots.length - cut }
+}
+
+function summary({ group, boots, journey }) {
   return {
+    ...(group === 'independent' ? { recovery: checkRecovery(boots) } : {}),
     ...(journey ? { journey } : {}),
     pids: boots.map((boot) => boot.pid),
     installations: new Set(boots.map((boot) => boot.install)).size,
@@ -94,6 +107,7 @@ export function readSuite(raw, { group, backend, run, minimum }) {
   for (const field of ['pass', 'tests']) assert.equal(count(field), cases.length)
   for (const field of ['fail', 'skipped', 'cancelled', 'todo'])
     assert.equal(count(field), 0, group + ' 出现未通过或未执行的样本')
+  if (group === 'independent') checkRecovery(boots)
   if (group !== 'acceptance') return { group, cases, boots }
   const rows = Array.from(raw.matchAll(/^# DB03-JOURNEY (\{.+\})$/gm), (m) => JSON.parse(m[1]))
   assert.equal(rows.length, 1, '需要完整的一次连续办理证据')

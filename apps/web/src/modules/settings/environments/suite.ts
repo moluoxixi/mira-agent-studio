@@ -1,6 +1,6 @@
 import type { RuntimeRecheck } from '@mira/contracts/execution'
 const combinations = { E1: 'aliyun/codex', E2: 'aliyun/dsh', E3: 'fast/codex', E4: 'fast/dsh' } as const
-export type SuiteId = keyof typeof combinations
+type SuiteId = keyof typeof combinations
 export type Suite = {
   suiteId: SuiteId
   provider: 'aliyun' | 'fast'

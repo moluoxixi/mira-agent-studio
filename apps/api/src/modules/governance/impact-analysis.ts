@@ -1,3 +1,4 @@
+import { governanceQueries } from './repository.generated.ts'
 import { allowedAtResume } from '@mira/domain/execution'
 import type { Action, Space } from '@mira/domain/types'
 import type { AgentConfig } from '@mira/contracts/agents'
@@ -5,8 +6,8 @@ import type { Member } from '@mira/contracts/identity'
 import type { ImpactChange, ImpactItem } from '@mira/contracts/impact'
 import { environmentsOf } from '@mira/domain/execution'
 import { boundResources, isLibrary } from '@mira/domain/knowledge'
-import { businessStamp, stopCoversPost } from '../operations/public.ts'
-import { egressStamp } from '../connections/public.ts'
+import { businessStamp, stopCoversPost } from '../operation-policy/public.ts'
+import { egressStamp } from '../../domain/egress.ts'
 import {
   capabilityStamp,
   credential,
@@ -15,7 +16,7 @@ import {
   fingerprint,
   trialHash,
 } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
 export function label(value: string | undefined, fallback: string) {
   return value && !credential.test(value) && !/https?:\/\/|[\r\n]/i.test(value)
@@ -174,12 +175,7 @@ export type Analysis = {
 export function analysis(title: string, changes: ImpactChange[] = []): Analysis {
   return { title, changes, items: [], owners: new Map(), tokens: [], codes: new Set(), pause: new Set() }
 }
-export function addImpact(
-  report: Analysis,
-  item: ImpactItem,
-  recipients: (string | undefined)[],
-  stamp: unknown,
-) {
+function addImpact(report: Analysis, item: ImpactItem, recipients: (string | undefined)[], stamp: unknown) {
   report.items.push(item)
   report.tokens.push([item.kind, item.id, stamp])
   for (const id of new Set(recipients))
@@ -212,14 +208,8 @@ function policy(t: Space, id: string, c: AgentConfig, depth = 0): string {
       }),
   ])
 }
-export function planReferences(store: Store, team: string) {
-  return store.db
-    .prepare(
-      `SELECT id,employee,json_extract(body,'$.agent') AS agent,
-    json_extract(body,'$.by') AS actor,json_extract(body,'$.rev') AS rev
-    FROM staffPlans WHERE team=? AND json_extract(body,'$.active')=1 ORDER BY id`,
-    )
-    .all(team)
+export function planReferences(store: Workspace, team: string) {
+  return governanceQueries(store.db).listStaffPlansByTeam({ team })
 }
 export type SelectedImpact = {
   employees: Set<string>
@@ -229,7 +219,7 @@ export type SelectedImpact = {
   whole: Set<string>
 }
 export function collectImpact(
-  store: Store,
+  store: Workspace,
   before: Space,
   after: Space,
   x: Action,
@@ -396,17 +386,7 @@ export function collectImpact(
       [p.rev, staff, p.agent, actor],
     )
   }
-  for (const j of store.db
-    .prepare(
-      `SELECT id,user,status,json_extract(body,'$.agent') AS agent,
-    json_extract(body,'$.v') AS v,json_extract(body,'$.assignedReviewer') AS reviewer,
-    json_extract(body,'$.assignment.by') AS actor,json_extract(body,'$.attempt') AS attempt,
-    json_extract(body,'$.resourceStamp') AS stamp,json_extract(body,'$.environments') AS environments
-    FROM jobs WHERE team=? AND status IN ('approval','scheduled','queued','running','paused')
-    AND (json_extract(body,'$.assignment') IS NULL OR json_extract(body,'$.assignment.lane')='post')
-    ORDER BY id`,
-    )
-    .iterate(before.id)) {
+  for (const j of governanceQueries(store.db).scanJobsByTeamStatus({ team: before.id })) {
     const agent = String(j.agent),
       id = String(j.id),
       user = String(j.user),
@@ -447,19 +427,7 @@ export function collectImpact(
     )
   }
   if (invalidTrials.size || people.size || changed.size)
-    for (const r of store.db
-      .prepare(
-        `SELECT id,
-    json_extract(body,'$.agentId') AS agent,json_extract(body,'$.user') AS actor,
-    json_extract(body,'$.hash') AS hash,json_extract(body,'$.rev') AS rev,json_extract(body,'$.v') AS v,
-    json_extract(body,'$.qualityVersion') AS pinned,
-    json_extract(body,'$.status') AS status FROM runs WHERE team=?
-    AND json_extract(body,'$.staffCase') IS NULL AND json_extract(body,'$.job') IS NULL
-    AND json_extract(body,'$.commissionedBy') IS NULL
-    AND (json_extract(body,'$.v') IS NULL OR json_extract(body,'$.status') IN ('running','waiting'))
-    ORDER BY id`,
-      )
-      .iterate(before.id)) {
+    for (const r of governanceQueries(store.db).scanRunsByTeam({ team: before.id })) {
       const agent = before.agents.find((a) => a.id === r.agent)
       const draft = r.v == null
       if (!agent) continue

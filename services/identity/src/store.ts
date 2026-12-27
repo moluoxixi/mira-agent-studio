@@ -1,7 +1,8 @@
-import { upstreamLive } from './federation.ts'
-import { createDirectory, directory, entitlements, populateDirectory } from './entitlements.ts'
+import { installDirectory, installIdentity } from './schema.ts'
+import { identityQueries } from './repository.generated.ts'
+import type { Connection } from '../../shared/src/repository.ts'
+import { applicationAction, directory, entitlements } from './entitlements.ts'
 import { join } from 'node:path'
-import { mkdirSync } from 'node:fs'
 import { generateKeyPairSync, scrypt, timingSafeEqual } from 'node:crypto'
 import type { Adapter, AdapterPayload } from 'oidc-provider'
 import { errors } from 'oidc-provider'
@@ -35,14 +36,7 @@ const client = z
     refresh: z.boolean().optional(),
     inspect: z.array(url).optional(),
     scopes: z.array(z.string().regex(/^[a-z_.:-]+$/)),
-    actionCatalog: z
-      .array(
-        z
-          .string()
-          .regex(/^[A-Za-z0-9._:-]{1,120}$/)
-          .refine((x) => x !== 'iam.admin'),
-      )
-      .optional(),
+    actionCatalog: z.array(applicationAction).optional(),
     logout: url.optional(),
     events: url.optional(),
   })
@@ -222,6 +216,24 @@ export async function passwordMatches(password: string, hash: string) {
   const [salt, expected] = hash.split('.')
   return timingSafeEqual(await derive(password, salt), Buffer.from(expected, 'base64url'))
 }
+// Native OAuth sessions, one-use codes, grants and refresh families stay in
+// the encrypted provider adapter. The enterprise directory owns only access.
+function createDirectory(db: Connection, cfg: Config) {
+  installDirectory(db)
+  identityQueries(db).addIamOrg({ org: cfg.tenant })
+  identityQueries(db).addIamSource({
+    org: cfg.tenant,
+    source: 'directory',
+    issuer: cfg.federation?.issuer ?? cfg.issuer,
+    purpose: cfg.federation ? 'federated' : 'local',
+    definition: sha(JSON.stringify(cfg.directory ?? null)),
+  })
+}
+
+function accessLists(row: { clients: string; actions: string }): Pick<User, 'clients' | 'actions'> {
+  return { clients: JSON.parse(row.clients), actions: JSON.parse(row.actions) }
+}
+
 export class Directory extends FencedDatabase {
   readonly cfg: Config
   constructor(cfg: Config, create = false) {
@@ -248,71 +260,45 @@ export class Directory extends FencedDatabase {
     }
     if (create)
       this.write(() => {
-        this.db
-          .exec(`CREATE TABLE people(id TEXT PRIMARY KEY,name TEXT NOT NULL,hash TEXT NOT NULL,active INTEGER NOT NULL,revision INTEGER NOT NULL,
-     clients TEXT NOT NULL, actions TEXT NOT NULL) STRICT;
-    CREATE TABLE registrations(client TEXT PRIMARY KEY, definition TEXT NOT NULL,enabled INTEGER NOT NULL) STRICT;
-    CREATE TABLE sessions(kind TEXT NOT NULL,locator TEXT NOT NULL,uid TEXT,account TEXT,client TEXT,family TEXT,device TEXT,sid TEXT,
-     consumed INTEGER,expiry INTEGER NOT NULL,data BLOB NOT NULL,PRIMARY KEY(kind,locator)) STRICT;
-    CREATE INDEX find_uid ON sessions(kind,uid);
-    CREATE INDEX find_family ON sessions(family);
-    CREATE INDEX find_account ON sessions(account,client,sid);
-    CREATE INDEX find_expiry ON sessions(expiry);
-    CREATE TABLE invalidated(dimension TEXT PRIMARY KEY,at INTEGER NOT NULL) STRICT;
-    CREATE TABLE signing(kid TEXT PRIMARY KEY,state TEXT NOT NULL,end_at INTEGER,key BLOB NOT NULL) STRICT;
-    CREATE TABLE history(event TEXT PRIMARY KEY,subject TEXT NOT NULL,client TEXT,kind TEXT NOT NULL,at INTEGER NOT NULL,actor TEXT NOT NULL) STRICT;
-    CREATE TABLE delivery(event TEXT REFERENCES history(event),client TEXT NOT NULL,revision INTEGER NOT NULL,confirmed INTEGER,sequence INTEGER NOT NULL,PRIMARY KEY(event,client), UNIQUE(client,sequence)) STRICT;
-    CREATE TABLE custody(id TEXT PRIMARY KEY,definition TEXT NOT NULL,family TEXT NOT NULL,expires INTEGER NOT NULL,material BLOB NOT NULL) STRICT;
-    CREATE TABLE custody_log(id TEXT PRIMARY KEY,kind TEXT NOT NULL,approval TEXT NOT NULL,at INTEGER NOT NULL) STRICT;
-    CREATE TABLE used(id TEXT PRIMARY KEY,expiry INTEGER NOT NULL) STRICT;`)
+        installIdentity(this.db)
         for (const c of cfg.clients)
-          this.db.prepare('INSERT INTO registrations VALUES(?,?,1)').run(c.id, registration(c))
+          identityQueries(this.db).addRegistrations({ client: c.id, definition: registration(c) })
         createDirectory(this.db, cfg)
         this.newKey()
       })
-    const registered = this.db.prepare('SELECT 1 FROM registrations WHERE client=? AND definition=?')
-    if (cfg.clients.some((c) => !registered.get(c.id, registration(c)))) {
+    const registered = identityQueries(this.db).hasRegistrationsByClientDefinition
+    if (cfg.clients.some((c) => !registered({ client: c.id, definition: registration(c) }))) {
       this.db.close()
       ensure(false, 503, 'registration_mismatch')
     }
   }
   newKey() {
-    this.db.prepare("DELETE FROM signing WHERE state='retiring' AND end_at<=?").run(seconds())
+    identityQueries(this.db).removeSigningByState({ endAt: seconds() })
     const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
     const key = { ...privateKey.export({ format: 'jwk' }), use: 'sig', alg: 'RS256', kid: secret() }
-    this.db.prepare("UPDATE signing SET state='retiring',end_at=? WHERE state='active'").run(seconds() + 300)
-    this.db
-      .prepare("INSERT INTO signing VALUES(?,'active',NULL,?)")
-      .run(key.kid, seal(this.cfg.key, key.kid, key))
+    identityQueries(this.db).updateSigningStateEndAtByState({ endAt: seconds() + 300 })
+    identityQueries(this.db).addSigning({ kid: key.kid, key: seal(this.cfg.key, key.kid, key) })
   }
   keys() {
-    return this.db
-      .prepare(
-        "SELECT kid,key FROM signing WHERE state='active' OR (state='retiring' AND end_at>?) ORDER BY state",
-      )
-      .all(seconds())
-      .map((row) => open<Record<string, string>>(this.cfg.key, String(row.kid), row.key as Uint8Array))
+    return identityQueries(this.db)
+      .listSigningKidKeyByState({ endAt: seconds() })
+      .map((row) => open<Record<string, string>>(this.cfg.key, String(row.kid), row.key))
   }
   get(subject: string): User | undefined {
-    const row = this.db.prepare('SELECT * FROM people WHERE id=?').get(subject)
+    const row = identityQueries(this.db).getPeopleById({ id: subject })
     if (!row) return
-    return {
-      id: subject,
-      name: String(row.name),
-      hash: String(row.hash),
-      revision: Number(row.revision),
-      active: row.active === 1,
-      clients: JSON.parse(String(row.clients)),
-      actions: JSON.parse(String(row.actions)),
-    }
+    return { ...row, active: row.active === 1, ...accessLists(row) }
+  }
+  people(after: string) {
+    const limit = 20
+    const rows = identityQueries(this.db).listPeoplePage({ after, limit: limit + 1 })
+    const items = rows
+      .slice(0, limit)
+      .map((row) => ({ ...row, active: row.active === 1, ...accessLists(row) }))
+    return { items, next: rows.length > limit ? rows[limit - 1].id : undefined }
   }
   enabled(client: string) {
-    return !!this.db
-      .prepare(
-        `SELECT 1 FROM registrations r JOIN iam_app a ON a.app=r.client
-        JOIN iam_org o ON o.org=a.org WHERE a.org=? AND r.client=? AND r.enabled=1 AND o.enabled=1`,
-      )
-      .get(this.cfg.tenant, client)
+    return !!identityQueries(this.db).hasRegistrationsByOrgClientEnabled({ org: this.cfg.tenant, client })
   }
   admitted(account: string, client: string) {
     const person = this.get(account)
@@ -335,33 +321,34 @@ export class Directory extends FencedDatabase {
       )
   }
   isCurrent(subject: string, client: string, sid: string) {
-    const sessions = this.db
-      .prepare("SELECT locator,data FROM sessions WHERE kind='Session' AND account=? AND expiry>?")
-      .all(subject, seconds())
+    const sessions = identityQueries(this.db).listSessionsLocatorDataByKindAccount({
+      account: subject,
+      expiry: seconds(),
+    })
     return sessions.some(
       (row) =>
-        open<AdapterPayload>(this.cfg.key, 'Session:' + row.locator, row.data as Uint8Array).authorizations?.[
-          client
-        ]?.sid === sid,
+        open<AdapterPayload>(this.cfg.key, 'Session:' + row.locator, row.data).authorizations?.[client]
+          ?.sid === sid,
     )
   }
   use(id: string, expiry: number) {
     return this.write(() => {
-      this.db.prepare('DELETE FROM used WHERE expiry<=?').run(seconds())
-      return !!this.db.prepare('INSERT OR IGNORE INTO used VALUES(?,?)').run(sha(id), expiry).changes
+      identityQueries(this.db).removeUsed({ expiry: seconds() })
+      return !!identityQueries(this.db).addUsed({ id: sha(id), expiry }).changes
     })
   }
   // The provider encrypts no app data itself. Both handles and serialized
   // grants must stay within its own storage, including the adapter's jti.
-  adapter(kind: string): Adapter {
+  adapter(kind: string, upstreamLive: (cfg: Config, account: string) => Promise<boolean>): Adapter {
     const db = this.db
     const find = (index: 'locator' | 'uid', id: string) => {
       this.check()
-      const row = db
-        .prepare('SELECT locator,data,consumed FROM sessions WHERE kind=? AND ' + index + '=? AND expiry>?')
-        .get(kind, sha(id), seconds())
+      const row =
+        index === 'locator'
+          ? identityQueries(db).getSessionsByKindLocator({ kind, locator: sha(id), expiry: seconds() })
+          : identityQueries(db).getSessionsByKindUid({ kind, uid: sha(id), expiry: seconds() })
       if (!row) return
-      const value = open<AdapterPayload>(this.cfg.key, kind + ':' + row.locator, row.data as Uint8Array)
+      const value = open<AdapterPayload>(this.cfg.key, kind + ':' + row.locator, row.data)
       if (value.accountId && !this.get(value.accountId)?.active) return
       if (
         value.clientId &&
@@ -407,46 +394,44 @@ export class Directory extends FencedDatabase {
           if (
             (p.accountId && !this.get(p.accountId)?.active) ||
             (p.clientId && !this.enabled(p.clientId)) ||
-            db.prepare('SELECT 1 FROM invalidated WHERE dimension IN(?,?,?)').get(family, sid, device)
+            identityQueries(db).hasInvalidatedByDimension({ dimension: family, sid, device })
           )
             throw new errors.InvalidGrant()
-          db.prepare(
-            `INSERT INTO sessions VALUES(?,?,?,?,?,?,?,?,NULL,?,?) ON CONFLICT(kind,locator)
-        DO UPDATE SET expiry=excluded.expiry,data=excluded.data,account=excluded.account,uid=excluded.uid`,
-          ).run(
+          identityQueries(db).saveSessions({
             kind,
             locator,
-            p.uid ? sha(p.uid) : null,
-            p.accountId ?? null,
-            p.clientId ?? null,
+            uid: p.uid ? sha(p.uid) : null,
+            account: p.accountId ?? null,
+            client: p.clientId ?? null,
             family,
             device,
             sid,
-            seconds() + (ttl ?? 3600),
-            seal(this.cfg.key, kind + ':' + locator, p),
-          )
-          db.prepare('DELETE FROM sessions WHERE expiry<=?').run(seconds())
+            expiry: seconds() + (ttl ?? 3600),
+            data: seal(this.cfg.key, kind + ':' + locator, p),
+          })
+          identityQueries(db).removeSessions({ expiry: seconds() })
         })
       },
       consume: async (id) =>
         this.write(() => {
           if (
-            !db
-              .prepare(
-                'UPDATE sessions SET consumed=? WHERE kind=? AND locator=? AND consumed IS NULL AND expiry>?',
-              )
-              .run(seconds(), kind, sha(id), seconds()).changes
+            !identityQueries(db).updateSessionsConsumedByKindLocatorConsumed({
+              consumed: seconds(),
+              kind,
+              locator: sha(id),
+              expiry: seconds(),
+            }).changes
           )
             throw new errors.InvalidGrant()
         }),
       destroy: async (id) =>
         this.write(() => {
-          db.prepare('DELETE FROM sessions WHERE kind=? AND locator=?').run(kind, sha(id))
+          identityQueries(db).removeSessionsByKindLocator({ kind, locator: sha(id) })
         }),
       revokeByGrantId: async (id) =>
         this.write(() => {
-          db.prepare('INSERT OR IGNORE INTO invalidated VALUES(?,?)').run(sha(id), seconds())
-          db.prepare('DELETE FROM sessions WHERE family=?').run(sha(id))
+          identityQueries(db).addInvalidated({ dimension: sha(id), at: seconds() })
+          identityQueries(db).removeSessionsByFamily({ family: sha(id) })
         }),
     }
   }
@@ -473,17 +458,18 @@ export class Directory extends FencedDatabase {
         if (!parentFamily) return
       }
     }
-    return this.db
-      .prepare('SELECT family,expires,material FROM custody WHERE id=? AND definition=? AND expires>?')
-      .get(c.id, custodyDefinition(c, parentFamily), seconds() + 5) as
-      { family: string; expires: number; material: Uint8Array } | undefined
+    return identityQueries(this.db).getCustodyByIdDefinition({
+      id: c.id,
+      definition: custodyDefinition(c, parentFamily),
+      expires: seconds() + 5,
+    })
   }
   clearConsent(id: string) {
     for (const child of this.cfg.custody.filter((c) => c.duty?.parent === id)) this.clearConsent(child.id)
-    const prior = this.db.prepare('DELETE FROM custody WHERE id=? RETURNING family').get(id)
+    const prior = identityQueries(this.db).removeCustodyById({ id })
     if (prior) {
-      this.db.prepare('INSERT OR IGNORE INTO invalidated VALUES(?,?)').run(prior.family, seconds())
-      this.db.prepare('DELETE FROM sessions WHERE family=?').run(prior.family)
+      identityQueries(this.db).addInvalidated({ dimension: prior.family, at: seconds() })
+      identityQueries(this.db).removeSessionsByFamily({ family: prior.family })
     }
   }
   invalidate(subject: string, client?: string, sid?: string) {
@@ -492,63 +478,29 @@ export class Directory extends FencedDatabase {
     )) {
       this.clearConsent(c.id)
     }
-    const params = [subject, ...(client ? [client] : []), ...(sid ? [sha(sid)] : [])]
-    const clause = 'account=?' + (client ? ' AND client=?' : '') + (sid ? ' AND sid=?' : '')
-    for (const row of this.db
-      .prepare('SELECT DISTINCT family FROM sessions WHERE ' + clause)
-      .all(...params)) {
-      if (row.family)
-        this.db.prepare('INSERT OR IGNORE INTO invalidated VALUES(?,?)').run(row.family, seconds())
+    const filter = { subject, client: client || null, sid: sid ? sha(sid) : null }
+    for (const row of identityQueries(this.db).listSessionsFamilyByAccountClientSid({
+      account: filter.subject,
+      client: filter.client,
+      sid: filter.sid,
+    })) {
+      if (row.family) identityQueries(this.db).addInvalidated({ dimension: row.family, at: seconds() })
     }
-    this.db.prepare('DELETE FROM sessions WHERE ' + clause).run(...params)
+    identityQueries(this.db).removeSessionsByAccountClientSid({
+      account: filter.subject,
+      client: filter.client,
+      sid: filter.sid,
+    })
     if (!client) return
-    for (const row of this.db
-      .prepare("SELECT locator,data FROM sessions WHERE account=? AND kind='Session'")
-      .all(subject)) {
+    for (const row of identityQueries(this.db).listSessionsLocatorDataByAccountKind({ account: subject })) {
       const context = 'Session:' + row.locator
-      const p = open<AdapterPayload>(this.cfg.key, context, row.data as Uint8Array)
+      const p = open<AdapterPayload>(this.cfg.key, context, row.data)
       if (!p.authorizations?.[client] || (sid && p.authorizations[client].sid !== sid)) continue
       delete p.authorizations[client]
-      this.db
-        .prepare("UPDATE sessions SET data=? WHERE kind='Session' AND locator=?")
-        .run(seal(this.cfg.key, context, p), row.locator)
+      identityQueries(this.db).updateSessionsDataByKindLocator({
+        data: seal(this.cfg.key, context, p),
+        locator: row.locator,
+      })
     }
-  }
-}
-export async function initialize(raw: unknown, accounts: unknown) {
-  const cfg = settings.parse(raw)
-  const users = z
-    .array(user.extend({ password: user.shape.password.optional() }))
-    .min(1)
-    .parse(accounts)
-  const mapped = new Set(cfg.federation?.mappings.map((x) => x.account))
-  ensure([...mapped].every((id) => users.some((p) => p.id === id && !p.actions.includes('iam.admin'))))
-  for (const p of users) {
-    ensure(mapped.has(p.id) ? p.password === undefined : !!p.password)
-    if (cfg.federation && !mapped.has(p.id)) ensure(p.clients.length === 0)
-  }
-  ensure(users.some((p) => p.active && p.actions.includes('iam.admin')))
-  const hashed = await Promise.all(users.map((p) => passwordHash(p.password ?? secret())))
-  mkdirSync(cfg.folder, { recursive: true, mode: 0o700 })
-  const directory = new Directory(cfg, true)
-  try {
-    directory.write(() => {
-      for (const [i, p] of users.entries()) {
-        ensure(p.clients.every((c) => cfg.clients.some((client) => client.id === c && client.redirect)))
-        directory.db
-          .prepare('INSERT INTO people VALUES(?,?,?,?,1,?,?)')
-          .run(
-            p.id,
-            p.name,
-            hashed[i],
-            Number(p.active),
-            JSON.stringify(p.clients),
-            JSON.stringify(p.actions),
-          )
-      }
-      populateDirectory(directory.db, cfg, users)
-    })
-  } finally {
-    directory.db.close()
   }
 }

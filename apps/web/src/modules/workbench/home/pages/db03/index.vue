@@ -106,7 +106,9 @@ onMounted(load)
           <span class="intro"
             ><strong>{{ path.title }}</strong>
             <small>版本 {{ path.version }} · {{ path.targetKind === 'space' ? '空间' : '个人' }}授权</small>
-            <span v-if="path.tools?.length">{{ path.tools.map(toolLabel).join('、') }}</span>
+            <span v-if="path.tools?.length">{{
+              path.tools.map((t) => toolLabel(t.name) + ' · ' + t.serviceId + ' v' + t.version).join('、')
+            }}</span>
             <span v-else>{{ path.fields.includes('knowledge') ? '支持知识引用' : '文字对话' }}</span>
           </span>
           <ChevronRight />

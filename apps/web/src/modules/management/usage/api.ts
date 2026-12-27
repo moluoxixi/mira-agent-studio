@@ -1,8 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestBilling = endpoint('billing')
-export const requestBusiness = endpoint('business')
-
 export const platformApi = {
   mine: '/api/v1/budget/mine',
   quotaInfo: '/api/v1/budget/quotaInfo',

@@ -364,7 +364,11 @@ test('T33 | page active holds without losing the boundary when a hold is release
       latest = readFileSync(queries, 'utf8')
       const priorQueries = latest
         .split('-- name: trace.search')[0]
-        .replace(/^ OR EXISTS\(SELECT 1 FROM m_reminder_dispatch .*\n/m, '')
+        .replace(
+          " OR EXISTS (SELECT 1 AS present FROM m_reminder_dispatch JOIN scope USING (tenant_id) WHERE (state IN ('prepared', 'sending', 'unknown', 'missing')))",
+          '',
+        )
+      assert.doesNotMatch(priorQueries, /m_reminder_dispatch/)
       older.files.find((item) => item.name === 'governance/statements.sql').sha256 = createHash('sha256')
         .update(priorQueries)
         .digest('hex')

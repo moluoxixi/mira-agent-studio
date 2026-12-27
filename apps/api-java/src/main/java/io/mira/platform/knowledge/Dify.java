@@ -1,29 +1,39 @@
 package io.mira.platform.knowledge;
 
-import static io.mira.platform.knowledge.Provider.*;
+import static io.mira.platform.knowledge.Provider.answer;
+import static io.mira.platform.knowledge.Provider.api;
+import static io.mira.platform.knowledge.Provider.checkAdditionalScope;
+import static io.mira.platform.knowledge.Provider.checkCode;
+import static io.mira.platform.knowledge.Provider.label;
+import static io.mira.platform.knowledge.Provider.required;
+import static io.mira.platform.knowledge.Provider.score;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.BooleanNode;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import java.util.Map;
 
 final class Dify implements Provider {
+    @Override
     public String id() {
         return "dify";
     }
 
+    @Override
     public Query request(String url, String dataset, String question) {
         return new Query(
                 api(url, "/v1/datasets/" + dataset + "/retrieve"), Map.of("query", question));
     }
 
+    @Override
     public JsonNode items(JsonNode response) {
         if (response.has("code")) checkCode(response, 0, 200);
         return response.path("records");
     }
 
+    @Override
     public Hit parse(JsonNode row, String dataset) {
         JsonNode segment = row.path("segment");
         if (!segment.isObject()) throw Failure.malformed();

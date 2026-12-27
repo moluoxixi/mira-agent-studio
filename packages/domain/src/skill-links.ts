@@ -32,7 +32,7 @@ export function packageLinks(line: string, from = 'SKILL.md') {
   if (start < line.length) parts.push({ text: line.slice(start) })
   return parts
 }
-export function missingSkillFiles(content: string, files: { name: string }[]) {
+export function missingSkillFiles(content: string, files: { name: string }[], from = 'SKILL.md') {
   const names = new Set(['SKILL.md', ...files.map((f) => f.name)])
   const missing = new Set<string>()
   let fence = ''
@@ -44,9 +44,17 @@ export function missingSkillFiles(content: string, files: { name: string }[]) {
       continue
     }
     if (fence || /^(    |\t)/.test(line)) continue
-    for (const part of packageLinks(line.replace(/`[^`]*`/g, ''))) {
+    for (const part of packageLinks(line.replace(/`[^`]*`/g, ''), from)) {
       if (part.path && !names.has(part.path)) missing.add(part.path)
     }
   }
   return Array.from(missing)
+}
+export function brokenSkillLinks(manifest: string, files: { name: string; text?: string }[]) {
+  const missing = new Set(missingSkillFiles(manifest, files))
+  for (const file of files) {
+    if (file.text && /\.(md|txt)$/i.test(file.name))
+      for (const target of missingSkillFiles(file.text, files, file.name)) missing.add(target)
+  }
+  return [...missing]
 }

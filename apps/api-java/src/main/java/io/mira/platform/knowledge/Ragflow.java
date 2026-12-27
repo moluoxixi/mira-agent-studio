@@ -1,10 +1,16 @@
 package io.mira.platform.knowledge;
 
-import static io.mira.platform.knowledge.Provider.*;
+import static io.mira.platform.knowledge.Provider.api;
+import static io.mira.platform.knowledge.Provider.checkAdditionalScope;
+import static io.mira.platform.knowledge.Provider.checkCode;
+import static io.mira.platform.knowledge.Provider.checkDataset;
+import static io.mira.platform.knowledge.Provider.label;
+import static io.mira.platform.knowledge.Provider.required;
+import static io.mira.platform.knowledge.Provider.score;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import io.mira.platform.Failure;
+import io.mira.platform.protocol.Failure;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -29,10 +35,12 @@ final class Ragflow implements Provider {
         }
     }
 
+    @Override
     public String id() {
         return "ragflow";
     }
 
+    @Override
     public Query request(String url, String dataset, String question) {
         var body =
                 new LinkedHashMap<String, Object>(
@@ -110,11 +118,13 @@ final class Ragflow implements Provider {
         return hits;
     }
 
+    @Override
     public JsonNode items(JsonNode response) {
         checkCode(response, 0);
         return response.path("data").path("chunks");
     }
 
+    @Override
     public Hit parse(JsonNode row, String dataset) {
         checkDataset(row.path("dataset_id"), dataset);
         String doc = required(row.path("document_id"));

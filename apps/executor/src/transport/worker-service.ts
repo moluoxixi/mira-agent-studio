@@ -178,16 +178,16 @@ export function createWorkerService(dir: string, node: WorkerIdentity, pool: Poo
   }
   const http = createServer(
     { maxHeaderSize: 8192, requestTimeout: 10000, headersTimeout: 5000 },
-    async (req, res) => {
+    (req, res) => {
       res.setHeader('Content-Type', 'application/json')
       res.setHeader('Cache-Control', 'no-store')
-      try {
-        const data = await route(req)
-        res.end(JSON.stringify(data))
-      } catch (err) {
-        res.statusCode = err instanceof AppError ? err.status : 503
-        res.end('{"error":"执行节点未接受请求"}')
-      }
+      void route(req)
+        .then((data) => res.end(JSON.stringify(data)))
+        .catch((err: unknown) => {
+          if (res.headersSent || res.destroyed) return res.destroy()
+          res.statusCode = err instanceof AppError ? err.status : 503
+          res.end('{"error":"执行节点未接受请求"}')
+        })
     },
   )
   http.maxConnections = 96

@@ -2,20 +2,28 @@ package io.mira.platform.agents;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-import io.mira.platform.Failure;
-import io.mira.platform.assets.SkillPackage;
+import io.mira.platform.assets.PlainText;
+import io.mira.platform.protocol.Failure;
 
 import java.util.HashSet;
 import java.util.Set;
 
 /** Drafts may be incomplete. An executable snapshot always has a pinned model and an explicit mode. */
 public final class AgentSpec {
-    private static final Set<String> FIELDS = Set.of("prompt", "soul", "execution", "delivery", "environmentId",
-            "model", "skills", "tools", "collaborators", "knowledgeRevision");
+    private static final Set<String> FIELDS =
+            Set.of(
+                    "prompt",
+                    "soul",
+                    "execution",
+                    "delivery",
+                    "environmentId",
+                    "brief",
+                    "model",
+                    "skills",
+                    "tools",
+                    "collaborators",
+                    "knowledgeRevision");
     private static final Set<String> MODES = Set.of("answer", "auto", "flow");
-    private static final Set<String> TOOLS = Set.of("stock_lookup", "stock_availability",
-            "submit_outbound", "cancel_outbound", "get_outbound", "purchase_fulfillment");
-
     private AgentSpec() {}
 
     public static void validate(JsonNode config, boolean complete) {
@@ -23,27 +31,26 @@ public final class AgentSpec {
         config.fieldNames().forEachRemaining(key -> {
             if (!FIELDS.contains(key) || config.path(key).isNull()) throw Failure.invalid();
         });
+        AgentBrief.validate(config, complete);
         if (complete && (!config.has("model") || !config.has("environmentId") || !config.has("execution")
                 || !config.has("delivery") || !config.has("soul") && config.path("prompt").asText().isBlank()))
             throw new Failure(409, "INCOMPLETE_DRAFT");
-        if (config.has("prompt")) SkillPackage.plain(config.path("prompt").textValue(), 6000);
+        if (config.has("prompt")) PlainText.require(config.path("prompt").textValue(), 6000);
         if (config.has("model")) binding(config.get("model"));
         if (config.has("soul")) binding(config.get("soul"));
         if (config.has("environmentId")) id(config, "environmentId");
         if (config.has("execution") && !MODES.contains(config.path("execution").asText())) throw Failure.invalid();
         if (config.has("delivery") && !Set.of("whole", "stream").contains(config.path("delivery").asText())) throw Failure.invalid();
         if (config.has("knowledgeRevision")) positive(config.path("knowledgeRevision"));
-        for (String field : Set.of("skills", "tools", "collaborators")) {
+        ToolBinding.validateAll(config.path("tools"));
+        for (String field : Set.of("skills", "collaborators")) {
             if (!config.has(field)) continue;
             var items = config.path(field);
             if (!items.isArray() || items.size() > (field.equals("collaborators") ? 2 : 32)) throw Failure.invalid();
             var seen = new HashSet<String>();
             for (var item : items) {
                 String name;
-                if (field.equals("tools")) {
-                    if (!TOOLS.contains(item.asText())) throw Failure.invalid();
-                    name = item.asText();
-                } else if (field.equals("skills")) {
+                if (field.equals("skills")) {
                     binding(item);
                     name = id(item, "id");
                 } else {

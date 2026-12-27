@@ -1,7 +1,3 @@
-import { endpoint } from '../../../utils/request/session.ts'
-
-export const requestBusiness = endpoint('business')
-export const requestEgress = endpoint('egress')
 export const receiptPaths = {
   todo: '/api/v1/enterprise/todo',
   list: '/api/v1/jobs/list',

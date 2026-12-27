@@ -1,0 +1,260 @@
+{
+  "capability.get": {
+    "mode": "one",
+    "params": {"tenantId":"text","capabilityId":"text"},
+    "select": [
+      "tenant_id",
+      "capability_id",
+      "source_installation",
+      "source_epoch",
+      "source_space",
+      "kind",
+      "resource_id",
+      "version",
+      "scope_id",
+      "target_space",
+      "reference_id",
+      "reference_version",
+      "delivery_mode",
+      "title",
+      "digest",
+      "state",
+      "revision",
+      "changed_ms"
+    ],
+    "from": "m_capability",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","capability_id",":capabilityId"]]
+  },
+  "capability.put": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "capabilityId": "text",
+      "sourceInstallation": "text",
+      "sourceEpoch": "text",
+      "sourceSpace": "text",
+      "kind": "text",
+      "resourceId": "text",
+      "version": "int",
+      "scopeId": "text",
+      "targetSpace": "text",
+      "referenceId": "text",
+      "referenceVersion": "int",
+      "deliveryMode": "text",
+      "title": "text",
+      "digest": "text",
+      "state": "text",
+      "revision": "int",
+      "changedMs": "int"
+    },
+    "insert": "m_capability",
+    "values": {
+      "tenant_id": ":tenantId",
+      "capability_id": ":capabilityId",
+      "source_installation": ":sourceInstallation",
+      "source_epoch": ":sourceEpoch",
+      "source_space": ":sourceSpace",
+      "kind": ":kind",
+      "resource_id": ":resourceId",
+      "version": ":version",
+      "scope_id": ":scopeId",
+      "target_space": ":targetSpace",
+      "reference_id": ":referenceId",
+      "reference_version": ":referenceVersion",
+      "delivery_mode": ":deliveryMode",
+      "title": ":title",
+      "digest": ":digest",
+      "state": ":state",
+      "revision": ":revision",
+      "changed_ms": ":changedMs"
+    },
+    "conflict": {
+      "keys": ["tenant_id","capability_id"],
+      "set": {
+        "state": ":state",
+        "revision": ":revision",
+        "changed_ms": ":changedMs",
+        "reference_id": ":referenceId",
+        "reference_version": ":referenceVersion"
+      },
+      "where": [
+        "and",
+        ["=","source_installation",":sourceInstallation"],
+        ["=","source_epoch",":sourceEpoch"],
+        ["=","source_space",":sourceSpace"],
+        ["=","kind",":kind"],
+        ["=","resource_id",":resourceId"],
+        ["=","version",":version"],
+        ["=","scope_id",":scopeId"],
+        ["=","target_space",":targetSpace"],
+        ["=","delivery_mode",":deliveryMode"],
+        ["=","title",":title"],
+        ["=","digest",":digest"],
+        ["=","state",{"value":"active"}],
+        ["=",["+","revision",1],":revision"]
+      ]
+    }
+  },
+  "capability.append": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "sourceInstallation": "text",
+      "sourceEpoch": "text",
+      "sourceSpace": "text",
+      "eventId": "text",
+      "capabilityId": "text",
+      "revision": "int",
+      "kind": "text",
+      "state": "text",
+      "occurredMs": "int",
+      "digest": "text"
+    },
+    "insert": "m_capability_event",
+    "fields": [
+      "tenant_id",
+      "source_installation",
+      "source_epoch",
+      "source_space",
+      "event_id",
+      "capability_id",
+      "revision",
+      "kind",
+      "state",
+      "occurred_ms",
+      "digest",
+      "sequence"
+    ],
+    "query": {
+      "select": [
+        ":tenantId",
+        ":sourceInstallation",
+        ":sourceEpoch",
+        ":sourceSpace",
+        ":eventId",
+        ":capabilityId",
+        ":revision",
+        ":kind",
+        ":state",
+        ":occurredMs",
+        ":digest",
+        [
+          "+",
+          [
+            "coalesce",
+            [
+              "query",
+              {
+                "select": [["max","sequence"]],
+                "from": "m_capability_event",
+                "where": [
+                  "and",
+                  ["=","tenant_id",":tenantId"],
+                  ["=","source_installation",":sourceInstallation"],
+                  ["=","source_epoch",":sourceEpoch"],
+                  ["=","source_space",":sourceSpace"]
+                ]
+              }
+            ],
+            0
+          ],
+          1
+        ]
+      ],
+      "from": "m_capability",
+      "where": [
+        "and",
+        ["=","tenant_id",":tenantId"],
+        ["=","source_installation",":sourceInstallation"],
+        ["=","source_epoch",":sourceEpoch"],
+        ["=","source_space",":sourceSpace"],
+        ["=","capability_id",":capabilityId"],
+        ["=","revision",":revision"],
+        ["=","kind",":kind"],
+        ["=","state",":state"]
+      ]
+    }
+  },
+  "capability.head": {
+    "mode": "one",
+    "params": {"tenantId":"text","sourceInstallation":"text","sourceSpace":"text"},
+    "select": ["source_epoch","sequence"],
+    "from": "m_capability_delivery",
+    "where": ["and",["=","tenant_id",":tenantId"],["=","source_installation",":sourceInstallation"],["=","source_space",":sourceSpace"]],
+    "order": ["-sequence"],
+    "limit": 1
+  },
+  "capability.receipt": {
+    "mode": "one",
+    "params": {"tenantId":"text","sourceInstallation":"text","sourceSpace":"text","sequence":"int"},
+    "select": ["source_epoch","sequence","event_id","digest"],
+    "from": "m_capability_delivery",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","source_installation",":sourceInstallation"],
+      ["=","source_space",":sourceSpace"],
+      ["=","sequence",":sequence"]
+    ]
+  },
+  "capability.receive": {
+    "mode": "write",
+    "params": {
+      "tenantId": "text",
+      "sourceInstallation": "text",
+      "sourceSpace": "text",
+      "sourceEpoch": "text",
+      "sequence": "int",
+      "eventId": "text",
+      "digest": "text"
+    },
+    "insert": "m_capability_delivery",
+    "values": {
+      "tenant_id": ":tenantId",
+      "source_installation": ":sourceInstallation",
+      "source_space": ":sourceSpace",
+      "source_epoch": ":sourceEpoch",
+      "sequence": ":sequence",
+      "event_id": ":eventId",
+      "digest": ":digest"
+    }
+  },
+  "capability.scopes": {
+    "mode": "all",
+    "params": {"tenantId":"text","sourceInstallation":"text","sourceSpace":"text","kind":"text","resourceId":"text","version":"int","after":"text"},
+    "select": [
+      "tenant_id",
+      "capability_id",
+      "source_installation",
+      "source_epoch",
+      "source_space",
+      "kind",
+      "resource_id",
+      "version",
+      "scope_id",
+      "target_space",
+      "reference_id",
+      "reference_version",
+      "delivery_mode",
+      "title",
+      "digest",
+      "state",
+      "revision",
+      "changed_ms"
+    ],
+    "from": "m_capability",
+    "where": [
+      "and",
+      ["=","tenant_id",":tenantId"],
+      ["=","resource_id",":resourceId"],
+      ["=","version",":version"],
+      ["=","source_installation",":sourceInstallation"],
+      ["=","source_space",":sourceSpace"],
+      ["=","kind",":kind"],
+      ["=","state",{"value":"active"}],
+      [">","capability_id",":after"]
+    ],
+    "order": ["capability_id"],
+    "limit": 100
+  }
+}

@@ -1,8 +1,10 @@
+import { jobsQueries } from './repository.generated.ts'
 import type { JobReceipt } from '@mira/contracts/jobs'
 import { environmentsOf } from '@mira/domain/execution'
-import { checkNewRequest, requestKey, replacement, checkTool } from '../operations/public.ts'
-import { resourceStamp } from './job-resources.ts'
-import { assignReviewer } from './approvals.ts'
+import { checkNewRequest, requestKey, replacement } from '../operations/public.ts'
+import { checkTool } from '../operation-policy/public.ts'
+import { resourceStamp } from '../../domain/job-resources.ts'
+import { assignReviewer } from '../job-review/public.ts'
 import type { Assignment } from '@mira/domain/staff'
 import type { Action } from '@mira/domain/types'
 import type { ChatRequest } from '@mira/contracts/sessions'
@@ -74,11 +76,13 @@ export function enqueue(
   const messageKey = messageId || (x.nonce ? text(x.nonce, 128) : undefined)
   const submission = messageKey && submissionStamp(x)
   if (messageKey) {
-    const existing = repo.store.db
-      .prepare(
-        "SELECT body FROM jobs WHERE user=? AND team=? AND json_extract(body,'$.messageId')=? AND json_extract(body,'$.via')=? AND coalesce(json_extract(body,'$.caller'),'')=?",
-      )
-      .get(user, team, messageKey, messageId ? 'a2a' : 'web', peer?.caller || '')
+    const existing = jobsQueries(repo.store.db).getJobsBodyByUserTeam({
+      user,
+      team,
+      messageKey,
+      channel: messageId ? 'a2a' : 'web',
+      caller: peer?.caller || '',
+    })
     if (existing) {
       const prev = parse<StoredJob>(existing)
       allow(

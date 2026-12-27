@@ -1,4 +1,4 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Action, Space } from '@mira/domain/types'
 import type { Member } from '@mira/contracts/identity'
 import { claim } from '../files/public.ts'
@@ -12,7 +12,7 @@ import { externalLibrary, replaceLibrary } from './source-change.ts'
 import { allow, check, required } from '@mira/runner/guards'
 import { documentRemoved } from '../retention/public.ts'
 import { beginImpact } from '../governance/public.ts'
-function attachLibrary(store: Store, team: Space, me: Member, x: Action) {
+function attachLibrary(store: Workspace, team: Space, me: Member, x: Action) {
   check(team.services.length < 64, '每个团队最多接入 64 项服务')
   const source = externalLibrary(store, team, me, x)
   team.services.unshift(source)
@@ -28,7 +28,7 @@ function attachLibrary(store: Store, team: Space, me: Member, x: Action) {
 }
 // The caller owns the SQLite transaction, including claiming uploads, revocations and the audit.
 export function changeKnowledge(
-  store: Store,
+  store: Workspace,
   team: Space,
   me: Member,
   user: string,

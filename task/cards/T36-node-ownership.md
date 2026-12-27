@@ -11,16 +11,16 @@
 
 ## 代码落点与分工
 
-- [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)和 [Hono](../../apps/api-hono/src/modules/runtime/leases.ts)按[DB03 事务语句](../../platform/v1/migrations/db03/runtime/statements.sql)处理领取、双租约续期、原申请核对和清理权接管。接管仅授权核对与收尾。
+- [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)和 [Hono](../../apps/api-hono/src/modules/runtime/leases.ts)按[运行域查询与命令](../../platform/v1/migrations/db03/runtime/queries.json)处理领取、双租约续期、原申请核对和清理权接管。接管仅授权核对与收尾。
 - [独立节点](../../apps/executor/src/transport/db03-runtime.ts)依[执行契约](../../packages/contracts/src/execution.ts)和[签名校验](../../packages/runner/src/runtime-wire.ts)限制可执行时段。[本机资源记录](../../apps/executor/src/transport/rehearsal-host.ts)与[回执日志](../../apps/executor/src/journal/worker-log.ts)供重启后核对。
-- [并发领取与断电回归](../../tests/platform/node-executor.test.mjs)核对唯一终态。[Java 时钟用例](../../apps/api-java/src/test/java/io/mira/platform/Db03RuntimeTest.java)与[执行包时钟用例](../../packages/runner/src/runtime-wire.test.ts)分别验证租约边界。[旧节点协议](../../platform/v1/node.md)及[旧运行回归](../../tests/platform/runtime-jobs.test.mjs)仅供兼容对照。
+- [并发领取与断电回归](../../tests/platform/node-executor.test.mjs)核对唯一终态。[Java 时钟用例](../../apps/api-java/src/test/java/io/mira/platform/Db03RuntimeTest.java)与[执行包时钟用例](../../packages/runner/src/runtime-wire.test.ts)分别验证租约边界。[双端运行测试](../../tests/platform/db03-runtime.test.mjs)核对每次状态转换的申请、双租约和当前持有人。
 
 常规回归用[受控时钟](../../tests/platform/db03-runtime-clock.mjs)推进 1,200 秒。独立执行器每 25 秒经回环 HTTP 续租，45 次后完成保存，模拟回执丢失并终止节点。到期后由另一节点按原申请收尾，核对双租约换代、版本头和单次结算。另在收到部分正文时拒绝续租，验证在途请求立即停止，旧节点不生成第二次也不再写入。
 
 ## 存储、接口与约束
 
 - 在执行节点接入 `/api/v1/runtime/` 的 `claim/mount/context/freeze/save/release/abort`，补状态回查、两份租约分别续约及失权接管。由本卡先引入 `085–088/090` 等适用父项的最小已审结构，与 T12 共用。隔离档使用合成工作区与可控回执，复用 `/runs` 的签名、去重及确认机制。声明一种领取来源，绝不让同一任务由两套调度者领取。现有参考节点只作样本。
-- `packages/contracts/src/execution.ts`、`worker-wire.ts`、`controller.ts` 与 Java 逐字段核对 T35 的套件、实例、请求原号、两份租约及代次。受信分派只走已核适配器。旧 `worker-service.ts` 的 150 秒和 `NodeProtocol.java` 的 300 秒不能作为新协议的总时限，连接改期和供应商续时不延长任一平台租约。
+- `packages/contracts/src/execution.ts`、`worker-wire.ts`、`controller.ts` 与 Java 逐字段核对 T35 的套件、实例、请求原号、两份租约及代次。受信分派只走已核适配器。单次 HTTP 操作超时不决定任务总时限。连接改期和供应商续时不延长任一平台租约。
 - `091` 任务租约、`097/099` 运行与收尾、`100` 节点、`102–106` 物理资源、逻辑实例、实例租约、观察与释放意图、`134` 容量须按动作闭合。领取和发件前固化原申请、执行代次、主体、绑定与占用。`165/166` 只留限量序号、摘要和待确认回执，未确认不删。未开预热池时不建 `101`，两条目标路径均不建主动暂停用的 `107/108`。
 - 每次写回核当前双租约与代次，过期只能在另获清理权后收尾。按原申请查唯一资源、确未分配或待核三种结果。未决保留名额且禁止二次创建。清场、挂载失效、终止及本地清理分别确认。
 - 无池新装按[条件清单](../../docs/设计/评审稿/分阶段实施清单.md#profiles)同时裁去 `102/103` 的两条池外键和四个池索引，两个 `pool_id` 均限为空。验无池创建成功、非空池号拒绝。

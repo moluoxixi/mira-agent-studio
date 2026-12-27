@@ -194,7 +194,7 @@ def summary():
         values[(BASE/path).resolve()]=text
     if not TECHNICAL:return values
     values[SOURCES[1]]='技术栈、代码调用链、接口报文、执行权与断线恢复'
-    for src,desc in zip(SOURCES[-5:],['页面、弹层、资源选择、共享控件与前端状态','HTTP 方法、路径、用途、控制器及操作名','表的初始列、显式主键、共享类型与计算','变量名、用途与代码中的使用位置','命令组合、前置条件和用例文件']):
+    for src,desc in zip(SOURCES[-5:],['页面、弹层、资源选择、共享控件与前端状态','工作台 HTTP 路径、双端入口及保留业务操作','表的初始列、显式主键、共享类型与计算','变量名、用途与代码中的使用位置','命令组合、前置条件和用例文件']):
         values[src]=desc
     return values
 

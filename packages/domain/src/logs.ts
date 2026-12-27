@@ -154,7 +154,7 @@ export type LogSignal = {
   lastRecovery?: number
 }
 
-export type LogVolume = { calls: number; cost: number; tokens: number }
+type LogVolume = { calls: number; cost: number; tokens: number }
 export type LogRow = LogEvent & {
   archived?: boolean
   batch?: string
@@ -248,7 +248,6 @@ export type LogBatch = {
   retryOf?: string
 }
 export type LogSettings = { policies: LogPolicy[]; batches: LogBatch[] }
-export const logFailures = { missing: '归档条数不一致', content: '内容校验未通过', storage: '写入或核验失败' }
 export const logModes = {
   archive: '校验归档后移出在线库',
   keep: '校验归档并保留在线副本',
@@ -293,7 +292,7 @@ export function logPath(id: string, team: string, filter?: LogFilter) {
   return params.toString() ? path + '/' + params.toString() : path
 }
 
-export const logLabels = {
+const logLabels = {
   id: '事件编号',
   team: '团队编号',
   source: '组件',
@@ -385,13 +384,7 @@ export const logComponents: Record<string, string> = {
   system: '系统服务',
   run: '运行服务',
 }
-export const signalLabels = {
-  failure: '调用失败',
-  timeout: '执行超时',
-  unavailable: '服务不可用',
-  collection: '采集异常',
-}
-export const logFieldKeys = Object.keys(logLabels) as (keyof typeof logLabels)[]
+const logFieldKeys = Object.keys(logLabels) as (keyof typeof logLabels)[]
 export function logCsv(rows: LogRow[], date: (at: number) => string) {
   return [
     [

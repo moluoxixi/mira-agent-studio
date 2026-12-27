@@ -1,5 +1,7 @@
-import { unzipSync, zipSync, strToU8 } from 'fflate'
-import { importSkill, exportSkill } from '@mira/domain/skill'
+import { skillRequirementsFile } from '@mira/contracts/skills'
+import { readRequirements } from './platformFiles.ts'
+import { unzipSync } from 'fflate'
+import { importSkill } from '@mira/domain/skill'
 import {
   maxSkillArchive,
   maxSkillFileBytes,
@@ -8,21 +10,7 @@ import {
   packagePath,
   splitSkillFiles,
 } from '@mira/domain/skill-files'
-import type { Skill, SkillVersion, SkillDocument } from '@mira/contracts/skills'
-import { asBytes, readDocument } from './documentBytes.ts'
-import { fileIssue } from './skillDocuments.ts'
-
-export function packageSkill(skill: Skill, version: SkillVersion, packageFiles: SkillDocument[] = []) {
-  if ((version.packageFiles?.length || 0) !== packageFiles.length)
-    throw Error('请等当前版本的文件加载完成后再导出')
-  const docs = [...(version.files || []), ...packageFiles]
-  const issue = fileIssue(docs)
-  if (issue) throw Error(issue)
-  const entries: Record<string, Uint8Array> = Object.create(null)
-  entries['SKILL.md'] = strToU8(exportSkill(skill, version))
-  for (const file of docs) entries[file.name] = asBytes(file)
-  return new Uint8Array(zipSync(entries))
-}
+import { readDocument, fileIssue } from './documentBytes.ts'
 
 // Read the archive in memory. Preserve file bytes without writing paths to
 // disk, interpreting code, or including implementation files in model input.
@@ -43,6 +31,10 @@ export function openSkillPackage(bytes: Uint8Array) {
   if (manifests.length !== 1) throw Error('请在压缩包根目录或唯一的技能目录下提供一份 SKILL.md')
   const root = manifests[0],
     prefix = root.slice(0, -'SKILL.md'.length)
+  const declaration = prefix + skillRequirementsFile
+  const candidates = keys.filter((k) => k.toLowerCase() === declaration.toLowerCase())
+  if (candidates.length > 1 || (candidates.length && candidates[0] !== declaration))
+    throw Error('依赖清单重复或文件名有误，请保留一份 ' + skillRequirementsFile)
   const accepted = new Set<string>()
   let size = 0
   const entries = unzipSync(bytes, {
@@ -50,6 +42,10 @@ export function openSkillPackage(bytes: Uint8Array) {
       const key = entry.name
       if (key === root) {
         if (entry.originalSize > 65536) throw Error('SKILL.md 过长，最多 64 KB')
+        return true
+      }
+      if (key === declaration) {
+        if (entry.originalSize > 32768) throw Error('依赖清单过长，最多 32 KB')
         return true
       }
       if (!key.startsWith(prefix)) return false
@@ -70,7 +66,8 @@ export function openSkillPackage(bytes: Uint8Array) {
   return {
     skill: importSkill(manifest),
     manifest,
+    requirements: candidates.length ? readRequirements(entries[declaration]) : undefined,
     ...splitSkillFiles(documents),
-    ignored: keys.length - documents.length - 1,
+    ignored: keys.length - documents.length - candidates.length - 1,
   }
 }

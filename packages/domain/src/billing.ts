@@ -31,8 +31,8 @@ export const scopes = {
 }
 export const periods = { day: '每日', month: '自然月', task: '单次任务' }
 export const dimensions = { calls: '调用次数', tokens: 'Token', cost: '费用（元）' }
-export type Scope = keyof typeof scopes
-export type Period = keyof typeof periods
+type Scope = keyof typeof scopes
+type Period = keyof typeof periods
 export type Target = { scope: Scope; target: string }
 export type Limit = Target & {
   id: string
@@ -235,8 +235,6 @@ export type Group = Aggregate & {
   externalCost: number
 }
 export const roundMoney = (v: number) => Math.round(v * 1e8) / 1e8
-export const showNumber = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 8 })
-export const yuan = (n: number | undefined) => (n == null ? '未计价' : '¥' + showNumber(n))
 export const ratio = ({ pass, total }: Count) =>
   total ? ((pass * 100) / total).toFixed(1).replace(/\.0$/, '') + '%' : '暂无数据'
 export const ledgerStatuses = {
@@ -248,7 +246,6 @@ export const ledgerStatuses = {
   cancelled: '已取消',
 }
 export const sourceNames = { estimate: '平台估算', provider: '服务方回传', unknown: '暂未计价' }
-export const grantStates = { pending: '待审批', approved: '已批准', rejected: '已驳回', expired: '已到期' }
 export const breakdowns = {
   members: '成员',
   employees: '数字员工',
@@ -351,8 +348,6 @@ export type Report = Record<keyof typeof breakdowns, Group[]> & {
 export type PlatformRow = Overview & {
   requests: Pick<Grant, 'id' | 'metric' | 'amount' | 'reason' | 'until'>[]
 }
-export type Commit = (payload: import('./types.ts').Action) => Promise<boolean>
-export type Dialog = (op: string, initial?: Record<string, unknown>) => void
 export type Drill = (
   key: 'user' | 'agent' | 'employee' | 'model' | 'staffCase' | 'root' | 'call',
   id: string,

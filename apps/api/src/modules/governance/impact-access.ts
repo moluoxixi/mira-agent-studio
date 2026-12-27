@@ -1,4 +1,5 @@
-import type { Store } from '../../infrastructure/storage/store.ts'
+import { governanceQueries } from './repository.generated.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { AgentConfig } from '@mira/contracts/agents'
 import type { Member } from '@mira/contracts/identity'
 import type { Service } from '@mira/contracts/mcp'
@@ -12,8 +13,8 @@ import { impactCycleDays, type ImpactGrant, type ImpactRecord, type ImpactView }
 import type { GrantKind } from '@mira/contracts/impact'
 import { canUse, check, definition, fingerprint, ids, required, text, trialHash } from '../../domain/core.ts'
 import { analysis, collectImpact, label, ownerName, type Analysis } from './impact-analysis.ts'
-import { businessRule, checkTool, stopCoversPost } from '../operations/public.ts'
-import { current } from '../staff/public.ts'
+import { businessRule, checkTool, stopCoversPost } from '../operation-policy/public.ts'
+import { current } from '../../domain/staff-access.ts'
 
 const day = 86400000
 const interval = impactCycleDays * day
@@ -37,46 +38,23 @@ const grantId = (team: string, staff: string, kind: GrantKind, id: string, cap?:
 
 // An employee's use of a resource is derived only from verified post work.
 // A personal commission is never counted, even for an administrator.
-function usage(store: Store, team: string) {
+function usage(store: Workspace, team: string) {
   const result: Usage = new Map()
   const save = (at: number, ...ids: (string | number)[]) => {
     const id = key(...ids)
     result.set(id, Math.max(at, result.get(id) || 0))
   }
-  for (const r of store.db
-    .prepare(
-      `SELECT c.employee,r.at,json_extract(r.body,'$.agentId') AS agent,
-      json_extract(r.body,'$.v') AS v,json_extract(r.body,'$.skills') AS skills
-    FROM runs r JOIN staffCases c ON c.id=json_extract(r.body,'$.staffCase') AND c.team=r.team
-    AND c.employee=json_extract(r.body,'$.user') WHERE r.team=? AND c.lane='post'
-    AND json_extract(r.body,'$.status')='done' AND coalesce(json_extract(c.body,'$.trial'),0)=0`,
-    )
-    .iterate(team)) {
+  for (const r of governanceQueries(store.db).scanRunsByTeamLane({ team })) {
     const staff = String(r.employee),
       at = Number(r.at)
     save(at, staff, 'agent', String(r.agent), Number(r.v))
     for (const skill of JSON.parse(String(r.skills || '[]')) as string[]) save(at, staff, 'skill', skill)
   }
-  for (const r of store.db
-    .prepare(
-      `SELECT c.employee,l.at,json_extract(l.body,'$.service') AS service,
-      json_extract(l.body,'$.tool') AS tool FROM logEvents l JOIN staffCases c
-      ON c.id=json_extract(l.body,'$.caseId') AND c.team=l.team AND c.employee=json_extract(l.body,'$.staff')
-      WHERE l.team=? AND l.kind IN ('mcp','knowledge') AND c.lane='post'
-      AND coalesce(json_extract(c.body,'$.trial'),0)=0 AND json_extract(l.body,'$.status')='done'`,
-    )
-    .iterate(team)) {
+  for (const r of governanceQueries(store.db).scanLogEventsByTeamKindLane({ team })) {
     save(Number(r.at), String(r.employee), 'service', String(r.service))
     save(Number(r.at), String(r.employee), 'service', String(r.service), String(r.tool))
   }
-  for (const r of store.db
-    .prepare(
-      `SELECT at,json_extract(body,'$.owner') AS staff,
-    json_extract(body,'$.service') AS service,json_extract(body,'$.tool') AS tool
-    FROM operations WHERE team=? AND json_extract(body,'$.lane')='post'
-    AND json_extract(body,'$.state') IN ('accepted','done')`,
-    )
-    .iterate(team)) {
+  for (const r of governanceQueries(store.db).scanOperationsByTeam({ team })) {
     save(Number(r.at), String(r.staff), 'service', String(r.service), String(r.tool))
   }
   return result
@@ -99,9 +77,9 @@ type GrantInput = {
   sourceIds?: string[]
   paths?: Set<string>
 }
-function inventory(store: Store, team: Space, now: number, code: string, watch: boolean) {
+function inventory(store: Workspace, team: Space, now: number, code: string, watch: boolean) {
   const prior = new Map<string, Review>()
-  for (const r of store.db.prepare('SELECT grantId,body FROM impactReviews WHERE team=?').iterate(team.id))
+  for (const r of governanceQueries(store.db).scanImpactReviewsGrantIdBodyByTeam({ team: team.id }))
     prior.set(String(r.grantId), JSON.parse(String(r.body)))
   const use = watch ? usage(store, team.id) : new Map<string, number>()
   const entries: Entry[] = []
@@ -111,8 +89,7 @@ function inventory(store: Store, team: Space, now: number, code: string, watch: 
   const admin = team.members.find((m) => !m.digital && m.role === 'owner')
   const envs = environmentsOf(team)
   const providers = store.providers(team.id)
-  const observe = store.db.prepare(`INSERT INTO impactReviews VALUES(?,?,?,?)
-    ON CONFLICT(team,grantId) DO UPDATE SET at=excluded.at,body=excluded.body`)
+  const observe = governanceQueries(store.db).saveImpactReviews
   for (const e of team.employees || []) {
     if (code && e.code !== code) continue
     const employee = team.members.find((m) => m.digital && m.id === e.id)
@@ -138,7 +115,8 @@ function inventory(store: Store, team: Space, now: number, code: string, watch: 
       const version = fingerprint([id, e.rev, e.manager, e.status, e.until, g.stamp, owner, state])
       const saved = prior.get(id)
       const review: Review = saved?.version === version ? saved : { version, first: now }
-      if (watch && saved !== review) observe.run(team.id, id, now, JSON.stringify(review))
+      if (watch && saved !== review)
+        observe({ team: team.id, grantId: id, at: now, body: JSON.stringify(review) })
       if ((g.used || review.first) <= now - interval) flags.push('长期闲置')
       const next = review.reviewed ? review.reviewed + interval : undefined
       const row: ImpactGrant = {
@@ -494,7 +472,7 @@ function inventory(store: Store, team: Space, now: number, code: string, watch: 
   return entries
 }
 
-export function dueCount(store: Store, team: Space) {
+export function dueCount(store: Workspace, team: Space) {
   if (!team.employees?.length) return 0
   return inventory(store, team, Date.now(), '', false).filter((e) => e.row.due).length
 }
@@ -574,7 +552,7 @@ function carryUnchanged(before: Space, team: Space, entries: Entry[]) {
   }
 }
 
-function viewOf(store: Store, t: Space, me: Member, code: string, now: number) {
+function viewOf(store: Workspace, t: Space, me: Member, code: string, now: number) {
   const entries = inventory(store, t, now, code, true)
   const stamp = fingerprint([
     t.id,
@@ -586,19 +564,14 @@ function viewOf(store: Store, t: Space, me: Member, code: string, now: number) {
   return { stamp, entries }
 }
 
-function history(store: Store, t: Space, code: string, before?: number) {
-  return store.db
-    .prepare(
-      `SELECT body FROM impactEvents WHERE team=? AND at<?
-    AND (?='' OR EXISTS (SELECT 1 FROM json_each(impactEvents.body,'$.codes') WHERE value=?))
-    ORDER BY at DESC,rowid DESC LIMIT 50`,
-    )
-    .all(t.id, before || Number.MAX_SAFE_INTEGER, code, code)
+function history(store: Workspace, t: Space, code: string, before?: number) {
+  return governanceQueries(store.db)
+    .listImpactEventsBodyByTeam({ team: t.id, at: before || Number.MAX_SAFE_INTEGER, code })
     .map((r) => JSON.parse(String(r.body)) as ImpactRecord)
 }
 
 export function accessApi(
-  store: Store,
+  store: Workspace,
   t: Space,
   me: Member,
   x: Action,
@@ -616,7 +589,7 @@ export function accessApi(
     check(entries.length === selected.length, '选择包含无效或不属于当前范围的授权', 409)
     if (x.op === 'review') {
       const report = analysis('批量复核权限')
-      const update = store.db.prepare('UPDATE impactReviews SET at=?,body=? WHERE team=? AND grantId=?')
+      const update = governanceQueries(store.db).updateImpactReviewsAtBodyByTeamGrantId
       for (const g of entries) {
         const { row } = g
         report.codes.add(row.code)
@@ -628,11 +601,16 @@ export function accessApi(
         const prior = JSON.parse(
           String(
             required(
-              store.db.prepare('SELECT body FROM impactReviews WHERE team=? AND grantId=?').get(t.id, row.id),
+              governanceQueries(store.db).getImpactReviewsBodyByTeamGrantId({ team: t.id, grantId: row.id }),
             ).body,
           ),
         ) as Review
-        update.run(now, JSON.stringify({ ...prior, reviewed: now, by: me.id }), t.id, row.id)
+        update({
+          at: now,
+          body: JSON.stringify({ ...prior, reviewed: now, by: me.id }),
+          team: t.id,
+          grantId: row.id,
+        })
       }
       save(report)
     } else {
@@ -677,10 +655,10 @@ export function accessApi(
         whole: changed,
       })
       save(report)
-      const clear = store.db.prepare('DELETE FROM impactReviews WHERE team=? AND grantId=?')
+      const clear = governanceQueries(store.db).removeImpactReviewsByTeamGrantId
       for (const g of view.entries)
         if (selected.includes(g.row.id) || g.row.sourceIds.some((id) => selected.includes(id)))
-          clear.run(t.id, g.row.id)
+          clear({ team: t.id, grantId: g.row.id })
     }
     view = viewOf(store, t, me, code, now)
   }

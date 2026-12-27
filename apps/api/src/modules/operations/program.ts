@@ -1,13 +1,12 @@
-import { availableOffers, toolCatalogue, toolResults, excerptEnds } from './tool-catalog.ts'
+import { availableOffers, toolCatalogue, toolResults, excerptEnds, type Offer } from './tool-catalog.ts'
 import { retryBlock, type Progress, type TaskStep } from '@mira/domain/execution'
-import type { ActionSummary, StageKind } from '@mira/contracts/execution'
+import type { ActionSummary } from '@mira/contracts/execution'
 import type { Origin } from '@mira/contracts/knowledge'
-import type { ResourceFile } from '@mira/contracts/files'
 import type { Turn } from '@mira/contracts/sessions'
 import { type Space, same } from '@mira/domain/types'
-import { eligibleForTool } from './business-policy.ts'
+import { eligibleForTool } from '../operation-policy/public.ts'
 import { allow, check, fingerprint, required, text, uid } from '@mira/runner/guards'
-import { mergeOrigins, sourcesAvailable } from '../knowledge/public.ts'
+import { mergeOrigins, sourcesAvailable } from '../library-access/public.ts'
 import { operationStates } from '@mira/domain/business'
 import type { OperationState } from '@mira/contracts/operations'
 export function setOperationOutcome(step: TaskStep, state: OperationState) {
@@ -31,20 +30,6 @@ export type Journal = {
   progress: Progress
   save: (label: string, origins: Origin[]) => Promise<void>
 }
-export type Offer = {
-  description?: string
-  repeatable?: boolean
-  service?: string
-  tool?: string
-  id: string
-  kind: StageKind
-  label: string
-  binding: string
-  help?: unknown
-  approval?: boolean
-  validate?: (args: Record<string, unknown>) => void
-  execute: (step: TaskStep, save: () => Promise<void>) => Promise<ResourceFile[]>
-}
 export function proof(item: string, s: TaskStep) {
   return fingerprint([
     item,
@@ -61,7 +46,7 @@ export function proof(item: string, s: TaskStep) {
     s.tool,
   ])
 }
-export function canReview(team: Space, person: string, origins: Origin[], s?: TaskStep) {
+function canReview(team: Space, person: string, origins: Origin[], s?: TaskStep) {
   const m = team.members.find((m) => m.id === person)
   return (
     m &&
@@ -200,24 +185,22 @@ export class Program {
         if (prior) return prior.result || []
       }
     }
-    const s =
-      existing ||
-      ({
-        id: uid(),
-        label: offer.label,
-        kind: offer.kind,
-        service: offer.service,
-        tool: offer.tool,
-        route,
-        name: offer.id,
-        parent,
-        args,
-        binding: offer.binding,
-        at: Date.now(),
-        updated: Date.now(),
-        automatic,
-        status: 'running' as const,
-      } as TaskStep)
+    const s: TaskStep = existing || {
+      id: uid(),
+      label: offer.label,
+      kind: offer.kind,
+      service: offer.service,
+      tool: offer.tool,
+      route,
+      name: offer.id,
+      parent,
+      args,
+      binding: offer.binding,
+      at: Date.now(),
+      updated: Date.now(),
+      automatic,
+      status: 'running',
+    }
     if (!existing) this.progress.steps.push(s)
     allow(offer.binding === s.binding && offer.kind === s.kind, '能力版本已变化，请重新提交')
     if (offer.approval && !(s.kind === 'agent' && s.remoteId)) {

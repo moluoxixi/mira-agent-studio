@@ -266,7 +266,7 @@ export class Authority {
     this.measure?.(
       resource === this.cfg.resource
         ? 'downstream_introspection'
-        : resource === this.cfg.origin + resourcePath(this.cfg.tenant)
+        : resource.startsWith(this.cfg.origin + '/api/mcp/t/' + this.cfg.tenant + '/svc-')
           ? 'external_introspection'
           : 'remote_introspection',
     )
@@ -300,9 +300,12 @@ export class Authority {
     )
     return g.data
   }
-  async external(token: string): Promise<Principal> {
+  async external(
+    token: string,
+    resource = this.cfg.origin + resourcePath(this.cfg.tenant),
+  ): Promise<Principal> {
     const { cfg } = this
-    const grant = await this.inspect(token, cfg.origin + resourcePath(cfg.tenant))
+    const grant = await this.inspect(token, resource)
     ensure(grant.exp - seconds() <= 300, 401, 'invalid_token')
     const app = cfg.applications.find((a) => a.id === grant.client_id)
     ensure(app, 401, 'invalid_client')
@@ -331,7 +334,7 @@ export class Authority {
       interactive: human,
       redirect: app.redirect ?? '',
       check: async () => {
-        const current = await this.inspect(token, cfg.origin + resourcePath(cfg.tenant))
+        const current = await this.inspect(token, resource)
         ensure(
           current.scope === grant.scope &&
             current.client_id === grant.client_id &&

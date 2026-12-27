@@ -1,29 +1,23 @@
 import type { RunEvent, ChatRequest, Turn } from '@mira/contracts/sessions'
-import { policyStamp } from '../knowledge/public.ts'
+import { policyStamp } from '../library-access/public.ts'
 import { pinHash, runPinHash } from '../../domain/impact-pins.ts'
 import { permitted } from '../identity/public.ts'
 import { liveOf, serving, type Run, type Space } from '@mira/domain/types'
 import type { AgentConfig } from '@mira/contracts/agents'
 import { allow, canUse, check, fingerprint, required, resolveConfig, trialHash } from '../../domain/core.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 import type { Environment } from '@mira/contracts/execution'
 import type { Reservation } from '@mira/runner/sandbox'
-import {
-  type Program,
-  type Journal,
-  assertActive,
-  businessRule,
-  businessStamp,
-  checkTool,
-} from '../operations/public.ts'
-import { egressStamp } from '../connections/public.ts'
+import type { Program, Journal } from '../operations/public.ts'
+import { assertActive, businessRule, businessStamp, checkTool } from '../operation-policy/public.ts'
+import { egressStamp } from '../../domain/egress.ts'
 import type { Origin } from '@mira/contracts/knowledge'
 import type { ResourceFile } from '@mira/contracts/files'
 
 export type Execution = {
   /** Legacy direct callers expect an exact sequence without progress frames. */
   liveProgress?: boolean
-  ownership?: import('../jobs/public.ts').Ownership
+  ownership?: Reservation['ownership']
   /** A parent can tighten an internal peer's rule without changing its release. */
   requireLookup?: boolean
   parentSkills?: AgentConfig['skills']
@@ -82,7 +76,7 @@ function requiresReview(team: Space, config: AgentConfig): boolean {
   })
 }
 export function resolveRun(
-  store: Store,
+  store: Workspace,
   user: string,
   q: ChatRequest,
   exec: Pick<Execution, 'staff' | 'parentSkills' | 'environments'> = {},
@@ -182,9 +176,9 @@ export function resolveRun(
 }
 
 export type RunContext = {
-  store: Store
+  store: Workspace
   resolved: ReturnType<typeof resolveRun>
-  actor: ReturnType<Store['identity']>
+  actor: ReturnType<Workspace['identity']>
   exec: Execution
   run: Run
   program: Program

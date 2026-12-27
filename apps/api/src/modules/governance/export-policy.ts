@@ -1,4 +1,6 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { installExportPolicy } from '../../infrastructure/storage/schema.ts'
+import { governanceQueries } from './repository.generated.ts'
+import type { Connection } from '../../infrastructure/storage/repository.ts'
 import {
   exportKinds,
   type ExportKind,
@@ -9,29 +11,35 @@ import { boundResources, isLibrary } from '@mira/domain/knowledge'
 import type { Action, Space } from '@mira/domain/types'
 import type { AgentConfig } from '@mira/contracts/agents'
 import type { WorkItem } from '@mira/domain/web'
-import { allow, check, credential, fingerprint, ids, number, required, text, uid } from '../../domain/core.ts'
-import { appendErasure } from '../recovery/public.ts'
+import {
+  privateScope,
+  allow,
+  check,
+  credential,
+  fingerprint,
+  ids,
+  number,
+  required,
+  text,
+  uid,
+} from '../../domain/core.ts'
+import { appendErasure } from '../recovery-guard/public.ts'
 import { emitEvent } from '../logs/public.ts'
-import type { Runtime } from '../runtime/public.ts'
-import { privateScope } from '../staff/public.ts'
-import type { Store } from '../../infrastructure/storage/store.ts'
+import type { Workspace } from '../../infrastructure/storage/workspace.ts'
 
-export function initExportPolicy(db: DatabaseSync) {
+export function initExportPolicy(db: Connection) {
   // The empty person/agent pair holds the team switch and revision. Each
   // individual grant has its own indexed row, separate from team projections.
-  db.exec(`CREATE TABLE IF NOT EXISTS exportPolicies(
-    team TEXT NOT NULL, person TEXT NOT NULL, agent TEXT NOT NULL, body TEXT NOT NULL,
-    PRIMARY KEY(team,person,agent)
-  )`)
+  installExportPolicy(db)
 }
 
 type StoredRule = ExportRule & { access: string }
 type Settings = Pick<ExportPolicyView, 'revision' | 'readOnly'>
-function readPolicy(store: Store, team: string, user?: string) {
+function readPolicy(store: Workspace, team: string, user?: string) {
   const rows =
     user === undefined
-      ? store.db.prepare('SELECT body FROM exportPolicies WHERE team=?').all(team)
-      : store.db.prepare("SELECT body FROM exportPolicies WHERE team=? AND person IN ('',?)").all(team, user)
+      ? governanceQueries(store.db).listExportPoliciesBodyByTeam({ team })
+      : governanceQueries(store.db).listExportPoliciesBodyByTeamPerson({ team, person: user })
   let settings: Settings = { revision: 0, readOnly: false }
   const rules: StoredRule[] = []
   for (const row of rows) {
@@ -66,7 +74,7 @@ function view(team: Space, settings: Settings, rules: StoredRule[]): ExportPolic
   }
 }
 
-export function exportPolicyApi(store: Store, user: string, x: Action): ExportPolicyView {
+export function exportPolicyApi(store: Workspace, user: string, x: Action): ExportPolicyView {
   return store.atomic(() => {
     const { team, me } = store.space(user, text(x.team))
     allow(!me.digital && me.role === 'owner', '请联系团队管理员管理下载与复制权限')
@@ -77,8 +85,7 @@ export function exportPolicyApi(store: Store, user: string, x: Action): ExportPo
     const reason = text(x.reason, 180)
     check(!credential.test(reason), '原因中疑似含有凭据，请移除后再提交')
     const at = Date.now()
-    const save = store.db.prepare(`INSERT INTO exportPolicies VALUES(?,?,?,?)
-      ON CONFLICT(team,person,agent) DO UPDATE SET body=excluded.body`)
+    const save = governanceQueries(store.db).saveExportPolicies
     let action: string,
       target = team.id
     if (x.op === 'save') {
@@ -116,7 +123,7 @@ export function exportPolicyApi(store: Store, user: string, x: Action): ExportPo
           appendErasure(store.db, team.id, 'export', [prev.id])
         rules.splice(rules.indexOf(prev), 1)
       }
-      save.run(team.id, member.id, agent.id, JSON.stringify(rule))
+      save({ team: team.id, person: member.id, agent: agent.id, body: JSON.stringify(rule) })
       rules.push(rule)
       action = '设置下载与复制权限'
       target = rule.id
@@ -125,9 +132,11 @@ export function exportPolicyApi(store: Store, user: string, x: Action): ExportPo
         rules.find((r) => r.id === x.id),
         '授权已收回，请刷新后核对',
       )
-      store.db
-        .prepare('DELETE FROM exportPolicies WHERE team=? AND person=? AND agent=?')
-        .run(team.id, rule.person, rule.agent)
+      governanceQueries(store.db).removeExportPoliciesByTeamPersonAgent({
+        team: team.id,
+        person: rule.person,
+        agent: rule.agent,
+      })
       rules.splice(rules.indexOf(rule), 1)
       appendErasure(store.db, team.id, 'export', [rule.id])
       action = '收回下载与复制权限'
@@ -140,7 +149,7 @@ export function exportPolicyApi(store: Store, user: string, x: Action): ExportPo
       action = settings.readOnly ? '暂停团队下载与复制' : '恢复团队下载与复制'
     }
     settings.revision++
-    save.run(team.id, '', '', JSON.stringify(settings))
+    save({ team: team.id, person: '', agent: '', body: JSON.stringify(settings) })
     store.audit(team.id, {
       at,
       by: me.name,
@@ -196,7 +205,7 @@ function controlledItem(j: WorkItem) {
   )
 }
 
-function permissions(store: Store, team: Space, user: string) {
+function permissions(store: Workspace, team: Space, user: string) {
   const me = team.members.find((m) => !m.digital && m.id === user)
   const access = me && privateScope(me)
   const { settings, rules } = readPolicy(store, team.id, user)
@@ -216,11 +225,7 @@ function permissions(store: Store, team: Space, user: string) {
 
 // Use only after checking current body/recipient visibility. This snapshot is
 // for one synchronous list projection. Never reuse it for a later download.
-export function documentExportDenied(store: Store, team: Space, user: string) {
-  return permissions(store, team, user).denied('', 'attachment', false)
-}
-
-export function exportCheck(store: Store, team: Space, user: string) {
+export function exportCheck(store: Workspace, team: Space, user: string) {
   let policy: ReturnType<typeof permissions> | undefined
   const releases = new Map<string, boolean>()
   return (j: WorkItem, kind: ExportKind): string => {
@@ -245,11 +250,32 @@ export function exportCheck(store: Store, team: Space, user: string) {
   }
 }
 
-export function exportDenied(store: Store, team: Space, user: string, j: WorkItem, kind: ExportKind): string {
+export function exportDenied(
+  store: Workspace,
+  team: Space,
+  user: string,
+  j: WorkItem,
+  kind: ExportKind,
+): string {
   return exportCheck(store, team, user)(j, kind)
 }
 
-export function trialExportApi(runtime: Runtime, user: string, login: string, x: Action) {
+type TrialSource = {
+  readonly store: Workspace
+  previewTurns(
+    user: string,
+    login: string,
+    teamId: string,
+    thread: string,
+  ): {
+    team: Space
+    agent: string
+    config: AgentConfig
+    turns: readonly { id: string; answer: string }[]
+  }
+}
+
+export function trialExportApi(runtime: TrialSource, user: string, login: string, x: Action) {
   const store = runtime.store
   const teamId = text(x.team)
   check(x.op === 'trialStatus' || x.op === 'copyTrial')
@@ -274,7 +300,7 @@ export function trialExportApi(runtime: Runtime, user: string, login: string, x:
   } finally {
     if (
       x.op === 'copyTrial' &&
-      (agent || store.db.prepare('SELECT 1 FROM memberships WHERE user=? AND team=?').get(user, teamId))
+      (agent || governanceQueries(store.db).hasMembershipsByUserTeam({ user, team: teamId }))
     ) {
       emitEvent(store, teamId, {
         kind: 'audit',

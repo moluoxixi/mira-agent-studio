@@ -1,12 +1,6 @@
-import type { Harness, Environment, StageStatus, ActionSummary } from '@mira/contracts/execution'
-export type {
-  Harness,
-  ExecutionMode,
-  Environment,
-  StageKind,
-  StageStatus,
-  ActionSummary,
-} from '@mira/contracts/execution'
+import type { Harness, Environment, StageStatus, ActionSummary, SandboxMode } from '@mira/contracts/execution'
+import type { ResourceFile } from '@mira/contracts/files'
+export type { Harness, Environment, StageStatus, ActionSummary } from '@mira/contracts/execution'
 const phaseLabels = {
   workspace: '正在准备独立工作区',
   ready: '工作区和 Harness 已就绪',
@@ -30,10 +24,8 @@ export function activityLabel(activity: import('@mira/contracts/sessions').Activ
 }
 export const codexVersion = '0.177.3'
 export const runtimeVersion = { dsh: '0.2.3a3', codex: codexVersion, example: '1.0.0' }
-export const modeNames = { answer: '问答', auto: '自主', flow: '流程' }
 export const businessEngines = { dsh: 'DSH', codex: 'Codex' }
 export const harnessNames: Record<Harness, string> = { ...businessEngines, example: '接入示例' }
-export const sandboxNames = { default: '跟随部署', opensandbox: 'OpenSandbox', docker: 'Docker 直连' }
 export const standardEnvironment: Environment = {
   id: 'standard',
   name: '标准办公',
@@ -83,11 +75,31 @@ export function retryBlock(steps?: ActionSummary[]) {
     return '请先人工核对操作回执，再决定是否重新发起'
   return ''
 }
+export type IsolationRecord = {
+  engine?: Harness
+  engineVersion?: string
+  protocol?: number
+  prewarmed?: boolean
+  remote?: { node: string; id: string; scope: string; cursor: number; opened?: boolean; closed?: boolean }[]
+  environment?: string
+  revision?: number
+  rounds?: number
+  image?: string
+  // Only deployment operators receive the sandbox provider in the web UI.
+  provider?: Exclude<SandboxMode, 'text'>
+  state: 'creating' | 'active' | 'released' | 'cleanup-pending' | 'failed'
+  worker?: string
+  receipt?: string
+  recovered?: boolean
+  policyChecked?: boolean
+  harnessCompleted?: boolean
+  ms?: number
+}
 export type TaskStep = Omit<ActionSummary, 'arguments'> & {
   name: string
   route: string
   args: Record<string, unknown>
-  result?: import('./web.ts').ResourceFile[]
+  result?: ResourceFile[]
   binding: string
   origins?: import('./knowledge.ts').Origin[]
   peerId?: string

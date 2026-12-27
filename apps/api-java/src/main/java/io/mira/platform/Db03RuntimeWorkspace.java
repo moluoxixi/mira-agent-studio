@@ -3,13 +3,13 @@ package io.mira.platform;
 import static io.mira.platform.Db03RuntimeLease.state;
 import static io.mira.platform.DomainInput.changed;
 import static io.mira.platform.DomainInput.found;
-import static io.mira.platform.Fields.bool;
-import static io.mira.platform.Fields.id;
-import static io.mira.platform.Fields.positive;
-import static io.mira.platform.Fields.shape;
+import static io.mira.platform.protocol.Fields.bool;
+import static io.mira.platform.protocol.Fields.id;
+import static io.mira.platform.protocol.Fields.positive;
+import static io.mira.platform.protocol.Fields.shape;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import io.mira.platform.Database.Row;
+
 import java.util.Map;
 
 /** Version candidates are immutable. Only the transaction delivering the result can advance the visible head. */
@@ -24,64 +24,116 @@ final class Db03RuntimeWorkspace {
         this.turns = turns;
     }
 
-    private static long deadline(Row r, long expires) {
-        state(expires <= Math.min(r.number("deadline_ms"),r.number("expires_ms"))
-                && expires > System.currentTimeMillis()+1000*r.number("reserve_seconds"));
+    private static long deadline(RuntimeStore.RuntimeActiveView r, long expires) {
+        state(
+                expires <= Math.min(r.deadline_ms(), r.expires_ms())
+                        && expires > System.currentTimeMillis() + 1000 * r.reserve_seconds());
         return expires;
     }
 
-    Object connect(Db03Actor a, Row r, JsonNode in) {
+    Object connect(Db03Actor a, RuntimeStore.RuntimeActiveView r, JsonNode in) {
         shape(in,"ticket","requestId","providerReceipt","expiresAt");
-        state("aliyun".equals(r.text("provider")) && "allocated".equals(r.text("state"))
-                && id(in,"providerReceipt").equals(r.text("provider_receipt")));
+        state(
+                "aliyun".equals(r.provider())
+                        && "allocated".equals(r.state())
+                        && id(in, "providerReceipt").equals(r.provider_receipt()));
         long previous = deadline(r,positive(in,"expiresAt"));
-        state(r.number("acquired_epoch") > 1 && previous == r.number("expires_ms"));
-        changed(db.update("runtime.connectIntent",a.tenant(),a.space(),r.text("run_id"),id(in,"requestId"),previous));
+        state(r.acquired_epoch() > 1 && previous == r.expires_ms());
+        changed(
+                db.runtime.write(
+                        new RuntimeStore.RuntimeConnectIntent(
+                                a.tenant(), a.space(), r.run_id(), id(in, "requestId"), previous)));
         leases.observation(r,in,"connect");
         leases.transition(r,"connecting");
         return Map.of("state","connecting","deadline",previous);
     }
 
-    Object mount(Db03Actor a, Row r, JsonNode in) {
+    Object mount(Db03Actor a, RuntimeStore.RuntimeActiveView r, JsonNode in) {
         shape(in,"ticket","requestId","mountId","baseVersion","proof","expiresAt","providerReceipt");
-        boolean reuse = r.number("acquired_epoch") > 1;
-        long base = r.number("base_version");
-        String run = r.text("run_id"), mount = id(in,"mountId");
-        String expected = Secrets.hash(run,mount,r.text("scope_hash"),Long.toString(base),
-                base == 0 ? "" : r.text("digest"),Long.toString(r.number("issued_writer")));
-        state((reuse ? "connecting" : "allocated").equals(r.text("state"))
-                && mount.equals(r.text("mount_id")) && expected.equals(id(in,"proof"))
-                && in.path("baseVersion").isIntegralNumber() && in.path("baseVersion").canConvertToLong()
-                && in.path("baseVersion").longValue() == base && base == r.number("version")
-                && id(in,"providerReceipt").equals(r.text("provider_receipt")));
+        boolean reuse = r.acquired_epoch() > 1;
+        long base = r.base_version();
+        String run = r.run_id(), mount = id(in, "mountId");
+        String expected =
+                Secrets.hash(
+                        run,
+                        mount,
+                        r.scope_hash(),
+                        Long.toString(base),
+                        base == 0 ? "" : r.digest(),
+                        Long.toString(r.issued_writer()));
+        state(
+                (reuse ? "connecting" : "allocated").equals(r.state())
+                        && mount.equals(r.mount_id())
+                        && expected.equals(id(in, "proof"))
+                        && in.path("baseVersion").isIntegralNumber()
+                        && in.path("baseVersion").canConvertToLong()
+                        && in.path("baseVersion").longValue() == base
+                        && base == r.version()
+                        && id(in, "providerReceipt").equals(r.provider_receipt()));
         String t = a.tenant(), s = a.space();
         long expires = deadline(r,positive(in,"expiresAt"));
-        if (reuse) changed(db.update("runtime.connected",expires,System.currentTimeMillis(),t,s,run,expires));
-        changed(db.update("runtime.window",expires,t,s,r.text("resource_key"),r.number("owner_epoch"),
-                r.text("instance_id"),r.number("rev"),expires));
-        changed(db.update("runtime.mount",expected,t,s,run,mount));
-        changed(db.update("runtime.restore",t,s,run,r.text("scope_hash"),expected));
+        if (reuse)
+            changed(
+                    db.runtime.write(
+                            new RuntimeStore.RuntimeConnected(
+                                    expires, System.currentTimeMillis(), t, s, run, expires)));
+        changed(
+                db.runtime.write(
+                        new RuntimeStore.RuntimeWindow(
+                                expires,
+                                t,
+                                s,
+                                r.resource_key(),
+                                r.owner_epoch(),
+                                r.instance_id(),
+                                r.rev(),
+                                expires)));
+        changed(db.runtime.write(new RuntimeStore.RuntimeMount(expected, t, s, run, mount)));
+        changed(
+                db.runtime.write(
+                        new RuntimeStore.RuntimeRestore(t, s, run, r.scope_hash(), expected)));
         leases.observation(r,in,reuse ? "reconnected" : "mounted");
         leases.transition(r,"active");
         return Map.of("state","active","deadline",expires);
     }
 
-    Object save(Db03Actor a, Row r, JsonNode in) {
+    Object save(Db03Actor a, RuntimeStore.RuntimeActiveView r, JsonNode in) {
         shape(in,"ticket","requestId","checkpoint","nativePosition","retain","quiescent");
-        state("finalizing".equals(r.text("state")) && "complete".equals(r.text("finish_kind")) && bool(in,"quiescent"));
+        state(
+                "finalizing".equals(r.state())
+                        && "complete".equals(r.finish_kind())
+                        && bool(in, "quiescent"));
         JsonNode ref = in.path("checkpoint"), pos = in.path("nativePosition");
         shape(ref,"id","version","digest","bytes");
         shape(pos,"engine","format","threadId","offset");
         boolean hold = bool(in,"retain");
-        if (hold) state("aliyun".equals(r.text("provider")) && r.number("idle_seconds") > 0);
+        if (hold) state("aliyun".equals(r.provider()) && r.idle_seconds() > 0);
         String copy = id(ref,"id"), digest = id(ref,"digest"), thread = id(pos,"threadId");
         long bytes = positive(ref,"bytes"), offset = positive(pos,"offset"), version = positive(ref,"version");
-        state(copy.equals(r.text("candidate_id")) && digest.matches("[a-f0-9]{64}") && bytes <= 12*1024*1024
-                && r.number("version") == r.number("base_version") && version == r.number("base_version")+1
-                && "mira-rehearsal-v1".equals(id(pos,"format")) && id(pos,"engine").equals(r.text("engine"))
-                && (version == 1 ? offset == 1 : offset == r.number("native_offset")+1 && thread.equals(r.text("thread_id"))));
-        changed(db.update("runtime.copy",a.tenant(),a.space(),copy,r.text("workspace_id"),digest,bytes,
-                System.currentTimeMillis(),r.text("run_id"),thread,offset));
+        state(
+                copy.equals(r.candidate_id())
+                        && digest.matches("[a-f0-9]{64}")
+                        && bytes <= 12 * 1024 * 1024
+                        && r.version() == r.base_version()
+                        && version == r.base_version() + 1
+                        && "mira-rehearsal-v1".equals(id(pos, "format"))
+                        && id(pos, "engine").equals(r.engine())
+                        && (version == 1
+                                ? offset == 1
+                                : offset == r.native_offset() + 1 && thread.equals(r.thread_id())));
+        changed(
+                db.runtime.write(
+                        new RuntimeStore.RuntimeCopy(
+                                a.tenant(),
+                                a.space(),
+                                copy,
+                                r.workspace_id(),
+                                digest,
+                                bytes,
+                                System.currentTimeMillis(),
+                                r.run_id(),
+                                thread,
+                                offset)));
         if (!hold) leases.retire(a,r,id(in,"requestId"));
         String next = hold ? "saved" : "releasing";
         leases.transition(r,next);
@@ -92,40 +144,74 @@ final class Db03RuntimeWorkspace {
         return Math.min(Math.min(now+1000*idleSeconds,provider),Math.min(proof,policy));
     }
 
-    Object handback(Db03Actor a, Row r, JsonNode in) {
+    Object handback(Db03Actor a, RuntimeStore.RuntimeActiveView r, JsonNode in) {
         shape(in,"ticket","requestId","stop","detached","cleaned","channelRevoked","providerReceipt");
-        state("aliyun".equals(r.text("provider")) && r.number("idle_seconds") > 0 && "saved".equals(r.text("state"))
-                && bool(in,"stop") && bool(in,"detached") && bool(in,"cleaned") && bool(in,"channelRevoked")
-                && id(in,"providerReceipt").equals(r.text("provider_receipt")));
+        state(
+                "aliyun".equals(r.provider())
+                        && r.idle_seconds() > 0
+                        && "saved".equals(r.state())
+                        && bool(in, "stop")
+                        && bool(in, "detached")
+                        && bool(in, "cleaned")
+                        && bool(in, "channelRevoked")
+                        && id(in, "providerReceipt").equals(r.provider_receipt()));
         long now = System.currentTimeMillis();
-        long until = holdUntil(now,r.number("idle_seconds"),r.number("expires_ms"),
-                r.number("proof_expires"),leases.authorizedUntil(a,r.text("resource_key")));
-        state(until > now && r.number("expires_ms") > now + 1000*r.number("reserve_seconds"));
-        changed(db.update("runtime.handback",until,a.tenant(),a.space(),r.text("resource_key"),
-                r.number("owner_epoch"),r.text("instance_id"),r.number("rev")));
+        long until =
+                holdUntil(
+                        now,
+                        r.idle_seconds(),
+                        r.expires_ms(),
+                        r.proof_expires(),
+                        leases.authorizedUntil(a, r.resource_key()));
+        state(until > now && r.expires_ms() > now + 1000 * r.reserve_seconds());
+        changed(
+                db.runtime.write(
+                        new RuntimeStore.RuntimeHandback(
+                                until,
+                                a.tenant(),
+                                a.space(),
+                                r.resource_key(),
+                                r.owner_epoch(),
+                                r.instance_id(),
+                                r.rev())));
         leases.observation(r,in,"handback");
         turns.complete(a,r);
         leases.close(a,r,"detached");
-        return Map.of("state","done","holdUntil",until,"ownerEpoch",r.number("owner_epoch")+1);
+        return Map.of("state", "done", "holdUntil", until, "ownerEpoch", r.owner_epoch() + 1);
     }
 
-    Object release(Db03Actor a, Row r, JsonNode in) {
-        state("releasing".equals(r.text("state")));
+    Object release(Db03Actor a, RuntimeStore.RuntimeActiveView r, JsonNode in) {
+        state("releasing".equals(r.state()));
         if (in.has("dispatch")) {
             shape(in,"ticket","requestId","dispatch");
-            state("aliyun".equals(r.text("provider")) && bool(in,"dispatch"));
-            String key = r.text("resource_key");
-            Row intent = found(db.one("runtime.owned",a.tenant(),a.space(),key));
-            state("cleaning".equals(intent.text("owner_kind")) && a.actor().equals(intent.text("cleaner"))
-                    && r.text("instance_id").equals(intent.text("holder_id")) && intent.fields().get("confirmed_ms") == null);
-            boolean first = intent.fields().get("dispatched_ms") == null;
-            if (first) changed(db.update("runtime.dispatchCleanup",System.currentTimeMillis(),a.tenant(),a.space(),key,
-                    r.number("owner_epoch"),a.actor(),intent.text("cleanup_request")));
+            state("aliyun".equals(r.provider()) && bool(in, "dispatch"));
+            String key = r.resource_key();
+            RuntimeStore.RuntimeOwnedView intent =
+                    found(
+                            db.runtime.read(
+                                    new RuntimeStore.RuntimeOwned(a.tenant(), a.space(), key)));
+            state(
+                    "cleaning".equals(intent.owner_kind())
+                            && a.actor().equals(intent.cleaner())
+                            && r.instance_id().equals(intent.holder_id())
+                            && intent.confirmed_ms() == null);
+            boolean first = intent.dispatched_ms() == null;
+            if (first)
+                changed(
+                        db.runtime.write(
+                                new RuntimeStore.RuntimeDispatchCleanup(
+                                        System.currentTimeMillis(),
+                                        a.tenant(),
+                                        a.space(),
+                                        key,
+                                        r.owner_epoch(),
+                                        a.actor(),
+                                        intent.cleanup_request())));
             return Map.of("state","releasing","maySend",first);
         }
         shape(in,"ticket","requestId","stop","detached","terminated","cleaned","providerReceipt");
         Db03RuntimeLease.proved(r,in);
-        boolean delivered = "complete".equals(r.text("finish_kind"));
+        boolean delivered = "complete".equals(r.finish_kind());
         if (delivered) turns.complete(a,r);
         leases.free(a,r);
         leases.close(a,r,delivered ? "released" : "aborted");

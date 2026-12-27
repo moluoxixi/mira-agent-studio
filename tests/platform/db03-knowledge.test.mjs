@@ -1,12 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { hit, products } from './fixture.mjs'
+import { hit, outbound, products } from './fixture.mjs'
 import { db03Fixture } from './db03-fixture.mjs'
 import { bindSource, knowledgeSource } from './db03-knowledge-helper.mjs'
 import { businessPermissions, connectionsPath } from './db03-model-helper.mjs'
 import { allow, baseConfig, journey, readyRelease, route } from './db03-journey.mjs'
 
 const prefix = '/api/v1/knowledge/'
+
+async function verifyChange(f, operation, input) {
+  const path = prefix + operation
+  const lookup = { ...input, lookupOnly: true }
+  await f.reject(409, 'DELIVERY_UNKNOWN', path, lookup)
+  const receipt = await f.ok(path, input)
+  assert.deepEqual(await f.ok(path, lookup), receipt)
+  await f.reject(409, 'SUBMISSION_CONFLICT', path, {
+    ...lookup,
+    expectedRevision: input.expectedRevision + 1,
+  })
+  return lookup
+}
 
 test('T31/T05 | a billed knowledge request requires the exact registered per-request price before contacting the source', async (t) => {
   const f = await db03Fixture(t, { capabilities: ['model', 'knowledge'] })
@@ -51,6 +64,9 @@ test('T31/T05 | a billed knowledge request requires the exact registered per-req
   assert.deepEqual(await f.ok(prefix + 'probe', input), receipt)
   assert.equal(service.requests.length, 1)
   assert.equal((await f.ok('/api/v1/budget/balance')).spentE8, 3)
+  await verifyChange(f, 'bind', { ...input, requestId: 'bind', confirmation: receipt.confirmation })
+  await f.reject(409, 'REVISION_CONFLICT', prefix + 'probe', { ...input, lookupOnly: true })
+  assert.equal(service.requests.length, 1)
 })
 
 async function assistantScope(t) {
@@ -162,10 +178,34 @@ async function setup(t, kind) {
   const f = await db03Fixture(t, { capabilities: ['model', 'knowledge'] })
   businessPermissions(f)
   const service = await knowledgeSource(t, f, kind)
+  allow(f, 'admin', 'knowledge', 'issue withdraw')
   await f.start()
   await bindSource(f, service, kind)
   return { f, service }
 }
+
+test('T05 | looking up a knowledge probe never starts one or retries an unknown delivery', async (t) => {
+  const { f, service } = await setup(t, 'ragflow')
+  const probe = prefix + 'probe'
+  const input = { requestId: 'test-again', sourceId: 'guide', expectedRevision: 1 }
+  const lookup = { ...input, lookupOnly: true }
+  const before = await f.ok('/api/v1/budget/balance')
+  await f.reject(409, 'DELIVERY_UNKNOWN', probe, lookup)
+  await f.reject(400, 'INVALID_REQUEST', probe, { ...input, lookupOnly: false })
+  assert.equal(service.requests.length, 1)
+  assert.deepEqual(await f.ok('/api/v1/budget/balance'), before)
+  const proof = await f.ok(probe, input)
+  assert.deepEqual(await f.ok(probe, lookup), proof)
+  await f.reject(409, 'SUBMISSION_CONFLICT', probe, { ...lookup, sourceId: 'other' })
+  service.setProvider(() => ({ status: 503 }))
+  const lost = { ...input, requestId: 'lost' }
+  await f.reject(409, 'DELIVERY_UNKNOWN', probe, lost)
+  const budget = await f.ok('/api/v1/budget/balance')
+  await f.start()
+  await f.reject(409, 'DELIVERY_UNKNOWN', probe, { ...lost, lookupOnly: true })
+  assert.deepEqual(await f.ok('/api/v1/budget/balance'), budget)
+  assert.equal(service.requests.length, 3)
+})
 
 test('T05 | lost search response reopens by original ID only, scoped to the actor, space and purpose', async (t) => {
   const { f, service } = await setup(t, 'ragflow')
@@ -234,6 +274,13 @@ for (const kind of products) {
       const request = { requestId: 'search', expectedRevision: 1, query: '流程' }
       const read = () => f.ok(prefix + 'search', request, 'reader')
       const result = await read()
+      const [path, body] = outbound(kind, 'dataset', request.query)
+      assert.deepEqual(service.requests.at(-1), {
+        method: 'POST',
+        path,
+        body,
+        auth: 'Bearer ' + f.env.KNOWLEDGE_TEST_KEY,
+      })
       assert.equal(result.items.length, 1)
       assert.deepEqual(await read(), result)
       const citation = { citationId: result.items[0].citationId }
@@ -257,7 +304,7 @@ for (const kind of products) {
         })
         assert.equal(service.requests.length, 2)
       }
-      await f.ok(prefix + 'disable', { requestId: 'stop', expectedRevision: 1 })
+      const disabled = await verifyChange(f, 'disable', { requestId: 'stop', expectedRevision: 1 })
       await f.reject(409, 'RECONFIRM_REQUIRED', prefix + 'citation', citation, 'reader')
       await f.reject(409, 'SOURCE_MISMATCH', prefix + 'probe', {
         requestId: 'other',
@@ -266,7 +313,8 @@ for (const kind of products) {
       })
       const repair = { sourceId: 'guide', expectedRevision: 2 }
       const probe = await f.ok(prefix + 'probe', { ...repair, requestId: 'probe-again' })
-      await f.ok(prefix + 'repair', { ...repair, confirmation: probe.confirmation, requestId: 'repair' })
+      await verifyChange(f, 'repair', { ...repair, confirmation: probe.confirmation, requestId: 'repair' })
+      await f.reject(409, 'RECONFIRM_REQUIRED', prefix + 'disable', disabled)
       assert.equal((await f.ok(prefix + 'status')).revision, 3)
       await f.reject(409, 'RECONFIRM_REQUIRED', prefix + 'search', request, 'reader')
       assert.equal(service.requests.length, 3)
@@ -448,11 +496,32 @@ for (const kind of ['ragflow', 'dify']) {
         }
       })
       const page = { requestId: 'page', expectedRevision: 1, page: 1 }
+      const request = { ...page, requestId: 'chunk', documentPage: 1, documentId: 'doc-1' }
+      const lookup = { ...request, lookupOnly: true }
+      const before = await f.ok('/api/v1/budget/balance')
+      await f.reject(409, 'DELIVERY_UNKNOWN', prefix + 'documents', { ...page, lookupOnly: true })
+      await f.reject(409, 'DELIVERY_UNKNOWN', prefix + 'chunks', lookup)
+      await f.reject(400, 'INVALID_REQUEST', prefix + 'chunks', { ...request, lookupOnly: false })
+      assert.equal(service.requests.length, 1)
+      assert.deepEqual(await f.ok('/api/v1/budget/balance'), before)
       const first = await f.ok(prefix + 'documents', page)
       assert.equal(first.items[0].ready, true)
-      const request = { ...page, requestId: 'chunk', documentPage: 1, documentId: 'doc-1' }
+      const policy = {
+        expectedRevision: 1,
+        documentId: 'doc-1',
+        documentVersion: first.items[0].documentVersion,
+      }
+      const issued = await verifyChange(f, 'issue', { ...policy, requestId: 'issue' })
+      const withdrawn = await verifyChange(f, 'withdraw', { ...policy, requestId: 'withdraw' })
       const content = await f.ok(prefix + 'chunks', request)
       assert.equal(content.items[0].text, '步骤')
+      const charged = await f.ok('/api/v1/budget/balance')
+      assert.deepEqual(await f.ok(prefix + 'documents', { ...page, lookupOnly: true }), first)
+      assert.deepEqual(await f.ok(prefix + 'chunks', lookup), content)
+      await f.reject(409, 'SUBMISSION_CONFLICT', prefix + 'chunks', { ...lookup, page: 2 })
+      await f.reject(409, 'SUBMISSION_CONFLICT', prefix + 'chunks', { ...lookup, documentPage: 2 })
+      assert.deepEqual(await f.ok('/api/v1/budget/balance'), charged)
+      assert.equal(service.requests.length, 4)
       available = false
       await f.reject(404, 'NOT_VISIBLE', prefix + 'chunks', { ...request, requestId: 'next' })
       assert.equal(service.requests.length, 5)
@@ -475,6 +544,11 @@ for (const kind of ['ragflow', 'dify']) {
         resume.resolve()
       }
       assert.deepEqual(await pending, { status: 409, body: { code: 'RECONFIRM_REQUIRED' } })
+      await f.reject(409, 'RECONFIRM_REQUIRED', prefix + 'chunks', lookup)
+      await f.reject(409, 'RECONFIRM_REQUIRED', prefix + 'documents', { ...page, lookupOnly: true })
+      await f.reject(409, 'RECONFIRM_REQUIRED', prefix + 'issue', issued)
+      await f.reject(409, 'RECONFIRM_REQUIRED', prefix + 'withdraw', withdrawn)
+      assert.equal(service.requests.length, 6)
       assert.equal(
         f.sql((db) => db.prepare('SELECT count(*) AS n FROM m_citation').get().n),
         0,
@@ -482,3 +556,33 @@ for (const kind of ['ragflow', 'dify']) {
     },
   )
 }
+
+test('T60 | 知识能力只披露当前可搜索的绑定版，撤回后旧版阻断，无文档与外呼', async (t) => {
+  const f = await db03Fixture(t, { capabilities: ['model', 'knowledge', 'capabilities'] })
+  businessPermissions(f)
+  const service = await knowledgeSource(t, f, 'ragflow')
+  for (const actor of ['admin', 'reader']) allow(f, actor, 'capabilities', 'describe')
+  await f.start()
+  await bindSource(f, service, 'ragflow')
+  const { bindingId, revision } = await f.ok(prefix + 'status')
+  const ref = { kind: 'knowledge', id: bindingId, version: revision }
+  const describe = '/api/v1/capabilities/describe'
+  const info = await f.ok(describe, ref, 'reader')
+  assert.equal(info.definition.title, '企业资料')
+  assert.equal(info.access.path, 'knowledge')
+  assert.doesNotMatch(JSON.stringify(info), /dataset|namespace|guide|document|chunk|provider|url|ragflow/)
+  await f.reject(404, 'NOT_VISIBLE', describe, ref, 'reader', 'store')
+  await f.reject(404, 'NOT_VISIBLE', describe, { ...ref, id: 'guide' }, 'reader')
+  await f.ok(prefix + 'disable', { requestId: 'stop', expectedRevision: revision })
+  await f.reject(404, 'NOT_VISIBLE', describe, ref, 'reader')
+  assert.deepEqual(
+    f.sql((db) =>
+      db
+        .prepare('SELECT state FROM m_capability_event ORDER BY sequence')
+        .all()
+        .map((r) => r.state),
+    ),
+    ['active', 'revoked'],
+  )
+  assert.equal(service.requests.length, 1)
+})

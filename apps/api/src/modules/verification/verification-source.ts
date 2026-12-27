@@ -3,7 +3,7 @@ import type { TaskStep } from '@mira/domain/execution'
 import type { ResourceFile } from '@mira/contracts/files'
 import { clean, column, identifier, type Column } from './verification-fields.ts'
 
-export type SourceRow = DelimitedRow
+type SourceRow = DelimitedRow
 export type Sheet = {
   source: string
   dataAt: number

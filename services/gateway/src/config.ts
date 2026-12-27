@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { createPrivateKey } from 'node:crypto'
 import { z } from 'zod'
+import { checkOperationFields, onboardingSources } from './onboarding-source.ts'
 import { id, baseUrl, url, key, ensure, sha } from '../../shared/src/authority.ts'
 
 export const actions = ['stock.read', 'stock.submit', 'stock.receipt', 'stock.cancel'] as const
 export type Action = (typeof actions)[number]
-export const modes = ['portal', 'machine', 'user', 'position', 'delegated', 'reconcile'] as const
+const modes = ['portal', 'machine', 'user', 'position', 'delegated', 'reconcile'] as const
 export type Mode = (typeof modes)[number]
 export const writes = (a: Action) => a === 'stock.submit' || a === 'stock.cancel'
 const access = z.strictObject({ id, secret: key })
@@ -29,7 +30,7 @@ const app = z
       : a.actions.every((s) => s === 'stock.read'),
   )
 export const managementRights = ['tools.manage', 'tools.review', 'policy.manage', 'policy.review'] as const
-export const installation = z.strictObject({
+const installation = z.strictObject({
   id,
   origin: baseUrl,
   secret: key,
@@ -53,6 +54,7 @@ const bundle = [
   'adapters.ts',
   'credentials.ts',
   'first-use.ts',
+  'first-cleanup.ts',
   'provider.ts',
   'interactions.ts',
   'rotation.ts',
@@ -142,6 +144,7 @@ const settings = z.strictObject({
   installations: z.array(installation),
   enterprise: source.optional(),
   procurement: procurement.optional(),
+  onboarding: onboardingSources.optional(),
   exchange: source.optional(),
   existing: source.optional(),
   allowWriteReuse: z.boolean().default(false),
@@ -257,6 +260,66 @@ export function validate(cfg: Config, raw: unknown) {
   }
   return result
 }
+function checkSources(cfg: Config, registered: readonly string[]) {
+  if (!cfg.onboarding) return
+  const ids = new Set([...registered, cfg.downstream.id, cfg.login.id])
+  const keys = new Set([
+    cfg.key,
+    cfg.login.secret,
+    cfg.downstream.secret,
+    cfg.reconcileKey,
+    cfg.eventsKey,
+    cfg.receiptKey,
+    cfg.screen?.secret,
+    cfg.reconciler?.secret,
+    cfg.remoteStock?.caller.secret,
+    ...cfg.installations.flatMap((item) => [item.secret, item.callbackSecret]),
+  ])
+  const origins = new Set([cfg.origin, cfg.issuer, ...cfg.installations.map((item) => item.origin)])
+  const names = new Set<string>()
+  const endpoints = new Set<string>()
+  for (const source of cfg.onboarding) {
+    const installation = cfg.installations.find((x) => x.id === source.installation)
+    ensure(installation && !names.has(source.id))
+    names.add(source.id)
+    if (source.client) {
+      ensure(
+        !ids.has(source.client.id) && !keys.has(source.client.secret) && source.resource !== cfg.resource,
+      )
+      ids.add(source.client.id)
+      keys.add(source.client.secret)
+    } else
+      ensure(
+        source.resource === cfg.resource && source.operations.every((op) => op.adapter === 'stock_order'),
+      )
+    ensure([...source.binders, ...source.users].every((user) => source.readers.includes(user)))
+    ensure(
+      !origins.has(new URL(source.resource).origin) &&
+        !source.resource.endsWith('/') &&
+        source.readers.every((actor) => cfg.subjects.some((s) => s.actor === actor)),
+    )
+    ensure(new Set(source.operations.map((op) => op.id)).size === source.operations.length)
+    for (const op of source.operations) {
+      const endpoint = source.resource + op.path
+      ensure(!endpoints.has(endpoint))
+      endpoints.add(endpoint)
+      ensure(
+        (op.effect === 'unknown' || (op.effect === 'read') === (op.action === 'stock.read')) &&
+          installation.actions.includes(op.action),
+      )
+      checkOperationFields(op)
+      ensure(!op.write || op.write.reviewers.every((actor) => cfg.subjects.some((s) => s.actor === actor)))
+      ensure(
+        op.clients.every((client) =>
+          cfg.applications.some(
+            (a) => a.id === client && a.mode === 'machine' && a.actions.includes(op.action),
+          ),
+        ),
+      )
+    }
+  }
+}
+
 export function config(raw: unknown) {
   const c = settings.parse(raw)
   ensure(!c.sharedVault?.rotateReads || !c.dpop, 400, 'unsupported_rotation')
@@ -364,6 +427,7 @@ export function config(raw: unknown) {
   )
   ensure(createPrivateKey(c.signer).asymmetricKeyType === 'ed25519')
   ensure(!c.applications.some((a) => a.mode === 'machine') || c.screen)
+  checkSources(c, ids)
   validate(c, c.policy ?? rules(c))
   validateTools(c, c.tools ?? toolRules(c))
   return c
@@ -385,6 +449,7 @@ export type Principal = {
   display: string
   interactive: boolean
   check: () => Promise<void>
+  checkRegistration?: () => void
   dispatch?: (operationId: string | undefined, epoch: string, revision: number) => Promise<number>
 }
 export const item = z.strictObject({ sku: z.string().regex(/^[A-Z0-9][A-Z0-9_-]{1,31}$/) })
@@ -394,8 +459,8 @@ export const findByKey = z.strictObject({
   businessKey: id,
   businessHash: key,
 })
-export const lookup = z.union([z.strictObject({ operationId: id }), findByKey])
-export const cancel = z.strictObject({ original: id })
+const lookup = z.union([z.strictObject({ operationId: id }), findByKey])
+const cancel = z.strictObject({ original: id })
 export const tools = [
   { name: 'stock_lookup', action: 'stock.read', label: '查询库存', schema: item },
   { name: 'submit_outbound', action: 'stock.submit', label: '申请出库', schema: submit },
@@ -403,7 +468,7 @@ export const tools = [
   { name: 'cancel_outbound', action: 'stock.cancel', label: '撤销出库申请', schema: cancel },
   { name: 'stock_availability', action: 'stock.read', label: '查询商品可用量', schema: item },
 ] as const
-export type ToolName = (typeof tools)[number]['name']
+type ToolName = (typeof tools)[number]['name']
 const fields: Record<ToolName, string[]> = {
   stock_lookup: ['sku', 'name', 'warehouse', 'unit', 'bin', 'available', 'updated'],
   stock_availability: ['sku', 'available', 'unit'],

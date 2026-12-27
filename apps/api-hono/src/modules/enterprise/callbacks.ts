@@ -1,4 +1,6 @@
+import type { Views } from '../core/public.ts'
 import {
+  requiredColumn,
   Failure,
   amount,
   changed,
@@ -8,7 +10,6 @@ import {
   string,
   type Db03Actor,
   type Json,
-  type Row,
 } from '../core/public.ts'
 import { wireDigest } from './gateway.ts'
 import {
@@ -17,23 +18,26 @@ import {
   SESSION,
   closed,
   expect,
-  optional,
   stateFor,
   statuses,
   writing,
   type Ledger,
 } from './ledger.ts'
 
-export function caller(ledger: Ledger, item: Row, ticket: Row): Db03Actor {
+export function caller(
+  ledger: Ledger,
+  item: Views['EnterpriseOriginalView'],
+  ticket: Views['EnterpriseOriginalEnvelopeView'],
+): Db03Actor {
   const owner = {
-    tenant: item.text('tenant_id'),
-    actor: item.text('member_id'),
-    space: item.text('space_id'),
+    tenant: item.tenant_id,
+    actor: item.member_id,
+    space: item.space_id,
     sessionId: '',
-    identityEpoch: item.number('identity_epoch'),
+    identityEpoch: item.identity_epoch,
     node: false,
   }
-  const details = ledger.access.content(owner, SESSION, ticket.text('session_ref'))
+  const details = ledger.access.content(owner, SESSION, ticket.session_ref)
   return { ...owner, sessionId: string(details, 'session') }
 }
 
@@ -59,17 +63,17 @@ function binding(ledger: Ledger, input: Json) {
   if (tenant !== ledger.endpoint.tenant || ledger.endpoint.client !== id(input, 'client'))
     throw Failure.forbidden()
   const item = ledger.row(tenant, call)
-  const ticket = ledger.db.one('enterprise.lookup', tenant, permit, call)
+  const ticket = ledger.db.enterprise.enterpriseLookup({ tenantId: tenant, outboxId: permit, callId: call })
   if (
     !ticket ||
-    ticket.text('delivery') !== 'sending' ||
-    digest !== ticket.text('request_hash') ||
-    item.text('member_id') !== id(input, 'actor') ||
-    item.text('action') !== string(input, 'action') ||
-    ticket.text('interaction_id') !== string(input, 'interactionId') ||
-    ticket.number('call_revision') !== item.number('revision') ||
-    item.text('state') !== 'sending' ||
-    ticket.number('expires_ms') <= Date.now()
+    ticket.delivery !== 'sending' ||
+    digest !== ticket.request_hash ||
+    item.member_id !== id(input, 'actor') ||
+    item.action !== string(input, 'action') ||
+    ticket.interaction_id !== string(input, 'interactionId') ||
+    ticket.call_revision !== item.revision ||
+    item.state !== 'sending' ||
+    ticket.expires_ms <= Date.now()
   )
     throw Failure.forbidden()
   return { actor: caller(ledger, item, ticket), item, ticket }
@@ -86,45 +90,44 @@ function verify(ledger: Ledger, input: Json, consume: boolean, a: Db03Actor) {
     actor.node !== a.node
   )
     throw Failure.forbidden()
-  const call = item.text('call_id'),
-    permit = ticket.text('outbox_id')
+  const call = item.call_id,
+    permit = ticket.outbox_id
   const requestHash = id(input, 'requestHash'),
     epoch = id(input, 'dispatchEpoch')
   const now = Date.now()
   ledger.owned(a, call)
-  if (ticket.number('probe') === 1) {
+  if (ticket.probe === 1) {
     if (consume) throw Failure.forbidden()
     ledger.access.require(a, RECEIPT)
-    ledger.jobs.requireReceipt(a, item.text('job_id'), item.text('tool'))
+    ledger.jobs.requireReceipt(a, requiredColumn(item.job_id), item.tool)
   } else {
     ledger.enabled(a, item)
     if (consume) {
       const operation = string(input, 'operationId'),
         revision = amount(input, 'intentRevision')
-      if (writing(item.text('action'))) {
+      if (writing(item.action)) {
         id(input, 'operationId')
         expect(
-          (item.fields.operation_id == null || operation === item.fields.operation_id) &&
-            item.number('intent_expires_ms') > now &&
-            revision === item.number('intent_revision') + 1,
+          (item.operation_id == null || operation === item.operation_id) &&
+            item.intent_expires_ms > now &&
+            revision === item.intent_revision + 1,
         )
         ledger.access.require(a, 'enterprise.confirm')
-      } else if (item.text('action') === 'stock.receipt') {
-        expect(operation === id(ledger.access.content(a, INPUT, item.text('input_ref')), 'operationId'))
+      } else if (item.action === 'stock.receipt') {
+        expect(operation === id(ledger.access.content(a, INPUT, item.input_ref), 'operationId'))
       } else expect(!operation && revision === 0)
       changed(
-        ledger.db.update(
-          'enterprise.consume',
-          now,
-          epoch,
-          operation || null,
-          revision,
-          a.tenant,
-          permit,
-          call,
-          item.number('revision'),
-          now,
-        ),
+        ledger.db.enterprise.enterpriseConsume({
+          consumedMs: now,
+          dispatchEpoch: epoch,
+          operationId: operation || null,
+          intentRevision: revision,
+          tenantId: a.tenant,
+          outboxId: permit,
+          callId: call,
+          callRevision: item.revision,
+          expiresMs: now,
+        }),
       )
     }
   }
@@ -133,7 +136,7 @@ function verify(ledger: Ledger, input: Json, consume: boolean, a: Db03Actor) {
     callId: call,
     requestHash,
     dispatchEpoch: epoch,
-    expiresAt: Math.min(now + 3000, ticket.number('expires_ms')),
+    expiresAt: Math.min(now + 3000, ticket.expires_ms),
   }
 }
 
@@ -187,43 +190,41 @@ function receive(ledger: Ledger, input: Json) {
     digest !== id(input, 'payloadHash')
   )
     throw Failure.forbidden()
-  const prior = db.one('enterprise.event', tenant, client, eventId)
+  const prior = db.enterprise.enterpriseEvent({ tenantId: tenant, installationRef: client, eventId })
   if (prior) {
-    expect(digest === prior.text('digest'))
+    expect(digest === prior.digest)
     return { eventId }
   }
   const item = ledger.row(tenant, call)
-  const consumed = db.one('enterprise.consumed', tenant, call)
-  if (!writing(item.text('action')) || !consumed || operation !== consumed.fields.operation_id)
-    throw Failure.invisible()
-  const previous = item.number('operation_revision'),
-    business = optional(item, 'operation_status')
+  const consumed = db.enterprise.enterpriseConsumed({ tenantId: tenant, callId: call })
+  if (!writing(item.action) || !consumed || operation !== consumed.operation_id) throw Failure.invisible()
+  const previous = item.operation_revision,
+    business = item.operation_status
   // Leave gaps for ordered redelivery from the gateway.
   expect(revision <= Math.max(1, previous) + 1)
   if (receipt) ledger.rememberTicket(item, operation, revision, status, receipt)
   changed(
-    db.update(
-      'enterprise.receive',
-      tenant,
-      client,
+    db.enterprise.enterpriseReceive({
+      tenantId: tenant,
+      installationRef: client,
       eventId,
       digest,
-      call,
-      operation,
-      revision,
+      callId: call,
+      operationId: operation,
+      operationRevision: revision,
       status,
-      at * 1000,
-      Date.now(),
-    ),
+      occurredMs: at * 1000,
+      receivedMs: Date.now(),
+    }),
   )
   if (revision === previous && business != null) expect(status === business)
-  if (revision > previous && item.text('state') !== 'sending') {
-    if (closed.has(item.text('state'))) expect(status === business)
+  if (revision > previous && item.state !== 'sending') {
+    if (closed.has(item.state)) expect(status === business)
     else {
       const a = caller(ledger, item, consumed)
       ledger.settle(a, consumed, true)
       ledger.outcome(item, {
-        state: stateFor(item.text('action'), status),
+        state: stateFor(item.action, status),
         operation,
         revision,
         business: status,
@@ -241,6 +242,6 @@ export async function callback(ledger: Ledger, path: string, input: Json) {
   if (!consume && path !== '/api/gateway/dispatch-authorizations/check') throw Failure.invisible()
   const { actor, item } = db.transaction(() => binding(ledger, input))
   await access.refreshPrincipal(actor)
-  if (actor.sessionId.startsWith('staff:')) await ledger.validator.refresh(actor, item.text('job_id'))
+  if (actor.sessionId.startsWith('staff:')) await ledger.validator.refresh(actor, requiredColumn(item.job_id))
   return db.transaction(() => verify(ledger, input, consume, actor))
 }

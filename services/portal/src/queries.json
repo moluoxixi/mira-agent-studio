@@ -1,0 +1,17 @@
+{
+  "listRequestsByTenantAppActor": {
+    "mode": "all",
+    "params": {"tenant": "text", "app": "text", "actor": "text"},
+    "select": ["id", "tool", "args", "digest"],
+    "from": "requests",
+    "where": ["and", ["=", "tenant", ":tenant"], ["=", "app", ":app"], ["=", "actor", ":actor"]],
+    "order": ["-created", "-id"],
+    "limit": 30
+  },
+  "addRequests": {
+    "mode": "run",
+    "params": {"id": "text", "tenant": "text", "app": "text", "actor": "text", "tool": "text", "args": "text", "digest": "text", "created": "int"},
+    "insert": "requests",
+    "values": {"id": ":id", "tenant": ":tenant", "app": ":app", "actor": ":actor", "tool": ":tool", "args": ":args", "digest": ":digest", "created": ":created"}
+  }
+}

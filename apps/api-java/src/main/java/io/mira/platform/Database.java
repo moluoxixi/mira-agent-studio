@@ -1,8 +1,8 @@
 package io.mira.platform;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
-import io.mira.platform.knowledge.Products;
+import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.jdbc.support.JdbcTransactionManager;
@@ -11,310 +11,154 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteConfig;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /** A single installation writer. No transaction encompasses an upstream request. */
-final class Database implements AutoCloseable {
-    static final String BACKEND = "java";
+final class Database implements BoundStatements, AutoCloseable {
     private final Connection connection;
     private final Map<String, String> statements;
-    private final Path lock;
-    private final Object lockKey;
     private final String verifier;
-    private final Map<String, PackageReceipts.Receipt> receipts;
+    private final String installationId;
+    private final Set<String> tenants = new HashSet<>();
+    final CoreStore core = new CoreStore(this);
+    final AccessStore access = new AccessStore(this);
+    final BudgetStore budget = new BudgetStore(this);
+    final A2aStore a2a = new A2aStore(this);
+    final CapabilitiesStore capabilities = new CapabilitiesStore(this);
+    final CatalogStore catalog = new CatalogStore(this);
+    final CatalogopsStore catalogops = new CatalogopsStore(this);
+    final CollaborationStore collaboration = new CollaborationStore(this);
+    final ContentStore content = new ContentStore(this);
+    final CreationStore creation = new CreationStore(this);
+    final OnboardingStore onboarding = new OnboardingStore(this);
+    final EnterpriseStore enterprise = new EnterpriseStore(this);
+    final GovernanceStore governance = new GovernanceStore(this);
+    final IntakeStore intake = new IntakeStore(this);
+    final JobsStore jobs = new JobsStore(this);
+    final KnowledgeStore knowledge = new KnowledgeStore(this);
+    final ModelStore model = new ModelStore(this);
+    final ReleaseStore release = new ReleaseStore(this);
+    final UpgradeStore upgrade = new UpgradeStore(this);
+    final RuntimeStore runtime = new RuntimeStore(this);
+    final SiteeditStore siteedit = new SiteeditStore(this);
+    final SitesStore sites = new SitesStore(this);
+    final Sp1Store sp1 = new Sp1Store(this);
+    final StaffStore staff = new StaffStore(this);
+
     private long writerEpoch;
-    private Db03Lease writer;
+    private final Db03Lease writer;
     private Db03Witness witness;
     private TransactionTemplate transactions;
-    private String change;
-    private List<Map<String, Object>> journal;
-    private Runnable afterRejection;
-    private List<Runnable> rollback;
+    private Pending pending;
     private boolean closed;
 
     private Database(
             Connection connection,
             Map<String, String> statements,
-            Path lock,
-            Object lockKey,
-            String verifier,
-            Map<String, PackageReceipts.Receipt> receipts) {
+            Db03Lease writer,
+            Db03Config config) {
         this.connection = connection;
         this.statements = statements;
-        this.lock = lock;
-        this.lockKey = lockKey;
-        this.verifier = verifier;
-        this.receipts = receipts;
+        this.verifier = config.verifier();
+        this.installationId = config.installationId();
+        for (var tenant : config.tenants()) tenants.add(Fields.id(tenant, "tenant"));
+        this.writer = writer;
     }
 
-    static Database open(Path folder, Path path, Db03Config config) throws IOException, SQLException {
+    static Database open(Path folder, Path path, Db03Config config)
+            throws IOException, SQLException {
         var plan = Db03Migrations.load(folder.resolve("migrations/db03"), config);
-        Path file = path.getParent().toRealPath().resolve(path.getFileName());
-        var lease = Db03Lease.acquire(file);
+        var lease = Db03Lease.acquire(Db03Lease.realFile(path));
+        Path file = lease.database;
         Connection connection = null;
         Db03Witness witness = null;
         try {
             boolean fresh = !Files.exists(file);
-            if (fresh && config.capabilities().contains("access")) Db03Witness.location(file, config, true);
+            if (fresh && config.capabilities().contains("access"))
+                Db03Witness.location(file, config, true);
             var sqlite = new SQLiteConfig();
             sqlite.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
-            connection = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString(), sqlite.toProperties());
+            connection =
+                    DriverManager.getConnection(
+                            "jdbc:sqlite:" + file.toUri().toASCIIString(), sqlite.toProperties());
             lease.bind();
-            var db = new Database(connection, plan.statements(), null, null, config.verifier(), Map.of());
-            db.writer = lease;
+            var db = new Database(connection, plan.statements(), lease, config);
             boolean newWitness = fresh;
             if (!fresh && config.capabilities().contains("access")) {
-                var installed = db.one("installation");
-                if (installed == null || !BACKEND.equals(installed.text("backend"))
-                        || !config.verifier().equals(installed.text("verifier_ref")))
+                var installed = db.core.read(new CoreStore.Installation());
+                if (installed == null
+                        || !Db03Config.BACKEND.equals(installed.backend())
+                        || !config.verifier().equals(installed.verifier_ref()))
                     throw Failure.unavailable();
-                newWitness = !List.of(installed.text("capabilities").split(",")).contains("access");
+                newWitness = !List.of(installed.capabilities().split(",")).contains("access");
                 if (newWitness) Db03Witness.location(file, config, true);
                 if (!newWitness) {
-                    witness = Db03Witness.open(file, config, false);
-                    witness.verify(db);
+                    witness = Db03Witness.open(file, config, false, db.core, db.access);
+                    witness.verify();
                 }
             }
-            plan.install(db, connection, config, fresh);
-            db.writerEpoch = db.one("installation").number("writer_epoch");
+            plan.install(db.core, connection, config, fresh);
+            db.writerEpoch = db.core.read(new CoreStore.Installation()).writer_epoch();
             if (config.capabilities().contains("access") && newWitness) {
-                witness = Db03Witness.open(file, config, true);
-                witness.verify(db);
+                witness = Db03Witness.open(file, config, true, db.core, db.access);
+                witness.verify();
             }
             db.witness = witness;
-            // One connection stays bound to the verified file and writer lease for the entire installation.
-            var manager = new JdbcTransactionManager(new SingleConnectionDataSource(connection, true));
+            // One connection stays bound to the verified file and writer lease for the entire
+            // installation.
+            var manager =
+                    new JdbcTransactionManager(new SingleConnectionDataSource(connection, true));
             manager.setRollbackOnCommitFailure(true);
             db.transactions = new TransactionTemplate(manager);
             return db;
         } catch (IOException | SQLException | RuntimeException error) {
-            try {
-                if (witness != null) witness.close();
-                if (connection != null) connection.close();
-            } finally {
-                lease.close();
-            }
-            throw error;
-        }
-    }
-
-    static Database open(Path folder, Path path, Deployment deployment, Products products)
-            throws IOException, SQLException {
-        Path migrations = folder.resolve("migrations");
-        JsonNode manifest = Json.object(Files.readAllBytes(migrations.resolve("manifest.json")));
-        Fields.shape(manifest, "version", "files");
-        JsonNode files = manifest.path("files");
-        List<String> names = List.of("001.sql", "002.sql", "003.sql");
-        if (Fields.positive(manifest, "version") != 1
-                || !files.isArray()
-                || files.size() != names.size())
-            throw new IOException("Unsupported migration manifest");
-        List<String> digests = new ArrayList<>();
-        List<String> statementsToRun = new ArrayList<>();
-        for (int i = 0; i < names.size(); i++) {
-            Fields.shape(files.get(i), "name", "sha256");
-            byte[] sql = Files.readAllBytes(migrations.resolve(names.get(i)));
-            String sha = Secrets.hash(sql);
-            if (!names.get(i).equals(files.get(i).path("name").textValue())
-                    || !sha.equals(files.get(i).path("sha256").textValue()))
-                throw new IOException("Migration digest mismatch");
-            digests.add(sha);
-            statementsToRun.addAll(
-                    List.of(new String(sql, StandardCharsets.UTF_8).split("(?m)^-- statement\\R")));
-        }
-        String digest = Secrets.hash(digests.toArray(String[]::new));
-        String[] steps = statementsToRun.toArray(String[]::new);
-        String verifier = BACKEND + ":" + digest + ":" + deployment.keyHash;
-
-        Map<String, String> statements = new HashMap<>();
-        for (String fileName :
-                List.of(
-                        "statements.sql",
-                        "directory.sql",
-                        "environments.sql",
-                        "conversations.sql",
-                        "approvals.sql",
-                        "node.sql",
-                        "runtime-jobs.sql",
-                        "workspace.sql")) {
-            for (String block :
-                    Files.readString(folder.resolve(fileName)).split("(?m)^-- name: ")) {
-                if (block.isBlank()) continue;
-                String[] statement = block.split("\\R", 2);
-                if (statement.length != 2
-                        || statements.putIfAbsent(statement[0].strip(), statement[1]) != null)
-                    throw new IOException("Invalid named statements");
-            }
-        }
-
-        Path file =
-                Files.exists(path)
-                        ? path.toRealPath()
-                        : path.getParent().toRealPath().resolve(path.getFileName());
-        Path lock = Files.createDirectory(file.resolveSibling(file.getFileName() + ".writer"));
-        Object key = fileKey(lock);
-        Connection connection = null;
-        try {
-            boolean fresh = !Files.exists(file) || Files.size(file) == 0;
-            connection = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString());
-            Database store =
-                    new Database(
-                            connection,
-                            statements,
-                            lock,
-                            key,
-                            verifier,
-                            PackageReceipts.load(folder, products));
-            store.initialize(steps, fresh, products);
-            return store;
-        } catch (IOException | SQLException | RuntimeException error) {
-            try {
-                if (connection != null) connection.close();
-            } finally {
-                release(lock, key);
-            }
-            throw error;
-        }
-    }
-
-    private static Object fileKey(Path lock) throws IOException {
-        return Files.readAttributes(lock, BasicFileAttributes.class).fileKey();
-    }
-
-    private static void release(Path lock, Object key) throws IOException {
-        if (key != null && key.equals(fileKey(lock))) Files.delete(lock);
-    }
-
-    private void initialize(String[] steps, boolean fresh, Products products)
-            throws SQLException, IOException {
-        try (Statement actual = connection.createStatement();
-                Connection expected = DriverManager.getConnection("jdbc:sqlite::memory:");
-                Statement model = expected.createStatement()) {
-            for (Statement statement : List.of(model, actual)) {
-                statement.execute("PRAGMA foreign_keys=ON");
-                statement.execute("PRAGMA recursive_triggers=ON");
-                statement.execute("PRAGMA trusted_schema=OFF");
-                statement.execute("PRAGMA busy_timeout=3000");
-            }
-            for (String step : steps) if (!step.isBlank()) model.execute(step);
-            actual.execute("BEGIN IMMEDIATE");
-            try {
-                long now = System.currentTimeMillis();
-                if (fresh) {
-                    for (String step : steps) if (!step.isBlank()) actual.execute(step);
-                    update("install", id(), verifier, now, now);
-                }
-                if (!schema(model).equals(schema(actual))) throw new IOException("Schema mismatch");
-                for (String sql : statements.values()) {
-                    try (PreparedStatement checked = connection.prepareStatement(sql)) {
-                        checked.getParameterMetaData();
-                    }
-                }
-                verify();
-                try (ResultSet invalid = actual.executeQuery("PRAGMA foreign_key_check")) {
-                    if (invalid.next()) throw new IOException("Broken database references");
-                }
-                if (fresh) {
-                    List<String> providers = new ArrayList<>(products.installed());
-                    for (String provider : providers) {
-                        String capability = capability(provider);
-                        String hash = Secrets.hash(capability);
-                        update(
-                                "capabilities",
-                                hash,
-                                hash,
-                                capability.getBytes(StandardCharsets.UTF_8).length,
-                                "builtin:" + provider,
-                                now,
-                                now);
-                        update(
-                                "package",
-                                BACKEND,
-                                provider,
-                                hash,
-                                receipts.get(provider).build(),
-                                now,
-                                now);
-                    }
-                }
-                actual.execute("COMMIT");
-            } catch (IOException | SQLException | RuntimeException e) {
-                actual.execute("ROLLBACK");
-                throw e;
+            var failedConnection = connection;
+            var failedWitness = witness;
+            try (lease;
+                    failedConnection;
+                    failedWitness) {
+                throw error;
             }
         }
     }
 
-    static List<List<String>> schema(Statement query) throws SQLException {
-        List<List<String>> result = new ArrayList<>();
-        try (ResultSet rows =
-                query.executeQuery(
-                        """
-                        SELECT type,name,tbl_name,sql FROM sqlite_schema
-                        WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name
-                        """)) {
-            while (rows.next())
-                result.add(
-                        List.of(
-                                rows.getString(1),
-                                rows.getString(2),
-                                rows.getString(3),
-                                rows.getString(4)));
-        }
-        return result;
-    }
-
-    private static String capability(String provider) {
-        return "whole-read-v1:" + provider;
-    }
-
-    boolean enabled(String provider) {
-        Row row = one("enabled", BACKEND, provider);
-        var receipt = receipts.get(provider);
-        return row != null
-                && receipt != null
-                && receipt.configured()
-                && receipt.build().equals(row.text("build_hash"))
-                && Secrets.hash(capability(provider)).equals(row.text("capabilities"));
+    Path file() {
+        return writer.database;
     }
 
     private void verify() {
-        if (writer != null) {
-            try {
-                writer.verify();
-            } catch (IOException failure) {
-                throw Failure.unavailable();
-            }
+        try {
+            writer.verify();
+        } catch (IOException failure) {
+            throw Failure.unavailable();
         }
-        Row installed = one("installation");
+        var installed = core.read(new CoreStore.Installation());
         if (installed == null
-                || installed.number("format_no") != (writerEpoch == 0 ? 1 : 3)
-                || (writerEpoch != 0 && (installed.number("writer_epoch") != writerEpoch
-                        || !BACKEND.equals(installed.text("backend"))))
-                || !verifier.equals(installed.text("verifier_ref"))
-                || !"serving".equals(installed.text("state"))) throw Failure.unavailable();
+                || installed.format_no() != 3
+                || installed.writer_epoch() != writerEpoch
+                || !Db03Config.BACKEND.equals(installed.backend())
+                || !verifier.equals(installed.verifier_ref())
+                || !"serving".equals(installed.state())) throw Failure.unavailable();
     }
 
-    synchronized <T> T transaction(Supplier<T> work) {
+    <T> T transaction(Supplier<T> work) {
         return commit(work, false);
     }
 
-    synchronized <T> T deny(Supplier<T> work) {
+    <T> T deny(Supplier<T> work) {
         return commit(work, true);
     }
 
@@ -324,96 +168,165 @@ final class Database implements AutoCloseable {
     }
 
     void afterRejection(Runnable audit) {
-        if (!Thread.holdsLock(this) || witness == null) throw Failure.unavailable();
-        afterRejection = audit;
+        if (!Thread.holdsLock(this) || pending == null || witness == null)
+            throw Failure.unavailable();
+        pending.afterRejection = audit;
     }
 
     void afterRollback(Runnable action) {
-        if (!Thread.holdsLock(this) || rollback == null) throw Failure.unavailable();
-        rollback.add(action);
+        if (!Thread.holdsLock(this) || pending == null) throw Failure.unavailable();
+        pending.rollback.add(action);
     }
 
-    private record Result<T>(T value, Db03Witness.Cut cut) {}
+    private static final class Pending {
+        final List<Runnable> rollback = new ArrayList<>();
+        Runnable afterRejection;
+        List<Map<String, Object>> journal;
+        String change;
+        Db03Witness.Cut cut;
 
-    private <T> Result<T> stage(Supplier<T> work, boolean deny) {
-        verify();
-        T value = work.get();
-        if (witness == null || change == null) return new Result<>(value, null);
-        var cut = witness.record(this, change, deny);
-        if (journal != null) {
-            var steps = journal;
-            journal = null;
-            witness.stage(this, cut, steps);
-        }
-        return new Result<>(value, cut);
-    }
-
-    private <T> Result<T> legacy(Supplier<T> work) throws SQLException {
-        try (Statement sql = connection.createStatement()) {
-            sql.execute("BEGIN IMMEDIATE");
-            try {
-                verify();
-                T result = work.get();
-                sql.execute("COMMIT");
-                return new Result<>(result, null);
-            } catch (RuntimeException | SQLException e) {
-                sql.execute("ROLLBACK");
-                throw e;
+        void stage(Db03Witness witness, boolean deny) {
+            if (witness == null || change == null) return;
+            cut = witness.record(change, deny);
+            if (journal != null) {
+                var steps = journal;
+                journal = null;
+                witness.stage(cut, steps);
             }
         }
     }
 
-    private <T> T commit(Supplier<T> work, boolean deny) {
-        if (closed || rollback != null) throw Failure.unavailable();
-        if (witness != null && !deny) witness.verify(this);
-        change = null;
-        journal = witness != null && witness.journaling() ? new ArrayList<>() : null;
-        afterRejection = null;
-        rollback = new ArrayList<>();
-        Result<T> result;
+    private synchronized <T> T commit(Supplier<T> work, boolean deny) {
+        if (closed || transactions == null || pending != null) throw Failure.unavailable();
+        if (witness != null && !deny) witness.verify();
+        var current = new Pending();
+        if (witness != null && witness.journaling()) current.journal = new ArrayList<>();
+        pending = current;
+        T result;
         try {
-            result = transactions == null ? legacy(work) : transactions.execute(status -> stage(work, deny));
-        } catch (RuntimeException | SQLException e) {
-            Runnable audit = afterRejection;
-            afterRejection = null;
-            var cleanup = rollback;
-            rollback = null;
-            for (var action : cleanup.reversed()) {
+            result =
+                    transactions.execute(
+                            status -> {
+                                verify();
+                                T value = work.get();
+                                current.stage(witness, deny);
+                                return value;
+                            });
+        } catch (RuntimeException e) {
+            pending = null;
+            for (var action : current.rollback.reversed()) {
                 try {
                     action.run();
                 } catch (RuntimeException failure) {
                     e.addSuppressed(failure);
                 }
             }
-            if (audit != null) transaction(() -> {
-                audit.run();
-                return null;
-            });
-            if (e instanceof TransactionException || e instanceof SQLException) throw Failure.unavailable();
-            throw (RuntimeException) e;
+            Runnable audit = current.afterRejection;
+            if (audit != null)
+                transaction(
+                        () -> {
+                            audit.run();
+                            return null;
+                        });
+            if (e instanceof TransactionException) throw Failure.unavailable();
+            throw e;
         } finally {
-            journal = null;
-            rollback = null;
+            pending = null;
         }
         // Publishing is separate. On an interrupted publish, verify() replays committed evidence.
-        if (result.cut() != null) witness.publish(this, result.cut());
-        return result.value();
+        if (current.cut != null) witness.publish(current.cut);
+        return result;
     }
 
-    synchronized int update(String name, Object... values) {
+    private void validate(String signature, Object[] values) {
+        if (values.length == 0 && signature.isEmpty()) return;
+        String[] types = signature.split(" ");
+        if (values.length != types.length) throw Failure.unavailable();
+        for (int i = 0; i < values.length; i++) {
+            Object value = values[i];
+            String type = types[i];
+            if (value == null && type.endsWith("?")) continue;
+            boolean valid =
+                    switch (type) {
+                        case "tenant" ->
+                                value instanceof String t && !t.isBlank() && tenants.contains(t);
+                        case "installation" -> installationId.equals(value);
+                        case "int", "int?" -> BoundStatements.safeInteger(value);
+                        case "limit" ->
+                                BoundStatements.safeInteger(value)
+                                        && ((Number) value).longValue() > 0
+                                        && ((Number) value).longValue() <= 101;
+                        case "text", "text?" -> value instanceof String;
+                        case "blob", "blob?" -> value instanceof byte[];
+                        default -> false;
+                    };
+            if (!valid) throw Failure.invalid();
+        }
+    }
+
+    @Override
+    public synchronized <T> T readBound(
+            String name, String signature, Decoder<T> decoder, Object... values) {
+        validate(signature, values);
+        try (PreparedStatement sql = prepare(name, values);
+                ResultSet rows = sql.executeQuery()) {
+            if (!rows.next()) return null;
+            T value = decoder.read(new Projection(rows));
+            if (rows.next()) throw Failure.unavailable();
+            return value;
+        } catch (SQLException e) {
+            throw Failure.unavailable();
+        }
+    }
+
+    @Override
+    public synchronized <T> List<T> listBound(
+            String name, String signature, Decoder<T> decoder, Object... values) {
+        validate(signature, values);
+        try (PreparedStatement sql = prepare(name, values);
+                ResultSet rows = sql.executeQuery()) {
+            var projection = new Projection(rows);
+            List<T> result = new ArrayList<>();
+            while (rows.next()) {
+                if (result.size() == 10_000) throw Failure.unavailable();
+                result.add(decoder.read(projection));
+            }
+            return result;
+        } catch (SQLException e) {
+            throw Failure.unavailable();
+        }
+    }
+
+    @Override
+    public synchronized int writeBound(String name, String signature, Object... values) {
+        if (transactions != null && pending == null) throw Failure.unavailable();
+        validate(signature, values);
         try (PreparedStatement sql = prepare(name, values)) {
             int written = sql.executeUpdate();
-            if (witness != null && written > 0)
-                change = Secrets.hash(change == null ? "" : change, name, Secrets.hash(Json.bytes(values)));
-            if (journal != null && written > 0) {
+            if (pending == null || witness == null || written <= 0) return written;
+            pending.change =
+                    Secrets.hash(
+                            pending.change == null ? "" : pending.change,
+                            name,
+                            Secrets.hash(Json.bytes(values)));
+            if (pending.journal != null) {
                 var args = new ArrayList<Object>();
                 for (Object value : values) {
                     if (value instanceof byte[] bytes) args.add(Map.of("bytes", bytes));
-                    else if (value instanceof Long number) args.add(Map.of("integer", number.toString()));
+                    else if (value instanceof Long number)
+                        args.add(Map.of("integer", number.toString()));
                     else args.add(value);
                 }
-                journal.add(Map.of("statement", name, "digest", Secrets.hash(statements.get(name)),
-                        "written", written, "args", args));
+                pending.journal.add(
+                        Map.of(
+                                "statement",
+                                name,
+                                "digest",
+                                Secrets.hash(statements.get(name)),
+                                "written",
+                                written,
+                                "args",
+                                args));
             }
             return written;
         } catch (SQLException e) {
@@ -421,30 +334,24 @@ final class Database implements AutoCloseable {
         }
     }
 
-    Row one(String name, Object... values) {
-        List<Row> rows = all(name, values);
-        if (rows.size() > 1) throw Failure.unavailable();
-        return rows.isEmpty() ? null : rows.getFirst();
+    static final class Counter {
+        long queries;
     }
 
-    synchronized List<Row> all(String name, Object... values) {
-        try (PreparedStatement sql = prepare(name, values);
-                ResultSet result = sql.executeQuery()) {
-            var columns = result.getMetaData();
-            List<Row> rows = new ArrayList<>();
-            while (result.next()) {
-                Map<String, Object> fields = new HashMap<>();
-                for (int i = 1; i <= columns.getColumnCount(); i++)
-                    fields.put(columns.getColumnLabel(i), result.getObject(i));
-                rows.add(new Row(fields));
-            }
-            return rows;
-        } catch (SQLException e) {
-            throw Failure.unavailable();
+    private final ThreadLocal<Counter> counter = new ThreadLocal<>();
+
+    <T> T measure(Counter current, Supplier<T> work) {
+        counter.set(current);
+        try {
+            return work.get();
+        } finally {
+            counter.remove();
         }
     }
 
     private PreparedStatement prepare(String name, Object[] values) throws SQLException {
+        var current = counter.get();
+        if (current != null) current.queries++;
         String source = statements.get(name);
         if (source == null) throw new IllegalStateException("Unknown statement " + name);
         PreparedStatement sql = connection.prepareStatement(source);
@@ -463,33 +370,13 @@ final class Database implements AutoCloseable {
         return UUID.randomUUID().toString();
     }
 
-    record Row(Map<String, Object> fields) {
-        String text(String name) {
-            return (String) fields.get(name);
-        }
-
-        long number(String name) {
-            return ((Number) fields.get(name)).longValue();
-        }
-
-        byte[] bytes(String name) {
-            return (byte[]) fields.get(name);
-        }
-    }
-
     @Override
     public synchronized void close() throws SQLException, IOException {
         if (closed) return;
         closed = true;
-        try {
+        try (writer;
+                connection) {
             if (witness != null) witness.close();
-        } finally {
-            try {
-                connection.close();
-            } finally {
-                if (writer != null) writer.close();
-                else release(lock, lockKey);
-            }
         }
     }
 }

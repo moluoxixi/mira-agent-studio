@@ -1,4 +1,4 @@
-import type { OperationState } from './operations.ts'
+import type { OperationState, ResourceCommand } from './operations.ts'
 
 export type Harness = 'dsh' | 'codex' | 'example'
 export type ExecutionMode = 'answer' | 'auto' | 'flow'
@@ -69,7 +69,7 @@ export type ActionSummary = {
 export type SandboxMode = 'opensandbox' | 'docker' | 'text'
 
 /** DB03 node protocol. Versions are pinned in a signed grant and never inherited from the legacy sandbox. */
-export type RuntimeTicket = {
+type RuntimeTicket = {
   jobId: string
   runId: string
   instanceId: string
@@ -136,8 +136,7 @@ export type RuntimeCleanupPlan = {
 
 // A local recheck is requested by the operator. Only the node receipts can finish it.
 export type RuntimeRecheck = 'none' | 'create' | 'running' | 'restore' | 'ready' | 'blocked'
-export type RuntimeCheckRequest = {
-  requestId: string
+export type RuntimeCheckRequest = ResourceCommand & {
   suiteId: 'E3' | 'E4'
   expectedRevision: number
   expectedSequence: number
