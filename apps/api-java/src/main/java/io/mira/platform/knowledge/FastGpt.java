@@ -48,11 +48,11 @@ final class FastGpt implements Provider {
         JsonNode scores = row.path("score");
         if (!scores.isArray() && !scores.isMissingNode()) throw Failure.malformed();
         double first = 0;
-        int i = 0;
-        for (JsonNode entry : scores) {
+        for (int i = 0; i < scores.size(); i++) {
+            JsonNode entry = scores.get(i);
             if (!entry.has("value")) throw Failure.malformed();
             double value = score(entry.get("value"));
-            if (i++ == 0) first = value;
+            if (i == 0) first = value;
         }
         return new Hit(
                 doc, required(row.path("id")), label(row.path("sourceName"), doc), text, first);

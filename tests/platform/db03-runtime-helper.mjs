@@ -128,7 +128,7 @@ export async function runtimeFaults(t, f, { reject, drop }) {
     })
     const result = await reply.text()
     if (reply.ok && (await drop?.(op, payload, res))) return res.destroy()
-    res
+    return res
       .writeHead(reply.status, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' })
       .end(result)
   })

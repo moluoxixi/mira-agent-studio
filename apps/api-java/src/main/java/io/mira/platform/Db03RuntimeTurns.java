@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Builds the complete authorized input on the control plane. The node only echoes its digest. */
 final class Db03RuntimeTurns {
+    private static final String RUNTIME_ANSWER = "runtime.answer";
     private record Input(String job, String question, String prompt, boolean synthetic) {}
     private final Database db;
     private final Db03Access access;
@@ -44,7 +45,7 @@ final class Db03RuntimeTurns {
                                 new RuntimeStore.RuntimeInspect(
                                         a.tenant(), a.space(), a.actor(), id(in, "jobId"))));
         leases.owner(r);
-        var answer = access.content(a, "runtime.answer", r.result_id());
+        var answer = access.content(a, RUNTIME_ANSWER, r.result_id());
         return Map.of(
                 "jobId",
                 r.job_id(),
@@ -57,7 +58,9 @@ final class Db03RuntimeTurns {
     }
 
     private Input prepare(Db03Actor node, RuntimeStore.RuntimeActiveView r) {
-        String t = node.tenant(), s = node.space(), job = r.job_id();
+        String t = node.tenant();
+        String s = node.space();
+        String job = r.job_id();
         boolean synthetic = r.synthetic() == 1;
         StringBuilder input = new StringBuilder();
         if (!synthetic && !leases.hasJobs()) throw Failure.unavailable();
@@ -66,7 +69,7 @@ final class Db03RuntimeTurns {
                         new RuntimeStore.RuntimeHistory(t, s, r.workspace_id(), r.base_version()));
         state(history.size() == r.base_version());
         for (var turn : history) {
-            var contents = access.content(node, "runtime.answer", turn.result_id());
+            var contents = access.content(node, RUNTIME_ANSWER, turn.result_id());
             String question = Fields.string(contents,"question");
             if (!synthetic && !question.equals(leases.jobs().historyPrompt(t, job, turn.job_id())))
                 throw Failure.forbidden();
@@ -113,7 +116,8 @@ final class Db03RuntimeTurns {
     Object generate(Db03Actor node, JsonNode in) {
         shape(in,"requestId","ticket","digest");
         String digest = id(in,"digest");
-        String tenant = node.tenant(), space = node.space();
+        String tenant = node.tenant();
+        String space = node.space();
         var send = new AtomicReference<Input>();
         access.command(
                 node,
@@ -153,7 +157,7 @@ final class Db03RuntimeTurns {
                         state("answered".equals(r.state()) && result.result_id() != null);
                         answer =
                                 Fields.string(
-                                        access.content(node, "runtime.answer", result.result_id()),
+                                        access.content(node, RUNTIME_ANSWER, result.result_id()),
                                         "answer");
                     } else {
                         state("generating".equals(r.state()) && source.equals(current));
@@ -165,7 +169,7 @@ final class Db03RuntimeTurns {
                                         .put("question", source.question())
                                         .put("answer", answer);
                         if (source.synthetic()) body.put("input", source.prompt());
-                        String ref = access.putContent(node, "runtime.answer", body);
+                        String ref = access.putContent(node, RUNTIME_ANSWER, body);
                         changed(
                                 db.runtime.write(
                                         new RuntimeStore.RuntimeAnswer(
@@ -203,7 +207,9 @@ final class Db03RuntimeTurns {
     void complete(Db03Actor a, RuntimeStore.RuntimeActiveView r) {
         leases.owner(r);
         state("complete".equals(r.finish_kind()) && r.version() == r.base_version());
-        String t = a.tenant(), s = a.space(), run = r.run_id();
+        String t = a.tenant();
+        String s = a.space();
+        String run = r.run_id();
         RuntimeStore.RuntimeResultView result =
                 found(db.runtime.read(new RuntimeStore.RuntimeResult(t, s, run)));
         state(result.request_hash().equals(Secrets.hash(prepare(a, r).prompt())));
@@ -229,7 +235,7 @@ final class Db03RuntimeTurns {
         if (r.synthetic() == 0) {
             String answer =
                     Fields.string(
-                            access.content(a, "runtime.answer", result.result_id()), "answer");
+                            access.content(a, RUNTIME_ANSWER, result.result_id()), "answer");
             leases.jobs().complete(t, r.job_id(), answer);
         }
     }

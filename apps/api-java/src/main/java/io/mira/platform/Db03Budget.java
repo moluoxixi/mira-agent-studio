@@ -15,6 +15,9 @@ import java.util.Objects;
 import java.util.Set;
 
 final class Db03Budget {
+    private static final String BUDGET_QUOTA = "budget.quota";
+    private static final String BUDGET_EXCEPTION = "budget.exception";
+    private static final String MODEL_PURPOSE_PREFIX = "model.";
     static final Map<String, Set<String>> ROUTES = Map.of("budget",
             Set.of("balance", "mine", "quotaInfo", "quota", "quotaReceipt", "correct", "exception",
                     "exceptionRule", "decide", "baseline", "baselines", "alerts", "ledger", "requests"));
@@ -76,7 +79,7 @@ final class Db03Budget {
             case "budget.quotaReceipt" ->
                     access.command(
                             actor,
-                            "budget.quota",
+                            BUDGET_QUOTA,
                             input,
                             () -> {
                                 throw Failure.invisible();
@@ -84,9 +87,9 @@ final class Db03Budget {
             case "budget.quotaInfo", "budget.exceptionRule" ->
                     db.transaction(
                             () -> {
-                                boolean applicant = action.equals("budget.exceptionRule");
+                                boolean applicant = "budget.exceptionRule".equals(action);
                                 access.require(
-                                        actor, applicant ? "budget.exception" : "budget.quota");
+                                        actor, applicant ? BUDGET_EXCEPTION : BUDGET_QUOTA);
                                 Fields.shape(input);
                                 var row = ledger(actor.tenant());
                                 if (applicant) return Map.of("ruleRevision", row.rule_rev());
@@ -106,7 +109,7 @@ final class Db03Budget {
                     "budget.baselines" ->
                     db.transaction(
                             () -> {
-                                if (action.equals("budget.baselines")) {
+                                if ("budget.baselines".equals(action)) {
                                     access.require(actor, "budget.baseline");
                                     return Map.of(
                                             "items",
@@ -126,11 +129,11 @@ final class Db03Budget {
                                                     BudgetStore.BudgetBaselinesView::baselineId));
                                 }
                                 access.require(actor, action);
-                                if (action.equals("budget.balance")) {
+                                if ("budget.balance".equals(action)) {
                                     Fields.shape(input);
                                     return balance(actor);
                                 }
-                                if (action.equals("budget.requests")) {
+                                if ("budget.requests".equals(action)) {
                                     if (!(input instanceof ObjectNode body))
                                         throw Failure.invalid();
                                     String key =
@@ -177,9 +180,9 @@ final class Db03Budget {
                                                                             before)),
                                                     BudgetStore.BudgetRequestsView::exceptionId));
                                 }
-                                if (action.equals("budget.ledger")
-                                        || action.equals("budget.mine")) {
-                                    boolean mine = action.equals("budget.mine");
+                                if ("budget.ledger".equals(action)
+                                        || "budget.mine".equals(action)) {
+                                    boolean mine = "budget.mine".equals(action);
                                     var result = DomainInput.object();
                                     var items = result.putArray("items");
                                     boolean correct =
@@ -292,7 +295,7 @@ final class Db03Budget {
                                                                         actor.tenant(), before)),
                                                 BudgetStore.BudgetAlertsView::alertId));
                             });
-            case "budget.exception", "budget.decide", "budget.baseline", "budget.quota" ->
+            case BUDGET_EXCEPTION, "budget.decide", "budget.baseline", BUDGET_QUOTA ->
                     access.command(actor, action, input, () -> manage(actor, action, input));
             default -> throw Failure.invisible();
         };
@@ -302,7 +305,7 @@ final class Db03Budget {
         long now = clock.millis();
         String tenant = actor.tenant();
         String id = Database.id();
-        if (action.equals("budget.baseline")) {
+        if ("budget.baseline".equals(action)) {
             Fields.shape(input, "requestId", "purpose", "amountE8", "startMs", "endMs", "samples");
             long start = Fields.positive(input, "startMs");
             long end = Fields.positive(input, "endMs");
@@ -322,13 +325,13 @@ final class Db03Budget {
             return Map.of("baselineId", id);
         }
         var ledger = ledger(tenant);
-        if (action.equals("budget.quota")) {
+        if (BUDGET_QUOTA.equals(action)) {
             Fields.shape(input, "requestId", "expectedRevision", "limitE8");
             long revision = Fields.positive(input, "expectedRevision");
             long limit = Fields.nonNegativeInteger(input, "limitE8");
             if (revision != ledger.revision() || limit == ledger.limit_e8()) throw conflict();
             long last = db.budget.read(new BudgetStore.BudgetNextRule(tenant)).last();
-            if (last >= 9_007_199_254_740_991L) throw conflict();
+            if (last >= Fields.MAX_SAFE_INTEGER) throw conflict();
             long next = last + 1;
             long threshold =
                     db.budget
@@ -339,7 +342,7 @@ final class Db03Budget {
             changed(db.budget.write(new BudgetStore.BudgetSetQuota(next, tenant, revision, limit)));
             return Map.of("revision", revision + 1, "ruleRevision", next, "limitE8", limit);
         }
-        if (action.equals("budget.exception")) {
+        if (BUDGET_EXCEPTION.equals(action)) {
             Fields.shape(input, "requestId", "purpose", "amountE8", "expiresMs", "ruleRevision");
             long expires = Fields.positive(input, "expiresMs");
             if (expires <= now || expires - now > 31L * 86_400_000) throw Failure.invalid();
@@ -363,7 +366,7 @@ final class Db03Budget {
         var row = DomainInput.found(db.budget.read(new BudgetStore.BudgetRequest(tenant, request)));
         String applicant = row.applicant();
         if (access.person(tenant, actor.actor()).equals(access.person(tenant, applicant))
-                || !access.eligible(tenant, applicant, "budget.exception")) throw Failure.forbidden();
+                || !access.eligible(tenant, applicant, BUDGET_EXCEPTION)) throw Failure.forbidden();
         if (row.rule_rev() != ledger.rule_rev()) throw conflict();
         long revision = Fields.positive(input, "expectedRevision");
         String decision = Fields.choice(input, "decision", "approved", "rejected");
@@ -413,7 +416,8 @@ final class Db03Budget {
     private Db03Rates.Subjects subjects(
             String tenant, Usage usage, ReleaseStore.GrantGetView basis) {
         String agent = basis == null ? usage.agent : basis.agent_id();
-        String root = null, staff = null;
+        String root = null;
+        String staff = null;
         if (usage.job != null) {
             var job = DomainInput.found(db.jobs.read(new JobsStore.JobGet(tenant, usage.job)));
             root = job.agent_id();
@@ -438,17 +442,18 @@ final class Db03Budget {
     }
 
     void reserveModel(Db03Actor actor, String origin, String purpose, long tokens, long rateE8, Usage usage) {
-        if (tokens < 1 || rateE8 < 0 || rateE8 > 9_007_199_254_740_991L / tokens) throw Failure.invalid();
-        reserve(actor, origin, "model." + purpose, tokens * rateE8, rateE8, usage);
+        if (tokens < 1 || rateE8 < 0 || rateE8 > Fields.MAX_SAFE_INTEGER / tokens) throw Failure.invalid();
+        reserve(actor, origin, MODEL_PURPOSE_PREFIX + purpose, tokens * rateE8, rateE8, usage);
     }
 
     private void reserve(Db03Actor producer, String origin, String purpose, long maxE8, Long tokenRate, Usage usage) {
         check();
         db.requireRecovery();
         if (origin == null || origin.isBlank() || origin.length() > 256 || purpose == null
-                || purpose.isBlank() || purpose.length() > 128 || maxE8 < 0 || maxE8 > 9_007_199_254_740_991L)
+                || purpose.isBlank() || purpose.length() > 128 || maxE8 < 0 || maxE8 > Fields.MAX_SAFE_INTEGER)
             throw Failure.invalid();
-        String tenant = producer.tenant(), basisId = usage.basis;
+        String tenant = producer.tenant();
+        String basisId = usage.basis;
         var basis =
                 basisId == null
                         ? null
@@ -484,9 +489,9 @@ final class Db03Budget {
         if (basis != null)
             digest = funded(digest, producer.actor(), producer.space(), basisId, basis.revision());
         digest = subjects.bind(digest);
-        String group = purpose.contains("trial") || purpose.contains("probe") || purpose.equals("model.quality")
+        String group = purpose.contains("trial") || purpose.contains("probe") || "model.quality".equals(purpose)
                 ? "test" : "run";
-        long deadline = purpose.startsWith("model.") ? now + 60_000L : 9_007_199_254_740_991L;
+        long deadline = purpose.startsWith(MODEL_PURPOSE_PREFIX) ? now + 60_000L : Fields.MAX_SAFE_INTEGER;
         changed(
                 db.budget.write(
                         new BudgetStore.BudgetHoldCall(
@@ -535,7 +540,7 @@ final class Db03Budget {
         if (!actor.actor().equals(row.payer()) || !Objects.equals(actor.space(), row.space_id()))
             throw conflict();
         if (row.send_deadline() <= now
-                || !row.state().equals("held")
+                || !"held".equals(row.state())
                 || rates.quote(actor, origin, row.purpose(), row.max_e8(), now, null)
                         != row.price_rev()) throw conflict();
         rates.cap(
@@ -623,7 +628,7 @@ final class Db03Budget {
 
     void settle(Db03Actor actor, String origin, long actualE8) {
         var row = owned(actor, origin);
-        if (actualE8 < 0 || actualE8 > 9_007_199_254_740_991L) throw Failure.invalid();
+        if (actualE8 < 0 || actualE8 > Fields.MAX_SAFE_INTEGER) throw Failure.invalid();
         if ("settled".equals(row.state())) {
             var original =
                     db.budget.read(
@@ -653,7 +658,7 @@ final class Db03Budget {
                 db.budget.write(
                         new BudgetStore.BudgetInvoice(tenant, origin, 1, actor.actor(), actualE8)));
         close(tenant, origin, row.max_e8(), actualE8);
-        if (ledger(tenant).spent_e8() > 9_007_199_254_740_991L) throw Failure.invalid();
+        if (ledger(tenant).spent_e8() > Fields.MAX_SAFE_INTEGER) throw Failure.invalid();
     }
 
     private void append(BudgetStore.BudgetCallView row, long revision, long amount, long delta) {
@@ -689,7 +694,7 @@ final class Db03Budget {
                 if (!origins.add(Fields.string(line, "origin"))) throw conflict();
                 delta += amend(actor, line);
             }
-            if (Math.abs(delta) > 9_007_199_254_740_991L) throw Failure.invalid();
+            if (Math.abs(delta) > Fields.MAX_SAFE_INTEGER) throw Failure.invalid();
             return Map.of("count", lines.size(), "deltaE8", delta);
         });
     }
@@ -705,11 +710,11 @@ final class Db03Budget {
         long max = row.max_e8();
         MissingBill bill;
         var domains = access.config().capabilities();
-        if (purpose.startsWith("model.") && domains.contains("model")) {
+        if (purpose.startsWith(MODEL_PURPOSE_PREFIX) && domains.contains("model")) {
             var d = db.model.read(new ModelStore.ModelDelivery(tenant, origin));
             if (d == null
                     || !producer.equals(d.actor())
-                    || !purpose.equals("model." + d.purpose())
+                    || !purpose.equals(MODEL_PURPOSE_PREFIX + d.purpose())
                     || !"unknown".equals(d.state())
                     || d.tokens() != null) return null;
             var model =
@@ -745,10 +750,10 @@ final class Db03Budget {
             var bill = missingBill(row);
             long quantity = Fields.nonNegativeInteger(line, "quantity");
             if (bill == null
-                    || receipt.equals("original")
+                    || "original".equals(receipt)
                     || Fields.positive(line, "priceRevision") != row.price_rev()
-                    || bill.unit.equals("request") && quantity > 1
-                    || quantity > 0 && bill.unitE8 > 9_007_199_254_740_991L / quantity
+                    || "request".equals(bill.unit) && quantity > 1
+                    || quantity > 0 && bill.unitE8 > Fields.MAX_SAFE_INTEGER / quantity
                     || bill.unitE8 * quantity != actual) throw conflict();
             recordCharge(actor, row, origin, receipt, actual);
             changed(
@@ -758,7 +763,7 @@ final class Db03Budget {
         }
         Fields.only(line, "origin", "expectedRevision", "receipt", "previousReceipt", "actualE8");
         var prior = db.budget.read(new BudgetStore.BudgetPrevious(tenant, origin, previous));
-        if (receipt.equals("original")
+        if ("original".equals(receipt)
                 || !"settled".equals(row.state())
                 || revision != row.revision()
                 || prior == null
@@ -780,7 +785,7 @@ final class Db03Budget {
         append(row, revision + 1, actual, delta);
         if (actual > row.max_e8()) rates.alert(actor, origin, row.rule_rev(), "overrun");
         changed(db.budget.write(new BudgetStore.BudgetPost(0, delta, tenant, 0, delta)));
-        if (ledger(tenant).spent_e8() > 9_007_199_254_740_991L) throw Failure.invalid();
+        if (ledger(tenant).spent_e8() > Fields.MAX_SAFE_INTEGER) throw Failure.invalid();
         return delta;
     }
 }

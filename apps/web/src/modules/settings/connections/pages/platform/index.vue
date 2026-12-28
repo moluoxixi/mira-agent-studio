@@ -82,10 +82,9 @@ async function list() {
     loaded.items[0]
 }
 function refresh() {
-  if (leave()) {
-    cancel()
-    return run(list)
-  }
+  if (!leave()) return
+  cancel()
+  return run(list)
 }
 function begin(next: NonNullable<typeof task.value>, grant?: Grant) {
   if (!leave() || busy.value) return

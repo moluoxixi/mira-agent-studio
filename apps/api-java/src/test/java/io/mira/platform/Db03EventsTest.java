@@ -18,10 +18,14 @@ class Db03EventsTest {
         assertEquals(0, Db03Events.cursor(null, null));
         assertThrows(Failure.class, () -> Db03Events.cursor("after_seq=3&after_seq=4", null));
         assertThrows(Failure.class, () -> Db03Events.cursor(null, "-1"));
+        assertThrows(Failure.class, () -> Db03Events.cursor(null, "9007199254740992"));
         var out = new ByteArrayOutputStream();
         var page = DomainInput.object().put("lastSeq", 19).put("reset", true);
         page.putObject("snapshot").put("state", "paused");
         page.putArray("items");
+        assertThrows(Failure.class, () -> Db03Events.emit(out, page.deepCopy().put("lastSeq", 19.5), 11));
+        assertThrows(Failure.class, () -> Db03Events.emit(out, page.deepCopy().put("lastSeq", 9_007_199_254_740_992L), 11));
+        assertEquals(0, out.size());
         assertEquals(19, Db03Events.emit(out, page, 11));
         assertEquals("id: 19\nevent: reset\ndata: {\"state\":\"paused\"}\n\n",
                 out.toString(StandardCharsets.UTF_8));

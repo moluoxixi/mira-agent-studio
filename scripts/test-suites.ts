@@ -44,9 +44,7 @@ function owner(file: string): string | undefined {
   if (file.startsWith('tests/integration/loopback/')) return 'loopback'
   if (file.startsWith('tests/integration/')) return 'process'
   if (file.startsWith('tests/stack/')) return 'stack'
-  for (const name of ['contract', 'isolation', 'local']) {
-    if (file.startsWith('tests/' + name + '/')) return name
-  }
+  return ['contract', 'isolation', 'local'].find((name) => file.startsWith('tests/' + name + '/'))
 }
 
 export function discover(root = process.cwd()) {
@@ -108,7 +106,7 @@ const db03Minimum: Record<string, number> = {
   catalogops: 7,
   matching: 11,
   catalog: 11,
-  'matching-evaluation': 4,
+  'matching-evaluation': 6,
   'trial-check': 5,
   release: 26,
   sponsor: 3,

@@ -43,11 +43,12 @@ final class Db03Lease implements AutoCloseable {
                     StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
             try {
                 return new Db03Lease(path, sidecar, channel);
-            } catch (IOException | RuntimeException failure) {
-                channel.close();
-                throw failure;
+            } catch (IOException | RuntimeException | Error failure) {
+                try (channel) {
+                    throw failure;
+                }
             }
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | RuntimeException | Error failure) {
             LOCAL.remove(sidecar);
             throw failure;
         }

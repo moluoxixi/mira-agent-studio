@@ -697,7 +697,7 @@ export class Db03Budget {
     } else return
     const price = found(db.budget.budgetRateGet({ tenantId: tenant, purpose, revision: row.price_rev }))
     if (price.source_ref === null) return this.access.rehearsal() ? bill : undefined
-    if (bill.unit === price.unit && bill.unitE8 === price.rate_e8) return bill
+    return bill.unit === price.unit && bill.unitE8 === price.rate_e8 ? bill : undefined
   }
   private amend(actor: Db03Actor, input: Json) {
     const { db } = this

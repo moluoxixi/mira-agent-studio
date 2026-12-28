@@ -21,15 +21,16 @@ import java.util.Set;
 import java.util.TreeMap;
 
 final class Db03Runtime {
+    private static final String UNVERIFIED_SUITE = "UNVERIFIED_SUITE";
     static final Set<String> NODE_OPERATIONS = Set.of("claim","status","renew","observe","connect","mount",
             "context","generate","freeze","save","release","abort","handback","reclaim","cleanup");
-    private static final Set<String> ENVIRONMENT = Set.of("catalog","configure","check","publish","withdraw","bind","inspect");
+    private static final Set<String> ENVIRONMENT_OPERATIONS = Set.of("catalog","configure","check","publish","withdraw","bind","inspect");
     static final Map<String, Set<String>> ROUTES;
     static {
-        var actions = new HashSet<>(ENVIRONMENT);
+        var actions = new HashSet<>(ENVIRONMENT_OPERATIONS);
         actions.addAll(NODE_OPERATIONS);
         actions.add("enqueue");
-        ROUTES = Map.of("runtime", Set.copyOf(actions), "environments", ENVIRONMENT);
+        ROUTES = Map.of("runtime", Set.copyOf(actions), "environments", ENVIRONMENT_OPERATIONS);
     }
 
     private final Database db;
@@ -59,15 +60,15 @@ final class Db03Runtime {
         if (NODE_OPERATIONS.contains(op) != actor.node()) throw Failure.forbidden();
         String action = "runtime." + op;
         if (actor.node()) return node(actor, op, input);
-        if (op.equals("catalog") || op.equals("inspect")) {
-            if (op.equals("catalog")) shape(input);
+        if ("catalog".equals(op) || "inspect".equals(op)) {
+            if ("catalog".equals(op)) shape(input);
             else Fields.only(input,"jobId");
             return db.transaction(
                     () -> {
                         access.require(actor, action);
-                        if (op.equals("inspect") && input.has("jobId"))
+                        if ("inspect".equals(op) && input.has("jobId"))
                             return turns.inspect(actor, input);
-                        if (op.equals("inspect"))
+                        if ("inspect".equals(op))
                             return Map.of(
                                     "resources",
                                     db.runtime.list(
@@ -96,7 +97,7 @@ final class Db03Runtime {
                                         .toList());
                     });
         }
-        if (op.equals("enqueue") && input.has("lookupOnly")) throw Failure.invalid();
+        if ("enqueue".equals(op) && input.has("lookupOnly")) throw Failure.invalid();
         return access.resourceCommand(actor, action, input, () -> configure(actor, op, input));
     }
 
@@ -144,11 +145,11 @@ final class Db03Runtime {
         data.put("expiresAt", s == null ? 0 : s.expires_ms());
         data.put("published", allowed);
         data.put("canBind", allowed);
-        data.put("reason", allowed ? "" : evidence.equals("withdrawn") || evidence.equals("expired")
-                ? "已撤回或过期，请重新配置和验证新版本" : RuntimeRehearsal.provider(suite).equals("aliyun")
+        data.put("reason", allowed ? "" : "withdrawn".equals(evidence) || "expired".equals(evidence)
+                ? "已撤回或过期，请重新配置和验证新版本" : "aliyun".equals(RuntimeRehearsal.provider(suite))
                 ? "尚未实联，需获准后完成云端运行及销毁恢复验证" : access.rehearsal()
                 ? "请先配置并发布本地演练套件" : "需核验双节点 Fast 运行与销毁恢复证据");
-        if (!stage.equals("none")) data.put("reason", switch (stage) {
+        if (!"none".equals(stage)) data.put("reason", switch (stage) {
             case "create" -> "请发起本地演练，核验保存和销毁。";
             case "running" -> "演练已排队或正在运行，请等节点收尾后刷新。";
             case "restore" -> "首轮已销毁，请发起跨节点恢复演练。";
@@ -164,7 +165,7 @@ final class Db03Runtime {
 
     private boolean published(Projections.Suite s) {
         return simulated(s)
-                && s.provider().equals("fast")
+                && "fast".equals(s.provider())
                 && "publish".equals(s.action())
                 && s.released_check() == s.check_no()
                 && s.allowed_sequence() != null
@@ -198,8 +199,7 @@ final class Db03Runtime {
         boolean pinned = in.has("expectedSequence") || in.has("expectedCheck");
         if (!pinned && s.check_no() == 1 && s.sequence() <= 1) return;
         if (!pinned
-                || !in.path("expectedSequence").isIntegralNumber()
-                || !in.path("expectedSequence").canConvertToLong()
+                || !Fields.isSafeInteger(in.path("expectedSequence"))
                 || in.path("expectedSequence").longValue() != s.sequence()
                 || positive(in, "expectedCheck") != s.check_no()) throw conflict();
     }
@@ -207,14 +207,18 @@ final class Db03Runtime {
     private Object check(Db03Actor a, RuntimeStore.RuntimeLatestView s, JsonNode in, long now) {
         shape(in,"requestId","suiteId","expectedRevision","expectedSequence","expectedCheck","phase");
         pin(s,in);
-        String t = a.tenant(), space = a.space(), suite = s.suite_id();
-        long revision = s.revision(), seq = s.sequence(), no = s.check_no();
+        String t = a.tenant();
+        String space = a.space();
+        String suite = s.suite_id();
+        long revision = s.revision();
+        long seq = s.sequence();
+        long no = s.check_no();
         String next=Fields.choice(in,"phase","create","restore");
         if (!"fast".equals(s.provider()) || !RuntimeRehearsal.simulated(access, s, 0))
-            throw new Failure(409, "UNVERIFIED_SUITE");
+            throw new Failure(409, UNVERIFIED_SUITE);
         if (!next.equals(phase(a, s)) || latest(a, suite).revision() != revision) throw conflict();
         String job=Database.id();
-        boolean first=next.equals("create");
+        boolean first="create".equals(next);
         String session = first ? job : found(probe(a, s)).first_job();
         if (first) {
             long expires=now+86400000L;
@@ -230,9 +234,9 @@ final class Db03Runtime {
                                     RuntimeRehearsal.proof(s.scope_hash(), expires, no),
                                     expires,
                                     no)));
-            s = found(db.runtime.read(new RuntimeStore.RuntimeSuite(t, space, suite, revision)));
         }
-        queue(a,job,session,null,s,0);
+        var target = first ? found(db.runtime.read(new RuntimeStore.RuntimeSuite(t, space, suite, revision))) : s;
+        queue(a, job, session, null, target, 0);
         turns.sample(a,job,DomainInput.object().put("question",next).put("privateNote",first ? "stock=8" : "stock=6"));
         if (first)
             changed(
@@ -248,21 +252,22 @@ final class Db03Runtime {
     }
 
     private Object configure(Db03Actor a, String op, JsonNode in) {
-        String tenant = a.tenant(), space = a.space(), suite = id(in,"suiteId");
+        String tenant = a.tenant();
+        String space = a.space();
+        String suite = id(in,"suiteId");
         if (!SUITES.contains(suite)) throw Failure.invalid();
         long now = System.currentTimeMillis();
-        if (op.equals("configure")) {
+        if ("configure".equals(op)) {
             shape(in,"requestId","suiteId","expectedRevision","timeoutSeconds","saveReserveSeconds","idleDestroySeconds");
             RuntimeStore.RuntimeLatestView prior = latest(a, suite);
             long revision = DomainInput.revision(in, prior == null ? 0 : prior.revision());
-            long timeout = positive(in,"timeoutSeconds"), reserve = positive(in,"saveReserveSeconds");
-            var value = in.path("idleDestroySeconds");
-            if (!value.isIntegralNumber() || !value.canConvertToLong()) throw Failure.invalid();
-            long idle = value.longValue();
-            if (timeout > 86400 || reserve >= timeout || idle < 0 || idle > 86400
-                    || RuntimeRehearsal.provider(suite).equals("fast") && (timeout < 60 || idle != 0)) throw Failure.invalid();
+            long timeout = positive(in,"timeoutSeconds");
+            long reserve = positive(in,"saveReserveSeconds");
+            long idle = Fields.nonNegativeInteger(in, "idleDestroySeconds");
+            if (timeout > 86400 || reserve >= timeout || idle > 86400
+                    || "fast".equals(RuntimeRehearsal.provider(suite)) && (timeout < 60 || idle != 0)) throw Failure.invalid();
             String scope = RuntimeRehearsal.scope(access, tenant, space, suite, revision, timeout, reserve, idle);
-            if (scope.isEmpty()) throw new Failure(409,"UNVERIFIED_SUITE");
+            if (scope.isEmpty()) throw new Failure(409,UNVERIFIED_SUITE);
             long expires = now + 86400000L;
             db.runtime.write(
                     new RuntimeStore.RuntimeTemplate(
@@ -290,8 +295,8 @@ final class Db03Runtime {
                 found(
                         db.runtime.read(
                                 new RuntimeStore.RuntimeSuite(tenant, space, suite, revision)));
-        if (op.equals("check")) return check(a,s,in,now);
-        if (op.equals("enqueue")) {
+        if ("check".equals(op)) return check(a,s,in,now);
+        if ("enqueue".equals(op)) {
             Fields.only(in,"requestId","suiteId","expectedRevision","sessionId","question","privateNote");
             if (!simulated(s) || "withdraw".equals(s.action())) throw Failure.forbidden();
             String job = Database.id();
@@ -299,7 +304,7 @@ final class Db03Runtime {
             turns.sample(a,job,in);
             return Map.of("jobId",job,"state","queued");
         }
-        if (op.equals("bind")) {
+        if ("bind".equals(op)) {
             Fields.only(in,"requestId","suiteId","expectedRevision","environmentId","expectedSequence","expectedCheck");
             pin(s,in);
             if (!published(s)) throw new Failure(409,"SUITE_NOT_PUBLISHED");
@@ -317,14 +322,14 @@ final class Db03Runtime {
         }
         Fields.only(in,"requestId","suiteId","expectedRevision","expectedSequence","expectedCheck");
         pin(s,in);
-        if (op.equals("publish")) {
-            if (!simulated(s) || !s.provider().equals("fast"))
-                throw new Failure(409, "UNVERIFIED_SUITE");
+        if ("publish".equals(op)) {
+            if (!simulated(s) || !"fast".equals(s.provider()))
+                throw new Failure(409, UNVERIFIED_SUITE);
             if ("publish".equals(s.action()) || latest(a, suite).revision() != revision)
                 throw conflict();
             if (s.sequence() != 0 && !"ready".equals(phase(a, s)))
-                throw new Failure(409, "UNVERIFIED_SUITE");
-        } else if (!op.equals("withdraw") || "withdraw".equals(s.action())) throw conflict();
+                throw new Failure(409, UNVERIFIED_SUITE);
+        } else if (!"withdraw".equals(op) || "withdraw".equals(s.action())) throw conflict();
         long seq = s.sequence() + 1;
         changed(
                 db.runtime.write(
@@ -338,12 +343,12 @@ final class Db03Runtime {
                                 a.actor(),
                                 now,
                                 s.check_no())));
-        if (op.equals("publish"))
+        if ("publish".equals(op))
             changed(
                     db.runtime.write(
                             new RuntimeStore.RuntimeAllow(tenant, space, suite, revision, seq)));
         else db.runtime.write(new RuntimeStore.RuntimeDisallow(tenant, space, suite, revision));
-        return Map.of("suiteId",suite,"revision",revision,"sequence",seq,"published",op.equals("publish"));
+        return Map.of("suiteId",suite,"revision",revision,"sequence",seq,"published","publish".equals(op));
     }
 
     private RuntimeStore.RuntimeLatestView environment(Db03Actor actor, String id) {
@@ -426,8 +431,9 @@ final class Db03Runtime {
             String environment,
             RuntimeStore.RuntimeLatestView s,
             long notBeforeMs) {
-        if (notBeforeMs < 0 || notBeforeMs > 9007199254740991L) throw Failure.invalid();
-        String t = a.tenant(), space = s.space_id();
+        if (notBeforeMs < 0 || notBeforeMs > Fields.MAX_SAFE_INTEGER) throw Failure.invalid();
+        String t = a.tenant();
+        String space = s.space_id();
         int synthetic = environment == null ? 1 : 0;
         long membership = a.space() == null ? a.identityEpoch() : access.member(a,a.space());
         String scope =
@@ -488,19 +494,19 @@ final class Db03Runtime {
     private Object node(Db03Actor actor, String op, JsonNode in) {
         if (!access.rehearsal()) throw Failure.forbidden();
         String action = "runtime." + op;
-        if (op.equals("status") && in.has("sweep")) return db.transaction(() -> {
+        if ("status".equals(op) && in.has("sweep")) return db.transaction(() -> {
             access.require(actor, action);
             access.require(actor, "runtime.cleanup");
             access.require(actor, "runtime.reclaim");
             return leases.sweep(actor,in);
         });
-        if (op.equals("status") && in.has("cleanupRequest")) return db.transaction(() -> {
+        if ("status".equals(op) && in.has("cleanupRequest")) return db.transaction(() -> {
             access.require(actor, action);
             access.require(actor, "runtime.cleanup");
             return leases.cleanupStatus(actor,in);
         });
         // A restarted worker has no lease. It may close its local receipt, never re-enter the run.
-        if (op.equals("status") && in.has("runId")) {
+        if ("status".equals(op) && in.has("runId")) {
             boolean original = in.has("claim");
             if (original) {
                 shape(in,"runId","instanceId","claim");
@@ -536,15 +542,15 @@ final class Db03Runtime {
         }
         if (leases.hasJobs() && !Set.of("reclaim","release","cleanup","abort","observe").contains(op))
             leases.refresh(actor,op,in);
-        if (op.equals("generate")) return turns.generate(actor,in);
-        if (op.equals("status") || op.equals("context")) {
+        if ("generate".equals(op)) return turns.generate(actor,in);
+        if ("status".equals(op) || "context".equals(op)) {
             shape(in, "ticket");
             return db.transaction(
                     () -> {
                         access.require(actor, action);
                         RuntimeStore.RuntimeActiveView r =
-                                leases.ticket(actor, in, op.equals("status"), false);
-                        if (op.equals("context")) return turns.context(actor, r);
+                                leases.ticket(actor, in, "status".equals(op), false);
+                        if ("context".equals(op)) return turns.context(actor, r);
                         return Map.of(
                                 "state",
                                 r.state(),
@@ -561,9 +567,9 @@ final class Db03Runtime {
                 action,
                 in,
                 () -> {
-                    if (op.equals("claim")) return leases.claim(actor, in);
-                    if (op.equals("cleanup")) return leases.cleanup(actor, in);
-                    if (op.equals("reclaim")) return leases.reclaim(actor, in);
+                    if ("claim".equals(op)) return leases.claim(actor, in);
+                    if ("cleanup".equals(op)) return leases.cleanup(actor, in);
+                    if ("reclaim".equals(op)) return leases.reclaim(actor, in);
                     RuntimeStore.RuntimeActiveView r =
                             leases.ticket(
                                     actor,

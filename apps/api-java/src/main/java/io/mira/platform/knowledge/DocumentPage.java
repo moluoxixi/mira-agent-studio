@@ -3,6 +3,7 @@ package io.mira.platform.knowledge;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -28,8 +29,7 @@ public record DocumentPage(List<Map<String, Object>> items, long page, boolean m
                 ? value.substring(0, value.offsetByCodePoints(0, limit)) : value;
     }
     private static boolean count(JsonNode n) {
-        return n.isNumber() && n.canConvertToExactIntegral() && n.doubleValue() >= 0
-                && n.doubleValue() <= 9_007_199_254_740_991L;
+        return Fields.isSafeInteger(n) && n.longValue() >= 0;
     }
     private static boolean yes(JsonNode n) {
         return n.isBoolean() && n.booleanValue();

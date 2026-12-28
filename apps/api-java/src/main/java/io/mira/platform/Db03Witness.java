@@ -32,9 +32,10 @@ final class Db03Witness implements AutoCloseable {
         var lease = Db03Lease.acquire(location(control, config, fresh));
         try {
             return new Db03Witness(config, fresh, lease, core, access);
-        } catch (IOException | SQLException | RuntimeException error) {
-            lease.close();
-            throw error;
+        } catch (IOException | SQLException | RuntimeException | Error error) {
+            try (lease) {
+                throw error;
+            }
         }
     }
 
@@ -150,9 +151,10 @@ CREATE TABLE m_witness_guard(
                     first.executeUpdate();
                 }
             }
-        } catch (IOException | SQLException | RuntimeException e) {
-            store.close();
-            throw e;
+        } catch (IOException | SQLException | RuntimeException | Error e) {
+            try (store) {
+                throw e;
+            }
         }
     }
 
@@ -369,8 +371,8 @@ FROM m_witness_cut c WHERE c.installation_id=? AND
                     }
                 }
                 statement.execute("COMMIT");
-            } catch (RuntimeException | SQLException e) {
-                statement.execute("ROLLBACK");
+            } catch (RuntimeException | SQLException | Error e) {
+                Db03Migrations.rollback(statement, e);
                 throw e;
             }
         } catch (SQLException | IOException error) {

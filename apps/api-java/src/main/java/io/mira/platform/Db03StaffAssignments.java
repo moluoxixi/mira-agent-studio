@@ -97,7 +97,7 @@ final class Db03StaffAssignments {
             requireSupervisor(actor, row);
             return true;
         } catch (Failure denied) {
-            if (denied.status >= 500) throw denied;
+            if (denied.isServerError()) throw denied;
             return false;
         }
     }
@@ -204,7 +204,7 @@ final class Db03StaffAssignments {
                 || now < role.valid_from()
                 || now >= role.expires_ms()
                 || "revoked".equals(role.state())
-                || !(row.state().equals("active") || position && row.state().equals("trial"))
+                || !("active".equals(row.state()) || position && "trial".equals(row.state()))
                 || !contract(basis).equals(role.contract_hash())) throw Failure.forbidden();
         return role.revision();
     }
@@ -215,7 +215,7 @@ final class Db03StaffAssignments {
             requireTool(role, "purchase_fulfillment");
             return true;
         } catch (Failure hidden) {
-            if (hidden.status >= 500) throw hidden;
+            if (hidden.isServerError()) throw hidden;
             return false;
         }
     }

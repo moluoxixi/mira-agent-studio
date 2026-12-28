@@ -153,6 +153,7 @@ export function jobOf(store: Workspace, team: string, r: AnswerRun): AnswerJob |
     !j.withheld
   )
     return j
+  return undefined
 }
 
 // No conversation bodies, answer excerpts, source labels or credentials are

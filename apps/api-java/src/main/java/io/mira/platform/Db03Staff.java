@@ -25,6 +25,7 @@ import java.util.Set;
 
 /** The human supervisor, the approved position and a delegated person are distinct principals. */
 final class Db03Staff {
+    private static final String STAFF_PLANS_SAVE = "staff.plans.save";
     static final Map<String, Set<String>> ROUTES = Map.of(
             "staff", Set.of("list", "todo", "options", "create", "hire", "pause", "resume", "retire", "handoverPreview", "handover"),
             "staff/assignments", Set.of("bind", "revoke"),
@@ -95,19 +96,19 @@ final class Db03Staff {
                     case "staff.create", "staff.hire", "staff.pause", "staff.resume", "staff.retire",
                             "staff.handover" -> "staff.admin";
                     case "staff.assignments.bind", "staff.assignments.revoke" -> "staff.assign";
-                    case "staff.plans.save", "staff.plans.toggle" -> "staff.plan";
+                    case STAFF_PLANS_SAVE, "staff.plans.toggle" -> "staff.plan";
                     case "staff.memories.save", "staff.memories.delete" -> "staff.memory";
                     case "staff.cases.retry", "staff.cases.receipt", "staff.cases.open", "staff.cases.supply", "staff.cases.continue",
                             "staff.cases.verify", "staff.cases.close" -> "staff.read";
                     default -> throw Failure.invisible();
                 };
-                var proof = op.equals("staff.plans.save") ? inventory.authorizePlan(a, in) : null;
+                var proof = STAFF_PLANS_SAVE.equals(op) ? inventory.authorizePlan(a, in) : null;
                 yield access.command(a, op, permission, in, () -> recheck(a, op, in), () -> switch (op) {
                     case "staff.create" -> create(a, in);
                     case "staff.handover" -> transfer(a, in);
                     case "staff.assignments.bind" -> bind(a, in);
                     case "staff.assignments.revoke" -> revoke(a, in);
-                    case "staff.plans.save", "staff.plans.toggle" -> plans.change(a, op, in, proof);
+                    case STAFF_PLANS_SAVE, "staff.plans.toggle" -> plans.change(a, op, in, proof);
                     case "staff.memories.save", "staff.memories.delete" -> cases.edit(a, op, in);
                     case "staff.cases.open" -> cases.open(a, in);
                     case "staff.cases.retry", "staff.cases.receipt" -> cases.purchase(a, op, in, false);
@@ -122,12 +123,12 @@ final class Db03Staff {
     // A command receipt may identify a private matter or its job. A matching
     // request number alone cannot outlive a handover or revoked assignment.
     private void recheck(Db03Actor a, String op, JsonNode in) {
-        if (op.equals("staff.cases.open") || op.equals("staff.plans.save")) {
+        if ("staff.cases.open".equals(op) || STAFF_PLANS_SAVE.equals(op)) {
             var role = roles.assignment(a, id(in, "assignmentId"));
             roles.authorize(a, roles.profile(a, id(in, "staffId")), role);
             roles.executor(role, false);
             if (in.has("tool")) access.require(a, "enterprise.write");
-        } else if (op.equals("staff.cases.retry") || op.equals("staff.cases.receipt")) {
+        } else if ("staff.cases.retry".equals(op) || "staff.cases.receipt".equals(op)) {
             cases.purchase(a, op, in, true);
         } else if (op.startsWith("staff.cases.")) {
             cases.authorize(a, id(in, "caseId"));
@@ -139,7 +140,7 @@ final class Db03Staff {
                                     new StaffStore.StaffMemory(
                                             a.tenant(), employee.staff_id(), id(in, "memoryId"))));
             cases.requireOwner(a, employee, note);
-        } else if (op.equals("staff.plans.toggle")) {
+        } else if ("staff.plans.toggle".equals(op)) {
             var plan =
                     found(
                             db.staff.read(
@@ -148,7 +149,7 @@ final class Db03Staff {
             var role = roles.assignment(a, plan.assignment_id());
             roles.authorize(a, roles.profile(a, plan.staff_id()), role);
             roles.executor(role, false);
-        } else if (op.equals("staff.assignments.bind")) {
+        } else if ("staff.assignments.bind".equals(op)) {
             var employee = roles.profile(a, id(in, "staffId"));
             if ("position".equals(id(in, "mode"))) roles.requireSupervisor(a, employee);
             else roles.personalGrant(a, employee);
@@ -203,7 +204,7 @@ final class Db03Staff {
                     db.staff.list(
                             new StaffStore.StaffCases(a.tenant(), row.staff_id(), a.actor()))) {
                 if (manager
-                        && row.state().equals("trial")
+                        && "trial".equals(row.state())
                         && c.trial() == 1
                         && "closed".equals(c.state())
                         && c.verified_digest() != null
@@ -217,7 +218,7 @@ final class Db03Staff {
                         roles.executor(roles.assignment(a, c.assignment_id()), false);
                     projected = cases.projected(a, c);
                 } catch (Failure revoked) {
-                    if (revoked.status >= 500) throw revoked;
+                    if (revoked.isServerError()) throw revoked;
                     continue;
                 }
                 if (pending) {
@@ -250,7 +251,10 @@ final class Db03Staff {
     private Object create(Db03Actor a, JsonNode in) {
         write(in, "staffId", "supervisor", "title");
         revision(in, 0);
-        String t = a.tenant(), s = a.space(), staff = id(in, "staffId"), boss = id(in, "supervisor");
+        String t = a.tenant();
+        String s = a.space();
+        String staff = id(in, "staffId");
+        String boss = id(in, "supervisor");
         String principal = roles.principal(t, s, staff);
         if (principal == null || principal.equals(boss)) throw Failure.forbidden();
         var person = roles.supervisor(t, s, boss);
@@ -289,7 +293,9 @@ final class Db03Staff {
 
     private Object bind(Db03Actor a, JsonNode in) {
         write(in, "staffId", "mode", "agentId", "version", "basisId", "expiresMs");
-        String t = a.tenant(), staff = id(in, "staffId"), mode = choice(in, "mode", "position", "delegated");
+        String t = a.tenant();
+        String staff = id(in, "staffId");
+        String mode = choice(in, "mode", "position", "delegated");
         var row = roles.profile(a, staff);
         revision(in, row.revision());
         roles.activeSupervisor(row);
@@ -306,7 +312,8 @@ final class Db03Staff {
             throw Failure.forbidden();
         if (Db03Actor.targetsMember(basis) || !selection.agent().equals(id(in, "agentId"))
                 || selection.version() != Fields.positive(in, "version")) throw Failure.forbidden();
-        long expires = Fields.positive(in, "expiresMs"), now = System.currentTimeMillis();
+        long expires = Fields.positive(in, "expiresMs");
+        long now = System.currentTimeMillis();
         if (expires <= now || expires > basis.expires_ms()) throw Failure.invalid();
         db.staff.write(new StaffStore.StaffReplace(t, staff, mode, actor, selection.agent()));
         String assignment = Database.id();
@@ -351,7 +358,8 @@ final class Db03Staff {
     }
 
     private void stop(StaffStore.StaffGetView row) {
-        String t = row.tenant_id(), staff = row.staff_id();
+        String t = row.tenant_id();
+        String staff = row.staff_id();
         db.staff.write(new StaffStore.StaffStop(t, staff));
         db.staff.write(new StaffStore.StaffPause(t, staff));
         db.staff.write(new StaffStore.StaffClosePrivate(System.currentTimeMillis(), t, staff));
@@ -411,7 +419,8 @@ final class Db03Staff {
     }
 
     private ObjectNode scope(Db03Actor a, StaffStore.StaffGetView row, String to) {
-        String t = a.tenant(), staff = row.staff_id();
+        String t = a.tenant();
+        String staff = row.staff_id();
         var who = roles.supervisor(t, a.space(), to);
         if (to.equals(row.supervisor()) || "retired".equals(row.state())) throw Failure.forbidden();
         var activities =
@@ -447,7 +456,8 @@ final class Db03Staff {
 
     private Object transfer(Db03Actor a, JsonNode in) {
         write(in, "staffId", "supervisor", "digest");
-        String staff = id(in, "staffId"), to = id(in, "supervisor");
+        String staff = id(in, "staffId");
+        String to = id(in, "supervisor");
         var row = roles.profile(a, staff);
         long next = revision(in, row.revision());
         if (!scope(a, row, to).path("digest").asText().equals(Fields.string(in, "digest"))) throw conflict();

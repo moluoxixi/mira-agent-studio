@@ -17,6 +17,9 @@ import java.util.Map;
 
 /** Incidents carry a correlation id. Resolving one never changes a job, a bill or an external receipt. */
 final class Db03GovernanceLog {
+    private static final String LOG_READ = "log.read";
+    private static final String GOVERNANCE_INSPECT = "governance.inspect";
+    private static final String GOVERNANCE_EXPORT = "governance.export";
     private final Database db;
     private final Db03Access access;
     private final Db03Jobs jobs;
@@ -28,27 +31,27 @@ final class Db03GovernanceLog {
     }
 
     Object handle(Db03Actor actor, String operation, JsonNode input) {
-        if (operation.equals("log.read") || operation.equals("governance.list") || operation.equals("governance.inspect")
-                || operation.equals("notices.list") || operation.equals("notices.settings")
-                || operation.equals("notices.receipt")) {
+        if (LOG_READ.equals(operation) || "governance.list".equals(operation) || GOVERNANCE_INSPECT.equals(operation)
+                || "notices.list".equals(operation) || "notices.settings".equals(operation)
+                || "notices.receipt".equals(operation)) {
             return db.transaction(() -> {
                 access.require(actor, operation);
                 return read(actor, operation, input);
             });
         }
-        String action = operation.equals("log.exportReceipt") ? "log.export" : operation;
+        String action = "log.exportReceipt".equals(operation) ? "log.export" : operation;
         return access.command(actor, action, action, input, () -> {
-            if (input.has("noticeId")) notice(actor, Fields.id(input, "noticeId"), operation.equals("notices.send"));
-            if (operation.equals("governance.export")) incident(actor, input);
-            if (action.equals("log.export")) systemEvents(actor, input);
+            if (input.has("noticeId")) notice(actor, Fields.id(input, "noticeId"), "notices.send".equals(operation));
+            if (GOVERNANCE_EXPORT.equals(operation)) incident(actor, input);
+            if ("log.export".equals(action)) systemEvents(actor, input);
         }, () -> switch (operation) {
             case "log.exportReceipt" -> {
-                access.require(actor, "log.read");
+                access.require(actor, LOG_READ);
                 throw Failure.invisible();
             }
             case "log.export" -> Map.of("exportId", Database.id(), "items", systemEvents(actor, input));
             case "governance.scan" -> scan(actor, input);
-            case "governance.assign", "governance.resolve", "governance.export" -> decide(actor, operation, input);
+            case "governance.assign", "governance.resolve", GOVERNANCE_EXPORT -> decide(actor, operation, input);
             case "notices.route", "notices.consent" -> configure(actor, operation, input);
             case "notices.open", "notices.send" -> deliver(actor, operation, input);
             default -> throw Failure.invisible();
@@ -56,7 +59,7 @@ final class Db03GovernanceLog {
     }
 
     private List<GovernanceStore.LogReadView> systemEvents(Db03Actor actor, JsonNode input) {
-        access.require(actor, "log.read");
+        access.require(actor, LOG_READ);
         Fields.shape(input, "requestId", "traceIds");
         var ids = DomainInput.ids(input, "traceIds", 100);
         if (ids.isEmpty()) throw Failure.invalid();
@@ -72,7 +75,7 @@ final class Db03GovernanceLog {
     private Object read(Db03Actor actor, String operation, JsonNode in) {
         String tenant = actor.tenant();
         return switch (operation) {
-            case "log.read" ->
+            case LOG_READ ->
                     Map.of(
                             "items",
                             access.history(
@@ -92,7 +95,7 @@ final class Db03GovernanceLog {
                         db.governance.list(
                                 new GovernanceStore.GovernanceList(tenant, actor.actor(), after)));
             }
-            case "governance.inspect" -> {
+            case GOVERNANCE_INSPECT -> {
                 Fields.shape(in, "incidentId");
                 var row = incident(actor, in);
                 var result = summary(row);
@@ -110,7 +113,7 @@ final class Db03GovernanceLog {
                 var review = review(actor, history);
                 result.put("independentReviewRequired", review.independent());
                 var decisions = result.putArray("allowedDecisions");
-                if (!row.state().equals("resolved") && permissions.contains("governance.resolve"))
+                if (!"resolved".equals(row.state()) && permissions.contains("governance.resolve"))
                     review.allowed().forEach(decisions::add);
                 String category = row.category();
                 new Db03GovernanceOrigins(db, access, tenant).link(category, source);
@@ -128,7 +131,7 @@ final class Db03GovernanceLog {
                     try {
                         job = jobs.requireJob(actor, source.get("jobId").textValue());
                     } catch (Failure denied) {
-                        if (denied.status >= 500) throw denied;
+                        if (denied.isServerError()) throw denied;
                         yield result;
                     }
                     result.put("jobId", job.job_id())
@@ -162,7 +165,7 @@ final class Db03GovernanceLog {
                 yield result;
             }
             case "notices.list" -> {
-                access.require(actor, "governance.inspect");
+                access.require(actor, GOVERNANCE_INSPECT);
                 Fields.only(in, "before", "after");
                 if (in.has("before") != in.has("after")) throw Failure.invalid();
                 Long before = in.has("before") ? Fields.positive(in, "before") : null;
@@ -196,11 +199,11 @@ final class Db03GovernanceLog {
         };
     }
 
-    private void pinJob(ObjectNode context, String tenant, String job, String attempt) {
+    private void pinJob(ObjectNode context, String tenant, String job, String requested) {
         context.put("jobId", job);
         var current = db.jobs.read(new JobsStore.JobGet(tenant, job));
         if (current == null) return;
-        if (attempt == null) attempt = current.attempt_id();
+        String attempt = requested == null ? current.attempt_id() : requested;
         context.put("attemptId", attempt);
         if (!access.config().capabilities().contains("enterprise")
                 || !attempt.equals(current.attempt_id())) return;
@@ -244,7 +247,7 @@ final class Db03GovernanceLog {
     }
 
     private GovernanceStore.GovernanceIncidentView incident(Db03Actor actor, JsonNode in) {
-        access.require(actor, "governance.inspect");
+        access.require(actor, GOVERNANCE_INSPECT);
         return found(
                 db.governance.read(
                         new GovernanceStore.GovernanceIncident(
@@ -279,7 +282,7 @@ final class Db03GovernanceLog {
 
     private Object scan(Db03Actor actor, JsonNode input) {
         Fields.shape(input, "requestId");
-        access.require(actor, "governance.inspect");
+        access.require(actor, GOVERNANCE_INSPECT);
         String tenant = actor.tenant();
         String batch = Database.id();
         long now = System.currentTimeMillis();
@@ -305,13 +308,13 @@ final class Db03GovernanceLog {
                             .put("origin", signal.origin())
                             .put("occurredMs", signal.occurred());
             origins.link(category, context);
-            if (category.startsWith("job.") || category.equals("log.gap"))
+            if (category.startsWith("job.") || "log.gap".equals(category))
                 pinJob(
                         context,
                         tenant,
                         source,
-                        category.equals("log.gap") ? null : signal.origin());
-            if (category.equals("log.gap"))
+                        "log.gap".equals(category) ? null : signal.origin());
+            if ("log.gap".equals(category))
                 changed(
                         db.governance.write(
                                 new GovernanceStore.GovernanceGap(
@@ -344,10 +347,10 @@ final class Db03GovernanceLog {
         String pendingRepair = null;
         for (var fact : history) {
             String decision = fact.decision();
-            if (decision.equals("assigned")) continue;
+            if ("assigned".equals(decision)) continue;
             stage = decision;
-            if (decision.equals("reviewed")) pendingRepair = null;
-            if (decision.equals("remediated")) {
+            if ("reviewed".equals(decision)) pendingRepair = null;
+            if ("remediated".equals(decision)) {
                 repaired = true;
                 pendingRepair = fact.actor();
             }
@@ -356,13 +359,13 @@ final class Db03GovernanceLog {
                 || (access.knownHuman(actor.tenant(), pendingRepair)
                 && access.person(actor.tenant(), pendingRepair).equals(access.person(actor.tenant(), actor.actor()))));
         var allowed = new ArrayList<String>();
-        boolean reviewed = stage.equals("reviewed") || stage.equals("restored");
+        boolean reviewed = "reviewed".equals(stage) || "restored".equals(stage);
         if (!reviewed && !ownRepair) allowed.add("reviewed");
-        if (!stage.equals("follow_up")) allowed.add("follow_up");
+        if (!"follow_up".equals(stage)) allowed.add("follow_up");
         if (pendingRepair == null) allowed.add("remediated");
-        if (stage.equals("reviewed")) allowed.add("restored");
+        if ("reviewed".equals(stage)) allowed.add("restored");
         if (reviewed) allowed.add("closed");
-        if (!repaired && !stage.equals("restored")) allowed.add("false_positive");
+        if (!repaired && !"restored".equals(stage)) allowed.add("false_positive");
         return new Review(allowed, ownRepair);
     }
 
@@ -371,11 +374,11 @@ final class Db03GovernanceLog {
         var row = incident(actor, input);
         String id = row.incident_id();
         long now = System.currentTimeMillis();
-        if (op.equals("governance.export")) {
+        if (GOVERNANCE_EXPORT.equals(op)) {
             Fields.shape(input, "requestId", "incidentId");
             String export = Database.id();
             var body = summary(row);
-            String content = access.putContent(actor, "governance.export", body);
+            String content = access.putContent(actor, GOVERNANCE_EXPORT, body);
             changed(
                     db.governance.write(
                             new GovernanceStore.GovernanceExport(
@@ -389,14 +392,14 @@ final class Db03GovernanceLog {
             return Map.of("exportId", export, "summary", body);
         }
         long revision = Fields.positive(input, "expectedRevision");
-        if (revision != row.revision() || row.state().equals("resolved")) throw conflict();
+        if (revision != row.revision() || "resolved".equals(row.state())) throw conflict();
         String recipient = actor.actor();
         String state;
         String decision;
-        if (op.equals("governance.assign")) {
+        if ("governance.assign".equals(op)) {
             Fields.shape(input, "requestId", "incidentId", "expectedRevision", "toMember");
             recipient = Fields.id(input, "toMember");
-            if (!access.eligible(tenant, recipient, "governance.inspect")
+            if (!access.eligible(tenant, recipient, GOVERNANCE_INSPECT)
                     || !access.eligible(tenant, recipient, "governance.resolve")) throw Failure.forbidden();
             access.handover(actor, "incident", id, actor.actor(), recipient, revision + 1, Fields.id(input, "requestId"));
             state = "assigned";
@@ -409,15 +412,15 @@ final class Db03GovernanceLog {
                     review(
                             actor,
                             db.governance.list(new GovernanceStore.GovernanceFacts(tenant, id)));
-            if (review.independent() && decision.equals("reviewed")) throw Failure.forbidden();
+            if (review.independent() && "reviewed".equals(decision)) throw Failure.forbidden();
             if (!review.allowed().contains(decision)) throw conflict();
-            state = decision.equals("closed") || decision.equals("false_positive") ? "resolved" : "open";
+            state = "closed".equals(decision) || "false_positive".equals(decision) ? "resolved" : "open";
         }
         changed(
                 db.governance.write(
                         new GovernanceStore.GovernanceAdvance(
                                 recipient, state, now, tenant, id, actor.actor(), revision)));
-        if (!state.equals("resolved")) notifyOwner(tenant, id, revision + 1, recipient, now);
+        if (!"resolved".equals(state)) notifyOwner(tenant, id, revision + 1, recipient, now);
         changed(
                 db.governance.write(
                         new GovernanceStore.GovernanceFact(
@@ -438,7 +441,7 @@ final class Db03GovernanceLog {
         Fields.shape(in, "requestId", "expectedRevision", "enabled");
         long expected = Fields.expected(in);
         int enabled = Fields.bool(in, "enabled") ? 1 : 0;
-        boolean route = op.equals("notices.route");
+        boolean route = "notices.route".equals(op);
         String tenant = actor.tenant();
         var installed = db.governance.read(new GovernanceStore.NoticesRouteGet(tenant));
         if (!route && installed == null) throw conflict();
@@ -461,7 +464,7 @@ final class Db03GovernanceLog {
     }
 
     private GovernanceStore.NoticesCurrentView notice(Db03Actor actor, String id, boolean sending) {
-        access.require(actor, "governance.inspect");
+        access.require(actor, GOVERNANCE_INSPECT);
         var current =
                 found(
                         db.governance.read(
@@ -480,7 +483,7 @@ final class Db03GovernanceLog {
     private Object deliver(Db03Actor actor, String op, JsonNode input) {
         Fields.shape(input, "requestId", "noticeId");
         String id = Fields.id(input, "noticeId");
-        boolean send = op.equals("notices.send");
+        boolean send = "notices.send".equals(op);
         var current = notice(actor, id, send);
         long now = System.currentTimeMillis();
         if (!send) {

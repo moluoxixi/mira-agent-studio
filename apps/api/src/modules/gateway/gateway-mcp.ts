@@ -302,6 +302,8 @@ function catalog(ctx: GatewayContext, version: number, method: string, params: G
             ]
           : [],
       }
+    default:
+      return undefined
   }
 }
 function target(method: string, params: GatewayArgs) {
@@ -311,7 +313,7 @@ function target(method: string, params: GatewayArgs) {
     return (Object.keys(gatewayUris) as (keyof typeof gatewayUris)[]).find(
       (k) => gatewayUris[k] === params.uri,
     )
-  if (method === 'prompts/get' && params.name === 'stock_prompt') return 'stock_prompt'
+  return method === 'prompts/get' && params.name === 'stock_prompt' ? 'stock_prompt' : undefined
 }
 function response(method: string, params: GatewayArgs, result: GatewayArgs) {
   if (method === 'resources/read')

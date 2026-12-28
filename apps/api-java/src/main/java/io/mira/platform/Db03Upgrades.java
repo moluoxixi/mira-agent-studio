@@ -228,7 +228,7 @@ final class Db03Upgrades {
                         try {
                             items.add(proof.inspect(a, row, capabilities, agents, cache));
                         } catch (Failure error) {
-                            if (error.status >= 500) throw error;
+                            if (error.isServerError()) throw error;
                         }
                     }
                     if (page.next != null) response.put("next", page.next);
@@ -393,7 +393,7 @@ final class Db03Upgrades {
             var original = access.content(a, "agent", row.content_id());
             return new Check("created", proof.replace(a, row, original));
         } catch (Failure error) {
-            if (error.status >= 500) throw error;
+            if (error.isServerError()) throw error;
             return new Check(error.status == 409 ? "review" : "denied");
         }
     }

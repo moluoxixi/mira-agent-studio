@@ -25,11 +25,12 @@ import java.util.Set;
 final class Db03CatalogOps {
     static final Map<String, Set<String>> ROUTES =
             Map.of("capabilities", Set.of("terms", "reviewDescription", "repair"));
+    private static final int TERMS_PAGE_SIZE = 100;
     private static final String TENANT = "@tenant";
-    private static final String TERMS = "capabilities.terms";
-    private static final String ALIASES = "capabilities.aliases";
-    private static final String REVIEW = "capabilities.reviewDescription";
-    private static final String REPAIR = "capabilities.repair";
+    private static final String TERMS_ACTION = "capabilities.terms";
+    private static final String ALIASES_ACTION = "capabilities.aliases";
+    private static final String REVIEW_ACTION = "capabilities.reviewDescription";
+    private static final String REPAIR_ACTION = "capabilities.repair";
     private final Database db;
     private final Db03Access access;
     private final Db03Capabilities capabilities;
@@ -40,10 +41,10 @@ final class Db03CatalogOps {
         ObjectNode apply(Db03Actor a, boolean rebuild, long expectedRevision);
     }
 
-    private Repair repair;
+    private Repair indexRepair;
 
     void attachRepair(Repair value) {
-        repair = value;
+        indexRepair = value;
     }
 
     Db03CatalogOps(Database db, Db03Access access, Db03Capabilities capabilities) {
@@ -56,9 +57,9 @@ final class Db03CatalogOps {
     Object handle(Db03Actor a, String operation, JsonNode input) {
         space(a);
         return switch (operation) {
-            case TERMS -> maintain(a, input);
-            case REVIEW -> review(a, input);
-            case REPAIR -> repair(a, input);
+            case TERMS_ACTION -> maintain(a, input);
+            case REVIEW_ACTION -> review(a, input);
+            case REPAIR_ACTION -> repair(a, input);
             default -> throw Failure.invisible();
         };
     }
@@ -69,28 +70,28 @@ final class Db03CatalogOps {
             Fields.shape(input, "action");
             return db.transaction(
                     () -> {
-                        access.require(a, REPAIR);
-                        if (repair == null) throw Failure.unavailable();
-                        return repair.apply(a, false, 0);
+                        access.require(a, REPAIR_ACTION);
+                        if (indexRepair == null) throw Failure.unavailable();
+                        return indexRepair.apply(a, false, 0);
                     });
         }
         DomainInput.write(input, "lookupOnly", "action", "reason");
         clean(input, "reason", 240);
         return access.resourceCommand(
                 a,
-                REPAIR,
-                REPAIR,
+                REPAIR_ACTION,
+                REPAIR_ACTION,
                 input,
                 receipt -> {
-                    if (repair == null) throw Failure.unavailable();
-                    var current = repair.apply(a, false, 0);
+                    if (indexRepair == null) throw Failure.unavailable();
+                    var current = indexRepair.apply(a, false, 0);
                     for (var field : current.properties())
                         if (receipt.path(field.getKey()).asLong(-1) != field.getValue().asLong())
                             throw conflict();
                 },
                 () -> {
-                    if (repair == null) throw Failure.unavailable();
-                    return repair.apply(a, true, Fields.expected(input));
+                    if (indexRepair == null) throw Failure.unavailable();
+                    return indexRepair.apply(a, true, Fields.expected(input));
                 });
     }
 
@@ -113,10 +114,10 @@ final class Db03CatalogOps {
             var rows =
                     store.list(
                             new CatalogopsStore.CatalogOpsTerms(
-                                    tenant, spaceId, 1, term, scope, 100));
+                                    tenant, spaceId, 1, term, scope, TERMS_PAGE_SIZE));
             for (var row : rows)
                 result.add(new Term(row.term(), row.definition(), row.ambiguous() != 0));
-            if (rows.size() < 100) return List.copyOf(result);
+            if (rows.size() < TERMS_PAGE_SIZE) return List.copyOf(result);
             term = rows.getLast().term();
             scope = rows.getLast().space_id();
         }
@@ -125,6 +126,12 @@ final class Db03CatalogOps {
     private long watermark(Db03Actor a, String scope) {
         return found(store.read(new CatalogopsStore.CatalogOpsWatermark(a.tenant(), scope)))
                 .sequence();
+    }
+
+    record Revisions(long enterprise, long local) {}
+
+    Revisions revisions(Db03Actor a) {
+        return new Revisions(watermark(a, TENANT), watermark(a, space(a)));
     }
 
     private void notifyChange(
@@ -165,8 +172,8 @@ final class Db03CatalogOps {
         String reason = clean(input, "reason", 240);
         return access.resourceCommand(
                 a,
-                TERMS,
-                TENANT.equals(scope) ? TERMS : ALIASES,
+                TERMS_ACTION,
+                TENANT.equals(scope) ? TERMS_ACTION : ALIASES_ACTION,
                 input,
                 ignored -> {},
                 () -> {
@@ -213,11 +220,11 @@ final class Db03CatalogOps {
 
     private Object page(Db03Actor a, JsonNode input) {
         var rights = access.permissions(a);
-        if (!rights.contains(TERMS) && !rights.contains(ALIASES)) throw Failure.forbidden();
+        if (!rights.contains(TERMS_ACTION) && !rights.contains(ALIASES_ACTION)) throw Failure.forbidden();
         Fields.only(input, "action", "pageSize", "pageToken");
         long count = input.has("pageSize") ? Fields.expected(input, "pageSize") : 0;
         int size = count == 0 ? 20 : (int) Math.min(count, 100);
-        var cursor = pageCursor(a, input, TERMS);
+        var cursor = pageCursor(a, input, TERMS_ACTION);
         String term = cursor.value() == null ? "" : Fields.string(cursor.value(), "term");
         String area = cursor.value() == null ? "" : Fields.string(cursor.value(), "area");
         var rows =
@@ -254,8 +261,7 @@ final class Db03CatalogOps {
                         a.actor(),
                         Long.toString(a.identityEpoch()),
                         Long.toString(access.member(a, space(a))));
-        long enterprise = watermark(a, TENANT);
-        long local = watermark(a, space(a));
+        var revisions = revisions(a);
         ObjectNode cursor = null;
         if (input.has("pageToken")) {
             String token = DomainInput.text(input, "pageToken", 1024);
@@ -269,12 +275,12 @@ final class Db03CatalogOps {
             } catch (Failure | IllegalArgumentException e) {
                 throw Failure.invalid();
             }
-            if (Fields.expected(cursor, "enterprise") != enterprise
-                    || Fields.expected(cursor, "space") != local
+            if (Fields.expected(cursor, "enterprise") != revisions.enterprise()
+                    || Fields.expected(cursor, "space") != revisions.local()
                     || Fields.positive(cursor, "expiresMs") <= System.currentTimeMillis())
                 throw conflict();
         }
-        return new Cursor(scope, enterprise, local, cursor);
+        return new Cursor(scope, revisions.enterprise(), revisions.local(), cursor);
     }
 
     private String next(Cursor cursor, ObjectNode last) {
@@ -288,12 +294,12 @@ final class Db03CatalogOps {
     }
 
     private Object queue(Db03Actor a, JsonNode input) {
-        access.require(a, REVIEW);
+        access.require(a, REVIEW_ACTION);
         access.require(a, "capabilities.describe");
         Fields.only(input, "action", "mine", "kind", "pageToken");
         String kind = choice(input, "kind", "all", "skill", "soul", "agent", "knowledge");
         boolean mine = Fields.bool(input, "mine");
-        var cursor = pageCursor(a, input, Secrets.hash(REVIEW, kind, Boolean.toString(mine)));
+        var cursor = pageCursor(a, input, Secrets.hash(REVIEW_ACTION, kind, Boolean.toString(mine)));
         String after = cursor.value() == null ? "" : Fields.string(cursor.value(), "after");
         String person = access.person(a.tenant(), a.actor());
         var result = object();
@@ -336,7 +342,7 @@ final class Db03CatalogOps {
                             .put("reason", row.reason())
                             .set("ref", ref);
                 } catch (Failure error) {
-                    if (error.status >= 500) throw error;
+                    if (error.isServerError()) throw error;
                 }
             }
             if (rows.size() < 50) return result;
@@ -349,7 +355,7 @@ final class Db03CatalogOps {
         long membership =
                 db.transaction(
                         () -> {
-                            access.require(a, REVIEW);
+                            access.require(a, REVIEW_ACTION);
                             return access.member(a, space(a));
                         });
         String action = choice(input, "action", "read", "propose", "approve", "reject");
@@ -405,8 +411,8 @@ final class Db03CatalogOps {
                     });
         return access.resourceCommand(
                 a,
-                REVIEW,
-                REVIEW,
+                REVIEW_ACTION,
+                REVIEW_ACTION,
                 input,
                 ignored -> source(a, id, digest, membership, sourceRevision),
                 () -> {
@@ -465,7 +471,7 @@ final class Db03CatalogOps {
 
     private CapabilitiesStore.CapabilityGetView source(
             Db03Actor a, String id, String digest, long membership, long revision) {
-        access.require(a, REVIEW);
+        access.require(a, REVIEW_ACTION);
         access.require(a, "capabilities.describe");
         var row = found(db.capabilities.read(new CapabilitiesStore.CapabilityGet(a.tenant(), id)));
         if (access.member(a, space(a)) != membership

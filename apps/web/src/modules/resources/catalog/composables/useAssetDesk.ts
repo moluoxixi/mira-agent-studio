@@ -97,10 +97,12 @@ export function useAssetDesk(kind: Kind, editor: Editor) {
     )
   }
   function open(row?: Asset) {
-    if (op.discard()) return op.run(() => select(row))
+    if (!op.discard()) return
+    return op.run(() => select(row))
   }
   function refresh() {
-    if (op.discard()) return op.run(() => reload(selected.value?.id))
+    if (!op.discard()) return
+    return op.run(() => reload(selected.value?.id))
   }
   function publish() {
     const row = selected.value

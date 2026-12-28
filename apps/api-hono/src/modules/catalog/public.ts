@@ -6,7 +6,7 @@ import {
 } from '@mira/contracts/capabilities'
 import { catalogScores, catalogText } from '@mira/domain/catalog-search'
 import type { Db03Access } from '../access/public.ts'
-import { reference, type Db03Capabilities } from '../capabilities/public.ts'
+import { capabilityPageSize, reference, type Db03Capabilities } from '../capabilities/public.ts'
 import type { Db03CatalogOps } from '../catalogops/public.ts'
 import {
   Failure,
@@ -128,7 +128,7 @@ export class Db03Catalog {
     if (!refs.length) return { items: empty, partial: false }
     const started = performance.now()
     try {
-      return { items: await this.source.lookup(a, refs), partial: false }
+      return { items: await this.source.lookupGateway(a, refs), partial: false }
     } catch (e) {
       if (!(e instanceof Failure)) throw e
       return { items: empty, partial: e.status >= 500 }
@@ -151,7 +151,7 @@ export class Db03Catalog {
       tenantId: a.tenant,
       capabilityId: row.capability_id,
     })
-    if (current?.revision === row.revision && current.state === 'active') return item
+    return current?.revision === row.revision && current.state === 'active' ? item : undefined
   }
 
   // A stream may stall before the first posting. Only visible facts can affect coverage.
@@ -170,6 +170,36 @@ export class Db03Catalog {
     }
   }
 
+  private select(a: Db03Actor, input: SearchQuery, mode: 'required' | 'preferred' | 'ignore') {
+    const context = this.index.prepare(a.tenant, space(a))
+    const { plan, active } = context
+    const query = catalogText(input.query, plan.terms, plan.dimensions)
+    // Browsing may suggest related tools. An automatic plan cannot widen an unconfirmed scope.
+    const boundary = query.text.indexOf('。')
+    const subject =
+      mode !== 'ignore' && input.purpose === 'match' && boundary > 0 && boundary + 1 < query.text.length
+        ? query.text.slice(0, boundary).trim()
+        : ''
+    const keys = new Set(subject ? [subject] : [query.text, ...query.concepts])
+    const items = new Map<string, Hit>()
+    for (const word of keys) {
+      const tokenHash = token(plan, word)
+      let after = ''
+      for (;;) {
+        const rows = this.db.catalog.indexHits({
+          ...plan,
+          generation: active,
+          tokenHash,
+          after,
+        })
+        for (const row of rows) if (!input.kind || row.kind === input.kind) items.set(row.capability_id, row)
+        if (rows.length < capabilityPageSize) break
+        after = rows[rows.length - 1].capability_id
+      }
+    }
+    return { context, query, subject, items, revisions: this.index.ops?.revisions(a) }
+  }
+
   async search(
     a: Db03Actor,
     input: SearchQuery,
@@ -182,91 +212,89 @@ export class Db03Catalog {
     const syncStart = performance.now()
     const status = await this.gateway(a)
     metrics.lookupMs += performance.now() - syncStart
-    const context = db.transaction(() => {
+    let selection = db.transaction(() => {
       if (epoch !== this.guard(a)) throw conflict()
-      return this.index.prepare(a.tenant, targetSpace)
+      return this.select(a, input, mode)
     })
-    const { plan, active } = context
-    const query = catalogText(input.query, plan.terms, plan.dimensions)
-    // Browsing may suggest related tools. An automatic plan cannot widen an unconfirmed scope.
-    const boundary = query.text.indexOf('。')
-    const subject =
-      mode !== 'ignore' && input.purpose === 'match' && boundary > 0 && boundary + 1 < query.text.length
-        ? query.text.slice(0, boundary).trim()
-        : ''
-    const keys = new Set(subject ? [subject] : [query.text, ...query.concepts])
-    const candidates = db.transaction(() => {
-      const items = new Map<string, Hit>()
-      for (const word of keys) {
-        const tokenHash = token(plan, word)
-        let after = ''
-        for (;;) {
-          const rows = db.catalog.indexHits({
-            ...plan,
-            generation: active,
-            tokenHash,
-            after,
-          })
-          for (const row of rows)
-            if (!input.kind || row.kind === input.kind) items.set(row.capability_id, row)
-          if (rows.length < 100) break
-          after = rows[rows.length - 1].capability_id
+    for (let pass = 0; ; pass++) {
+      const initial = selection
+      const remote = await this.lookup(a, [...initial.items.values()], status === false, metrics)
+      const incomplete =
+        status === true ||
+        remote.partial ||
+        initial.context.pending ||
+        !initial.context.plan.approved ||
+        (await this.blocked(a, input.kind ?? '', status === false, metrics))
+      const page = db.transaction(() => {
+        if (epoch !== this.guard(a)) throw conflict()
+        // Approval can replace postings and erase the old vector during a gateway lookup.
+        const now = this.index.ops?.revisions(a)
+        const selected =
+          now?.enterprise === initial.revisions?.enterprise && now?.local === initial.revisions?.local
+            ? initial
+            : this.select(a, input, mode)
+        if (selected !== initial && status === false && !remote.partial) {
+          for (const row of selected.items.values()) {
+            if (row.delivery_mode !== 'gateway') continue
+            const prior = initial.items.get(row.capability_id)
+            if (
+              prior?.delivery_mode !== 'gateway' ||
+              prior.revision !== row.revision ||
+              prior.digest !== row.digest
+            )
+              return { recheck: selected }
+          }
         }
-      }
-      return items
-    })
-    // No model, count or ranking sees an item before the authority for this exact path has answered.
-    const remote = await this.lookup(a, [...candidates.values()], status === false, metrics)
-    let partial =
-      status === true ||
-      remote.partial ||
-      context.pending ||
-      !plan.approved ||
-      (await this.blocked(a, input.kind ?? '', status === false, metrics))
-    const page = db.transaction(() => {
-      if (epoch !== this.guard(a)) throw conflict()
-      const ranked: Ranked[] = []
-      for (const row of candidates.values()) {
-        const item = this.visible(a, row, remote.items)
-        if (!item) continue
-        const vector = active === plan.generation ? this.index.vector(plan, row.work_key) : null
-        const title = catalogText(item.description.title, plan.terms, plan.dimensions)
-        const score = catalogScores(query, title, row.resource_id, vector).combined
-        if (!vector) partial = true
-        if (!score) continue
-        ranked.push({ item, score })
-      }
-      ranked.sort(compareRanked)
-      const questions = new Set<string>()
-      if (subject && !ranked.length) {
-        if (mode === 'preferred') return null
-        partial = true
-        questions.add('请核对首句中的业务范围，或手动选择可用的工具版本。')
-      }
-      for (const term of plan.terms) {
-        if (questions.size === 20) break
-        if (term.ambiguous && input.query.includes(term.term))
-          questions.add('请确认“' + term.term + '”采用的业务口径。')
-      }
-      const scope = hash(
-        'catalog.search',
-        db.config.installationId,
-        a.tenant,
-        targetSpace,
-        a.actor,
-        String(a.identityEpoch),
-        String(epoch),
-        input.purpose,
-        input.kind ?? '',
-        input.query,
-        String(input.pageSize ?? 20),
-        plan.generation,
-        active,
-        digest(ranked),
-      )
-      return this.page(scope, ranked, input, partial, [...questions])
-    })
-    return page ?? this.search(a, input, 'ignore', metrics)
+        const { context, query, subject } = selected
+        const { plan, active } = context
+        let partial = incomplete || context.pending || !plan.approved
+        const ranked: Ranked[] = []
+        for (const row of selected.items.values()) {
+          const item = this.visible(a, row, remote.items)
+          if (!item) continue
+          if (row.delivery_mode === 'gateway') this.source.reviewed(a, item)
+          const vector = active === plan.generation ? this.index.vector(plan, row.work_key) : null
+          const title = catalogText(item.description.title, plan.terms, plan.dimensions)
+          const score = catalogScores(query, title, row.resource_id, vector).combined
+          if (!vector) partial = true
+          if (!score) continue
+          ranked.push({ item, score })
+        }
+        ranked.sort(compareRanked)
+        const questions = new Set<string>()
+        if (subject && !ranked.length) {
+          if (mode === 'preferred') return null
+          partial = true
+          questions.add('请核对首句中的业务范围，或手动选择可用的工具版本。')
+        }
+        for (const term of plan.terms) {
+          if (questions.size === 20) break
+          if (term.ambiguous && input.query.includes(term.term))
+            questions.add('请确认“' + term.term + '”采用的业务口径。')
+        }
+        const scope = hash(
+          'catalog.search',
+          db.config.installationId,
+          a.tenant,
+          targetSpace,
+          a.actor,
+          String(a.identityEpoch),
+          String(epoch),
+          input.purpose,
+          input.kind ?? '',
+          input.query,
+          String(input.pageSize ?? 20),
+          plan.generation,
+          active,
+          digest(ranked),
+        )
+        return this.page(scope, ranked, input, partial, [...questions])
+      })
+      if (!page) return this.search(a, input, 'ignore', metrics)
+      if (!('recheck' in page)) return page
+      if (pass) throw conflict()
+      selection = page.recheck
+    }
   }
 
   private page(
@@ -360,7 +388,7 @@ export class Db03Catalog {
           if (!(e instanceof Failure) || e.status >= 500) throw e
         }
       }
-      if (rows.length < 100) break
+      if (rows.length < capabilityPageSize) break
       after = rows[rows.length - 1].capability_id
     }
     return {

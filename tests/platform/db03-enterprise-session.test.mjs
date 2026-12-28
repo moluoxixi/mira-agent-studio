@@ -126,8 +126,9 @@ for (const withNumber of [true, false])
         const body = JSON.parse(init.body)
         if (body.kind !== 'done') return request(url, init)
         deliveries.push(body)
+        // An in-flight attempt already counted in seen must still lose its acknowledgement.
+        if (acknowledge) return request(url, init)
         const result = await request(url, init)
-        if (acknowledge) return result
         await result.arrayBuffer()
         return new Response('', { status: 503 })
       })

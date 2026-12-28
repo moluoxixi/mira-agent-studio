@@ -42,13 +42,13 @@ final class Db03Governance {
             return reminders.handle(actor, operation, input);
         if (Set.of("governance.search", "governance.trace", "governance.traceExport", "notices.tasks").contains(operation))
             return trace.handle(actor, operation, input);
-        if (operation.equals("quality.run")) return retest.run(actor, input);
-        if (operation.equals("quality.history")) return retest.history(actor, input);
+        if ("quality.run".equals(operation)) return retest.run(actor, input);
+        if ("quality.history".equals(operation)) return retest.history(actor, input);
         if (operation.startsWith("recovery.")) return recovery.handle(actor, operation, input);
         if (operation.startsWith("quality.") || operation.startsWith("verification."))
             return quality.handle(actor, operation, input);
         Object result = log.handle(actor, operation, input);
-        if (operation.equals("governance.scan") || (operation.equals("notices.list") && !input.has("after")))
+        if ("governance.scan".equals(operation) || ("notices.list".equals(operation) && !input.has("after")))
             reminders.flush(actor);
         return result;
     }

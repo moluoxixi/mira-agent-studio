@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { closeSync, constants, fstatSync, openSync, readFileSync } from 'node:fs'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import {
   Failure,
   asObject,
@@ -14,6 +15,7 @@ import {
   type Env,
   type Json,
 } from '../core/public.ts'
+import { readBoundedObject } from '../outbound/public.ts'
 
 const limit = 1_048_576
 export function wireDigest(wire: string) {
@@ -48,7 +50,22 @@ function configFile(file: string) {
   }
 }
 
-async function checkedReply(response: Response) {
+function catalogRead(body: Json | string) {
+  if (typeof body === 'string') return false
+  if (body.op === 'lookup') return true
+  // The first events request may allocate the source epoch.
+  const input = body.input
+  return (
+    body.op === 'events' &&
+    input !== null &&
+    typeof input === 'object' &&
+    'sourceEpoch' in input &&
+    typeof input.sourceEpoch === 'string' &&
+    input.sourceEpoch.length === 43
+  )
+}
+
+async function checkedReply(response: Response, signal: AbortSignal) {
   if (response.status !== 200) {
     await response.body?.cancel()
     switch (response.status) {
@@ -64,24 +81,7 @@ async function checkedReply(response: Response) {
         throw Failure.fromUpstream(response.status)
     }
   }
-  if (!response.body) throw Failure.malformed()
-  const reader = response.body.getReader()
-  try {
-    const parts: Uint8Array[] = []
-    let bytes = 0
-    for (;;) {
-      const part = await reader.read()
-      if (part.done) break
-      bytes += part.value.byteLength
-      if (bytes > limit) throw Failure.malformed()
-      parts.push(part.value)
-    }
-    return parseObject(Buffer.concat(parts))
-  } catch {
-    throw Failure.malformed()
-  } finally {
-    await reader.cancel().catch(() => {})
-  }
+  return readBoundedObject(response, signal)
 }
 
 // Installation credentials are read once from a private file. The public
@@ -158,18 +158,29 @@ export class Gateway {
       | 'operations/disclosure',
     body: Json | string,
   ): Promise<Json> {
+    const signal = AbortSignal.timeout(20_000)
     try {
-      const response = await fetch(this.origin + '/gateway/v1/' + path, {
+      const read = path === 'onboarding' && catalogRead(body)
+      const url = this.origin + '/gateway/v1/' + path
+      const request: RequestInit = {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.timeout(20_000),
+        signal,
         headers: { 'Content-Type': 'application/json', Authorization: this.#outbound },
         body: typeof body === 'string' ? body : JSON.stringify(body),
+      }
+      const response = await fetch(url, request).catch(async (error: unknown) => {
+        const cause = error instanceof TypeError ? error.cause : undefined
+        if (!read || !(cause instanceof Error) || !('code' in cause) || cause.code !== 'ECONNRESET')
+          throw error
+        // Let the pool discard closed sockets before repeating this read, under the same deadline.
+        await nextTurn(undefined, { signal })
+        return fetch(url, request)
       })
-      return await checkedReply(response)
+      return await checkedReply(response, signal)
     } catch (error) {
       if (error instanceof Failure) throw error
-      throw Failure.unavailable()
+      throw signal.aborted ? Failure.fromUpstream(504) : Failure.unavailable()
     }
   }
 }

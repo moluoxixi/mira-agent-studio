@@ -1,0 +1,582 @@
+{
+  "base": "6e812391728f29cb6a66f2a0a0422bccb1795da6",
+  "sourceSha256": "f15eeeeb00cf01ce63601b2cca62588787b6280444242a3a5ffc96342b700bcd",
+  "diagnostics": {
+    "before": 1839,
+    "gone": 744,
+    "retained": 1095,
+    "added": 141,
+    "after": 1236,
+    "netDecrease": 603,
+    "movedConditions": 125,
+    "remediatedOrTestedWithFinding": [
+      76,
+      77,
+      79,
+      82,
+      84,
+      94,
+      640,
+      648,
+      668,
+      1050,
+      1051,
+      1077,
+      1510,
+      1512,
+      1518,
+      1752
+    ],
+    "eliminatedByRule": {
+      "AssignmentInOperand": 22,
+      "AvoidDuplicateLiterals": 47,
+      "AvoidFieldNameMatchingMethodName": 16,
+      "AvoidLiteralsInIfCondition": 51,
+      "AvoidReassigningParameters": 5,
+      "LiteralsFirstInComparisons": 406,
+      "LooseCoupling": 3,
+      "OneDeclarationPerLine": 148,
+      "PreserveStackTrace": 2,
+      "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION": 1,
+      "TS7030": 43
+    },
+    "retainedByRule": {
+      "13 lines": 2,
+      "14 lines": 1,
+      "16 lines": 1,
+      "86 lines": 1,
+      "AvoidBranchingStatementAsLastInLoop": 6,
+      "AvoidCatchingGenericException": 18,
+      "AvoidDuplicateLiterals": 680,
+      "AvoidFieldNameMatchingMethodName": 13,
+      "AvoidInstanceofChecksInCatchClause": 2,
+      "AvoidLiteralsInIfCondition": 190,
+      "AvoidReassigningLoopVariables": 1,
+      "AvoidStringBufferField": 1,
+      "AvoidUsingHardCodedIP": 4,
+      "CloseResource": 2,
+      "EmptyCatchBlock": 1,
+      "IS2_INCONSISTENT_SYNC": 3,
+      "ImplicitFunctionalInterface": 2,
+      "LooseCoupling": 6,
+      "MissingStaticMethodInNonInstantiatableClass": 1,
+      "NM_CLASS_NOT_EXCEPTION": 1,
+      "NullAssignment": 10,
+      "PreserveStackTrace": 47,
+      "SystemPrintln": 4,
+      "THROWS_METHOD_THROWS_RUNTIMEEXCEPTION": 3,
+      "UnusedFormalParameter": 2,
+      "UseVarargs": 2,
+      "exports default": 1,
+      "exports onboardingSchema": 1,
+      "exports schemas": 3,
+      "exports vaultSchema": 1,
+      "files (file)": 1,
+      "types WireChecks": 1,
+      "vue/multi-word-component-names": 83
+    },
+    "addedByRule": {
+      "AvoidCatchingGenericException": 10,
+      "AvoidInstanceofChecksInCatchClause": 1,
+      "AvoidLiteralsInIfCondition": 127,
+      "CompareObjectsWithEquals": 1,
+      "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE": 2
+    },
+    "graphs": {
+      "runtime": {
+        "cycles": [],
+        "edges": 3175,
+        "nodes": 900
+      },
+      "includingTypes": {
+        "cycles": [],
+        "edges": 4242,
+        "nodes": 900
+      },
+      "javaClasses": {
+        "cycles": [],
+        "edges": 1390,
+        "nodes": 157
+      },
+      "javaPackages": {
+        "cycles": [],
+        "edges": 17,
+        "nodes": 9
+      }
+    },
+    "reachableClasses": 1355,
+    "supplementalJs": {
+      "files": 119,
+      "base": 803,
+      "final": 802,
+      "new": 0,
+      "fixedTS7030": 7,
+      "remainingTS7030": 0
+    }
+  },
+  "regression": {
+    "full": 931,
+    "stages": {
+      "test": 865,
+      "local": 16,
+      "isolated": 44,
+      "stack": 6
+    },
+    "maven": 81,
+    "unit": {
+      "architecture": 35,
+      "web": 260,
+      "hono": 44,
+      "api": 465,
+      "integration": 6
+    },
+    "platform": {
+      "groups": 39,
+      "casesPerBackend": 321,
+      "bootsPerBackend": 521,
+      "independent": 45,
+      "priorSessionAttempt": {
+        "source": "48f0badfb5cbd3917855f3285e4affd0dc2f22c217cbc6c0b42f757ccb50827b",
+        "observed": {
+          "java-old": {
+            "seen": 5,
+            "added": 0,
+            "confirmed": true
+          },
+          "hono-old": {
+            "seen": 2,
+            "added": 0,
+            "confirmed": true
+          },
+          "java-new": {
+            "seen": 6,
+            "added": 1,
+            "confirmed": true
+          },
+          "hono-new": {
+            "seen": 3,
+            "added": 1,
+            "confirmed": true
+          }
+        },
+        "recheck": {
+          "java": 2,
+          "hono": 2
+        }
+      }
+    },
+    "authorization": {
+      "groups": 19,
+      "casesPerBackend": 102,
+      "bootsPerBackend": 167,
+      "independent": 202,
+      "formWarnings": 24,
+      "priorCatalogAttempt": {
+        "source": "5124f42aa3b0dc95bb8b1e7970d2df4ed9cba7a87989007407177323dfd06680",
+        "startupTimeouts": 3,
+        "passed": 8,
+        "independentRecheck": 11,
+        "recheckBoots": 24
+      }
+    }
+  },
+  "coverage": {
+    "original": [
+      {
+        "installation": "java-10000",
+        "request": "updating-30-1-201",
+        "task": "q69cea9a965cbc6e5",
+        "priorStatus": 200,
+        "prior": "partial",
+        "currentStatus": 200,
+        "current": "complete",
+        "total": 5,
+        "orderChanged": true,
+        "firstChanged": false,
+        "priorRanksInCurrentOrder": [
+          1,
+          2,
+          3,
+          5,
+          4
+        ]
+      },
+      {
+        "installation": "java-10000",
+        "request": "updating-30-2-227",
+        "task": "q72c7a1781dc6b7bd",
+        "priorStatus": 200,
+        "prior": "partial",
+        "currentStatus": 200,
+        "current": "complete",
+        "total": 5,
+        "orderChanged": true,
+        "firstChanged": false,
+        "priorRanksInCurrentOrder": [
+          1,
+          2,
+          3,
+          5,
+          4
+        ]
+      },
+      {
+        "installation": "hono-10000",
+        "request": "updating-30-3-921",
+        "task": "qdd9b9377bfa45ea1",
+        "priorStatus": 200,
+        "prior": "partial",
+        "currentStatus": 200,
+        "current": "complete",
+        "total": 5,
+        "orderChanged": false,
+        "firstChanged": false,
+        "priorRanksInCurrentOrder": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      }
+    ],
+    "interleavings": {
+      "base-approved": {
+        "complete": 6,
+        "total": 6,
+        "matchedLaterRead": 6
+      },
+      "base-projected": {
+        "complete": 0,
+        "total": 6,
+        "matchedLaterRead": 0
+      },
+      "final-approved": {
+        "complete": 6,
+        "total": 6,
+        "matchedLaterRead": 6
+      },
+      "final-projected": {
+        "complete": 6,
+        "total": 6,
+        "matchedLaterRead": 6
+      }
+    },
+    "honoConnectionReset": {
+      "source": "f15eeeeb00cf01ce63601b2cca62588787b6280444242a3a5ffc96342b700bcd",
+      "hono": "d47301f57ba55b4af5daad43c5a8027336c7d1efbff0939f8115a00c9b1a776a",
+      "priorSource": "5124f42aa3b0dc95bb8b1e7970d2df4ed9cba7a87989007407177323dfd06680",
+      "excludedFolder": "本地能力匹配-20261227-6",
+      "excludedReport": "e81f3bf1e5f08d7e1ff00f414358e87046db7e39434ebb3708f8d7245cb03bfb",
+      "excludedSamples": 108000,
+      "partial": 22,
+      "changedFirst": 15,
+      "matchingStatementCounts": {
+        "lookup": 17,
+        "events": 5
+      },
+      "historicalCauseUniquelyKnown": false,
+      "fixtures": {
+        "tasks": 22,
+        "familySize": 10,
+        "catalogSize": 1100,
+        "forcedDisconnectsPerBuild": 44,
+        "completeControlsPerBuild": 44
+      },
+      "pausedLookup": {
+        "clients": 30,
+        "pauseMs": 6500,
+        "before": {
+          "partial-174": 1,
+          "complete-205": 28,
+          "partial-154": 1
+        },
+        "immediateRepeat": {
+          "partial-174": 1,
+          "complete-205": 28,
+          "partial-154": 1
+        },
+        "afterPass": 90,
+        "resetsRecovered": {
+          "events": 3,
+          "lookup": 23
+        }
+      },
+      "callerPause": {
+        "complete-205": 1,
+        "caller-ECONNRESET": 29
+      },
+      "verifiedFolder": "本地能力匹配-20261227-7",
+      "matchedOriginalComplete": 22
+    },
+    "order": {
+      "observed": 17,
+      "different": 16,
+      "oldPartialAndDifferent": 2,
+      "controlledPerVersion": 34,
+      "oldControlled": {
+        "oldRank": 26,
+        "sameRank": 3,
+        "oldRankSharedAfterProjection": 12,
+        "incomplete": 5
+      },
+      "newConsistentWithPostApproval": 34,
+      "installs": 16,
+      "boots": 32
+    }
+  },
+  "java503": {
+    "historical": {
+      "task": "q00a2e21afa9c738b",
+      "status": 503,
+      "mode": null,
+      "body": null
+    },
+    "uniqueHistoricalCauseEstablished": false,
+    "controlled100k": {
+      "natural-old": {
+        "heldMs": 1520,
+        "status": {
+          "200": 10
+        }
+      },
+      "blocked-old": {
+        "heldMs": 10804,
+        "status": {
+          "200": 8,
+          "503": 1
+        }
+      },
+      "natural-new": {
+        "heldMs": 846,
+        "status": {
+          "200": 10
+        }
+      },
+      "blocked-new": {
+        "heldMs": 10810,
+        "status": {
+          "200": 10
+        }
+      }
+    }
+  },
+  "matching": {
+    "report": "summary-8a1abc5105e6.json",
+    "folder": "本地能力匹配-20261227-7",
+    "manual": "pending",
+    "pressure": {
+      "java-10000": {
+        "samples": 27000,
+        "successes": 27000,
+        "failures": 0,
+        "timeouts": 0,
+        "unauthorized": 0,
+        "incomplete": 0,
+        "orderChanged": 3,
+        "firstChanged": 0,
+        "matchedPrimeExceptTime": 900
+      },
+      "hono-10000": {
+        "samples": 27000,
+        "successes": 27000,
+        "failures": 0,
+        "timeouts": 0,
+        "unauthorized": 0,
+        "incomplete": 0,
+        "orderChanged": 1,
+        "firstChanged": 0,
+        "matchedPrimeExceptTime": 900
+      },
+      "java-100000": {
+        "samples": 27000,
+        "successes": 27000,
+        "failures": 0,
+        "timeouts": 0,
+        "unauthorized": 0,
+        "incomplete": 0,
+        "orderChanged": 6,
+        "firstChanged": 0,
+        "matchedPrimeExceptTime": 900,
+        "coldStartupMs": [
+          12407.913333000033,
+          18755.684458000003
+        ],
+        "warm10": [
+          {
+            "run": 1,
+            "p95": 51.363500000000016,
+            "p99": 117.44770800000003,
+            "wallP95": 384.66016600001603
+          },
+          {
+            "run": 2,
+            "p95": 42.75008299999999,
+            "p99": 55.77408399999999,
+            "wallP95": 300.8254580000648
+          },
+          {
+            "run": 3,
+            "p95": 49.992333,
+            "p99": 60.67099999999999,
+            "wallP95": 350.9029579999624
+          }
+        ]
+      },
+      "hono-100000": {
+        "samples": 27000,
+        "successes": 27000,
+        "failures": 0,
+        "timeouts": 0,
+        "unauthorized": 0,
+        "incomplete": 0,
+        "orderChanged": 6,
+        "firstChanged": 0,
+        "matchedPrimeExceptTime": 900,
+        "coldStartupMs": [
+          9286.932250000013,
+          12307.84945900002
+        ],
+        "warm10": [
+          {
+            "run": 1,
+            "p95": 10.792832999999519,
+            "p99": 12.868374000012409,
+            "wallP95": 137.13912500004517
+          },
+          {
+            "run": 2,
+            "p95": 12.123875999997836,
+            "p99": 14.146124999999302,
+            "wallP95": 150.54275000002235
+          },
+          {
+            "run": 3,
+            "p95": 12.323082999995677,
+            "p99": 26.862501000010525,
+            "wallP95": 151.23204100003932
+          }
+        ]
+      }
+    },
+    "priorAttempt": {
+      "source": "5124f42aa3b0dc95bb8b1e7970d2df4ed9cba7a87989007407177323dfd06680",
+      "folder": "本地能力匹配-20261227-5",
+      "interrupted": "java-100000 cold-10-2",
+      "error": "Backend startup exceeded 30 seconds",
+      "bootReceipts": 30,
+      "excludedSamples": 58000
+    }
+  },
+  "extensions": {
+    "timing": {
+      "before-java": {
+        "warm": 360,
+        "approvals": 720,
+        "incomplete": 0,
+        "updating": 6480
+      },
+      "after-java": {
+        "warm": 360,
+        "approvals": 720,
+        "incomplete": 0,
+        "updating": 6480
+      },
+      "before-hono": {
+        "warm": 360,
+        "approvals": 800,
+        "incomplete": 1,
+        "updating": 7200
+      },
+      "after-hono": {
+        "warm": 360,
+        "approvals": 800,
+        "incomplete": 0,
+        "updating": 7200
+      }
+    },
+    "historicalRechecks": [
+      {
+        "key": [
+          "hono",
+          "updating-30-3-332",
+          "q60e09de68051b63f"
+        ],
+        "count": 2
+      },
+      {
+        "key": [
+          "hono",
+          "updating-30-4-193",
+          "q6307a35b3205629c"
+        ],
+        "count": 2
+      },
+      {
+        "key": [
+          "java",
+          "updating-10-4-354",
+          "q47adaff03b47ae02"
+        ],
+        "count": 2
+      }
+    ],
+    "installations": {
+      "正式": {
+        "installations": 4,
+        "boots": 48
+      },
+      "检索": {
+        "installations": 4,
+        "boots": 8
+      },
+      "方案": {
+        "installations": 4,
+        "boots": 8
+      },
+      "timed-compare": {
+        "installations": 8,
+        "boots": 16
+      },
+      "timed-long": {
+        "installations": 8,
+        "boots": 16
+      }
+    }
+  },
+  "evidence": {
+    "folder": "诊断与检索-20261228",
+    "sha256": {
+      "诊断/原始1839条核查.csv": "45e7b57e2bf83d9356fe8f25efd4515fcf471826d4dfd62064537b05d7785e7b",
+      "诊断/分类汇总.json": "dcbe4e33b7a8df03ca5032c583e9fec9c84376e14140312486c931f1fe6abc77",
+      "诊断/复扫新增141条.csv": "76ff5928dc9fe467557a2345e4c8f624145375c1ae889a7d9b22f304b799eb07",
+      "诊断/方法核对.csv": "4fbd75ee7a3214096860cb98a5c8c66626168ec97f326fdac09f042d48d7fc9d",
+      "诊断/扩展JS/摘要.json": "ff92fb3a9fca9d45fe326ad1145c67613099924248939b78a4d865b5bdaf2567",
+      "连接复测前/回归/授权首轮中断.json": "c0dd527796338becb5815b048e72456f97b65e99228183d201cec020b9d3f9f2",
+      "连接复测前/回归/目录独立复测.json": "3355bbe66b3bc767ee2d24f6a31352788847e4ec22abaafd530d523a6db141dc",
+      "回归/授权单测.json": "72f5bd5cf95367c62b0dc0f989adb7aa1eb50ead0b4791b92e5b61ec325ee14e",
+      "回归/platform.json": "e50184a1fb6671eb7377d8a9ac00f06afef01a5fbadfb8f40027e385c45dd95b",
+      "回归/authorization.json": "db88f55e741bee33cd1253235747578c4ce49627c202769556ba19e150e942fe",
+      "回归/full-regression.json": "097d498506bc36ac22c58746b189d048fd3ddb8416d8a9345ddb268faff86222",
+      "并发核验/覆盖/核验.json": "cf55c05e7ef7c2ac5071eeb1ba29a70858e3dfd77904a51716d1263dadc1789a",
+      "并发核验/事务/核验.json": "b44c15f5c8a95b818825a9c20e0fa4fed64e801eceb46e60649debd69339af9b",
+      "并发核验/更新对照/更新核验.json": "b9042050fb986a00b78eb449abd0fc564994a15fcffd9111477978812baab1d3",
+      "并发核验/镜像/worker-red.json": "859048c63e8d47fac7fc7ac576792fb26beabab3e4a861cd8de440f313bc54e3",
+      "并发核验/镜像/worker-green.json": "c000ee1c7eee8c04cc06f21fc866c4dd00d8bfc97b788a6255c34ab76128e55d",
+      "连接复测前/回归/匹配首轮中断.json": "a6a08cb2259a29d0b9d4a009a2178cd5384003781adf04fa58751b42831a1f97",
+      "连接复测前/并发核验/重开/安装摘录.log": "dc8aae26bf83edefb020380e7e9962be2280716dd3c80b4790c7068f144750ee",
+      "连接复测前/并发核验/重开/shots/content.tsv": "9a7cf910b804cc7513b8617b6d1fb865a7e437fbbdf6950dc5e1e30dd36b6f17",
+      "连接复测前/并发核验/重开/shots/java-100000.profile.json": "34a63c9aea9312148e8363f0eed0ee244b0c651728fa0bcfde81010177e1a500",
+      "并发核验/网关/核验.json": "fb051c74c72fdfb5051052fd54d331caafcaedd7a5a96fef63e48644affd0452",
+      "并发核验/网关/断开.json": "751c56dfb9775e49cf14ada345f89eeb2fa66a4cde614561c29d57bdd824e4e2",
+      "并发核验/网关/并发.json": "7ce7bf0a430d66ba6047928be9044f9f3fc1b86db0c64ced9a73abd81a7def1a",
+      "连接复测前/并发核验/网关/summary-eab220deca78.json": "e81f3bf1e5f08d7e1ff00f414358e87046db7e39434ebb3708f8d7245cb03bfb",
+      "并发核验/回执/首次中断.json": "f2775cb690f790ba66e824f345fadd1aaf19d9dd0311185d21b70a273ec30641",
+      "并发核验/回执/核验.json": "30848d13f69848745a4cf53b0ca7c2a1bf67e69e757c69433f699c9dfc08c826",
+      "扩展/逐题跨版核对.json": "a0ada78c1a2ac03e90610b709ed845e843c71b0077f6cc881e51c66eb78e5840",
+      "扩展/逐请求对照.json": "98ba45a15d1fcae65a2687436d61a858aa5745f51043944cade2dbdbaf4a6d5b",
+      "扩展/排序/核验.json": "edd1aac7e0b52c1e9a5a52a1b069ad93d31c7174a3d4b74a43ace669e7e96916",
+      "独立安装核对.json": "a8169b7387cbb92f4660022d90e21312176eb77b947f920144ba6c5c9ae7c4f4"
+    }
+  }
+}

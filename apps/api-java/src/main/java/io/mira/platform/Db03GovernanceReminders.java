@@ -23,6 +23,7 @@ import java.util.Set;
 
 /** An independent, loopback-only rehearsal receiver. A claimed delivery can only be queried. */
 final class Db03GovernanceReminders {
+    private static final String NOTICES_SEND = "notices.send";
     private static final long TERM = 30L * 86_400_000;
     private static final HttpClient HTTP = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
             .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofMillis(1500)).build();
@@ -57,15 +58,15 @@ final class Db03GovernanceReminders {
     Object handle(Db03Actor actor, String op, JsonNode input) {
         if (!"enterprise".equals(Fields.string(input, "channel"))) throw Failure.invalid();
         Receiver receiver = receiver(actor.tenant());
-        if (op.equals("notices.settings")) return db.transaction(() -> {
+        if ("notices.settings".equals(op)) return db.transaction(() -> {
             Fields.shape(input, "channel");
             access.require(actor, op);
             return settings(actor, receiver);
         });
         if (receiver == null) throw Failure.unavailable();
-        if (op.equals("notices.send") || op.equals("notices.receipt"))
-            return deliver(actor, input, receiver, op.equals("notices.send"), false);
-        if (!op.equals("notices.route") && !op.equals("notices.consent")) throw Failure.invalid();
+        if (NOTICES_SEND.equals(op) || "notices.receipt".equals(op))
+            return deliver(actor, input, receiver, NOTICES_SEND.equals(op), false);
+        if (!"notices.route".equals(op) && !"notices.consent".equals(op)) throw Failure.invalid();
         return access.command(
                 actor,
                 op,
@@ -77,7 +78,7 @@ final class Db03GovernanceReminders {
                     long revision = Fields.expected(input);
                     GovernanceStore.ReminderRouteView route =
                             db.governance.read(new GovernanceStore.ReminderRoute(tenant));
-                    if (op.equals("notices.route")) {
+                    if ("notices.route".equals(op)) {
                         if (revision != (route == null ? 0 : route.revision())) throw conflict();
                         changed(
                                 db.governance.write(
@@ -139,7 +140,7 @@ final class Db03GovernanceReminders {
     private Grant authorize(Db03Actor actor, Receiver receiver, String notice, boolean sending) {
         access.require(actor, "governance.inspect");
         access.require(actor, "notices.receipt");
-        if (sending) access.require(actor, "notices.send");
+        if (sending) access.require(actor, NOTICES_SEND);
         found(
                 db.governance.read(
                         new GovernanceStore.NoticesCurrent(
@@ -169,12 +170,13 @@ final class Db03GovernanceReminders {
     private Object deliver(Db03Actor actor, JsonNode in, Receiver receiver, boolean send, boolean automatic) {
         if (send) Fields.shape(in, "requestId", "noticeId", "channel");
         else Fields.shape(in, "noticeId", "channel");
-        String tenant = actor.tenant(), notice = Fields.id(in, "noticeId");
+        String tenant = actor.tenant();
+        String notice = Fields.id(in, "noticeId");
         if (send)
             access.command(
                     actor,
-                    automatic ? "notices.enterprise.auto" : "notices.send",
-                    "notices.send",
+                    automatic ? "notices.enterprise.auto" : NOTICES_SEND,
+                    NOTICES_SEND,
                     in,
                     () -> current(actor, receiver, notice, true),
                     () -> {
@@ -198,7 +200,7 @@ final class Db03GovernanceReminders {
                         () -> {
                             var item = current(actor, receiver, notice, send);
                             String state = item.state();
-                            boolean claim = send && state.equals("prepared");
+                            boolean claim = send && "prepared".equals(state);
                             if (claim) {
                                 db.requireRecovery();
                                 changed(
@@ -263,7 +265,7 @@ final class Db03GovernanceReminders {
                                 if (!rights.containsAll(
                                                 Set.of(
                                                         "governance.inspect",
-                                                        "notices.send",
+                                                        NOTICES_SEND,
                                                         "notices.receipt"))
                                         || !settings(actor, receiver).path("consent").asBoolean())
                                     return List.of();

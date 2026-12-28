@@ -43,8 +43,7 @@ final class Db03Connections {
                 if (!Fields.token(token) || token.length() > 8192) throw Failure.invalid();
                 var target = new ModelTarget(kind, ModelTarget.endpoint(Fields.string(item, "url"), access.rehearsal()),
                         token, Math.toIntExact(Fields.positive(item, "timeoutMs")),
-                        item.path("unitE8").isIntegralNumber() && item.path("unitE8").bigIntegerValue().signum() == 0
-                                ? 0 : Fields.positive(item, "unitE8"));
+                        Fields.nonNegativeInteger(item, "unitE8"));
                 var key = new Installed(Fields.id(tenant, "tenant"), Fields.id(item, "ref"));
                 if (targets.putIfAbsent(key, target) != null) throw Failure.invalid();
             }
@@ -92,11 +91,11 @@ final class Db03Connections {
     }
 
     Object handle(Db03Actor a, String action, JsonNode in) {
-        if (action.equals("connections.list") || action.equals("connections.impact"))
+        if ("connections.list".equals(action) || "connections.impact".equals(action))
             return db.transaction(
                     () -> {
                         access.require(a, action);
-                        if (action.equals("connections.impact")) {
+                        if ("connections.impact".equals(action)) {
                             Fields.shape(in, "id");
                             return Map.of("items", impact(a, Fields.id(in, "id")));
                         }
@@ -124,14 +123,14 @@ final class Db03Connections {
                 in,
                 () -> {
                     String id = Fields.id(in, "id");
-                    if (action.equals("connections.grant") || action.equals("connections.revoke"))
+                    if ("connections.grant".equals(action) || "connections.revoke".equals(action))
                         return changeGrant(a, in, id, action.endsWith("revoke"));
                     var current = db.model.read(new ModelStore.ConnHead(a.tenant(), id));
                     long next = revision(in, current == null ? 0 : current.revision());
-                    boolean disabled = action.equals("connections.disable");
+                    boolean disabled = "connections.disable".equals(action);
                     if (disabled) write(in, "id");
                     else write(in, "id", "ref");
-                    if (action.equals("connections.register")) {
+                    if ("connections.register".equals(action)) {
                         if (current != null) throw conflict();
                         changed(db.model.write(new ModelStore.ConnStart(a.tenant(), id)));
                     } else {
@@ -189,7 +188,7 @@ final class Db03Connections {
                         new ModelStore.ConnGrant(a.tenant(), id, version, target, purpose, agent));
         long next = revision(in, old == null ? 0 : old.revision());
         if (revoke && (old == null || !"active".equals(old.state()))) throw conflict();
-        if (!revoke && version(a, id, version).kind().equals("a2a") != purpose.equals("a2a"))
+        if (!revoke && "a2a".equals(version(a, id, version).kind()) != "a2a".equals(purpose))
             throw Failure.invalid();
         long expires = revoke ? old.expires_ms() : Fields.positive(in, "expiresMs");
         if (!revoke && expires <= System.currentTimeMillis()) throw Failure.invalid();

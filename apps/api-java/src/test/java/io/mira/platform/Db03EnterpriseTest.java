@@ -15,6 +15,7 @@ import io.mira.platform.protocol.Json;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigInteger;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,6 +25,9 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -291,6 +295,59 @@ class Db03EnterpriseTest {
     }
 
     @Test
+    void gatewayReadsBoundedJsonAndPreservesStatusCodes() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var gateway = Db03EnterpriseGateway.load(config(server.getAddress().getPort())).get("north");
+        var release = new CountDownLatch(1);
+        var expired = new AtomicBoolean();
+        var requests = new AtomicInteger();
+        int limit = 1_048_576;
+        server.createContext("/gateway/v1/", exchange -> {
+            try (exchange) {
+                requests.incrementAndGet();
+                var path = exchange.getRequestURI().getPath();
+                var action = path.substring(path.lastIndexOf('/') + 1);
+                if (action.startsWith("status-")) {
+                    exchange.sendResponseHeaders(Integer.parseInt(action.substring(7)), -1);
+                    return;
+                }
+                exchange.sendResponseHeaders(200, 0);
+                var body = exchange.getResponseBody();
+                if (action.equals("invalid")) {
+                    body.write('[');
+                    return;
+                }
+                body.write(("{}" + " ".repeat(limit - 2)).getBytes(StandardCharsets.UTF_8));
+                if (action.equals("overflow")) {
+                    body.write(' ');
+                    body.flush();
+                    // A client that waits for EOF instead of enforcing the limit will fail this check.
+                    if (!release.await(10, TimeUnit.SECONDS)) expired.set(true);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        server.start();
+        try {
+            var input = new byte[0];
+            assertTrue(gateway.post("exact", input).isEmpty());
+            var statuses = Map.of(400, 400, 403, 403, 404, 404, 409, 409, 429, 429, 504, 504, 201, 503);
+            for (var status : statuses.entrySet())
+                assertEquals(status.getValue(), assertThrows(Failure.class,
+                        () -> gateway.post("status-" + status.getKey(), input)).status);
+            assertEquals(502, assertThrows(Failure.class, () -> gateway.post("overflow", input)).status);
+            assertTrue(!expired.get(), "gateway waited for EOF after the limit");
+            release.countDown();
+            assertEquals(502, assertThrows(Failure.class, () -> gateway.post("invalid", input)).status);
+            assertEquals(statuses.size() + 3, requests.get());
+        } finally {
+            release.countDown();
+            server.stop(0);
+        }
+    }
+
+    @Test
     void publicationUsesExactEnabledToolsAndApprovedFieldSnapshot() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var config = config(server.getAddress().getPort());
@@ -343,6 +400,54 @@ class Db03EnterpriseTest {
     }
 
     @Test
+    void upgradeRequiresTheExactPublishedToolVersion() throws Exception {
+        var option = new UpgradeStore.UpgradeOptionsView(
+                "published", "clerk", 1, "original-tool", "stock", "content", "digest", 2,
+                "tool", "available", "catalog", "from", 1, 1, "tool", "to", 1, 2, "tool",
+                0, 0, "new", null, null, null, null, null);
+        var description = json(Map.of("access", Map.of("bind", true), "definition", Map.of("digest", "tool")));
+        var tool = json(Map.of("name", "available", "definitionDigest", "tool", "toolVersion", 1,
+                "routeRevision", 1));
+        var service = json(Map.of("state", "published", "canBind", true, "digest", "original", "version", 1));
+        service.putArray("tools").add(tool);
+        var proof = new UpgradeProof(Map.of("from", description, "to", description),
+                Map.of("catalog/1", service, "catalog/2", service.deepCopy().put("version", 2)));
+        assertEquals("compatible", proof.inspect(null, option, null, null, Map.of()).path("difference").asText());
+        for (var invalid : List.of("1", 1.5, new BigInteger("18446744073709551617"))) {
+            tool.set("toolVersion", json(Map.of("value", invalid)).get("value"));
+            assertEquals("NOT_VISIBLE", assertThrows(Failure.class,
+                    () -> proof.inspect(null, option, null, null, Map.of())).code);
+        }
+    }
+
+    @Test
+    void registeredRowsMatchAllApprovedScalarFieldsBeforeStorage() throws Exception {
+        var binding = json(Map.of("fields", List.of("sku", "available", "stocked")));
+        var row = json(Map.of("sku", "MILK-01", "available", 120, "stocked", true));
+        var page = DomainInput.object();
+        var rows = page.putArray("rows");
+        for (int i = 0; i < 100; i++) rows.add(row);
+        rows.set(0, row.deepCopy().put("sku", "x".repeat(512)).put("available", 10.0));
+        assertEquals(rows, Db03EnterpriseOrders.checkedRows(page, binding));
+        page.put("extra", "no");
+        assertThrows(Failure.class, () -> Db03EnterpriseOrders.checkedRows(page, binding));
+        page.remove("extra");
+        for (var invalid : List.of(row.deepCopy().putNull("available"),
+                row.deepCopy().put("available", 9_007_199_254_740_992L),
+                row.deepCopy().put("available", 0.5),
+                row.deepCopy().put("sku", "x".repeat(513)),
+                row.deepCopy().put("sku", "row\nbreak"),
+                row.deepCopy().put("bin", "extra"), row.deepCopy().without("sku"))) {
+            rows.set(99, invalid);
+            assertEquals("UPSTREAM_INVALID", assertThrows(Failure.class,
+                    () -> Db03EnterpriseOrders.checkedRows(page, binding)).code);
+        }
+        rows.set(99, row);
+        rows.add(row);
+        assertThrows(Failure.class, () -> Db03EnterpriseOrders.checkedRows(page, binding));
+    }
+
+    @Test
     void siteUsesOnlyTheVisitorsLiveGrantAndNarrowProjection() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var config = config(server.getAddress().getPort());
@@ -361,19 +466,21 @@ class Db03EnterpriseTest {
             };
             server.createContext("/gateway/v1/invocations", exchange -> {
                 try (exchange) {
-                    calls.incrementAndGet();
+                    int attempt = calls.incrementAndGet();
                     byte[] bytes = exchange.getRequestBody().readAllBytes();
                     var body = Json.object(bytes);
                     assertEquals("stock_availability", body.path("tool").asText());
                     var check = body.deepCopy().retain("tenant", "actor", "action", "callId", "permitId")
                             .put("requestHash", Db03EnterpriseGateway.digest(bytes))
-                            .put("client", "app").put("dispatchEpoch", "site-send")
+                            .put("client", "app").put("dispatchEpoch", "site-send-" + attempt)
                             .put("operationId", "").put("interactionId", "").put("intentRevision", 0);
                     api.gateway(CHECK, headers, check);
                     api.gateway(CONSUME, headers, check);
-                    assertEquals("DELIVERY_UNKNOWN", assertThrows(Failure.class,
-                            () -> api.siteInventory(actor, "request1", "MILK-01", true, verify)).code);
-                    byte[] response = Json.bytes(Map.of("sku","MILK-01","available",120,"unit","盒","bin","private"));
+                    if (attempt == 1)
+                        assertEquals("DELIVERY_UNKNOWN", assertThrows(Failure.class,
+                                () -> api.siteInventory(actor, "request1", "MILK-01", true, verify)).code);
+                    long available = attempt == 1 ? 120 : 9_007_199_254_740_992L;
+                    byte[] response = Json.bytes(Map.of("sku","MILK-01","available",available,"unit","盒","bin","private"));
                     exchange.sendResponseHeaders(200, response.length);
                     exchange.getResponseBody().write(response);
                 } catch (Throwable failure) {
@@ -398,6 +505,13 @@ class Db03EnterpriseTest {
             }
             assertEquals(1, calls.get());
             assertEquals(1L, budget.balance(actor).get("spentE8"));
+            var malformed = assertThrows(Failure.class,
+                    () -> api.siteInventory(actor, "request2", "MILK-01", false, verify));
+            if (errors.get() != null) throw new AssertionError(errors.get());
+            assertEquals("UPSTREAM_INVALID", malformed.code);
+            assertEquals("DELIVERY_UNKNOWN", assertThrows(Failure.class,
+                    () -> api.siteInventory(actor, "request2", "MILK-01", true, verify)).code);
+            assertEquals(2, calls.get());
             var site = db.transaction(() -> db.enterprise.read(new EnterpriseStore.EnterpriseSite(
                     actor.tenant(), "app", actor.space(), actor.actor(), "request1")));
             api.attach(new Job(db, actor, "lookup", "stock_availability"));
@@ -499,7 +613,7 @@ class Db03EnterpriseTest {
             job.state.put("state", "unknown");
             server.createContext("/gateway/v1/operations/resolve", exchange -> {
                 try (exchange) {
-                    calls.incrementAndGet();
+                    int attempt = calls.incrementAndGet();
                     byte[] bytes = exchange.getRequestBody().readAllBytes();
                     var check = Json.object(bytes);
                     assertTrue(check.path("probe").asBoolean());
@@ -511,7 +625,7 @@ class Db03EnterpriseTest {
                     assertEquals(403, assertThrows(Failure.class,
                             () -> api.gateway(CONSUME, callbackHeaders(), check)).status);
                     byte[] response = Json.bytes(Map.of("status", "done", "operationId", "original",
-                            "step", "purchase", "reference", "ref", "revision", 1));
+                            "step", "purchase", "reference", "ref", "revision", attempt == 1 ? 9_007_199_254_740_992L : 1));
                     exchange.sendResponseHeaders(200, response.length);
                     exchange.getResponseBody().write(response);
                 } catch (Throwable error) {
@@ -520,6 +634,7 @@ class Db03EnterpriseTest {
             });
             server.start();
             var lookup = json(Map.of("operationId", "original"));
+            assertEquals("unknown", json(api.handle(actor, "enterprise.receipt", lookup)).path("status").asText());
             var receipt = json(api.handle(actor, "enterprise.receipt", lookup));
             if (errors.get() != null) throw new AssertionError(errors.get());
             assertEquals("succeeded", receipt.path("status").asText());
@@ -530,7 +645,48 @@ class Db03EnterpriseTest {
                     () -> api.handle(actor, "enterprise.receipt", lookup.deepCopy().put("id", call))).status);
             assertEquals(409, assertThrows(Failure.class,
                     () -> db.transaction(() -> api.receiptText(actor, call))).status);
-            assertEquals(1, calls.get());
+            assertEquals(2, calls.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void unsentProbeRequiresAnExactIntentRevision() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var config = config(server.getAddress().getPort());
+        var calls = new AtomicInteger();
+        server.createContext("/gateway/v1/operations/resolve", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                Object revision = calls.incrementAndGet() == 1 ? "invalid" : 0;
+                byte[] response = Json.bytes(Map.of("status", "unsent", "intentRevision", revision));
+                exchange.sendResponseHeaders(200, response.length);
+                exchange.getResponseBody().write(response);
+            }
+        });
+        server.start();
+        try (var db = Database.open(Db03InstallationTest.CONTRACT, folder.resolve("control.db"), config)) {
+            var access = new Db03Access(db, config);
+            var actor = access.authenticate("Bearer " + TOKEN, null, null);
+            var api = new Db03Enterprise(db, access, new Db03Budget(db, access));
+            var job = new Job(db, actor, "job", "submit_outbound");
+            api.attach(job);
+            for (int i = 1; i <= 2; i++) {
+                var input = json(Map.of("jobId", "job", "requestId", "start" + i, "step", "order",
+                        "ordinal", i, "tool", job.tool, "args", Map.of("sku", "MILK-01", "quantity", 1)));
+                String call = json(api.handle(actor, "enterprise.prepare", input)).path("id").asText();
+                assertEquals(1, db.transaction(() -> db.enterprise.write(new EnterpriseStore.EnterpriseOutcome(
+                        "unknown", null, 0, "unknown", null, 0, 0, null, 1, System.currentTimeMillis(),
+                        actor.tenant(), call, 1))));
+                var lookup = json(Map.of("id", call));
+                if (i == 1)
+                    assertEquals("UPSTREAM_INVALID", assertThrows(Failure.class,
+                            () -> api.handle(actor, "enterprise.receipt", lookup)).code);
+                else assertEquals("confirmation",
+                        json(api.handle(actor, "enterprise.receipt", lookup)).path("status").asText());
+            }
+            assertEquals(2, calls.get());
         } finally {
             server.stop(0);
         }
@@ -584,6 +740,8 @@ class Db03EnterpriseTest {
                     assertThrows(Failure.class, () -> api.gateway(CHECK, headers,
                             check.deepCopy().put("requestHash","wrong")));
                     api.gateway(CHECK, headers, check);
+                    assertEquals(400, assertThrows(Failure.class, () -> api.gateway(CONSUME, headers,
+                            check.deepCopy().put("intentRevision", new BigInteger("18446744073709551617")))).status);
                     api.gateway(CONSUME, headers, check);
                     assertThrows(Failure.class, () -> api.gateway(CONSUME, headers, check));
                     if (earlyProgress) {

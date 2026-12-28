@@ -190,7 +190,7 @@ final class Db03Enterprise {
         if (installation == null) return;
         var endpoint = installation.gateway();
         db.transaction(() -> {
-            access.require(actor, "enterprise.read");
+            access.require(actor, Db03EnterpriseOrders.READ);
             return null;
         });
         long deadline = System.nanoTime() + 3_000_000_000L;
@@ -210,7 +210,7 @@ final class Db03Enterprise {
         if (proofs.size() != bindings.size()) throw Failure.mismatch();
         db.transaction(
                 () -> {
-                    access.require(actor, "enterprise.read");
+                    access.require(actor, Db03EnterpriseOrders.READ);
                     if (access.member(actor, actor.space())
                             != Fields.positive(request, "membershipEpoch"))
                         throw Failure.forbidden();
@@ -290,7 +290,7 @@ final class Db03Enterprise {
     String requireTools(Db03Actor actor, JsonNode tools) {
         if (!tools.isArray()) throw Failure.invalid();
         if (tools.isEmpty()) return Secrets.digest(tools);
-        access.require(actor, "enterprise.read");
+        access.require(actor, Db03EnterpriseOrders.READ);
         var endpoint = requireEndpoint(actor.tenant());
         var snapshot = publication.get(actor);
         if (snapshot == null || snapshot.until() <= System.nanoTime()) throw Failure.unavailable();
@@ -357,8 +357,8 @@ final class Db03Enterprise {
     }
 
     private Object manage(Db03Actor actor, String operation, JsonNode input) {
-        boolean catalog = operation.equals("enterprise.catalog");
-        boolean status = catalog || operation.equals("enterprise.status");
+        boolean catalog = "enterprise.catalog".equals(operation);
+        boolean status = catalog || "enterprise.status".equals(operation);
         String op = status ? "status" : Fields.id(input, "op");
         String right = switch (op) {
             case "status" -> "";
@@ -369,15 +369,15 @@ final class Db03Enterprise {
             default -> throw Failure.invalid();
         };
         if (status) Fields.shape(input);
-        else if (op.equals("status")) throw Failure.invalid();
+        else if ("status".equals(op)) throw Failure.invalid();
         var grants = db.transaction(() -> {
             var effective = management(access.permissions(actor));
-            if (catalog || effective.isEmpty()) access.require(actor, "enterprise.read");
+            if (catalog || effective.isEmpty()) access.require(actor, Db03EnterpriseOrders.READ);
             if (!status && !effective.containsKey(right)) throw Failure.forbidden();
             return effective;
         });
         boolean manager = !catalog && !grants.isEmpty();
-        String permission = status ? (manager ? grants.values().iterator().next() : "enterprise.read") : grants.get(right);
+        String permission = status ? (manager ? grants.values().iterator().next() : Db03EnterpriseOrders.READ) : grants.get(right);
         if (status && !installations.containsKey(actor.tenant()))
             return Map.of("state", "unconfigured");
         var gateway = requireEndpoint(actor.tenant());
@@ -445,7 +445,7 @@ final class Db03Enterprise {
     }
 
     Object gateway(String path, Headers headers, JsonNode input) {
-        boolean event = path.equals("/api/gateway/events");
+        boolean event = "/api/gateway/events".equals(path);
         String tenant = input.path(event ? "tenantRef" : "tenant").textValue();
         var domain = tenant == null ? null : installations.get(tenant);
         if (domain == null || !domain.gateway().accepts(headers)) throw Db03Access.unauthorized();

@@ -31,7 +31,7 @@ final class Db03GovernanceTrace {
     }
 
     Object handle(Db03Actor actor, String op, JsonNode in) {
-        if (op.equals("governance.traceExport")) {
+        if ("governance.traceExport".equals(op)) {
             Fields.shape(in, "jobId", "requestId");
             String job = Fields.id(in, "jobId");
             return access.command(
@@ -74,7 +74,8 @@ final class Db03GovernanceTrace {
     }
 
     private ObjectNode search(Db03Actor actor, JsonNode in, boolean pending) {
-        String tenant = actor.tenant(), user = actor.actor();
+        String tenant = actor.tenant();
+        String user = actor.actor();
         String after = in.has("after") ? Fields.id(in, "after") : "";
         List<GovernanceStore.TraceSearchView> candidates;
         ObjectNode response = object().put("more", false);
@@ -89,8 +90,8 @@ final class Db03GovernanceTrace {
             String kind = Fields.choice(in, "kind", "job", "submission", "basis", "grant", "attempt",
                     "call", "operation", "trace");
             String value = Fields.id(in, "value");
-            if (kind.equals("call") || kind.equals("operation")) access.require(actor, "enterprise.receipt");
-            if (kind.equals("trace")) {
+            if ("call".equals(kind) || "operation".equals(kind)) access.require(actor, "enterprise.receipt");
+            if ("trace".equals(kind)) {
                 access.require(actor, "governance.inspect");
                 value = incidentJob(actor, value, access.permissions(actor), new Db03GovernanceOrigins(db, access, tenant));
                 if (value == null) return response;
@@ -112,7 +113,7 @@ final class Db03GovernanceTrace {
                         .put("state", job.state())
                         .put("updatedMs", job.updated_ms());
             } catch (Failure hidden) {
-                if (hidden.status >= 500) throw hidden;
+                if (hidden.isServerError()) throw hidden;
             }
         }
         return response;
@@ -155,7 +156,8 @@ final class Db03GovernanceTrace {
         var groups = result.putArray("segments");
         var permissions = access.permissions(actor);
         var installed = access.config().capabilities();
-        Set<String> origins = new LinkedHashSet<>(), traces = new LinkedHashSet<>();
+        Set<String> origins = new LinkedHashSet<>();
+        Set<String> traces = new LinkedHashSet<>();
         traces.add(Secrets.hash("incident", tenant, "log.gap", job, job));
         var attempts = section(groups, "attempt", true);
         var runs = section(groups, "runtime", true);
@@ -285,7 +287,7 @@ final class Db03GovernanceTrace {
                             new GovernanceStore.TraceIncidents(
                                     tenant, actor.actor(), json(traces)))) {
                 String category = incident.category();
-                if ((category.startsWith("budget.") || category.equals("meter.pending"))
+                if ((category.startsWith("budget.") || "meter.pending".equals(category))
                         && !job.equals(incidentJob(actor, incident.trace_id(), permissions, links)))
                     continue;
                 String id = incident.incident_id();

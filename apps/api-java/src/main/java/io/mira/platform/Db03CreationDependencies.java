@@ -211,11 +211,11 @@ final class Db03CreationDependencies {
                 "kind",
                 "assignee",
                 "requirementRevision");
-        String creationId = id(input, "creationId"),
-                planId = id(input, "planId"),
-                assignee = id(input, "assignee");
-        String key = id(input, "requirementId"),
-                kind = choice(input, "kind", "skill", "tool", "service");
+        String creationId = id(input, "creationId");
+        String planId = id(input, "planId");
+        String assignee = id(input, "assignee");
+        String key = id(input, "requirementId");
+        String kind = choice(input, "kind", "skill", "tool", "service");
         var current = current(a, creationId, planId);
         revision(input, current.root.row.revision());
         var plan = current.plan;
@@ -266,7 +266,8 @@ final class Db03CreationDependencies {
             occupied.add(open.requirement_id() + "/" + open.kind());
         for (var gap : current.plan.path("gaps")) {
             if (!DependencyCheck.eligible(gap)) continue;
-            String key = id(gap, "requirementId"), kind = Fields.string(gap, "expectedKind");
+            String key = id(gap, "requirementId");
+            String kind = Fields.string(gap, "expectedKind");
             if (occupied.contains(key + "/" + kind)) continue;
             var value =
                     gaps.addObject()
@@ -538,7 +539,9 @@ final class Db03CreationDependencies {
         var row = ticket.row;
         long next = revision(in, row.revision());
         if (!active(row)) throw conflict();
-        String phase, reason = null, result = row.result_ref();
+        String phase;
+        String reason = null;
+        String result = row.result_ref();
         Adopted adopted = null;
         if ("submit".equals(step) || "return".equals(step)) {
             if (!ticket.worker) throw Failure.invisible();

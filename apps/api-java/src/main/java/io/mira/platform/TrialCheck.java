@@ -26,6 +26,7 @@ import java.util.Set;
 
 /** Runs the proposed reads against a finite synthetic fixture. Never dispatches a model command. */
 final class TrialCheck {
+    private static final String DUPLICATE = "DUPLICATE";
     private static final int MAX = 1_000_000_000;
     private static final String INBOX = "test-inbox";
     private final JsonNode check;
@@ -71,7 +72,8 @@ final class TrialCheck {
                 || id(binding, "definitionDigest").length() != 43) throw Failure.invalid();
         positive(binding, "version");
         positive(binding, "toolVersion");
-        int rows = 0, transactions = 0;
+        int rows = 0;
+        int transactions = 0;
         for (var page : nonempty(value, "pages")) {
             shape(page, "store", "page", "more", "rows");
             id(page, "store");
@@ -81,7 +83,8 @@ final class TrialCheck {
                 shape(row, "recordId", "sku", "unit", "available");
                 id(row, "recordId");
                 item(row);
-                if (++rows > 100 || expected(row, "available") > MAX) throw Failure.invalid();
+                rows++;
+                if (rows > 100 || expected(row, "available") > MAX) throw Failure.invalid();
             }
         }
         for (var fact : nonempty(value, "facts")) {
@@ -97,10 +100,10 @@ final class TrialCheck {
                 id(row, "id");
                 expected(row, "atMs");
                 var quantity = row.path("quantity");
-                if (++transactions > 100
-                        || !quantity.isNumber()
-                        || !quantity.canConvertToExactIntegral()
-                        || Math.abs(quantity.doubleValue()) > MAX) throw Failure.invalid();
+                transactions++;
+                if (transactions > 100
+                        || !Fields.isSafeInteger(quantity)
+                        || Math.abs(quantity.longValue()) > MAX) throw Failure.invalid();
             }
         }
     }
@@ -185,7 +188,7 @@ final class TrialCheck {
                     return;
                 }
                 if (!pending.remove(store)) {
-                    issues.add("DUPLICATE");
+                    issues.add(DUPLICATE);
                     return;
                 }
                 if (!readPages(store, read)) {
@@ -237,10 +240,7 @@ final class TrialCheck {
     }
 
     private static boolean equal(JsonNode value, long expected) {
-        return value.isNumber()
-                && value.canConvertToExactIntegral()
-                && value.canConvertToLong()
-                && value.longValue() == expected;
+        return Fields.isSafeInteger(value) && value.longValue() == expected;
     }
 
     void grade(String answer) {
@@ -254,12 +254,12 @@ final class TrialCheck {
             var transactions = new HashSet<String>();
             for (var fact : check.path("facts")) {
                 if (facts.put(pair(fact), fact) != null) {
-                    issues.add("DUPLICATE");
+                    issues.add(DUPLICATE);
                     return;
                 }
                 for (var t : fact.path("transactions")) {
                     if (!transactions.add(id(t, "id"))) {
-                        issues.add("DUPLICATE");
+                        issues.add(DUPLICATE);
                         return;
                     }
                 }
@@ -269,7 +269,7 @@ final class TrialCheck {
             for (var record : records) {
                 if (!seen.add(id(record, "recordId"))
                         || sources.put(pair(record), record) != null) {
-                    issues.add("DUPLICATE");
+                    issues.add(DUPLICATE);
                     return;
                 }
             }
@@ -281,7 +281,7 @@ final class TrialCheck {
                 }
                 String key = pair(row);
                 if (!seen.add(key)) {
-                    issues.add("DUPLICATE");
+                    issues.add(DUPLICATE);
                     return;
                 }
                 var source = sources.get(key);
@@ -344,7 +344,8 @@ final class TrialCheck {
         var trace = proof.path("trace");
         var outbox = trace.path("outbox");
         var check = sample.path("check");
-        int pages = check.path("pages").size(), rows = check.path("facts").size();
+        int pages = check.path("pages").size();
+        int rows = check.path("facts").size();
         try {
             return equal(report.path("policyRevision"), 1)
                     && run.equals(report.path("traceId").textValue())

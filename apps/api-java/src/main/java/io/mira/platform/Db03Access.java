@@ -499,7 +499,7 @@ final class Db03Access {
             Function<T, String> reference) {
         Fields.only(input, "before", "after");
         long before =
-                input.has("before") ? Fields.positive(input, "before") : 9_007_199_254_740_991L;
+                input.has("before") ? Fields.positive(input, "before") : Fields.MAX_SAFE_INTEGER;
         if (!input.has("after")) return earlier.apply(before);
         if (!input.has("before")) throw Failure.invalid();
         String after = Fields.id(input, "after");

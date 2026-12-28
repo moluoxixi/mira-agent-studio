@@ -46,7 +46,7 @@ final class Db03Content {
         space(actor);
         return switch (operation) {
             case "souls.save", "souls.import", "skills.save" ->
-                    access.resourceCommand(actor, operation, input, () -> save(actor, kind, input, operation.equals("souls.import")));
+                    access.resourceCommand(actor, operation, input, () -> save(actor, kind, input, "souls.import".equals(operation)));
             case "souls.publish", "skills.publish" ->
                     access.resourceCommand(actor, operation, input, () -> publish(actor, kind, input));
             case "catalog.submit", "skills.distribute" ->
@@ -67,7 +67,7 @@ final class Db03Content {
             case "catalog.list", "souls.list", "skills.list" -> {
                 Fields.shape(in);
                 var rows =
-                        operation.equals("catalog.list")
+                        "catalog.list".equals(operation)
                                 ? db.content.list(
                                         new ContentStore.CatalogList(a.tenant(), a.space()))
                                 : ("skill".equals(kind)
@@ -215,7 +215,7 @@ final class Db03Content {
         var transfer = db.content.read(new ContentStore.CatalogTransfer(a.tenant(), a.space(), id));
         if (transfer != null && !"copy".equals(transfer.delivery_mode())) throw Failure.forbidden();
         ObjectNode data;
-        if (kind.equals("soul")) {
+        if ("soul".equals(kind)) {
             if (importing) {
                 write(in, "id", "title", "body", "overwrite");
                 boolean overwrite = Fields.bool(in, "overwrite");
@@ -289,8 +289,9 @@ final class Db03Content {
     }
 
     private void freeze(Db03Actor a, String kind, String id, ContentStore.SoulLatestView draft) {
-        long now = System.currentTimeMillis(), rev = draft.revision();
-        if (kind.equals("skill")) {
+        long now = System.currentTimeMillis();
+        long rev = draft.revision();
+        if ("skill".equals(kind)) {
             var data = access.content(a, kind, draft.content_id());
             var published = SkillPackage.publish(data);
             changed(
@@ -347,8 +348,10 @@ final class Db03Content {
         revision(in, 0);
         String kind = choice(in, "kind", "soul", "skill");
         String mode = choice(in, "mode", "reference", "shared", "copy");
-        String target = Fields.id(in, "target"), id = Fields.id(in, "id");
-        long version = Fields.positive(in, "version"), expires = Fields.positive(in, "expiresMs");
+        String target = Fields.id(in, "target");
+        String id = Fields.id(in, "id");
+        long version = Fields.positive(in, "version");
+        long expires = Fields.positive(in, "expiresMs");
         access.require(a, kind + "s.grant");
         long now = System.currentTimeMillis();
         if (expires <= now
@@ -360,11 +363,11 @@ final class Db03Content {
         owner(a, asset);
         var portable = object();
         var allowedFiles = list(in, "portable", 64);
-        if (!mode.equals("copy") && !allowedFiles.isEmpty()) throw Failure.invalid();
-        if (mode.equals("copy")) {
+        if (!"copy".equals(mode) && !allowedFiles.isEmpty()) throw Failure.invalid();
+        if ("copy".equals(mode)) {
             access.require(a, kind + "s.copy");
             var snapshot = original(a, kind, asset);
-            if (kind.equals("soul")) {
+            if ("soul".equals(kind)) {
                 if (!allowedFiles.isEmpty()) throw Failure.invalid();
                 portable.put("body", snapshot.path("body").asText());
             } else {
@@ -374,8 +377,8 @@ final class Db03Content {
                                 .map(
                                         name -> {
                                             if (!name.isTextual()
-                                                    || name.asText().equals("SKILL.md")
-                                                    || name.asText().equals(SkillRequirements.FILE)
+                                                    || "SKILL.md".equals(name.asText())
+                                                    || SkillRequirements.FILE.equals(name.asText())
                                                     || !available.containsKey(name.textValue()))
                                                 throw Failure.invalid();
                                             return available.get(name.textValue());
@@ -391,7 +394,9 @@ final class Db03Content {
                 SkillPackage.publish(portable);
             }
         }
-        String item = Database.id(), review = Database.id(), grant = Database.id();
+        String item = Database.id();
+        String review = Database.id();
+        String grant = Database.id();
         String digest = Secrets.hash(asset.digest(), target, mode, Secrets.digest(in));
         changed(
                 db.content.write(
@@ -495,7 +500,7 @@ final class Db03Content {
         var row = found(db.content.read(new ContentStore.CatalogGet(a.tenant(), item)));
         long now = System.currentTimeMillis();
         if (!row.target_id().equals(target)
-                || !row.state().equals("approved")
+                || !"approved".equals(row.state())
                 || !"approved".equals(row.review_state())
                 || !"active".equals(row.grant_state())
                 || !"active".equals(row.policy_state())
@@ -514,8 +519,10 @@ final class Db03Content {
         if (!row.digest().equals(Fields.string(in, "digest"))) throw conflict();
         var prior = db.content.read(new ContentStore.CatalogAccepted(a.tenant(), a.space(), item));
         if (prior != null) return receipt(prior);
-        String mode = row.delivery_mode(), kind = row.kind(), local = Database.id();
-        if (mode.equals("copy")) {
+        String mode = row.delivery_mode();
+        String kind = row.kind();
+        String local = Database.id();
+        if ("copy".equals(mode)) {
             access.require(a, kind + "s.save");
             access.require(a, kind + "s.publish");
             var portable = access.content(a, "portable", row.portable_id());
@@ -572,7 +579,8 @@ final class Db03Content {
             if (!a.space().equals(row.target())
                     || !"installed".equals(row.received())
                     || "copy".equals(row.mode())) continue;
-            String id = row.localId(), kind = row.kind();
+            String id = row.localId();
+            String kind = row.kind();
             long version = row.version();
             try {
                 var asset = resolve(a, a.space(), kind, id, version);
@@ -589,7 +597,7 @@ final class Db03Content {
                                 "title",
                                 asset.title()));
             } catch (Failure unavailable) {
-                if (unavailable.status >= 500) throw unavailable;
+                if (unavailable.isServerError()) throw unavailable;
             }
         }
         return items;
@@ -598,7 +606,7 @@ final class Db03Content {
     private ContentStore.SoulLatestView resolve(
             Db03Actor a, String source, String kind, String id, long version) {
         var transfer = db.content.read(new ContentStore.CatalogTransfer(a.tenant(), source, id));
-        if (transfer == null || transfer.delivery_mode().equals("copy"))
+        if (transfer == null || "copy".equals(transfer.delivery_mode()))
             return found(
                     ("skill".equals(kind)
                             ? db.content.read(
@@ -606,7 +614,7 @@ final class Db03Content {
                             : db.content.read(
                                     new ContentStore.SoulVersion(
                                             a.tenant(), source, id, version))));
-        if (!transfer.state().equals("installed")) throw Failure.forbidden();
+        if (!"installed".equals(transfer.state())) throw Failure.forbidden();
         var item = allowed(a, source, transfer.item_id());
         if (version != item.revision() || !kind.equals(item.kind())) throw Failure.forbidden();
         var row =

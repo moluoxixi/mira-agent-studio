@@ -144,7 +144,7 @@ export class Trace {
     const context = this.access.content(actor, 'incident.source', row.source_ref)
     const category = row.category
     origins.link(category, context)
-    if (Origins.allowed(rights, category, context)) return context.jobId
+    return Origins.allowed(rights, category, context) ? context.jobId : undefined
   }
 
   private trace(actor: Db03Actor, job: string) {

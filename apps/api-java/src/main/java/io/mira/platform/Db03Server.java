@@ -149,7 +149,7 @@ final class Db03Server implements AutoCloseable {
 
     private Object dispatch(Db03Http exchange) throws IOException {
         String path = exchange.request.getRequestURI();
-        if (path.equals("/api/v1/profile") && "GET".equals(exchange.request.getMethod())
+        if ("/api/v1/profile".equals(path) && "GET".equals(exchange.request.getMethod())
                 && exchange.request.getQueryString() == null)
             return Map.of("schemaVersion", "DB03", "backend", Db03Config.BACKEND);
         if (identity != null && "GET".equals(exchange.request.getMethod())) {
@@ -161,7 +161,7 @@ final class Db03Server implements AutoCloseable {
             }
             if (directory != null && path.startsWith("/api/enterprise/space-events/"))
                 return directory.status(exchange, delivery.authenticate(exchange, "space", new byte[0]));
-            if (path.equals("/api/oidc/callback")) {
+            if ("/api/oidc/callback".equals(path)) {
                 identity.callback(exchange);
                 return null;
             }
@@ -173,8 +173,8 @@ final class Db03Server implements AutoCloseable {
         if (exchange.request.getQueryString() != null) throw Failure.invalid();
         var headers = exchange.headers;
         String type = single(headers, "Content-Type");
-        if (identity != null && path.equals("/api/backchannel/logout")) {
-            if (type == null || !type.split(";", 2)[0].strip().equals("application/x-www-form-urlencoded"))
+        if (identity != null && "/api/backchannel/logout".equals(path)) {
+            if (type == null || !"application/x-www-form-urlencoded".equals(type.split(";", 2)[0].strip()))
                 throw Failure.invalid();
             byte[] bytes = exchange.request.getInputStream().readNBytes(16385);
             if (bytes.length > 16384) throw Failure.invalid();
@@ -185,7 +185,7 @@ final class Db03Server implements AutoCloseable {
         com.fasterxml.jackson.databind.node.ObjectNode input;
         byte[] bytes;
         try {
-            int limit = path.equals("/api/v1/jobs/upload") ? 15 * 1024 * 1024 : MAX_REQUEST;
+            int limit = "/api/v1/jobs/upload".equals(path) ? 15 * 1024 * 1024 : MAX_REQUEST;
             bytes = exchange.request.getInputStream().readNBytes(limit + 1);
             if (bytes.length > limit) throw Failure.invalid();
             input = Json.object(bytes);
@@ -193,32 +193,32 @@ final class Db03Server implements AutoCloseable {
             throw Failure.invalid();
         }
         if (access == null) throw Db03Access.unauthorized();
-        if (a2a != null && (path.equals("/api/v1/a2a/inbound") || path.equals("/api/v1/a2a/callback")))
+        if (a2a != null && ("/api/v1/a2a/inbound".equals(path) || "/api/v1/a2a/callback".equals(path)))
             return a2a.receive(delivery.authenticate(exchange, "a2a", bytes), path, input);
-        if (directory != null && (path.equals("/api/enterprise/space-events")
-                || path.equals("/api/v1/directory/events"))) {
+        if (directory != null && ("/api/enterprise/space-events".equals(path)
+                || "/api/v1/directory/events".equals(path))) {
             directory.receive(exchange, delivery.authenticate(exchange, "space", bytes), input);
             return null;
         }
-        if (path.equals("/api/enterprise/events"))
+        if ("/api/enterprise/events".equals(path))
             return authority.receive(delivery.authenticate(exchange, "identity", bytes), input);
-        if (path.equals("/api/oidc"))
+        if ("/api/oidc".equals(path))
             return identity.begin(exchange, input, input.has("switch") ? authenticate(exchange) : null);
-        if (path.equals("/api/logout")) return identity.logout(exchange, input);
-        if (path.equals("/api/action")) {
+        if ("/api/logout".equals(path)) return identity.logout(exchange, input);
+        if ("/api/action".equals(path)) {
             String action = Fields.choice(input, "action", "agent.save", "agent.delete");
             path = "/api/v1/agents/" + action.substring(6);
             input.remove("action");
-        } else if (path.equals("/api/run")) path = "/api/v1/agents/trial";
-        else if (path.equals("/api/jobs")) path = "/api/v1/jobs/submit";
-        else if (path.equals("/api/v1/jobs/submit") || path.equals("/api/v1/agents/trial")
-                || path.equals("/api/v1/agents/save") || path.equals("/api/v1/agents/delete"))
+        } else if ("/api/run".equals(path)) path = "/api/v1/agents/trial";
+        else if ("/api/jobs".equals(path)) path = "/api/v1/jobs/submit";
+        else if ("/api/v1/jobs/submit".equals(path) || "/api/v1/agents/trial".equals(path)
+                || "/api/v1/agents/save".equals(path) || "/api/v1/agents/delete".equals(path))
             throw Failure.invisible();
         if (enterprise != null && CALLBACKS.contains(path)) return enterprise.gateway(path, headers, input);
-        if (path.equals("/api/v1/agents/trialReceipt") && routes.containsKey("/api/v1/agents/trial"))
+        if ("/api/v1/agents/trialReceipt".equals(path) && routes.containsKey("/api/v1/agents/trial"))
             return trialEvents.confirm(authenticate(exchange), input);
         Db03Http.Handler handler = routes.get(path);
-        boolean session = path.equals("/api/v1/session");
+        boolean session = "/api/v1/session".equals(path);
         if (!session && handler == null) throw Failure.invisible();
         Db03Actor actor = authenticate(exchange);
         boolean node = path.startsWith("/api/v1/runtime/")
@@ -247,7 +247,7 @@ final class Db03Server implements AutoCloseable {
             view.put("permissions", permissions);
             return view;
         }
-        String accept = path.equals("/api/v1/agents/trial") ? single(headers, "Accept") : null;
+        String accept = "/api/v1/agents/trial".equals(path) ? single(headers, "Accept") : null;
         Object response = handler.handle(actor, path.substring("/api/v1/".length()).replace('/', '.'), input);
         if (response instanceof Db03Releases.TrialCall trial)
             return trialEvents.serve(exchange, accept, actor, trial);

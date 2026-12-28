@@ -256,7 +256,7 @@ final class Db03GovernanceRecovery {
                                     : row.shared() == 1
                                             ? "shared"
                                             : row.bound() == 1 ? "evidence" : "remove";
-            if (reason.equals("remove")) targets.add(row);
+            if ("remove".equals(reason)) targets.add(row);
             else skipped.merge(reason, 1, Integer::sum);
             decisions.add(
                     Secrets.hash(
@@ -292,7 +292,7 @@ final class Db03GovernanceRecovery {
         for (var target : plan.targets()) {
             String key = target.object_id();
             String content = target.content_id();
-            if (plan.category().equals("attachments")) {
+            if ("attachments".equals(plan.category())) {
                 access.load(tenant, "file", content);
                 changed(
                         db.governance.write(

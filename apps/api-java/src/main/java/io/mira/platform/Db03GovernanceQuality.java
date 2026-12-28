@@ -29,12 +29,12 @@ final class Db03GovernanceQuality {
     }
 
     Object handle(Db03Actor actor, String operation, JsonNode input) {
-        if (operation.equals("quality.list") || operation.equals("verification.progress")
-                || operation.equals("verification.batches")) {
+        if ("quality.list".equals(operation) || "verification.progress".equals(operation)
+                || "verification.batches".equals(operation)) {
             return db.transaction(
                     () -> {
                         access.require(actor, operation);
-                        if (operation.equals("verification.batches")) {
+                        if ("verification.batches".equals(operation)) {
                             if (input.has("view")) return preview(actor, input);
                             Fields.shape(input, "jobId");
                             String job = Fields.id(input, "jobId");
@@ -73,7 +73,7 @@ final class Db03GovernanceQuality {
                                         .put("createdMs", row.createdMs());
                             return result;
                         }
-                        if (operation.equals("quality.list")) {
+                        if ("quality.list".equals(operation)) {
                             Fields.shape(input, "jobId");
                             String job = Fields.id(input, "jobId");
                             jobs.requireJob(actor, job);
@@ -97,7 +97,7 @@ final class Db03GovernanceQuality {
                     });
         }
         return access.command(actor, operation, operation, input, receipt -> {
-            if (operation.equals("verification.start")) current(actor, batch(actor, receipt));
+            if ("verification.start".equals(operation)) current(actor, batch(actor, receipt));
             else if (input.has("batchId")) current(actor, batch(actor, input));
             else if (input.has("caseId")) readCase(actor, input);
             else verifyAttempt(actor, Fields.id(input, "jobId"), Fields.id(input, "attemptId"));
@@ -166,7 +166,7 @@ final class Db03GovernanceQuality {
         String id = row.case_id();
         long revision = row.revision();
         if (revision != Fields.positive(input, "expectedRevision")) throw conflict();
-        boolean retest = operation.equals("quality.retest");
+        boolean retest = "quality.retest".equals(operation);
         String decision;
         Long score = null;
         String sample = null;
@@ -297,7 +297,7 @@ final class Db03GovernanceQuality {
         var table = current(actor, batch).table();
         long revision = batch.revision();
         if (revision != Fields.positive(input, "expectedRevision")) throw conflict();
-        if (operation.equals("verification.resume")) {
+        if ("verification.resume".equals(operation)) {
             only(input, "requestId", "batchId", "expectedRevision", "batchSize");
             return run(actor, input, batch, table);
         }

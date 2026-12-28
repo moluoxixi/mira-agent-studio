@@ -7,7 +7,7 @@ import static io.mira.platform.Db03SpaceFacts.CREATE;
 import static io.mira.platform.Db03SpaceFacts.DISABLE;
 import static io.mira.platform.Db03SpaceFacts.Event;
 import static io.mira.platform.Db03SpaceFacts.REMOVE;
-import static io.mira.platform.Db03SpaceFacts.SNAPSHOT;
+import static io.mira.platform.Db03SpaceFacts.MEMBERS_SNAPSHOT;
 import static io.mira.platform.Db03SpaceFacts.UPDATE;
 import static io.mira.platform.Db03SpaceFacts.batches;
 import static io.mira.platform.Db03SpaceFacts.integrity;
@@ -121,8 +121,8 @@ final class Db03Directory {
                                     || !active
                                             && (settings.pending_epoch() == null
                                                     || event.epoch() != settings.pending_epoch()
-                                                    || !(event.type().equals(SNAPSHOT)
-                                                            || event.type().equals(CHECKPOINT))))
+                                                    || !(MEMBERS_SNAPSHOT.equals(event.type())
+                                                            || CHECKPOINT.equals(event.type()))))
                                 throw Failure.forbidden();
                             var previous =
                                     db.sp1.read(
@@ -373,7 +373,7 @@ final class Db03Directory {
         String id = current.space_id();
         String name = current.name();
         String state = current.state();
-        if (ADD.equals(batch.type()) || SNAPSHOT.equals(batch.type())) db.requireRecovery();
+        if (ADD.equals(batch.type()) || MEMBERS_SNAPSHOT.equals(batch.type())) db.requireRecovery();
         switch (batch.type()) {
             case ADD, REMOVE -> {
                 String member = resolve(tenant, data);
@@ -383,7 +383,7 @@ final class Db03Directory {
                         db.access.write(new AccessStore.SpaceAdd(tenant, id, member));
                     else db.access.write(new AccessStore.SpaceRemove(tenant, id, member));
             }
-            case SNAPSHOT -> {
+            case MEMBERS_SNAPSHOT -> {
                 var people = snapshot(access, batch);
                 if (people == null || people.isEmpty()) return false;
                 var desired = new HashSet<String>();

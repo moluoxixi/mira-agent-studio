@@ -44,7 +44,7 @@ final class Db03Switch {
     }
 
     Object handle(Db03Actor actor, String operation, JsonNode input) {
-        String permission = operation.equals("spaces.mode.commit") ? "spaces.mode.review" : "spaces.mode";
+        String permission = "spaces.mode.commit".equals(operation) ? "spaces.mode.review" : "spaces.mode";
         return access.command(actor, operation, permission, input, () -> change(actor, operation, input));
     }
 
@@ -58,7 +58,7 @@ final class Db03Switch {
         var pending = previous == null ? null : access.load(tenant, "space.preview", previous);
         long epoch = pending == null ? st.last_candidate() + 1 : st.pending_epoch();
         String person = access.person(tenant, actor.actor());
-        if (operation.equals("spaces.mode.preview")) {
+        if ("spaces.mode.preview".equals(operation)) {
             Fields.shape(input, "requestId", "mode", "expectedRevision");
             String mode = Fields.choice(input, "mode", "push", "manual");
             if (mode.equals(st.space_mode())
@@ -73,7 +73,7 @@ final class Db03Switch {
                             "expiresAt",
                             Math.min(
                                     System.currentTimeMillis() + 300_000,
-                                    review.until() > 0 ? review.until() : 9_007_199_254_740_991L));
+                                    review.until() > 0 ? review.until() : Fields.MAX_SAFE_INTEGER));
             var evidence = report.deepCopy().put("proposer", person).put("actor", actor.actor())
                     .put("identityEpoch", actor.identityEpoch());
             String id = access.store(tenant, "space.preview", evidence);
@@ -85,7 +85,7 @@ final class Db03Switch {
         Fields.shape(input, "requestId", "previewId", "digest", "expectedRevision");
         if (pending == null || !Fields.id(input, "previewId").equals(previous)
                 || !Fields.string(input, "digest").equals(pending.get("digest").textValue())) throw conflict();
-        if (operation.equals("spaces.mode.cancel")) {
+        if ("spaces.mode.cancel".equals(operation)) {
             if (!person.equals(pending.get("proposer").textValue())) throw Failure.forbidden();
             changed(db.sp1.write(new Sp1Store.Sp1Cancel(tenant, expected, epoch, previous)));
             return Map.of("mode", st.space_mode(), "modeEpoch", st.mode_epoch(), "cancelled", true);
@@ -101,7 +101,7 @@ final class Db03Switch {
         if (!pending.get("ready").booleanValue() || !review.report().path("ready").asBoolean()
                 || !review.digest().equals(pending.get("digest").textValue())
                 || pending.get("expiresAt").longValue() <= System.currentTimeMillis()) throw conflict();
-        if (mode.equals("push")) {
+        if ("push".equals(mode)) {
             for (var next : review.spaces()) {
                 directory.reconcile(tenant, next.id(), next.members());
                 changed(
@@ -124,8 +124,8 @@ final class Db03Switch {
                         new Sp1Store.Sp1Commit(
                                 mode,
                                 epoch,
-                                mode.equals("push") ? review.checkpoint() : 0,
-                                mode.equals("push") ? review.until() : 0,
+                                "push".equals(mode) ? review.checkpoint() : 0,
+                                "push".equals(mode) ? review.until() : 0,
                                 tenant,
                                 expected,
                                 epoch,

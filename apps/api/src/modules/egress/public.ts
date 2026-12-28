@@ -41,6 +41,8 @@ const kindOf = (c: Connector): Purpose | undefined => {
       return 'search'
     case 'a2a':
       return 'peer'
+    case 'skill':
+      return undefined
   }
 }
 // Shared knowledge still requires a separate egress decision in the calling

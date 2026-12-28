@@ -25,9 +25,9 @@
 
 ## 完成定义
 
-**本地核对**　[完整评测](../../tests/platform/matching/run.mjs)分开校准题与冻结题。四个独立安装完成四策略对照及共 108,000 次正式压力请求。[修订版摘要](../evidence/matching/summary-7fdc26532717.json)与原件经[复算程序](../../tests/platform/matching-verify.mjs)验算。公开检索、创建方案和各轮计时见[修订版复核](../本轮本地验收.md#matching)。[首次合并版](../本轮本地验收.md#first-matching)仅供对照。两位业务评审的独立答卷、分歧裁决和签收待办。
+**本地核对**　[完整评测](../../tests/platform/matching/run.mjs)分开校准题与冻结题。四个独立安装完成四策略对照及共 108,000 次正式压力请求。[本轮摘要](../evidence/matching/summary-8a1abc5105e6.json)与原件经[复算程序](../../tests/platform/matching-verify.mjs)验算。[本轮核对](../本轮本地验收.md#matching)分开统计公开检索、创建方案、覆盖不全与各轮时延。[修订版](../本轮本地验收.md#matching-pr11)与[首次合并版](../本轮本地验收.md#first-matching)仅供对照。两位业务评审的独立答卷、分歧裁决和签收待办。
 
-复查本批原件用 `npm run verify:matching -- "$HOME/workspace/Mira-验收/本地能力匹配-20261227-4"`。重新评测后，改用命令输出的新目录。
+复查本批原件用 `npm run verify:matching -- "$HOME/workspace/Mira-验收/本地能力匹配-20261227-7"`。重新评测后，改用命令输出的新目录。
 
 交判分明细、误配分类、盲审争议、两端独立报告、费用与时延分布。未跑全或漏交原始计数均为待验。
 

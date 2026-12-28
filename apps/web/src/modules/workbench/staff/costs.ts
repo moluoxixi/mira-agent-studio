@@ -29,12 +29,12 @@ function beijing(value: string) {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value)) return
   const ms = Date.parse(value + ':00+08:00')
   if (!Number.isFinite(ms) || ms < 0) return
-  if (new Date(ms + 28800000).toISOString().slice(0, 16) === value) return ms
+  return new Date(ms + 28800000).toISOString().slice(0, 16) === value ? ms : undefined
 }
 export function measuredTime(minutes: string) {
   if (!/^\d+(?:\.\d{1,3})?$/.test(minutes)) return
   const ms = Math.round(Number(minutes) * 60000)
-  if (Number.isSafeInteger(ms)) return ms
+  return Number.isSafeInteger(ms) ? ms : undefined
 }
 export function benchmark(input: BaselineInput, now: number) {
   const sampleFrom = beijing(input.from),

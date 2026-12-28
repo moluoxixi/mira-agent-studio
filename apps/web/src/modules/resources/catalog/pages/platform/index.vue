@@ -122,7 +122,8 @@ function open(next: typeof tab.value) {
   reset()
   tab.value = next
   op.error = op.success = ''
-  if (next === 'send') return op.run(form)
+  if (next !== 'send') return
+  return op.run(form)
 }
 async function form() {
   spaces.value = []

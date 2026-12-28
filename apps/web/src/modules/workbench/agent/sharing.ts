@@ -67,6 +67,7 @@ export function sponsorshipAction(row: AgentPath, space: string | null | undefin
   if (row.state === 'approved' && row.sponsorship === 'pending') return 'sponsor'
   if (row.sponsorship === 'approved' && ['approved', 'accepted', 'active', 'stopped'].includes(row.state))
     return 'unsponsor'
+  return undefined
 }
 
 export function choiceTag(row: AgentPath) {
@@ -115,7 +116,8 @@ export function pilotMembers(value: string) {
     .trim()
     .split(/[\s,，]+/)
     .filter(Boolean)
-  if (ids.length && ids.length <= 100 && new Set(ids).size === ids.length && ids.every(targetId)) return ids
+  if (!ids.length || ids.length > 100 || new Set(ids).size !== ids.length || !ids.every(targetId)) return
+  return ids
 }
 export function untilIssue(until: number, limit = Infinity, now = Date.now()) {
   if (!Number.isSafeInteger(until) || until <= now) return '请填写晚于现在的截止时间'

@@ -22,6 +22,9 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 final class Db03A2a {
+    private static final String A2A_SEND = "a2a.send";
+    private static final String A2A_READ = "a2a.read";
+    private static final String A2A_CANCEL = "a2a.cancel";
     static final Map<String, Set<String>> ROUTES = Map.of("a2a", Set.of("cards", "inspect", "bind", "send", "read", "cancel"));
     private static final Set<String> TERMINAL = Set.of("done", "cancelled", "failed");
     private final Database db;
@@ -46,20 +49,20 @@ final class Db03A2a {
         return switch (op) {
             case "a2a.inspect", "a2a.bind" -> discover(a, op, in);
             case "a2a.cards" -> db.transaction(() -> cards(a, in));
-            case "a2a.send" -> send(a, in);
-            case "a2a.read", "a2a.cancel" -> follow(a, in, op.equals("a2a.cancel"));
+            case A2A_SEND -> send(a, in);
+            case A2A_READ, A2A_CANCEL -> follow(a, in, A2A_CANCEL.equals(op));
             default -> throw Failure.invisible();
         };
     }
 
     private Db03Connections.Grant grant(Db03Actor a, String connection, long version) {
         var grant = connections.grant(a, connection, version, space(a), "a2a", "");
-        if (!grant.target().kind().equals("a2a")) throw Failure.forbidden();
+        if (!"a2a".equals(grant.target().kind())) throw Failure.forbidden();
         return grant;
     }
 
     private Object discover(Db03Actor a, String op, JsonNode in) {
-        boolean bind = op.equals("a2a.bind");
+        boolean bind = "a2a.bind".equals(op);
         if (bind) write(in, "id", "version", "digest", "lookupOnly");
         else Fields.shape(in, "id", "version");
         String id = Fields.id(in, "id");
@@ -126,7 +129,7 @@ final class Db03A2a {
         else if (in.has("delegationId")) Fields.shape(in, "pending", "createdMs", "delegationId");
         else Fields.shape(in);
         access.require(a, "a2a.cards");
-        if (!in.isEmpty()) access.require(a, "a2a.read");
+        if (!in.isEmpty()) access.require(a, A2A_READ);
         var output = object();
         var local = output.putArray("local");
         for (var release : deployments.visible(a, null, "a2a")) {
@@ -135,7 +138,7 @@ final class Db03A2a {
         var targets = output.putArray("remote");
         var allowed = new HashSet<String>();
         var permissions = access.permissions(a);
-        if (permissions.contains("a2a.send") || permissions.contains("a2a.read")) {
+        if (permissions.contains(A2A_SEND) || permissions.contains(A2A_READ)) {
             for (var row : db.a2a.list(new A2aStore.A2aCards(a.tenant(), a.space()))) {
                 try {
                     target(a, row.card_id());
@@ -147,11 +150,11 @@ final class Db03A2a {
                             .put("connectionId", row.connection_id())
                             .put("connectionRevision", row.conn_rev());
                 } catch (Failure denied) {
-                    if (denied.status >= 500) throw denied;
+                    if (denied.isServerError()) throw denied;
                 }
             }
         }
-        if (permissions.contains("a2a.read")) history(a, in, output, allowed);
+        if (permissions.contains(A2A_READ)) history(a, in, output, allowed);
         else output.putArray("history");
         return output;
     }
@@ -220,7 +223,7 @@ final class Db03A2a {
     }
 
     private ObjectNode view(Db03Actor a, String id) {
-        access.require(a, "a2a.read");
+        access.require(a, A2A_READ);
         var row = owned(a, id);
         var result = summary(row);
         if (row.remote_task() != null) result.put("remoteTask", row.remote_task());
@@ -260,11 +263,12 @@ final class Db03A2a {
 
     private Object send(Db03Actor a, JsonNode in) {
         Fields.shape(in, "cardId", "messageId", "requestId", "text");
-        String card = Fields.id(in, "cardId"), message = Fields.id(in, "messageId");
+        String card = Fields.id(in, "cardId");
+        String message = Fields.id(in, "messageId");
         String text = PlainText.require(DomainInput.text(in, "text", 10000), 10000);
         var target = db.transaction(() -> {
-            access.require(a, "a2a.send");
-            access.require(a, "a2a.read");
+            access.require(a, A2A_SEND);
+            access.require(a, A2A_READ);
             return target(a, card);
         });
         String existing = db.transaction(() -> original(a, in, target));
@@ -276,16 +280,16 @@ final class Db03A2a {
                 (JsonNode)
                         access.command(
                                 a,
-                                "a2a.send",
+                                A2A_SEND,
                                 in,
                                 () -> {
-                                    access.require(a, "a2a.read");
+                                    access.require(a, A2A_READ);
                                     var now = target(a, card);
                                     if (!now.remote().equals(target.remote())
                                             || original(a, in, now) != null) throw conflict();
                                     String id = Database.id();
                                     long at = System.currentTimeMillis();
-                                    budget.reserve(a, id, "a2a.send", target.remote().unitE8());
+                                    budget.reserve(a, id, A2A_SEND, target.remote().unitE8());
                                     changed(
                                             db.collaboration.write(
                                                     new CollaborationStore.CollabStart(
@@ -322,8 +326,8 @@ final class Db03A2a {
         else Fields.shape(in, "delegationId");
         String id = Fields.id(in, "delegationId");
         var start = db.transaction(() -> {
-            access.require(a, "a2a.read");
-            if (cancel) access.require(a, "a2a.cancel");
+            access.require(a, A2A_READ);
+            if (cancel) access.require(a, A2A_CANCEL);
             return owned(a, id);
         });
         if (TERMINAL.contains(start.state())) return db.transaction(() -> view(a, id));
@@ -347,7 +351,7 @@ final class Db03A2a {
             var dispatch = new AtomicBoolean();
             access.command(
                     a,
-                    "a2a.cancel",
+                    A2A_CANCEL,
                     in,
                     () -> {
                         var row = owned(a, id);
@@ -375,7 +379,7 @@ final class Db03A2a {
         try {
             outcome = A2aProtocol.call(target, method, identity, text);
         } catch (Failure unknown) {
-            if (!method.equals("SendMessage")) return;
+            if (!"SendMessage".equals(method)) return;
             outcome = new A2aProtocol.Outcome("unknown", null, null, null);
         }
         var receipt = outcome;
@@ -390,7 +394,8 @@ final class Db03A2a {
 
     private void record(
             Db03Actor a, A2aStore.A2aGetView row, A2aProtocol.Outcome outcome, ModelTarget target) {
-        String id = row.delegation_id(), previous = row.state();
+        String id = row.delegation_id();
+        String previous = row.state();
         String state = outcome.state();
         if (TERMINAL.contains(previous)) throw conflict();
         if (row.remote_task() != null

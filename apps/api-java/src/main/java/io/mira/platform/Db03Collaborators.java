@@ -86,7 +86,8 @@ record Db03Collaborators(Database db, Db03Deployments deployments, boolean enabl
             if (!child.config().path("collaborators").isEmpty() && !Db03Bindings.fields(child.basis()).contains("delegate"))
                 throw Failure.forbidden();
             if (version > 0) {
-                var link = links.get(index++);
+                var link = links.get(index);
+                index++;
                 if (!child.agent().equals(link.other_agent())
                         || !child.id().equals(link.basis_id())
                         || child.version() != link.other_version()
@@ -112,13 +113,14 @@ record Db03Collaborators(Database db, Db03Deployments deployments, boolean enabl
         int index = 0;
         for (var edge : requested(config)) {
             var child = target(a, edge, false);
+            index++;
             changed(
                     db.collaboration.write(
                             new CollaborationStore.CollabLink(
                                     a.tenant(),
                                     agent,
                                     version,
-                                    ++index,
+                                    index,
                                     child.agent(),
                                     child.version(),
                                     child.id(),

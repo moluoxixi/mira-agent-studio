@@ -39,7 +39,7 @@ final class Db03Authority {
             throw Failure.forbidden();
         String subjectId = DomainInput.text(subject, "id", 255);
         String scope = DomainInput.text(input, "scope", 96);
-        boolean deny = Fields.choice(input, "type", "disable", "recover").equals("disable");
+        boolean deny = "disable".equals(Fields.choice(input, "type", "disable", "recover"));
         long revision = Fields.positive(input, "revision");
         long sequence = Fields.positive(input, "sequence");
         String source = Secrets.hash("I5", proof.source(), proof.audience(), Long.toString(proof.epoch()));

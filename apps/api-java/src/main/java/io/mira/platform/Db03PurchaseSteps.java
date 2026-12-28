@@ -54,7 +54,9 @@ final class Db03PurchaseSteps {
     }
 
     private void waitFor(JobsStore.JobGetView row, String step, boolean retry) {
-        String t = row.tenant_id(), job = row.job_id(), prior = row.attempt_id();
+        String t = row.tenant_id();
+        String job = row.job_id();
+        String prior = row.attempt_id();
         var previous = found(db.jobs.read(new JobsStore.JobExecution(t, job, prior)));
         if (!retry)
             changed(db.jobs.write(new JobsStore.JobAttemptState("succeeded", 0, t, job, prior)));
@@ -106,13 +108,17 @@ final class Db03PurchaseSteps {
             String status,
             String operation,
             Runnable enqueue) {
-        String t = row.tenant_id(), job = row.job_id(), attempt = row.attempt_id();
+        String t = row.tenant_id();
+        String job = row.job_id();
+        String attempt = row.attempt_id();
         JobsStore.JobStepInfoView step = found(current(row));
-        String prior = step.state(), previous = step.operation_id(), state = row.state();
+        String prior = step.state();
+        String previous = step.operation_id();
+        String state = row.state();
         if (step.call_id() != null && !step.call_id().equals(call)) throw conflict();
         if (previous != null && !Objects.equals(previous, operation)) throw conflict();
         if (prior.equals(status) && Objects.equals(previous, operation)) return;
-        if (Db03JobEvents.TERMINAL.contains(prior) || prior.equals("not_delivered")
+        if (Db03JobEvents.TERMINAL.contains(prior) || "not_delivered".equals(prior)
                 || Db03JobEvents.TERMINAL.contains(state)) throw conflict();
         changed(
                 db.jobs.write(

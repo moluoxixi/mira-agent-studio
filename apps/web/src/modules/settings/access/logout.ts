@@ -8,6 +8,7 @@ export function issuerAddress(value: unknown) {
     (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
   )
     return url
+  return undefined
 }
 export function exitReceipt(result: Record<string, unknown>, enterprise: boolean): ExitReceipt {
   if (result.local !== true) throw Error('未能确认工作台退出，请重新检查登录状态')

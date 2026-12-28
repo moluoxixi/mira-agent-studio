@@ -266,13 +266,13 @@ async function workbenchOrigin(t, f) {
       })
       const bytes = Buffer.from(await result.arrayBuffer())
       routes.push({ path, target, status: result.status })
-      res.writeHead(result.status, { 'Content-Type': 'application/json' }).end(bytes)
+      return res.writeHead(result.status, { 'Content-Type': 'application/json' }).end(bytes)
     } catch (error) {
       // A malformed response or timeout must not be counted as the expected connection refusal.
       const cause = error instanceof Error ? error.cause : undefined
       const status = cause instanceof Error && 'code' in cause && cause.code === 'ECONNREFUSED' ? 502 : 500
       routes.push({ path, target, status })
-      res.writeHead(status, { 'Content-Type': 'text/plain' }).end('Bad Gateway')
+      return res.writeHead(status, { 'Content-Type': 'text/plain' }).end('Bad Gateway')
     }
   })
   server.listen(0, '127.0.0.1')

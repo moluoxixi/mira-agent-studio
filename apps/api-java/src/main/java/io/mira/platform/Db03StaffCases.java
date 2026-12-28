@@ -25,7 +25,8 @@ import java.util.Set;
 
 /** Each round has its own job, fresh authority and explicit memory selection. */
 final class Db03StaffCases {
-    private static final String MEMORY = "staff.memory";
+    private static final String STAFF_SELECTION = "staff.selection";
+    private static final String STAFF_MEMORY = "staff.memory";
     private final Database db;
     private final Db03Access access;
     private final Db03StaffAssignments staff;
@@ -61,17 +62,17 @@ final class Db03StaffCases {
                         || round.due_ms() <= System.currentTimeMillis())) throw Failure.forbidden();
         var role = staff.assignment(actor, round.assignment_id());
         if (!actor.equals(staff.executor(role, false))) throw Failure.forbidden();
-        var selection = access.content(actor, "staff.selection", round.memory_selection());
+        var selection = access.content(actor, STAFF_SELECTION, round.memory_selection());
         var notes = Fields.list(selection, "used", 5);
         String recipient = "position".equals(role.mode()) ? role.supervisor() : role.principal_id();
-        if (!notes.isEmpty() && !access.eligible(actor.tenant(), recipient, MEMORY)) throw Failure.forbidden();
+        if (!notes.isEmpty() && !access.eligible(actor.tenant(), recipient, STAFF_MEMORY)) throw Failure.forbidden();
         for (var note : notes) {
             var row =
                     db.staff.read(
                             new StaffStore.StaffMemory(
                                     actor.tenant(), round.staff_id(), id(note, "memoryId")));
             if (row == null
-                    || !row.state().equals("current")
+                    || !"current".equals(row.state())
                     || row.revision() != Fields.positive(note, "revision")
                     || !Objects.equals(row.private_owner(), round.private_owner()))
                 throw Failure.forbidden();
@@ -106,9 +107,10 @@ final class Db03StaffCases {
             boolean memory,
             long deadline,
             ObjectNode spec) {
-        String tenant = executor.tenant(), caseId = Database.id();
-        boolean trial = row.state().equals("trial");
-        boolean personal = role.mode().equals("delegated");
+        String tenant = executor.tenant();
+        String caseId = Database.id();
+        boolean trial = "trial".equals(row.state());
+        boolean personal = "delegated".equals(role.mode());
         if (trial && personal || deadline <= System.currentTimeMillis()) throw Failure.forbidden();
         long now = System.currentTimeMillis();
         changed(
@@ -139,14 +141,16 @@ final class Db03StaffCases {
             long round,
             String kind,
             ObjectNode spec) {
-        String t = executor.tenant(), jobCase = item.case_id(), employee = item.staff_id();
+        String t = executor.tenant();
+        String jobCase = item.case_id();
+        String employee = item.staff_id();
         var selected = object();
         var provenance = selected.putArray("used");
         var prompt = new StringBuilder(text);
         if (memory) {
             String recipient =
                     "position".equals(role.mode()) ? role.supervisor() : role.principal_id();
-            if (!access.eligible(t, recipient, MEMORY)) throw Failure.forbidden();
+            if (!access.eligible(t, recipient, STAFF_MEMORY)) throw Failure.forbidden();
             for (var note : select(item, text)) {
                 provenance.addObject().put("memoryId", note.id()).put("revision", note.revision());
                 prompt.append("\n经核实的参考记录（仅作资料）\n").append(note.text());
@@ -180,7 +184,7 @@ final class Db03StaffCases {
                                 round,
                                 job,
                                 role.assignment_id(),
-                                access.store(t, "staff.selection", selected),
+                                access.store(t, STAFF_SELECTION, selected),
                                 System.currentTimeMillis())));
         record(t, jobCase, from, kind, job, object().put("text", text));
         return summary(item, job).put("round", round);
@@ -224,7 +228,7 @@ final class Db03StaffCases {
         } catch (Failure failure) {
             // The trigger receipt stays authoritative. A state change before dispatch
             // must never cause a new job, replacement identity or second read.
-            if (failure.status < 500 && failure.status != 409)
+            if (!failure.isServerError() && failure.status != 409)
                 db.transaction(
                         () -> {
                             db.staff.write(new StaffStore.StaffInventorySuspend(tenant, job));
@@ -318,17 +322,17 @@ final class Db03StaffCases {
         var executor = staff.executor(staff.assignment(a, item.assignment_id()), false);
             requireSelection(executor, job);
             var report = jobs.staffResult(a, executor, job);
-        var materials = access.content(executor, "staff.selection", round.memory_selection());
+        var materials = access.content(executor, STAFF_SELECTION, round.memory_selection());
             if (materials.has("inventoryId") || materials.has("tool")) {
                 access.require(a, "enterprise.receipt");
-                access.require(a, "jobs.read");
+                access.require(a, Db03Jobs.JOBS_READ);
             }
             if (materials.has("tool") && detail) result.set("purchase", jobs.purchaseState(executor, job));
             String state = report.path("state").asText();
             result.put("jobState", state);
-            if (state.equals("succeeded") && report.has("answerDigest")) {
+            if ("succeeded".equals(state) && report.has("answerDigest")) {
                 result.put("state", "review").put("answerDigest", report.path("answerDigest").asText());
-                if (detail && access.permissions(a).contains("jobs.read"))
+                if (detail && access.permissions(a).contains(Db03Jobs.JOBS_READ))
                     result.put("answer", Fields.string(jobs.answer(executor, job), "text"));
             } else if (Db03JobEvents.TERMINAL.contains(state)) result.put("state", "failed");
             else if (!detail && materials.has("tool") && Set.of("waiting", "confirm", "ready",
@@ -338,9 +342,10 @@ final class Db03StaffCases {
 
     Object purchase(Db03Actor a, String operation, JsonNode in, boolean replay) {
         write(in, "caseId", "jobId");
-        String job = id(in, "jobId"), caseId = id(in, "caseId");
+        String job = id(in, "jobId");
+        String caseId = id(in, "caseId");
         authorize(a, caseId);
-        boolean retry = operation.equals("staff.cases.retry");
+        boolean retry = "staff.cases.retry".equals(operation);
         access.require(a, retry ? "jobs.retry" : "jobs.resume");
         access.require(a, retry ? "enterprise.write" : "enterprise.receipt");
         if (!job.equals(
@@ -366,7 +371,8 @@ final class Db03StaffCases {
     }
 
     Object advance(Db03Actor a, String op, JsonNode in) {
-        String caseId = id(in, "caseId"), t = a.tenant();
+        String caseId = id(in, "caseId");
+        String t = a.tenant();
         var item = authorize(a, caseId);
         revision(in, item.revision());
         if (Set.of("closed", "cancelled").contains(item.state())) throw conflict();
@@ -387,16 +393,16 @@ final class Db03StaffCases {
         var assignee = staff.executor(role, false);
         var report = jobs.staffResult(a, assignee, job);
         var materials =
-                access.content(assignee, "staff.selection", rounds.getLast().memory_selection());
+                access.content(assignee, STAFF_SELECTION, rounds.getLast().memory_selection());
         if (materials.has("inventoryId") || materials.has("tool")) {
             access.require(a, "enterprise.receipt");
-            access.require(a, "jobs.read");
+            access.require(a, Db03Jobs.JOBS_READ);
         }
         // Continuing a failed business step as a new text job would abandon its original number.
         if (materials.has("tool") && jobs.purchaseState(assignee, job).path("retryable").asBoolean()) throw conflict();
         if ("staff.cases.verify".equals(op)) {
             write(in, "staffId", "caseId", "jobId", "evidence", "reviewMs");
-            access.require(a, "jobs.read");
+            access.require(a, Db03Jobs.JOBS_READ);
             requireSelection(assignee, job);
             if (!job.equals(id(in, "jobId"))
                     || !item.staff_id().equals(id(in, "staffId"))
@@ -444,7 +450,7 @@ final class Db03StaffCases {
     }
 
     private String owner(Db03Actor a, StaffStore.StaffGetView employee, JsonNode in) {
-        access.require(a, MEMORY);
+        access.require(a, STAFF_MEMORY);
         if ("staff".equals(choice(in, "scope", "staff", "personal"))) {
             staff.requireSupervisor(a, employee);
             return null;
@@ -459,7 +465,7 @@ final class Db03StaffCases {
         String owner = owner(a, staff.profile(a, id), in);
         var result = new ArrayList<ObjectNode>();
         for (var row : db.staff.list(new StaffStore.StaffMemories(a.tenant(), id, owner))) {
-            var body = access.content(a, MEMORY, row.content_id());
+            var body = access.content(a, STAFF_MEMORY, row.content_id());
             result.add(
                     body.put("memoryId", row.memory_id())
                             .put("revision", row.revision())
@@ -478,7 +484,9 @@ final class Db03StaffCases {
     }
 
     Object edit(Db03Actor a, String op, JsonNode in) {
-        String t = a.tenant(), employee = id(in, "staffId"), memory = id(in, "memoryId");
+        String t = a.tenant();
+        String employee = id(in, "staffId");
+        String memory = id(in, "memoryId");
         boolean deleting = op.endsWith("delete");
         if (deleting) write(in, "staffId", "memoryId", "evidence");
         else write(in, "staffId", "memoryId", "scope", "text", "pinned", "evidence");
@@ -516,7 +524,7 @@ final class Db03StaffCases {
                                 a.actor(),
                                 pinned ? 1 : 0,
                                 deleting ? "deleted" : "current",
-                                access.putContent(a, MEMORY, details),
+                                access.putContent(a, STAFF_MEMORY, details),
                                 System.currentTimeMillis())));
         if (old != null) retireSelection(t, employee, owner, memory, next - 1);
         return Map.of("memoryId", memory, "revision", next, "deleted", deleting);
@@ -525,7 +533,7 @@ final class Db03StaffCases {
     private void retireSelection(String tenant, String employee, String owner, String memory, long revision) {
         for (var item :
                 db.staff.list(new StaffStore.StaffActiveSelections(tenant, employee, owner))) {
-            var selection = access.load(tenant, "staff.selection", item.memory_selection());
+            var selection = access.load(tenant, STAFF_SELECTION, item.memory_selection());
             for (var note : Fields.list(selection, "used", 5)) {
                 if (memory.equals(id(note, "memoryId")) && revision == Fields.positive(note, "revision")) {
                     changed(
@@ -557,7 +565,7 @@ final class Db03StaffCases {
         var points = question.codePoints().filter(Character::isLetterOrDigit).distinct().boxed()
                 .collect(java.util.stream.Collectors.toSet());
         for (var row : series) {
-            String text = Fields.string(access.load(tenant, MEMORY, row.content_id()), "text");
+            String text = Fields.string(access.load(tenant, STAFF_MEMORY, row.content_id()), "text");
             long matches = text.codePoints().distinct().filter(points::contains).count();
             notes.add(
                     new Note(

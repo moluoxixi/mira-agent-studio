@@ -27,6 +27,14 @@ import java.util.function.BiConsumer;
 
 /** The original submission, local command and external delivery have different idempotency keys. */
 final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
+    private static final String JOBS_SUBMIT = "jobs.submit";
+    private static final String MODELS_USE = "models.use";
+    private static final String JOBS_RETRY = "jobs.retry";
+    private static final String JOBS_RESUME = "jobs.resume";
+    private static final String JOBS_SUPPLY = "jobs.supply";
+    static final String JOBS_READ = "jobs.read";
+    private static final String JOBS_ANSWER = "jobs.answer";
+    private static final String JOBS_CANCEL = "jobs.cancel";
     static final Map<String, Set<String>> ROUTES = Map.of("jobs", Set.of(
             "submit", "list", "read", "events", "answer", "cancel", "retry", "supply", "resume", "upload", "download", "export",
             "delivery", "deliver", "inbox", "receive"));
@@ -56,7 +64,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
     }
 
     DeploymentSelection resolveIntake(Db03Actor a, JsonNode input) {
-        access.require(a, "jobs.submit");
+        access.require(a, JOBS_SUBMIT);
         return deployments.resolve(a, input, "chat");
     }
 
@@ -85,8 +93,8 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
     }
 
     private void requireKnowledgeRoute(Db03Actor a, String basisId, long revision) {
-        access.require(a, "jobs.submit");
-        access.require(a, "models.use");
+        access.require(a, JOBS_SUBMIT);
+        access.require(a, MODELS_USE);
         var selected = deployments.current(a, basisId, "chat", false);
         if (!Db03Bindings.fields(selected.basis()).contains("knowledge") || !selected.config().has("knowledgeRevision"))
             throw Failure.forbidden();
@@ -106,7 +114,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
 
     // An exact replay checks its original receipt, even if the default route has changed.
     private PendingUse pendingUse(Db03Actor a, JsonNode in) {
-        access.require(a, "jobs.submit");
+        access.require(a, JOBS_SUBMIT);
         var submission = Fields.id(in, "submissionId");
         var prior =
                 db.jobs.read(new JobsStore.JobOriginal(a.tenant(), a.actor(), "chat", submission));
@@ -116,7 +124,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
             var receipt = access.content(a, "submission", prior.receipt_id());
             return new PendingUse(receipt.path("selection"), prior.job_id());
         }
-        access.require(a, "models.use");
+        access.require(a, MODELS_USE);
         var selected =
                 in.has("sessionId")
                         ? jobAccess.binding(
@@ -134,7 +142,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
     }
 
     Object handle(Db03Actor a, String op, JsonNode in) {
-        if (enterprise != null && op.equals("jobs.submit")) {
+        if (enterprise != null && JOBS_SUBMIT.equals(op)) {
             var pending = db.transaction(() -> pendingUse(a, in));
             if (pending != null) {
                 java.util.function.Predicate<JsonNode> allowed;
@@ -144,7 +152,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                     if (failure.status != 503 || pending.original() == null) throw failure;
                     return db.transaction(
                             () -> {
-                                access.require(a, "jobs.submit");
+                                access.require(a, JOBS_SUBMIT);
                                 return Db03JobEvents.summary(
                                         jobAccess.requireJob(a, pending.original(), true));
                             });
@@ -160,18 +168,18 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         }
         if (enterprise != null
                 && Set.of(
-                                "jobs.retry",
-                                "jobs.resume",
-                                "jobs.supply",
-                                "jobs.read",
-                                "jobs.answer",
+                                JOBS_RETRY,
+                                JOBS_RESUME,
+                                JOBS_SUPPLY,
+                                JOBS_READ,
+                                JOBS_ANSWER,
                                 "jobs.export",
                                 "jobs.events")
                         .contains(op)) {
             var selected =
                     db.transaction(
                             () -> {
-                                access.require(a, op.equals("jobs.answer") ? "jobs.read" : op);
+                                access.require(a, JOBS_ANSWER.equals(op) ? JOBS_READ : op);
                                 var row = requireJob(a, Fields.id(in, "jobId"));
                                 return row.tool() == null
                                         ? null
@@ -179,14 +187,14 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                             });
             if (selected != null
                     && (!ToolBinding.builtin(selected)
-                            || Set.of("jobs.retry", "jobs.resume", "jobs.supply").contains(op)))
+                            || Set.of(JOBS_RETRY, JOBS_RESUME, JOBS_SUPPLY).contains(op)))
                 enterprise.checkUse(a, selected);
         }
         return switch (op) {
-            case "jobs.submit" -> db.transaction(() -> submit(a, in, "chat"));
+            case JOBS_SUBMIT -> db.transaction(() -> submit(a, in, "chat"));
             case "jobs.delivery", "jobs.deliver", "jobs.inbox", "jobs.receive" -> recipients.handle(a, op, in);
             case "jobs.upload" -> access.command(a, op, in, () -> files.upload(a, in));
-            case "jobs.cancel", "jobs.retry", "jobs.supply", "jobs.resume" -> {
+            case JOBS_CANCEL, JOBS_RETRY, JOBS_SUPPLY, JOBS_RESUME -> {
                 var response = access.command(a, op, in, () -> command(a, op, in));
                 yield db.transaction(() -> {
                     requireJob(a, Fields.id(in, "jobId"));
@@ -194,7 +202,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                 });
             }
             default -> db.transaction(() -> {
-                access.require(a, op.equals("jobs.answer") ? "jobs.read" : op);
+                access.require(a, JOBS_ANSWER.equals(op) ? JOBS_READ : op);
                 return read(a, op, in);
             });
         };
@@ -203,7 +211,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
     private Object read(Db03Actor a, String op, JsonNode in) {
         switch (op) {
             case "jobs.list" -> {
-                access.require(a, "jobs.read");
+                access.require(a, JOBS_READ);
                 Fields.shape(in);
                 var result = object();
                 var items = result.putArray("items");
@@ -272,11 +280,11 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
             case "jobs.events" -> {
                 return events.page(a, requireJob(a, Fields.id(in, "jobId")), in);
             }
-            case "jobs.answer" -> {
+            case JOBS_ANSWER -> {
                 Fields.shape(in, "jobId");
                 return answer(a, Fields.id(in, "jobId"));
             }
-            case "jobs.read" -> {
+            case JOBS_READ -> {
                 Fields.shape(in, "jobId");
                 String id = Fields.id(in, "jobId");
                 var row = requireJob(a, id);
@@ -304,7 +312,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                     var documents = result.putArray("files");
                     for (var file : uses) documents.add(files.file(a, file.file_id(), false));
                 }
-                if (row.state().equals("failed"))
+                if ("failed".equals(row.state()))
                     result.put(
                             "retryable",
                             found(
@@ -315,7 +323,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                                                                     row.attempt_id())))
                                             .retryable()
                                     == 1);
-                if (row.state().equals("succeeded")) result.set("answer", events.answer(a, row));
+                if ("succeeded".equals(row.state())) result.set("answer", events.answer(a, row));
                 if (reviewPending(row)) result.put("reviewPending", true);
                 purchases.project(row, result);
                 return result;
@@ -448,9 +456,10 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
 
     ObjectNode submit(Db03Actor a, JsonNode in, String channel) {
         if (!Thread.holdsLock(db)) throw new IllegalStateException("Submission must be transactional");
-        access.require(a, "jobs.submit");
+        access.require(a, JOBS_SUBMIT);
         String submission = Fields.id(in, "submissionId");
-        String digest = Secrets.digest(in), t = a.tenant();
+        String digest = Secrets.digest(in);
+        String t = a.tenant();
         var prior = db.jobs.read(new JobsStore.JobOriginal(t, a.actor(), channel, submission));
         if (prior != null) {
             jobAccess.requireJob(a, prior.job_id(), true);
@@ -464,13 +473,16 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         if (confirmed != null && (!"chat".equals(channel) || !confirmed.isObject() || !in.has("basisId")))
             throw Failure.invalid();
         PlainText.require(text(in, "text", 32000), 32000);
-        String id = Database.id(), attempt = Database.id(), purpose = purpose(channel);
+        String id = Database.id();
+        String attempt = Database.id();
+        String purpose = purpose(channel);
         String sessionId = follow ? Fields.id(in, "sessionId") : Database.id();
-        long now = System.currentTimeMillis(), round = 1;
+        long now = System.currentTimeMillis();
+        long round = 1;
         long due = in.has("due") ? Fields.positive(in, "due") : 0;
-        if (due != 0 && (!channel.equals("chat") || due <= now || due > now + 365L * 86400000)) throw Failure.invalid();
-        var fileIds = in.has("fileIds") ? ids(in, "fileIds", channel.equals("intake") ? 13 : 4) : List.<String>of();
-        if (channel.equals("intake") && fileIds.size() != 13) throw Failure.invalid();
+        if (due != 0 && (!"chat".equals(channel) || due <= now || due > now + 365L * 86400000)) throw Failure.invalid();
+        var fileIds = in.has("fileIds") ? ids(in, "fileIds", "intake".equals(channel) ? 13 : 4) : List.<String>of();
+        if ("intake".equals(channel) && fileIds.size() != 13) throw Failure.invalid();
         var citations = in.has("citationIds") ? ids(in, "citationIds", 12) : List.<String>of();
         JsonNode requested = in.get("tool");
         if (requested != null) ToolBinding.validate(requested);
@@ -488,14 +500,14 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
             throw new Failure(409, "SUBMISSION_CONFLICT");
         }
         if (in.has("recipient") && (follow || !"chat".equals(channel))) throw Failure.forbidden();
-        access.require(a, "models.use");
+        access.require(a, MODELS_USE);
         DeploymentSelection selected;
         if (follow) {
             var session = found(db.jobs.read(new JobsStore.ChatGet(t, sessionId)));
             selected = jobAccess.binding(a, session);
             deployments.checkFollowUp(a, session);
             if (!channel.equals(session.channel())
-                    || !selected.basis().state().equals("active")
+                    || !"active".equals(selected.basis().state())
                     || session.round() != expectedRound) throw conflict();
             var previous = requireJob(a, session.latest_job());
             if (!Db03JobEvents.TERMINAL.contains(previous.state()))
@@ -541,7 +553,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         }
         var allowed = Db03Bindings.fields(selected.basis());
         boolean collaborating = jobAccess.checkCollaboration(a, selected, false);
-        if (collaborating && purpose.equals("a2a")) throw Failure.forbidden();
+        if (collaborating && "a2a".equals(purpose)) throw Failure.forbidden();
         if (!fileIds.isEmpty() && !allowed.contains("files")) throw Failure.forbidden();
         if (!citations.isEmpty() && (knowledge == null || !allowed.contains("knowledge")
                 || !selected.config().has("knowledgeRevision"))) throw Failure.forbidden();
@@ -553,7 +565,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                 if (edge.path("inventory").asBoolean(false)) throw Failure.forbidden();
         }
         boolean purchase = Db03PurchaseSteps.TOOL.equals(tool);
-        if (purchase && channel.equals("staff") && (!fileIds.isEmpty() || collaborating)) throw Failure.forbidden();
+        if (purchase && "staff".equals(channel) && (!fileIds.isEmpty() || collaborating)) throw Failure.forbidden();
         if (purchase && !Set.of("chat", "staff").contains(channel)) throw Failure.forbidden();
         String state = review || purchase ? "queued" : tool != null ? "waiting" : needsInput ? "needs_input" : "queued";
         var authority = object().put("sessionId", a.sessionId()).put("epoch", a.identityEpoch());
@@ -584,7 +596,10 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                                 t, id, 1, access.putContent(a, "job-input", in), digest)));
         if (in.has("recipient")) recipients.designate(a, id, Fields.id(in, "recipient"));
         int position = 0;
-        for (String file : fileIds) files.attach(a, id, file, ++position);
+        for (String file : fileIds) {
+            position++;
+            files.attach(a, id, file, position);
+        }
         if (!fileIds.isEmpty()) files.context(a, id);
         for (String citation : citations) {
             knowledge.citation(a, citation, selected.id());
@@ -599,8 +614,8 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                             new JobsStore.JobStep(
                                     t, id, "review", tool == null ? "input" : tool, "open")));
         }
-        if (state.equals("queued"))
-            runtime.enqueue(a, selected, id, review || purchase || channel.equals("intake") ? id : sessionId, due);
+        if ("queued".equals(state))
+            runtime.enqueue(a, selected, id, review || purchase || "intake".equals(channel) ? id : sessionId, due);
         else waitFor(t, id, tool, now);
         var receipt = Db03JobEvents.summary(found(db.jobs.read(new JobsStore.JobGet(t, id))));
         receipt.set("selection", selected.summary());
@@ -644,13 +659,13 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
     }
 
     void cancelInbound(Db03Actor a, String job, String request) {
-        access.require(a, "jobs.cancel");
+        access.require(a, JOBS_CANCEL);
         var row = requireJob(a, job);
         if (!"a2a".equals(row.channel())) throw Failure.invisible();
         if (!"cancelled".equals(row.state()))
             command(
                     a,
-                    "jobs.cancel",
+                    JOBS_CANCEL,
                     object().put("requestId", request)
                             .put("jobId", job)
                             .put("expectedRevision", row.revision()));
@@ -662,7 +677,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         if (!"staff".equals(row.channel())) throw Failure.invisible();
         command(
                 a,
-                "jobs.resume",
+                JOBS_RESUME,
                 object().put("requestId", Database.id())
                         .put("jobId", jobId)
                         .put("expectedRevision", row.revision())
@@ -691,7 +706,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         if (!a.sessionId().startsWith("staff:")) throw Failure.forbidden();
         var row = toolJob(a, jobId, Db03PurchaseSteps.TOOL);
         if (!"staff".equals(row.channel())) throw Failure.invisible();
-        return command(a, "jobs.retry", object().put("requestId", requestId).put("jobId", jobId)
+        return command(a, JOBS_RETRY, object().put("requestId", requestId).put("jobId", jobId)
                 .put("expectedRevision", expectedRevision));
     }
 
@@ -701,14 +716,16 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
     }
 
     private ObjectNode command(Db03Actor a, String op, JsonNode in) {
-        if (op.equals("jobs.supply")) write(in, "jobId", "text");
-        else if (op.equals("jobs.resume")) write(in, "jobId", "receiptOnly");
+        if (JOBS_SUPPLY.equals(op)) write(in, "jobId", "text");
+        else if (JOBS_RESUME.equals(op)) write(in, "jobId", "receiptOnly");
         else write(in, "jobId");
-        String id = Fields.id(in, "jobId"), t = a.tenant();
+        String id = Fields.id(in, "jobId");
+        String t = a.tenant();
         var row = requireJob(a, id);
         latest(row);
         revision(in, row.revision());
-        String state = row.state(), attempt = row.attempt_id();
+        String state = row.state();
+        String attempt = row.attempt_id();
         var current = found(db.jobs.read(new JobsStore.JobExecution(t, id, attempt)));
         String execution = current.execution_id();
         long now = System.currentTimeMillis();
@@ -722,24 +739,24 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                                 a.actor(),
                                 row.revision(),
                                 now)));
-        if (op.equals("jobs.cancel")) {
+        if (JOBS_CANCEL.equals(op)) {
             var step = purchases.dispatch(row);
             if (step != null && (!"waiting".equals(state) || step.call_id() != null))
                 throw conflict();
-            if (state.equals("ready")) {
+            if ("ready".equals(state)) {
                 if (enterprise == null) throw conflict();
                 enterprise.cancelRead(a, id);
                 return Db03JobEvents.summary(found(db.jobs.read(new JobsStore.JobGet(t, id))));
             }
-            if (state.equals("queued") || state.equals("running")) runtime.cancel(t, execution);
-            else if (!state.equals("needs_input") && !state.equals("waiting")) throw conflict();
+            if ("queued".equals(state) || "running".equals(state)) runtime.cancel(t, execution);
+            else if (!"needs_input".equals(state) && !"waiting".equals(state)) throw conflict();
             db.jobs.write(new JobsStore.JobEndWait(now, t, id));
             if (reviewStep(row) != null) collaboration().cancel(t, id);
             return Db03JobEvents.summary(events.transition(row, attempt, "cancelled", false));
         }
         if (Db03JobEvents.future(row)) throw conflict();
-        if (op.equals("jobs.supply")) {
-            if (!state.equals("needs_input")) throw conflict();
+        if (JOBS_SUPPLY.equals(op)) {
+            if (!"needs_input".equals(state)) throw conflict();
             var material = object().put("text", PlainText.require(text(in, "text", 32000), 32000));
             changed(
                     db.jobs.write(
@@ -750,8 +767,8 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                                     access.putContent(a, "job-input", material),
                                     Secrets.digest(material))));
         } else {
-            if (op.equals("jobs.retry")) {
-                if (!state.equals("failed") || current.retryable() != 1) throw conflict();
+            if (JOBS_RETRY.equals(op)) {
+                if (!"failed".equals(state) || current.retryable() != 1) throw conflict();
                 var pending = purchases.dispatch(row);
                 if (pending != null) {
                     rebind(a, row);
@@ -760,7 +777,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                     return purchaseState(a, id);
                 }
             } else {
-                if (!state.equals("receipt")) throw conflict();
+                if (!"receipt".equals(state)) throw conflict();
                 String receipt = receipt(a, row);
                 if (in.has("receiptOnly") && Fields.bool(in, "receiptOnly")) {
                     if (reviewStep(row) != null) throw new Failure(409, "REVIEW_REQUIRED");
@@ -775,7 +792,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                                     new JobsStore.JobStep(t, id, "report", "report", "open")));
             }
         }
-        if (!op.equals("jobs.supply") || reviewStep(row) != null) {
+        if (!JOBS_SUPPLY.equals(op) || reviewStep(row) != null) {
             attempt = Database.id();
             execution = attempt;
             changed(
@@ -851,7 +868,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
     private String prompt(Db03Actor a, JobsStore.JobGetView row) {
         String job = row.job_id();
         requireJob(a, job);
-        if (row.channel().equals("staff")) {
+        if ("staff".equals(row.channel())) {
             if (staffEvidence == null) throw Failure.forbidden();
             staffEvidence.accept(a, job);
         }
@@ -890,7 +907,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         var row = execution(tenant, executionId);
         var a = jobAccess.sender(row);
         requireJob(a, row.job_id());
-        access.require(a, "models.use");
+        access.require(a, MODELS_USE);
     }
 
     private record Dispatch(Db03Actor actor, DeploymentSelection selection, String text, String attempt, String job, String question,
@@ -903,8 +920,8 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                         () -> {
                             var row = execution(tenant, executionId);
                             var a = jobAccess.sender(row);
-                            access.require(a, "models.use");
-                            if (!row.state().equals("queued")) throw conflict();
+                            access.require(a, MODELS_USE);
+                            if (!"queued".equals(row.state())) throw conflict();
                             String turn = prompt(tenant, executionId);
                             if (!context.equals(turn) && !context.endsWith("用户\n" + turn))
                                 throw Failure.forbidden();
@@ -979,7 +996,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                     var row = execution(tenant, executionId);
                     if (!"running".equals(row.state())
                             || !dispatch.attempt().equals(row.attempt_id())) throw conflict();
-                    access.require(dispatch.actor(), "models.use");
+                    access.require(dispatch.actor(), MODELS_USE);
                     requireJob(dispatch.actor(), row.job_id());
                     prompt(tenant, executionId);
                 },
@@ -1011,7 +1028,8 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         }
         if (preflight(row) != null) {
             if (!Db03Collaboration.SAVED.equals(answer)) throw Failure.forbidden();
-            String job = row.job_id(), tool = row.tool();
+            String job = row.job_id();
+            String tool = row.tool();
             changed(
                     db.jobs.write(
                             new JobsStore.JobChangeStep(
@@ -1142,7 +1160,7 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
                                 "tool",
                                 step.revision(),
                                 call)));
-        if (row.state().equals("cancelled")) return;
+        if ("cancelled".equals(row.state())) return;
         if (Db03JobEvents.TERMINAL.contains(state) && reviewStep(row) != null)
             collaboration().cancel(a.tenant(), jobId);
         if (!row.state().equals(state)) events.transition(row, row.attempt_id(), state, false);

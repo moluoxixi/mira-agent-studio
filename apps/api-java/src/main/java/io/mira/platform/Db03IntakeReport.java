@@ -116,7 +116,8 @@ final class Db03IntakeReport {
         proof.add(manifest.manifest_digest());
         var texts = uses.stream().map(file -> files.source(actor, file).text()).toList();
         var excerpts = new HashMap<Integer,String>();
-        String first = receipt("intake-first", proof), last = receipt("intake-last", proof);
+        String first = receipt("intake-first", proof);
+        String last = receipt("intake-last", proof);
         if (first != null) excerpts.putAll(verified(first, 1, 12, texts, false));
         if (last != null) excerpts.putAll(verified(last, 13, 13, texts, false));
         String digest = Secrets.hash(proof.toArray(String[]::new));
@@ -164,8 +165,10 @@ final class Db03IntakeReport {
         if ("report".equals(phase)) {
             input.append(COMBINE);
             int i = 0;
-            for (var item : evidence().path("items"))
-                input.append('\n').append(LABELS.get(i++)).append(item.path("excerpt").textValue());
+            for (var item : evidence().path("items")) {
+                input.append('\n').append(LABELS.get(i)).append(item.path("excerpt").textValue());
+                i++;
+            }
         } else {
             sufficient(Set.of("both", "first", "last").contains(phase));
             input.append(EXTRACT);
@@ -193,7 +196,8 @@ final class Db03IntakeReport {
     }
 
     private JobsStore.JobGetView queue(Consumer<String> enqueue) {
-        String tenant = actor.tenant(), attempt = row.attempt_id();
+        String tenant = actor.tenant();
+        String attempt = row.attempt_id();
         var previous = found(db.jobs.read(new JobsStore.JobExecution(tenant, job, attempt)));
         changed(db.jobs.write(new JobsStore.JobAttemptState("succeeded", 0, tenant, job, attempt)));
         String next = Database.id();
@@ -247,7 +251,8 @@ final class Db03IntakeReport {
 
     void complete(String answer, Consumer<String> enqueue) {
         String step = "report".equals(phase) ? "intake-report" : "last".equals(phase) ? "intake-last" : "intake-first";
-        String attempt = row.attempt_id(), tenant = actor.tenant();
+        String attempt = row.attempt_id();
+        String tenant = actor.tenant();
         var saved = db.jobs.read(new JobsStore.JobStepInfo(tenant, job, step));
         if (saved == null)
             changed(db.jobs.write(new JobsStore.JobStep(tenant, job, step, "intake", "open")));

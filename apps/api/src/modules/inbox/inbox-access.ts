@@ -27,6 +27,7 @@ function jobPath(feed: Feed, id: string) {
     jobSourcesVisible(team, j, me.id)
   )
     return 'tasks/item/' + j.id
+  return undefined
 }
 
 // Old impact rows can outlive the responsibility that generated them.
@@ -72,6 +73,7 @@ function destination(feed: Feed, items: ImpactItem[]) {
       if (task) return task
     }
   }
+  return undefined
 }
 export function accessTodos(feed: Feed) {
   const { me, team, store, scope, now, add } = feed

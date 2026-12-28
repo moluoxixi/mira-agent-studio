@@ -16,6 +16,7 @@ import java.util.Set;
 
 /** The directory is a projection. Every description also needs the current source and one complete grant. */
 final class Db03Capabilities {
+    private static final String CAPABILITIES_DESCRIBE = "capabilities.describe";
     static final Map<String, Set<String>> ROUTES = Map.of("capabilities", Set.of("describe"));
     private final Database db;
     private final Db03Access access;
@@ -58,7 +59,7 @@ final class Db03Capabilities {
         descriptions = value;
     }
 
-    private ObjectNode reviewed(Db03Actor a, ObjectNode result) {
+    ObjectNode reviewed(Db03Actor a, ObjectNode result) {
         if (descriptions == null) return result;
         String id = result.path("capabilityId").asText();
         String digest = result.path("definition").path("digest").asText();
@@ -71,7 +72,7 @@ final class Db03Capabilities {
     }
 
     Object handle(Db03Actor a, String operation, JsonNode input) {
-        if (!"capabilities.describe".equals(operation)) throw Failure.invisible();
+        if (!CAPABILITIES_DESCRIBE.equals(operation)) throw Failure.invisible();
         return describe(a, input);
     }
 
@@ -79,10 +80,14 @@ final class Db03Capabilities {
         return gateway != null && gateway.sync(a);
     }
 
-    Map<String, ObjectNode> lookup(Db03Actor a, List<ObjectNode> refs) {
+    Map<String, ObjectNode> lookupGateway(Db03Actor a, List<ObjectNode> refs) {
         if (refs.isEmpty() || gateway == null) return Map.of();
-        var results = gateway.lookup(a, refs);
-        if (descriptions != null)
+        return gateway.lookup(a, refs);
+    }
+
+    Map<String, ObjectNode> lookup(Db03Actor a, List<ObjectNode> refs) {
+        var results = lookupGateway(a, refs);
+        if (descriptions != null && !results.isEmpty())
             db.transaction(
                     () -> {
                         for (var item : results.values()) reviewed(a, item);
@@ -133,7 +138,7 @@ final class Db03Capabilities {
         long epoch =
                 db.transaction(
                         () -> {
-                            access.require(a, "capabilities.describe");
+                            access.require(a, CAPABILITIES_DESCRIBE);
                             return access.member(a, scope);
                         });
         try {
@@ -142,7 +147,7 @@ final class Db03Capabilities {
                 if (descriptions == null) return result;
                 return db.transaction(
                         () -> {
-                            access.require(a, "capabilities.describe");
+                            access.require(a, CAPABILITIES_DESCRIBE);
                             access.require(a, "enterprise.read");
                             access.require(a, "onboarding.readResult");
                             if (epoch != access.member(a, scope)) throw Failure.invisible();
@@ -151,18 +156,18 @@ final class Db03Capabilities {
             }
             return db.transaction(
                     () -> {
-                        access.require(a, "capabilities.describe");
+                        access.require(a, CAPABILITIES_DESCRIBE);
                         if (epoch != access.member(a, scope)) throw Failure.invisible();
                         return local(a, ref);
                     });
         } catch (Failure e) {
-            if (e.status >= 500) throw e;
+            if (e.isServerError()) throw e;
             throw Failure.invisible();
         }
     }
 
     ObjectNode local(Db03Actor a, JsonNode ref) {
-        access.require(a, "capabilities.describe");
+        access.require(a, CAPABILITIES_DESCRIBE);
         String kind = Fields.string(ref, "kind");
         long version = Fields.positive(ref, "version");
         return reviewed(

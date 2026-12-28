@@ -192,5 +192,7 @@ export function outbound(provider, dataset, query) {
       return ['/v1/datasets/' + dataset + '/retrieve', { query }]
     case 'fastgpt':
       return ['/api/core/dataset/search', { scope: { datasetIds: [dataset] }, query: { text: query } }]
+    default:
+      throw Error('unexpected adapter')
   }
 }

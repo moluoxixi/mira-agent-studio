@@ -97,7 +97,7 @@ final class Db03StaffInventory implements InventoryAuthorization {
                             .put("id", id(entry, "id"))
                             .put("sku", Fields.string(entry, "sku"));
         } catch (Failure hidden) {
-            if (hidden.status >= 500) throw hidden;
+            if (hidden.isServerError()) throw hidden;
         }
     }
 
@@ -133,7 +133,8 @@ final class Db03StaffInventory implements InventoryAuthorization {
         Fields.shape(decision, "state", "tenant", "team", "actor", "client", "issuer", "assignment",
                 "mode", "position", "sku", "basis", "issuedAt", "expiresAt");
         long now = System.currentTimeMillis() / 1000;
-        long issued = Fields.positive(decision, "issuedAt"), until = Fields.positive(decision, "expiresAt");
+        long issued = Fields.positive(decision, "issuedAt");
+        long until = Fields.positive(decision, "expiresAt");
         String basis = id(decision, "basis");
         if (issued > now + 1 || until <= now || until <= issued || until - issued > 5 || basis.length() != 43
                 || !actor.tenant().equals(id(decision, "tenant")) || !actor.space().equals(id(decision, "team"))

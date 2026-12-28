@@ -46,7 +46,7 @@ final class Db03Rates {
                     "agent", "model", "job", "staff");
             String target = DomainInput.text(limit, "subject", 128);
             String period = Fields.choice(limit, "period", "day", "month", "lifetime");
-            if (scope.equals("tenant") && !tenant.equals(target)) throw Failure.invalid();
+            if ("tenant".equals(scope) && !tenant.equals(target)) throw Failure.invalid();
             long maximum = Fields.nonNegativeInteger(limit, "limitE8");
             boolean resource = RESOURCES.contains(scope);
             if (resource && !"*".equals(target)) Fields.id(limit, "subject");
@@ -92,7 +92,8 @@ final class Db03Rates {
         }
 
         List<String> matches(Db03Actor actor, BudgetStore.BudgetRulesView rule, String purpose) {
-            String target = rule.subject(), kind = rule.dimension();
+            String target = rule.subject();
+            String kind = rule.dimension();
             String subject = switch (kind) {
                 case "tenant" -> actor.tenant();
                 case "space" -> actor.space();
@@ -115,8 +116,8 @@ final class Db03Rates {
         ZoneId zone = config.has("budgetZone") ? ZoneId.of(Fields.string(config, "budgetZone"))
                 : ZoneId.systemDefault();
         var date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
-        if (period.equals("lifetime")) return new long[] {0, 9_007_199_254_740_991L};
-        boolean month = period.equals("month");
+        if ("lifetime".equals(period)) return new long[] {0, Fields.MAX_SAFE_INTEGER};
+        boolean month = "month".equals(period);
         if (month) date = date.withDayOfMonth(1);
         var end = month ? date.plusMonths(1) : date.plusDays(1);
         return new long[]{date.atStartOfDay(zone).toInstant().toEpochMilli(),
@@ -187,17 +188,17 @@ final class Db03Rates {
 
     private void reject(Db03Actor actor, String origin, long rule, String kind) {
         db.afterRejection(() -> alert(actor, origin, rule, kind));
-        if (kind.equals("unpriced")) throw new Failure(503, "PRICE_UNAVAILABLE");
+        if ("unpriced".equals(kind)) throw new Failure(503, "PRICE_UNAVAILABLE");
         throw new Failure(429, "BUDGET_EXCEEDED");
     }
 
     private static boolean matches(String purpose, long maximum, String unit, long rate, Long tokenRate) {
         if (purpose.startsWith("model."))
-            return unit.equals("token") && (tokenRate == null || rate == tokenRate);
-        if (purpose.startsWith("knowledge.") || purpose.startsWith("enterprise.") || purpose.equals("a2a.send"))
-            return unit.equals("request") && rate == maximum;
+            return "token".equals(unit) && (tokenRate == null || rate == tokenRate);
+        if (purpose.startsWith("knowledge.") || purpose.startsWith("enterprise.") || "a2a.send".equals(purpose))
+            return "request".equals(unit) && rate == maximum;
         // The rehearsal runtime reports direct E8 amounts, not provider clock measurements.
-        if (purpose.startsWith("runtime.")) return unit.equals("E8") && rate == 1;
+        if (purpose.startsWith("runtime.")) return "E8".equals(unit) && rate == 1;
         return true;
     }
 

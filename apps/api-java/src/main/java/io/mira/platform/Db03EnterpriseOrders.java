@@ -24,12 +24,17 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Claims one original tool call and one short-lived dispatch permit per attempt. */
 final class Db03EnterpriseOrders {
-    private static final String READ = "enterprise.read";
+    private static final String ENTERPRISE_CONFIRM = "enterprise.confirm";
+    private static final String STOCK_SUBMIT = "stock.submit";
+    private static final String STOCK_READ = "stock.read";
+    private static final String STOCK_CANCEL = "stock.cancel";
+    private static final String STOCK_RECEIPT = "stock.receipt";
+    static final String READ = "enterprise.read";
     private static final String WRITE = "enterprise.write";
-    private static final String RECEIPT = "enterprise.receipt";
+    private static final String RECEIPT_ACTION = "enterprise.receipt";
     static final String INPUT = "enterprise-arguments";
     static final String SESSION = "enterprise-caller";
-    static final String ENVELOPE = "enterprise-delivery";
+    static final String DELIVERY_ENVELOPE = "enterprise-delivery";
     static final String OUTPUT = "enterprise-outcome";
     private static final Set<String> CLOSED = Set.of("succeeded", "rejected", "cancelled", "failed");
     private static final Set<String> STATUSES = Set.of("pending", "approved", "done", "rejected", "cancelled", "denied");
@@ -61,7 +66,7 @@ final class Db03EnterpriseOrders {
     Object handle(Db03Actor actor, String operation, JsonNode input) {
         return switch (operation) {
             case "enterprise.prepare" -> prepare(actor, input);
-            case "enterprise.confirm" -> confirm(actor, input);
+            case ENTERPRISE_CONFIRM -> confirm(actor, input);
             case "enterprise.dispatch", "enterprise.continue" -> dispatch(actor, operation, input);
             case "enterprise.receipt" -> receipt(actor, input);
             default -> throw Failure.invisible();
@@ -84,21 +89,23 @@ final class Db03EnterpriseOrders {
                                 actor.space(),
                                 actor.actor(),
                                 System.currentTimeMillis()))) {
-            String job = row.job_id(), tool = row.tool(), state = row.state();
+            String job = row.job_id();
+            String tool = row.tool();
+            String state = row.state();
             try {
                 var binding = jobs.binding(actor, job, tool);
                 if (Set.of("waiting", "confirm", "ready", "interaction_required", "failed").contains(state)) {
                     if (!permissions.contains(WRITE) || ("cancel_outbound".equals(tool)
                             && !permissions.contains("enterprise.cancel"))) continue;
                     if (binding.path("policy").path("intent").asBoolean()
-                            && !permissions.contains("enterprise.confirm")) continue;
+                            && !permissions.contains(ENTERPRISE_CONFIRM)) continue;
                 }
                 if ("receipt".equals(state) && !permissions.contains("jobs.resume")) continue;
                 if ("failed".equals(state) && (!permissions.contains("jobs.retry")
                         || !jobs.purchaseState(actor, job).path("retryable").asBoolean())) continue;
                 result.add(DomainInput.object().put("jobId", job).put("tool", tool).put("state", state));
             } catch (Failure revoked) {
-                if (revoked.status >= 500) throw revoked;
+                if (revoked.isServerError()) throw revoked;
             }
         }
         return result;
@@ -107,21 +114,20 @@ final class Db03EnterpriseOrders {
     private static String action(String tool, JsonNode args) {
         String action = Db03ToolPolicy.warehouse(tool).action();
         switch (action) {
-            case "stock.submit" -> {
+            case STOCK_SUBMIT -> {
                 shape(args, "sku", "quantity");
-                if (!args.path("quantity").isIntegralNumber() || positive(args, "quantity") > 20)
-                    throw Failure.invalid();
+                if (positive(args, "quantity") > 20) throw Failure.invalid();
             }
-            case "stock.read" -> shape(args, "sku");
-            case "stock.cancel" -> {
+            case STOCK_READ -> shape(args, "sku");
+            case STOCK_CANCEL -> {
                 shape(args, "original");
                 id(args, "original");
-                return "stock.cancel";
+                return STOCK_CANCEL;
             }
-            case "stock.receipt" -> {
+            case STOCK_RECEIPT -> {
                 shape(args, "operationId");
                 id(args, "operationId");
-                return "stock.receipt";
+                return STOCK_RECEIPT;
             }
             default -> throw Failure.invalid();
         }
@@ -171,7 +177,7 @@ final class Db03EnterpriseOrders {
 
     private void original(Db03Actor actor, JsonNode args, boolean consumed) {
         access.require(actor, "enterprise.cancel");
-        access.require(actor, RECEIPT);
+        access.require(actor, RECEIPT_ACTION);
         var source =
                 db.enterprise.read(
                         new EnterpriseStore.EnterpriseByOperation(
@@ -182,7 +188,7 @@ final class Db03EnterpriseOrders {
                                 id(args, "original")));
         if (source == null) throw Failure.invisible();
         var order = owned(actor, source.call_id());
-        if (!"stock.submit".equals(order.action())) throw Failure.invisible();
+        if (!STOCK_SUBMIT.equals(order.action())) throw Failure.invisible();
         jobs.requireReceipt(actor, order.job_id(), order.tool());
         expect(
                 consumed
@@ -201,8 +207,8 @@ final class Db03EnterpriseOrders {
         access.require(actor, WRITE);
         jobs.requireTool(actor, item.job_id(), item.tool());
         if (actor.sessionId().startsWith("staff:")) duty(actor, item);
-        if ("stock.receipt".equals(item.action())) access.require(actor, RECEIPT);
-        if ("stock.cancel".equals(item.action())) {
+        if (STOCK_RECEIPT.equals(item.action())) access.require(actor, RECEIPT_ACTION);
+        if (STOCK_CANCEL.equals(item.action())) {
             var prior =
                     db.enterprise.read(
                             new EnterpriseStore.EnterpriseConsumed(actor.tenant(), item.call_id()));
@@ -315,7 +321,7 @@ final class Db03EnterpriseOrders {
                             () -> {
                                 var item = owned(actor, call);
                                 enabled(actor, item);
-                                if (!item.state().equals("sending")) return null;
+                                if (!"sending".equals(item.state())) return null;
                                 var ticket =
                                         db.enterprise.read(
                                                 new EnterpriseStore.EnterpriseLatest(
@@ -341,19 +347,17 @@ final class Db03EnterpriseOrders {
 
     private static String registeredAction(JsonNode binding, JsonNode args) {
         String action = binding.path("policy").path("action").asText();
-        if ("stock.submit".equals(action)) action("submit_outbound", args);
+        if (STOCK_SUBMIT.equals(action)) action("submit_outbound", args);
         if (!args.isObject() || args.size() != binding.path("parameters").size())
             throw Failure.invalid();
         for (var p : binding.path("parameters")) {
             String field = id(p, "name");
-            var value = args.path(field);
-            if (!value.isTextual()
-                    && !("quantity".equals(field)
-                            && "stock.submit".equals(action)
-                            && value.isIntegralNumber())) throw Failure.invalid();
+            String selected = "quantity".equals(field) && STOCK_SUBMIT.equals(action)
+                    ? Long.toString(positive(args, field))
+                    : string(args, field);
             if (p.path("choices")
                     .valueStream()
-                    .noneMatch(v -> value.asText().equals(v.textValue())))
+                    .noneMatch(v -> selected.equals(v.textValue())))
                 throw Failure.forbidden();
         }
         return action;
@@ -362,7 +366,9 @@ final class Db03EnterpriseOrders {
     private Object prepare(Db03Actor actor, JsonNode input) {
         shape(input, "requestId", "jobId", "step", "ordinal", "tool", "args");
         var args = input.path("args");
-        String job = id(input, "jobId"), step = id(input, "step"), tool = id(input, "tool");
+        String job = id(input, "jobId");
+        String step = id(input, "step");
+        String tool = id(input, "tool");
         long ordinal = positive(input, "ordinal");
         var bound = db.transaction(() -> jobs.binding(actor, job, tool));
         String action =
@@ -375,13 +381,13 @@ final class Db03EnterpriseOrders {
                 input,
                 () -> {
                     jobs.requireReceipt(actor, job, tool);
-                    if ("stock.receipt".equals(action)) access.require(actor, RECEIPT);
-                    if ("stock.cancel".equals(action)) original(actor, args, true);
+                    if (STOCK_RECEIPT.equals(action)) access.require(actor, RECEIPT_ACTION);
+                    if (STOCK_CANCEL.equals(action)) original(actor, args, true);
                 },
                 () -> {
                     jobs.requireTool(actor, job, tool);
-                    if ("stock.receipt".equals(action)) access.require(actor, RECEIPT);
-                    if ("stock.cancel".equals(action)) original(actor, args, false);
+                    if (STOCK_RECEIPT.equals(action)) access.require(actor, RECEIPT_ACTION);
+                    if (STOCK_CANCEL.equals(action)) original(actor, args, false);
                     var prior =
                             db.enterprise.read(
                                     new EnterpriseStore.EnterpriseOriginal(
@@ -421,7 +427,8 @@ final class Db03EnterpriseOrders {
             EnterpriseStore.EnterpriseOriginalView item,
             String decision,
             String intent) {
-        long now = System.currentTimeMillis(), expires = now + 300_000;
+        long now = System.currentTimeMillis();
+        long expires = now + 300_000;
         changed(
                 db.enterprise.write(
                         new EnterpriseStore.EnterpriseIntent(
@@ -437,7 +444,7 @@ final class Db03EnterpriseOrders {
         changed(
                 db.enterprise.write(
                         new EnterpriseStore.EnterpriseConfirm(
-                                decision.equals("confirm") ? "ready" : "cancelled",
+                                "confirm".equals(decision) ? "ready" : "cancelled",
                                 intent,
                                 expires,
                                 now,
@@ -454,13 +461,13 @@ final class Db03EnterpriseOrders {
         if (!Set.of("confirm", "reject").contains(decision)) throw Failure.invalid();
         return access.command(
                 actor,
-                "enterprise.confirm",
-                "enterprise.confirm",
+                ENTERPRISE_CONFIRM,
+                ENTERPRISE_CONFIRM,
                 input,
                 () -> {
                     var item = owned(actor, call);
                     jobs.requireReceipt(actor, item.job_id(), item.tool());
-                    if ("stock.cancel".equals(item.action()))
+                    if (STOCK_CANCEL.equals(item.action()))
                         access.require(actor, "enterprise.cancel");
                 },
                 () -> {
@@ -470,7 +477,7 @@ final class Db03EnterpriseOrders {
                     expect(revision == item.revision() && "confirmation".equals(item.state()));
                     String intent = Database.id();
                     long expires = recordIntent(actor, item, decision, intent);
-                    if (decision.equals("confirm")) {
+                    if ("confirm".equals(decision)) {
                         var binding = jobs.binding(actor, item.job_id(), item.tool());
                         if (!ToolBinding.builtin(binding)) {
                             var order =
@@ -517,8 +524,10 @@ final class Db03EnterpriseOrders {
             boolean probe,
             String command,
             String request) {
-        String call = item.call_id(), permit = Database.id();
-        long revision = item.revision() + 1, now = System.currentTimeMillis();
+        String call = item.call_id();
+        String permit = Database.id();
+        long revision = item.revision() + 1;
+        long now = System.currentTimeMillis();
         long expires = (now + 45_000) / 1000;
         String interaction = !probe ? item.interaction_id() : null;
         var args = access.content(actor, INPUT, item.input_ref());
@@ -578,7 +587,7 @@ final class Db03EnterpriseOrders {
                                 probe ? 1 : 0,
                                 expires * 1000,
                                 amount,
-                                access.putContent(actor, ENVELOPE, data),
+                                access.putContent(actor, DELIVERY_ENVELOPE, data),
                                 request,
                                 command,
                                 now)));
@@ -603,8 +612,7 @@ final class Db03EnterpriseOrders {
             if (!actor.tenant().equals(tenant.path("tenant").asText())) continue;
             var price = tenant.path("enterprisePricesE8").path(item.tool());
             if (price.isMissingNode() && access.rehearsal()) return 1;
-            if (price.isIntegralNumber() && price.canConvertToLong()
-                    && price.longValue() >= 0 && price.longValue() <= 9_007_199_254_740_991L)
+            if (Fields.isSafeInteger(price) && price.longValue() >= 0)
                 return price.longValue();
         }
         throw new Failure(503, "PRICE_UNAVAILABLE");
@@ -613,13 +621,13 @@ final class Db03EnterpriseOrders {
     private Object dispatch(Db03Actor actor, String operation, JsonNode input) {
         shape(input, "requestId", "id", "expectedRevision");
         String call = id(input, "id");
-        boolean resume = operation.equals("enterprise.continue");
+        boolean resume = "enterprise.continue".equals(operation);
         String command = id(input, "requestId");
         var check =
                 db.transaction(
                         () -> {
                             var item = owned(actor, call);
-                            if (!"stock.submit".equals(item.action())
+                            if (!STOCK_SUBMIT.equals(item.action())
                                     || !Set.of("ready", "interaction_required")
                                             .contains(item.state())
                                     || ToolBinding.builtin(
@@ -695,7 +703,7 @@ final class Db03EnterpriseOrders {
             EnterpriseStore.EnterpriseOriginalView item,
             EnterpriseStore.EnterpriseOriginalEnvelopeView ticket) {
         expect(item.revision() == ticket.call_revision());
-        byte[] payload = Json.bytes(access.content(actor, ENVELOPE, ticket.envelope_ref()));
+        byte[] payload = Json.bytes(access.content(actor, DELIVERY_ENVELOPE, ticket.envelope_ref()));
         if (!Db03EnterpriseGateway.digest(payload).equals(ticket.request_hash()))
             throw Failure.unavailable();
         return new Plan(item.call_id(), ticket.outbox_id(), item.revision(), false, payload);
@@ -704,13 +712,13 @@ final class Db03EnterpriseOrders {
     private ObjectNode response(Db03Actor actor, String call, String permission) {
         access.require(actor, permission);
         var item = owned(actor, call);
-        if (RECEIPT.equals(permission)) jobs.requireReceipt(actor, item.job_id(), item.tool());
+        if (RECEIPT_ACTION.equals(permission)) jobs.requireReceipt(actor, item.job_id(), item.tool());
         else jobs.requireTool(actor, item.job_id(), item.tool());
         var result = view(item);
         // A replay of the original dispatch cannot stand in for a fresh disclosure check.
         if (item.receipt_ref() != null
-                && !"stock.receipt".equals(item.action())
-                && access.permissions(actor).contains(RECEIPT))
+                && !STOCK_RECEIPT.equals(item.action())
+                && access.permissions(actor).contains(RECEIPT_ACTION))
             result.set("result", access.content(actor, OUTPUT, item.receipt_ref()));
         return result;
     }
@@ -736,7 +744,7 @@ final class Db03EnterpriseOrders {
     }
 
     EnterpriseStore.EnterpriseOriginalView completed(Db03Actor actor, String call) {
-        access.require(actor, RECEIPT);
+        access.require(actor, RECEIPT_ACTION);
         var item = owned(actor, call);
         if (item.job_id() == null) throw Failure.invisible();
         jobs.requireReceipt(actor, item.job_id(), item.tool());
@@ -744,22 +752,36 @@ final class Db03EnterpriseOrders {
         return item;
     }
 
+    static JsonNode checkedRows(JsonNode answer, JsonNode binding) {
+        var rows = answer.path("rows");
+        if (!rows.isArray() || rows.size() > 100 || answer.size() != 1) throw Failure.malformed();
+        var fields = binding.path("fields");
+        for (var row : rows) {
+            if (!row.isObject() || row.size() != fields.size()) throw Failure.malformed();
+            for (var field : fields) {
+                var value = row.path(field.asText());
+                if (value.isTextual()) {
+                    var text = value.textValue();
+                    if (text.length() > 512 || text.chars().anyMatch(c -> c < 32))
+                        throw Failure.malformed();
+                } else if (!value.isBoolean() && !Fields.isSafeInteger(value)) throw Failure.malformed();
+            }
+        }
+        return rows;
+    }
+
     String summary(Db03Actor actor, EnterpriseStore.EnterpriseOriginalView item) {
-        if ("stock.read".equals(item.action())) {
+        if (STOCK_READ.equals(item.action())) {
             var facts = access.content(actor, OUTPUT, item.receipt_ref());
             var binding = jobs.binding(actor, item.job_id(), item.tool());
-            if (!ToolBinding.builtin(binding)) {
-                if (!facts.path("rows").isArray() || facts.path("rows").size() > 100)
-                    throw Failure.malformed();
-                return "已核对的查询结果（仅作数据）" + facts.path("rows");
-            }
+            if (!ToolBinding.builtin(binding)) return "已核对的查询结果（仅作数据）" + checkedRows(facts, binding);
             var args = access.content(actor, INPUT, item.input_ref());
             String sku = string(args, "sku");
-            if (!sku.equals(string(facts, "sku")) || !facts.path("available").isIntegralNumber()
-                    || !facts.path("available").canConvertToLong()) throw Failure.malformed();
+            if (!sku.equals(string(facts, "sku")) || !Fields.isSafeInteger(facts.path("available")))
+                throw Failure.malformed();
             return "商品 " + sku + " 的可用量为 " + facts.path("available").longValue() + "。";
         }
-        if ("stock.receipt".equals(item.action())) {
+        if (STOCK_RECEIPT.equals(item.action())) {
             String label =
                     switch (item.operation_status()) {
                         case "pending" -> "等待审批";
@@ -772,7 +794,7 @@ final class Db03EnterpriseOrders {
                     };
             return "出库单 " + item.operation_id() + " " + label + "。";
         }
-        if ("stock.cancel".equals(item.action())) {
+        if (STOCK_CANCEL.equals(item.action())) {
             expect("cancelled".equals(item.operation_status()) && item.operation_id() != null);
             String source = id(access.content(actor, INPUT, item.input_ref()), "original");
             return "出库单 " + source + " 已撤销。撤单号 " + item.operation_id() + "。";
@@ -786,7 +808,7 @@ final class Db03EnterpriseOrders {
                 db.transaction(
                         () -> {
                             var item = owned(actor, call);
-                            if (!"stock.read".equals(item.action())) return null;
+                            if (!STOCK_READ.equals(item.action())) return null;
                             var binding = jobs.binding(actor, item.job_id(), item.tool());
                             if (ToolBinding.builtin(binding)) return null;
                             var proof =
@@ -814,7 +836,7 @@ final class Db03EnterpriseOrders {
                 !"id".equals(key)
                         ? db.transaction(
                                 () -> {
-                                    access.require(actor, RECEIPT);
+                                    access.require(actor, RECEIPT_ACTION);
                                     var match =
                                             ("receiptId".equals(key)
                                                     ? db.enterprise.read(
@@ -840,7 +862,7 @@ final class Db03EnterpriseOrders {
         var plan =
                 db.transaction(
                         () -> {
-                            access.require(actor, RECEIPT);
+                            access.require(actor, RECEIPT_ACTION);
                             var item = owned(actor, call);
                             jobs.requireReceipt(actor, item.job_id(), item.tool());
                             long now = System.currentTimeMillis();
@@ -888,11 +910,11 @@ final class Db03EnterpriseOrders {
                                 return reserve(actor, item, true, "receipt", Database.id());
                             return null;
                         });
-        if (plan != null) execute(actor, plan, RECEIPT);
+        if (plan != null) execute(actor, plan, RECEIPT_ACTION);
         var scope = disclosure(actor, call);
         return db.transaction(
                 () -> {
-                    access.require(actor, RECEIPT);
+                    access.require(actor, RECEIPT_ACTION);
                     var item = owned(actor, call);
                     jobs.requireReceipt(actor, item.job_id(), item.tool());
                     expect(
@@ -932,7 +954,7 @@ final class Db03EnterpriseOrders {
         var operation =
                 db.transaction(
                         () -> {
-                            access.require(actor, RECEIPT);
+                            access.require(actor, RECEIPT_ACTION);
                             var item = owned(actor, call);
                             jobs.requireReceipt(actor, item.job_id(), item.tool());
                             return item.operation_id();
@@ -955,7 +977,7 @@ final class Db03EnterpriseOrders {
 
     private EnterpriseStore.EnterpriseTicketView ticket(
             EnterpriseStore.EnterpriseOriginalView item) {
-        if (!"stock.submit".equals(item.action())) return null;
+        if (!STOCK_SUBMIT.equals(item.action())) return null;
         return db.enterprise.read(
                 new EnterpriseStore.EnterpriseTicket(
                         item.tenant_id(), endpoint.client(), item.call_id()));
@@ -967,7 +989,7 @@ final class Db03EnterpriseOrders {
             long revision,
             String status,
             String receipt) {
-        expect("stock.submit".equals(item.action()) && Set.of("done", "denied").contains(status));
+        expect(STOCK_SUBMIT.equals(item.action()) && Set.of("done", "denied").contains(status));
         db.enterprise.write(
                 new EnterpriseStore.EnterpriseStoreReceipt(
                         item.tenant_id(),
@@ -988,7 +1010,7 @@ final class Db03EnterpriseOrders {
     // A completion notice without a warehouse document is a fact to reconcile, not a delivery.
     private String verifiedState(
             EnterpriseStore.EnterpriseOriginalView item, String state, String business) {
-        return "stock.submit".equals(item.action())
+        return STOCK_SUBMIT.equals(item.action())
                         && "done".equals(business)
                         && ticket(item) == null
                 ? "unknown"
@@ -996,8 +1018,8 @@ final class Db03EnterpriseOrders {
     }
 
     private static String stateFor(EnterpriseStore.EnterpriseOriginalView item, String status) {
-        if ("stock.receipt".equals(item.action()) && STATUSES.contains(status)) return "succeeded";
-        if ("stock.cancel".equals(item.action())) {
+        if (STOCK_RECEIPT.equals(item.action()) && STATUSES.contains(status)) return "succeeded";
+        if (STOCK_CANCEL.equals(item.action())) {
             if ("cancelled".equals(status)) return "succeeded";
             if ("done".equals(status)) throw Failure.malformed();
         }
@@ -1061,7 +1083,7 @@ final class Db03EnterpriseOrders {
                             var item = owned(actor, plan.call());
                             if (item.revision() != plan.revision()) return false;
                             if (plan.probe()) {
-                                access.require(actor, RECEIPT);
+                                access.require(actor, RECEIPT_ACTION);
                                 jobs.requireReceipt(actor, item.job_id(), item.tool());
                             } else enabled(actor, item);
                             return db.enterprise.write(
@@ -1069,7 +1091,7 @@ final class Db03EnterpriseOrders {
                                                     now, actor.tenant(), plan.permit(), now))
                                     == 1;
                         });
-        if (permission.equals(READ) && !claimed) throw new Failure(409, "REQUEST_PENDING");
+        if (READ.equals(permission) && !claimed) throw new Failure(409, "REQUEST_PENDING");
         if (!claimed) return db.transaction(() -> response(actor, plan.call(), permission));
         ObjectNode response;
         try {
@@ -1082,11 +1104,11 @@ final class Db03EnterpriseOrders {
         db.transaction(
                 () -> {
                     var item = row(actor.tenant(), plan.call());
-                    if (item.revision() == plan.revision() && item.state().equals("sending"))
+                    if (item.revision() == plan.revision() && "sending".equals(item.state()))
                         finish(actor, item, plan, answer);
                     return null;
                 });
-        if (permission.equals(READ)) return null;
+        if (READ.equals(permission)) return null;
         return db.transaction(() -> response(actor, plan.call(), permission));
     }
 
@@ -1109,12 +1131,14 @@ final class Db03EnterpriseOrders {
                 db.enterprise.read(
                         new EnterpriseStore.EnterpriseConsumed(actor.tenant(), plan.call()));
         String operation = consumed == null ? item.operation_id() : consumed.operation_id();
-        long revision = item.operation_revision(), intent = item.intent_revision();
-        String state = "unknown",
-                business = item.operation_status(),
-                interaction = null,
-                receipt = null;
-        long round = 0, current = 0;
+        long revision = item.operation_revision();
+        long intent = item.intent_revision();
+        String state = "unknown";
+        String business = item.operation_status();
+        String interaction = null;
+        String receipt = null;
+        long round = 0;
+        long current = 0;
         if (answer != null && answer.has("operationId")) {
             String actual = id(answer, "operationId");
             if (operation != null && !actual.equals(operation)) throw Failure.malformed();
@@ -1132,7 +1156,7 @@ final class Db03EnterpriseOrders {
             current = positive(answer, "stateRevision");
             state = "interaction_required";
             settle(actor, permit, false);
-        } else if ("stock.read".equals(item.action())) {
+        } else if (STOCK_READ.equals(item.action())) {
             if (consumed == null) throw Failure.malformed();
             var args = access.content(actor, INPUT, item.input_ref());
             var binding =
@@ -1140,18 +1164,12 @@ final class Db03EnterpriseOrders {
                             ? jobs.binding(actor, item.job_id(), item.tool())
                             : null;
             if (binding != null && !ToolBinding.builtin(binding)) {
-                if (!answer.path("rows").isArray() || answer.size() != 1) throw Failure.malformed();
-                for (var value : answer.path("rows")) {
-                    if (!value.isObject() || value.size() != binding.path("fields").size())
-                        throw Failure.malformed();
-                    for (var f : binding.path("fields"))
-                        if (!value.path(f.asText()).isValueNode()) throw Failure.malformed();
-                }
+                checkedRows(answer, binding);
             } else {
                 if (!string(args, "sku").equals(string(answer, "sku"))
-                        || !answer.path("available").isIntegralNumber()
+                        || !Fields.isSafeInteger(answer.path("available"))
                         || !answer.path("unit").isTextual()) throw Failure.malformed();
-                if (item.tool().equals("stock_availability"))
+                if ("stock_availability".equals(item.tool()))
                     answer.retain("sku", "available", "unit");
                 else
                     answer.retain(
@@ -1164,8 +1182,10 @@ final class Db03EnterpriseOrders {
             String status = id(answer, "status");
             if ("unsent".equals(status)) {
                 expect(plan.probe());
-                intent = answer.path("intentRevision").asLong();
-                if (intent < 0) throw Failure.malformed();
+                var reported = answer.path("intentRevision");
+                if (!reported.isMissingNode() && (!Fields.isSafeInteger(reported) || reported.longValue() < 0))
+                    throw Failure.malformed();
+                intent = reported.isMissingNode() ? 0 : reported.longValue();
             } else {
                 if (operation == null || (writing(item) && consumed == null)) throw Failure.malformed();
                 long next = positive(answer, "revision");
@@ -1201,14 +1221,14 @@ final class Db03EnterpriseOrders {
         }
         // The gateway can deliver a committed event before returning the HTTP
         // response. Settle the final evidence once after merging both sources.
-        if (writing(item) && consumed != null && !state.equals("unknown"))
-            settle(actor, consumed, !state.equals("confirmation"));
+        if (writing(item) && consumed != null && !"unknown".equals(state))
+            settle(actor, consumed, !"confirmation".equals(state));
         state = verifiedState(item, state, business);
         outcome(item, state, operation, revision, business, interaction, round, current, receipt, intent);
         if (item.site_request_id() == null
                 && (!plan.probe()
                         || !Objects.equals(item.operation_status(), business)
-                        || !state.equals("enterprise_pending"))) notifyJob(actor, plan.call());
+                        || !"enterprise_pending".equals(state))) notifyJob(actor, plan.call());
     }
 
     Db03Actor caller(
@@ -1246,7 +1266,9 @@ final class Db03EnterpriseOrders {
     private Binding binding(JsonNode input) {
         shape(input, "tenant", "client", "actor", "callId", "permitId", "requestHash", "dispatchEpoch",
                 "operationId", "action", "intentRevision", "interactionId");
-        String tenant = id(input, "tenant"), call = id(input, "callId"), permit = id(input, "permitId");
+        String tenant = id(input, "tenant");
+        String call = id(input, "callId");
+        String permit = id(input, "permitId");
         String digest = id(input, "requestHash");
         if (!endpoint.tenant().equals(tenant) || !endpoint.client().equals(id(input, "client")))
             throw Failure.forbidden();
@@ -1260,7 +1282,7 @@ final class Db03EnterpriseOrders {
                 || !item.action().equals(string(input, "action"))
                 || !ticket.interaction_id().equals(string(input, "interactionId"))
                 || ticket.call_revision() != item.revision()
-                || !item.state().equals("sending")
+                || !"sending".equals(item.state())
                 || ticket.expires_ms() <= now) throw Failure.forbidden();
         return new Binding(caller(item, ticket), item, ticket);
     }
@@ -1270,28 +1292,30 @@ final class Db03EnterpriseOrders {
         if (!actor.equals(binding.actor())) throw Failure.forbidden();
         var ticket = binding.ticket();
         var item = binding.item();
-        String tenant = actor.tenant(), call = item.call_id(), permit = ticket.outbox_id();
-        String digest = id(input, "requestHash"), epoch = id(input, "dispatchEpoch");
+        String tenant = actor.tenant();
+        String call = item.call_id();
+        String permit = ticket.outbox_id();
+        String digest = id(input, "requestHash");
+        String epoch = id(input, "dispatchEpoch");
         long now = System.currentTimeMillis();
         owned(actor, call);
         if (ticket.probe() == 1) {
             if (consume) throw Failure.forbidden();
-            access.require(actor, RECEIPT);
+            access.require(actor, RECEIPT_ACTION);
             jobs.requireReceipt(actor, item.job_id(), item.tool());
         } else {
             enabled(actor, item);
             if (consume) {
                 String operation = string(input, "operationId");
-                if (!input.path("intentRevision").isIntegralNumber()) throw Failure.invalid();
-                long revision = input.path("intentRevision").longValue();
+                long revision = Fields.nonNegativeInteger(input, "intentRevision");
                 if (writing(item)) {
                     id(input, "operationId");
                     expect(
                             (item.operation_id() == null || operation.equals(item.operation_id()))
                                     && item.intent_expires_ms() > now
                                     && revision == item.intent_revision() + 1);
-                    access.require(actor, "enterprise.confirm");
-                } else if ("stock.receipt".equals(item.action())) {
+                    access.require(actor, ENTERPRISE_CONFIRM);
+                } else if (STOCK_RECEIPT.equals(item.action())) {
                     expect(
                             operation.equals(
                                     id(
@@ -1330,9 +1354,14 @@ final class Db03EnterpriseOrders {
                 "originKey", "operationId", "operationRevision", "kind", "occurredAt", "payloadHash"));
         if (input.has("receiptId")) keys.add("receiptId");
         shape(input, keys.toArray(String[]::new));
-        String event = id(input, "eventId"), tenant = id(input, "tenantRef"), client = id(input, "installationRef");
-        String call = id(input, "originKey"), operation = id(input, "operationId"), status = id(input, "kind");
-        long revision = positive(input, "operationRevision"), at = positive(input, "occurredAt");
+        String event = id(input, "eventId");
+        String tenant = id(input, "tenantRef");
+        String client = id(input, "installationRef");
+        String call = id(input, "originKey");
+        String operation = id(input, "operationId");
+        String status = id(input, "kind");
+        long revision = positive(input, "operationRevision");
+        long at = positive(input, "occurredAt");
         var fields = new java.util.ArrayList<Object>(List.of(event, tenant, client, 1, call, operation, revision, status, at));
         String receipt = input.has("receiptId") ? id(input, "receiptId") : null;
         if (receipt != null) fields.add(receipt);

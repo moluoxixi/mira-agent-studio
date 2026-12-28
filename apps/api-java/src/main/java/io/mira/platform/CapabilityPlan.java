@@ -130,7 +130,8 @@ final class CapabilityPlan {
 
     private boolean visit(
             List<Requirement> rows, int pos, Map<String, Set<String>> bounds, long left) {
-        if (--remaining < 0) return true;
+        remaining--;
+        if (remaining < 0) return true;
         if (pos == rows.size()) {
             if (best.isEmpty()) best = Map.copyOf(selected);
             else if (rows.stream()
@@ -166,15 +167,15 @@ final class CapabilityPlan {
             List<Offer> offers,
             long available,
             Set<String> blocked,
-            boolean partial,
+            boolean incomplete,
             List<String> prompts) {
         var questions = new LinkedHashSet<>(prompts);
         var errors = declaration.issues();
         if (!declaration.confirmed()) questions.add("请先确认所需的业务字段、范围与用途。");
         long budget = Math.min(expected(input, "maxCostE8"), available);
-        int i = 0;
-        for (var row : declaration.items()) {
-            var raw = input.path("requirements").path("items").path(i++);
+        for (int i = 0; i < declaration.items().size(); i++) {
+            var row = declaration.items().get(i);
+            var raw = input.path("requirements").path("items").path(i);
             var error =
                     errors.stream()
                             .filter(e -> e.id().isEmpty() || e.id().equals(row.id()))
@@ -221,11 +222,12 @@ final class CapabilityPlan {
         visit(rows, 0, Map.of(), budget);
         if (ambiguous) questions.add("多个来源均可满足字段要求，但业务口径不同。请指定采用的来源。");
         boolean limit = remaining < 0;
-        partial |= limit;
+        boolean partial = incomplete || limit;
         if (partial) questions.add("候选尚未查全，请缩小范围或等待目录更新。");
         var gaps = output.putArray("gaps");
         var selections = output.putArray("selections");
-        long calls = 0, cost = 0;
+        long calls = 0;
+        long cost = 0;
         for (var row : declaration.items()) {
             if (!row.required()) continue;
             var found = best.get(row.id());
@@ -264,8 +266,8 @@ final class CapabilityPlan {
         }
         if (input.has("needs"))
             for (var need : list(input, "needs", 16)) {
-                String id = Fields.id(need, "requirementId"),
-                        kind = Fields.id(need, "expectedKind");
+                String id = Fields.id(need, "requirementId");
+                String kind = Fields.id(need, "expectedKind");
                 var row =
                         declaration.items().stream()
                                 .filter(item -> item.id().equals(id))

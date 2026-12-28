@@ -10,7 +10,8 @@ export function publishedRoute(path: string) {
   const match = /^\/api\/mcp\/([\w-]{1,64})\/svc-([\w-]{1,64})\/v([1-9]\d{0,8})$/.exec(path)
   if (!match) return
   const c = directory(match[1])
-  if (c) return { team: match[1], server: match[2], v: Number(match[3]), origin: c.origin }
+  if (!c) return
+  return { team: match[1], server: match[2], v: Number(match[3]), origin: c.origin }
 }
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 function validId(id: unknown) {

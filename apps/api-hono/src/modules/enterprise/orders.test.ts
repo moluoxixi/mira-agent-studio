@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { Db03Access } from '../access/public.ts'
 import { Db03Budget } from '../budget/public.ts'
 import { Database, Failure, asObject, id, parseObject, type Json } from '../core/public.ts'
+import { checkedRows } from './delivery.ts'
 import { wireDigest } from './gateway.ts'
 import { Db03Enterprise } from './public.ts'
 
@@ -15,6 +16,27 @@ const check = '/api/gateway/dispatch-authorizations/check'
 const consume = '/api/gateway/dispatch-authorizations/consume'
 const events = '/api/gateway/events'
 const callbackKey = 'y'.repeat(43)
+
+test('Registered query receipts contain only named, bounded scalar fields in at most 100 rows', () => {
+  const row = { sku: 'MILK-01', available: 120, stocked: true }
+  const fields = Object.keys(row)
+  const rows = Array.from({ length: 100 }, () => row)
+  rows[0] = { ...row, sku: 'x'.repeat(512), available: 10.0 }
+  assert.equal(checkedRows({ rows }, fields), rows)
+  const malformed = { code: 'UPSTREAM_INVALID' }
+  assert.throws(() => checkedRows({ rows, extra: 'no' }, fields), malformed)
+  assert.throws(() => checkedRows({ rows: [...rows, row] }, fields), malformed)
+  for (const invalid of [
+    { ...row, available: null },
+    { ...row, available: Number.MAX_SAFE_INTEGER + 1 },
+    { ...row, available: 0.5 },
+    { ...row, sku: 'x'.repeat(513) },
+    { ...row, sku: 'row\nbreak' },
+    { ...row, bin: 'extra' },
+    { available: 120, stocked: true },
+  ])
+    assert.throws(() => checkedRows({ rows: [...rows.slice(0, -1), invalid] }, fields), malformed)
+})
 const headers = new Headers({
   Authorization: 'Basic ' + Buffer.from('app:' + callbackKey).toString('base64'),
 })

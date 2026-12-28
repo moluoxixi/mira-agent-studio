@@ -23,6 +23,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 final class Db03Releases {
+    private static final String AGENTS_TRIAL = "agents.trial";
+    private static final String AGENTS_DECIDE = "agents.decide";
     static final Map<String, Set<String>> ROUTES = Map.of("agents", Set.of(
             "trial", "readiness", "submit", "decide", "publish", "cancel", "reviewList", "withdraw"));
     private static final long MAX_AGE = 86400000L;
@@ -72,7 +74,7 @@ final class Db03Releases {
 
     Object handle(Db03Actor a, String op, JsonNode in) {
         space(a);
-        if (op.equals("agents.readiness")) {
+        if ("agents.readiness".equals(op)) {
             Fields.shape(in, "agentId", "draftId", "expectedRevision");
             agents.refreshTools(a, op, in);
             return db.transaction(
@@ -99,12 +101,12 @@ final class Db03Releases {
                         return status;
                     });
         }
-        if (op.equals("agents.trial") && !in.has("lookupOnly")
+        if (AGENTS_TRIAL.equals(op) && !in.has("lookupOnly")
                 || Set.of("agents.submit", "agents.publish").contains(op)
-                || op.equals("agents.decide") && "approved".equals(in.path("decision").textValue()))
+                || AGENTS_DECIDE.equals(op) && "approved".equals(in.path("decision").textValue()))
             agents.refreshTools(a, op, in);
         return switch (op) {
-            case "agents.trial" -> trial(a, in);
+            case AGENTS_TRIAL -> trial(a, in);
             case "agents.reviewList" ->
                     db.transaction(
                             () -> {
@@ -129,7 +131,7 @@ final class Db03Releases {
                             () ->
                                     switch (op) {
                                         case "agents.submit" -> submit(a, in);
-                                        case "agents.decide", "agents.publish", "agents.cancel" ->
+                                        case AGENTS_DECIDE, "agents.publish", "agents.cancel" ->
                                                 review(a, op, in);
                                         case "agents.withdraw" -> {
                                             write(in, "agentId");
@@ -191,11 +193,11 @@ final class Db03Releases {
                 (JsonNode)
                         access.resourceCommand(
                                 a,
-                                "agents.trial",
+                                AGENTS_TRIAL,
                                 in,
                                 () -> {
-                                    String agent = Fields.id(in, "agentId"),
-                                            draftId = Fields.id(in, "draftId");
+                                    String agent = Fields.id(in, "agentId");
+                                    String draftId = Fields.id(in, "draftId");
                                     var row = agents.draft(a, agent, draftId);
                                     long rev = row.draft_rev();
                                     revision(in, rev);
@@ -226,10 +228,10 @@ final class Db03Releases {
                                             assets.instructions(a, a.space(), config)
                                                     + "\n\n"
                                                     + question;
-                                    String run = Database.id(),
-                                            environment = Fields.id(config, "environmentId");
-                                    long now = System.currentTimeMillis(),
-                                            envRev = runtime.requireEnvironment(a, environment);
+                                    String run = Database.id();
+                                    String environment = Fields.id(config, "environmentId");
+                                    long now = System.currentTimeMillis();
+                                    long envRev = runtime.requireEnvironment(a, environment);
                                     changed(
                                             db.model.write(
                                                     new ModelStore.TestStart(
@@ -291,7 +293,7 @@ final class Db03Releases {
     private Object result(Db03Actor a, JsonNode in, String runId) {
         return db.transaction(
                 () -> {
-                    access.require(a, "agents.trial");
+                    access.require(a, AGENTS_TRIAL);
                     var draft = agents.draft(a, Fields.id(in, "agentId"), Fields.id(in, "draftId"));
                     if (in.has("lookupOnly")) {
                         revision(in, draft.draft_rev());
@@ -317,7 +319,7 @@ final class Db03Releases {
     }
 
     private void validate(Db03Actor a, JsonNode in, Trial trial, boolean live) {
-        access.require(a, "agents.trial");
+        access.require(a, AGENTS_TRIAL);
         var row = agents.draft(a, trial.model().agent(), Fields.id(in, "draftId"));
         revision(in, row.draft_rev());
         var samples = agents.samples(a, trial.model().agent(), row.author());
@@ -336,7 +338,7 @@ final class Db03Releases {
     }
 
     private void refresh(Db03Actor a, JsonNode in, Trial trial) {
-        agents.refreshTools(a, "agents.trial", in, true);
+        agents.refreshTools(a, AGENTS_TRIAL, in, true);
         db.transaction(
                 () -> {
                     validate(a, in, trial, true);
@@ -349,7 +351,8 @@ final class Db03Releases {
         // A model response may outlast a gateway snapshot. Keep structured output private
         // until live authorization has been established again for the next step.
         Runnable recheck = () -> validate(a, in, trial, judge == null);
-        String answer = null, state = "failed";
+        String answer = null;
+        String state = "failed";
         try {
             if (delivery != null) delivery.started(trial.runId(), trial.stream() ? "stream" : "whole");
             if (judge != null && judge.ok()) {
@@ -394,10 +397,11 @@ final class Db03Releases {
                     : trial.expected() == null || answer.contains(trial.expected()))
                 state = "verified";
         } catch (Failure failure) {
-            if (failure.code.equals("DELIVERY_UNKNOWN")) state = "unknown";
+            if ("DELIVERY_UNKNOWN".equals(failure.code)) state = "unknown";
             else if (failure.status == 401 || failure.status == 403) state = "rejected";
         } finally {
-            String result = answer, outcome = state;
+            String result = answer;
+            String outcome = state;
             db.transaction(
                     () -> {
                         if (result != null) {
@@ -436,7 +440,7 @@ final class Db03Releases {
         long now = System.currentTimeMillis();
         changed(db.model.write(new ModelStore.TestFinish(state, now, proof, a.tenant(), run)));
         changed(db.model.write(new ModelStore.TestRelease(now, a.tenant(), run)));
-        runtime.releaseIsolated(a, allocation, state.equals("verified"));
+        runtime.releaseIsolated(a, allocation, "verified".equals(state));
     }
 
     private boolean verified(
@@ -520,7 +524,8 @@ final class Db03Releases {
 
     private Object submit(Db03Actor a, JsonNode in) {
         write(in, "agentId", "draftId", "reserve", "expectedSampleRevision");
-        String id = Fields.id(in, "agentId"), draftId = Fields.id(in, "draftId");
+        String id = Fields.id(in, "agentId");
+        String draftId = Fields.id(in, "draftId");
         var row = agents.draft(a, id, draftId);
         revision(in, row.draft_rev());
         var samples = agents.samples(a, id, row.author());
@@ -579,7 +584,7 @@ final class Db03Releases {
                         .put(
                                 "canDecide",
                                 "pending".equals(row.state())
-                                        && access.permissions(a).contains("agents.decide")
+                                        && access.permissions(a).contains(AGENTS_DECIDE)
                                         && !person.equals(access.person(a.tenant(), row.author()))
                                         && votes.stream()
                                                 .noneMatch(v -> person.equals(v.person_hash())))
@@ -614,7 +619,7 @@ final class Db03Releases {
     }
 
     private Object review(Db03Actor a, String op, JsonNode in) {
-        if (op.equals("agents.decide")) write(in, "reviewId", "digest", "decision");
+        if (AGENTS_DECIDE.equals(op)) write(in, "reviewId", "digest", "decision");
         else write(in, "reviewId", "digest");
         String id = Fields.id(in, "reviewId");
         var row =
@@ -623,9 +628,9 @@ final class Db03Releases {
         if (!row.digest().equals(Fields.string(in, "digest")) || row.published_version() != null)
             throw conflict();
         long now = System.currentTimeMillis();
-        if (op.equals("agents.cancel")) {
+        if ("agents.cancel".equals(op)) {
             changed(db.release.write(new ReleaseStore.AgentCancel(now, a.tenant(), id, a.actor())));
-        } else if (op.equals("agents.decide")) {
+        } else if (AGENTS_DECIDE.equals(op)) {
             if (!"pending".equals(row.state())) throw conflict();
             String person = access.person(a.tenant(), a.actor());
             if (person.equals(access.person(a.tenant(), row.author()))) throw Failure.forbidden();
@@ -633,7 +638,7 @@ final class Db03Releases {
             if (votes.stream().anyMatch(v -> person.equals(v.person_hash())))
                 throw Failure.forbidden();
             String decision = choice(in, "decision", "approved", "rejected");
-            if (decision.equals("approved")) recheck(a, row);
+            if ("approved".equals(decision)) recheck(a, row);
             changed(
                     db.release.write(
                             new ReleaseStore.AgentVote(
@@ -644,7 +649,7 @@ final class Db03Releases {
                                     access.member(a, a.space()),
                                     decision,
                                     now)));
-            if (decision.equals("rejected") || votes.size() + 1 == row.votes())
+            if ("rejected".equals(decision) || votes.size() + 1 == row.votes())
                 changed(
                         db.content.write(
                                 new ContentStore.ReviewDecide(
@@ -670,7 +675,7 @@ final class Db03Releases {
                 if (current == null
                         || vote.membership_epoch() != current.membership_epoch()
                         || !"approved".equals(vote.decision())
-                        || !access.eligible(a.tenant(), reviewer, "agents.decide")
+                        || !access.eligible(a.tenant(), reviewer, AGENTS_DECIDE)
                         || !access.person(a.tenant(), reviewer).equals(vote.person_hash())
                         || access.person(a.tenant(), a.actor()).equals(vote.person_hash()))
                     throw Failure.forbidden();

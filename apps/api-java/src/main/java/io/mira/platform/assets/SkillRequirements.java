@@ -132,7 +132,8 @@ public record SkillRequirements(
         shape(row, names);
         var policy = Db03ToolPolicy.forAction(string(row, "action"));
         String effect = choice(row, "effect", "read", "write");
-        long freshness = expected(row, "freshnessSeconds"), count = positive(row, "count");
+        long freshness = expected(row, "freshnessSeconds");
+        long count = positive(row, "count");
         if (!policy.effect().equals(effect) || freshness > 31_536_000 || count > 1_000_000)
             throw Failure.invalid();
         var inputs = new ArrayList<Input>();
@@ -142,7 +143,7 @@ public record SkillRequirements(
             String name = field(input, "name");
             if (!fields.add(name)) throw Failure.invalid();
             String source = choice(input, "source", "user", "context", "requirement");
-            if (source.equals("requirement")) {
+            if ("requirement".equals(source)) {
                 shape(input, "name", "source", "requirementId", "output");
                 inputs.add(
                         new Input(
@@ -162,7 +163,7 @@ public record SkillRequirements(
         var forbidden = new HashSet<String>();
         for (var value : list(row, "forbidden", 3)) {
             if (!value.isTextual()
-                    || !Db03ToolPolicy.forAction(value.asText()).effect().equals("write")
+                    || !"write".equals(Db03ToolPolicy.forAction(value.asText()).effect())
                     || !forbidden.add(value.asText())) throw Failure.invalid();
         }
         return new Requirement(
@@ -235,11 +236,11 @@ public record SkillRequirements(
         if (banned.contains(row.action())) issues.add(new Issue(row, "forbidden"));
         if (row.allowManual()
                 && (row.freshnessSeconds() == 0
-                        || row.effect().equals("write")
+                        || "write".equals(row.effect())
                         || row.requiredSource() != null)) issues.add(new Issue(row, "manual"));
         if (row.inputs().isEmpty()) issues.add(new Issue(row, "input"));
         for (var input : row.inputs()) {
-            if (!input.source().equals("requirement")) continue;
+            if (!"requirement".equals(input.source())) continue;
             var upstream = byId.get(input.requirementId());
             if (upstream == null
                     || row.required() && !upstream.required()
@@ -274,13 +275,13 @@ public record SkillRequirements(
     public String mismatch(Requirement row, String space, Evidence source) {
         if (source == null) return "missing";
         if (!space.equals(source.scope())
-                || !row.scope().equals("current") && !row.scope().equals(space)) return "scope";
+                || !"current".equals(row.scope()) && !row.scope().equals(space)) return "scope";
         if (source.vocabularyRevision() != vocabularyRevision) return "vocabulary";
         if (source.tool() == null) {
             if (!row.allowManual()
                     || !source.manualConfirmed()
                     || row.freshnessSeconds() == 0
-                    || !row.effect().equals("read")
+                    || !"read".equals(row.effect())
                     || row.requiredSource() != null) return "manual";
         } else {
             if (row.requiredSource() != null && !row.requiredSource().equals(source.tool()))

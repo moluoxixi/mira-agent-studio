@@ -41,12 +41,12 @@ record Db03Onboarding(Database db, Db03Access access, Db03Enterprise enterprise)
     private void require(Db03Actor a, String operation, JsonNode input) {
         access.require(a, operation);
         access.require(a, "enterprise.read");
-        if (operation.equals("onboarding.verifyTools") && input.has("imported"))
+        if ("onboarding.verifyTools".equals(operation) && input.has("imported"))
             access.require(a, "onboarding.importTools");
         if ("onboarding.reviewOrder".equals(operation)
                 || ("onboarding.readResult".equals(operation) && input.has("callId"))) {
             access.require(a, "onboarding.reviewOrder");
-            if (operation.equals("onboarding.readResult")) Fields.shape(input, "callId");
+            if ("onboarding.readResult".equals(operation)) Fields.shape(input, "callId");
             else
                 Fields.shape(
                         input, "requestId", "expectedRevision", "decision", "digest", "callId");
@@ -82,7 +82,7 @@ record Db03Onboarding(Database db, Db03Access access, Db03Enterprise enterprise)
     Object handle(Db03Actor a, String operation, JsonNode input) {
         var endpoint = enterprise.requireEndpoint(a.tenant());
         String action = operation.substring("onboarding.".length());
-        if (!action.equals("readResult")) {
+        if (!"readResult".equals(action)) {
             String request = Fields.id(input, "requestId");
             access.command(
                     a,
@@ -118,8 +118,8 @@ record Db03Onboarding(Database db, Db03Access access, Db03Enterprise enterprise)
                                             .put("op", action)
                                             .put("identityEpoch", a.identityEpoch())
                                             .put("membershipEpoch", access.member(a, space(a)));
-                            if (action.equals("reviewOrder")
-                                    || (action.equals("readResult") && input.has("callId"))) {
+                            if ("reviewOrder".equals(action)
+                                    || ("readResult".equals(action) && input.has("callId"))) {
                                 var row =
                                         found(
                                                 db.enterprise.read(
@@ -141,7 +141,7 @@ record Db03Onboarding(Database db, Db03Access access, Db03Enterprise enterprise)
                                                                 System.currentTimeMillis())));
                                 var order =
                                         access.content(a, "onboarding-order", pending.order_ref());
-                                if (action.equals("readResult"))
+                                if ("readResult".equals(action))
                                     context.put("op", "readReview").set("input", order);
                                 else {
                                     ObjectNode vote = (ObjectNode) input.deepCopy();

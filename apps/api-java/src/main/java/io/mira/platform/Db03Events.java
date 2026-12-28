@@ -22,7 +22,7 @@ final class Db03Events {
         String value = last != null ? last : query.substring(10);
         if (!value.matches("[0-9]{1,16}")) throw Failure.invalid();
         long number = Long.parseLong(value);
-        if (number > 9_007_199_254_740_991L) throw Failure.invalid();
+        if (number > Fields.MAX_SAFE_INTEGER) throw Failure.invalid();
         return number;
     }
 
@@ -36,18 +36,19 @@ final class Db03Events {
 
     static long emit(OutputStream out, JsonNode page, long after) throws IOException {
         if (page.path("reset").asBoolean()) {
-            long seq = page.path("lastSeq").asLong(-1);
-            if (seq < 0 || !page.path("snapshot").isObject()) throw Failure.invalid();
+            long seq = Fields.nonNegativeInteger(page, "lastSeq");
+            if (!page.path("snapshot").isObject()) throw Failure.invalid();
             write(out, "reset", seq, page.get("snapshot"));
             return seq;
         }
+        long cursor = after;
         for (var item : page.path("items")) {
             long next = Fields.positive(item, "seq");
-            if (next <= after) throw Failure.invalid();
+            if (next <= cursor) throw Failure.invalid();
             write(out, Fields.string(item, "type"), next, item);
-            after = next;
+            cursor = next;
         }
-        return after;
+        return cursor;
     }
 
     static Object serve(Db03Http exchange, String jobId, Supplier<Db03Actor> authentication,
@@ -57,7 +58,7 @@ final class Db03Events {
         long after = cursor(exchange.request.getQueryString(), Db03Http.single(headers, "Last-Event-ID"));
         String accept = Db03Http.single(headers, "Accept");
         boolean stream = accept != null && Arrays.stream(accept.split(","))
-                .anyMatch(value -> value.split(";", 2)[0].trim().equalsIgnoreCase("text/event-stream"));
+                .anyMatch(value -> "text/event-stream".equalsIgnoreCase(value.split(";", 2)[0].trim()));
         var input = DomainInput.object().put("jobId", jobId);
         boolean started = false;
         long lastSnapshot = -1;

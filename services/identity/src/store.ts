@@ -377,7 +377,7 @@ export class Directory extends FencedDatabase {
       if (!initial?.accountId || !this.cfg.federation) return initial
       if (!(await upstreamLive(this.cfg, initial.accountId))) return
       const current = find(index, id)
-      if (current?.accountId === initial.accountId) return current
+      return current?.accountId === initial.accountId ? current : undefined
     }
     return {
       find: (id) => live('locator', id),

@@ -39,7 +39,7 @@ export function routeServer(team: Pick<Space, 'mcpServers' | 'services'>, link: 
   const tool = server?.tools.find(
     (t) => t.service === link.id && t.cap === cap && t.definition === route.definition,
   )
-  if (server && tool && matchingTool(team.services, tool)) return server
+  return tool && matchingTool(team.services, tool) ? server : undefined
 }
 export function serverPath(team: string, server: Pick<McpServer, 'id' | 'v'>) {
   return '/api/mcp/' + encodeURIComponent(team) + '/svc-' + encodeURIComponent(server.id) + '/v' + server.v

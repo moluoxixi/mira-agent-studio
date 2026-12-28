@@ -15,6 +15,7 @@ import io.mira.platform.protocol.Json;
 
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -27,17 +28,20 @@ final class Db03Catalog {
     static final Map<String, Set<String>> ROUTES = Map.of("capabilities", Set.of("search"));
     private static final String REQUEST_ID = "requestId";
     private static final String KIND = "kind";
+    private static final String GATEWAY_MODE = "gateway";
     private final Database db;
     private final CatalogStore store;
     private final Db03Access access;
     private final Db03Capabilities source;
     private final CatalogIndex index;
+    private final Db03CatalogOps ops;
 
     Db03Catalog(Database db, Db03Access access, Db03Capabilities source, Db03CatalogOps ops) {
         this.db = db;
         this.store = db.catalog;
         this.access = access;
         this.source = source;
+        this.ops = ops;
         this.index = new CatalogIndex(db, access.config(), ops);
     }
 
@@ -149,7 +153,7 @@ final class Db03Catalog {
                 row.reference_version());
     }
 
-    private List<CatalogStore.IndexHitsView> candidates(
+    private Map<String, CatalogStore.IndexHitsView> candidates(
             CatalogIndex.Context context, CatalogText text, String kind, String subject) {
         var plan = context.plan();
         var byId = new LinkedHashMap<String, CatalogStore.IndexHitsView>();
@@ -160,7 +164,8 @@ final class Db03Catalog {
             keys.addAll(text.concepts());
         }
         for (var word : keys) {
-            String token = plan.token(word), after = "";
+            String token = plan.token(word);
+            String after = "";
             while (true) {
                 var rows =
                         store.list(
@@ -173,11 +178,11 @@ final class Db03Catalog {
                 for (var row : rows)
                     if (kind.isEmpty() || kind.equals(row.kind()))
                         byId.put(row.capability_id(), row);
-                if (rows.size() < 100) break;
+                if (rows.size() < CapabilityEvents.PAGE_SIZE) break;
                 after = rows.getLast().capability_id();
             }
         }
-        return List.copyOf(byId.values());
+        return byId;
     }
 
     private record Ranked(ObjectNode item, long score) {
@@ -226,21 +231,21 @@ final class Db03Catalog {
 
     private Lookup lookup(
             Db03Actor a,
-            List<? extends Projections.CatalogCandidate> rows,
+            Collection<? extends Projections.CatalogCandidate> rows,
             Gateway status,
             Metrics metrics) {
         if (status != Gateway.READY) return new Lookup(Map.of(), false);
         var refs =
                 rows.stream()
-                        .filter(row -> "gateway".equals(row.delivery_mode()))
+                        .filter(row -> GATEWAY_MODE.equals(row.delivery_mode()))
                         .map(Db03Catalog::reference)
                         .toList();
         if (refs.isEmpty()) return new Lookup(Map.of(), false);
         long started = System.nanoTime();
         try {
-            return new Lookup(source.lookup(a, refs), false);
+            return new Lookup(source.lookupGateway(a, refs), false);
         } catch (Failure e) {
-            return new Lookup(Map.of(), e.status >= 500);
+            return new Lookup(Map.of(), e.isServerError());
         } finally {
             metrics.lookup += System.nanoTime() - started;
         }
@@ -250,11 +255,11 @@ final class Db03Catalog {
         ObjectNode item;
         try {
             item =
-                    "gateway".equals(row.delivery_mode())
+                    GATEWAY_MODE.equals(row.delivery_mode())
                             ? remote.items().get(row.capability_id())
                             : source.local(a, reference(row));
         } catch (Failure e) {
-            if (e.status >= 500) throw e;
+            if (e.isServerError()) throw e;
             return null;
         }
         if (item == null
@@ -286,17 +291,27 @@ final class Db03Catalog {
         }
     }
 
-    private ObjectNode search(Db03Actor a, Query request, Metrics metrics, Subject mode) {
-        long epoch = db.transaction(() -> guard(a));
-        long syncStart = System.nanoTime();
-        var status = gateway(a);
-        metrics.lookup += System.nanoTime() - syncStart;
-        var context =
-                db.transaction(
-                        () -> {
-                            if (epoch != guard(a)) throw conflict();
-                            return index.prepare(a.tenant(), space(a), false);
-                        });
+    private record Selection(
+            CatalogIndex.Context context,
+            CatalogText query,
+            String subject,
+            Map<String, CatalogStore.IndexHitsView> rows,
+            Db03CatalogOps.Revisions revisions) {
+        boolean needsLookup(Selection before) {
+            for (var row : rows.values()) {
+                if (!GATEWAY_MODE.equals(row.delivery_mode())) continue;
+                var prior = before.rows().get(row.capability_id());
+                if (prior == null
+                        || !GATEWAY_MODE.equals(prior.delivery_mode())
+                        || prior.revision() != row.revision()
+                        || !prior.digest().equals(row.digest())) return true;
+            }
+            return false;
+        }
+    }
+
+    private Selection select(Db03Actor a, Query request, Subject mode) {
+        var context = index.prepare(a.tenant(), space(a), false);
         var plan = context.plan();
         var query = plan.text(request.value());
         int boundary = query.text().indexOf('。');
@@ -307,65 +322,113 @@ final class Db03Catalog {
                                 && boundary + 1 < query.text().length()
                         ? query.text().substring(0, boundary).strip()
                         : "";
-        var rows = db.transaction(() -> candidates(context, query, request.kind(), subject));
-        var remote = lookup(a, rows, status, metrics);
-        boolean initial =
-                status == Gateway.PENDING
-                        || remote.partial()
-                        || context.pending()
-                        || !plan.policy().approved()
-                        || blocked(a, request.kind(), status, metrics);
-        var page =
+        return new Selection(
+                context, query, subject, candidates(context, query, request.kind(), subject),
+                ops == null ? null : ops.revisions(a));
+    }
+
+    private ObjectNode search(Db03Actor a, Query request, Metrics metrics, Subject mode) {
+        long epoch = db.transaction(() -> guard(a));
+        long syncStart = System.nanoTime();
+        var status = gateway(a);
+        metrics.lookup += System.nanoTime() - syncStart;
+        var selection =
                 db.transaction(
                         () -> {
                             if (epoch != guard(a)) throw conflict();
-                            var ranked = new ArrayList<Ranked>();
-                            boolean partial = initial;
-                            for (var row : rows) {
-                                var item = visible(a, row, remote);
-                                if (item == null) continue;
-                                List<Integer> vector =
-                                        context.active().equals(plan.generation())
-                                                ? index.vector(plan, row.work_key())
-                                                : List.of();
-                                var title =
-                                        plan.text(item.path("description").path("title").asText());
-                                long score = query.score(title, row.resource_id(), vector);
-                                if (vector.isEmpty()) partial = true;
-                                if (score == 0) continue;
-                                ranked.add(new Ranked(item, score));
-                            }
-                            ranked.sort(Ranked.ORDER);
-                            var questions = new LinkedHashSet<String>();
-                            if (!subject.isEmpty() && ranked.isEmpty()) {
-                                if (mode == Subject.PREFERRED) return null;
-                                partial = true;
-                                questions.add("请核对首句中的业务范围，或手动选择可用的工具版本。");
-                            }
-                            for (var term : plan.terms()) {
-                                if (questions.size() == 20) break;
-                                if (term.ambiguous() && request.value().contains(term.term()))
-                                    questions.add("请确认“" + term.term() + "”采用的业务口径。");
-                            }
-                            String scope =
-                                    Secrets.hash(
-                                            "catalog.search",
-                                            access.config().installationId(),
-                                            a.tenant(),
-                                            space(a),
-                                            a.actor(),
-                                            Long.toString(a.identityEpoch()),
-                                            Long.toString(epoch),
-                                            request.purpose(),
-                                            request.kind(),
-                                            request.value(),
-                                            Integer.toString(request.size()),
-                                            plan.generation(),
-                                            context.active(),
-                                            Secrets.hash(Json.bytes(ranked)));
-                            return page(scope, ranked, request, partial, List.copyOf(questions));
+                            return select(a, request, mode);
                         });
-        return page == null ? search(a, request, metrics, Subject.IGNORE) : page;
+        record Result(Selection recheck, ObjectNode page) {}
+        for (int pass = 0; ; pass++) {
+            var initial = selection;
+            var remote = lookup(a, initial.rows().values(), status, metrics);
+            boolean incomplete =
+                    status == Gateway.PENDING
+                            || remote.partial()
+                            || initial.context().pending()
+                            || !initial.context().plan().policy().approved()
+                            || blocked(a, request.kind(), status, metrics);
+            var result =
+                    db.transaction(
+                            () -> {
+                                if (epoch != guard(a)) throw conflict();
+                                // A review can replace postings and erase the old vector during lookup.
+                                boolean refreshed =
+                                        ops != null && !initial.revisions().equals(ops.revisions(a));
+                                var selected = refreshed ? select(a, request, mode) : initial;
+                                if (refreshed && status == Gateway.READY && !remote.partial()
+                                        && selected.needsLookup(initial)) return new Result(selected, null);
+                                return new Result(
+                                        null,
+                                        rank(a, request, mode, epoch, selected, remote, incomplete));
+                            });
+            if (result.recheck() == null)
+                return result.page() == null
+                        ? search(a, request, metrics, Subject.IGNORE)
+                        : result.page();
+            if (pass > 0) throw conflict();
+            selection = result.recheck();
+        }
+    }
+
+    private ObjectNode rank(
+            Db03Actor a,
+            Query request,
+            Subject mode,
+            long epoch,
+            Selection selected,
+            Lookup remote,
+            boolean incomplete) {
+        var context = selected.context();
+        var plan = context.plan();
+        boolean partial = incomplete || context.pending() || !plan.policy().approved();
+        var query = selected.query();
+        var subject = selected.subject();
+        var ranked = new ArrayList<Ranked>();
+        for (var row : selected.rows().values()) {
+            var item = visible(a, row, remote);
+            if (item == null) continue;
+            if (GATEWAY_MODE.equals(row.delivery_mode())) source.reviewed(a, item);
+            List<Integer> vector =
+                    context.active().equals(plan.generation())
+                            ? index.vector(plan, row.work_key())
+                            : List.of();
+            var title =
+                    plan.text(item.path("description").path("title").asText());
+            long score = query.score(title, row.resource_id(), vector);
+            if (vector.isEmpty()) partial = true;
+            if (score == 0) continue;
+            ranked.add(new Ranked(item, score));
+        }
+        ranked.sort(Ranked.ORDER);
+        var questions = new LinkedHashSet<String>();
+        if (!subject.isEmpty() && ranked.isEmpty()) {
+            if (mode == Subject.PREFERRED) return null;
+            partial = true;
+            questions.add("请核对首句中的业务范围，或手动选择可用的工具版本。");
+        }
+        for (var term : plan.terms()) {
+            if (questions.size() == 20) break;
+            if (term.ambiguous() && request.value().contains(term.term()))
+                questions.add("请确认“" + term.term() + "”采用的业务口径。");
+        }
+        String scope =
+                Secrets.hash(
+                        "catalog.search",
+                        access.config().installationId(),
+                        a.tenant(),
+                        space(a),
+                        a.actor(),
+                        Long.toString(a.identityEpoch()),
+                        Long.toString(epoch),
+                        request.purpose(),
+                        request.kind(),
+                        request.value(),
+                        Integer.toString(request.size()),
+                        plan.generation(),
+                        context.active(),
+                        Secrets.hash(Json.bytes(ranked)));
+        return page(scope, ranked, request, partial, List.copyOf(questions));
     }
 
     private ObjectNode page(
@@ -411,7 +474,8 @@ final class Db03Catalog {
     }
 
     ObjectNode repair(Db03Actor a, boolean rebuild, long expectedRevision) {
-        String tenant = a.tenant(), scope = space(a);
+        String tenant = a.tenant();
+        String scope = space(a);
         var key = new CatalogStore.IndexScope(tenant, scope);
         var current = store.read(key);
         if (rebuild) {
@@ -420,8 +484,14 @@ final class Db03Catalog {
             current = found(store.read(key));
         }
         var plan = index.plan(tenant, scope);
-        int backlog = 0, missing = 0, processed = 0, duplicates = 0, invalid = 0;
-        long watermark = 0, head = 0, cleaned = 0;
+        int backlog = 0;
+        int missing = 0;
+        int processed = 0;
+        int duplicates = 0;
+        int invalid = 0;
+        long watermark = 0;
+        long head = 0;
+        long cleaned = 0;
         var titles = new HashSet<String>();
         String after = "";
         while (true) {
@@ -432,7 +502,7 @@ final class Db03Catalog {
                                 db.capabilities.read(
                                         new CapabilitiesStore.CapabilityGet(
                                                 tenant, row.capability_id())));
-                if ("gateway".equals(fact.delivery_mode())) continue;
+                if (GATEWAY_MODE.equals(fact.delivery_mode())) continue;
                 try {
                     var item =
                             source.local(
@@ -469,10 +539,10 @@ final class Db03Catalog {
                             case PROCESSED -> processed++;
                         }
                 } catch (Failure e) {
-                    if (e.status >= 500) throw e;
+                    if (e.isServerError()) throw e;
                 }
             }
-            if (rows.size() < 100) break;
+            if (rows.size() < CapabilityEvents.PAGE_SIZE) break;
             after = rows.getLast().capability_id();
         }
         return object().put("revision", current == null ? 0 : current.revision())

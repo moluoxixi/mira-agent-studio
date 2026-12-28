@@ -84,7 +84,7 @@ final class Db03StaffPlans {
                 spec.remove("inventoryBasis");
                 value.setAll(spec);
             } catch (Failure revoked) {
-                if (revoked.status >= 500) throw revoked;
+                if (revoked.isServerError()) throw revoked;
                 value.remove("assignmentId");
                 value.remove("nextDue");
                 value.put("enabled", false).put("lastDecision", "review_required");
@@ -113,7 +113,8 @@ final class Db03StaffPlans {
         if (toggle) write(in, "planId", "enabled");
         else write(in, "staffId", "planId", "assignmentId", "kind", "time", "weekday", "source",
                 "text", "hours", "catchup", "useMemory", "inventoryId");
-        String t = a.tenant(), plan = id(in, "planId");
+        String t = a.tenant();
+        String plan = id(in, "planId");
         var previous = lookup(a, plan);
         if (toggle) found(previous);
         long next = revision(in, previous == null ? 0 : previous.revision());
@@ -151,7 +152,7 @@ final class Db03StaffPlans {
             if (in.has("source")) spec.put("source", id(in, "source"));
         }
         Long due = null;
-        if (kind.equals("event")) {
+        if ("event".equals(kind)) {
             if (spec.has("time") || spec.has("weekday") || spec.path("catchup").asBoolean()) throw Failure.invalid();
             source = id(spec, "source");
             staff.source(t, a.space(), source);
@@ -215,7 +216,8 @@ final class Db03StaffPlans {
                     var plan = authorized(a, in, event);
                     var employee = staff.profile(a, plan.staff_id());
                     if (event) {
-                        String key = id(in, "eventId"), business = id(in, "businessId");
+                        String key = id(in, "eventId");
+                        String business = id(in, "businessId");
                         String digest = Secrets.hash(a.tenant(), plan.source(), key, business);
                         return accept(
                                 plan,
@@ -253,7 +255,8 @@ final class Db03StaffPlans {
             String operation,
             long slot,
             String initiator) {
-        String t = plan.tenant_id(), s = plan.space_id();
+        String t = plan.tenant_id();
+        String s = plan.space_id();
         var old = original(plan, key);
         if (old != null) {
             if (!digest.equals(old.input_digest())) throw new Failure(409, "SUBMISSION_CONFLICT");
@@ -297,7 +300,8 @@ final class Db03StaffPlans {
     private ObjectNode due(
             StaffStore.StaffPlanView plan, StaffStore.StaffGetView employee, long now) {
         enabled(employee);
-        String tenant = plan.tenant_id(), id = plan.plan_id();
+        String tenant = plan.tenant_id();
+        String id = plan.plan_id();
         var spec = access.load(tenant, BODY, plan.body_id());
         var schedule = clock(plan.kind(), spec);
         long slot = schedule.latest(now);
@@ -380,7 +384,7 @@ final class Db03StaffPlans {
                                 return due(current, employee, now);
                             });
                 } catch (Failure revoked) {
-                    if (revoked.status >= 500) continue;
+                    if (revoked.isServerError()) continue;
                     db.transaction(
                             () ->
                                     db.staff.write(

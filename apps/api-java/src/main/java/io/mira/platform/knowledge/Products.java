@@ -36,7 +36,7 @@ public final class Products implements AutoCloseable {
     }
 
     public List<String> installed() {
-        return providers.keySet().stream().filter(id -> !id.equals("knowledge-api")).toList();
+        return providers.keySet().stream().filter(id -> !"knowledge-api".equals(id)).toList();
     }
 
     public List<Class<?>> components(String id) {

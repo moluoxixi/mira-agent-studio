@@ -31,7 +31,7 @@ final class Db03TrialEvents {
     Object serve(Db03Http exchange, String accept, Db03Actor actor, Db03Releases.TrialCall trial) {
         String format = Arrays.stream(accept == null ? new String[0] : accept.split(","))
                 .map(item -> item.split(";", 2)[0].trim())
-                .filter(item -> item.equals("text/event-stream") || item.equals("application/x-ndjson"))
+                .filter(item -> "text/event-stream".equals(item) || "application/x-ndjson".equals(item))
                 .findFirst().orElse(null);
         if (format == null) return trial.execute(null);
         var writer = new Writer(exchange, actor, format);
@@ -70,7 +70,7 @@ final class Db03TrialEvents {
                     exchange.response.setStatus(200);
                 }
                 var output = exchange.response.getOutputStream();
-                boolean sse = format.equals("text/event-stream");
+                boolean sse = "text/event-stream".equals(format);
                 if (sse) output.write(("event: " + type + "\ndata: ").getBytes(StandardCharsets.US_ASCII));
                 output.write(Json.bytes(frame));
                 output.write('\n');

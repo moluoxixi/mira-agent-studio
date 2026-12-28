@@ -152,6 +152,9 @@ test('T16/T34 · 网页写入未确认时按原号和原文查回执，未受理
         return page.generate(site)
       },
       'siteedit/saveDraft': () => {
+        assert.equal(page.op.retry(), undefined)
+        assert.equal(page.commit(site), undefined)
+        assert.equal(attempts.length, 0)
         page.candidate.value = { editId: 'proposal', expiresAt: Date.now() + 60000 }
         return page.commit(site)
       },

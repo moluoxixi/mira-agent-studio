@@ -20,8 +20,9 @@ import java.util.Set;
 
 /** Only the authenticated frame can make projections. Published HTML never receives a gateway grant. */
 final class Db03AuthoringSites {
-    private static final String BODY = "sites.version";
-    private static final String FRAME = """
+    private static final String SITES_REVIEW = "sites.review";
+    private static final String VERSION_CONTENT = "sites.version";
+    private static final String FRAME_TEMPLATE = """
             <!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
             """;
@@ -38,16 +39,16 @@ final class Db03AuthoringSites {
     }
 
     static String frame(String raw) {
-        return FRAME + raw;
+        return FRAME_TEMPLATE + raw;
     }
 
     Object handle(Db03Actor a, String op, JsonNode input) {
-        if (op.equals("sites.query")) return query(a,input);
-        if (op.equals("sites.list") || op.equals("sites.read")) {
+        if ("sites.query".equals(op)) return query(a,input);
+        if ("sites.list".equals(op) || "sites.read".equals(op)) {
             return db.transaction(
                     () -> {
                         access.require(a, op);
-                        if (op.equals("sites.list")) {
+                        if ("sites.list".equals(op)) {
                             shape(input);
                             return list(a);
                         }
@@ -59,7 +60,7 @@ final class Db03AuthoringSites {
         }
         // Pin only the decision. A later private draft must never change a prior command's receipt.
         Runnable recheck = () -> {
-            if (op.equals("sites.saveDraft") && input.has("siteId")) {
+            if ("sites.saveDraft".equals(op) && input.has("siteId")) {
                 if (!access.config().capabilities().contains("siteedit")) throw Failure.forbidden();
                 access.require(a,"siteedit.saveDraft");
             }
@@ -69,11 +70,11 @@ final class Db03AuthoringSites {
                     recheck.run();
                     return stamp(a, change(a, op, input));
                 });
-        if (op.equals("sites.review") || op.equals("sites.withdraw")) return receipt;
+        if (SITES_REVIEW.equals(op) || "sites.withdraw".equals(op)) return receipt;
         return db.transaction(
                 () -> {
                     access.require(a, op);
-                    if (!op.equals("sites.preview")) return draft(a, receipt);
+                    if (!"sites.preview".equals(op)) return draft(a, receipt);
                     SitesStore.SitesGetView site = site(a, id(receipt, "siteId"));
                     boolean isOwner = owner(a, site);
                     if (!isOwner) reviewer(a, site);
@@ -101,7 +102,7 @@ final class Db03AuthoringSites {
     }
 
     private void reviewer(Db03Actor a, SitesStore.SitesGetView site) {
-        access.require(a,"sites.review");
+        access.require(a,SITES_REVIEW);
         if (!independent(a, site) || !"pending".equals(site.state())) throw Failure.forbidden();
     }
 
@@ -143,7 +144,7 @@ final class Db03AuthoringSites {
     }
 
     ObjectNode body(Db03Actor a, SitesStore.SitesVersionView v) {
-        var data = access.content(a, BODY, v.content_id());
+        var data = access.content(a, VERSION_CONTENT, v.content_id());
         if (!Secrets.digest(data).equals(v.digest())) throw Failure.unavailable();
         return data;
     }
@@ -180,7 +181,7 @@ final class Db03AuthoringSites {
                 author
                         || "pending".equals(site.state())
                                 && v.version() == site.current_version()
-                                && access.permissions(a).contains("sites.review")
+                                && access.permissions(a).contains(SITES_REVIEW)
                                 && independent(a, site);
         var result =
                 object().put("siteId", site.site_id())
@@ -220,7 +221,7 @@ final class Db03AuthoringSites {
     private ObjectNode list(Db03Actor a) {
         var result = object();
         var items = result.putArray("items");
-        boolean review = access.permissions(a).contains("sites.review");
+        boolean review = access.permissions(a).contains(SITES_REVIEW);
         for (var row :
                 db.sites.list(
                         new SitesStore.SitesList(
@@ -236,7 +237,7 @@ final class Db03AuthoringSites {
                                 : live(a, row, row.live_version());
                 items.add(describe(a,row,v,false,author));
             } catch (Failure failure) {
-                if (failure.status >= 500) throw failure;
+                if (failure.isServerError()) throw failure;
             }
         }
         return result;
@@ -271,7 +272,7 @@ final class Db03AuthoringSites {
                                 site.current_version() + 1,
                                 job,
                                 attempt,
-                                access.putContent(a, BODY, data),
+                                access.putContent(a, VERSION_CONTENT, data),
                                 Secrets.digest(data),
                                 origin,
                                 base,
@@ -284,8 +285,9 @@ final class Db03AuthoringSites {
     }
 
     private String change(Db03Actor a,String op,JsonNode in) {
-        String t = a.tenant(), s = a.space();
-        if (op.equals("sites.saveDraft")) {
+        String t = a.tenant();
+        String s = a.space();
+        if ("sites.saveDraft".equals(op)) {
             DomainInput.write(in,"siteId","jobId","title","sku","html");
             SitesStore.SitesGetView site;
             if (in.has("siteId")) {
@@ -310,7 +312,7 @@ final class Db03AuthoringSites {
         }
         String key = id(in,"siteId");
         SitesStore.SitesGetView site = site(a, key);
-        if (op.equals("sites.preview")) {
+        if ("sites.preview".equals(op)) {
             shape(in,"requestId","siteId","version");
             if (positive(in, "version") != site.current_version()) throw conflict();
             if (!owner(a,site)) reviewer(a,site);
@@ -323,14 +325,14 @@ final class Db03AuthoringSites {
             return key;
         }
         revision(in, site.revision());
-        if (op.equals("sites.review")) {
+        if (SITES_REVIEW.equals(op)) {
             shape(in,"requestId","siteId","expectedRevision","approve");
             reviewer(a,site);
             decide(a,site,Fields.bool(in,"approve"));
             return key;
         }
         if (!owner(a,site)) throw Failure.invisible();
-        if (op.equals("sites.withdraw")) {
+        if ("sites.withdraw".equals(op)) {
             shape(in,"requestId","siteId","expectedRevision");
             withdraw(a,site);
             changed(
@@ -346,7 +348,9 @@ final class Db03AuthoringSites {
         var v = version(a,site,number);
         requireInventorySku(body(a,v));
         var grant = found(db.release.read(new ReleaseStore.GrantGet(t, v.basis_id())));
-        String review = Database.id(), policy = Database.id(), audience = Database.id();
+        String review = Database.id();
+        String policy = Database.id();
+        String audience = Database.id();
         long now = System.currentTimeMillis();
         changed(db.sites.write(new SitesStore.SitesSubmit(t, s, key, site.revision(), a.actor())));
         changed(
@@ -375,7 +379,8 @@ final class Db03AuthoringSites {
     }
 
     private void transition(Db03Actor a, SitesStore.SitesPublicationView publication, String next) {
-        String t = a.tenant(), prior = publication.state();
+        String t = a.tenant();
+        String prior = publication.state();
         changed(
                 db.content.write(
                         new ContentStore.PolicyChange(
@@ -392,7 +397,7 @@ final class Db03AuthoringSites {
                 db.sites.write(
                         new SitesStore.SitesDecision(
                                 next,
-                                next.equals("active") ? null : System.currentTimeMillis(),
+                                "active".equals(next) ? null : System.currentTimeMillis(),
                                 t,
                                 a.space(),
                                 publication.review_id(),
@@ -411,7 +416,9 @@ final class Db03AuthoringSites {
     }
 
     private void decide(Db03Actor a, SitesStore.SitesGetView site, boolean approve) {
-        String t = a.tenant(), s = a.space(), key = site.site_id();
+        String t = a.tenant();
+        String s = a.space();
+        String key = site.site_id();
         SitesStore.SitesPublicationView pending =
                 found(db.sites.read(new SitesStore.SitesPublication(t, s, key, "pending")));
         var snapshot = version(a, site, site.current_version());
@@ -467,7 +474,8 @@ final class Db03AuthoringSites {
         var projected = enterprise.siteInventory(a, origin, sku, in.has("lookupOnly"), recheck);
         return db.transaction(() -> {
             recheck.run();
-            if (!sku.equals(id(projected,"sku")) || !projected.path("available").isIntegralNumber()) throw Failure.malformed();
+            if (!sku.equals(id(projected, "sku")) || !Fields.isSafeInteger(projected.path("available")))
+                throw Failure.malformed();
             var result = object();
             if (fields.contains("sku")) result.put("sku",sku);
             if (fields.contains("quantity")) result.set("quantity",projected.path("available"));

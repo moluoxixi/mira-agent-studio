@@ -36,7 +36,8 @@ record Db03JobAccess(
         owner(a, session);
         if (session.identity_epoch() != a.identityEpoch() || session.membership_epoch() != epoch(a))
             throw Failure.invisible();
-        String basisId = session.basis_id(), purpose = session.purpose();
+        String basisId = session.basis_id();
+        String purpose = session.purpose();
         var selected = receiptOnly ? deployments.receipt(a, basisId, purpose) : deployments.current(a, basisId, purpose, true);
         var basis = selected.basis();
         if (session.version() != selected.version()
@@ -46,7 +47,7 @@ record Db03JobAccess(
                 || !Db03Bindings.fields(basis)
                         .containsAll(
                                 Arrays.stream(session.fields().split(","))
-                                        .filter(field -> !field.equals("deliver"))
+                                        .filter(field -> !"deliver".equals(field))
                                         .toList())) throw Failure.forbidden();
         checkCollaboration(a, selected, true);
         return selected;
@@ -109,7 +110,7 @@ record Db03JobAccess(
                     knowledge.citation(a, source.citation_id());
             }
         } catch (Failure failure) {
-            if (failure.status >= 500) throw failure;
+            if (failure.isServerError()) throw failure;
             throw Failure.invisible();
         }
         return row;

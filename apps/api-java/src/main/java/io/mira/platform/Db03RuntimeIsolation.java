@@ -60,7 +60,8 @@ final class Db03RuntimeIsolation {
             Db03Budget.Usage usage) {
         if (origin == null || origin.isBlank() || origin.length() > 256 || !Set.of("trial","edit","delegate").contains(purpose))
             throw Failure.invalid();
-        String t = a.tenant(), hash = Secrets.hash(java.util.Objects.toString(a.space(),""),origin);
+        String t = a.tenant();
+        String hash = Secrets.hash(java.util.Objects.toString(a.space(),""),origin);
         long now = System.currentTimeMillis();
         RuntimeStore.RuntimePriorIsolationView prior =
                 db.runtime.read(new RuntimeStore.RuntimePriorIsolation(t, s, a.actor(), hash));

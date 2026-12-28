@@ -31,15 +31,15 @@ final class Db03Delivery {
             for (String domain : new String[]{"identity", "space", "a2a"}) {
                 var events = tenant.get(domain + "Events");
                 if (events == null) continue;
-                if (domain.equals("space") && !config.capabilities().contains("sp1")) throw Failure.invalid();
-                if (domain.equals("a2a") && !config.capabilities().contains("a2a")) throw Failure.invalid();
+                if ("space".equals(domain) && !config.capabilities().contains("sp1")) throw Failure.invalid();
+                if ("a2a".equals(domain) && !config.capabilities().contains("a2a")) throw Failure.invalid();
                 String secret = config.environment().get(Fields.envName(events, "keyEnv"));
                 if (!Fields.token(secret) || secret.length() < 32 || !keys.add(Secrets.hash(secret)))
                     throw Failure.invalid();
                 var binding = new Binding(DomainInput.text(events, "source", 512),
                         Fields.id(events, "audience"), Fields.positive(events, "epoch"),
                         new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-                if (domain.equals("identity") && tenant.has("oidc")
+                if ("identity".equals(domain) && tenant.has("oidc")
                         && (!binding.source().equals(Fields.string(tenant.get("oidc"), "issuer"))
                         || binding.epoch() != tenant.get("oidc").path("epoch").asLong(1)))
                     throw Failure.invalid();

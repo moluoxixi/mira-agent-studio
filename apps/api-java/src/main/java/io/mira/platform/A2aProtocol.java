@@ -29,7 +29,7 @@ final class A2aProtocol {
     private A2aProtocol() {}
 
     private static HttpRequest.Builder request(ModelTarget target, String path) {
-        if (!target.kind().equals("a2a")) throw Failure.forbidden();
+        if (!"a2a".equals(target.kind())) throw Failure.forbidden();
         return HttpRequest.newBuilder(URI.create(target.baseUrl() + path))
                 .timeout(Duration.ofMillis(target.timeoutMs())).header("Authorization", "Bearer " + target.token())
                 .header("A2A-Version", VERSION).header("Accept", "application/json");
@@ -67,7 +67,8 @@ final class A2aProtocol {
     }
 
     static Outcome task(JsonNode task) {
-        String id = Fields.id(task, "id"), context = Fields.id(task, "contextId");
+        String id = Fields.id(task, "id");
+        String context = Fields.id(task, "contextId");
         String state = switch (Fields.string(task.path("status"), "state")) {
             case "TASK_STATE_SUBMITTED", "TASK_STATE_WORKING" -> "working";
             case "TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED" -> "waiting";
@@ -77,7 +78,7 @@ final class A2aProtocol {
             default -> throw Failure.malformed();
         };
         String output = null;
-        if (state.equals("done")) {
+        if ("done".equals(state)) {
             if (task.has("artifacts") && !task.path("artifacts").isEmpty()) {
                 var parts = Fields.list(task, "artifacts", 16).stream().map(A2aProtocol::message).toList();
                 output = PlainText.require(String.join("\n", parts), 10000);

@@ -39,7 +39,8 @@ final class Db03JobEvents {
 
     JobsStore.JobGetView transition(
             JobsStore.JobGetView row, String attempt, String state, boolean retryable) {
-        String t = row.tenant_id(), job = row.job_id();
+        String t = row.tenant_id();
+        String job = row.job_id();
         long now = System.currentTimeMillis();
         changed(
                 db.jobs.write(
@@ -76,10 +77,8 @@ final class Db03JobEvents {
 
     ObjectNode page(Db03Actor actor, JobsStore.JobGetView row, JsonNode in) {
         Fields.shape(in, "jobId", "after_seq");
-        var value = in.path("after_seq");
-        if (!value.isIntegralNumber() || !value.canConvertToLong() || value.longValue() < 0
-                || value.longValue() > 9_007_199_254_740_991L) throw Failure.invalid();
-        long after = value.longValue(), last = row.last_seq();
+        long after = Fields.nonNegativeInteger(in, "after_seq");
+        long last = row.last_seq();
         var result = object().put("lastSeq", last).put("terminal", TERMINAL.contains(row.state()));
         if (Set.of("running", "succeeded").contains(row.state())) {
             var current =
@@ -97,7 +96,8 @@ final class Db03JobEvents {
         List<JobsStore.JobEventsView> events =
                 db.jobs.list(new JobsStore.JobEvents(row.tenant_id(), row.job_id(), after));
         for (var event : events) {
-            if (event.seq() != ++after) throw new Failure(409, "SOURCE_GAP");
+            after++;
+            if (event.seq() != after) throw new Failure(409, "SOURCE_GAP");
             items.addObject()
                     .put("seq", after)
                     .put("attemptId", event.attemptId())
@@ -110,14 +110,15 @@ final class Db03JobEvents {
 
     void snapshot(Db03Actor actor, JobsStore.JobGetView row, String text, String phase) {
         long now = System.currentTimeMillis();
-        String digest = Secrets.hash(text), attempt = row.attempt_id();
+        String digest = Secrets.hash(text);
+        String attempt = row.attempt_id();
         var prior = db.jobs.read(new JobsStore.JobAnswer(actor.tenant(), row.job_id(), attempt));
         if (prior != null) {
-            if (phase.equals("partial") && now - prior.updated_ms() < 150) return;
+            if ("partial".equals(phase) && now - prior.updated_ms() < 150) return;
             now = Math.max(now, prior.updated_ms() + 1);
         }
         var snapshot = object().put("text", text).put("attemptId", attempt).put("updatedMs", now)
-                .put("offset", 0).put("length", text.length()).put("finished", !phase.equals("partial"));
+                .put("offset", 0).put("length", text.length()).put("finished", !"partial".equals(phase));
         changed(
                 db.jobs.write(
                         new JobsStore.JobSnapshot(
@@ -149,7 +150,7 @@ final class Db03JobEvents {
     }
 
     ObjectNode answer(Db03Actor a, JobsStore.JobGetView row) {
-        if (!row.state().equals("succeeded")) throw new Failure(409, "ANSWER_PENDING");
+        if (!"succeeded".equals(row.state())) throw new Failure(409, "ANSWER_PENDING");
         var saved =
                 found(
                         db.jobs.read(

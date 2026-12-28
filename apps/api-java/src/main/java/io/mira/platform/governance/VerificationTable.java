@@ -90,7 +90,7 @@ public final class VerificationTable {
     }
 
     public Map<String, String> correction(int row) {
-        if (!check(row).state().equals("deviation")) throw Failure.forbidden();
+        if (!"deviation".equals(check(row).state())) throw Failure.forbidden();
         return source(row).facts();
     }
 
@@ -240,7 +240,8 @@ public final class VerificationTable {
                 if (c == '\n') {
                     if (fields.size() != 1 || !fields.getFirst().isBlank()) rows.add(new Line(start, List.copyOf(fields)));
                     fields.clear();
-                    start = ++line;
+                    line++;
+                    start = line;
                     if (rows.size() > 100_001) throw Failure.invalid();
                 }
             } else if (closing) {

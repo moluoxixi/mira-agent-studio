@@ -23,6 +23,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 final class Db03KnowledgeCalls {
+    private static final String KNOWLEDGE_PROBE = "knowledge.probe";
+    private static final String KNOWLEDGE_SEARCH = "knowledge.search";
     static final Map<String, Set<String>> ROUTES =
             Map.of("knowledge", Set.of("probe", "search", "documents", "chunks"));
 
@@ -40,8 +42,8 @@ final class Db03KnowledgeCalls {
 
     Object request(Db03Actor a, String op, JsonNode in) {
         switch (op) {
-            case "knowledge.probe" -> write(in, "sourceId", "lookupOnly");
-            case "knowledge.search" -> {
+            case KNOWLEDGE_PROBE -> write(in, "sourceId", "lookupOnly");
+            case KNOWLEDGE_SEARCH -> {
                 if (in.has("lookupOnly")) {
                     Fields.only(in, "requestId", "lookupOnly", "basisId");
                     if (!Fields.bool(in, "lookupOnly")) throw Failure.invalid();
@@ -78,15 +80,15 @@ final class Db03KnowledgeCalls {
     }
 
     private static String searchOrigin(Db03Actor a, JsonNode in) {
-        return Secrets.hash("knowledge.search", a.tenant(), a.actor(), Long.toString(a.identityEpoch()),
+        return Secrets.hash(KNOWLEDGE_SEARCH, a.tenant(), a.actor(), Long.toString(a.identityEpoch()),
                 DomainInput.space(a), in.has("basisId") ? Fields.id(in, "basisId") : "", Fields.id(in, "requestId"));
     }
 
     private Check plan(Db03Actor a, String op, JsonNode in, long revision) {
         access.require(a, op);
-        if (op.equals("knowledge.probe")) return knowledge.candidate(a, in);
+        if (KNOWLEDGE_PROBE.equals(op)) return knowledge.candidate(a, in);
         if (in.has("basisId")) knowledge.requireChat(a, Fields.id(in, "basisId"), revision);
-        return knowledge.ready(a, revision, op.equals("knowledge.search") ? "search" : "browse");
+        return knowledge.ready(a, revision, KNOWLEDGE_SEARCH.equals(op) ? "search" : "browse");
     }
 
     private ObjectNode once(Db03Actor a, String op, JsonNode in) {
@@ -100,11 +102,11 @@ final class Db03KnowledgeCalls {
                                 () -> {
                                     var check = plan(a, op, in, expected(in));
                                     String origin =
-                                            op.equals("knowledge.search")
+                                            KNOWLEDGE_SEARCH.equals(op)
                                                     ? searchOrigin(a, in)
                                                     : Database.id();
                                     long now = System.currentTimeMillis();
-                                    if (op.equals("knowledge.probe"))
+                                    if (KNOWLEDGE_PROBE.equals(op))
                                         changed(
                                                 db.model.write(
                                                         new ModelStore.TestStart(
@@ -175,21 +177,21 @@ final class Db03KnowledgeCalls {
     private void send(Db03Actor a, String op, JsonNode in, String origin, Check check) {
         var target = check.target();
         var source = check.source();
-        boolean probe = op.equals("knowledge.probe");
+        boolean probe = KNOWLEDGE_PROBE.equals(op);
         List<Hit> hits = null;
         DocumentPage page = null;
         try (var products = new Products()) {
-            if (probe || op.equals("knowledge.search")) {
+            if (probe || KNOWLEDGE_SEARCH.equals(op)) {
                 hits = products.retrieve(target.kind(), target.baseUrl(), source.dataset(), target.token(),
                         target.timeoutMs(), probe ? Products.PROBE : Fields.query(in));
             } else {
                 page = products.browse(target.kind(), target.baseUrl(), source.dataset(), target.token(),
                         target.timeoutMs(), Fields.positive(in, "page"),
-                        op.equals("knowledge.chunks") ? Fields.id(in, "documentId") : null);
+                        "knowledge.chunks".equals(op) ? Fields.id(in, "documentId") : null);
             }
         } catch (Failure failure) {
             db.transaction(() -> {
-                finish(a, origin, probe, failure.code.equals("SOURCE_MISMATCH") ? "mismatch" : "unknown", null);
+                finish(a, origin, probe, "SOURCE_MISMATCH".equals(failure.code) ? "mismatch" : "unknown", null);
                 return null;
             });
             return;
@@ -292,7 +294,7 @@ final class Db03KnowledgeCalls {
         for (var row : page.items()) {
             try {
                 var record = Json.object(Json.bytes(row));
-                if (op.equals("knowledge.documents") && record.path("ready").asBoolean()) {
+                if ("knowledge.documents".equals(op) && record.path("ready").asBoolean()) {
                     String doc = Secrets.hash(check.binding(), Fields.id(record, "id"));
                     String version = Secrets.digest(record);
                     db.knowledge.write(

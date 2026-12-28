@@ -1011,14 +1011,13 @@ test('T48 | receiver takes a reminder once, lost delivery is checked by original
     const { deliveryId } = input
     if (req.url === '/v1/reminders/send') {
       accepted.add(deliveryId)
-      req.socket.destroy()
-      return
+      return req.socket.destroy()
     }
     res.setHeader('content-type', 'application/json')
     res.statusCode = 202
     if (calls.length === 2) return res.end(JSON.stringify({ deliveryId: 'other', state: 'delivered' }))
     if (calls.length === 3) return res.end(JSON.stringify({ deliveryId, state: 'missing' }))
-    res.end(JSON.stringify({ deliveryId, state: accepted.has(deliveryId) ? 'delivered' : 'missing' }))
+    return res.end(JSON.stringify({ deliveryId, state: accepted.has(deliveryId) ? 'delivered' : 'missing' }))
   })
   receiver.listen(0, '127.0.0.1')
   await once(receiver, 'listening')

@@ -18,6 +18,7 @@ import java.util.Set;
 
 /** A delivery is a revocable reference to the original final answer, never a copy of the conversation. */
 final class Db03JobRecipients {
+    private static final String JOBS_DELIVER = "jobs.deliver";
     private final Database db;
     private final Db03Access access;
     private final Db03Deployments deployments;
@@ -33,7 +34,7 @@ final class Db03JobRecipients {
     }
 
     Object handle(Db03Actor a, String op, JsonNode input) {
-        if ("jobs.deliver".equals(op)) {
+        if (JOBS_DELIVER.equals(op)) {
             // Null explicitly withdraws a delivery. Omitting the field must never withdraw it.
             if (input.size() != 4 || !input.has("recipient")) throw Failure.invalid();
             String job = Fields.id(input, "jobId");
@@ -58,7 +59,7 @@ final class Db03JobRecipients {
         return db.transaction(
                 () -> {
                     if ("jobs.delivery".equals(op)) {
-                        access.require(a, "jobs.deliver");
+                        access.require(a, JOBS_DELIVER);
                         Fields.shape(input, "jobId");
                         return status(a, jobs.requireJob(a, Fields.id(input, "jobId"), false));
                     }
@@ -79,7 +80,7 @@ final class Db03JobRecipients {
     }
 
     void designate(Db03Actor a, String job, String recipient) {
-        access.require(a, "jobs.deliver");
+        access.require(a, JOBS_DELIVER);
         access.require(a, "jobs.read");
         append(a, found(db.jobs.read(new JobsStore.JobGet(a.tenant(), job))), recipient, null);
     }
@@ -91,7 +92,9 @@ final class Db03JobRecipients {
             JobsStore.JobRecipientView prior) {
         ReleaseStore.GrantMemberView member = null;
         if (recipient != null) {
-            if (!shareable(a, row) || (member = recipient(a, row, recipient)) == null) throw Failure.forbidden();
+            if (!shareable(a, row)) throw Failure.forbidden();
+            member = recipient(a, row, recipient);
+            if (member == null) throw Failure.forbidden();
             if (prior != null && recipient.equals(prior.recipient()) && matches(member, prior))
                 throw conflict();
         }
@@ -175,14 +178,16 @@ final class Db03JobRecipients {
     }
 
     private boolean shareable(Db03Actor a, JobsStore.JobGetView job) {
-        String tenant = a.tenant(), space = a.space(), owner = job.actor();
+        String tenant = a.tenant();
+        String space = a.space();
+        String owner = job.actor();
         if (space == null
                 || !space.equals(job.space_id())
                 || !"chat".equals(job.channel())
                 || job.round() != 1
                 || job.tool() != null
                 || !Set.of("queued", "running", "succeeded").contains(job.state())
-                || !access.eligible(tenant, owner, "jobs.deliver")
+                || !access.eligible(tenant, owner, JOBS_DELIVER)
                 || !access.eligible(tenant, owner, "jobs.read")) return false;
         var session = db.jobs.read(new JobsStore.ChatGet(tenant, job.session_id()));
         var sender = db.release.read(new ReleaseStore.GrantMember(tenant, space, owner));
@@ -196,7 +201,7 @@ final class Db03JobRecipients {
         try {
             selected = deployments.current(a, session.basis_id(), "chat", true);
         } catch (Failure denied) {
-            if (denied.status >= 500) throw denied;
+            if (denied.isServerError()) throw denied;
             return false;
         }
         var basis = selected.basis();

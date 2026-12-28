@@ -8,9 +8,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 public final class Fields {
-    private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,96}");
-    private static final Pattern SECRET_NAME = Pattern.compile("[A-Z_][A-Z0-9_]{0,95}");
-    private static final Pattern TOKEN = Pattern.compile("[!-~]+");
+    public static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
+    private static final Pattern ID_PATTERN = Pattern.compile("[A-Za-z0-9_-]{1,96}");
+    private static final Pattern SECRET_NAME_PATTERN = Pattern.compile("[A-Z_][A-Z0-9_]{0,95}");
+    private static final Pattern TOKEN_PATTERN = Pattern.compile("[!-~]+");
 
     private Fields() {}
 
@@ -30,10 +31,7 @@ public final class Fields {
     }
 
     public static long expected(JsonNode input, String name) {
-        var value = input.path(name);
-        if (value.isIntegralNumber() && value.canConvertToLong() && value.longValue() == 0)
-            return 0;
-        return positive(input, name);
+        return nonNegativeInteger(input, name);
     }
 
     public static String choice(JsonNode input, String field, String... allowed) {
@@ -66,18 +64,18 @@ public final class Fields {
 
     public static String id(JsonNode node, String key) {
         String value = string(node, key);
-        if (!ID.matcher(value).matches()) throw Failure.invalid();
+        if (!ID_PATTERN.matcher(value).matches()) throw Failure.invalid();
         return value;
     }
 
     public static String envName(JsonNode node, String key) {
         String value = string(node, key);
-        if (!SECRET_NAME.matcher(value).matches()) throw Failure.invalid();
+        if (!SECRET_NAME_PATTERN.matcher(value).matches()) throw Failure.invalid();
         return value;
     }
 
     public static boolean token(String secret) {
-        return secret != null && TOKEN.matcher(secret).matches();
+        return secret != null && TOKEN_PATTERN.matcher(secret).matches();
     }
 
     public static boolean bool(JsonNode node, String key) {
@@ -86,23 +84,21 @@ public final class Fields {
         return value.booleanValue();
     }
 
+    public static boolean isSafeInteger(JsonNode value) {
+        return value.isNumber() && value.canConvertToExactIntegral() && value.canConvertToLong()
+                && value.longValue() >= -MAX_SAFE_INTEGER && value.longValue() <= MAX_SAFE_INTEGER;
+    }
+
     public static long nonNegativeInteger(JsonNode input, String field) {
         var value = input.path(field);
-        if (!value.isIntegralNumber()
-                || !value.canConvertToLong()
-                || value.longValue() < 0
-                || value.longValue() > 9_007_199_254_740_991L) throw Failure.invalid();
+        if (!isSafeInteger(value) || value.longValue() < 0) throw Failure.invalid();
         return value.longValue();
     }
 
     public static long positive(JsonNode node, String key) {
-        JsonNode value = node.path(key);
-        if (!value.isNumber()
-                || !value.canConvertToExactIntegral()
-                || !value.canConvertToLong()
-                || value.longValue() < 1
-                || value.longValue() > 9_007_199_254_740_991L) throw Failure.invalid();
-        return value.longValue();
+        long value = nonNegativeInteger(node, key);
+        if (value == 0) throw Failure.invalid();
+        return value;
     }
 
     // Match the ECMAScript trim set used by the other backend, including NBSP and BOM.
@@ -112,7 +108,8 @@ public final class Fields {
 
     public static String query(JsonNode node) {
         String query = string(node, "query");
-        int from = 0, to = query.length();
+        int from = 0;
+        int to = query.length();
         while (from < to && white(query.charAt(from))) from++;
         while (from < to && white(query.charAt(to - 1))) to--;
         if (from == to || query.codePointCount(from, to) > 5000) throw Failure.invalid();

@@ -186,7 +186,7 @@ function act(
     })
   }
   if (step === 'return') return send({ ...key, step, reason })
-  if (step === 'decline' || step === 'cancel') return send({ ...key, step })
+  return step === 'decline' || step === 'cancel' ? send({ ...key, step }) : undefined
 }
 function label(kind: DependencyKind) {
   return kinds[kind]

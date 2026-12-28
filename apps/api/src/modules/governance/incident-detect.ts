@@ -26,10 +26,11 @@ function verified(team: string, row?: Record<string, unknown>) {
   if (!row || typeof row.body !== 'string' || digest(row.body) !== row.hash) return
   try {
     const event: LogEvent = JSON.parse(row.body)
-    if (event.team === team && event.id === row.id && activeGateway(team, event))
-      return safeEvent(team, event)
+    if (event.team !== team || event.id !== row.id || !activeGateway(team, event)) return
+    return safeEvent(team, event)
   } catch {
     // Never display an unchecked source, including a damaged archive.
+    return
   }
 }
 export function originalEvent(store: Workspace, team: string, id: string) {

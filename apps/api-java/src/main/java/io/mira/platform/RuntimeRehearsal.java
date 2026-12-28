@@ -4,11 +4,11 @@ final class RuntimeRehearsal {
     private RuntimeRehearsal() {}
 
     static String provider(String suite) {
-        return suite.equals("E1") || suite.equals("E2") ? "aliyun" : "fast";
+        return "E1".equals(suite) || "E2".equals(suite) ? "aliyun" : "fast";
     }
 
     static String engine(String suite) {
-        return suite.equals("E1") || suite.equals("E3") ? "codex" : "dsh";
+        return "E1".equals(suite) || "E3".equals(suite) ? "codex" : "dsh";
     }
 
     static String scope(

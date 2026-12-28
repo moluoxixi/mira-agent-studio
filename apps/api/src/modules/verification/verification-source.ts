@@ -59,6 +59,7 @@ function sourceTime(value: object) {
     const at = Date.parse(raw)
     if (Number.isFinite(at)) return at
   }
+  return undefined
 }
 function structured(value: unknown, source: string, dataAt: number): Sheet | undefined {
   if (!value || typeof value !== 'object') return

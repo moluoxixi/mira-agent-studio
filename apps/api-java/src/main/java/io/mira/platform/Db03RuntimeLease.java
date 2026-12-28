@@ -70,7 +70,9 @@ final class Db03RuntimeLease {
     }
 
     Db03Actor owner(Projections.Execution r) {
-        String t = r.tenant_id(), space = r.space_id(), owner = r.owner_id();
+        String t = r.tenant_id();
+        String space = r.space_id();
+        String owner = r.owner_id();
         AccessStore.AccessCurrentView identity =
                 db.access.read(new AccessStore.AccessCurrent(t, owner));
         String consumer = r.consumer_space();
@@ -238,7 +240,8 @@ final class Db03RuntimeLease {
         for (RuntimeStore.RuntimeSweepView row :
                 db.runtime.list(
                         new RuntimeStore.RuntimeSweep(a.tenant(), a.space(), provider, at))) {
-            String kind = row.owner_kind(), key = row.resource_key();
+            String kind = row.owner_kind();
+            String key = row.resource_key();
             if (row.ended_ms() == null)
                 return Map.of(
                         "state",
@@ -320,7 +323,9 @@ final class Db03RuntimeLease {
     }
 
     Object cleanup(Db03Actor a, JsonNode in) {
-        String t = a.tenant(), s = a.space(), key = id(in,"resourceKey");
+        String t = a.tenant();
+        String s = a.space();
+        String key = id(in,"resourceKey");
         RuntimeStore.RuntimeOwnedView row =
                 found(db.runtime.read(new RuntimeStore.RuntimeOwned(t, s, key)));
         matches(row,in);
@@ -334,7 +339,8 @@ final class Db03RuntimeLease {
                             && row.confirmed_ms() == null
                             && id(in, "cleanupRequest").equals(row.cleanup_request()));
             current(cleanupExpired(row,now.getAsLong()));
-            long epoch = row.owner_epoch(), rev = row.rev();
+            long epoch = row.owner_epoch();
+            long rev = row.rev();
             changed(db.runtime.write(new RuntimeStore.RuntimeHandoff(t, s, key, epoch, rev)));
             changed(
                     db.runtime.write(
@@ -377,13 +383,16 @@ final class Db03RuntimeLease {
     // Recovery never replays a create or model submission. It only transfers reconciliation and cleanup rights.
     Object reclaim(Db03Actor a, JsonNode in) {
         shape(in,"requestId","resourceKey","ownerEpoch","expectedRevision");
-        String t = a.tenant(), s = a.space(), key = id(in,"resourceKey");
+        String t = a.tenant();
+        String s = a.space();
+        String key = id(in,"resourceKey");
         RuntimeStore.RuntimeActiveView r =
                 found(db.runtime.read(new RuntimeStore.RuntimeExpired(t, s, key)));
         matches(r,in);
         long at = now.getAsLong();
         current(r.job_until() <= at || r.instance_until() <= at);
-        String run = r.run_id(), kind = r.owner_kind();
+        String run = r.run_id();
+        String kind = r.owner_kind();
         changed(db.runtime.write(new RuntimeStore.RuntimeNode(t, s, a.actor(), at)));
         changed(
                 db.runtime.write(
@@ -442,8 +451,9 @@ final class Db03RuntimeLease {
 
     // Keep the IAM call outside the lease transaction. Recheck the ticket and all local rights on commit.
     void refresh(Db03Actor a, String op, JsonNode in) {
-        boolean claim = op.equals("claim");
-        String t = a.tenant(), action = "runtime." + op;
+        boolean claim = "claim".equals(op);
+        String t = a.tenant();
+        String action = "runtime." + op;
         java.util.List<? extends Projections.Execution> candidates =
                 db.transaction(
                         () -> {
@@ -458,9 +468,9 @@ final class Db03RuntimeLease {
                                             != null) return java.util.List.of();
                             if (!claim) {
                                 RuntimeStore.RuntimeActiveView run =
-                                        ticket(a, in, op.equals("status"), true);
+                                        ticket(a, in, "status".equals(op), true);
                                 if (recovery(run)) {
-                                    current(op.equals("status"));
+                                    current("status".equals(op));
                                     return java.util.List.of();
                                 }
                                 return run.job_end() != null || "releasing".equals(run.state())
@@ -495,7 +505,8 @@ final class Db03RuntimeLease {
         Fields.only(in,"requestId","jobId","provider");
         String provider = in.has("provider") ? Fields.choice(in,"provider","fast","aliyun") : null;
         String job = in.has("jobId") ? id(in,"jobId") : null;
-        String t = a.tenant(), s = a.space();
+        String t = a.tenant();
+        String s = a.space();
         for (RuntimeStore.RuntimeSelectView row :
                 db.runtime.list(
                         new RuntimeStore.RuntimeSelect(
@@ -509,7 +520,8 @@ final class Db03RuntimeLease {
             }
             long now = this.now.getAsLong();
             String workspace = row.workspace_id();
-            String run = Database.id(), instance = Database.id();
+            String run = Database.id();
+            String instance = Database.id();
             long expires = Math.min(row.proof_expires(), now + row.timeout_seconds() * 1000);
             long reserve = row.reserve_seconds() * 1000;
             RuntimeStore.RuntimeResourceView resource =
@@ -678,8 +690,10 @@ final class Db03RuntimeLease {
 
     Object renew(RuntimeStore.RuntimeActiveView r, JsonNode in) {
         shape(in,"ticket","requestId");
-        long now = this.now.getAsLong(), tail = Math.min(r.expires_ms(), r.deadline_ms());
-        long job = Math.min(tail,now+120000), instance = Math.min(tail,now+90000);
+        long now = this.now.getAsLong();
+        long tail = Math.min(r.expires_ms(), r.deadline_ms());
+        long job = Math.min(tail,now+120000);
+        long instance = Math.min(tail,now+90000);
         current(tail > now && !Set.of("pending", "releasing").contains(r.state()));
         changed(
                 db.runtime.write(
@@ -709,15 +723,17 @@ final class Db03RuntimeLease {
     Object observe(Db03Actor a, RuntimeStore.RuntimeActiveView r, JsonNode in) {
         String result = Fields.choice(in,"outcome","unique","unknown","unallocated");
         state(Set.of("creating", "pending").contains(r.state()));
-        String t = a.tenant(), s = a.space(), key = r.resource_key();
-        boolean unique = result.equals("unique");
+        String t = a.tenant();
+        String s = a.space();
+        String key = r.resource_key();
+        boolean unique = "unique".equals(result);
         String receipt = null;
         if (unique) {
             shape(in,"requestId","ticket","outcome","providerReceipt");
             receipt = id(in,"providerReceipt");
             if (db.runtime.read(new RuntimeStore.RuntimeFindReceipt(receipt)) != null)
                 throw Failure.invisible();
-        } else if (result.equals("unallocated")) {
+        } else if ("unallocated".equals(result)) {
             shape(in,"requestId","ticket","outcome","finalRefusal");
             state(Fields.bool(in,"finalRefusal"));
             changed(
@@ -806,7 +822,9 @@ final class Db03RuntimeLease {
 
     void free(Db03Actor a, Projections.Resource r) {
         long now = this.now.getAsLong();
-        String t = a.tenant(), s = a.space(), key = r.resource_key();
+        String t = a.tenant();
+        String s = a.space();
+        String key = r.resource_key();
         changed(
                 db.runtime.write(
                         new RuntimeStore.RuntimeReleaseReceipt(
@@ -820,7 +838,10 @@ final class Db03RuntimeLease {
 
     void close(Db03Actor a, RuntimeStore.RuntimeActiveView r, String outcome) {
         long now = this.now.getAsLong();
-        String t = a.tenant(), s = a.space(), run = r.run_id(), instance = r.instance_id();
+        String t = a.tenant();
+        String s = a.space();
+        String run = r.run_id();
+        String instance = r.instance_id();
         changed(
                 db.runtime.write(
                         new RuntimeStore.RuntimeStopWriter(now, t, s, run, r.issued_writer())));
@@ -838,7 +859,7 @@ final class Db03RuntimeLease {
         changed(
                 db.runtime.write(
                         new RuntimeStore.RuntimeEnd(
-                                outcome.equals("aborted") ? "aborted" : "done", t, s, r.job_id())));
+                                "aborted".equals(outcome) ? "aborted" : "done", t, s, r.job_id())));
         if ("aborted".equals(outcome) && r.synthetic() == 0) {
             jobs().failed(
                     t,
