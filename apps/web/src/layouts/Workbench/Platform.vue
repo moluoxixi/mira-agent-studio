@@ -142,11 +142,12 @@ async function selectSpace(event: Event) {
     await switchSpace(next)
     closeMenu()
   } catch (error) {
+    if (error instanceof PlatformError && error.code === 'STALE_SCOPE') return
     notice.value = explain(error)
   }
 }
 function changeCompany(tenant: string) {
-  if (companies.value.includes(tenant)) return signOut(false, tenant)
+  return companies.value.includes(tenant) ? signOut(false, tenant) : undefined
 }
 async function signOut(all: boolean, tenant?: string) {
   if (signingOut.value || !leave()) return

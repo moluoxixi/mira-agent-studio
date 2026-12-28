@@ -87,6 +87,34 @@ test('EA13 | 取消切换保留草稿，确认立即停旧请求，按原账号�
   assert.deepEqual(page.companies.value, [])
 })
 
+test('T75 | 菜单改选成功后忽略旧空间的迟到提示，仍展示当前选择的拒绝原因', async (t) => {
+  const { browser, imports, mount, studio } = visit(t, 'home')
+  Object.assign(browser, { clearInterval() {} })
+  Object.assign(studio, { leave: () => true })
+  t.after(platform.clearPrincipal)
+  const slow = deferred<Response>()
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const target = new Headers(init.headers).get('X-Mira-Space')
+    if (target === 'store') return slow.promise
+    if (target === 'other') return Response.json({ code: 'FORBIDDEN' }, { status: 403 })
+    return Response.json({ ...account, space: target === '@personal' ? null : 'sales', permissions: [] })
+  })
+  imports['utils/request/platform'] = platform
+  imports['modules/settings/access/public'] = { enterpriseChoices: () => [], spaceOptions: async () => [] }
+  imports['router/routes'] = { platformRoutes: () => ({ resolve() {}, navigation: () => [] }) }
+  const page = await mount('layouts/Workbench/Platform', { routes: [] })
+  const select = (value: string) => page.selectSpace({ target: { value } })
+  const older = select('store')
+  await select('')
+  slow.resolve(Response.json({ code: 'FORBIDDEN' }, { status: 403 }))
+  await older
+  assert.equal(platform.principal.value?.space, null)
+  assert.equal(page.notice.value, '')
+  await select('other')
+  assert.match(page.notice.value, /没有操作权限/)
+  assert.equal(platform.principal.value?.space, null)
+})
+
 test('窄屏导航在首尾循环，关闭先解除主区隔离，切回桌面不遗留遮罩', async (t) => {
   const { browser, imports, mount } = visit(t, 'home')
   Object.assign(browser, { clearInterval() {} })

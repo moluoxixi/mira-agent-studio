@@ -208,20 +208,20 @@ export function expire(team, at) {
   for (const [key, cursor] of team.cursors) if (cursor.expires <= at) team.cursors.delete(key)
 }
 
-function connection(box) {
+function identity(box) {
   return {
     sandboxID: box.sandboxID,
     templateID: box.templateID,
     clientID: box.clientID,
-    domain: 'sandbox.invalid',
     envdVersion: '0.6.2',
-    envdAccessToken: box.token,
   }
 }
-function detail(box) {
-  const { envdAccessToken, ...info } = connection(box)
+function connection(box) {
+  return { ...identity(box), domain: 'sandbox.invalid', envdAccessToken: box.token }
+}
+function summary(box) {
   return {
-    ...info,
+    ...identity(box),
     state: box.state,
     cpuCount: 2,
     memoryMB: 2048,
@@ -229,7 +229,14 @@ function detail(box) {
     startedAt: new Date(box.created).toISOString(),
     endAt: new Date(box.end).toISOString(),
     metadata: box.metadata,
+  }
+}
+function detail(box) {
+  return {
+    ...summary(box),
+    domain: 'sandbox.invalid',
     allowInternetAccess: box.internet,
+    network: box.network,
     lifecycle: box.lifecycle,
     volumeMounts: box.mounts,
   }
@@ -245,6 +252,7 @@ export function create(team, body, at, v2) {
     'autoResume',
     'volumeMounts',
     'allow_internet_access',
+    'network',
     ...(v2 ? [] : ['secure']),
   ])
   const {
@@ -253,6 +261,7 @@ export function create(team, body, at, v2) {
     timeout = v2 ? defaultTimeout : 15,
     autoPause = false,
     autoResume = { enabled: false },
+    network = { allowPublicTraffic: true },
   } = body
   requireThat(typeof templateID === 'string' && templateID)
   requireThat(validTemplate.has(templateID), 404, 'Template not found')
@@ -269,6 +278,8 @@ export function create(team, body, at, v2) {
   )
   requireThat(body.secure === undefined || body.secure === true)
   requireThat(body.allow_internet_access === undefined || typeof body.allow_internet_access === 'boolean')
+  fields(network, ['allowPublicTraffic'])
+  requireThat(typeof network.allowPublicTraffic === 'boolean')
   requireThat(team.boxes.size < 128, 429, 'Local mock capacity reached')
   dictionary(body.envVars) // Never retain or echo process secrets. No code runs here.
   const key = metadata?.['fc.sandbox.storage.agenticfs']
@@ -295,6 +306,7 @@ export function create(team, body, at, v2) {
     state: 'running',
     metadata: dictionary(metadata),
     internet: body.allow_internet_access ?? true,
+    network,
     active,
     lifecycle: { onTimeout: autoPause ? 'pause' : 'kill', autoResume: autoResume.enabled },
     mounts: body.volumeMounts === undefined ? [] : validateMounts(team, [], body.volumeMounts),
@@ -353,7 +365,7 @@ export function list(team, params, at, v2) {
     })
     headers['X-Next-Token'] = next
   }
-  return [200, (v2 ? remaining.slice(0, limit) : remaining).map(detail), headers]
+  return [200, (v2 ? remaining.slice(0, limit) : remaining).map(summary), headers]
 }
 export function manage(team, sandboxID, op, body, at) {
   const box = team.boxes.get(sandboxID)

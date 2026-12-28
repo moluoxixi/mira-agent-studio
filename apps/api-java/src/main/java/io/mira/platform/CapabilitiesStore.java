@@ -12,6 +12,10 @@ final class CapabilitiesStore {
     CapabilityGetView read(CapabilityGet q) {
         return db.readBound("capability.get", "tenant text", CapabilitiesStore::decodeCapabilityGetView, q.tenantId(), q.capabilityId());
     }
+    record CapabilityBatch(String tenantId, String capabilityIds) {}
+    java.util.List<CapabilityGetView> list(CapabilityBatch q) {
+        return db.listBound("capability.batch", "tenant text", CapabilitiesStore::decodeCapabilityGetView, q.tenantId(), q.capabilityIds());
+    }
     record CapabilityPut(String tenantId, String capabilityId, String sourceInstallation, String sourceEpoch, String sourceSpace, String kind, String resourceId, long version, String scopeId, String targetSpace, String referenceId, long referenceVersion, String deliveryMode, String title, String digest, String state, long revision, long changedMs) {}
     int write(CapabilityPut q) {
         return db.writeBound("capability.put", "tenant text text text text text text int text text text int text text text text int int text int int text int text text text text text int text text text text text int", q.tenantId(), q.capabilityId(), q.sourceInstallation(), q.sourceEpoch(), q.sourceSpace(), q.kind(), q.resourceId(), q.version(), q.scopeId(), q.targetSpace(), q.referenceId(), q.referenceVersion(), q.deliveryMode(), q.title(), q.digest(), q.state(), q.revision(), q.changedMs(), q.state(), q.revision(), q.changedMs(), q.referenceId(), q.referenceVersion(), q.sourceInstallation(), q.sourceEpoch(), q.sourceSpace(), q.kind(), q.resourceId(), q.version(), q.scopeId(), q.targetSpace(), q.deliveryMode(), q.title(), q.digest(), q.revision());

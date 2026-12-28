@@ -137,18 +137,24 @@ export function openAliyun(
     check(res.headers.get('x-mira-mock') === 'aliyun-sandbox' && res.ok, pending)
     return res
   }
-  function detail(info: unknown): Receipt {
+  function receipt(info: unknown, view: 'list' | 'detail'): Receipt {
     check(
       record(info) &&
         valid(info.sandboxID) &&
         info.clientID === clientID &&
         info.templateID === templateID &&
         info.state === 'running' &&
-        info.allowInternetAccess === false &&
-        record(info.lifecycle) &&
-        info.lifecycle.onTimeout === 'kill' &&
-        info.lifecycle.autoResume === false &&
         typeof info.endAt === 'string',
+      pending,
+    )
+    // 列表通常省略策略字段。若有值，仍须与随后必查的详情一致。
+    const { allowInternetAccess, network, lifecycle } = info
+    check(
+      (allowInternetAccess === false || (view === 'list' && allowInternetAccess === undefined)) &&
+        ((record(network) && network.allowPublicTraffic === false) ||
+          (view === 'list' && network === undefined)) &&
+        ((record(lifecycle) && lifecycle.onTimeout === 'kill' && lifecycle.autoResume === false) ||
+          (view === 'list' && lifecycle === undefined)),
       pending,
     )
     const tags = info.metadata
@@ -159,10 +165,10 @@ export function openAliyun(
   }
   async function inspect(id: string) {
     check(valid(id) && (!identity || id === identity), pending)
-    const receipt = detail(await (await request('GET', '/sandboxes/' + id)).json())
-    check(receipt.id === id && (!identity || id === identity), pending)
+    const current = receipt(await (await request('GET', '/sandboxes/' + id)).json(), 'detail')
+    check(current.id === id && (!identity || id === identity), pending)
     identity = id
-    return receipt
+    return current
   }
   async function confirm(expected: Receipt) {
     const current = await inspect(expected.id)
@@ -184,7 +190,7 @@ export function openAliyun(
         check(Array.isArray(list) && list.length <= 50, pending)
         for (const info of list) {
           check(!match, pending)
-          match = detail(info)
+          match = receipt(info, 'list')
         }
         const next = result.headers.get('x-next-token')
         if (next === null) return match ? await confirm(match) : undefined
@@ -192,6 +198,8 @@ export function openAliyun(
         seen.add(next)
         query.set('nextToken', next)
       }
+      // 触及分页上限仍有下一页，不能确认此前的命中唯一。
+      return undefined
     } catch {
       return undefined
     }
@@ -226,6 +234,7 @@ export function openAliyun(
         autoPause: false,
         autoResume: { enabled: false },
         allow_internet_access: false,
+        network: { allowPublicTraffic: false },
       })
       check(res.status === 201, pending)
       return await accept(res)

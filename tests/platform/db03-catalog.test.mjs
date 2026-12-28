@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { db03Fixture } from './db03-fixture.mjs'
+import { allow, prepareEnvironment, readyRelease, releasePermissions, workflow } from './db03-journey.mjs'
+import { modelServer, prepareModel } from './db03-model-helper.mjs'
 
 const url = '/api/v1/capabilities/search'
 const query = {
@@ -34,6 +36,15 @@ async function publish(f, id, title, space = 'sales') {
   await f.ok('/api/v1/souls/publish', { ...ref, expectedRevision: 1 }, 'admin', space)
 }
 const scalar = (f, sql) => f.sql((db) => db.prepare(sql).get().n)
+function rewind(f, family) {
+  f.sql((db) => {
+    const reset = db.prepare(
+      "UPDATE m_catalog_load SET position=0,finished=0 WHERE tenant_id='north' AND family=? AND finished=1",
+    )
+    assert.equal(reset.run(family).changes, 1)
+  }, false)
+}
+
 test('T62 · 存量先建双索引，同范围重复建库不重复工作，维度替换不混排', async (t) => {
   const f = await install(t, undefined, true)
   await publish(f, 'front', '门店现货复核')
@@ -57,6 +68,109 @@ test('T62 · 存量先建双索引，同范围重复建库不重复工作，维�
   assert.equal((await find(f, { requestId: 'changed' })).total, 1)
   assert.equal(work(), 2)
   assert.equal(scalar(f, 'SELECT count(*) n FROM m_catalog_vector WHERE dimensions<>1024'), 0)
+  rewind(f, 'soul')
+  f.sql((db) => {
+    const revoke = db.prepare(
+      "UPDATE m_capability SET state='revoked' WHERE tenant_id='north' AND resource_id='front'",
+    )
+    assert.equal(revoke.run().changes, 1)
+  }, false)
+  await f.reject(409, 'SOURCE_MISMATCH', url, { ...query, requestId: 'revoked' })
+  assert.equal(scalar(f, "SELECT count(*) n FROM m_capability WHERE tenant_id='north' AND state='active'"), 0)
+})
+
+test('T62 · 倒排记录只有其他租户的文档时拒绝重开，修复后才推进写入代次', async (t) => {
+  const f = await install(t)
+  await publish(f, 'stock', '门店现货')
+  const first = await find(f)
+  assert.equal(first.total, 1)
+  await f.stop()
+  const epoch = () => scalar(f, 'SELECT writer_epoch n FROM m_installation')
+  const before = epoch()
+  f.sql((db) => {
+    // Simulate a damaged offline copy. The independent service must still check every reference.
+    db.exec(`PRAGMA foreign_keys=OFF;
+      INSERT INTO m_catalog_posting(tenant_id,target_space,generation,token_hash,capability_id)
+      SELECT 'south',target_space,generation,token_hash,capability_id
+      FROM m_catalog_posting WHERE tenant_id='north' ORDER BY target_space,generation,token_hash,capability_id LIMIT 1;
+      PRAGMA foreign_keys=ON`)
+    assert.equal(db.prepare('PRAGMA foreign_key_check').get()?.table, 'm_catalog_posting')
+  }, false)
+  await f.refuseStart()
+  assert.equal(epoch(), before)
+  f.sql((db) => {
+    assert.equal(db.prepare("DELETE FROM m_catalog_posting WHERE tenant_id='south'").run().changes, 1)
+  }, false)
+  await f.start()
+  assert.equal(epoch(), before + 1)
+  assert.deepEqual(await find(f), first)
+})
+
+test('T62 · 存量上架和部署按页回填，重复扫描不逐条回查，策略错配不推进水位', async (t) => {
+  let metric
+  const f = await db03Fixture(t, { capabilities: workflow, onMetric: (value) => metric.resolve(value) })
+  f.env.MIRA_CATALOG_METRICS = '1'
+  releasePermissions(f, false)
+  allow(f, 'admin', 'capabilities', 'describe search')
+  await modelServer(t, f)
+  await f.start()
+  await prepareModel(f)
+  await prepareEnvironment(f)
+  for (const id of ['first', 'second', 'third']) {
+    await readyRelease(f, { agentId: id, draftId: id, key: id, skip: true, target: 'store' })
+    await publish(f, id, '仓储复核员')
+    const { itemId, digest } = await f.ok('/api/v1/catalog/submit', {
+      id,
+      requestId: id,
+      kind: 'soul',
+      version: 1,
+      mode: 'reference',
+      portable: [],
+      target: 'store',
+      expiresMs: Date.now() + 600000,
+      expectedRevision: 0,
+    })
+    await f.ok(
+      '/api/v1/catalog/review',
+      { requestId: id, itemId, digest, decision: 'approved', expectedRevision: 1 },
+      'reviewer',
+    )
+  }
+  f.config.capabilities.push('capabilities', 'catalog')
+  await f.start()
+  const input = { query: '仓储复核员', pageSize: 10 }
+  const sample = async (requestId) => {
+    metric = Promise.withResolvers()
+    const page = await find(f, { ...input, requestId }, 'admin', 'store')
+    assert.equal(page.coverage, 'complete')
+    assert.equal(page.total, 6)
+    return { items: page.items, queries: (await metric.promise).queries }
+  }
+  const first = await sample('cold')
+  const steady = await sample('steady')
+  assert.deepEqual(steady.items, first.items)
+  const events = () => scalar(f, "SELECT count(*) n FROM m_capability_event WHERE tenant_id='north'")
+  const before = events()
+  for (const family of ['offers', 'deployments']) {
+    rewind(f, family)
+    const scan = await sample(family)
+    assert.deepEqual(scan.items, first.items)
+    assert.equal(events(), before)
+    const extra = scan.queries - steady.queries
+    assert.ok(extra > 0 && extra <= 6, family + ' 重扫额外语句数 ' + extra)
+  }
+  rewind(f, 'offers')
+  f.sql((db) => {
+    const mismatch = db.prepare(
+      "UPDATE m_access_policy SET resource_id='other' WHERE tenant_id='north' AND resource_kind='soul'",
+    )
+    assert.equal(mismatch.run().changes, 3)
+  }, false)
+  await f.reject(404, 'NOT_VISIBLE', url, { ...query, ...input, requestId: 'mismatch' }, 'admin', 'store')
+  assert.equal(
+    scalar(f, "SELECT finished n FROM m_catalog_load WHERE tenant_id='north' AND family='offers'"),
+    0,
+  )
 })
 
 test('T62 · 按来源停在缺序处，补齐后只消费一次，冲突来源隔离', async (t) => {

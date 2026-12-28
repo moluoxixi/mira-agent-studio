@@ -333,7 +333,7 @@ test('T14/T31 岗位供应商失联保留原笔待核，不计未结算费用也
   const previous = await balance()
   const task = await command('cases/open', { ...open, requestId: 'unverified' })
   provider.state.response = null
-  await assert.rejects(runNode(f, 'node', task.jobId), /运行操作未确认 generate/)
+  await assert.rejects(runNode(f, 'node', task.jobId), /运行操作未确认 generate \(HTTP [45]\d\d\)/)
   const report = await command('costs/report', { caseId: task.caseId })
   const current = await balance()
   assert.ok(current.heldE8 > previous.heldE8)

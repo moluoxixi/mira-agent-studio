@@ -4,7 +4,7 @@
 
 PF10 在 Java、NestJS 使用同一份 [SQL](environments.sql) 和 001 迁移。环境固定一个沙箱、一个 Harness 和团队策略，管理员在编辑 Agent 时选择确切版本。执行者提交对话时只给 Agent 和发布版本。协作目标按独立的发布版解析，默认环境只供编辑空白草稿时提示。
 
-**当前联调范围**　[阿里云模拟服务](../tools/aliyun-sandbox/README.md)只供回环接口验证，不能签署部署证明。等其他系统完成阿里云对接并收到通知后，按[沙箱专项](../../docs/设计/沙箱生命周期与会话恢复.md)验证真实账号、地域、模板、AgenticFS 挂载和两种 Harness。OpenSandbox 优先 Fast，另验跨节点副本恢复。下文 v1 样例不能替代新证据。
+**当前联调范围**　[阿里云模拟服务](../tools/aliyun-sandbox/README.md)只供回环接口验证，不能签署部署证明。独立的[单实例实测](../../docs/设计/沙箱生命周期与会话恢复.md#aliyun-probe)已核对创建、文件、命令和清场。正式组合仍需按申报安装验证账号、地域、模板、AgenticFS 挂载和两种 Harness。OpenSandbox 优先 Fast，另验跨节点副本恢复。下文 v1 样例不能替代新证据。
 
 ## 部署证明
 

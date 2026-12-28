@@ -75,7 +75,7 @@
     },
     {
       "name": "capabilities/statements.sql",
-      "sha256": "44b85331da15a31d164cd38519779ad00bc822e42a6379e27f1bff0439d21146"
+      "sha256": "b6e96aceae5ba6408fdb93df21481e09bc29768ba593924e3caa0a13ee9e163c"
     },
     {
       "name": "catalog/001.sql",
@@ -106,8 +106,12 @@
       "sha256": "512960979634641a696633997fa2bf2280a7ea8b607696ab672a89fa2d4f7f0c"
     },
     {
+      "name": "content/002.sql",
+      "sha256": "8dd365a5594179f2d5f93dc728e7b3d04a51d2d08f40a980fb2b123dbf866e58"
+    },
+    {
       "name": "content/statements.sql",
-      "sha256": "05e93a6f0eaa183dd141040d20bc1d6a6715b78af50a192c0f2eb9af18f80381"
+      "sha256": "ed3c99f90708452eca7e50fd034bb779b5e780ca34e6d969354e6a69e3e97baf"
     },
     {
       "name": "creation/001.sql",
@@ -246,8 +250,12 @@
       "sha256": "ee78b41c4d170ef9fafc1146ab164a021088e544c1d2f0a2e39ce9daf5e02fa3"
     },
     {
+      "name": "release/006.sql",
+      "sha256": "f409ada73866e619e27805cecd132101bd6470b2803641877a25ad029c6a3e60"
+    },
+    {
       "name": "release/statements.sql",
-      "sha256": "e7ce1ef781ea587ad2d7c5ad87550da32ff85a144493c8d3820bb4a9052be3f1"
+      "sha256": "0b90d08b2bf86396e4faacc019e6a946c8862f98d08ccfc4f10c3eb36580378b"
     },
     {
       "name": "runtime/001.sql",
@@ -303,7 +311,7 @@
     },
     {
       "name": "upgrade/statements.sql",
-      "sha256": "9d4d23c34c7caaf10ae99b68736bdcf1c1166c22d1bbb305870a2e62c7947b33"
+      "sha256": "9b0ddc6b84713d64f97a4355e3fc2b67a5da7819510aac4e174aa0b3d44dfca6"
     }
   ]
 }

@@ -18,34 +18,37 @@ const ok = (body: unknown, next?: string) =>
   })
 test('SA05 · one create, read-only recovery to the last page, no ambiguous or unscoped adoption', async () => {
   const traffic: string[] = []
-  let metadata: unknown
-  const details = () => ({
-    metadata,
+  let request: Record<string, unknown> = {}
+  const listed = () => ({
+    metadata: request.metadata,
     templateID: account.templateID,
     sandboxID: 'instance',
     clientID: 'team-5',
     endAt: new Date(61000).toISOString(),
     state: 'running',
+  })
+  const details = () => ({
+    ...listed(),
     allowInternetAccess: false,
+    network: { allowPublicTraffic: false },
     lifecycle: { onTimeout: 'kill', autoResume: false },
   })
-  let fault = ''
+  let fault = 'empty'
   async function send(url: string, init: RequestInit) {
     const u = new URL(url)
     traffic.push(init.method + ' ' + u.pathname)
     if (init.method === 'POST') {
-      const request = JSON.parse(String(init.body))
-      assert.equal(request.timeout, 60)
-      assert.equal(request.autoPause, false)
-      assert.deepEqual(request.autoResume, { enabled: false })
-      assert.equal(request.allow_internet_access, false)
-      metadata = request.metadata
+      request = JSON.parse(String(init.body))
       throw Error('lost reply')
     }
     if (u.pathname === '/sandboxes/instance') {
       if (fault === 'scope') return ok({ ...details(), clientID: 'team-6' })
       if (fault === 'template') return ok({ ...details(), templateID: 'other' })
       if (fault === 'incomplete') return ok({ ...details(), lifecycle: undefined })
+      if (fault === 'public') return ok({ ...details(), network: { allowPublicTraffic: true } })
+      if (fault === 'unknown-network') return ok({ ...details(), network: undefined })
+      if (fault === 'outbound') return ok({ ...details(), allowInternetAccess: true })
+      if (fault === 'resume') return ok({ ...details(), lifecycle: { onTimeout: 'kill', autoResume: true } })
       if (fault === 'drift') return ok({ ...details(), endAt: new Date(60000).toISOString() })
       return ok(details())
     }
@@ -54,16 +57,24 @@ test('SA05 · one create, read-only recovery to the last page, no ambiguous or u
       return ok(u.pathname === '/sandboxes/other' ? other : [other])
     }
     if (fault === 'empty') return ok([])
-    if (!u.searchParams.has('nextToken')) return ok([details()], 'more')
+    if (fault === 'list-conflict') return ok([{ ...listed(), allowInternetAccess: true }])
+    if (!u.searchParams.has('nextToken')) return ok([listed()], 'more')
     if (fault === 'broken') throw Error('incomplete')
     if (fault === 'error') return new Response(null, { status: 503 })
     if (fault === 'cycle') return ok([], 'more')
+    if (fault === 'endless') return ok([], String(traffic.length))
     if (fault === 'duplicate') return ok([{ ...details(), sandboxID: 'second' }])
     return ok([])
   }
   const adapter = openAliyun(account, intent, { ...opts, send })
-  await adapter.create()
-  await adapter.create()
+  assert.equal(await adapter.create(), undefined)
+  assert.equal(request.timeout, 60)
+  assert.equal(request.autoPause, false)
+  assert.deepEqual(request.autoResume, { enabled: false })
+  assert.equal(request.allow_internet_access, false)
+  assert.deepEqual(request.network, { allowPublicTraffic: false })
+  fault = ''
+  assert.deepEqual(await adapter.create(), { id: 'instance', expiresAt: 61000 })
   const recovered = openAliyun(account, intent, { ...opts, send })
   assert.deepEqual(await recovered.reconcile(), { id: 'instance', expiresAt: 61000 })
   assert.equal(traffic.filter((v) => v.startsWith('POST')).length, 1)
@@ -74,12 +85,21 @@ test('SA05 · one create, read-only recovery to the last page, no ambiguous or u
     'scope',
     'template',
     'incomplete',
+    'public',
+    'unknown-network',
+    'outbound',
+    'resume',
+    'list-conflict',
     'drift',
     'empty',
     'error',
     'replaced',
   ])
     assert.equal(await recovered.reconcile(), undefined, fault)
+  fault = 'endless'
+  const start = traffic.length
+  assert.equal(await recovered.reconcile(), undefined)
+  assert.equal(traffic.length - start, 100)
   fault = ''
   assert.deepEqual(await recovered.reconcile(), { id: 'instance', expiresAt: 61000 })
   assert.ok(traffic.slice(1).every((v) => v.startsWith('GET ')))

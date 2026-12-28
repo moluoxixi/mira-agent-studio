@@ -42,6 +42,28 @@ function identity(fact: Fact) {
   return { scopeId, capabilityId }
 }
 
+export const capabilityPageSize = 100
+
+export function capabilityBatch(db: Database, tenantId: string, ids: string[]) {
+  if (ids.length > capabilityPageSize) throw Failure.unavailable()
+  const prior = new Map<string, Projection>()
+  if (ids.length) {
+    const rows = db.capabilities.capabilityBatch({ tenantId, capabilityIds: JSON.stringify(ids) })
+    for (const row of rows) prior.set(row.capability_id, row)
+  }
+  return prior
+}
+
+export function recordSnapshot(db: Database, tenantId: string, facts: Fact[]) {
+  const ids = facts.map((fact) => identity(fact).capabilityId)
+  const prior = capabilityBatch(db, tenantId, ids)
+  const now = Date.now()
+  for (const [i, fact] of facts.entries()) {
+    if (fact.tenantId !== tenantId) throw Failure.invisible()
+    recordCapability(db, fact, true, false, now, prior.get(ids[i]) ?? null)
+  }
+}
+
 // Called inside the source transaction, or after validating a complete gateway event.
 export function recordCapability(
   db: Database,
@@ -49,15 +71,17 @@ export function recordCapability(
   active: boolean,
   refresh = false,
   changedMs = Date.now(),
-  known?: Projection,
+  known?: Projection | null,
 ) {
   if (!db.enabled('capabilities')) return
   const { tenantId, sourceInstallation, sourceEpoch, sourceSpace, kind } = fact
   const { capabilityId, scopeId } = identity(fact)
   const state = active ? 'active' : 'revoked'
   const store = db.capabilities
-  const prior = known ?? store.capabilityGet({ tenantId, capabilityId })
+  // A missing row in a complete snapshot page is already known to be absent.
+  const prior = known === undefined ? store.capabilityGet({ tenantId, capabilityId }) : known
   if (prior) {
+    if (prior.tenant_id !== tenantId || prior.capability_id !== capabilityId) throw Failure.invisible()
     if (prior.source_epoch !== sourceEpoch || prior.digest !== fact.digest || prior.title !== fact.title)
       throw Failure.mismatch()
     if (prior.state === state && !refresh) return
@@ -198,7 +222,7 @@ export function withdrawCapabilities(
       )
       after = row.capability_id
     }
-    if (rows.length < 100) return
+    if (rows.length < capabilityPageSize) return
   }
 }
 

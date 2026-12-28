@@ -1,6 +1,6 @@
 # 阿里云 Agent Sandbox 本地接口模拟
 
-**适用范围。** [DB03 挂载、交接和恢复](#db03-custody)验证创建丢响应后只读核对、AgenticFS 动态挂载和短留到期竞争。创建时指定到期销毁，禁止自动恢复。下方命名卷和主动暂停仅用于历史兼容检查。见[接入设计](../../../docs/设计/沙箱生命周期与会话恢复.md#aliyun)、[参考项目取舍](../../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference)和 [T40–T42 分工](../../../task/04-sandbox-and-recovery.md#sb)。实联仍等用户通知。
+**适用范围。** [DB03 挂载、交接和恢复](#db03-custody)验证创建丢响应后只读核对、AgenticFS 动态挂载和短留到期竞争。创建时指定到期销毁，禁止自动恢复。下方命名卷和主动暂停仅用于历史兼容检查。见[接入设计](../../../docs/设计/沙箱生命周期与会话恢复.md#aliyun)、[参考项目取舍](../../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference)和 [T40–T42 分工](../../../task/04-sandbox-and-recovery.md#sb)。独立的[单实例协议实测](../../../docs/设计/沙箱生命周期与会话恢复.md#aliyun-probe)与这些回环用例分开留证。
 
 当前只模拟**极速版中与创建、连接、挂载和恢复有关的接口**。用于在没有云账号的情况下检查 HTTP 请求、SDK 序列和会话副本恢复。服务仅监听 IPv4 回环地址，返回 `X-Mira-Mock: aliyun-sandbox`。不读取云密钥，不转发到公网，不启动容器或执行命令，不写入产品的环境验证记录。
 
@@ -68,7 +68,7 @@ done
 | 调用 | 本机可观察的结果 |
 | --- | --- |
 | `POST /v2/sandboxes` | `X-API-Key` 选择模拟 Team。传 `templateID`、字符串元数据、超时、联网声明、自动暂停策略和可选 `volumeMounts`。201 返回新 `sandboxID` 和数据访问令牌。同样的创建请求仍可产生第二个实例 |
-| `GET /v2/sandboxes` | 可按 `metadata`、`state` 查找，`limit` 与 `nextToken` 翻页，下一页令牌在 `X-Next-Token`。不提供模板、时间和排序筛选。列表和详情不回显令牌、环境变量或 `pauseMode` |
+| `GET /v2/sandboxes` | 可按 `metadata`、`state` 查找，`limit` 与 `nextToken` 翻页，下一页令牌在 `X-Next-Token`。不提供模板、时间和排序筛选。模拟列表省略联网、业务端口、生命周期与挂载字段。详情另核这些配置。模拟列表和详情不回显令牌、环境变量或 `pauseMode` |
 | `GET /sandboxes/{id}` 与 `DELETE /sandboxes/{id}` | 在同一 Team 查询详情或终止。终止返回 204，随后详情、连接均为 404，旧实例令牌不能读写。暂停和销毁要分开判断 |
 | `POST /sandboxes/{id}/timeout` 和 `POST /sandboxes/{id}/pause` | 204。HTTP 超时按秒计，TypeScript SDK 参数按毫秒计。只模拟暂停状态，拒绝 `memory:false` 和仅保留磁盘的暂停 |
 | `POST /v2/sandboxes/{id}/connect` | 运行中连接返回 200，恢复已暂停实例返回 201，实例号不变。超时终止的实例无法通过连接找回 |
@@ -83,4 +83,4 @@ done
 
 - [试验客户端](trial.mjs)只接受本机地址、临时模拟密钥和模拟响应头。用[元数据](https://help.aliyun.com/zh/agent-sandbox/metadata)标记运行、实例申请与工作区。响应丢失后查完所有页，只接管唯一且模板、卷、网络声明、状态均符合的实例。零个、多个或查不全都停止。模拟客户端重启后调用 `recover` 会在唯一匹配后连接。连接可能恢复实例，生产核对阶段只允许列表和详情，取得执行通道另核当前持有人与租约。同一客户端禁止从恢复查空转为重发。多进程去重仍需控制库中的持久申请和互斥。
 - [会话恢复](../../../tests/platform/harness-resume.test.mjs)和[实例与挂载](../../../tests/platform/aliyun-custody.test.mjs)在独立 DB03 安装上使用本机隔离样本。
-- 模拟卷不保证多写入者互斥、真实存储一致性、权限隔离或故障恢复。命名卷演练沿用[参考节点](../../v1/reference-node.md)的副本协议，DB03 回环另用独立执行器。两者均未向云实例注入原生 Codex 或 DSH 会话。挂载、内存状态、命令执行、真实线程恢复和账单均未通过云端实机验收。**等待其他系统完成阿里云对接并另行通知后才启动云端联调**。届时按[环境准入](../../v1/environments.md)逐个核实账号、地域、模板、数据通道、AgenticFS 接入点、执行器和清理权限。
+- 模拟卷不保证多写入者互斥、真实存储一致性、权限隔离或故障恢复。命名卷演练沿用[参考节点](../../v1/reference-node.md)的副本协议，DB03 回环另用独立执行器。两者均未向云实例注入原生 Codex 或 DSH 会话。挂载、内存状态、真实线程恢复和账单仍待逐一实测。组合联验时按[环境准入](../../v1/environments.md)逐个核实账号、地域、模板、数据通道、AgenticFS 接入点、执行器和清理权限。

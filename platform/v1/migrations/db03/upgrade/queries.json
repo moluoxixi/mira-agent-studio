@@ -54,7 +54,7 @@
           {
             "select": [["count"]],
             "from": {"table":"m_agent_draft","as":"d"},
-            "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+            "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"],["or",["is","d.source_version",null],["=","d.source_version","a.version"]]]
           }
         ]
       },
@@ -67,7 +67,7 @@
             {
               "select": [["max","d.changed_ms"]],
               "from": {"table":"m_agent_draft","as":"d"},
-              "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+              "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"],["or",["is","d.source_version",null],["=","d.source_version","a.version"]]]
             }
           ],
           0
@@ -286,7 +286,7 @@
           {
             "select": [["count"]],
             "from": {"table":"m_agent_draft","as":"d"},
-            "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+            "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"],["or",["is","d.source_version",null],["=","d.source_version","a.version"]]]
           }
         ]
       },
@@ -299,7 +299,7 @@
             {
               "select": [["max","d.changed_ms"]],
               "from": {"table":"m_agent_draft","as":"d"},
-              "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"]]
+              "where": ["and",["=","d.tenant_id","a.tenant_id"],["=","d.agent_id","a.agent_id"],["or",["is","d.source_version",null],["=","d.source_version","a.version"]]]
             }
           ],
           0

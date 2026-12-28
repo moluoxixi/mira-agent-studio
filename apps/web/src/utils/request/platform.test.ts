@@ -3,6 +3,7 @@ import test from 'node:test'
 import { deferred } from '../../../tests/helpers/deferred.ts'
 import {
   can,
+  clearPrincipal,
   detectPlatform,
   explain,
   PlatformError,
@@ -93,6 +94,66 @@ test('工作台切换空间时拒收旧账号旧范围的迟到响应，撤权�
   await assert.rejects(previous, { code: 'STALE_SCOPE' })
   await assert.rejects(post('/api/v1/jobs/list'), { status: 401 })
   assert.equal(principal.value, null)
+})
+
+test('T75 | 切换空间期间的后台复核不能让工作台退回原空间', async (t) => {
+  t.after(clearPrincipal)
+  principal.value = user
+  const sales = deferred<Response>()
+  const spaces: (string | null)[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const space = new Headers(init.headers).get('X-Mira-Space')
+    spaces.push(space)
+    return space === 'sales' ? sales.promise : Response.json(user)
+  })
+  const switching = switchSpace('sales')
+  const background = refreshPrincipal()
+  sales.resolve(Response.json({ ...user, space: 'sales' }))
+  const [selected, refreshed] = await Promise.allSettled([switching, background])
+  assert.equal(selected.status, 'fulfilled')
+  assert.equal(refreshed.status === 'rejected' && refreshed.reason.code, 'STALE_SCOPE')
+  assert.equal(principal.value?.space, 'sales')
+  assert.deepEqual(spaces, ['sales'])
+})
+
+test('T75 | 周期检查与回到前台同时刷新时共用在途复核，不打断撤权响应', async (t) => {
+  t.after(clearPrincipal)
+  principal.value = user
+  const response = deferred<Response>()
+  const fetch = t.mock.method(globalThis, 'fetch', () => response.promise)
+  const checks = [refreshPrincipal(), refreshPrincipal()]
+  response.resolve(Response.json({ code: 'UNAUTHENTICATED' }, { status: 401 }))
+  await Promise.all(checks.map((check) => assert.rejects(check, { status: 401 })))
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(principal.value, null)
+})
+
+test('T75 | 改选空间后丢弃旧检查的迟到错误，切回原选择会撤销在途切换', async (t) => {
+  t.after(clearPrincipal)
+  principal.value = user
+  const older = deferred<Response>()
+  const current = deferred<Response>()
+  const cancelled = deferred<Response>()
+  const pending = [older, current, cancelled]
+  t.mock.method(globalThis, 'fetch', async () => {
+    const reply = pending.shift()
+    assert.ok(reply)
+    return reply.promise
+  })
+  const first = switchSpace('sales')
+  const second = switchSpace(null)
+  older.resolve(Response.json({ code: 'UNAUTHENTICATED' }, { status: 401 }))
+  await assert.rejects(first, { code: 'STALE_SCOPE' })
+  assert.equal(principal.value?.space, 'store')
+  current.resolve(Response.json({ ...user, space: null }))
+  await second
+  assert.equal(principal.value?.space, null)
+
+  const abandoned = switchSpace('sales')
+  await switchSpace(null)
+  cancelled.resolve(Response.json({ ...user, space: 'sales' }))
+  await assert.rejects(abandoned, { code: 'STALE_SCOPE' })
+  assert.equal(principal.value?.space, null)
 })
 
 test('客户端禁止向工作台之外投送会话，不能接受机器会话或非对象', async (t) => {

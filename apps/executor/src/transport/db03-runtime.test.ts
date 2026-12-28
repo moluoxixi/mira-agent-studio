@@ -8,6 +8,29 @@ import { grantSignature } from '@mira/runner/runtime-wire'
 import { WorkerLog } from '../journal/worker-log.ts'
 import { runRuntimeOnce } from './db03-runtime.ts'
 
+test('执行回执失败只记录操作与状态，响应正文和凭据留在通道内', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'mira-receipt-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const config = {
+    directory: mkdtempSync(join(root, 'worker-')),
+    vault: mkdtempSync(join(root, 'vault-')),
+    key: digest(uid()),
+    base: 'http://127.0.0.1:4310',
+    headers: { Authorization: 'Bearer ' + digest(uid()) },
+  }
+  let response = Response.json(
+    { detail: 'private' },
+    { status: 503, headers: { 'Cache-Control': 'no-store' } },
+  )
+  t.mock.method(globalThis, 'fetch', async () => response)
+  await assert.rejects(runRuntimeOnce(config), { status: 503, message: '运行操作未确认 claim (HTTP 503)' })
+  response = Response.json({ state: 'idle' })
+  await assert.rejects(runRuntimeOnce(config), {
+    status: 502,
+    message: '运行操作未确认 claim (缺少 no-store)',
+  })
+})
+
 for (const mode of ['host', 'standalone', 'occupied', 'expired', 'lost acknowledgement']) {
   test('Fast rehearsal · save reserve during allocation · ' + mode, async (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'mira-fast-'))

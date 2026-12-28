@@ -17,7 +17,7 @@
 ## 存储、接口与约束
 
 - 按锁定的[极速版兼容范围](https://help.aliyun.com/zh/agent-sandbox/e2b-compatibility-explanation)固定请求与响应样本。`POST /v2/sandboxes` 只接收受信模板、非密申请标记、受限出网、有限超时，超时动作明确选用 `kill`。对照[本地 SDK 记录](../../docs/设计/方案多维度审核报告.md#sandbox-baseline)，`timeoutMs=60000` 应落为 HTTP `timeout=60`、`autoPause=false`，自动恢复关闭。秒与 SDK 毫秒仅在适配器内换算。去除创建和投递的隐式重试。
-- 用合成记录表示 T36 的 `102/105/106/134` 申请、观察、释放和容量事实。`GET /v2/sandboxes` 按原范围和标记逐页查到末页，再以 `GET /sandboxes/{id}` 核唯一性、模板、身份与时限。只读核对与取得执行通道是两个动作。
+- 用合成记录表示 T36 的 `102/105/106/134` 申请、观察、释放和容量事实。创建时发送 `network.allowPublicTraffic=false`。[单实例实测](../../docs/设计/沙箱生命周期与会话恢复.md#aliyun-probe)发现列表可能延迟并省略策略字段。`GET /v2/sandboxes` 按原范围和标记查到末页，命中唯一实例后用 `GET /sandboxes/{id}` 核模板、身份、时限、关闭出网和匿名访问、到期销毁与禁止自动恢复。只读核对与取得执行通道是两个动作。
 - 发现唯一且证据完整时只返回可补记的物理号。零条、分页上限、令牌循环、多条、错域、超时及 5xx 保持待核。明确未分配才能退额。释放只对已授权资源调用 `DELETE /sandboxes/{id}`，失联只读查原号。
 - 核对结束后，接受独立的获准连接意图。`connect` 可能重设到期且沿用访问票。按已批准的剩余时限申请，复查身份、运行态和 `endAt`。超时只读核对，禁止隐式 `setTimeout`。访问票只留在受信适配器。
 

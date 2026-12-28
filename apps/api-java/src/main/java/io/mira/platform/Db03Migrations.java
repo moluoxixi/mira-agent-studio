@@ -71,6 +71,8 @@ record Db03Migrations(Map<String, String> statements, Map<String, String> script
         sql.execute("PRAGMA recursive_triggers=ON");
         sql.execute("PRAGMA trusted_schema=OFF");
         sql.execute("PRAGMA busy_timeout=3000");
+        // Keep parent index pages hot during the full foreign-key check on catalog reopen.
+        sql.execute("PRAGMA cache_size=-32768");
     }
 
     private static void apply(Statement target, String script) throws SQLException {

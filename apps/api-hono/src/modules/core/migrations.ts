@@ -56,8 +56,9 @@ export function loadPlan(config: Db03Config): Plan {
 }
 
 export function initialize(db: DatabaseSync) {
+  // Keep parent index pages hot during the full foreign-key check on catalog reopen.
   db.exec(
-    'PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=3000',
+    'PRAGMA foreign_keys=ON; PRAGMA recursive_triggers=ON; PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=3000; PRAGMA cache_size=-32768',
   )
 }
 

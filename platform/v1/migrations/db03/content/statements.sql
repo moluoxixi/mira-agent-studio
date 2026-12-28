@@ -59,4 +59,4 @@ SELECT x.rowid AS position, space_id, asset_id, revision, title, digest FROM m_s
 -- name: index.souls
 SELECT x.rowid AS position, space_id, asset_id, revision, title, digest FROM m_soul_version AS x WHERE ((x.tenant_id = ?) AND (x.rowid > ?) AND (state = 'published')) ORDER BY x.rowid LIMIT 100;
 -- name: index.offers
-SELECT x.rowid AS position, item_id, expires_ms FROM m_catalog_item AS x WHERE ((x.tenant_id = ?) AND (x.rowid > ?) AND (state = 'approved')) ORDER BY x.rowid LIMIT 100;
+SELECT c.rowid AS position, c.item_id, c.expires_ms, c.space_id, c.kind, c.asset_id, c.revision, c.title, c.asset_digest, c.target_id, c.delivery_mode, ((g.target_kind = 'space') AND (g.target_id = c.target_id) AND (p.action = c.delivery_mode) AND (p.resource_kind = c.kind) AND (p.resource_id = c.item_id)) AS matched FROM m_catalog_item AS c JOIN m_review_request AS r USING (tenant_id, review_id) JOIN m_resource_grantee AS g USING (tenant_id, grant_id, grant_rev) JOIN m_access_policy AS p USING (tenant_id, policy_id, policy_rev) WHERE ((c.tenant_id = ?) AND (c.rowid > ?) AND (c.state = 'approved')) ORDER BY c.rowid LIMIT 100;

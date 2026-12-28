@@ -1569,6 +1569,46 @@ test('T71 | 同一来源影响三个助手，忽略一个并断线恢复两稿�
   })
 })
 
+test('T71 | 同一助手按原版分别起稿，重开后只拦截对应原版的并发编辑', async (t) => {
+  const { f, list, begin, advance, publish: upgrade, frozen } = await upgradeScenario(t)
+  const config = { ...baseConfig, prompt: '按门店复核库存。', tools: [frozen] }
+  await publish(f, await candidate(f, { draftId: 'another', config }))
+  await publish(f, await candidate(f, { draftId: 'third', config: { ...config, prompt: '复核台账。' } }))
+  await upgrade()
+  const { items } = await list()
+  assert.deepEqual(
+    items.map((item) => item.key.version),
+    [1, 2, 3],
+  )
+  const { batchId } = await begin(items)
+  const newer = await advance(batchId, 1)
+  assert.equal(newer.phase, 'created')
+  await f.ok(agents + 'start', {
+    agentId,
+    draftId: 'manual',
+    requestId: 'manual',
+    expectedRevision: 0,
+    version: 3,
+  })
+  await f.start()
+  const older = await advance(batchId, 0)
+  assert.equal(older.phase, 'created')
+  assert.notEqual(older.draftId, newer.draftId)
+  for (const [draft, prompt] of [
+    [older, baseConfig.prompt],
+    [newer, config.prompt],
+  ]) {
+    const saved = await f.ok(agents + 'draft', { agentId, draftId: draft.draftId })
+    assert.equal(saved.config.prompt, prompt)
+  }
+  assert.deepEqual(await advance(batchId, 1), newer)
+  assert.equal((await advance(batchId, 2)).phase, 'conflict')
+  assert.deepEqual(
+    (await list()).items.map((item) => item.key.version),
+    [3],
+  )
+})
+
 test('T71 | 技能升级只改所选的确切版本，新增业务要求停在待核，不替旧版扩权', async (t) => {
   const { f } = await journey(t, {
     requireTests: false,

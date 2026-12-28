@@ -92,8 +92,10 @@ def pages():
                 components.append(link(file,name))
             else:
                 pages.append(link(file,'首页' if file.parent==module else file.parent.name))
-        rows.append([key,join(dict.fromkeys(keys)),'、'.join(pages) or '—','、'.join(components) or '—'])
         files=sources(module)
+        if not (files or pages or components):
+            continue
+        rows.append([key,join(dict.fromkeys(keys)),'、'.join(pages) or '—','、'.join(components) or '—'])
         if files:
             support.append([key,'、'.join(link(file,file.relative_to(module).as_posix()) for file in files)])
     entries.extend([table(['业务组与模块','地址','页面','组件'],rows),
@@ -104,7 +106,8 @@ def pages():
     for area in sorted(WEB.iterdir()):
         if area.is_dir() and area!=modules:
             files=sorted([*area.rglob('*.vue'),*area.rglob('*.css'),*sources(area)])
-            common.append([link(area),'、'.join(link(file,file.relative_to(area).as_posix()) for file in files)])
+            if files:
+                common.append([link(area),'、'.join(link(file,file.relative_to(area).as_posix()) for file in files)])
     save('01-页面与组件',entries+[table(['目录','组件与基础实现'],common)])
 
 JAVA = ROOT/'apps/api-java/src/main/java/io/mira/platform/Main.java'
