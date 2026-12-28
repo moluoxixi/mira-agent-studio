@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, globSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { compile } from '../../platform/tools/query-objects.ts'
 import { violations } from '../../scripts/check-data-access.ts'
 
@@ -35,6 +36,51 @@ test('AI01 · 编译封闭查询对象，拒绝任意片段、排序、空范围
   ])
     assert.throws(() => compile({ ...drafts, ...change }))
 })
+
+test('T62 · 目录分页回填沿用单条读取的租户、授权对象和策略约束', () => {
+  for (const [domain, list, one, key] of [
+    ['content', 'index.offers', 'catalog.get', ':itemId'],
+    ['release', 'index.deployments', 'grant.get', ':basisId'],
+  ]) {
+    const path = 'platform/v1/migrations/db03/' + domain + '/queries.json'
+    const queries = JSON.parse(readFileSync(path, 'utf8'))
+    const page = queries[list]
+    const original = queries[one]
+    assert.deepEqual(page.from, original.from)
+    assert.deepEqual(page.joins, original.joins)
+    assert.deepEqual(page.where[1], original.where[1])
+    const checks = original.where.slice(2).filter((term: unknown[]) => term[2] !== key)
+    const match = page.select.find((column: { as?: string }) => column.as === 'matched')
+    assert.deepEqual(match.expr, ['and', ...checks])
+    assert.equal(page.limit, 100)
+  }
+})
+
+test('T62 · 目录回填按租户和游标走索引，能力批读按复合主键定位', (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  const root = 'platform/v1/migrations/db03/'
+  const { files } = JSON.parse(readFileSync(root + 'manifest.json', 'utf8'))
+  for (const { name } of files)
+    if (!name.endsWith('statements.sql')) db.exec(readFileSync(root + name, 'utf8'))
+  for (const [domain, name, index] of [
+    ['content', 'index.offers', 'ix_catalog_offer_load'],
+    ['release', 'index.deployments', 'ix_deployment_load'],
+    ['capabilities', 'capability.batch', 'tenant_id=? AND capability_id=?'],
+  ]) {
+    const queries = JSON.parse(readFileSync(root + domain + '/queries.json', 'utf8'))
+    const query = queries[name]
+    assert.equal(query.limit, 100)
+    const plan = db
+      .prepare('EXPLAIN QUERY PLAN ' + compile(query, name).sql)
+      .all('north', name === 'capability.batch' ? '[]' : 0)
+      .map((row) => row.detail)
+      .join('\n')
+    assert.ok(plan.includes(index), plan)
+    assert.doesNotMatch(plan, /TEMP B-TREE/)
+  }
+})
+
 test('AI01 · 架构检查区分维护适配器和业务路径，业务禁止借用驱动与位置参数', () => {
   const file = 'apps/api-hono/src/modules/access/account.ts'
   for (const source of [

@@ -607,11 +607,30 @@
   "index.deployments": {
     "mode": "all",
     "params": {"tenantId":"text","after":"int"},
-    "select": [{"as":"position","expr":"x.rowid"},"basis_id"],
-    "from": {"table":"m_asset_access","as":"x"},
-    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","x.state",{"value":"active"}]],
-    "types": {"position":"int"},
-    "order": ["x.rowid"],
+    "select": [
+      {"as":"position","expr":"b.rowid"},"b.basis_id","b.agent_id","b.version","b.target_kind","b.target_id",{"as":"source","expr":"a.space_id"},"s.automatic",{"as":"sponsor_revoked","expr":"x.revoked_ms"},{"as":"release_state","expr":"v.state"},"v.title","v.digest",
+      {"as":"matched","expr":[
+        "and",
+        ["=","g.target_kind","b.target_kind"],
+        ["=","g.target_id","b.target_id"],
+        ["=","p.resource_kind",{"value":"agent"}],
+        ["=","p.resource_id","b.basis_id"],
+        ["=","p.action","b.purpose"]
+      ]}
+    ],
+    "from": {"table":"m_asset_access","as":"b"},
+    "joins": [
+      {"from":{"table":"m_review_request","as":"r"},"using":["tenant_id","review_id"]},
+      {"from":{"table":"m_resource_grantee","as":"g"},"using":["tenant_id","grant_id","grant_rev"]},
+      {"from":{"table":"m_access_policy","as":"p"},"using":["tenant_id","policy_id","policy_rev"]},
+      {"from":{"table":"m_agent","as":"a"},"on":["and",["=","a.tenant_id","b.tenant_id"],["=","a.agent_id","b.agent_id"]]},
+      {"from":{"table":"m_agent_release","as":"v"},"on":["and",["=","v.tenant_id","b.tenant_id"],["=","v.agent_id","b.agent_id"],["=","v.version","b.version"]]},
+      {"from":{"table":"m_release_scope","as":"s"},"left":true,"on":["and",["=","s.tenant_id","b.tenant_id"],["=","s.basis_id","b.basis_id"]]},
+      {"from":{"table":"m_basis_sponsorship","as":"x"},"left":true,"on":["and",["=","x.tenant_id","b.tenant_id"],["=","x.basis_id","b.basis_id"],["=","x.sponsor_space","b.sponsor_space"]]}
+    ],
+    "where": ["and",["=","b.tenant_id",":tenantId"],[">","b.rowid",":after"],["=","b.state",{"value":"active"}]],
+    "types": {"position":"int","matched":"int"},
+    "order": ["b.rowid"],
     "limit": 100
   }
 }

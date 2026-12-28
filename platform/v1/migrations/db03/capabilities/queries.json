@@ -25,6 +25,21 @@
     "from": "m_capability",
     "where": ["and",["=","tenant_id",":tenantId"],["=","capability_id",":capabilityId"]]
   },
+  "capability.batch": {
+    "mode": "all",
+    "params": {"tenantId":"text","capabilityIds":"text"},
+    "select": [
+      "tenant_id","capability_id","source_installation","source_epoch","source_space","kind",
+      "resource_id","version","scope_id","target_space","reference_id","reference_version",
+      "delivery_mode","title","digest","state","revision","changed_ms"
+    ],
+    "from": "m_capability",
+    "where": ["and",
+      ["=","tenant_id",":tenantId"],
+      ["in","capability_id",["query",{"select":["value"],"from":{"each":":capabilityIds"}}]]
+    ],
+    "limit": 100
+  },
   "capability.put": {
     "mode": "write",
     "params": {

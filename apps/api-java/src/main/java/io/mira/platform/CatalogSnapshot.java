@@ -1,19 +1,21 @@
 package io.mira.platform;
 
 import static io.mira.platform.DomainInput.changed;
-import static io.mira.platform.DomainInput.found;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import io.mira.platform.protocol.Failure;
 import io.mira.platform.protocol.Fields;
 
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.function.ToLongFunction;
 
 /** Catalog upgrade cursors are separate from the authoritative event watermarks. */
 final class CatalogSnapshot {
+    private static final int POLICY_MATCH = 1;
     private final Database db;
     private final Db03Config config;
     private final String tenant;
@@ -29,21 +31,22 @@ final class CatalogSnapshot {
             String family,
             LongFunction<List<T>> fetch,
             ToLongFunction<T> position,
-            Consumer<T> save) {
+            Function<T, CapabilityEvents.Fact> project) {
         var prior = db.catalog.read(new CatalogStore.IndexLoad(tenant, family));
         if (prior != null && prior.finished() == 1) return;
         long start = prior == null ? 0 : prior.position();
         var rows = fetch.apply(start);
-        rows.forEach(save);
+        CapabilityEvents.recordSnapshot(
+                db, tenant, rows.stream().map(project).filter(Objects::nonNull).toList());
         long last = rows.isEmpty() ? start : position.applyAsLong(rows.getLast());
-        if (rows.size() == 100) more = true;
+        boolean full = rows.size() == CapabilityEvents.PAGE_SIZE;
+        if (full) more = true;
         changed(
                 db.catalog.write(
-                        new CatalogStore.IndexAdvance(
-                                tenant, family, last, rows.size() == 100 ? 0 : 1)));
+                        new CatalogStore.IndexAdvance(tenant, family, last, full ? 0 : 1)));
     }
 
-    private void add(
+    private CapabilityEvents.Fact fact(
             String space,
             String kind,
             String id,
@@ -54,9 +57,8 @@ final class CatalogSnapshot {
             String title,
             String digest) {
         var source = new CapabilityEvents.Source(tenant, config.installationId(), "1", space);
-        new CapabilityEvents.Fact(
-                        source, kind, id, version, target, mode, reference, version, title, digest)
-                .write(db, true, false, System.currentTimeMillis());
+        return new CapabilityEvents.Fact(
+                source, kind, id, version, target, mode, reference, version, title, digest);
     }
 
     boolean load(JsonNode configuration) {
@@ -76,7 +78,7 @@ final class CatalogSnapshot {
                                                 new ContentStore.IndexSouls(tenant, after)),
                         ContentStore.IndexSkillsView::position,
                         r ->
-                                add(
+                                fact(
                                         r.space_id(),
                                         kind,
                                         r.asset_id(),
@@ -91,14 +93,10 @@ final class CatalogSnapshot {
                     "offers",
                     n -> db.content.list(new ContentStore.IndexOffers(tenant, n)),
                     ContentStore.IndexOffersView::position,
-                    row -> {
-                        if (row.expires_ms() <= System.currentTimeMillis()) return;
-                        var r =
-                                found(
-                                        db.content.read(
-                                                new ContentStore.CatalogGet(
-                                                        tenant, row.item_id())));
-                        add(
+                    r -> {
+                        if (r.expires_ms() <= System.currentTimeMillis()) return null;
+                        if (r.matched() != POLICY_MATCH) throw Failure.invisible();
+                        return fact(
                                 r.space_id(),
                                 r.kind(),
                                 r.asset_id(),
@@ -116,7 +114,7 @@ final class CatalogSnapshot {
                     n -> db.release.list(new ReleaseStore.IndexAgents(tenant, n)),
                     ReleaseStore.IndexAgentsView::position,
                     r ->
-                            add(
+                            fact(
                                     r.space_id(),
                                     "agent",
                                     r.agent_id(),
@@ -130,20 +128,12 @@ final class CatalogSnapshot {
                     "deployments",
                     n -> db.release.list(new ReleaseStore.IndexDeployments(tenant, n)),
                     ReleaseStore.IndexDeploymentsView::position,
-                    row -> {
-                        var r =
-                                found(
-                                        db.release.read(
-                                                new ReleaseStore.GrantGet(tenant, row.basis_id())));
-                        var release =
-                                found(
-                                        db.release.read(
-                                                new ReleaseStore.AgentRelease(
-                                                        tenant, r.agent_id(), r.version())));
+                    r -> {
+                        if (r.matched() != POLICY_MATCH) throw Failure.invisible();
                         if (r.automatic() == null
                                 || r.sponsor_revoked() != null
-                                || !"active".equals(release.state())) return;
-                        add(
+                                || !"active".equals(r.release_state())) return null;
+                        return fact(
                                 r.source(),
                                 "agent",
                                 r.agent_id(),
@@ -151,8 +141,8 @@ final class CatalogSnapshot {
                                 "space".equals(r.target_kind()) ? r.target_id() : "@personal",
                                 "deployment",
                                 r.basis_id(),
-                                release.title(),
-                                release.digest());
+                                r.title(),
+                                r.digest());
                     });
         }
         if (config.capabilities().contains("knowledge")) {
@@ -161,10 +151,10 @@ final class CatalogSnapshot {
                     n -> db.knowledge.list(new KnowledgeStore.IndexKnowledge(tenant, n)),
                     KnowledgeStore.IndexKnowledgeView::position,
                     r -> {
-                        if (r.expires_ms() <= System.currentTimeMillis()) return;
+                        if (r.expires_ms() <= System.currentTimeMillis()) return null;
                         for (var source : configuration.path("knowledgeSources"))
                             if (Fields.id(source, "sourceId").equals(r.source_id()))
-                                add(
+                                return fact(
                                         "@tenant",
                                         "knowledge",
                                         r.binding_id(),
@@ -174,6 +164,7 @@ final class CatalogSnapshot {
                                         r.binding_id(),
                                         DomainInput.text(source, "title", 120),
                                         r.source_digest());
+                        return null;
                     });
         }
         return more;

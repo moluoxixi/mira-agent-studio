@@ -321,10 +321,6 @@ final class CatalogIndex {
                                     tenant, space, generation, plan.token(word), id)));
     }
 
-    private CapabilitiesStore.CapabilityGetView fact(String tenant, String id) {
-        return found(db.capabilities.read(new CapabilitiesStore.CapabilityGet(tenant, id)));
-    }
-
     private static boolean valid(
             CatalogStore.IndexStreamsView stream,
             CatalogStore.IndexEventsView e,
@@ -357,17 +353,19 @@ final class CatalogIndex {
                                     row.source_epoch(),
                                     row.source_space(),
                                     sequence));
+            var facts =
+                    CapabilityEvents.batch(db, tenant, batch, CatalogStore.IndexEventsView::capability_id);
             if (repairSpace != null
                     && batch.stream()
                             .anyMatch(
                                     event ->
                                             !repairSpace.equals(
-                                                    fact(tenant, event.capability_id())
+                                                    found(facts.get(event.capability_id()))
                                                             .target_space()))) continue;
             String state = "gap";
             for (var event : batch) {
                 if (event.sequence() != sequence + 1) break;
-                var fact = fact(tenant, event.capability_id());
+                var fact = found(facts.get(event.capability_id()));
                 if (!valid(row, event, fact)) {
                     state = "quarantined";
                     break;
@@ -384,7 +382,11 @@ final class CatalogIndex {
                 state = sequence == row.head() ? "ready" : "pending";
             }
             if (sequence < row.head() && !"quarantined".equals(state)) {
-                state = batch.size() == 100 && sequence == row.sequence() + 100 ? "pending" : "gap";
+                state =
+                        batch.size() == CapabilityEvents.PAGE_SIZE
+                                        && sequence == row.sequence() + batch.size()
+                                ? "pending"
+                                : "gap";
             }
             if (sequence != row.sequence() || !state.equals(row.state()))
                 changed(
@@ -410,19 +412,20 @@ final class CatalogIndex {
         var changes =
                 db.catalogops.list(
                         new CatalogopsStore.CatalogOpsChanges(
-                                plan.tenant(), plan.space(), after, 100));
+                                plan.tenant(), plan.space(), after, CapabilityEvents.PAGE_SIZE));
+        var facts = CapabilityEvents.batch(db, plan.tenant(), changes, row -> row.capability_id());
         long position = after;
         for (var change : changes) {
             if (change.sequence() != position + 1) return true;
             if (change.capability_id() != null) {
-                var fact = fact(plan.tenant(), change.capability_id());
+                var fact = found(facts.get(change.capability_id()));
                 if (fact.target_space().equals(plan.space())) project(plan, fact, false);
             }
             position++;
         }
         if (position > after)
             changed(store.write(new CatalogStore.IndexAdvance(plan.tenant(), family, position, 0)));
-        return changes.size() == 100;
+        return changes.size() == CapabilityEvents.PAGE_SIZE;
     }
 
     Context prepare(String tenant, String space, boolean repair) {
@@ -457,11 +460,13 @@ final class CatalogIndex {
                             space,
                             item.revision(),
                             item.work_key());
-                cleaning = revoked.size() == 100;
+                cleaning = revoked.size() == CapabilityEvents.PAGE_SIZE;
             }
             var batch = store.list(new CatalogStore.IndexSnapshot(tenant, space, after));
-            for (var item : batch) project(plan, fact(tenant, item.capability_id()), fixing);
-            boolean building = cleaning || batch.size() == 100;
+            var facts =
+                    CapabilityEvents.batch(db, tenant, batch, CatalogStore.IndexSnapshotView::capability_id);
+            for (var item : batch) project(plan, found(facts.get(item.capability_id())), fixing);
+            boolean building = cleaning || batch.size() == CapabilityEvents.PAGE_SIZE;
             String next = batch.isEmpty() ? after : batch.getLast().capability_id();
             if (!building) active = generation;
             changed(

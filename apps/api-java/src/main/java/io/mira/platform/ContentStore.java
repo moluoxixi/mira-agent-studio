@@ -152,9 +152,9 @@ final class ContentStore {
     java.util.List<IndexSkillsView> list(IndexSouls q) {
         return db.listBound("index.souls", "tenant int", ContentStore::decodeIndexSkillsView, q.tenantId(), q.after());
     }
-    record IndexOffersView(long position, String item_id, long expires_ms) {}
+    record IndexOffersView(long position, String item_id, long expires_ms, String space_id, String kind, String asset_id, long revision, String title, String asset_digest, String target_id, String delivery_mode, long matched) {}
     private static IndexOffersView decodeIndexOffersView(BoundStatements.Projection r) throws java.sql.SQLException {
-        return new IndexOffersView(r.integer(1), r.text(2), r.integer(3));
+        return new IndexOffersView(r.integer(1), r.text(2), r.integer(3), r.text(4), r.text(5), r.text(6), r.integer(7), r.text(8), r.text(9), r.text(10), r.text(11), r.integer(12));
     }
     record IndexOffers(String tenantId, long after) {}
     java.util.List<IndexOffersView> list(IndexOffers q) {

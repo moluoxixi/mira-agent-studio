@@ -25,7 +25,7 @@
 
 ## 完成定义
 
-**本地核对**　[目录用例](../../tests/platform/db03-catalog.test.mjs)核对缺序、补齐、拒绝水位、换维和中断重放。新增[真实本地网关回读](../../tests/platform/db03-matching.test.mjs)覆盖隔离后仍能按确切版本回读。授权范围内首条发布缺失或语义索引未就绪时返回 `partial`，不可见来源不改变覆盖结果，覆盖不足时阻止缺口补单。
+**本地核对**　[目录用例](../../tests/platform/db03-catalog.test.mjs)核对缺序、补齐、拒绝水位、换维和中断重放。存量上架与部署[按页读取](../evidence/db03/README.md#catalog-page)，复扫返回相同结果，策略错配不得推进水位。[大库重开](../evidence/db03/README.md#catalog-reopen)保留完整外键检查，跨租户断引用阻止启动。[本地网关回读](../../tests/platform/db03-matching.test.mjs)覆盖隔离后仍能按确切版本回读。授权范围内首条发布缺失或语义索引未就绪时返回 `partial`，不可见来源不改变覆盖结果，覆盖不足时阻止缺口补单。
 
 对照[模型](../../tests/platform/db03-model.test.mjs)、[预算](../../tests/platform/db03-budget.test.mjs)、[恢复](../../tests/platform/db03-governance-recovery.test.mjs)、[多副本](../../tests/authorization/replicas.test.mjs)，提交对账清单、水位、清理回执、切换时延与未决费用。
 

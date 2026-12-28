@@ -79,7 +79,7 @@
 
 ## 原 50 卡的本地复验入口
 
-真实阿里云、Fast 双节点、企业身份和业务系统联验等另行通知。仅本机回环和隔离样本可用于本轮验证，未授予真实运行、发布或外部写入权限。
+本地验证使用回环和隔离样本。另有一次获准的[阿里云单实例实测](../docs/设计/沙箱生命周期与会话恢复.md#aliyun-probe)。正式组合、Fast 双节点、企业身份和业务系统联验仍需另行通知。
 
 **复验可从 [T00](cards/T00-db03-install.md)、[T39](cards/T39-fast-contract.md)、[T40](cards/T40-aliyun-reconcile.md) 入手。** 分别证明 DB03 能安全重开、Fast 请求能表达所需限制、阿里云创建丢响应后可以只读核对。三项互不等待，后两项只用本机替身。接入现有企业身份源时无需开发独立签发服务。
 
@@ -88,7 +88,7 @@
 | 交付范围 | 卡数 | 签收依据 |
 |---|---:|---|
 | Java 控制面、工作台、独立网关、Fast | 37 | 从 [T43](cards/T43-java-release.md) 反查，含本卡。按申报组合单独核实，缺实机证据可交隔离结果，不能签真实运行 |
-| 阿里云极速版与 AgenticFS | 4 | [T40](cards/T40-aliyun-reconcile.md)、[T41](cards/T41-aliyun-agenticfs.md)、[T42](cards/T42-aliyun-custody.md) 离线先行。[T19](cards/T19-deferred-aliyun-sandbox.md) 等其他系统接入、另行通知与现场授权。它和 Fast 共用执行协议，双方不互为前置 |
+| 阿里云极速版与 AgenticFS | 4 | [T40](cards/T40-aliyun-reconcile.md)、[T41](cards/T41-aliyun-agenticfs.md)、[T42](cards/T42-aliyun-custody.md) 离线先行。[T19](cards/T19-deferred-aliyun-sandbox.md) 待 AgenticFS 与原生引擎组合联验。它和 Fast 共用执行协议，双方不互为前置 |
 | 专项准备单、个人网页、AI 编辑 | 3 | [T28](cards/T28-intake.md)、[T16](cards/T16-personal-web-and-ai-dashboard.md)、[T34](cards/T34-site-ai-edit.md) 分别按能力开放。已选则追加到安装验收，关闭时验证不可越权进入 |
 | Hono 独立业务与双端对照 | 5 | [T44](cards/T44-hono-install.md)、[T45](cards/T45-hono-resources.md)、[T46](cards/T46-hono-execution.md)、[T47](cards/T47-hono-operations.md)、[T18](cards/T18-hono-backend-and-full-e2e.md) 已获本地实施授权。按 [DB03 独立安装](../platform/v1/db03.md)复核同一组样本。现场另验，未配置时仅 `GET /healthz` |
 | 独立身份产品 | 1 | 选用自建签发端时由 [T49](cards/T49-identity-provider.md) 交付，第三方身份源走同组消费端验收 |

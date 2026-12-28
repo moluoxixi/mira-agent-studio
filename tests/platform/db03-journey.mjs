@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { db03Fixture } from './db03-fixture.mjs'
 import { businessPermissions, modelServer, prepareModel } from './db03-model-helper.mjs'
 
@@ -96,12 +97,14 @@ export async function candidate(f, options = {}) {
       config: options.config ?? baseConfig,
       requestId: 'save-' + draftId,
     })
-  if (!options.skip)
-    await f.ok('/api/run', {
+  if (!options.skip) {
+    const trial = await f.ok('/api/run', {
       ...selection,
       question: '复核今日库存',
       requestId: 'test-' + draftId,
     })
+    assert.equal(trial.state, 'verified', '发布前试跑未通过')
+  }
   const info = await f.ok(agents + 'submit', {
     ...selection,
     requestId: 'submit-' + draftId,

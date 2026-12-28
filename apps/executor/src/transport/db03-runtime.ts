@@ -58,6 +58,12 @@ export type LocalAdapter = {
   >
 }
 
+function confirmResponse(op: string, status: number, cache: string | null | undefined) {
+  const message = '运行操作未确认 ' + op
+  check(cache === 'no-store', message + ' (缺少 no-store)', 502)
+  check(status >= 200 && status < 300, message + ' (HTTP ' + status + ')', status)
+}
+
 function channel(config: Options) {
   const { base, headers } = config
   allow(
@@ -84,9 +90,7 @@ function channel(config: Options) {
           .end(body)
       })
       try {
-        check(reply.headers['cache-control'] === 'no-store', '运行操作未确认 ' + op, 502)
-        const status = reply.statusCode ?? 502
-        check(status >= 200 && status < 300, '运行操作未确认 ' + op, status)
+        confirmResponse(op, reply.statusCode ?? 502, reply.headers['cache-control'])
         const chunks: Buffer[] = []
         let size = 0
         for await (const chunk of reply) {
@@ -106,8 +110,7 @@ function channel(config: Options) {
       headers: auth,
       body,
     })
-    check(response.headers.get('cache-control') === 'no-store', '运行操作未确认 ' + op, 502)
-    check(response.ok, '运行操作未确认 ' + op, response.status)
+    confirmResponse(op, response.status, response.headers.get('cache-control'))
     return (await response.json()) as T
   }
   return { post, token }

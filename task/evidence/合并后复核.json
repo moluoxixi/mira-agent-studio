@@ -1,0 +1,147 @@
+{
+  "base": "6d2b977b139a1932e29ada8772f078b818c7f34c",
+  "sourceSha256": "7ba1deef431fc9af76fcc666adba09e710d268d016aa29628fa5b1c42186908e",
+  "platform": {
+    "groups": 39,
+    "casesPerBackend": 319,
+    "boots": {
+      "java": 517,
+      "hono": 517
+    },
+    "additionalCases": {
+      "catalog": [
+        "T62 · 倒排记录只有其他租户的文档时拒绝重开，修复后才推进写入代次",
+        "T62 · 存量上架和部署按页回填，重复扫描不逐条回查，策略错配不推进水位"
+      ],
+      "release": [
+        "T71 | 同一助手按原版分别起稿，重开后只拦截对应原版的并发编辑"
+      ]
+    },
+    "namesSha256": "9a4d3ace46b67d121b0b25624b7e2f0e7f60865294e02dcbe2002bd0bc399ad9",
+    "suites": "2949bd655356e64e1d40983db2dd5398c32d7af1eee50db92204fc4b763e2eb4",
+    "runs": {
+      "java": "f30fca74-6501-4e6b-bbf4-d45969fc80a1",
+      "hono": "799a6c79-cbe9-49ed-a835-b9e48f5e8700"
+    }
+  },
+  "authorization": {
+    "groups": 19,
+    "casesPerBackend": 102,
+    "boots": {
+      "java": 167,
+      "hono": 167
+    },
+    "additionalCases": {
+      "catalog": [
+        "T62 · 倒排记录只有其他租户的文档时拒绝重开，修复后才推进写入代次",
+        "T62 · 存量上架和部署按页回填，重复扫描不逐条回查，策略错配不推进水位"
+      ]
+    },
+    "namesSha256": "238a5fe3897ebdca62103c96224f3024d2ff220624bf0fa88bebf3fd13a8f944",
+    "suites": "91560305e623d20d31c0af838662dfc188b35a66afcd79af276f08586f46a863",
+    "runs": {
+      "java": "4a502190-f62b-497b-a85f-d29d21f1f225",
+      "hono": "079e3591-1d1a-4b18-a44b-9c27d4f3899a"
+    }
+  },
+  "full": {
+    "passed": 926,
+    "stages": {
+      "test": {
+        "files": 163,
+        "tests": 861,
+        "namesSha256": "0687db70dfa3e55d5f397d4a30352855c8a1650881f8bb4e52180208d03adcb7",
+        "additionalCases": [
+          "执行回执失败只记录操作与状态，响应正文和凭据留在通道内",
+          "T75 | 切换空间期间的后台复核不能让工作台退回原空间",
+          "T75 | 周期检查与回到前台同时刷新时共用在途复核，不打断撤权响应",
+          "T75 | 改选空间后丢弃旧检查的迟到错误，切回原选择会撤销在途切换",
+          "T75 | 菜单改选成功后忽略旧空间的迟到提示，仍展示当前选择的拒绝原因",
+          "T62 · 目录分页回填沿用单条读取的租户、授权对象和策略约束",
+          "T62 · 目录回填按租户和游标走索引，能力批读按复合主键定位"
+        ],
+        "additionalFiles": []
+      },
+      "local": {
+        "files": 1,
+        "tests": 16,
+        "namesSha256": "ff8ffbd5afbc606068af134705dcc0e5528aa0666f70cf3d64dace72996dbd96",
+        "additionalCases": [],
+        "additionalFiles": []
+      },
+      "isolated": {
+        "files": 5,
+        "tests": 43,
+        "namesSha256": "b3b7a8a01b4f3e442c6bacccb71c46c0dba365a0117d3c5f876eb51fa4281c29",
+        "additionalCases": [],
+        "additionalFiles": []
+      },
+      "stack": {
+        "files": 5,
+        "tests": 6,
+        "namesSha256": "50b9c05790594221adfa00d478cb4ec59472c258561c4eb4c805537daa568065",
+        "additionalCases": [],
+        "additionalFiles": []
+      }
+    }
+  },
+  "build": {
+    "web": "2e61e0e3d3185acdff80f40da3aaf160e2387cb26c40762eca0521363da170a2",
+    "db03": "674036e71c25d6bd31f2ce1f495aeb37096a4acb0963bc27f37fe3bff65ca456",
+    "java": "9ec5e9bc334262ea5386c5427c832dcb580251db0cb94a7bacf4b5c45fa23451",
+    "built": "37d1d633390f03222fc6e418fb31f535578baf1924405b50314f29446b469e12",
+    "gateway": "ef9ae358763713122bcad0bd4433df930847bb0153fec69d57cd5346c44a353c",
+    "inventory": "2fe558173e9820bb63254df6db1108c3169b7c68f9f60c68942ee2e23ea00eb6",
+    "uiFileCount": 127,
+    "serverFileCount": 481,
+    "lock": "bc8e93d0eb862966766dfae8cfb386fc5d222a66bf7358794e78fef1fefac5b5"
+  },
+  "maven": {
+    "tests": 71,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "tap": {
+    "architecture": [
+      35
+    ],
+    "hono": [
+      40
+    ],
+    "web": [
+      260
+    ],
+    "contracts": [
+      19
+    ],
+    "domain": [
+      6
+    ],
+    "contract": [
+      3
+    ],
+    "runner": [
+      16
+    ],
+    "executor": [
+      12
+    ],
+    "api": [
+      465
+    ],
+    "integration": [
+      6
+    ],
+    "platform": [
+      45
+    ]
+  },
+  "reports": {
+    "full-regression.json": "cde459e1315b71f19211410da33e102d8f7e704705154e38f5e5dbbb40f45a5d",
+    "full-regression.html": "14db672ab0f56ec68d19d08ca22c1e034946daae3d1ee6db40966ce7afd696f2",
+    "platform.json": "5a0caf39ddca45450c46d4fd32a606a60b5ec52b2a8d9aeda99353210bfe02c1",
+    "authorization.json": "cc648c29e83d6da78ec87a74e45baddc52ceca7d7b8fc3af1208092b767c40f7",
+    "gates.json": "89003d703c2af0f67d3f479cd7f5042bcf02e99ca88f44f1b11b9a6977cc8cba"
+  }
+}

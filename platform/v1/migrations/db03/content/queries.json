@@ -296,11 +296,26 @@
   "index.offers": {
     "mode": "all",
     "params": {"tenantId":"text","after":"int"},
-    "select": [{"as":"position","expr":"x.rowid"},"item_id","expires_ms"],
-    "from": {"table":"m_catalog_item","as":"x"},
-    "where": ["and",["=","x.tenant_id",":tenantId"],[">","x.rowid",":after"],["=","state",{"value":"approved"}]],
-    "types": {"position":"int"},
-    "order": ["x.rowid"],
+    "select": [
+      {"as":"position","expr":"c.rowid"},"c.item_id","c.expires_ms","c.space_id","c.kind","c.asset_id","c.revision","c.title","c.asset_digest","c.target_id","c.delivery_mode",
+      {"as":"matched","expr":[
+        "and",
+        ["=","g.target_kind",{"value":"space"}],
+        ["=","g.target_id","c.target_id"],
+        ["=","p.action","c.delivery_mode"],
+        ["=","p.resource_kind","c.kind"],
+        ["=","p.resource_id","c.item_id"]
+      ]}
+    ],
+    "from": {"table":"m_catalog_item","as":"c"},
+    "joins": [
+      {"from":{"table":"m_review_request","as":"r"},"using":["tenant_id","review_id"]},
+      {"from":{"table":"m_resource_grantee","as":"g"},"using":["tenant_id","grant_id","grant_rev"]},
+      {"from":{"table":"m_access_policy","as":"p"},"using":["tenant_id","policy_id","policy_rev"]}
+    ],
+    "where": ["and",["=","c.tenant_id",":tenantId"],[">","c.rowid",":after"],["=","c.state",{"value":"approved"}]],
+    "types": {"position":"int","matched":"int"},
+    "order": ["c.rowid"],
     "limit": 100
   }
 }

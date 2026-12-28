@@ -5,7 +5,7 @@ export const principal = shallowRef<PlatformPrincipal | null>(null)
 export const can = (permission: string) => principal.value?.permissions.includes(permission) ?? false
 export const requestId = () => crypto.randomUUID()
 let generation = 0
-let refresh = 0
+let refresh: { space: string | null | undefined; request: AbortController; result: Promise<void> } | undefined
 let controller = new AbortController()
 
 const descriptions: Record<string, string> = {
@@ -81,9 +81,14 @@ export function explain(error: unknown) {
   return descriptions.BAD_RESPONSE
 }
 
+function cancelRefresh() {
+  refresh?.request.abort()
+  refresh = undefined
+}
+
 function replaceSession(value: PlatformPrincipal | null) {
   generation++
-  refresh++
+  cancelRefresh()
   controller.abort()
   controller = new AbortController()
   principal.value = value
@@ -183,9 +188,21 @@ export function endSession(path: '/api/logout' | '/api/oidc', body: object) {
 }
 
 export async function refreshPrincipal(space = principal.value?.space) {
-  const token = ++refresh
-  const value = await send<unknown>('/api/v1/session', {}, space)
-  if (token !== refresh) throw new PlatformError(409, 'STALE_SCOPE')
+  if (refresh && refresh.space === space) return refresh.result
+  // Periodic checks of the old space must not supersede an explicit selection.
+  if (refresh && space === principal.value?.space) throw new PlatformError(409, 'STALE_SCOPE')
+  refresh?.request.abort()
+  const request = new AbortController()
+  const result = loadPrincipal(space, request.signal).finally(() => {
+    if (refresh?.request === request) refresh = undefined
+  })
+  refresh = { space, request, result }
+  return result
+}
+
+async function loadPrincipal(space: string | null | undefined, signal: AbortSignal) {
+  const value = await send<unknown>('/api/v1/session', {}, space, signal)
+  if (signal.aborted) throw new PlatformError(409, 'STALE_SCOPE')
   if (!isHumanSession(value) || (space !== undefined && value.space !== space)) {
     clearPrincipal()
     throw new PlatformError(403, 'BAD_RESPONSE')
@@ -205,7 +222,9 @@ export async function refreshPrincipal(space = principal.value?.space) {
 }
 
 export async function switchSpace(space: string | null) {
-  if (principal.value && principal.value.space !== space) await refreshPrincipal(space)
+  if (!principal.value) return
+  if (principal.value.space !== space) await refreshPrincipal(space)
+  else if (refresh && refresh.space !== space) cancelRefresh()
 }
 
 export function jobStream(url: string, after: number, signal: AbortSignal) {

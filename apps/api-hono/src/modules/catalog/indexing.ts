@@ -1,4 +1,5 @@
 import { catalogText, type CatalogTerm, type CatalogText } from '@mira/domain/catalog-search'
+import { capabilityBatch, capabilityPageSize } from '../capabilities/public.ts'
 import type { Db03CatalogOps } from '../catalogops/public.ts'
 import {
   Failure,
@@ -290,10 +291,6 @@ export class CatalogIndex {
       )
   }
 
-  private fact(tenantId: string, capabilityId: string) {
-    return found(this.db.capabilities.capabilityGet({ tenantId, capabilityId }))
-  }
-
   // Check the original ordered event against its authoritative, immutable resource version.
   private drain(tenantId: string, repairSpace?: string) {
     const store = this.db.catalog
@@ -307,16 +304,21 @@ export class CatalogIndex {
         sourceSpace: row.source_space,
       }
       const batch = store.indexEvents({ ...scope, after: row.sequence })
+      const facts = capabilityBatch(
+        this.db,
+        tenantId,
+        batch.map((event) => event.capability_id),
+      )
       if (
         repairSpace &&
-        batch.some((event) => this.fact(tenantId, event.capability_id).target_space !== repairSpace)
+        batch.some((event) => found(facts.get(event.capability_id)).target_space !== repairSpace)
       )
         continue
       let sequence = row.sequence,
         state = 'gap'
       for (const event of batch) {
         if (event.sequence !== sequence + 1) break
-        const fact = this.fact(tenantId, event.capability_id)
+        const fact = found(facts.get(event.capability_id))
         if (
           fact.source_installation !== row.source_installation ||
           fact.source_epoch !== row.source_epoch ||
@@ -344,7 +346,8 @@ export class CatalogIndex {
         state = sequence === row.head ? 'ready' : 'pending'
       }
       if (sequence < row.head && state !== 'quarantined') {
-        state = batch.length === 100 && sequence === row.sequence + 100 ? 'pending' : 'gap'
+        state =
+          batch.length === capabilityPageSize && sequence === row.sequence + batch.length ? 'pending' : 'gap'
       }
       if (sequence !== row.sequence || state !== row.state)
         changed(
@@ -369,13 +372,18 @@ export class CatalogIndex {
       tenantId,
       spaceId,
       after,
-      take: 100,
+      take: capabilityPageSize,
     })
+    const facts = capabilityBatch(
+      this.db,
+      tenantId,
+      changes.flatMap((row) => row.capability_id ?? []),
+    )
     let position = after
     for (const change of changes) {
       if (change.sequence !== position + 1) return true
       if (change.capability_id) {
-        const fact = this.fact(tenantId, change.capability_id)
+        const fact = found(facts.get(change.capability_id))
         if (fact.target_space === spaceId) this.project(plan, fact)
       }
       position++
@@ -389,7 +397,7 @@ export class CatalogIndex {
           finished: 0,
         }),
       )
-    return changes.length === 100
+    return changes.length === capabilityPageSize
   }
 
   prepare(tenantId: string, targetSpace: string, repair = false) {
@@ -412,8 +420,14 @@ export class CatalogIndex {
       for (const item of revoked)
         this.remove(tenantId, item.capability_id, item.generation, targetSpace, item.revision, item.work_key)
       const rows = store.indexSnapshot({ ...plan, after })
-      for (const row of rows) this.project(plan, this.fact(tenantId, row.capability_id), fixing)
-      const building = rows.length === 100 || revoked.length === 100 ? generation : ''
+      const facts = capabilityBatch(
+        this.db,
+        tenantId,
+        rows.map((row) => row.capability_id),
+      )
+      for (const row of rows) this.project(plan, found(facts.get(row.capability_id)), fixing)
+      const building =
+        rows.length === capabilityPageSize || revoked.length === capabilityPageSize ? generation : ''
       if (!building) active = generation
       changed(
         store.indexTrack({

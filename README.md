@@ -21,7 +21,7 @@ NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、�
 
 **实施计划**　[任务依赖与分域验收](task/README.md) · [设计与任务评审](docs/设计/方案多维度审核报告.md#delivery-review) · [阿里云参考项目取舍](docs/设计/沙箱生命周期与会话恢复.md#hub-reference)。Java 独立签收，Fast 与阿里云各自验证。
 
-**运行环境与会话恢复**　企业授权安装已在回环模拟卷和受信节点复制目录测试档核验按回执办结、原绑定恢复后重新查询。实机调度与跨节点恢复仍待联验。　[沙箱生命周期与会话恢复](docs/设计/沙箱生命周期与会话恢复.md)明确阿里云自动浅休眠、超时销毁和 AgenticFS 挂载，OpenSandbox 优先 Fast Sandbox 跨节点恢复。[复审](docs/设计/方案多维度审核报告.md#sandbox-review) · [开发任务](task/04-sandbox-and-recovery.md) · [验收场景](task/04-sandbox-and-recovery.md#sa)。阿里云实联待通知。
+**运行环境与会话恢复**　企业授权安装已在回环模拟卷和受信节点复制目录测试档核验按回执办结、原绑定恢复后重新查询。实机调度与跨节点恢复仍待联验。　[沙箱生命周期与会话恢复](docs/设计/沙箱生命周期与会话恢复.md)明确阿里云自动浅休眠、超时销毁和 AgenticFS 挂载，OpenSandbox 优先 Fast Sandbox 跨节点恢复。[复审](docs/设计/方案多维度审核报告.md#sandbox-review) · [开发任务](task/04-sandbox-and-recovery.md) · [验收场景](task/04-sandbox-and-recovery.md#sa)。阿里云已做[单实例实测](docs/设计/沙箱生命周期与会话恢复.md#aliyun-probe)，AgenticFS 与两种引擎联验待安排。
 
 **设计目标**　[业务空间](docs/设计/业务空间与成员消息.md)按租户选择手动创建或企业消息同步，Mira 管资源与共享。[独立 MCP 网关](docs/设计/MCP统一授权网关.md#write)支持外部应用代表用户写入。业务审批、数据权限和执行结果由企业负责。
 

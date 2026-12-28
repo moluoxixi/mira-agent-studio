@@ -340,9 +340,9 @@ final class ReleaseStore {
     java.util.List<IndexAgentsView> list(IndexAgents q) {
         return db.listBound("index.agents", "tenant int", ReleaseStore::decodeIndexAgentsView, q.tenantId(), q.after());
     }
-    record IndexDeploymentsView(long position, String basis_id) {}
+    record IndexDeploymentsView(long position, String basis_id, String agent_id, long version, String target_kind, String target_id, String source, Long automatic, Long sponsor_revoked, String release_state, String title, String digest, long matched) {}
     private static IndexDeploymentsView decodeIndexDeploymentsView(BoundStatements.Projection r) throws java.sql.SQLException {
-        return new IndexDeploymentsView(r.integer(1), r.text(2));
+        return new IndexDeploymentsView(r.integer(1), r.text(2), r.text(3), r.integer(4), r.text(5), r.text(6), r.text(7), r.optionalInteger(8), r.optionalInteger(9), r.text(10), r.text(11), r.text(12), r.integer(13));
     }
     record IndexDeployments(String tenantId, long after) {}
     java.util.List<IndexDeploymentsView> list(IndexDeployments q) {

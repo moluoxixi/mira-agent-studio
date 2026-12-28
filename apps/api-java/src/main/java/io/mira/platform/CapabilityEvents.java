@@ -7,9 +7,19 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Json;
+
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 
 /** Write only from the source transaction or after verifying a gateway event and its watermark. */
 final class CapabilityEvents {
+    static final int PAGE_SIZE = 100;
+
     private CapabilityEvents() {}
 
     record Source(String tenant, String installation, String epoch, String space) {
@@ -75,10 +85,26 @@ final class CapabilityEvents {
         }
 
         void write(Database db, boolean active, boolean refresh, long time) {
-            var key = new CapabilitiesStore.CapabilityGet(source.tenant(), id());
-            var previous = db.capabilities.read(key);
+            write(
+                    db,
+                    active,
+                    refresh,
+                    time,
+                    key -> db.capabilities.read(new CapabilitiesStore.CapabilityGet(source.tenant(), key)));
+        }
+
+        private void write(
+                Database db,
+                boolean active,
+                boolean refresh,
+                long time,
+                Function<String, CapabilitiesStore.CapabilityGetView> lookup) {
+            String capabilityId = id();
+            var previous = lookup.apply(capabilityId);
             String state = active ? "active" : "revoked";
             if (previous != null) {
+                if (!previous.tenant_id().equals(source.tenant())
+                        || !previous.capability_id().equals(capabilityId)) throw Failure.invisible();
                 if (!previous.source_epoch().equals(source.epoch())
                         || !previous.digest().equals(digest)
                         || !previous.title().equals(title)) throw Failure.mismatch();
@@ -90,7 +116,7 @@ final class CapabilityEvents {
                     db.capabilities.write(
                             new CapabilitiesStore.CapabilityPut(
                                     source.tenant(),
-                                    key.capabilityId(),
+                                    capabilityId,
                                     source.installation(),
                                     source.epoch(),
                                     source.space(),
@@ -107,8 +133,7 @@ final class CapabilityEvents {
                                     state,
                                     revision,
                                     time)));
-            String eventId =
-                    Secrets.hash("capability-event", key.capabilityId(), Long.toString(revision));
+            String eventId = Secrets.hash("capability-event", capabilityId, Long.toString(revision));
             changed(
                     db.capabilities.write(
                             new CapabilitiesStore.CapabilityAppend(
@@ -117,12 +142,34 @@ final class CapabilityEvents {
                                     source.epoch(),
                                     source.space(),
                                     eventId,
-                                    key.capabilityId(),
+                                    capabilityId,
                                     revision,
                                     kind,
                                     state,
                                     time,
                                     Secrets.hash(eventId, state, digest))));
+        }
+    }
+
+    static <T> Map<String, CapabilitiesStore.CapabilityGetView> batch(
+            Database db, String tenant, List<T> page, Function<T, String> key) {
+        if (page.size() > PAGE_SIZE) throw Failure.unavailable();
+        var ids = page.stream().map(key).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) return Map.of();
+        var result = new HashMap<String, CapabilitiesStore.CapabilityGetView>();
+        var query =
+                new CapabilitiesStore.CapabilityBatch(
+                        tenant, new String(Json.bytes(ids), StandardCharsets.UTF_8));
+        for (var row : db.capabilities.list(query)) result.put(row.capability_id(), row);
+        return result;
+    }
+
+    static void recordSnapshot(Database db, String tenant, List<Fact> page) {
+        var prior = batch(db, tenant, page, Fact::id);
+        long now = System.currentTimeMillis();
+        for (var fact : page) {
+            if (!fact.source().tenant().equals(tenant)) throw Failure.invisible();
+            fact.write(db, true, false, now, prior::get);
         }
     }
 
@@ -255,10 +302,10 @@ final class CapabilityEvents {
                                 row.reference_version(),
                                 row.title(),
                                 row.digest())
-                        .write(db, false, false, now);
+                        .write(db, false, false, now, ignored -> row);
                 after = row.capability_id();
             }
-            if (rows.size() < 100) return;
+            if (rows.size() < PAGE_SIZE) return;
         }
     }
 }

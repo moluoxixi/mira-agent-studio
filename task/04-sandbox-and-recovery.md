@@ -8,7 +8,7 @@
 |---|---|---|
 | 阿里云离线 | [T40](cards/T40-aliyun-reconcile.md) 查完整分页 → [T41](cards/T41-aliyun-agenticfs.md) 双向验证工作区 → [T42](cards/T42-aliyun-custody.md) 用模拟时钟竞争认领和销毁 | 前两卡可独立于 Java 先做。T42 还需 T37。用例通过只标“模拟通过，未实联” |
 | 共同执行链 | [T35](cards/T35-runtime-suite.md) 环境定义 → [T36](cards/T36-node-ownership.md) 领取与回执 → [T37](cards/T37-workspace-checkpoint.md) 整版保存 → [T38](cards/T38-harness-resume.md) 原生恢复 | 先用合成任务验证换代。实机闭环时按构建、存储、网络、引擎逐格回填 T35 证明 |
-| 真实组合 | Fast 由 [T39](cards/T39-fast-contract.md) 和 T38 汇入 [T17](cards/T17-opensandbox-fast-and-recovery.md)。阿里云由 T38 和 T42 汇入 [T19](cards/T19-deferred-aliyun-sandbox.md) | Fast 需要双节点，阿里云另等实联通知与获准现场。任一路径不通都不能自动改走另一条 |
+| 真实组合 | Fast 由 [T39](cards/T39-fast-contract.md) 和 T38 汇入 [T17](cards/T17-opensandbox-fast-and-recovery.md)。阿里云由 T38 和 T42 汇入 [T19](cards/T19-deferred-aliyun-sandbox.md) | Fast 需要双节点，阿里云待获准的组合联验现场。任一路径不通都不能自动改走另一条 |
 
 [本机模拟器](../platform/tools/aliyun-sandbox/README.md)的试验客户端会在找回实例后连接。[本次回环实验](../docs/设计/方案多维度审核报告.md#sandbox-baseline)给出了丢响应、重复命中、空配置与实际 HTTP 超时单位的对照。回环探针使用命名卷，只能证明模拟新实例读到测试数据。先运行 `node --test tests/platform/aliyun-sandbox.test.mjs`，再按模拟器说明用本次生成的 `client.json` 跑探针。分别核对[原申请接管与销毁回执](../tests/platform/aliyun-custody.test.mjs)、[空节点恢复与版本缺口](../tests/platform/harness-resume.test.mjs)和[隔离容器内的原生会话](../tests/isolation/harness-resume.integration.ts)。文件可读不能单独证明原生会话连续。
 
@@ -37,7 +37,7 @@ SB 是原专题，执行与先后顺序按 T 卡。先做卡内可独立验证�
 
 ## SA01–56 验收场景
 
-**读表方式。** 每行是待验条件。J 指 Java。Hono 与 Java 在本地各自运行，使用同一工作台构建和独立空库，不能互代。真实现场另验。A 为阿里云 E1（Codex）、E2（DSH），F 为 Fast E3（Codex）、E4（DSH），C 为各申报组合。跨云协作先核各格，再对调环境。A 组通知前仅跑本机协议和拒绝路径，云权限、实际休眠、账单与跨云行为保持未验。
+**读表方式。** 每行是待验条件。J 指 Java。Hono 与 Java 在本地各自运行，使用同一工作台构建和独立空库，不能互代。真实现场另验。A 为阿里云 E1（Codex）、E2（DSH），F 为 Fast E3（Codex）、E4（DSH），C 为各申报组合。跨云协作先核各格，再对调环境。A 组有[独立协议实测](../docs/设计/沙箱生命周期与会话恢复.md#aliyun-probe)。组合准入、实际休眠、账单与跨云行为保持未验。
 
 **样本。** 两个隔离租户，各设用户甲乙、会话 S/T、入口采购助手和协作库存助手。V1、V2 为两份已确认整版，另留未提交候选。文件含中文、空文件、二进制、改名和删除，逐件登记长度与摘要。聊天库存 8、私稿 6 各有独有标记。隔离仓按原号独立计数。用可控时钟取运行 1,200 秒、短留 300 秒、保存提前量 60 秒的样本，另测短留 0。实机取提供方时间，不改系统时钟。按[测量方法](../docs/设计/沙箱生命周期与会话恢复.md#evidence)预登记负载、上限和通过线。
 
