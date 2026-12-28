@@ -13,6 +13,10 @@ public final class Failure extends RuntimeException {
         this.code = code;
     }
 
+    public boolean isServerError() {
+        return status >= 500;
+    }
+
     public static Failure invalid() {
         return new Failure(400, "INVALID_REQUEST");
     }

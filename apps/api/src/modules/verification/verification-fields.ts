@@ -60,7 +60,8 @@ export function column(name: string): Column | undefined {
 export function identifier(value: string) {
   const s = clean(value)
   if (/^(?:sk-|bearer|token|password|api[_-]?key|secret|eyJ)/i.test(s)) return
-  if (/^[\p{Script=Han}A-Za-z0-9][\p{Script=Han}A-Za-z0-9_./-]{0,47}$/u.test(s) && !s.includes('..')) return s
+  if (!/^[\p{Script=Han}A-Za-z0-9][\p{Script=Han}A-Za-z0-9_./-]{0,47}$/u.test(s) || s.includes('..')) return
+  return s
 }
 
 export function statusValue(field: Field, value: string): string | undefined {
@@ -94,6 +95,7 @@ export function statusValue(field: Field, value: string): string | undefined {
     if (/^(?:已受理|受理|已提交|待确认|处理中|accepted|processing|pending)$/.test(s)) return '已受理'
     if (/^(?:已拒绝|业务拒绝|拒绝|失败|denied|rejected|failed)$/.test(s)) return '已拒绝'
   }
+  return undefined
 }
 
 export function effectiveColumn(col: Column, value: string): Column {

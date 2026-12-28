@@ -150,6 +150,7 @@ export function supplyMismatch(
     if (actual.unit !== output.unit && !converted(evidence, output.name, actual.unit, output.unit))
       return 'unit'
   }
+  return undefined
 }
 
 // A proof is per requirement. Never combine fields from two candidates to fill a shortfall.

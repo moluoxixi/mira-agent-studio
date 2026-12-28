@@ -27,7 +27,7 @@ final class Db03Bindings {
     static final Map<String, Set<String>> ROUTES = Map.of(
             "grants", Set.of("issue", "approve", "restrict", "revoke", "impact", "list", "sponsors", "sponsor", "unsponsor"),
             "bindings", Set.of("accept", "narrow", "withdraw", "list"));
-    private static final Set<String> FIELDS = Set.of("text", "files", "knowledge", "inventory", "tools", "delegate", "deliver");
+    private static final Set<String> ALLOWED_FIELDS = Set.of("text", "files", "knowledge", "inventory", "tools", "delegate", "deliver");
     private final Database db;
     private final Db03Access access;
 
@@ -47,13 +47,13 @@ final class Db03Bindings {
     }
 
     private static String projection(JsonNode in) {
-        var fields = new TreeSet<>(ids(in, "fields", FIELDS.size()));
-        if (!FIELDS.containsAll(fields) || !fields.contains("text")) throw Failure.invalid();
+        var fields = new TreeSet<>(ids(in, "fields", ALLOWED_FIELDS.size()));
+        if (!ALLOWED_FIELDS.containsAll(fields) || !fields.contains("text")) throw Failure.invalid();
         return String.join(",", fields);
     }
 
     Object handle(Db03Actor a, String op, JsonNode in) {
-        if (op.endsWith(".list") || op.endsWith(".impact") || op.equals("grants.sponsors"))
+        if (op.endsWith(".list") || op.endsWith(".impact") || "grants.sponsors".equals(op))
             return db.transaction(
                     () -> {
                         access.require(a, op);
@@ -73,7 +73,7 @@ final class Db03Bindings {
                                     .put("unfinishedJobs", counts.unfinished_jobs());
                         }
                         Fields.shape(in);
-                        if (op.equals("grants.sponsors")) {
+                        if ("grants.sponsors".equals(op)) {
                             sponsorAdmin(a);
                             return Map.of(
                                     "items",
@@ -86,7 +86,7 @@ final class Db03Bindings {
                                             .map(r -> view(get(a.tenant(), r.basis_id()), true))
                                             .toList());
                         }
-                        boolean source = op.equals("grants.list");
+                        boolean source = "grants.list".equals(op);
                         return Map.of(
                                 "items",
                                 list(a).stream()
@@ -105,7 +105,7 @@ final class Db03Bindings {
                 op,
                 in,
                 () -> {
-                    if (op.equals("grants.issue")) return issue(a, in);
+                    if ("grants.issue".equals(op)) return issue(a, in);
                     String id = Fields.id(in, "basisId");
                     var row = get(a.tenant(), id);
                     long next = revision(in, row.revision());
@@ -166,7 +166,7 @@ final class Db03Bindings {
                             if (!space(a).equals(row.sponsor_space())) throw Failure.forbidden();
                             if (!row.digest().equals(Fields.string(in, "digest"))) throw conflict();
                             long now = System.currentTimeMillis();
-                            if (op.equals("grants.sponsor")) {
+                            if ("grants.sponsor".equals(op)) {
                                 checkSource(row);
                                 if (!"approved".equals(row.state()) || row.sponsor_member() != null)
                                     throw conflict();
@@ -205,7 +205,7 @@ final class Db03Bindings {
                             write(in, "basisId", "fields");
                             long epoch = receiver(a, row);
                             checkSource(row);
-                            if (op.equals("bindings.accept") && row.sponsor_space() != null) {
+                            if ("bindings.accept".equals(op) && row.sponsor_space() != null) {
                                 Db03Funding.approved(db, access, row);
                                 if (access.person(a.tenant(), a.actor())
                                         .equals(access.person(a.tenant(), row.sponsor_member())))
@@ -214,7 +214,7 @@ final class Db03Bindings {
                             String projection = projection(in);
                             if (!fields(row).containsAll(Arrays.asList(projection.split(","))))
                                 throw Failure.forbidden();
-                            if (op.equals("bindings.accept"))
+                            if ("bindings.accept".equals(op))
                                 changed(
                                         db.release.write(
                                                 new ReleaseStore.GrantAccept(
@@ -323,7 +323,7 @@ final class Db03Bindings {
             throw Failure.forbidden();
         String kind = choice(in, "targetKind", "space", "member");
         String target = Fields.id(in, "target");
-        if ((kind.equals("space")
+        if (("space".equals(kind)
                         ? db.content.read(new ContentStore.CatalogActive(a.tenant(), target))
                         : db.release.read(new ReleaseStore.GrantDirect(a.tenant(), target)))
                 == null) throw Failure.invisible();
@@ -337,9 +337,12 @@ final class Db03Bindings {
         }
         String fields = projection(in);
         if (fields.contains("deliver") && (!"space".equals(kind) || !"chat".equals(purpose))) throw Failure.invalid();
-        long now = System.currentTimeMillis(), expires = Fields.positive(in, "expiresMs");
+        long now = System.currentTimeMillis();
+        long expires = Fields.positive(in, "expiresMs");
         if (expires <= now) throw Failure.invalid();
-        String id = Database.id(), review = Database.id(), grant = Database.id();
+        String id = Database.id();
+        String review = Database.id();
+        String grant = Database.id();
         String digest = Secrets.hash(Secrets.digest(in), release.digest());
         changed(
                 db.content.write(

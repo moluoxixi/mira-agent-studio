@@ -61,7 +61,8 @@ class ProductsTest {
                         payload = exchange.getRequestBody().readAllBytes();
                         if (status == 307)
                             exchange.getResponseHeaders().set("Location", base + "other");
-                        exchange.sendResponseHeaders(status, response.length);
+                        byte[] reply = response;
+                        exchange.sendResponseHeaders(status, reply.length);
                         if (stall) {
                             try {
                                 release.await(3, TimeUnit.SECONDS);
@@ -69,7 +70,7 @@ class ProductsTest {
                                 Thread.currentThread().interrupt();
                             }
                         }
-                        exchange.getResponseBody().write(response);
+                        exchange.getResponseBody().write(reply);
                     }
                 });
         server.start();
@@ -498,6 +499,17 @@ class ProductsTest {
         assertEquals(
                 "UPSTREAM_INVALID",
                 assertThrows(Failure.class, () -> run("knowledge-api", 3000)).code);
+    }
+
+    @Test
+    void rejectingAnErrorBodyReleasesTheConnectionForTheNextRequest() {
+        status = 429;
+        response = new byte[4 << 20];
+        assertEquals("RATE_LIMITED",
+                assertThrows(Failure.class, () -> run("knowledge-api", 3000)).code);
+        status = 200;
+        assertEquals(1, query("knowledge-api", EXTERNAL).size());
+        assertEquals(2, requests.get());
     }
 
     @Test

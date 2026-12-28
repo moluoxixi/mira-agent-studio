@@ -183,6 +183,7 @@ export class StaffRecords extends StaffData {
       return result
     } catch (err) {
       if (!(err instanceof AppError)) throw err
+      return
     }
   }
   override board(team: Space, me: Member, x: Action): StaffBoard {

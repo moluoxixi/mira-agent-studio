@@ -190,7 +190,7 @@ function grantOf(ctx: Context, r: AnswerRun, p?: Settings) {
   )
     return
   const owner = reporter(ctx, r)
-  if (owner && g.access === privateScope(owner)) return g
+  return owner && g.access === privateScope(owner) ? g : undefined
 }
 export function consent(ctx: Context, x: Action) {
   const r = ownAnswer(ctx, x.runId)

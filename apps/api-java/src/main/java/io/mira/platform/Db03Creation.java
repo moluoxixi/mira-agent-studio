@@ -49,7 +49,7 @@ final class Db03Creation {
 
     Object handle(Db03Actor a, String op, JsonNode in) {
         String key = Fields.id(in, "creationId");
-        if (op.equals("creation.read"))
+        if ("creation.read".equals(op))
             return db.transaction(
                     () -> {
                         Fields.shape(in, "creationId");
@@ -65,7 +65,7 @@ final class Db03Creation {
                                 in,
                                 ignored -> load(a, key),
                                 () -> change(a, op, in, key));
-        if (op.equals("creation.generate") && "send".equals(in.path("step").asText()))
+        if ("creation.generate".equals(op) && "send".equals(in.path("step").asText()))
             send(a, receipt);
         return receipt;
     }
@@ -219,7 +219,7 @@ final class Db03Creation {
     }
 
     private ObjectNode change(Db03Actor a, String op, JsonNode in, String key) {
-        if (op.equals("creation.start")) {
+        if ("creation.start".equals(op)) {
             var state = CreationProposal.initial(in);
             var base = target(a, state);
             if (base != null) {
@@ -243,18 +243,18 @@ final class Db03Creation {
         var row = session.row();
         var state = session.state();
         revision(in, row.revision());
-        if (row.phase().equals("cancelled")) throw conflict();
-        if (op.equals("creation.cancel")) {
+        if ("cancelled".equals(row.phase())) throw conflict();
+        if ("creation.cancel".equals(op)) {
             write(in, "creationId");
             if ("held".equals(row.billing())) budget.releaseUnsent(a, found(row.origin_key()));
             return append(
                     a, key, row.revision(), state, "cancelled", row.batch(), row.origin_key());
         }
-        if (op.equals("creation.revise")) return revise(a, session, in);
+        if ("creation.revise".equals(op)) return revise(a, session, in);
         if (session.base() == null && session.skill() == null) throw Failure.unavailable();
         if (session.outdated()) throw conflict();
-        if (op.equals("creation.generate")) {
-            if (choice(in, "step", "prepare", "send").equals("prepare"))
+        if ("creation.generate".equals(op)) {
+            if ("prepare".equals(choice(in, "step", "prepare", "send")))
                 return prepare(a, session, in);
             write(in, "creationId", "step", "batch");
             if (!"held".equals(row.billing())
@@ -264,7 +264,7 @@ final class Db03Creation {
             return append(
                     a, key, row.revision(), state, "generating", row.batch(), row.origin_key());
         }
-        if (!op.equals("creation.accept")) throw Failure.invisible();
+        if (!"creation.accept".equals(op)) throw Failure.invisible();
         return accept(a, session, in);
     }
 
@@ -495,7 +495,7 @@ final class Db03Creation {
         var row = session.row();
         if (row.revision() != Fields.positive(receipt, "revision")
                 || !Fields.id(receipt, "origin").equals(row.origin_key())
-                || !row.phase().equals("generating")
+                || !"generating".equals(row.phase())
                 || session.outdated()
                 || session.expired()) throw conflict();
         return authorize(a, session.state());
@@ -535,7 +535,7 @@ final class Db03Creation {
 
     private ObjectNode answer(Db03Actor a, Session session, boolean preview) {
         var row = session.row();
-        if ((!row.phase().equals("generating") && !(preview && row.phase().equals("completed")))
+        if ((!"generating".equals(row.phase()) && !(preview && "completed".equals(row.phase())))
                 || !"done".equals(row.delivery())
                 || !"settled".equals(row.billing())
                 || session.expired()) throw conflict();
@@ -575,8 +575,8 @@ final class Db03Creation {
         if ("sent".equals(row.billing()))
             return result.put("state", "sent".equals(row.delivery()) ? "generating" : "unknown");
         if (session.outdated()) return result.put("state", "changed");
-        if (row.phase().equals("editing")
-                || row.phase().equals("completed") && (session.base() == null || session.expired()))
+        if ("editing".equals(row.phase())
+                || "completed".equals(row.phase()) && (session.base() == null || session.expired()))
             return result.put("state", row.phase());
         if (session.expired()) return result.put("state", "expired");
         if ("held".equals(row.billing())) return result.put("state", "reserved");
@@ -591,7 +591,7 @@ final class Db03Creation {
             var advice = CreationProposal.suggestions(answer, state, found(session.base()));
             if (!advice.support().isEmpty()) result.set("support", advice.support());
             var values = advice.values();
-            if (row.phase().equals("completed") || values.isEmpty())
+            if ("completed".equals(row.phase()) || values.isEmpty())
                 return result.put("state", "completed");
             // A focused suggestion temporarily replaces the displayed confirmation only.
             if (state.has("focus"))

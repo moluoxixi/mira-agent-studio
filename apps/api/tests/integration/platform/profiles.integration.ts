@@ -58,6 +58,8 @@ test('团队入口禁用无隔离模式，残缺的中心存储、遥测和密�
     process.env.MIRA_S3_BUCKET = 'example'
     delete process.env.MIRA_PG_HOST
     await assert.rejects(openStorage('.'), /PostgreSQL/)
+    for (const key of Object.keys(process.env)) if (key.startsWith('MIRA_REDIS_')) delete process.env[key]
+    assert.equal(await openQueue(), undefined)
     process.env.MIRA_REDIS_PORT = '999999'
     await assert.rejects(openQueue(), /Redis/)
     assert.throws(() => telemetry({ MIRA_OTLP_TOKEN: 'missing-url' }), /地址/)

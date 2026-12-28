@@ -18,7 +18,7 @@ test('任务审批不向审批人披露正文，拒绝自批、撤权和借助�
   assert.throws(() => jobs.update(member, { op: 'approve', team, id: j.id }), denied)
   jobs.update(publisher, { op: 'reject', team, id: j.id, reason: '请补充说明' })
   assert.equal(jobs.read(user, team, j.id).status, 'rejected')
-  jobs.update(user, { op: 'retry', id: j.id, team })
+  assert.equal(jobs.update(user, { op: 'retry', id: j.id, team }), undefined)
   const [renewed] = jobs.list(publisher, { op: 'list', team }).approvals
   assert.throws(() => jobs.update(publisher, { op: 'approve', team, id: j.id }), {
     code: 'RECONFIRM_REQUIRED',

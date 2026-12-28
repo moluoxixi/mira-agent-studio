@@ -13,9 +13,10 @@ function responseObject(text: string) {
   if (start < 0 || start > 400 || rest.slice(0, start).includes('[')) return
   try {
     const body: unknown = JSON.parse(rest.slice(start, rest.lastIndexOf('}') + 1))
-    if (body && typeof body === 'object' && !Array.isArray(body)) return body
+    return body && typeof body === 'object' && !Array.isArray(body) ? body : undefined
   } catch {
     // Ambiguous, incomplete or multiple examples require manual review.
+    return
   }
 }
 function fieldList(fields: string[]) {

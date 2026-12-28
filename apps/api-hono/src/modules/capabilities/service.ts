@@ -68,7 +68,7 @@ export class Db03Capabilities {
   attachDescriptions(descriptions: Descriptions) {
     this.descriptions = descriptions
   }
-  private reviewed(a: Db03Actor, result: CapabilityDescription) {
+  reviewed(a: Db03Actor, result: CapabilityDescription) {
     const approval = this.descriptions?.(a, result.capabilityId, result.definition.digest)
     if (approval) result.description = approval
     return result
@@ -82,10 +82,14 @@ export class Db03Capabilities {
     return this.gateway ? this.gateway.sync(a) : false
   }
 
-  async lookup(a: Db03Actor, refs: CapabilityRef[]) {
+  async lookupGateway(a: Db03Actor, refs: CapabilityRef[]) {
     if (!refs.length || !this.gateway) return new Map<string, CapabilityDescription>()
-    const results = await this.gateway.lookup(a, refs)
-    if (this.descriptions)
+    return this.gateway.lookup(a, refs)
+  }
+
+  async lookup(a: Db03Actor, refs: CapabilityRef[]) {
+    const results = await this.lookupGateway(a, refs)
+    if (this.descriptions && results.size)
       this.db.transaction(() => {
         for (const item of results.values()) this.reviewed(a, item)
       })

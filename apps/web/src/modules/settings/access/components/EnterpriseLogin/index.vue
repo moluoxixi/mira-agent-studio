@@ -23,8 +23,8 @@ const blocked = computed(() => {
   return ''
 })
 function signIn() {
-  if (!blocked.value)
-    return run(async () => location.assign(await beginEnterpriseLogin(tenant.value, current.value)))
+  if (blocked.value) return
+  return run(async () => location.assign(await beginEnterpriseLogin(tenant.value, current.value)))
 }
 onMounted(discover)
 </script>

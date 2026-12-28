@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.Map;
 
 class Db03InstallationTest {
@@ -88,6 +89,40 @@ class Db03InstallationTest {
     }
 
     @Test
+    void migrationFailureSurvivesAnAutomaticSqliteRollback() throws Exception {
+        var migrations = new Db03Migrations(Map.of(), Map.of("test", """
+                CREATE TABLE sample(id INTEGER PRIMARY KEY)
+                -- statement
+                INSERT OR ROLLBACK INTO sample VALUES(1), (1)
+                """));
+        try (var db = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+            var cause = assertThrows(SQLException.class, () -> migrations.install(null, db, null, true));
+            assertEquals(org.sqlite.SQLiteErrorCode.SQLITE_CONSTRAINT.code, cause.getErrorCode());
+            assertEquals(1, cause.getSuppressed().length);
+        }
+    }
+
+    @Test
+    void interruptedWitnessInitializationReleasesBothWriters() throws Exception {
+        Path profile = Files.writeString(folder.resolve("config.json"), """
+                {"schemaVersion":"DB03","dialect":"sqlite","installationId":"local","keyEnv":"DB_KEY",
+                "capabilities":["access"],"tenants":[],"rehearsal":true}
+                """);
+        var env = new java.util.HashMap<String, String>() {
+            @Override
+            public String get(Object key) {
+                if ("MIRA_DB03_GUARD_KEY".equals(key)) throw new AssertionError("abort");
+                return super.get(key);
+            }
+        };
+        env.put("DB_KEY", "a".repeat(64));
+        var config = Db03Config.load(profile, env);
+        assertThrows(AssertionError.class, () -> Database.open(CONTRACT, folder.resolve("control.db"), config));
+        assertEquals(false, Files.exists(folder.resolve("control.db.writer")));
+        assertEquals(false, Files.exists(folder.resolve("control.db.witness.writer")));
+    }
+
+    @Test
     void minimalInstallationReopensWithOnlyOneWriter() throws Exception {
         Path file = folder.resolve("control.db");
         var config = Db03Config.load(Files.writeString(folder.resolve("config.json"),
@@ -118,6 +153,16 @@ class Db03InstallationTest {
                     throw Failure.forbidden();
                 }));
                 assertEquals(java.util.List.of(3, 2), effects);
+                var failure = assertThrows(AssertionError.class, () -> db.transaction(() -> {
+                    db.afterRollback(() -> effects.add(4));
+                    db.afterRollback(() -> { throw Failure.unavailable(); });
+                    db.afterRollback(() -> { throw new AssertionError("cleanup"); });
+                    throw new AssertionError("abort");
+                }));
+                assertEquals("abort", failure.getMessage());
+                assertEquals(java.util.List.of(3, 2, 4), effects);
+                assertEquals(2, failure.getSuppressed().length);
+                assertEquals("cleanup", failure.getSuppressed()[0].getMessage());
                 assertEquals(false, TransactionSynchronizationManager.isActualTransactionActive());
                 assertEquals(false, TransactionSynchronizationManager.isSynchronizationActive());
             }

@@ -76,10 +76,10 @@ function space(t: TestContext) {
   return { db, owner, other, team, q, join }
 }
 
-test('ARCH-04/12 · 引擎先读到结束消息时，每轮均等待发送线程确认再交给控制端', () => {
+function offlinePython(source: string, ...args: string[]) {
   const { image } = JSON.parse(readFileSync(runnerReceipt, 'utf8'))
   assert.match(image, /^sha256:[a-f0-9]{64}$/)
-  const output = docker(
+  return docker(
     'run',
     '--rm',
     '--pull=never',
@@ -90,6 +90,24 @@ test('ARCH-04/12 · 引擎先读到结束消息时，每轮均等待发送线程
     'python',
     '-IBu',
     '-c',
+    source,
+    ...args,
+  )
+}
+
+test('ARCH-04 · 工作镜像内的执行器和配置对非特权用户可读，文件不带写权限', () => {
+  const output = offlinePython(`
+from pathlib import Path
+for name in ("worker.py", "engines.py", "example_engine.py", "cordis.patch.yml"):
+    path = Path("/opt/mira", name)
+    assert path.read_bytes() and not path.stat().st_mode & 0o222, name
+    print(name)
+`)
+  assert.equal(output.split('\n').length, 4)
+})
+
+test('ARCH-04/12 · 引擎先读到结束消息时，每轮均等待发送线程确认再交给控制端', () => {
+  const output = offlinePython(
     readFileSync(new URL('../../deploy/sandbox/tests/test_worker_schedule.py', import.meta.url), 'utf8'),
     'example',
   )

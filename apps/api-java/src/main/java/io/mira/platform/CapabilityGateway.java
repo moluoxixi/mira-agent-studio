@@ -24,6 +24,9 @@ import java.util.Map;
 
 /** Only the installed gateway can supply this stream. Its projection never authorizes a user. */
 record CapabilityGateway(Database db, Db03Access access, Db03Enterprise enterprise) {
+    private static final int EVENT_PAGE_SIZE = 50;
+    private static final int LOOKUP_BATCH_SIZE = 50;
+
     private String installation(Db03EnterpriseGateway endpoint) {
         return Secrets.hash(
                 "gateway", access.config().installationId(), endpoint.origin(), endpoint.client());
@@ -79,7 +82,8 @@ record CapabilityGateway(Database db, Db03Access access, Db03Enterprise enterpri
                 || !origin.space().equals(Fields.id(event, "space"))
                 || !origin.epoch().equals(token(event, "sourceEpoch"))
                 || Fields.positive(event, "sequence") != expected) throw Failure.mismatch();
-        String eventId = token(event, "eventId"), digest = Secrets.digest(event);
+        String eventId = token(event, "eventId");
+        String digest = Secrets.digest(event);
         var prior =
                 db.capabilities.read(
                         new CapabilitiesStore.CapabilityReceipt(
@@ -91,8 +95,8 @@ record CapabilityGateway(Database db, Db03Access access, Db03Enterprise enterpri
             return;
         }
         String service = Fields.id(event, "serviceId");
-        long version = Fields.positive(event, "version"),
-                occurred = Fields.positive(event, "occurredAt");
+        long version = Fields.positive(event, "version");
+        long occurred = Fields.positive(event, "occurredAt");
         boolean active = "published".equals(choice(event, "state", "published", "retired"));
         fact(origin, service, version, null, token(event, "digest"))
                 .write(db, active, false, occurred);
@@ -151,10 +155,13 @@ record CapabilityGateway(Database db, Db03Access access, Db03Enterprise enterpri
                         throw Failure.mismatch();
                     var source = new Source(a.tenant(), issuer, epoch, a.space());
                     long after = input.path("after").longValue();
-                    var events = list(page, "events", 50);
+                    var events = list(page, "events", EVENT_PAGE_SIZE);
                     boolean more = Fields.bool(page, "more");
-                    if (more && events.size() != 50) throw Failure.mismatch();
-                    for (var event : events) deliver(source, endpoint.client(), ++after, event);
+                    if (more && events.size() != EVENT_PAGE_SIZE) throw Failure.mismatch();
+                    for (var event : events) {
+                        after++;
+                        deliver(source, endpoint.client(), after, event);
+                    }
                     return more;
                 });
     }
@@ -258,8 +265,8 @@ record CapabilityGateway(Database db, Db03Access access, Db03Enterprise enterpri
         var results = new HashMap<String, ObjectNode>();
         long epoch = db.transaction(() -> guard(a));
         var keys = List.copyOf(groups.keySet());
-        for (int i = 0; i < keys.size(); i += 50) {
-            var batch = keys.subList(i, Math.min(keys.size(), i + 50));
+        for (int i = 0; i < keys.size(); i += LOOKUP_BATCH_SIZE) {
+            var batch = keys.subList(i, Math.min(keys.size(), i + LOOKUP_BATCH_SIZE));
             var request =
                     endpoint.context(a)
                             .put("op", "lookup")

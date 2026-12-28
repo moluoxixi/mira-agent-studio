@@ -17,6 +17,7 @@ import io.mira.platform.protocol.Fields;
 
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /** A reviewed time sample and a settled bill are independent facts. */
 final class Db03StaffCosts {
@@ -31,12 +32,12 @@ final class Db03StaffCosts {
     }
 
     Object handle(Db03Actor a, String op, JsonNode in) {
-        if (op.equals("staff.costs.record"))
+        if ("staff.costs.record".equals(op))
             return access.command(a, op, "budget.baseline", in, () -> supervisor(a, id(in, "staffId")),
                     () -> record(a, in));
         return db.transaction(
                 () -> {
-                    if (op.equals("staff.costs.report")) {
+                    if ("staff.costs.report".equals(op)) {
                         Fields.shape(in, "caseId");
                         access.require(a, "budget.ledger");
                         var item =
@@ -81,7 +82,9 @@ final class Db03StaffCosts {
         write(in, "staffId", "sampleFrom", "sampleTo", "samples", "durationMs", "proof");
         String key = id(in, "staffId");
         supervisor(a, key);
-        long from = expected(in, "sampleFrom"), to = Fields.positive(in, "sampleTo"), now = System.currentTimeMillis();
+        long from = expected(in, "sampleFrom");
+        long to = Fields.positive(in, "sampleTo");
+        long now = System.currentTimeMillis();
         if (to <= from || to > now) throw Failure.invalid();
         long version =
                 revision(
@@ -109,7 +112,7 @@ final class Db03StaffCosts {
     }
 
     private final class Costs {
-        private final HashSet<String> seen = new HashSet<>();
+        private final Set<String> seen = new HashSet<>();
         private int pending;
         private int unpriced;
 
@@ -136,11 +139,14 @@ final class Db03StaffCosts {
     }
 
     private ObjectNode report(Db03Actor a, StaffStore.StaffCaseView item) {
-        String caseId = item.case_id(), t = a.tenant();
+        String caseId = item.case_id();
+        String t = a.tenant();
         var rounds = db.staff.list(new StaffStore.StaffRounds(t, caseId));
         var costs = new Costs();
         var installed = access.config().capabilities();
-        long main = 0, collaboration = 0, tools = 0;
+        long main = 0;
+        long collaboration = 0;
+        long tools = 0;
         for (var round : rounds) {
             String job = round.job_id();
             main =

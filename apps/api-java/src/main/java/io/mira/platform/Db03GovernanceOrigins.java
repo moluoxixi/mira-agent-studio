@@ -27,14 +27,14 @@ final class Db03GovernanceOrigins {
     void link(String category, ObjectNode source) {
         if (source.has("meterOrigin") || source.has("jobId") || source.has("unreserved")) return;
         boolean alert = category.startsWith("budget.");
-        if (!alert && !category.equals("meter.pending")) return;
+        if (!alert && !"meter.pending".equals(category)) return;
         String ref = source.path("origin").textValue();
         var bill =
                 db.governance.read(
                         new GovernanceStore.TraceCharge(
                                 tenant, alert ? null : ref, alert ? ref : null));
         // A later retry under the same origin must not retroactively fund a rejected request.
-        boolean rejected = category.equals("budget.limit") || category.equals("budget.unpriced");
+        boolean rejected = "budget.limit".equals(category) || "budget.unpriced".equals(category);
         if (bill == null
                 || (alert && !Secrets.hash(tenant, bill.origin_key()).equals(ref))
                 || (rejected && bill.reserved_ms() > source.path("occurredMs").asLong(0))) {
@@ -47,7 +47,7 @@ final class Db03GovernanceOrigins {
         if (purpose.startsWith("enterprise.") && key.startsWith("enterprise/")) {
             source.put("required", "enterprise.receipt");
             enterprise(source, key.substring("enterprise/".length()));
-        } else if (key.startsWith("delegate-") || purpose.equals("runtime.delegate")) {
+        } else if (key.startsWith("delegate-") || "runtime.delegate".equals(purpose)) {
             source.put("required", "agents.collab.read");
             delegation(source, key);
         } else if (purpose.startsWith("knowledge.")) {

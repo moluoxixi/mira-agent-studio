@@ -22,7 +22,7 @@ import java.util.Set;
 final class Db03EnterprisePurchase {
     static final String TOOL = "purchase_fulfillment";
     static final String AUTHORITY = "enterprise-confirmation";
-    private static final Map<String, String> PREVIOUS = Map.of("reserve", "purchase", "ship", "reserve");
+    private static final Map<String, String> PREVIOUS_STEP = Map.of("reserve", "purchase", "ship", "reserve");
     private final Db03EnterpriseOrders orders;
     private final Database db;
     private final Db03Access access;
@@ -74,9 +74,9 @@ final class Db03EnterprisePurchase {
     }
 
     private EnterpriseStore.EnterpriseOriginalView previous(Db03Actor a, String job, String step) {
-        var key = PREVIOUS.get(step);
+        var key = PREVIOUS_STEP.get(step);
         if (key == null) {
-            if (!step.equals("purchase")) throw Failure.invalid();
+            if (!"purchase".equals(step)) throw Failure.invalid();
             return null;
         }
         var prior =
@@ -126,7 +126,8 @@ final class Db03EnterprisePurchase {
 
     Object prepare(Db03Actor a, JsonNode in) {
         shape(in, "requestId", "jobId", "step", "ordinal", "tool", "args");
-        String job = id(in, "jobId"), step = id(in, "step");
+        String job = id(in, "jobId");
+        String step = id(in, "step");
         if (!TOOL.equals(id(in, "tool")) || positive(in, "ordinal") != 1) throw Failure.invalid();
         var params = in.path("args");
         if ("purchase".equals(step)) {
@@ -192,7 +193,8 @@ final class Db03EnterprisePurchase {
 
     Object confirm(Db03Actor a, JsonNode in) {
         shape(in, "requestId", "id", "expectedRevision", "decision");
-        String call = id(in, "id"), decision = id(in, "decision");
+        String call = id(in, "id");
+        String decision = id(in, "decision");
         if (!Set.of("confirm", "reject").contains(decision)) throw Failure.invalid();
         return access.command(
                 a,

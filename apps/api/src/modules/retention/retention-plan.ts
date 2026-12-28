@@ -34,6 +34,7 @@ function blocked(impact: Impact): Reason | undefined {
     if (g.active || g.running) return 'active'
     if (g.protected) return 'protected'
   }
+  return undefined
 }
 
 // One pass over origins for the entire sweep, even if a library has many

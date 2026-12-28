@@ -25,7 +25,7 @@
 
 ## 完成定义
 
-**本地核对**　[连续业务链](../../tests/platform/db03-independent.test.mjs)在各端从空库启动，核对原库 5 次与恢复副本 2 次启动。[证据检查](../../scripts/platform-evidence.mjs)核对同一安装、原号、可读写副本和独立恢复切点。修订版见[合并后复核](../本轮本地验收.md#merge-review)和[DB03 清单](../evidence/db03/README.md)。首次合并前的[回归](../本轮本地验收.md#first-regression)、[工程检查](../本轮本地验收.md#first-engineering)与[能力评测](../本轮本地验收.md#first-matching)仅供对照。两名业务评审的盲评单独签收。
+**本地核对**　[连续业务链](../../tests/platform/db03-independent.test.mjs)在各端从空库启动，核对原库 5 次与恢复副本 2 次启动。[证据检查](../../scripts/platform-evidence.mjs)核对同一安装、原号、可读写副本和独立恢复切点。[本轮回归](../本轮本地验收.md#diagnostics)逐组核对用例、启动次数和构建摘要。[上一轮复核](../本轮本地验收.md#merge-review)和[DB03 清单](../evidence/db03/README.md)保留原读数。首次合并前的[回归](../本轮本地验收.md#first-regression)、[工程检查](../本轮本地验收.md#first-engineering)与[能力评测](../本轮本地验收.md#first-matching)仅供对照。两名业务评审的盲评单独签收。
 
 交 [AI01–AI27](../05-ai-creation-and-data-access.md)逐项执行与重跑记录。除下列命令再执行 T73 的完整评测，复核本次源码、安装、样本、出站和报告一致。核查公开路由、存储、导出、样例及依赖无多余兼容分支。列出未启用能力、临时数据清场与待现场项，禁止复用前一批报告。
 

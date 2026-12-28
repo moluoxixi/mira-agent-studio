@@ -89,6 +89,113 @@ test('T73 | 在独立安装核对五类冻结题、技能原件、工具版本�
   assert.equal(hidden.total, 0)
 })
 
+test('T62/T73 | 网关查证期间描述获批，标题、召回和向量使用同一版', async (t) => {
+  let gate
+  const { f, families } = await independentCatalog(t, 10, undefined, {
+    onLookup() {
+      const pending = gate
+      gate = undefined
+      pending?.entered.resolve(undefined)
+      return pending?.resume.promise
+    },
+  })
+  const search = '/api/v1/capabilities/search'
+  const review = '/api/v1/capabilities/reviewDescription'
+  const subject = families[0].title.split(' · ')[0]
+  const ask = (requestId) => f.ok(search, { requestId, query: subject + '。查询库存', purpose: 'match' })
+  const first = await ask('original')
+  assert.equal(first.total, 5)
+  async function change(ref, title, name, project) {
+    const { sourceRevision, revision } = await f.ok(review, { action: 'read', ref })
+    const base = { ref, sourceRevision, reason: '核对本期库存' }
+    const pending = await f.ok(review, {
+      ...base,
+      title,
+      action: 'propose',
+      expectedRevision: revision,
+      requestId: 'propose-' + name,
+    })
+    const entered = Promise.withResolvers()
+    const resume = Promise.withResolvers()
+    gate = { entered, resume }
+    const ongoing = ask('during-' + name)
+    try {
+      await Promise.race([entered.promise, ongoing.then(() => assert.fail('未经过网关查证'))])
+      await f.ok(
+        review,
+        {
+          ...base,
+          action: 'approve',
+          expectedRevision: pending.revision,
+          requestId: 'approve-' + name,
+        },
+        'reader',
+      )
+      if (project)
+        await f.ok(search, { requestId: 'drain-' + name, query: 'fixturewatermark', purpose: 'browse' })
+    } finally {
+      resume.resolve(undefined)
+    }
+    const page = await ongoing
+    assert.equal(page.coverage, 'complete')
+    assert.deepEqual(page, await ask('after-' + name))
+    return page
+  }
+  const skill = families[0].skills[0]
+  const ref = { kind: 'skill', id: skill.id, version: 1 }
+  const title = skill.title + ' · 本期'
+  const projected = await change(ref, title, 'projected', true)
+  assert.equal(projected.items.find((row) => row.ref.id === skill.id).description.title, title)
+  const removed = await change(ref, '独立盘点记录', 'removed', false)
+  assert.equal(removed.total, 4)
+  assert.ok(!removed.items.some((row) => row.ref.id === skill.id))
+  const extra = toolRef(families[1])
+  const added = await change(extra, subject + ' · 复查', 'new-tool', true)
+  assert.equal(added.total, 5)
+  assert.ok(added.items.some((row) => row.ref.id === extra.id))
+})
+
+test('T62/T73 | 网关查证期间连续引入新工具，限一次复查并拒绝不稳定快照', async (t) => {
+  const review = '/api/v1/capabilities/reviewDescription'
+  const search = '/api/v1/capabilities/search'
+  const approvals = []
+  let lookups = 0
+  const { f, families } = await independentCatalog(t, 15, undefined, {
+    async onLookup() {
+      const change = approvals[lookups++]
+      if (change) await f.ok(review, change, 'reader')
+    },
+  })
+  const subject = families[0].title.split(' · ')[0]
+  const ask = { requestId: 'changing', query: subject + '。查询库存', purpose: 'match' }
+  for (const family of families.slice(1)) {
+    const ref = toolRef(family)
+    const { sourceRevision, revision } = await f.ok(review, { action: 'read', ref })
+    const base = { ref, sourceRevision, reason: '复核库存' }
+    const pending = await f.ok(review, {
+      ...base,
+      action: 'propose',
+      title: subject + ' · 复查',
+      expectedRevision: revision,
+      requestId: 'propose-' + approvals.length,
+    })
+    approvals.push({
+      ...base,
+      action: 'approve',
+      expectedRevision: pending.revision,
+      requestId: 'approve-' + approvals.length,
+    })
+  }
+  await f.reject(409, 'REVISION_CONFLICT', search, ask)
+  assert.equal(lookups, 2)
+  const stable = await f.ok(search, { ...ask, requestId: 'stable' })
+  assert.equal(stable.coverage, 'complete')
+  assert.equal(stable.total, 7)
+  const hidden = await f.ok(search, { ...ask, requestId: 'hidden', kind: 'tool' }, 'reviewer')
+  assert.deepEqual(hidden.items, [])
+  assert.equal(hidden.total, 0)
+})
+
 test('T73 | 完整组合实调两次并核行、版本、扣费与禁写，回查不重复收费', async (t) => {
   const fixture = await independentCatalog(t, 50)
   const source = await trialSource(t, fixture.families)

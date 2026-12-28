@@ -31,11 +31,11 @@ final class Db03AuthoringIntake {
     }
 
     Object handle(Db03Actor a, String op, JsonNode input) {
-        if (op.equals("intakes.list") || op.equals("intakes.check")) {
+        if ("intakes.list".equals(op) || "intakes.check".equals(op)) {
             return db.transaction(
                     () -> {
                         access.require(a, op);
-                        if (op.equals("intakes.check")) {
+                        if ("intakes.check".equals(op)) {
                             if (input.has("creationRequestId")) {
                                 shape(input, "creationRequestId");
                                 var saved =
@@ -73,13 +73,13 @@ final class Db03AuthoringIntake {
                             try {
                                 items.add(view(a, get(a, row.intake_id())));
                             } catch (Failure denied) {
-                                if (denied.status >= 500) throw denied;
+                                if (denied.isServerError()) throw denied;
                             }
                         }
                         return result;
                     });
         }
-        if (op.equals("intakes.confirm") && input.has("jobId")) {
+        if ("intakes.confirm".equals(op) && input.has("jobId")) {
             String job = id(input, "jobId");
             var saved = access.command(a, op, input, () -> jobs.intakeReport(a, job, input));
             return db.transaction(() -> {
@@ -210,17 +210,19 @@ final class Db03AuthoringIntake {
             source(
                     line.digest().equals(meta.path("digest").textValue())
                             && line.size_bytes() == meta.path("size").longValue());
-            while (number < line.position()) missing.add(number++);
-            items.add(meta.put("position",number++));
+            for (; number < line.position(); number++) missing.add(number);
+            items.add(meta.put("position", number));
+            number++;
         }
-        while (number <= REQUIRED) missing.add(number++);
+        for (; number <= REQUIRED; number++) missing.add(number);
         return result;
     }
 
     private String change(Db03Actor a,String op,JsonNode in) {
-        String t = a.tenant(), s = a.space();
+        String t = a.tenant();
+        String s = a.space();
         long now = System.currentTimeMillis();
-        if (op.equals("intakes.create")) {
+        if ("intakes.create".equals(op)) {
             DomainInput.write(in,"agentId","version","basisId","text");
             revision(in,0);
             positive(in,"version");
@@ -250,7 +252,7 @@ final class Db03AuthoringIntake {
         }
         String key = id(in,"intakeId");
         IntakeStore.IntakeGetView r = get(a, key);
-        if (op.equals("intakes.upload")) {
+        if ("intakes.upload".equals(op)) {
             shape(in,"requestId","expectedRevision","intakeId","items");
             long next = revision(in, r.revision());
             var items = Fields.list(in,"items",12);
@@ -261,7 +263,8 @@ final class Db03AuthoringIntake {
             for (JsonNode item : items) {
                 shape(item,"position","fileId","digest");
                 long position = positive(item,"position");
-                String file = id(item,"fileId"), digest = id(item,"digest");
+                String file = id(item,"fileId");
+                String digest = id(item,"digest");
                 if (position > REQUIRED || !positions.add(position) || !files.add(file) || !digests.add(digest))
                     throw Failure.invalid();
                 var data = jobs.file(a,file);

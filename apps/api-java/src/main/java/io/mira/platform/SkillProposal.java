@@ -222,8 +222,8 @@ final class SkillProposal {
             var main = old.get(MAIN);
             for (String name : accepted) {
                 var item = available.get(name);
-                if (name.equals(REQUIREMENTS)) requirements = item.path("requirements");
-                else if (name.equals(MAIN)) main = item.path("text");
+                if (REQUIREMENTS.equals(name)) requirements = item.path("requirements");
+                else if (MAIN.equals(name)) main = item.path("text");
                 else
                     switch (string(item, "action")) {
                         case "delete" -> deleted.add(name);

@@ -28,6 +28,7 @@ import {
   type Routes,
 } from '../core/public.ts'
 
+const termsPageSize = 100
 const tenant = '@tenant'
 const terms = 'capabilities.terms'
 const aliases = 'capabilities.aliases'
@@ -109,11 +110,11 @@ export class Db03CatalogOps {
         activeOnly: 1,
         afterTerm,
         afterSpace,
-        take: 100,
+        take: termsPageSize,
       })
       for (const row of rows)
         result.push({ term: row.term, definition: row.definition, ambiguous: !!row.ambiguous })
-      if (rows.length < 100) return result
+      if (rows.length < termsPageSize) return result
       const last = rows[rows.length - 1]
       afterTerm = last.term
       afterSpace = last.space_id
@@ -122,6 +123,10 @@ export class Db03CatalogOps {
 
   private watermark(a: Db03Actor, spaceId: string) {
     return found(this.db.catalogops.catalogOpsWatermark({ tenantId: a.tenant, spaceId })).sequence
+  }
+
+  revisions(a: Db03Actor) {
+    return { enterprise: this.watermark(a, tenant), local: this.watermark(a, space(a)) }
   }
 
   private notifyChange(
@@ -196,8 +201,7 @@ export class Db03CatalogOps {
       String(a.identityEpoch),
       String(this.access.member(a, spaceId)),
     )
-    const enterprise = this.watermark(a, tenant)
-    const local = this.watermark(a, spaceId)
+    const { enterprise, local } = this.revisions(a)
     let cursor: Json | undefined
     if (pageToken) {
       const encoded = pageToken.slice(64)

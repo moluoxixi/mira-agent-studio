@@ -15,12 +15,13 @@ import io.mira.platform.protocol.Fields;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.SequencedSet;
 
 /** Accept only the authorized service projection, never a draft's claim about what a tool provides. */
 final class MatchingEvidence {
     private MatchingEvidence() {}
 
-    private static LinkedHashSet<String> names(JsonNode tool, String key, int limit) {
+    private static SequencedSet<String> names(JsonNode tool, String key, int limit) {
         var names = new LinkedHashSet<String>();
         for (var row : list(tool, key, limit))
             if (!names.add(id(row, "name"))) throw Failure.mismatch();
@@ -79,9 +80,9 @@ final class MatchingEvidence {
                         "revision",
                         "numerator",
                         "denominator");
-                String field = id(row, "field"),
-                        from = text(row, "from", 96),
-                        to = text(row, "to", 96);
+                String field = id(row, "field");
+                String from = text(row, "from", 96);
+                String to = text(row, "to", 96);
                 if (product == null
                         || !product.equals(id(row, "productId"))
                         || from.equals(to)

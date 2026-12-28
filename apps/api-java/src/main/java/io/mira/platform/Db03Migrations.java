@@ -80,6 +80,15 @@ record Db03Migrations(Map<String, String> statements, Map<String, String> script
             if (!sql.isBlank()) target.execute(sql);
     }
 
+    // SQLite can roll back automatically. Preserve the primary failure in either case.
+    static void rollback(Statement statement, Throwable failure) {
+        try {
+            statement.execute("ROLLBACK");
+        } catch (SQLException cleanup) {
+            failure.addSuppressed(cleanup);
+        }
+    }
+
     private static List<List<String>> schema(Statement query) throws SQLException {
         List<List<String>> result = new ArrayList<>();
         try (ResultSet rows =
@@ -176,8 +185,8 @@ LIMIT 1\
                 for (var tenant : config.tenants())
                     core.write(new CoreStore.CoreTenant(Fields.id(tenant, "tenant")));
                 actual.execute("COMMIT");
-            } catch (RuntimeException | IOException | SQLException error) {
-                actual.execute("ROLLBACK");
+            } catch (RuntimeException | IOException | SQLException | Error error) {
+                rollback(actual, error);
                 throw error;
             }
         }

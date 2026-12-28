@@ -52,7 +52,7 @@ final class Db03Deployments {
         return db.transaction(
                 () -> {
                     access.require(a, op);
-                    if (op.equals("agents.resolveRoute")) {
+                    if ("agents.resolveRoute".equals(op)) {
                         Fields.only(in, "agentId", "version", "basisId");
                         return List.of(resolve(a, in, "chat").summary());
                     }
@@ -69,11 +69,11 @@ final class Db03Deployments {
                 var allowed = enterprise.checkOffers(a, items);
                 items = offers(a, op, in).stream().filter(allowed).toList();
             }
-            if (op.equals("agents.available")) return Map.of("items", items);
+            if ("agents.available".equals(op)) return Map.of("items", items);
             if (items.isEmpty()) throw Failure.invisible();
             return items.getFirst();
         }
-        if (op.equals("deployments.list"))
+        if ("deployments.list".equals(op))
             return db.transaction(
                     () -> {
                         access.require(a, op);
@@ -82,7 +82,7 @@ final class Db03Deployments {
                                 "items",
                                 bindings.list(a).stream()
                                         .filter(a::matchesGrantTarget)
-                                        .filter(r -> !r.state().equals("pending"))
+                                        .filter(r -> !"pending".equals(r.state()))
                                         .map(
                                                 r -> {
                                                     var item = Db03Bindings.view(r, false);
@@ -108,7 +108,7 @@ final class Db03Deployments {
                                                                         .basis_id()
                                                                         .equals(r.basis_id()))
                                                             continue;
-                                                        if (type.equals("pilot")) {
+                                                        if ("pilot".equals(type)) {
                                                             if (selection.baseline() == null
                                                                     || selection.expires_ms()
                                                                             <= System
@@ -148,7 +148,7 @@ final class Db03Deployments {
             bindings.current(actor, baseline, false);
             return pinned(selection.baseline_rev(), baseline);
         } catch (Failure unavailable) {
-            if (unavailable.status >= 500) throw unavailable;
+            if (unavailable.isServerError()) throw unavailable;
             return false;
         }
     }
@@ -220,14 +220,15 @@ final class Db03Deployments {
                 return Map.of("basisId", id, "revision", next, "state", "stopped");
             }
             case "deployments.setDefault", "deployments.pilot" -> {
-                boolean pilot = op.equals("deployments.pilot");
+                boolean pilot = "deployments.pilot".equals(op);
                 if (pilot) write(in, "basisId", "members", "expiresMs");
                 else write(in, "basisId");
                 if (Db03Actor.targetsMember(row) || !"chat".equals(row.purpose()))
                     throw Failure.forbidden();
                 var target = current(a, id, "chat", false);
                 if (row.automatic() != 1) throw conflict();
-                String type = pilot ? "pilot" : "default", agent = target.agent();
+                String type = pilot ? "pilot" : "default";
+                String agent = target.agent();
                 if (pilot) {
                     var prior =
                             db.release.read(new ReleaseStore.GrantCurrentPilot(a.tenant(), agent));
@@ -237,7 +238,8 @@ final class Db03Deployments {
                 }
                 var prior = selected(a, agent, type);
                 long next = revision(in, prior == null ? 0 : prior.revision());
-                Long expires = null, baselineRevision = null;
+                Long expires = null;
+                Long baselineRevision = null;
                 String baseline = null;
                 if (pilot) {
                     var main = found(selected(a, agent, "default"));
@@ -324,7 +326,8 @@ final class Db03Deployments {
                         db.release.read(
                                 new ReleaseStore.AgentRelease(
                                         a.tenant(), row.agent_id(), row.version())));
-        String source = release.space_id(), publisher = release.publisher();
+        String source = release.space_id();
+        String publisher = release.publisher();
         var member = db.release.read(new ReleaseStore.GrantMember(a.tenant(), source, publisher));
         if (member == null
                 || member.membership_epoch() != release.member_epoch()
@@ -348,7 +351,7 @@ final class Db03Deployments {
             try {
                 visible.add(checked(a, row, purpose, false));
             } catch (Failure hidden) {
-                if (hidden.status >= 500) throw hidden;
+                if (hidden.isServerError()) throw hidden;
             }
         }
         return visible;
@@ -377,7 +380,7 @@ final class Db03Deployments {
         if (options.isEmpty()) throw new Failure(409, "NO_ROUTE");
         var first = options.getFirst();
         if (options.size() == 1 && (basis != null || version > 0)) return first;
-        if (!purpose.equals("chat")
+        if (!"chat".equals(purpose)
                 || options.stream()
                         .anyMatch(s -> !equivalent(first, s) || s.basis().automatic() != 1)
                 || version > 0) throw new Failure(409, "ROUTE_REQUIRED");

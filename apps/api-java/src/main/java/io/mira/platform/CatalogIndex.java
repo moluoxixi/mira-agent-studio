@@ -76,7 +76,7 @@ final class CatalogIndex {
             long limit =
                     settings.has("maxVectors")
                             ? Fields.expected(settings, "maxVectors")
-                            : 9_007_199_254_740_991L;
+                            : Fields.MAX_SAFE_INTEGER;
             String model = settings.has("model") ? Fields.id(settings, "model") : MODEL;
             String processor =
                     settings.has("processor") ? Fields.id(settings, "processor") : "local";
@@ -157,11 +157,12 @@ final class CatalogIndex {
             boolean repair) {
         var policy = plan.policy();
         if (!policy.approved() || title.vector().isEmpty() || policy.maxVectors() == 0) return null;
-        String tenant = plan.tenant(), work = work(plan, fact, title);
+        String tenant = plan.tenant();
+        String work = work(plan, fact, title);
         if (store.read(new CatalogStore.IndexVector(tenant, work)) != null
                 && (!repair || vector(plan, work).equals(title.vector()))) return work;
         if (store.read(new CatalogStore.IndexWork(tenant, work)) == null) {
-            if (policy.maxVectors() < 9_007_199_254_740_991L
+            if (policy.maxVectors() < Fields.MAX_SAFE_INTEGER
                     && found(
                                             store.read(
                                                     new CatalogStore.IndexUsage(
@@ -254,7 +255,8 @@ final class CatalogIndex {
     }
 
     State check(Plan plan, CapabilitiesStore.CapabilityGetView fact) {
-        String tenant = plan.tenant(), id = fact.capability_id();
+        String tenant = plan.tenant();
+        String id = fact.capability_id();
         var doc = store.read(new CatalogStore.IndexDocument(tenant, id, plan.generation()));
         if (doc == null) return State.BACKLOG;
         var approval =
@@ -274,12 +276,14 @@ final class CatalogIndex {
     }
 
     private void project(Plan plan, CapabilitiesStore.CapabilityGetView fact, boolean repair) {
-        String tenant = fact.tenant_id(), id = fact.capability_id();
+        String tenant = fact.tenant_id();
+        String id = fact.capability_id();
         if (!"active".equals(fact.state())) {
             clear(tenant, id);
             return;
         }
-        String generation = plan.generation(), space = plan.space();
+        String generation = plan.generation();
+        String space = plan.space();
         var approval =
                 ops == null
                         ? null

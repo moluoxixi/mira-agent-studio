@@ -106,6 +106,7 @@ export class WarmPool<T> {
       }
       await o.release(entry.value)
     }
+    return undefined
   }
   async drain() {
     this.closing = true

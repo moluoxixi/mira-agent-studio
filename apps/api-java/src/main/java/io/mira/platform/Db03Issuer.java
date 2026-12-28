@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -212,7 +213,7 @@ final class Db03Issuer {
         return remote(issuer + "/iam/v1/assignments/resolve", auth, new String(body, UTF_8), false);
     }
 
-    private static void add(TreeSet<String> actions, JsonNode values) {
+    private static void add(Set<String> actions, JsonNode values) {
         allow(values.isArray() && values.size() <= 2048);
         values.forEach(value -> {
             allow(value.isTextual() && value.textValue().matches("[a-zA-Z0-9._:-]{1,128}"));
@@ -238,7 +239,7 @@ final class Db03Issuer {
                 && !grant.hasNonNull("next"));
         var allowed = new TreeSet<String>();
         var denied = new TreeSet<String>();
-        if (profile.equals("B")) {
+        if ("B".equals(profile)) {
             var roles = new TreeSet<String>();
             add(roles, grant.path("roles"));
             var mapping = config.path("roleMap");

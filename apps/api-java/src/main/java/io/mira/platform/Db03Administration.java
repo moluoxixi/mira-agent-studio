@@ -24,7 +24,7 @@ final class Db03Administration {
                 () -> {
                     access.require(actor, operation);
                     String tenant = actor.tenant();
-                    if (operation.equals("spaces.candidates")) {
+                    if ("spaces.candidates".equals(operation)) {
                         Fields.only(input, "after");
                         String after = input.has("after") ? Fields.id(input, "after") : "";
                         var options =
@@ -39,7 +39,7 @@ final class Db03Administration {
                         if (options.size() > 100) result.put("next", options.get(99).actor());
                         return result;
                     }
-                    if (operation.equals("audit.list")) {
+                    if ("audit.list".equals(operation)) {
                         var records = new ArrayList<Map<String, Object>>();
                         java.util.function.Function<AccessStore.AccessAuditListView, String> trace =
                                 row ->

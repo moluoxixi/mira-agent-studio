@@ -135,7 +135,8 @@ public final class OpenAiChat {
         }
 
         void accept(OpenAiApi.ChatCompletionChunk chunk) {
-            if (++frames > 65536 || !model.equals(chunk.model()) || usage != null || chunk.choices() == null)
+            frames++;
+            if (frames > 65536 || !model.equals(chunk.model()) || usage != null || chunk.choices() == null)
                 throw Failure.malformed();
             if (chunk.usage() != null) usage = chunk.usage();
             if (chunk.choices().isEmpty() && stopped && usage != null) return;

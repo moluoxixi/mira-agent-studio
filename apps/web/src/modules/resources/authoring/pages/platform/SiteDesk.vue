@@ -243,9 +243,9 @@ function generate(site: Site) {
   }, '已生成候选网页。请核对内容后另存草稿。')
 }
 function commit(site: Site) {
-  if (!candidate.value || expired(candidate.value.expiresAt)) return
-  const id = candidate.value?.editId
-  if (id) return change(site, (request, s) => commitEdit(request, s, id), '已另存草稿，已发布版本保持不变')
+  if (!candidate.value?.editId || expired(candidate.value.expiresAt)) return
+  const id = candidate.value.editId
+  return change(site, (request, s) => commitEdit(request, s, id), '已另存草稿，已发布版本保持不变')
 }
 function restore(site: Site) {
   const version = prior.value

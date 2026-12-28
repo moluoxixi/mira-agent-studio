@@ -9,7 +9,8 @@ final class Db03Funding {
     static void approved(Database db, Db03Access access, ReleaseStore.GrantGetView basis) {
         String space = basis.sponsor_space();
         if (space == null) return;
-        String tenant = basis.tenant_id(), who = basis.sponsor_member();
+        String tenant = basis.tenant_id();
+        String who = basis.sponsor_member();
         if (who == null
                 || basis.sponsor_revoked() != null
                 || !access.eligible(tenant, who, "grants.sponsor")) throw Failure.forbidden();

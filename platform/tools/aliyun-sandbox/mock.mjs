@@ -125,8 +125,8 @@ export async function startSandboxMock({ port = 0, now = Date.now, teams = 1, dr
   const server = createServer({ headersTimeout: 10000, requestTimeout: 15000 }, async (req, res) => {
     try {
       const result = await route(req)
-      if (drop?.(req.method, req.url, result[0])) return res.destroy()
-      send(res, result)
+      if (drop?.(req.method, req.url, result[0])) res.destroy()
+      else send(res, result)
     } catch (e) {
       const { code, message } = e instanceof ApiError ? e : new ApiError(500, 'Local sandbox mock failed')
       send(res, [code, { code, message }])

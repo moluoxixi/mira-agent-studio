@@ -23,6 +23,9 @@ import {
 } from '../core/public.ts'
 import { recordCapability, summary, type Source, type Fact } from './events.ts'
 
+const eventPageSize = 50
+const lookupBatchSize = 50
+
 type Remote = Extract<CapabilityRef, { kind: 'tool' }> | { kind: 'service'; id: string; version: number }
 
 function token(node: Json, key: string) {
@@ -144,9 +147,9 @@ export class CapabilityGateway {
       shape(page, 'sourceEpoch', 'events', 'more')
       const sourceEpoch = token(page, 'sourceEpoch')
       if (request.input.sourceEpoch && request.input.sourceEpoch !== sourceEpoch) throw Failure.mismatch()
-      const events = list(page, 'events', 50)
+      const events = list(page, 'events', eventPageSize)
       const more = bool(page, 'more')
-      if (more && events.length !== 50) throw Failure.mismatch()
+      if (more && events.length !== eventPageSize) throw Failure.mismatch()
       let sequence = request.input.after
       for (const event of events)
         deliver(this.db, { ...scope, sourceEpoch }, endpoint.client, ++sequence, asObject(event))
@@ -228,8 +231,10 @@ export class CapabilityGateway {
     const result = new Map<string, CapabilityDescription>()
     const membershipEpoch = this.db.transaction(() => this.guard(a))
     const rows = [...groups.values()]
-    for (let i = 0; i < rows.length; i += 50) {
-      const references = rows.slice(i, i + 50).map(({ serviceId, version }) => ({ serviceId, version }))
+    for (let i = 0; i < rows.length; i += lookupBatchSize) {
+      const references = rows
+        .slice(i, i + lookupBatchSize)
+        .map(({ serviceId, version }) => ({ serviceId, version }))
       const pending = new Set(references.map((ref) => ref.serviceId + ':' + ref.version))
       const response = await endpoint.post('onboarding', {
         ...endpoint.context(a),

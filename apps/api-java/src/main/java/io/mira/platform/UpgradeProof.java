@@ -59,10 +59,15 @@ record UpgradeProof(Map<String, ObjectNode> descriptions, Map<String, JsonNode> 
 
     private record Change(Tool before, Tool after, String difference) {}
 
+    private static boolean matchesVersion(JsonNode actual, long expected) {
+        return Fields.isSafeInteger(actual) && actual.longValue() == expected;
+    }
+
     private Tool read(UpgradeOptionsView row, boolean target) {
         long version = target ? row.target_ref() : row.source_ref();
         var service = found(services.get(row.reference_id() + "/" + version));
         if (!"published".equals(service.path("state").asText())
+                || !matchesVersion(service.path("version"), version)
                 || !service.path("canBind").asBoolean()) throw Failure.invisible();
         var description = found(descriptions.get(target ? row.target_id() : row.source_id()));
         for (var item : service.path("tools")) {
@@ -74,8 +79,8 @@ record UpgradeProof(Map<String, ObjectNode> descriptions, Map<String, JsonNode> 
                             .path("definition")
                             .path("digest")
                             .equals(item.path("definitionDigest"))
-                    || item.path("toolVersion").asLong()
-                            != (target ? row.target_version() : row.source_version()))
+                    || !matchesVersion(item.path("toolVersion"),
+                            target ? row.target_version() : row.source_version()))
                 throw Failure.invisible();
             return new Tool(service, item);
         }
@@ -103,16 +108,16 @@ record UpgradeProof(Map<String, ObjectNode> descriptions, Map<String, JsonNode> 
                 || !prev.path("grantRevision").equals(next.path("grantRevision"))
                 || !prev.path("installation").equals(next.path("installation"))
                 || !before.service.path("connectionId").equals(after.service.path("connectionId"))
-                || prev.path("toolVersion").asLong() > next.path("toolVersion").asLong()
-                || before.service.path("version").asLong() >= after.service.path("version").asLong()
+                || row.source_version() > row.target_version()
+                || row.source_ref() >= row.target_ref()
                 || !row.asset_id()
                         .equals(
                                 before.service.path("digest").asText()
                                         + "-"
                                         + prev.path("definitionDigest").asText()))
             throw Failure.invisible();
-        long oldRoute = Fields.positive(prev, "routeRevision"),
-                newRoute = Fields.positive(next, "routeRevision");
+        long oldRoute = Fields.positive(prev, "routeRevision");
+        long newRoute = Fields.positive(next, "routeRevision");
         if (!prev.path("operation").equals(next.path("operation"))
                 || oldRoute > newRoute
                 || oldRoute == newRoute
@@ -195,13 +200,13 @@ record UpgradeProof(Map<String, ObjectNode> descriptions, Map<String, JsonNode> 
                     || !space(a).equals(old.path("scope").asText())
                     || !row.reference_id().equals(id(old, "serviceId"))
                     || !row.resource_id().equals(id(old, "name"))
-                    || old.path("grantRevision").asLong() != next.path("grantRevision").asLong()
+                    || !matchesVersion(next.path("grantRevision"), old.path("grantRevision").longValue())
                     || !old.path("routeDigest").equals(prev.path("routeDigest"))
-                    || old.path("version").asLong() != row.source_ref()
-                    || old.path("toolVersion").asLong() != row.source_version()
-                    || old.path("routeRevision").asLong() != prev.path("routeRevision").asLong()
-                    || old.path("policy").path("revision").asLong()
-                            != prev.path("policy").path("revision").asLong()
+                    || !matchesVersion(old.path("version"), row.source_ref())
+                    || !matchesVersion(old.path("toolVersion"), row.source_version())
+                    || !matchesVersion(prev.path("routeRevision"), old.path("routeRevision").longValue())
+                    || !matchesVersion(prev.path("policy").path("revision"),
+                            old.path("policy").path("revision").longValue())
                     || !old.path("policy").path("action").equals(prev.path("action")))
                 throw conflict();
             old.put("version", row.target_ref());
@@ -211,7 +216,7 @@ record UpgradeProof(Map<String, ObjectNode> descriptions, Map<String, JsonNode> 
                 old.set(field, next.path(field));
             ToolBinding.validateAll(tools);
         } else if ("knowledge".equals(row.kind())) {
-            if (config.path("knowledgeRevision").asLong() != row.source_version()) throw conflict();
+            if (!matchesVersion(config.path("knowledgeRevision"), row.source_version())) throw conflict();
             config.put("knowledgeRevision", row.target_version());
         } else {
             var candidates =
@@ -222,7 +227,7 @@ record UpgradeProof(Map<String, ObjectNode> descriptions, Map<String, JsonNode> 
             for (var pin : candidates) {
                 if (pin instanceof ObjectNode found
                         && row.resource_id().equals(id(pin, "id"))
-                        && pin.path("version").asLong() == row.source_version()) {
+                        && matchesVersion(pin.path("version"), row.source_version())) {
                     found.put("version", row.target_version());
                     matches++;
                 }

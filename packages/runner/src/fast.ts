@@ -122,6 +122,7 @@ export function openFast(gateway: FastGateway, now = Date.now) {
       if (item.id !== identity.id || item.uid !== identity.uid) return
       return item
     }
+    return undefined
   }
   async function reconcile(intent: Intent) {
     intent = bind(intent)
@@ -143,6 +144,7 @@ export function openFast(gateway: FastGateway, now = Date.now) {
       item.endpoint === intent.origin + '/' + item.id
     )
       return item
+    return undefined
   }
   return {
     reconcile,

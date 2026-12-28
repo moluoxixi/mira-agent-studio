@@ -5,6 +5,7 @@ import static io.mira.platform.DomainInput.changed;
 import static io.mira.platform.DomainInput.found;
 import static io.mira.platform.protocol.Fields.bool;
 import static io.mira.platform.protocol.Fields.id;
+import static io.mira.platform.protocol.Fields.isSafeInteger;
 import static io.mira.platform.protocol.Fields.positive;
 import static io.mira.platform.protocol.Fields.shape;
 
@@ -52,7 +53,8 @@ final class Db03RuntimeWorkspace {
         shape(in,"ticket","requestId","mountId","baseVersion","proof","expiresAt","providerReceipt");
         boolean reuse = r.acquired_epoch() > 1;
         long base = r.base_version();
-        String run = r.run_id(), mount = id(in, "mountId");
+        String run = r.run_id();
+        String mount = id(in, "mountId");
         String expected =
                 Secrets.hash(
                         run,
@@ -65,12 +67,12 @@ final class Db03RuntimeWorkspace {
                 (reuse ? "connecting" : "allocated").equals(r.state())
                         && mount.equals(r.mount_id())
                         && expected.equals(id(in, "proof"))
-                        && in.path("baseVersion").isIntegralNumber()
-                        && in.path("baseVersion").canConvertToLong()
+                        && isSafeInteger(in.path("baseVersion"))
                         && in.path("baseVersion").longValue() == base
                         && base == r.version()
                         && id(in, "providerReceipt").equals(r.provider_receipt()));
-        String t = a.tenant(), s = a.space();
+        String t = a.tenant();
+        String s = a.space();
         long expires = deadline(r,positive(in,"expiresAt"));
         if (reuse)
             changed(
@@ -103,13 +105,18 @@ final class Db03RuntimeWorkspace {
                 "finalizing".equals(r.state())
                         && "complete".equals(r.finish_kind())
                         && bool(in, "quiescent"));
-        JsonNode ref = in.path("checkpoint"), pos = in.path("nativePosition");
+        JsonNode ref = in.path("checkpoint");
+        JsonNode pos = in.path("nativePosition");
         shape(ref,"id","version","digest","bytes");
         shape(pos,"engine","format","threadId","offset");
         boolean hold = bool(in,"retain");
         if (hold) state("aliyun".equals(r.provider()) && r.idle_seconds() > 0);
-        String copy = id(ref,"id"), digest = id(ref,"digest"), thread = id(pos,"threadId");
-        long bytes = positive(ref,"bytes"), offset = positive(pos,"offset"), version = positive(ref,"version");
+        String copy = id(ref,"id");
+        String digest = id(ref,"digest");
+        String thread = id(pos,"threadId");
+        long bytes = positive(ref,"bytes");
+        long offset = positive(pos,"offset");
+        long version = positive(ref,"version");
         state(
                 copy.equals(r.candidate_id())
                         && digest.matches("[a-f0-9]{64}")

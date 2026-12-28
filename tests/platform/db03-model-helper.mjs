@@ -72,7 +72,7 @@ export async function modelServer(
       return res.end('data: [DONE]\n\n')
     }
     res.setHeader('content-type', 'application/json')
-    res.end(
+    return res.end(
       JSON.stringify({
         id: 'answer-' + calls.length,
         object: 'chat.completion',

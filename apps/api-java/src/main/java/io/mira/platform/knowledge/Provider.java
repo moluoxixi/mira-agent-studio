@@ -3,6 +3,7 @@ package io.mira.platform.knowledge;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,9 +48,7 @@ interface Provider {
 
     static void checkCode(JsonNode response, int... allowed) {
         JsonNode code = response.path("code");
-        if (!code.isNumber()
-                || !code.canConvertToExactIntegral()
-                || Math.abs(code.doubleValue()) > 9_007_199_254_740_991L) throw Failure.malformed();
+        if (!Fields.isSafeInteger(code)) throw Failure.malformed();
         if (!code.canConvertToInt()) throw Failure.unavailable();
         for (int n : allowed) if (code.intValue() == n) return;
         throw Failure.fromUpstream(code.intValue());

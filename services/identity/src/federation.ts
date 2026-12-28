@@ -144,6 +144,7 @@ export class Federation {
           code_challenge: sha(verifier),
         }),
     )
+    return undefined
   }
   async callback(dir: Directory, req: IncomingMessage, res: ServerResponse, u: URL) {
     const f = dir.cfg.federation

@@ -129,13 +129,15 @@ public final class SkillPackage {
                 || !(header.get("description") instanceof String description) || description.isBlank()
                 || description.strip().length() > 1024) throw Failure.invalid();
         var context = new StringBuilder(body);
-        int count = 0, total = 0;
+        int count = 0;
+        int total = 0;
         for (var file : draft.path("files")) {
             String path = file.path("name").asText();
             if (file.has("encoding") || !REFERENCE.matcher(path).matches()) continue;
             String text = file.path("text").asText();
             total += text.length();
-            if (++count > 12 || path.length() > 140 || text.isBlank() || text.length() > 12000 || total > 16000)
+            count++;
+            if (count > 12 || path.length() > 140 || text.isBlank() || text.length() > 12000 || total > 16000)
                 throw Failure.invalid();
             context.append("\n\n").append(path).append('\n').append(text);
         }

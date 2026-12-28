@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 
 final class Db03JobFiles {
+    private static final String JOBS_UPLOAD = "jobs.upload";
     private static final int CONTEXT_LIMIT = 120000;
     private static final int LIMIT = 10 * 1024 * 1024;
     private static final int BLOCK = 384 * 1024;
@@ -68,7 +69,7 @@ final class Db03JobFiles {
     }
 
     private ObjectNode upload(Db03Actor a, String name, String type, byte[] bytes, String extracted) {
-        access.require(a, "jobs.upload");
+        access.require(a, JOBS_UPLOAD);
         if (bytes.length == 0 || bytes.length > LIMIT) throw new Failure(413, "FILE_SIZE");
         if (!name.matches("[^/\\\\:\\p{Cntrl}]{1,200}") || name.startsWith(".") || !name.equals(name.strip())
                 || !type.matches("[a-zA-Z0-9+.-]+/[a-zA-Z0-9+.-]{1,128}")) throw Failure.invalid();
@@ -87,8 +88,8 @@ final class Db03JobFiles {
                     || extracted != null && !extracted.equals(value)) throw Failure.invalid();
             if (!value.isBlank() && value.length() <= 100000) data.put("text", value);
         } else if (extracted != null) {
-            boolean pdf = ext.equals("pdf");
-            if (pdf && !new String(bytes, 0, Math.min(5, bytes.length), StandardCharsets.US_ASCII).equals("%PDF-")
+            boolean pdf = "pdf".equals(ext);
+            if (pdf && !"%PDF-".equals(new String(bytes, 0, Math.min(5, bytes.length), StandardCharsets.US_ASCII))
                     || !pdf && (bytes.length < 4 || bytes[0] != 'P' || bytes[1] != 'K')) throw Failure.invalid();
             data.put("text", extracted);
         }
@@ -117,7 +118,7 @@ final class Db03JobFiles {
     }
 
     ObjectNode file(Db03Actor a, String id, boolean download) {
-        access.require(a, download ? "jobs.download" : "jobs.upload");
+        access.require(a, download ? "jobs.download" : JOBS_UPLOAD);
         var row = permitted(a, id);
         var data = access.content(a, "file", row.content_id());
         if (!row.digest().equals(Secrets.hash(chunks(data)))) throw Failure.unavailable();
@@ -127,7 +128,7 @@ final class Db03JobFiles {
     }
 
     void attach(Db03Actor a, String job, String id, int ordinal) {
-        access.require(a, "jobs.upload");
+        access.require(a, JOBS_UPLOAD);
         var row = permitted(a, id);
         changed(db.jobs.write(new JobsStore.JobAttach(a.tenant(), job, id, ordinal, row.digest())));
     }
@@ -158,7 +159,7 @@ final class Db03JobFiles {
     record Source(String name, String text) {}
 
     Source source(Db03Actor a, Projections.Attachment file) {
-        access.require(a, "jobs.upload");
+        access.require(a, JOBS_UPLOAD);
         var row = permitted(a, file.file_id());
         if (!file.digest().equals(row.digest())) throw Failure.forbidden();
         var data = access.content(a, "file", row.content_id());

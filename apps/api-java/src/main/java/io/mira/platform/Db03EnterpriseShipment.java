@@ -1,6 +1,6 @@
 package io.mira.platform;
 
-import static io.mira.platform.Db03EnterpriseOrders.ENVELOPE;
+import static io.mira.platform.Db03EnterpriseOrders.DELIVERY_ENVELOPE;
 import static io.mira.platform.Db03EnterpriseOrders.OUTPUT;
 import static io.mira.platform.Db03EnterpriseOrders.SESSION;
 import static io.mira.platform.DomainInput.changed;
@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.mira.platform.Db03EnterpriseOrders.Plan;
 import io.mira.platform.Db03EnterprisePurchase.Buyer;
 import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 import io.mira.platform.protocol.Json;
 
 import java.util.Objects;
@@ -57,7 +58,8 @@ final class Db03EnterpriseShipment {
 
     private Db03Actor signer(EnterpriseStore.EnterpriseOriginalView item, String attempt) {
         var proof = evidence(item);
-        String tenant = item.tenant_id(), scope = item.space_id();
+        String tenant = item.tenant_id();
+        String scope = item.space_id();
         var session =
                 access.load(tenant, Db03EnterprisePurchase.AUTHORITY, proof.confirmation_id());
         var approver =
@@ -86,10 +88,12 @@ final class Db03EnterpriseShipment {
         var a = buyer.actor();
         var proof = evidence(item);
         if (!probe) signer(item, attempt);
-        String call = item.call_id(), permit = Database.id(), job = item.job_id();
-        long now = System.currentTimeMillis(),
-                expires = now + 45000,
-                revision = item.revision() + 1;
+        String call = item.call_id();
+        String permit = Database.id();
+        String job = item.job_id();
+        long now = System.currentTimeMillis();
+        long expires = now + 45000;
+        long revision = item.revision() + 1;
         var data =
                 gateway.context(a)
                         .put("jobId", job)
@@ -134,7 +138,7 @@ final class Db03EnterpriseShipment {
                                 probe ? 1 : 0,
                                 expires,
                                 cost,
-                                access.putContent(a, ENVELOPE, data),
+                                access.putContent(a, DELIVERY_ENVELOPE, data),
                                 probe ? permit : attempt,
                                 probe ? "purchase.status" : "purchase.execute",
                                 now)));
@@ -233,9 +237,12 @@ final class Db03EnterpriseShipment {
             EnterpriseStore.EnterpriseOriginalEnvelopeView ticket,
             JsonNode response,
             boolean denied) {
-        boolean probe = ticket.probe() == 1, consumed = ticket.consumed_ms() != null;
+        boolean probe = ticket.probe() == 1;
+        boolean consumed = ticket.consumed_ms() != null;
         String operation = consumed ? ticket.operation_id() : item.operation_id();
-        String state = "unknown", status = "unknown", receipt = null;
+        String state = "unknown";
+        String status = "unknown";
+        String receipt = null;
         long version = item.operation_revision();
         if ((consumed || probe)
                 && response != null
@@ -243,8 +250,7 @@ final class Db03EnterpriseShipment {
                 && operation.equals(response.path("operationId").textValue())
                 && item.step_id().equals(response.path("step").textValue())
                 && purchase.arguments(a, item).path("reference").equals(response.path("reference"))
-                && response.path("revision").isIntegralNumber()
-                && response.path("revision").canConvertToLong()
+                && Fields.isSafeInteger(response.path("revision"))
                 && response.path("revision").longValue() > version
                 && Set.of("done", "rejected", "approved", "pending", "not_delivered")
                         .contains(response.path("status").asText())) {
@@ -285,11 +291,13 @@ final class Db03EnterpriseShipment {
                 receipt,
                 evidence(item).call_revision());
         orders.jobs.toolResult(
-                a, item.job_id(), call, status.equals("not_delivered") ? status : state, operation);
+                a, item.job_id(), call, "not_delivered".equals(status) ? status : state, operation);
     }
 
     private Db03Actor validate(JsonNode in, boolean consume, boolean commit) {
-        String tenant = id(in, "tenant"), call = id(in, "callId"), permit = id(in, "permitId");
+        String tenant = id(in, "tenant");
+        String call = id(in, "callId");
+        String permit = id(in, "permitId");
         var item = orders.row(tenant, call);
         var ticket =
                 found(
@@ -302,8 +310,8 @@ final class Db03EnterpriseShipment {
                 || ticket.probe() != (consume ? 0 : 1)
                 || !ticket.request_hash().equals(id(in, "requestHash"))
                 || ticket.expires_ms() <= System.currentTimeMillis()
-                || !ticket.delivery().equals("sending")
-                || !item.state().equals("sending")
+                || !"sending".equals(ticket.delivery())
+                || !"sending".equals(item.state())
                 || ticket.call_revision() != item.revision()
                 || positive(in, "intentRevision") != evidence(item).call_revision()
                 || (item.operation_id() != null && !operation.equals(item.operation_id())))

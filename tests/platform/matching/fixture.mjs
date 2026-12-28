@@ -33,7 +33,7 @@ export function toolRef(row, side = 0) {
 // G is a bounded, loopback-only contract substitute. Its capacity is intentionally
 // independent of the deployed onboarding quota. The installed backend still checks
 // identity, live membership, active digest, version and the exact service path.
-async function directory(t, f, families) {
+async function directory(t, f, families, onLookup) {
   const byId = new Map(families.map((row) => [row.service.serviceId, row]))
   const streams = new Map()
   const requests = { reads: 0, denied: 0, events: 0 }
@@ -132,6 +132,7 @@ async function directory(t, f, families) {
         )
           return send(400)
         requests.reads++
+        if (onLookup) await onLookup()
         const items = []
         for (const ref of refs) {
           const row = byId.get(ref.serviceId)
@@ -366,7 +367,7 @@ export async function independentCatalog(t, size, backend, options = {}) {
   }
   allow(f, 'admin', 'capabilities', 'terms aliases repair')
   for (const person of ['admin', 'reader']) allow(f, person, 'capabilities', 'reviewDescription')
-  const gateway = await directory(t, f, families)
+  const gateway = await directory(t, f, families, options.onLookup)
   await f.start()
   for (const [scope, term, definition] of [
     ['enterprise', '即时', '实时'],

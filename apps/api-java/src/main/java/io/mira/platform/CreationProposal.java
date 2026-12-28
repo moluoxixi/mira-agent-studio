@@ -128,19 +128,19 @@ final class CreationProposal {
                             .anyMatch(
                                     item ->
                                             item.requiredSource() != null
-                                                    || !item.scope().equals("current")))
+                                                    || !"current".equals(item.scope())))
                 throw Failure.invalid();
         }
         var result = object();
         for (String field : FIELDS) {
             if (!data.has(field)) continue;
-            int limit = field.equals("title") ? 100 : field.equals("instructions") ? 2000 : 6000;
+            int limit = "title".equals(field) ? 100 : "instructions".equals(field) ? 2000 : 6000;
             String value = PlainText.require(text(data, field, limit), limit);
             if (ids(state, "rejected", 3).contains(field)) continue;
             if (state.has("focus")
                     ? !field.equals(state.path("focus").asText())
                     : ids(state, "confirmed", 3).contains(field)) continue;
-            if (field.equals("prompt") && base.config().has("soul")) continue;
+            if ("prompt".equals(field) && base.config().has("soul")) continue;
             String before =
                     switch (field) {
                         case "title" -> base.title();

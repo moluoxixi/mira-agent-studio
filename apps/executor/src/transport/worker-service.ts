@@ -184,7 +184,10 @@ export function createWorkerService(dir: string, node: WorkerIdentity, pool: Poo
       void route(req)
         .then((data) => res.end(JSON.stringify(data)))
         .catch((err: unknown) => {
-          if (res.headersSent || res.destroyed) return res.destroy()
+          if (res.headersSent || res.destroyed) {
+            res.destroy()
+            return
+          }
           res.statusCode = err instanceof AppError ? err.status : 503
           res.end('{"error":"执行节点未接受请求"}')
         })

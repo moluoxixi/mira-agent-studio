@@ -55,7 +55,7 @@ final class Db03Knowledge {
     record Check(Source source, ModelTarget target, String identity, String digest, String packageDigest,
             long membership, long grant, long revision, String binding) {
         boolean browse() {
-            return source.browse() && !target.kind().equals("fastgpt");
+            return source.browse() && !"fastgpt".equals(target.kind());
         }
     }
 
@@ -118,13 +118,13 @@ final class Db03Knowledge {
                             () -> policy(a, op, in));
             default -> db.transaction(() -> {
                 access.require(a, op);
-                if (op.equals("knowledge.citation")) {
+                if ("knowledge.citation".equals(op)) {
                     Fields.only(in, "citationId", "basisId");
                     return citation(a, Fields.id(in, "citationId"), in.has("basisId") ? Fields.id(in,"basisId") : null);
                 }
                 Fields.shape(in);
-                if (op.equals("knowledge.status")) return status(a);
-                if (op.equals("knowledge.catalog")) return catalog(a);
+                if ("knowledge.status".equals(op)) return status(a);
+                if ("knowledge.catalog".equals(op)) return catalog(a);
                 throw Failure.invisible();
             });
         };
@@ -136,7 +136,7 @@ final class Db03Knowledge {
         String doc = Secrets.hash(check.binding(), Fields.id(in, "documentId"));
         String version = Fields.id(in, "documentVersion");
         found(db.knowledge.read(new KnowledgeStore.KbVersion(a.tenant(), doc, version)));
-        boolean issue = op.equals("knowledge.issue");
+        boolean issue = "knowledge.issue".equals(op);
         if (issue)
             changed(
                     db.knowledge.write(
@@ -193,7 +193,7 @@ final class Db03Knowledge {
                         .put("sourceId", source.id())
                         .put("provider", version.kind())
                         .put("title", source.title());
-        if (row.state().equals("ready")) {
+        if ("ready".equals(row.state())) {
             try {
                 var check = ready(a, row.revision(), "search");
                 if (check.browse() && access.permissions(a).contains("knowledge.documents")) result.put("canBrowse", true);
@@ -241,11 +241,11 @@ final class Db03Knowledge {
 
     Check ready(Db03Actor a, long expected, String purpose) {
         var row = db.knowledge.read(new KnowledgeStore.KbBinding(a.tenant()));
-        if (row == null || row.revision() != expected || !row.state().equals("ready"))
+        if (row == null || row.revision() != expected || !"ready".equals(row.state()))
             throw reconfirm();
         var check = check(a, row.source_id(), expected, row);
         if (!check.digest().equals(row.source_digest())) throw reconfirm();
-        if (purpose.equals("browse") && !check.browse()) throw new Failure(409, "BROWSE_UNAVAILABLE");
+        if ("browse".equals(purpose) && !check.browse()) throw new Failure(409, "BROWSE_UNAVAILABLE");
         if (db.knowledge.read(
                         new KnowledgeStore.KbAllow(
                                 a.tenant(),
@@ -259,10 +259,11 @@ final class Db03Knowledge {
     }
 
     private Object change(Db03Actor a, String op, JsonNode in) {
-        long previous = expected(in), now = System.currentTimeMillis();
+        long previous = expected(in);
+        long now = System.currentTimeMillis();
         var binding = db.knowledge.read(new KnowledgeStore.KbBinding(a.tenant()));
         String id = binding == null ? Database.id() : binding.binding_id();
-        if (op.equals("knowledge.disable")) {
+        if ("knowledge.disable".equals(op)) {
             write(in);
             if (binding == null) throw conflict();
             if (db.knowledge.read(
@@ -272,7 +273,7 @@ final class Db03Knowledge {
             changed(db.knowledge.write(new KnowledgeStore.KbDisable(a.tenant(), previous)));
         } else {
             write(in, "sourceId", "confirmation");
-            if (op.equals("knowledge.bind") != (binding == null)) throw conflict();
+            if ("knowledge.bind".equals(op) != (binding == null)) throw conflict();
             var plan = candidate(a, in);
             var source = plan.source();
             String test = Fields.id(in, "confirmation");
@@ -351,12 +352,9 @@ final class Db03Knowledge {
         var plan = ready(a, row.revision(), "search");
         current(row, plan);
         var original = db.knowledge.read(new KnowledgeStore.KbChatBasis(a.tenant(), id));
-        if (original != null) {
-            String bound = original.subject_id();
-            if (basis != null && !basis.equals(bound)) throw Failure.forbidden();
-            basis = bound;
-        }
-        if (basis != null) requireChat(a, basis, row.revision());
+        String bound = original == null ? basis : original.subject_id();
+        if (basis != null && !basis.equals(bound)) throw Failure.forbidden();
+        if (bound != null) requireChat(a, bound, row.revision());
         return access.content(a, "citation", row.content_id());
     }
 

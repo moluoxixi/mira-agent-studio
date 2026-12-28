@@ -40,7 +40,7 @@ final class Db03Collaboration {
         return db.transaction(
                 () -> {
                     access.require(a, op);
-                    if (op.equals("agents.collab.list")) {
+                    if ("agents.collab.list".equals(op)) {
                         Fields.shape(in);
                         return Map.of("items", collaborators.visible(a));
                     }
@@ -111,7 +111,8 @@ final class Db03Collaboration {
         var approved = new StringBuilder();
         int index = 0;
         for (var edge : current.config().path("collaborators")) {
-            String step = path + "-" + (++index);
+            index++;
+            String step = path + "-" + index;
             boolean inventory = edge.path("inventory").asBoolean(false);
             String pause = "input".equals(wait) || ("stock_lookup".equals(wait) && inventory)
                     ? ("input".equals(wait) ? "input" : "tool") : null;

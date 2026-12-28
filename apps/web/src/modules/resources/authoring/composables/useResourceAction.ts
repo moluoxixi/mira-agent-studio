@@ -39,9 +39,7 @@ export function useResourceAction(dirty: () => boolean = () => false) {
     if (reason.value) return
     return execute({ key: requestId(), action, message })
   }
-  const retry = () => {
-    if (pending.value) return execute(pending.value)
-  }
+  const retry = () => (pending.value ? execute(pending.value) : undefined)
   const discard = () => !reason.value && (!dirty() || window.confirm('草稿还未保存。要放弃本次修改吗？'))
   return reactive({
     busy,

@@ -1,6 +1,7 @@
 package io.mira.platform;
 
 import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -65,8 +66,7 @@ interface BoundStatements {
     }
 
     static boolean safeInteger(Object value) {
-        final long max = 9_007_199_254_740_991L;
         if (value instanceof Integer) return true;
-        return value instanceof Long n && n >= -max && n <= max;
+        return value instanceof Long n && n >= -Fields.MAX_SAFE_INTEGER && n <= Fields.MAX_SAFE_INTEGER;
     }
 }

@@ -3,6 +3,7 @@ package io.mira.platform.agents;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import io.mira.platform.protocol.Failure;
+import io.mira.platform.protocol.Fields;
 import io.mira.platform.tools.Db03ToolPolicy;
 
 import java.util.HashSet;
@@ -65,7 +66,7 @@ public final class ToolBinding {
         for (String field : Set.of("serviceDigest", "definitionDigest", "routeDigest"))
             text(b, field, "[a-zA-Z0-9_-]{43}");
         for (String field : Set.of("version", "toolVersion", "routeRevision", "grantRevision"))
-            positive(b.path(field));
+            Fields.positive(b, field);
         values(b.path("fields"), 1, 24, FIELD);
         values(b.path("required"), 1, 16, ID);
         var denied =
@@ -88,8 +89,8 @@ public final class ToolBinding {
         if (!policy.isObject() || policy.size() != 8) throw Failure.invalid();
         String action = text(policy, "action", "[a-z]+\\.[a-z]+");
         var minimum = Db03ToolPolicy.forAction(action);
-        positive(policy.path("revision"));
-        long votes = positive(policy.path("reviews"));
+        Fields.positive(policy, "revision");
+        long votes = Fields.positive(policy, "reviews");
         if (denied.contains(action)
                 || votes < minimum.reviews()
                 || votes > 2
@@ -101,7 +102,7 @@ public final class ToolBinding {
         flag(policy, "lookup", minimum.lookup());
         if (builtin(b)) {
             if (!Db03ToolPolicy.warehouse(name).action().equals(action)
-                    || service.equals("procurement") != action.equals("procurement.fulfill"))
+                    || "procurement".equals(service) != "procurement.fulfill".equals(action))
                 throw Failure.invalid();
         } else if (BUILTINS.contains(name)
                 || !Set.of("stock.read", "stock.submit").contains(action)) throw Failure.invalid();
@@ -116,14 +117,6 @@ public final class ToolBinding {
         var value = node.path(key).textValue();
         if (value == null || !value.matches(pattern)) throw Failure.invalid();
         return value;
-    }
-
-    private static long positive(JsonNode value) {
-        if (!value.isIntegralNumber()
-                || !value.canConvertToLong()
-                || value.longValue() <= 0
-                || value.longValue() > 9007199254740991L) throw Failure.invalid();
-        return value.longValue();
     }
 
     private static Set<String> values(JsonNode array, int min, int max, String pattern) {

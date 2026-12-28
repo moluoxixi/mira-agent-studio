@@ -4,7 +4,6 @@ import {
   requiredColumn,
   Database,
   Failure,
-  amount,
   changed,
   digest,
   hash,
@@ -170,21 +169,28 @@ function projection(input: Json, fields: string[]) {
   return Object.fromEntries(fields.filter((key) => Object.hasOwn(input, key)).map((key) => [key, input[key]]))
 }
 
+export function checkedRows(answer: Json, fields: string[]) {
+  const rows = answer.rows
+  if (!Array.isArray(rows) || rows.length > 100 || Object.keys(answer).length !== 1) throw Failure.malformed()
+  for (const row of rows) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).length !== fields.length)
+      throw Failure.malformed()
+    for (const key of fields) {
+      if (!Object.hasOwn(row, key)) throw Failure.malformed()
+      const value = row[key]
+      if (typeof value === 'string') {
+        if (value.length > 512 || /[\u0000-\u001f]/.test(value)) throw Failure.malformed()
+      } else if (typeof value !== 'boolean' && !Number.isSafeInteger(value)) throw Failure.malformed()
+    }
+  }
+  return rows
+}
+
 function stock(ledger: Ledger, a: Db03Actor, item: Views['EnterpriseOriginalView'], answer: Json) {
   const args = ledger.access.content(a, INPUT, item.input_ref)
   const registration = item.site_request_id ? null : ledger.jobs.toolBinding(a, item.job_id!, item.tool)
   if (registration && !builtin(registration)) {
-    if (!Array.isArray(answer.rows) || Object.keys(answer).length !== 1) throw Failure.malformed()
-    for (const row of answer.rows) {
-      if (
-        !row ||
-        typeof row !== 'object' ||
-        Array.isArray(row) ||
-        Object.keys(row).length !== registration.fields.length ||
-        !registration.fields.every((k) => ['string', 'number', 'boolean'].includes(typeof row[k]))
-      )
-        throw Failure.malformed()
-    }
+    checkedRows(answer, registration.fields)
     return ledger.access.putContent(a, OUTPUT, answer)
   }
   if (args.sku !== answer.sku || !Number.isSafeInteger(answer.available) || typeof answer.unit !== 'string')
@@ -210,7 +216,10 @@ function outcomeOf(
   let status = id(answer, 'status')
   if (status === 'unsent') {
     expect(plan.probe)
-    value.intent = 'intentRevision' in answer ? amount(answer, 'intentRevision') : 0
+    const revision = 'intentRevision' in answer ? answer.intentRevision : 0
+    if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0)
+      throw Failure.malformed()
+    value.intent = revision
   } else {
     if (!value.operation || (writing(action) && !consumed)) throw Failure.malformed()
     const next = positive(answer, 'revision')

@@ -73,7 +73,7 @@ function latest(store: Store, kind: EventKind) {
 }
 function pending(store: Store) {
   const item = setting<Offer>(store.db, 'handover')
-  if (item && item.until > Date.now()) return item
+  return item && item.until > Date.now() ? item : undefined
 }
 function board(store: Store, user: string): RecoveryBoard {
   const p = policy(store),

@@ -63,7 +63,8 @@ final class Db03A2aInbound {
         Fields.shape(meta, "application", "audience", "subject", "agentId", "version", "basisId");
         if (!proof.source().equals(Fields.id(meta, "application")) || !proof.audience().equals(Fields.id(meta, "audience")))
             throw Failure.forbidden();
-        String subject = text(meta, "subject", 256), agent = Fields.id(meta, "agentId");
+        String subject = text(meta, "subject", 256);
+        String agent = Fields.id(meta, "agentId");
         long version = Fields.positive(meta, "version");
         Client matched = null;
         for (var client : clients.values()) {
@@ -114,8 +115,8 @@ final class Db03A2aInbound {
                             only(msg, "messageId", "role", "parts", "contextId");
                             if (!"ROLE_USER".equals(msg.path("role").textValue()))
                                 throw Failure.invalid();
-                            String message = Fields.id(msg, "messageId"),
-                                    digest = Secrets.digest(params);
+                            String message = Fields.id(msg, "messageId");
+                            String digest = Secrets.digest(params);
                             var prior =
                                     db.a2a.read(
                                             new A2aStore.A2aInbound(
@@ -173,7 +174,7 @@ final class Db03A2aInbound {
                                     db.a2a.read(
                                             new A2aStore.A2aByJob(
                                                     a.tenant(), a.sessionId(), job, basis)));
-                            if (method.equals("CancelTask"))
+                            if ("CancelTask".equals(method))
                                 jobs.cancelInbound(a, job, Fields.id(input, "id"));
                             response.set("result", task(a, job));
                         }
@@ -224,7 +225,7 @@ final class Db03A2aInbound {
                     default -> "WORKING";
                 };
         response.putObject("status").put("state", "TASK_STATE_" + state);
-        if (state.equals("COMPLETED"))
+        if ("COMPLETED".equals(state))
             response.putArray("artifacts").addObject().put("artifactId", job).putArray("parts")
                     .addObject().put("text", Fields.string(jobs.answer(a, job), "text"));
         return response;

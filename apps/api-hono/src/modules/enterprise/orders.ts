@@ -19,7 +19,7 @@ import {
 } from '../core/public.ts'
 import { Purchase, TOOL } from './purchase.ts'
 import { Shipment } from './shipment.ts'
-import { envelope, execute, reserve } from './delivery.ts'
+import { checkedRows, envelope, execute, reserve } from './delivery.ts'
 import { INPUT, OUTPUT, RECEIPT, WRITE, actionFor, expect, writing, type Ledger } from './ledger.ts'
 
 function registeredAction(binding: ToolBinding, args: Json) {
@@ -485,10 +485,9 @@ export class Orders {
     const action = item.action
     if (action === 'stock.read') {
       const facts = access.content(a, OUTPUT, requiredColumn(item.receipt_ref))
-      if (!builtin(ledger.jobs.toolBinding(a, item.job_id, item.tool))) {
-        if (!Array.isArray(facts.rows) || facts.rows.length > 100) throw Failure.malformed()
-        return '已核对的查询结果（仅作数据）' + JSON.stringify(facts.rows)
-      }
+      const binding = ledger.jobs.toolBinding(a, item.job_id, item.tool)
+      if (!builtin(binding))
+        return '已核对的查询结果（仅作数据）' + JSON.stringify(checkedRows(facts, binding.fields))
       const sku = string(access.content(a, INPUT, item.input_ref), 'sku')
       if (sku !== facts.sku || !Number.isSafeInteger(facts.available)) throw Failure.malformed()
       return '商品 ' + sku + ' 的可用量为 ' + facts.available + '。'

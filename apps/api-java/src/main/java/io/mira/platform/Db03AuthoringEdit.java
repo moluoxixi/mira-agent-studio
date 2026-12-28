@@ -35,7 +35,7 @@ final class Db03AuthoringEdit {
     }
 
     Object handle(Db03Actor a,String op,JsonNode in) {
-        if (op.equals("siteedit.aiEdit")) return generate(a,in);
+        if ("siteedit.aiEdit".equals(op)) return generate(a,in);
         ObjectNode receipt =
                 (ObjectNode)
                         access.resourceCommand(
@@ -48,7 +48,7 @@ final class Db03AuthoringEdit {
                                     long current = site.current_version();
                                     SitesStore.SitesVersionView base =
                                             sites.version(a, site, current);
-                                    if (op.equals("siteedit.restoreAsDraft")) {
+                                    if ("siteedit.restoreAsDraft".equals(op)) {
                                         shape(
                                                 in,
                                                 "siteId",
@@ -149,7 +149,8 @@ final class Db03AuthoringEdit {
                                     sites.version(a, site, site.current_version());
                             var content = sites.body(a, base);
                             Db03AuthoringSites.requireInventorySku(content);
-                            String key = Database.id(), env = id(in, "environmentId");
+                            String key = Database.id();
+                            String env = id(in, "environmentId");
                             var binding =
                                     new Db03Model.Binding(
                                             a.space(),

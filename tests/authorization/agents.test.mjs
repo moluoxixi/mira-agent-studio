@@ -80,7 +80,7 @@ for (const backend of backends) {
         backend,
         observe(path, input) {
           if (path.endsWith('/invocations')) registrations.push(input.registration)
-          if (['checkUse', 'checkUses'].includes(input.op) && offline) return false
+          return !(offline && ['checkUse', 'checkUses'].includes(input.op))
         },
       })
       const original = {

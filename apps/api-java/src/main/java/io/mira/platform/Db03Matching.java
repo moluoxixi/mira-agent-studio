@@ -73,14 +73,17 @@ record Db03Matching(
                 || row.creation_revision() != positive(plan, "revision")
                 || row.draft_revision() != expected(plan, "draftRevision")
                 || !snapshot.path("evidence").isArray()) throw Failure.unavailable();
-        long revision = row.creation_revision(), draft = row.draft_revision();
+        long revision = row.creation_revision();
+        long draft = row.draft_revision();
         if (current.creation().revision() != revision) {
             var chain =
                     new CreationStore.CreationAdoptions(
                             a.tenant(), space(a), a.actor(), creationId, row.plan_id());
             for (var step : db.creation.list(chain)) {
-                if (found(step.accepted_revision()) != ++revision
-                        || found(step.accepted_draft()) != ++draft) throw conflict();
+                revision++;
+                draft++;
+                if (found(step.accepted_revision()) != revision
+                        || found(step.accepted_draft()) != draft) throw conflict();
             }
         }
         if (current.creation().revision() != revision
@@ -263,7 +266,8 @@ record Db03Matching(
         var gaps = plan.withArray("gaps");
         var requirements = plan.path("requirements");
         for (var need : plan.path("needs")) {
-            String requirement = id(need, "requirementId"), kind = id(need, "expectedKind");
+            String requirement = id(need, "requirementId");
+            String kind = id(need, "expectedKind");
             if (!Set.of("skill", "service").contains(kind)) continue;
             var ticket =
                     db.creation.read(

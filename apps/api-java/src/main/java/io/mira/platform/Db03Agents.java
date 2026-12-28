@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 final class Db03Agents {
+    private static final String AGENTS_SAVE = "agents.save";
     static final Map<String, Set<String>> ROUTES = Map.of("agents", Set.of(
             "save", "delete", "start", "rollback", "list", "draft", "diff", "samples", "setSamples", "options"));
     private final Database db;
@@ -70,14 +71,14 @@ final class Db03Agents {
     Object handle(Db03Actor a, String op, JsonNode in) {
         space(a);
         return switch (op) {
-            case "agents.save", "agents.start", "agents.rollback" ->
+            case AGENTS_SAVE, "agents.start", "agents.rollback" ->
                     access.command(
                             a,
                             op,
                             op,
                             in,
                             receipt -> {
-                                access.require(a, "agents.save");
+                                access.require(a, AGENTS_SAVE);
                                 draft(
                                         a,
                                         Fields.id(receipt, "agentId"),
@@ -112,14 +113,14 @@ final class Db03Agents {
             default ->
                     db.transaction(
                             () -> {
-                                access.require(a, "agents.options".equals(op) ? "agents.save" : op);
+                                access.require(a, "agents.options".equals(op) ? AGENTS_SAVE : op);
                                 return read(a, op, in);
                             });
         };
     }
 
     private Object read(Db03Actor a, String op, JsonNode in) {
-        if (op.equals("agents.list")) return page(a, in);
+        if ("agents.list".equals(op)) return page(a, in);
         var id = Fields.id(in, "agentId");
         switch (op) {
             case "agents.options" -> {
@@ -160,7 +161,7 @@ final class Db03Agents {
     private Object page(Db03Actor a, JsonNode in) {
         Fields.only(in, "kind", "state", "pageSize", "pageToken");
         String kind = Fields.choice(in, "kind", "drafts", "versions");
-        boolean drafts = kind.equals("drafts");
+        boolean drafts = "drafts".equals(kind);
         if (drafts && in.has("state")) throw Failure.invalid();
         String state = in.has("state") ? Fields.choice(in, "state", "active") : null;
         long requested = in.has("pageSize") ? Fields.expected(in, "pageSize") : 0;
@@ -206,7 +207,7 @@ final class Db03Agents {
                 && (Fields.positive(cursor, "revision") != stamp
                         || Fields.positive(cursor, "expiresMs") <= System.currentTimeMillis()))
             throw conflict();
-        long beforeMs = cursor == null ? 9_007_199_254_740_991L : Fields.positive(cursor, "ms");
+        long beforeMs = cursor == null ? Fields.MAX_SAFE_INTEGER : Fields.positive(cursor, "ms");
         String beforeId = cursor == null ? "~" : Fields.id(cursor, "id");
         var rows =
                 drafts
@@ -226,7 +227,7 @@ final class Db03Agents {
                                         beforeMs,
                                         beforeId,
                                         cursor == null
-                                                ? 9_007_199_254_740_991L
+                                                ? Fields.MAX_SAFE_INTEGER
                                                 : Fields.positive(cursor, "version"),
                                         size + 1));
         var result =
@@ -273,7 +274,7 @@ final class Db03Agents {
                                     id.equals(settings.default_model_id())
                                             && settings.default_model_ver() == version);
                 } catch (Failure failure) {
-                    if (failure.status >= 500) throw failure;
+                    if (failure.isServerError()) throw failure;
                 }
             }
         }
@@ -295,7 +296,7 @@ final class Db03Agents {
                                 "preferred",
                                 preferred != null && id.equals(preferred.environment_id()));
             } catch (Failure failure) {
-                if (failure.status >= 500) throw failure;
+                if (failure.isServerError()) throw failure;
             }
         }
         result.putPOJO("received", assets.content().received(a));
@@ -346,7 +347,7 @@ final class Db03Agents {
     }
 
     long saveCreation(Db03Actor a, JsonNode in) {
-        save(a, "agents.save", in, true, null);
+        save(a, AGENTS_SAVE, in, true, null);
         return Fields.expected(in) + 1;
     }
 
@@ -370,14 +371,15 @@ final class Db03Agents {
                         .put("expectedRevision", 0)
                         .put("title", title);
         in.set("config", config);
-        save(a, "agents.save", in, true, version);
+        save(a, AGENTS_SAVE, in, true, version);
         return draftId;
     }
 
     private Object save(
             Db03Actor a, String op, JsonNode in, boolean fromCreation, Long upgradeFrom) {
-        access.require(a, "agents.save");
-        String id = Fields.id(in, "agentId"), draft = Fields.id(in, "draftId");
+        access.require(a, AGENTS_SAVE);
+        String id = Fields.id(in, "agentId");
+        String draft = Fields.id(in, "draftId");
         long now = System.currentTimeMillis();
         var previous = db.release.read(new ReleaseStore.AgentDraft(a.tenant(), draft));
         if (previous != null) requireDraft(a, id, previous);
@@ -385,7 +387,7 @@ final class Db03Agents {
         Long sourceVersion = previous == null ? upgradeFrom : previous.source_version();
         String title;
         JsonNode config;
-        if (op.equals("agents.save")) {
+        if (AGENTS_SAVE.equals(op)) {
             write(in, "agentId", "draftId", "title", "config");
             title = PlainText.require(text(in, "title", 100), 100);
             config = in.path("config");
@@ -414,7 +416,7 @@ final class Db03Agents {
         AgentBrief.protect(
                 config,
                 previous == null ? null : assets.config(a, previous),
-                fromCreation || !op.equals("agents.save"));
+                fromCreation || !AGENTS_SAVE.equals(op));
         requireRecipient(a, config);
         collaborators.validate(a, id, config, 0, false);
         if (config.has("environmentId")) runtime.requireEnvironment(a, Fields.id(config, "environmentId"));
@@ -456,7 +458,7 @@ final class Db03Agents {
         Demand required =
                 db.transaction(
                         () -> {
-                            if (op.equals("agents.readiness")) access.require(a, "agents.submit");
+                            if ("agents.readiness".equals(op)) access.require(a, "agents.submit");
                             else {
                                 access.require(a, op);
                                 if (!activeTrial
@@ -588,7 +590,8 @@ final class Db03Agents {
         var seen = new HashSet<String>();
         int position = 0;
         long now = System.currentTimeMillis();
-        boolean curated = false, ordinary = false;
+        boolean curated = false;
+        boolean ordinary = false;
         for (var sample : samples) {
             Fields.only(
                     sample, "id", "question", "required", "contains", "holdout", "origin", "check");
@@ -621,10 +624,11 @@ final class Db03Agents {
                                     agent,
                                     next,
                                     id,
-                                    position++,
+                                    position,
                                     fingerprint,
                                     contentId,
                                     now)));
+            position++;
             if (!same && holdout)
                 changed(
                         db.release.write(
@@ -640,7 +644,7 @@ final class Db03Agents {
             if (row.curator() != null) curated = true;
             else ordinary = true;
         }
-        if (ordinary) access.require(a, "agents.save");
+        if (ordinary) access.require(a, AGENTS_SAVE);
         if (curated) {
             access.require(a, "agents.curate");
             if (ordinary

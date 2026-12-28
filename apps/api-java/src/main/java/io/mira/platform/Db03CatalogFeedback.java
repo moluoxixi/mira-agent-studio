@@ -42,7 +42,8 @@ final class Db03CatalogFeedback {
 
     private Batch batch(Db03Actor a, JsonNode input) {
         access.require(a, OP);
-        String creation = Fields.id(input, "creationId"), planId = Fields.id(input, "planId");
+        String creation = Fields.id(input, "creationId");
+        String planId = Fields.id(input, "planId");
         var plan = matching.current(a, creation, planId);
         long revision = Fields.positive(plan, "revision");
         var targets = new HashMap<Target, String>();
@@ -126,7 +127,8 @@ final class Db03CatalogFeedback {
                     });
         }
         var submitted = Db03Access.submitted(input);
-        String kind, digest;
+        String kind;
+        String digest;
         if (input.has("ref")) {
             Fields.shape(
                     submitted,

@@ -301,5 +301,6 @@ export function update(repo: JobRepository, activity: JobActivity, user: string,
     item.collaborators = undefined
     item.due = now
     repo.save(item, '第 ' + item.attempt + ' 次提交')
+    return undefined
   })
 }

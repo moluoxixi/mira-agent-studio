@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.Headers;
 
+import io.mira.platform.protocol.BoundedJson;
 import io.mira.platform.protocol.Failure;
 import io.mira.platform.protocol.Fields;
 import io.mira.platform.protocol.Json;
@@ -13,7 +14,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -29,6 +29,7 @@ import java.util.Map;
 
 /** Installation credentials remain outside the tenant database and user-facing responses. */
 final class Db03EnterpriseGateway {
+    private static final int TIMEOUT_MS = 20_000;
     private final String tenant;
     private final String client;
     private final String origin;
@@ -121,25 +122,18 @@ final class Db03EnterpriseGateway {
     ObjectNode post(String path, byte[] body) {
         var request = HttpRequest.newBuilder(URI.create(origin + "/gateway/v1/" + path))
                 .header("Authorization", outbound).header("Content-Type", "application/json")
-                .timeout(Duration.ofSeconds(20)).POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
-        try {
-            var response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() != 200) {
-                throw switch (response.statusCode()) {
-                    case 400 -> Failure.invalid();
-                    case 403 -> Failure.forbidden();
-                    case 404 -> Failure.invisible();
-                    case 409 -> new Failure(409, "REVISION_CONFLICT");
-                    default -> Failure.fromUpstream(response.statusCode());
-                };
-            }
-            if (response.body().length > 1_048_576) throw Failure.malformed();
-            return Json.object(response.body());
-        } catch (IOException e) {
-            throw Failure.unavailable();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw Failure.unavailable();
-        }
+                .timeout(Duration.ofMillis(TIMEOUT_MS)).POST(HttpRequest.BodyPublishers.ofByteArray(body)).build();
+        return BoundedJson.send(http, request, TIMEOUT_MS, Db03EnterpriseGateway::statusError);
+    }
+
+    private static Failure statusError(int code) {
+        return switch (code) {
+            case 200 -> null;
+            case 400 -> Failure.invalid();
+            case 403 -> Failure.forbidden();
+            case 404 -> Failure.invisible();
+            case 409 -> DomainInput.conflict();
+            default -> Failure.fromUpstream(code);
+        };
     }
 }

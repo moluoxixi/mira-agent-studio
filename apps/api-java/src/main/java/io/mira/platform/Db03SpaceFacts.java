@@ -18,7 +18,7 @@ import java.util.List;
 /** SP-1 carries explicit space facts only. It has no authority to set a local role. */
 final class Db03SpaceFacts {
     static final String CHECKPOINT = "space.checkpoint";
-    static final String SNAPSHOT = "space.members.snapshot";
+    static final String MEMBERS_SNAPSHOT = "space.members.snapshot";
     static final String ADD = "space.member.added";
     static final String REMOVE = "space.member.removed";
     static final String CREATE = "space.created";
@@ -30,7 +30,7 @@ final class Db03SpaceFacts {
 
     record Batch(String external, long revision, String type, List<Sp1Store.Sp1ReceiptView> parts) {
         boolean conflict() {
-            return parts.stream().anyMatch(row -> row.status().equals("conflict"));
+            return parts.stream().anyMatch(row -> "conflict".equals(row.status()));
         }
     }
 
@@ -39,7 +39,7 @@ final class Db03SpaceFacts {
     static Event validate(Db03Delivery.Proof proof, JsonNode body) {
         only(body, "contractVersion", "source", "tenantId", "modeEpoch", "eventId", "type",
                 "externalSpaceId", "revision", "occurredAt", "payload");
-        String type = choice(body, "type", CREATE, UPDATE, DISABLE, ADD, REMOVE, SNAPSHOT, CHECKPOINT);
+        String type = choice(body, "type", CREATE, UPDATE, DISABLE, ADD, REMOVE, MEMBERS_SNAPSHOT, CHECKPOINT);
         if (!"space/1".equals(Fields.string(body, "contractVersion"))
                 || !proof.source().equals(Fields.string(body, "source"))
                 || !proof.tenant().equals(Fields.id(body, "tenantId"))
@@ -57,7 +57,7 @@ final class Db03SpaceFacts {
             }
             case DISABLE -> Fields.shape(payload);
             case ADD, REMOVE -> person(payload);
-            case SNAPSHOT -> {
+            case MEMBERS_SNAPSHOT -> {
                 Fields.shape(payload, "snapshotId", "throughRevision", "part", "parts", "count", "digest", "members");
                 Fields.id(payload, "snapshotId");
                 part = Fields.positive(payload, "part");
@@ -100,8 +100,7 @@ final class Db03SpaceFacts {
     }
 
     private static void count(JsonNode value) {
-        if (!value.path("count").isIntegralNumber() || !value.path("count").canConvertToInt()
-                || value.path("count").intValue() < 0 || value.path("count").intValue() > 100_000)
+        if (Fields.nonNegativeInteger(value, "count") > 100_000)
             throw Failure.invalid();
         hash(value);
     }
@@ -144,7 +143,7 @@ final class Db03SpaceFacts {
         var expected = metadata.deepCopy().without(List.of("part", "members"));
         long previous = 0;
         for (var item : batch.parts()) {
-            if (!item.event_type().equals(SNAPSHOT)) return null;
+            if (!MEMBERS_SNAPSHOT.equals(item.event_type())) return null;
             long part = item.part();
             if (previous == part) continue;
             if (previous + 1 != part) return null;

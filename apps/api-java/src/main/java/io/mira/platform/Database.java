@@ -6,9 +6,12 @@ import io.mira.platform.protocol.Json;
 
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteConnection;
+import org.sqlite.SQLiteErrorCode;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,7 +31,7 @@ import java.util.function.Supplier;
 
 /** A single installation writer. No transaction encompasses an upstream request. */
 final class Database implements BoundStatements, AutoCloseable {
-    private final Connection connection;
+    private final SQLiteConnection connection;
     private final Map<String, String> statements;
     private final String verifier;
     private final String installationId;
@@ -69,8 +72,8 @@ final class Database implements BoundStatements, AutoCloseable {
             Connection connection,
             Map<String, String> statements,
             Db03Lease writer,
-            Db03Config config) {
-        this.connection = connection;
+            Db03Config config) throws SQLException {
+        this.connection = connection.unwrap(SQLiteConnection.class);
         this.statements = statements;
         this.verifier = config.verifier();
         this.installationId = config.installationId();
@@ -89,11 +92,7 @@ final class Database implements BoundStatements, AutoCloseable {
             boolean fresh = !Files.exists(file);
             if (fresh && config.capabilities().contains("access"))
                 Db03Witness.location(file, config, true);
-            var sqlite = new SQLiteConfig();
-            sqlite.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
-            connection =
-                    DriverManager.getConnection(
-                            "jdbc:sqlite:" + file.toUri().toASCIIString(), sqlite.toProperties());
+            connection = DriverManager.getConnection("jdbc:sqlite:" + file.toUri().toASCIIString());
             lease.bind();
             var db = new Database(connection, plan.statements(), lease, config);
             boolean newWitness = fresh;
@@ -124,7 +123,7 @@ final class Database implements BoundStatements, AutoCloseable {
             manager.setRollbackOnCommitFailure(true);
             db.transactions = new TransactionTemplate(manager);
             return db;
-        } catch (IOException | SQLException | RuntimeException error) {
+        } catch (IOException | SQLException | RuntimeException | Error error) {
             var failedConnection = connection;
             var failedWitness = witness;
             try (lease;
@@ -198,27 +197,38 @@ final class Database implements BoundStatements, AutoCloseable {
 
     private synchronized <T> T commit(Supplier<T> work, boolean deny) {
         if (closed || transactions == null || pending != null) throw Failure.unavailable();
+        var sqlite = connection.getConnectionConfig();
+        // An uncertain BEGIN or cleanup must not let Spring join an unowned transaction.
+        if (!sqlite.isAutoCommit()) throw Failure.unavailable();
         if (witness != null && !deny) witness.verify();
         var current = new Pending();
         if (witness != null && witness.journaling()) current.journal = new ArrayList<>();
         pending = current;
         T result;
         try {
+            sqlite.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
             result =
                     transactions.execute(
                             status -> {
+                                // sqlite-jdbc starts an empty transaction after commit or rollback. Spring only closes it.
+                                sqlite.setTransactionMode(SQLiteConfig.TransactionMode.DEFERRED);
                                 verify();
                                 T value = work.get();
                                 current.stage(witness, deny);
                                 return value;
                             });
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
+            // sqlite-jdbc flips its flag before BEGIN IMMEDIATE acquires the writer lock.
+            if (e instanceof CannotCreateTransactionException
+                    && e.getCause() instanceof SQLException sql
+                    && sql.getErrorCode() == SQLiteErrorCode.SQLITE_BUSY.code)
+                sqlite.setAutoCommit(true);
             pending = null;
             for (var action : current.rollback.reversed()) {
                 try {
                     action.run();
-                } catch (RuntimeException failure) {
-                    e.addSuppressed(failure);
+                } catch (RuntimeException | Error failure) {
+                    if (failure != e) e.addSuppressed(failure);
                 }
             }
             Runnable audit = current.afterRejection;
@@ -360,9 +370,10 @@ final class Database implements BoundStatements, AutoCloseable {
                 throw new IllegalStateException("Parameter count mismatch for " + name);
             for (int i = 0; i < values.length; i++) sql.setObject(i + 1, values[i]);
             return sql;
-        } catch (RuntimeException | SQLException e) {
-            sql.close();
-            throw e;
+        } catch (RuntimeException | SQLException | Error e) {
+            try (sql) {
+                throw e;
+            }
         }
     }
 

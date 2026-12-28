@@ -37,8 +37,12 @@ final class Db03ChildRuns {
             String step,
             String digest,
             String paused) {
-        String t = a.tenant(), s = child.executor().space(), device = root.node_id();
-        String id = paused == null ? Database.id() : paused, key = Database.id(), instance = Database.id();
+        String t = a.tenant();
+        String s = child.executor().space();
+        String device = root.node_id();
+        String id = paused == null ? Database.id() : paused;
+        String key = Database.id();
+        String instance = Database.id();
         long now = System.currentTimeMillis();
         long deadline =
                 Math.min(
@@ -141,10 +145,16 @@ final class Db03ChildRuns {
                         ? live(t, id)
                         : db.collaboration.read(new CollaborationStore.CollabChild(t, id));
         if (row == null) return;
-        String run = row.child_run(), s = row.child_space(), key = row.resource_key();
-        String request = Database.id(), actor = row.actor(), state = success ? "done" : "aborted";
+        String run = row.child_run();
+        String s = row.child_space();
+        String key = row.resource_key();
+        String request = Database.id();
+        String actor = row.actor();
+        String state = success ? "done" : "aborted";
         var owner = new Db03Actor(t, actor, row.consumer_space(), "", 0, false);
-        long now = System.currentTimeMillis(), epoch = row.owner_epoch(), rev = row.rev();
+        long now = System.currentTimeMillis();
+        long epoch = row.owner_epoch();
+        long rev = row.rev();
         changed(db.runtime.write(new RuntimeStore.RuntimeFinish(t, s, run, state, now)));
         changed(db.runtime.write(new RuntimeStore.RuntimeRetire(t, s, key, epoch, rev)));
         changed(

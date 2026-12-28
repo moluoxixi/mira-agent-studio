@@ -24,9 +24,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 final class Db03Model {
+    private static final String MODELS_PROBE = "models.probe";
     static final Map<String, Set<String>> ROUTES = Map.of(
             "models", Set.of("list", "draft", "check", "probe", "publish", "enable", "setDefault", "disable", "impact"));
-    private static final String PROBE = "Reply with the single word OK.";
+    private static final String PROBE_PROMPT = "Reply with the single word OK.";
     private static final long EVIDENCE_MS = 86400000L;
     private final Database db;
     private final Db03Access access;
@@ -50,12 +51,12 @@ final class Db03Model {
 
     Object handle(Db03Actor actor, String op, JsonNode input) {
         return switch (op) {
-            case "models.probe" -> probe(actor, input);
+            case MODELS_PROBE -> probe(actor, input);
             case "models.list", "models.check", "models.impact" ->
                     db.transaction(
                             () -> {
                                 access.require(actor, op);
-                                if (op.equals("models.list")) {
+                                if ("models.list".equals(op)) {
                                     Fields.shape(input);
                                     var settings =
                                             found(
@@ -88,7 +89,7 @@ final class Db03Model {
                                 String id = Fields.id(input, "id");
                                 long version = Fields.positive(input, "version");
                                 var row = model(actor, id, version);
-                                if (op.equals("models.impact")) return impact(actor, id, version);
+                                if ("models.impact".equals(op)) return impact(actor, id, version);
                                 target(actor, row);
                                 return Map.of("state", row.state(), "version", version, "id", id);
                             });
@@ -98,7 +99,7 @@ final class Db03Model {
                             op,
                             input,
                             () ->
-                                    op.equals("models.draft")
+                                    "models.draft".equals(op)
                                             ? draft(actor, input)
                                             : change(actor, op, input));
         };
@@ -150,11 +151,13 @@ final class Db03Model {
 
     private Object draft(Db03Actor a, JsonNode in) {
         write(in, "id", "connectionId", "connectionRevision", "model", "contextLimit", "maxOutput");
-        String id = Fields.id(in, "id"), connection = Fields.id(in, "connectionId");
+        String id = Fields.id(in, "id");
+        String connection = Fields.id(in, "connectionId");
         long version =
                 revision(in, db.model.read(new ModelStore.ModelLast(a.tenant(), id)).revision());
         long connRev = Fields.positive(in, "connectionRevision");
-        long context = Fields.positive(in, "contextLimit"), output = Fields.positive(in, "maxOutput");
+        long context = Fields.positive(in, "contextLimit");
+        long output = Fields.positive(in, "maxOutput");
         String model = Fields.string(in, "model");
         if (!model.matches("[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}") || model.contains("..")
                 || output >= context || output > 32768 || context < 128 || context > 1048576) throw Failure.invalid();
@@ -193,7 +196,9 @@ final class Db03Model {
         String id = Fields.id(in, "id");
         long version = expected(in);
         var row = model(a, id, version);
-        String from = row.state(), to, evidence = null;
+        String from = row.state();
+        String to;
+        String evidence = null;
         switch (op) {
             case "models.publish" -> {
                 write(in, "id", "runId");
@@ -254,7 +259,7 @@ final class Db03Model {
         Object receipt =
                 access.command(
                         a,
-                        "models.probe",
+                        MODELS_PROBE,
                         in,
                         () -> {
                             String runId = Database.id();
@@ -272,14 +277,14 @@ final class Db03Model {
                                                     a.actor(),
                                                     a.space(),
                                                     System.currentTimeMillis())));
-                            pending.set(prepare(a, runId, "probe", binding, PROBE));
+                            pending.set(prepare(a, runId, "probe", binding, PROBE_PROMPT));
                             return object().put("runId", runId);
                         });
         String runId = ((JsonNode) receipt).path("runId").asText();
-        if (pending.get() != null) send(pending.get(), a, () -> access.require(a, "models.probe"), null);
+        if (pending.get() != null) send(pending.get(), a, () -> access.require(a, MODELS_PROBE), null);
         return db.transaction(
                 () -> {
-                    access.require(a, "models.probe");
+                    access.require(a, MODELS_PROBE);
                     var run =
                             found(
                                     db.model.read(
@@ -306,7 +311,7 @@ final class Db03Model {
     Db03Connections.Grant authorize(Db03Actor a, Binding binding, String purpose) {
         var row = model(a, binding.id(), binding.version());
         if (!"enabled".equals(row.state())
-                && !(purpose.equals("probe") && "draft".equals(row.state())))
+                && !("probe".equals(purpose) && "draft".equals(row.state())))
             throw new Failure(409, "MODEL_INACTIVE");
         return connections.grant(
                 a, row.connection_id(), row.conn_rev(), binding.source(), purpose, binding.agent());
@@ -326,7 +331,7 @@ final class Db03Model {
         var grant = authorize(a, binding, purpose);
         var row = model(a, binding.id(), binding.version());
         int output = (int) row.max_output();
-        if (purpose.equals("probe")) output = Math.min(output, 16);
+        if ("probe".equals(purpose)) output = Math.min(output, 16);
         long context = row.context_limit();
         if (prompt.isBlank() || remainingBytes(row, output, prompt) < 0)
             throw new Failure(422, "CONTEXT_LIMIT");
@@ -418,11 +423,11 @@ final class Db03Model {
                                             now,
                                             a.tenant(),
                                             out.origin())));
-                    if (out.purpose().equals("probe")) {
+                    if ("probe".equals(out.purpose())) {
                         changed(
                                 db.model.write(
                                         new ModelStore.TestFinish(
-                                                state.equals("done") ? "verified" : state,
+                                                "done".equals(state) ? "verified" : state,
                                                 now,
                                                 null,
                                                 a.tenant(),

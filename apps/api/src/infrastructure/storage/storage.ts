@@ -26,10 +26,9 @@ export async function openCentral() {
   }
 }
 export async function openQueue() {
-  if (Object.entries(process.env).some(([k, v]) => k.startsWith('MIRA_REDIS_') && v)) {
-    const { connectDispatcher } = await import('../queue/dispatch.ts')
-    return connectDispatcher()
-  }
+  if (!Object.entries(process.env).some(([k, v]) => k.startsWith('MIRA_REDIS_') && v)) return
+  const { connectDispatcher } = await import('../queue/dispatch.ts')
+  return connectDispatcher()
 }
 export async function closeStorage(store: Store) {
   await closeInOrder(
