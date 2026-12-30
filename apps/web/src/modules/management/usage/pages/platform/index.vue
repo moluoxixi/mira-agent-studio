@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NInput, NTable } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 import { can } from '../../../../../utils/request/platform.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
@@ -112,7 +114,7 @@ onMounted(() => run(refresh))
         <h1>用量与费用</h1>
         <p>按企业预算查看预留和结算。所有金额均以人民币元列示。</p>
       </div>
-      <Btn class="secondary" :why="busy && pendingReason" @click="leave() && run(refresh)">刷新用量</Btn>
+      <Btn :why="busy && pendingReason" @click="leave() && run(refresh)">刷新用量</Btn>
     </div>
     <p v-if="error" role="alert" class="p-error">{{ error }}</p>
     <p v-if="success || delta != null" role="status" class="p-success">
@@ -156,25 +158,29 @@ onMounted(() => run(refresh))
       <div class="p-form">
         <label v-if="selected.revision === 0" class="p-field"
           >{{ selected.unit === 'request' ? '计费请求数（0 或 1）' : '计费令牌数'
-          }}<input v-model.trim="detail" inputmode="numeric" maxlength="16" required
+          }}<TrimInput
+            v-model="detail"
+            maxlength="16"
+            :input-props="{ inputmode: 'numeric', required: true }"
         /></label>
         <label v-else-if="selected.receipt || (selected.revision ?? 0) > 1" class="p-field"
-          >上次回执编号<input v-model.trim="detail" required maxlength="96"
+          >上次回执编号<TrimInput v-model="detail" maxlength="96" :input-props="{ required: true }"
         /></label>
-        <label class="p-field">新回执编号<input v-model.trim="receipt" maxlength="96" required /></label>
         <label class="p-field"
-          >{{ selected.revision === 0 ? '账单总实收' : '更正后的总实收' }}（元）<input
-            v-model.trim="actual"
-            inputmode="decimal"
+          >新回执编号<TrimInput v-model="receipt" maxlength="96" :input-props="{ required: true }"
+        /></label>
+        <label class="p-field"
+          >{{ selected.revision === 0 ? '账单总实收' : '更正后的总实收' }}（元）<TrimInput
+            v-model="actual"
             placeholder="例如 0.0032"
-            required
+            :input-props="{ inputmode: 'decimal', required: true }"
         /></label>
       </div>
       <div class="p-actions">
-        <Btn class="secondary" :why="busy && pendingReason" @click="selected = undefined">取消</Btn>
+        <Btn :why="busy && pendingReason" @click="selected = undefined">取消</Btn>
         <Btn
-          class="primary"
-          type="submit"
+          type="primary"
+          attr-type="submit"
           :why="
             (busy && pendingReason) ||
             (selected.revision === 0 && !detail && '请按原计费单位填写账单数量。') ||
@@ -196,50 +202,54 @@ onMounted(() => run(refresh))
             每行依次填写调用编号、新回执编号、总实收（元）。再次更正时在第 4
             列填写上次回执编号。补登未决用量时，第 4 列填写账单数量。请用制表符分列，最多 500 行。
           </p>
+          <p>
+            首次更正示例（模拟数据）<code class="example">{{ 'call_001\tbill_001\t0.0032' }}</code>
+          </p>
           <label class="p-field"
-            >账单明细<textarea
-              v-model="batch"
-              rows="4"
+            >账单明细<NInput
+              type="textarea"
+              v-model:value="batch"
+              :rows="4"
               maxlength="250000"
-              required
               placeholder="可从表格粘贴，不含表头。"
+              :input-props="{ required: true }"
             />
           </label>
           <div class="p-actions">
-            <Btn class="secondary" :why="busy && pendingReason" @click="batch = ''">清空</Btn>
+            <Btn :why="busy && pendingReason" @click="batch = ''">清空</Btn>
             <Btn
-              type="submit"
-              class="primary"
+              attr-type="submit"
+              type="primary"
               :why="(busy && pendingReason) || (!batch.trim() && '请先粘贴至少一行已核对的账单。')"
               >核对批次</Btn
             >
           </div>
         </form>
       </details>
-      <div v-if="charges.length" class="p-table">
-        <table>
+      <div v-if="charges.length" class="p-table ledger">
+        <NTable>
           <thead>
             <tr>
-              <th>预留时间</th>
               <th>用途</th>
-              <th>价目版本</th>
-              <th>预留上限</th>
-              <th>实收</th>
+              <th class="money">实收</th>
               <th>状态</th>
+              <th class="money">预留上限</th>
+              <th>预留时间</th>
+              <th>价目版本</th>
               <th>明细</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in charges" :key="item.reference">
-              <td>{{ moment(item.reservedMs) }}</td>
               <td>{{ item.purpose }}</td>
-              <td>{{ item.priceRevision }}</td>
-              <td>{{ yuan(item.maximumE8) }}</td>
-              <td>{{ item.actualE8 == null ? '—' : yuan(item.actualE8) }}</td>
+              <td class="money" data-label="实收">{{ item.actualE8 == null ? '—' : yuan(item.actualE8) }}</td>
               <td>{{ item.revision === 0 ? '待补登' : states[item.state] }}</td>
-              <td>
+              <td class="money" data-label="预留上限">{{ yuan(item.maximumE8) }}</td>
+              <td class="secondary">{{ moment(item.reservedMs) }}</td>
+              <td class="secondary">价目 {{ item.priceRevision }}</td>
+              <td class="detail">
                 <details>
-                  <summary>查看</summary>
+                  <summary>查看明细</summary>
                   <code>{{ item.reference }}</code>
                   <p v-if="can('budget.correct') && item.origin">
                     调用编号 {{ item.origin }} · 修订 {{ item.revision ?? '待结算' }}
@@ -252,7 +262,6 @@ onMounted(() => run(refresh))
                       item.origin &&
                       (item.state === 'settled' || item.revision === 0)
                     "
-                    class="secondary"
                     :why="
                       (busy && pendingReason) ||
                       (!!batch && '请先完成或清空批量核对。') ||
@@ -265,14 +274,10 @@ onMounted(() => run(refresh))
               </td>
             </tr>
           </tbody>
-        </table>
+        </NTable>
       </div>
       <p v-else-if="!busy" class="p-muted">暂无计费记录。</p>
-      <Btn
-        v-if="moreCharges"
-        class="secondary"
-        :why="busy && pendingReason"
-        @click="run(() => loadCharges(true))"
+      <Btn v-if="moreCharges" :why="busy && pendingReason" @click="run(() => loadCharges(true))"
         >加载更早记录</Btn
       >
     </section>
@@ -283,17 +288,12 @@ onMounted(() => run(refresh))
         ><time>{{ moment(item.createdAt) }}</time>
       </div>
       <p v-if="!alerts.length && !busy" class="p-muted">暂无预算预警。</p>
-      <Btn
-        v-if="moreAlerts"
-        class="secondary"
-        :why="busy && pendingReason"
-        @click="run(() => loadAlerts(true))"
-        >更早预警</Btn
-      >
+      <Btn v-if="moreAlerts" :why="busy && pendingReason" @click="run(() => loadAlerts(true))">更早预警</Btn>
     </section>
   </div>
 </template>
 
+<style scoped src="../ledger.css"></style>
 <style scoped>
 strong {
   display: block;
@@ -329,5 +329,10 @@ code {
   display: block;
   max-width: 26ch;
   overflow-wrap: anywhere;
+}
+.example {
+  max-width: none;
+  white-space: pre-wrap;
+  tab-size: 4;
 }
 </style>

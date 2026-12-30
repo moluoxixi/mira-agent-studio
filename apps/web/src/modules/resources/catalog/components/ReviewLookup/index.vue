@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { ref, computed } from 'vue'
 import { isCapabilityRef, type CapabilityKind, type CapabilityRef } from '@mira/contracts/capabilities'
 import { can } from '../../../../../utils/request/platform'
@@ -32,30 +35,28 @@ const candidate = computed(() => {
     <template v-else-if="target">
       <strong v-if="'id' in target">{{ target.id }} · v{{ target.version }}</strong>
       <CapabilityPreview :target="target" @protected="editing = $event" />
-      <Btn class="secondary" :why="editing && '请先完成描述修改或收起复核'" @click="target = undefined"
-        >更换版本</Btn
-      >
+      <Btn :why="editing && '请先完成描述修改或收起复核'" @click="target = undefined">更换版本</Btn>
     </template>
     <div v-else class="p-row">
       <label class="p-field"
-        >类型<select v-model="kind">
-          <option value="skill">技能</option>
-          <option value="soul">Soul 角色</option>
-          <option value="knowledge">知识来源</option>
-          <option value="agent">助手</option>
-          <option value="service">服务</option>
-          <option value="tool">工具</option>
-        </select></label
-      >
-      <label class="p-field">资源标识<input v-model="id" maxlength="96" /></label>
-      <label class="p-field">版本<input v-model.number="version" type="number" min="1" /></label>
+        >类型<BaseSelect
+          v-model:value="kind"
+          :options="[
+            { value: 'skill', label: '技能' },
+            { value: 'soul', label: 'Soul 角色' },
+            { value: 'knowledge', label: '知识来源' },
+            { value: 'agent', label: '助手' },
+            { value: 'service', label: '服务' },
+            { value: 'tool', label: '工具' },
+          ]"
+      /></label>
+      <label class="p-field">资源标识<NInput v-model:value="id" maxlength="96" /></label>
+      <label class="p-field">版本<BaseNumber v-model="version" :min="1" /></label>
       <template v-if="kind === 'tool'">
-        <label class="p-field">服务标识<input v-model="serviceId" maxlength="96" /></label>
-        <label class="p-field">服务版本<input v-model.number="serviceVersion" type="number" min="1" /></label>
+        <label class="p-field">服务标识<NInput v-model:value="serviceId" maxlength="96" /></label>
+        <label class="p-field">服务版本<BaseNumber v-model="serviceVersion" :min="1" /></label>
       </template>
-      <Btn class="secondary" :why="!candidate && '请填写完整的标识与正整数版本'" @click="target = candidate"
-        >选定版本</Btn
-      >
+      <Btn :why="!candidate && '请填写完整的标识与正整数版本'" @click="target = candidate">选定版本</Btn>
     </div>
   </section>
 </template>

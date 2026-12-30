@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NTable } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref, watch } from 'vue'
 import { can } from '../../../../../utils/request/platform.ts'
 import { moment, pendingReason } from '../../../governance/public.ts'
@@ -35,7 +37,7 @@ const states: Record<string, string> = { matched: '符合规则', deviation: '�
         去除首尾空格后应精确回答「{{ evidence.expected }}」。本题只验证这一项规则，不足以推荐推广。
       </p>
       <div v-if="evidence.runs.length" class="p-table">
-        <table>
+        <NTable>
           <thead>
             <tr>
               <th>版本</th>
@@ -54,7 +56,7 @@ const states: Record<string, string> = { matched: '符合规则', deviation: '�
               <td>{{ states[row.state] }}</td>
             </tr>
           </tbody>
-        </table>
+        </NTable>
       </div>
       <p v-else class="p-muted">尚未运行复测。</p>
       <template
@@ -65,15 +67,17 @@ const states: Record<string, string> = { matched: '符合规则', deviation: '�
         </p>
         <div v-if="targets.length" class="p-row">
           <label class="p-field"
-            >按已完成任务选择版本<select v-model="chosen">
-              <option value="">请选择版本</option>
-              <option v-for="target in targets" :key="target.jobId" :value="target.jobId">
-                版本 {{ target.version }}{{ target.pending ? ' · 待核对原任务' : '' }}
-              </option>
-            </select></label
-          >
+            >按已完成任务选择版本<BaseSelect
+              v-model:value="chosen"
+              :options="[
+                { value: '', label: '请选择版本' },
+                ...targets.map((target) => ({
+                  value: target.jobId,
+                  label: '版本 ' + target.version + (target.pending ? ' · 待核对原任务' : ''),
+                })),
+              ]"
+          /></label>
           <Btn
-            class="secondary"
             :why="(busy && pendingReason) || (!chosen && '请先选择要核验的版本。')"
             @click="emit('run', chosen)"
             >{{ pending ? '核对原复测' : '运行复测' }}</Btn

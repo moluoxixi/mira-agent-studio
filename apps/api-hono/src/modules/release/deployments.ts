@@ -90,14 +90,16 @@ export class Db03Deployments {
             only(input, 'agentId', 'version', 'basisId')
             return [this.resolve(a, input, 'chat').summary()]
           }
-          shape(input)
-          return this.visible(a, null, 'chat').map((item) => item.summary())
+          only(input, 'basisIds')
+          const keys = 'basisIds' in input ? ids(input, 'basisIds', 100) : null
+          return this.visible(a, null, 'chat', keys).map((item) => item.summary())
         })
       let items = read()
       if (this.enterprise && items.some((item) => Array.isArray(item.tools) && item.tools.length)) {
         const allowed = await this.enterprise.checkOffers(a, items)
         items = read().filter(allowed)
       }
+      if ('basisIds' in input) return { items: items.map(({ basisId, title }) => ({ basisId, title })) }
       return resolve ? found(items[0]) : { items }
     }
     if (op === 'deployments.list')
@@ -388,10 +390,11 @@ export class Db03Deployments {
       },
     }
   }
-  visible(a: Db03Actor, agent: string | null, purpose: string) {
+  visible(a: Db03Actor, agent: string | null, purpose: string, keys: string[] | null = null) {
     const items: Selection[] = []
     for (const row of this.db.release.grantVisible({
       tenantId: a.tenant,
+      basisIds: keys === null ? null : JSON.stringify(keys),
       purpose,
       targetId: a.space,
       targetIdAlternative: a.actor,

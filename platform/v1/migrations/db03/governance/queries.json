@@ -696,7 +696,8 @@
       [">", "job_id", ":jobId"],
       ["in", "state", {"value": "confirm"}, {"value": "ready"}, {"value": "interaction_required"}, {"value": "receipt"}, {"value": "enterprise_pending"}, {"value": "needs_input"}, {"value": "unknown"}, {"value": "waiting"}]
     ],
-    "order": ["job_id"]
+    "order": ["job_id"],
+    "limit": 51
   },
   "reminder.route": {
     "mode": "one",

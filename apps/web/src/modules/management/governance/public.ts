@@ -5,6 +5,7 @@ export {
   moment,
   pendingReason,
   protectChanges,
+  submissionRejected,
   rows,
   useReceipt,
   useSubmission,

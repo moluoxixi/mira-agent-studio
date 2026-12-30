@@ -105,7 +105,14 @@ test('T05/BA20 | chat search checks the chosen assistant, fields and source revi
   assert.equal(service.requests.length, 1)
   const result = await f.ok(prefix + 'search', read)
   const { citationId } = result.items[0]
-  assert.deepEqual(await f.ok(prefix + 'citation', { citationId, basisId: enabled.basisId }), result.items[0])
+  assert.deepEqual(result.items, [{ citationId }])
+  const checked = await f.ok(prefix + 'citation', { citationId, basisId: enabled.basisId })
+  assert.equal(checked.citationId, citationId)
+  assert.equal(checked.text, '只读片段')
+  await f.reject(403, 'FORBIDDEN', prefix + 'citation', {
+    citationIds: [citationId],
+    basisId: disabled.basisId,
+  })
   await f.reject(403, 'FORBIDDEN', prefix + 'citation', { citationId, basisId: disabled.basisId })
   await f.start()
   assert.deepEqual(await f.ok(prefix + 'search', read), result)
@@ -171,6 +178,7 @@ test('T05/BA20 | withdrawal during a chat search charges once and closes the old
   await f.start()
   assert.deepEqual(await f.call(prefix + 'search', next), response)
   assert.deepEqual(await f.call(prefix + 'citation', known), response)
+  assert.deepEqual(await f.call(prefix + 'citation', { citationIds: [known.citationId] }), response)
   assert.equal(service.requests.length, 3)
 })
 
@@ -183,6 +191,44 @@ async function setup(t, kind) {
   await bindSource(f, service, kind)
   return { f, service }
 }
+
+test('T05 | four search references stay ordered and batch verification fails closed across owners and spaces', async (t) => {
+  const { f, service } = await setup(t, 'ragflow')
+  const reply = hit('ragflow', 'dataset')
+  const [chunk] = reply.data.chunks
+  reply.data.chunks = ['z', 'b', 'c', 'a'].map((id) => ({ ...chunk, id, content: '段落' + id }))
+  service.setProvider(() => ({ response: reply }))
+  const search = prefix + 'search'
+  const citation = prefix + 'citation'
+  const request = { requestId: 'four', expectedRevision: 1, query: '流程' }
+  const receipt = await f.ok(search, request, 'reader')
+  const citationIds = receipt.items.map((item) => item.citationId)
+  assert.equal(new Set(citationIds).size, 4)
+  assert.deepEqual(receipt, { items: citationIds.map((citationId) => ({ citationId })) })
+  const queried = await f.ok(search, { requestId: 'four', lookupOnly: true }, 'reader')
+  assert.deepEqual(queried, receipt)
+  assert.equal(service.requests.length, 2)
+  const { items } = await f.ok(citation, { citationIds }, 'reader')
+  assert.deepEqual(
+    items.map((item) => item.text),
+    reply.data.chunks.map((item) => item.content),
+  )
+  assert.deepEqual(
+    (await f.ok(citation, { citationIds: citationIds.toReversed() }, 'reader')).items,
+    items.toReversed(),
+  )
+  assert.equal(service.requests.length, 2)
+  const foreign = (await f.ok(search, request)).items[0].citationId
+  await f.reject(404, 'NOT_VISIBLE', citation, { citationIds: [citationIds[0], foreign] }, 'reader')
+  await f.reject(404, 'NOT_VISIBLE', citation, { citationIds }, 'reader', 'store')
+  for (const invalid of [[], [foreign, foreign], [...citationIds, foreign], [null]]) {
+    await f.reject(400, 'INVALID_REQUEST', citation, { citationIds: invalid }, 'reader')
+  }
+  await f.reject(400, 'INVALID_REQUEST', citation, { citationId: citationIds[0], citationIds }, 'reader')
+  await verifyChange(f, 'disable', { requestId: 'stop', expectedRevision: 1 })
+  await f.reject(409, 'RECONFIRM_REQUIRED', citation, { citationIds }, 'reader')
+  assert.equal(service.requests.length, 3)
+})
 
 test('T05 | looking up a knowledge probe never starts one or retries an unknown delivery', async (t) => {
   const { f, service } = await setup(t, 'ragflow')

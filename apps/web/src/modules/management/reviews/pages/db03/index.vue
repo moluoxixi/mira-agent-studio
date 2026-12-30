@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { Check, RefreshCw, ShieldCheck } from '@lucide/vue'
 import type { ReviewItem } from '@mira/contracts/agent-studio'
+import { go } from '../../../../../router/navigation'
 import { can, principal } from '../../../../../utils/request/platform'
 import { useOperation } from '../../../../../composables/useOperation'
 import { toolLabel } from '../../../../workbench/tasks/public'
@@ -51,12 +52,11 @@ function apply(row: ReviewItem) {
         <h1>审核中心</h1>
         <p>按送审时的草稿修订核验。发布后还需要授权、接收和投放。</p>
       </div>
-      <Btn class="secondary" :why="busy && '正在核对审核记录，完成后即可刷新'" @click="run(refresh)"
-        ><RefreshCw />刷新</Btn
-      >
+      <Btn :why="busy && '正在核对审核记录，完成后即可刷新'" @click="run(refresh)"><RefreshCw />刷新</Btn>
     </header>
     <nav class="p-tabs" aria-label="审核状态">
-      <button
+      <Btn
+        text
         :aria-pressed="!history"
         @click="
           () => {
@@ -66,8 +66,9 @@ function apply(row: ReviewItem) {
         "
       >
         待处理
-      </button>
-      <button
+      </Btn>
+      <Btn
+        text
         :aria-pressed="history"
         @click="
           () => {
@@ -77,7 +78,7 @@ function apply(row: ReviewItem) {
         "
       >
         已结束
-      </button>
+      </Btn>
     </nav>
     <p v-if="error" role="alert" class="p-error">{{ error }}</p>
     <p v-if="success" role="status">{{ success }}</p>
@@ -106,20 +107,27 @@ function apply(row: ReviewItem) {
       <p v-if="row.votesRequired === 2">涉及业务写入，须由两位不同的审核人确认。</p>
       <div class="p-between">
         <small>已表决 {{ row.votesCast }} / {{ row.votesRequired }} 人</small>
+        <div v-if="row.version && principal?.space && can('agents.list')" class="p-row">
+          <Btn @click="go('agents/versions')">查看发布版本</Btn>
+          <Btn
+            v-if="can('grants.list') && can('grants.issue')"
+            @click="go('agents/grants/' + row.agentId + '/' + row.version)"
+            >授权此版本</Btn
+          >
+        </div>
         <div v-if="!ended(row)" class="p-row">
           <template v-if="row.state === 'pending' && row.canDecide && can('agents.decide')">
-            <Btn class="secondary" @click="choose(row, 'rejected')">驳回</Btn>
-            <Btn class="primary" @click="choose(row, 'approved')"><Check />同意</Btn>
+            <Btn @click="choose(row, 'rejected')">驳回</Btn>
+            <Btn type="primary" @click="choose(row, 'approved')"><Check />同意</Btn>
           </template>
           <Btn
             v-if="row.state === 'pending' && row.author === principal?.actor && can('agents.cancel')"
-            class="secondary"
             @click="choose(row, 'cancel')"
             >撤回送审</Btn
           >
           <Btn
             v-if="row.state === 'approved' && row.author === principal?.actor && can('agents.publish')"
-            class="primary"
+            type="primary"
             @click="choose(row, 'publish')"
             >发布</Btn
           >
@@ -134,8 +142,8 @@ function apply(row: ReviewItem) {
       <div v-if="selected?.id === row.reviewId" class="p-between">
         <p>已核对助手、修订和权限范围，确认{{ actions[selected.action] }}这份候选？</p>
         <div class="p-row">
-          <Btn class="secondary" :why="busy && '正在处理，请稍候'" @click="selected = undefined">返回</Btn>
-          <Btn class="primary" :why="busy && '正在处理，请稍候'" @click="apply(row)"
+          <Btn :why="busy && '正在处理，请稍候'" @click="selected = undefined">返回</Btn>
+          <Btn type="primary" :why="busy && '正在处理，请稍候'" @click="apply(row)"
             >确认{{ actions[selected.action] }}</Btn
           >
         </div>

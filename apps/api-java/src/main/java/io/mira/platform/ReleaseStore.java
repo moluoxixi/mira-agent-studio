@@ -204,9 +204,9 @@ final class ReleaseStore {
     java.util.List<GrantListView> list(GrantList q) {
         return db.listBound("grant.list", "tenant text? text? text", ReleaseStore::decodeGrantListView, q.tenantId(), q.spaceId(), q.spaceId(), q.targetIdAlternative());
     }
-    record GrantVisible(String tenantId, String purpose, String targetId, String targetIdAlternative) {}
+    record GrantVisible(String tenantId, String purpose, String targetId, String targetIdAlternative, String basisIds) {}
     java.util.List<GrantGetView> list(GrantVisible q) {
-        return db.listBound("grant.visible", "tenant text text? text", ReleaseStore::decodeGrantGetView, q.tenantId(), q.purpose(), q.targetId(), q.targetIdAlternative());
+        return db.listBound("grant.visible", "tenant text? text? text text? text", ReleaseStore::decodeGrantGetView, q.tenantId(), q.basisIds(), q.basisIds(), q.purpose(), q.targetId(), q.targetIdAlternative());
     }
     record GrantChange(String state, String tenantId, String basisId, long revision, String previousState) {}
     int write(GrantChange q) {

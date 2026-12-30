@@ -3,6 +3,9 @@ import type { Db03Access } from '../access/public.ts'
 import {
   Failure,
   amount,
+  bool,
+  id,
+  positive,
   changed,
   found,
   hash,
@@ -98,18 +101,32 @@ export class JobEvents {
     return found(this.db.jobs.jobGet({ tenantId: t, jobId: job }))
   }
   page(a: Db03Actor, row: Views['JobGetView'], input: Json) {
-    shape(input, 'jobId', 'after_seq')
+    const stateOnly = Object.hasOwn(input, 'stateOnly') && bool(input, 'stateOnly')
+    let seen = '',
+      updated = 0
+    if (Object.hasOwn(input, 'seenAttempt')) {
+      shape(input, 'jobId', 'after_seq', 'seenAttempt', 'seenUpdatedMs')
+      seen = id(input, 'seenAttempt')
+      updated = positive(input, 'seenUpdatedMs')
+    } else if (Object.hasOwn(input, 'stateOnly')) shape(input, 'jobId', 'after_seq', 'stateOnly')
+    else shape(input, 'jobId', 'after_seq')
     let after = amount(input, 'after_seq')
     const last = row.last_seq,
       state = row.state,
       job = row.job_id
     const items: Json[] = [],
       result: Json = { lastSeq: last, terminal: terminal.has(state), items }
-    if (state === 'running' || state === 'succeeded') {
+    if (!stateOnly && (state === 'running' || state === 'succeeded')) {
       const current = this.db.jobs.jobAnswer({ tenantId: a.tenant, jobId: job, attemptId: row.attempt_id })
-      if (current && ['partial', 'stream'].includes(current.phase)) result.answer = this.read(a, row, current)
+      if (
+        current &&
+        ['partial', 'stream'].includes(current.phase) &&
+        (seen !== row.attempt_id || current.updated_ms > updated)
+      )
+        result.answer = this.read(a, row, current)
     }
     if (after + 1 < row.first_seq || after > last) return { ...result, reset: true, snapshot: summary(row) }
+    if (after === last) return result
     for (const event of this.db.jobs.jobEvents({ tenantId: a.tenant, jobId: job, seq: after })) {
       if (event.seq !== ++after) throw new Failure(409, 'SOURCE_GAP')
       items.push({

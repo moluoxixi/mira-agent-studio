@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Check, CirclePlus, Cpu, Plug, RefreshCw, ShieldCheck } from '@lucide/vue'
 import { ui } from '../../../../../composables/useUi.ts'
@@ -74,6 +77,8 @@ function cancel() {
 }
 function reset() {
   cancel()
+  success.value = ''
+  error.value = ''
   result.value = ''
   issue.value = ''
 }
@@ -129,9 +134,12 @@ function check() {
   const row = selected.value
   if (!row) return
   reset()
-  void run(async () => {
-    await checkModel(row)
-  }, '静态检查通过，本次未发出模型请求。')
+  void run(
+    async () => {
+      await checkModel(row)
+    },
+    row.id + ' 第 ' + row.version + ' 版静态检查通过，本次未发出模型请求。',
+  )
 }
 function save() {
   if (!connection.value || validation.value) return
@@ -187,13 +195,11 @@ onMounted(refresh)
         <p>选择连接，核对模型能力，再按版本发布。</p>
       </div>
       <div class="p-row">
-        <Btn class="secondary" :why="wait" @click="refresh"><RefreshCw />刷新</Btn>
-        <Btn v-if="can('connections.list')" class="secondary" @click="go('connections')"
-          ><Plug />系统连接</Btn
-        >
+        <Btn :why="wait" @click="refresh"><RefreshCw />刷新</Btn>
+        <Btn v-if="can('connections.list')" @click="go('connections')"><Plug />系统连接</Btn>
         <Btn
           v-if="can('models.draft')"
-          class="primary"
+          type="primary"
           :why="wait || (!connections.length && '请先登记一个可用的模型连接，或向管理员申请连接查看权限')"
           @click="start()"
           ><CirclePlus />新建模型</Btn
@@ -211,6 +217,7 @@ onMounted(refresh)
           {{ busy ? '正在读取模型…' : '尚未创建模型。请先在系统连接中登记服务并授予当前空间试连权限。' }}
         </p>
         <Btn
+          text
           v-for="row in data.items"
           :key="row.id + '-' + row.version"
           class="choice"
@@ -229,39 +236,44 @@ onMounted(refresh)
           <h2>新建模型草稿</h2>
           <div class="p-form">
             <label class="p-field"
-              >模型编号<input v-model.trim="draft.id" maxlength="96" placeholder="工作空间内可识别的编号"
+              >模型编号<TrimInput v-model="draft.id" maxlength="96" placeholder="工作空间内可识别的编号"
             /></label>
             <label class="p-field"
-              >供应商模型标识<input
-                v-model.trim="draft.model"
+              >供应商模型标识<TrimInput
+                v-model="draft.model"
                 maxlength="128"
                 placeholder="填写服务提供的模型标识"
             /></label>
           </div>
           <label class="p-field"
-            >连接与版本<select v-model="draft.connection">
-              <option value="">选择已登记连接</option>
-              <option v-for="c in connections" :key="versionKey(c)" :value="versionKey(c)">
-                {{ c.id }} · 第 {{ c.version }} 版 · {{ c.kind === 'local' ? '本地模型' : 'OpenAI 兼容' }}
-              </option>
-            </select></label
-          >
+            >连接与版本<BaseSelect
+              v-model:value="draft.connection"
+              @update:value="ui.dirty = true"
+              :options="[
+                { value: '', label: '选择已登记连接' },
+                ...connections.map((c) => ({
+                  value: versionKey(c),
+                  label:
+                    c.id +
+                    ' · 第 ' +
+                    c.version +
+                    ' 版 · ' +
+                    (c.kind === 'local' ? '本地模型' : 'OpenAI 兼容'),
+                })),
+              ]"
+          /></label>
           <div class="p-form">
             <label class="p-field"
-              >上下文长度（词元）<input
-                type="number"
-                min="128"
-                max="1048576"
-                v-model.number="draft.contextLimit"
+              >上下文长度（词元）<BaseNumber :min="128" :max="1048576" v-model="draft.contextLimit"
             /></label>
             <label class="p-field"
-              >输出上限（词元）<input type="number" min="1" max="32768" v-model.number="draft.maxOutput"
+              >输出上限（词元）<BaseNumber :min="1" :max="32768" v-model="draft.maxOutput"
             /></label>
           </div>
           <p class="p-muted">将创建第 {{ revision + 1 }} 版，既有模型和默认选择保持不变。</p>
           <div class="p-actions">
-            <Btn class="secondary" :why="wait" @click="cancel">取消</Btn
-            ><Btn class="primary" :why="validation" @click="save">保存草稿</Btn>
+            <Btn :why="wait" @click="cancel">取消</Btn
+            ><Btn type="primary" :why="validation" @click="save">保存草稿</Btn>
           </div>
         </section>
         <template v-else-if="selected">
@@ -273,7 +285,6 @@ onMounted(refresh)
               </h2>
               <Btn
                 v-if="can('models.draft')"
-                class="secondary"
                 :why="wait || (!connections.length && '请先登记有效的模型连接')"
                 @click="start(selected)"
                 >基于此版新建</Btn
@@ -294,15 +305,12 @@ onMounted(refresh)
               </div>
             </dl>
             <div class="p-row">
-              <Btn v-if="can('models.check')" class="secondary" :why="wait" @click="check"
-                ><Check />静态检查</Btn
-              >
-              <Btn v-if="can('models.impact')" class="secondary" :why="wait" @click="begin('impact')"
-                >查看影响</Btn
-              >
+              <Btn v-if="can('models.check')" :why="wait" @click="check"><Check />静态检查</Btn>
+              <Btn v-if="can('models.impact')" :why="wait" @click="begin('impact')">查看影响</Btn>
               <Btn
                 v-if="selected.state !== 'disabled' && can('models.disable')"
-                class="danger"
+                type="error"
+                ghost
                 :why="wait"
                 @click="begin('disable')"
                 >停用</Btn
@@ -323,7 +331,6 @@ onMounted(refresh)
               <template v-if="selected.state === 'draft'">
                 <Btn
                   v-if="can('models.probe')"
-                  class="secondary"
                   :why="
                     wait ||
                     (!principal?.space && '切换到业务空间后可试连') ||
@@ -336,7 +343,7 @@ onMounted(refresh)
                 >
                 <Btn
                   v-if="can('models.publish')"
-                  class="primary"
+                  type="primary"
                   :why="
                     wait ||
                     (!proof && '请先通过此版本的试连') ||
@@ -348,14 +355,14 @@ onMounted(refresh)
               </template>
               <Btn
                 v-if="can('models.enable') && selected.state === 'published'"
-                class="primary"
+                type="primary"
                 :why="wait"
                 @click="begin('enable')"
                 >启用模型</Btn
               >
               <Btn
                 v-if="can('models.setDefault') && selected.state === 'enabled' && !currentDefault(selected)"
-                class="primary"
+                type="primary"
                 :why="wait"
                 @click="begin('setDefault')"
                 >设为默认</Btn
@@ -402,12 +409,10 @@ onMounted(refresh)
                 </p>
               </div>
               <div class="p-actions">
-                <Btn class="secondary" :why="wait" @click="cancel">{{
-                  task === 'impact' ? '关闭' : '取消'
-                }}</Btn>
+                <Btn :why="wait" @click="cancel">{{ task === 'impact' ? '关闭' : '取消' }}</Btn>
                 <Btn
                   v-if="task !== 'impact'"
-                  :class="task === 'disable' ? 'danger' : 'primary'"
+                  :type="task === 'disable' ? 'error' : 'primary'"
                   :why="
                     wait ||
                     (locked && '提交结果未确认，请先刷新核对') ||
@@ -437,7 +442,7 @@ onMounted(refresh)
 .mark {
   color: var(--purple);
 }
-.choice {
+:deep(.choice) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -448,7 +453,7 @@ onMounted(refresh)
   padding: 12px;
   background: #f8f9fc;
 }
-.choice[aria-pressed='true'] {
+:deep(.choice[aria-pressed='true']) {
   color: var(--accent);
   background: var(--lav);
 }

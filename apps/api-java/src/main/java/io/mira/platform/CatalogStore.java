@@ -112,13 +112,17 @@ final class CatalogStore {
     int write(IndexProcess q) {
         return db.writeBound("index.process", "tenant text text text int int", q.tenantId(), q.workKey(), q.targetSpace(), q.generation(), q.processedMs(), q.costE8());
     }
-    record IndexVectorView(long dimensions, byte[] payload, String digest) {}
+    record IndexVectorView(String work_key, long dimensions, byte[] payload, String digest) {}
     private static IndexVectorView decodeIndexVectorView(BoundStatements.Projection r) throws java.sql.SQLException {
-        return new IndexVectorView(r.integer(1), r.bytes(2), r.text(3));
+        return new IndexVectorView(r.text(1), r.integer(2), r.bytes(3), r.text(4));
     }
     record IndexVector(String tenantId, String workKey) {}
     IndexVectorView read(IndexVector q) {
         return db.readBound("index.vector", "tenant text", CatalogStore::decodeIndexVectorView, q.tenantId(), q.workKey());
+    }
+    record IndexVectors(String tenantId, String targetSpace, String workKeys) {}
+    java.util.List<IndexVectorView> list(IndexVectors q) {
+        return db.listBound("index.vectors", "tenant text text", CatalogStore::decodeIndexVectorView, q.tenantId(), q.targetSpace(), q.workKeys());
     }
     record IndexEncode(String tenantId, String workKey, long dimensions, byte[] payload, String digest) {}
     int write(IndexEncode q) {
@@ -140,9 +144,9 @@ final class CatalogStore {
     private static IndexHitsView decodeIndexHitsView(BoundStatements.Projection r) throws java.sql.SQLException {
         return new IndexHitsView(r.text(1), r.optionalText(2), r.integer(3), r.text(4), r.text(5), r.integer(6), r.text(7), r.integer(8), r.text(9), r.text(10));
     }
-    record IndexHits(String tenantId, String targetSpace, String generation, String tokenHash, String after) {}
+    record IndexHits(String tenantId, String targetSpace, String generation, String tokenHash, String kind, String after) {}
     java.util.List<IndexHitsView> list(IndexHits q) {
-        return db.listBound("index.hits", "tenant text text text text", CatalogStore::decodeIndexHitsView, q.tenantId(), q.targetSpace(), q.generation(), q.tokenHash(), q.after());
+        return db.listBound("index.hits", "tenant text text text text text text", CatalogStore::decodeIndexHitsView, q.tenantId(), q.targetSpace(), q.generation(), q.tokenHash(), q.kind(), q.kind(), q.after());
     }
     record IndexBlockedView(String capability_id, long revision, String kind, String resource_id, long version, String reference_id, long reference_version, String delivery_mode, String digest) implements Projections.CatalogCandidate {}
     private static IndexBlockedView decodeIndexBlockedView(BoundStatements.Projection r) throws java.sql.SQLException {

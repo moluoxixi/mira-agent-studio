@@ -52,10 +52,13 @@ final class Db03AuthoringSites {
                             shape(input);
                             return list(a);
                         }
-                        shape(input, "siteId", "version");
-                        SitesStore.SitesGetView site = site(a, id(input, "siteId"));
-                        return describe(
-                                a, site, live(a, site, positive(input, "version")), true, false);
+                        if (input.has("checkOnly")) shape(input, "siteId", "version", "checkOnly");
+                        else shape(input, "siteId", "version");
+                        boolean check = input.has("checkOnly") && Fields.bool(input, "checkOnly");
+                        var site = site(a, id(input, "siteId"));
+                        var page = describe(a, site, live(a, site, positive(input, "version")), true, false);
+                        if (check) page.put("htmlDigest", Secrets.hash(page.remove("html").textValue()));
+                        return page;
                     });
         }
         // Pin only the decision. A later private draft must never change a prior command's receipt.

@@ -1,16 +1,16 @@
 归属批次,域,操作,现行形态,范围,与基线对照,Java 依赖类,Hono 引用位置
-T51,access,access.append,write,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:199
+T51,access,access.append,write,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:204
 T51,access,access.audit,write,租户,等计划,Db03Access,modules/access/access.ts:397
 T51,access,access.auditList,all,租户,等计划,Db03Administration,modules/access/spaces.ts:84
 T51,access,access.auditListAt,all,租户,等计划,Db03Administration,modules/access/spaces.ts:85
 T51,access,access.bindingInit,write,租户,等计划,Db03Access,modules/access/access.ts:87
 T51,access,access.candidates,all,租户,等计划,Db03Administration,modules/access/spaces.ts:98
-T51,access,access.checkpoint,write,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:211
-T51,access,access.current,one,租户,等计划,Db03A2a Db03A2aInbound Db03Access Db03Agents Db03AuthoringSites Db03Identity Db03RuntimeLease Db03Spaces Db03StaffAssignments Db03Switch,modules/a2a/inbound.ts:166 modules/a2a/public.ts:470 modules/access/access.ts:136 modules/access/access.ts:190 modules/access/access.ts:251 modules/access/access.ts:296 modules/access/access.ts:317 modules/access/access.ts:466 modules/access/identity.ts:256 modules/access/spaces.ts:161 modules/access/switch.ts:106 modules/authoring/sites.ts:128 modules/release/brief.ts:43 modules/runtime/leases.ts:74 modules/staff/directory.ts:129
+T51,access,access.checkpoint,write,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:216
+T51,access,access.current,one,租户,等计划,Db03A2a Db03A2aInbound Db03Access Db03Agents Db03AuthoringSites Db03Identity Db03RuntimeLease Db03Spaces Db03StaffAssignments Db03Switch,modules/a2a/inbound.ts:166 modules/a2a/public.ts:470 modules/access/access.ts:136 modules/access/access.ts:190 modules/access/access.ts:251 modules/access/access.ts:296 modules/access/access.ts:317 modules/access/access.ts:466 modules/access/identity.ts:256 modules/access/spaces.ts:161 modules/access/switch.ts:106 modules/authoring/sites.ts:134 modules/release/brief.ts:43 modules/runtime/leases.ts:74 modules/staff/directory.ts:129
 T51,access,access.cut,one,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:127
 T51,access,access.handover,write,租户,等计划,Db03Access,modules/access/access.ts:471
-T51,access,access.journal,write,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:227
-T51,access,access.journalRead,one,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:220 modules/core/witness.ts:249
+T51,access,access.journal,write,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:232
+T51,access,access.journalRead,one,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:225 modules/core/witness.ts:254
 T51,access,access.live,one,租户,等计划,Db03Access,modules/access/access.ts:262 modules/access/public.ts:35
 T51,access,access.memberInit,write,租户,等计划,Db03Access Db03Staff,modules/access/access.ts:128 modules/staff/directory.ts:220
 T51,access,access.platformAudit,,,删除,,
@@ -20,8 +20,8 @@ T51,access,access.seedMembership,write,租户,等计划,Db03Access Db03Staff,mod
 T51,access,access.seedSpace,write,租户,等计划,Db03Access,modules/access/access.ts:149
 T51,access,access.session,one,安装或入口定位,等计划,Db03Access,modules/access/access.ts:194
 T51,access,access.settingsInit,write,租户,等计划,Db03Access,modules/access/access.ts:77
-T51,access,access.space,one,租户,等计划,Db03Access Db03Agents Db03AuthoringSites Db03RuntimeLease Db03StaffAssignments,modules/access/access.ts:163 modules/access/access.ts:209 modules/access/access.ts:279 modules/access/access.ts:318 modules/authoring/sites.ts:130 modules/release/brief.ts:44 modules/runtime/leases.ts:79 modules/staff/directory.ts:130 modules/staff/directory.ts:185
-T51,access,access.unpublished,all,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:168
+T51,access,access.space,one,租户,等计划,Db03Access Db03Agents Db03AuthoringSites Db03RuntimeLease Db03StaffAssignments,modules/access/access.ts:163 modules/access/access.ts:209 modules/access/access.ts:279 modules/access/access.ts:318 modules/authoring/sites.ts:136 modules/release/brief.ts:44 modules/runtime/leases.ts:79 modules/staff/directory.ts:130 modules/staff/directory.ts:185
+T51,access,access.unpublished,all,安装或入口定位,等计划,Db03Witness,modules/core/witness.ts:173
 T51,core,core.get,one,租户,等计划,Db03Access,modules/access/access.ts:453
 T51,core,core.install,write,安装或入口定位,等计划,Db03Migrations,
 T51,core,core.installHono,write,安装或入口定位,等计划,,modules/core/migrations.ts:130
@@ -40,26 +40,26 @@ T51,access,identity.close,write,租户,等计划,Db03Authority,modules/access/au
 T51,access,identity.delivered,write,租户,等计划,Db03Authority,modules/access/authority.ts:111
 T51,access,identity.denyAccount,write,租户,等计划,Db03Authority,modules/access/authority.ts:35
 T51,access,identity.denyApplication,write,租户,等计划,Db03Authority,modules/access/authority.ts:36
-T51,access,identity.device,write,租户,等计划,Db03Identity,modules/access/identity.ts:426
+T51,access,identity.device,write,租户,等计划,Db03Identity,modules/access/identity.ts:443
 T51,access,identity.dropMemberships,write,租户,等计划,Db03Authority,modules/access/authority.ts:31
 T51,access,identity.erase,write,租户,等计划,Db03Identity,modules/access/identity.ts:217
 T51,access,identity.expire,write,租户,等计划,Db03Access Db03Authority,modules/access/access.ts:85 modules/access/authority.ts:24
 T51,access,identity.frozen,write,租户,等计划,Db03Authority,modules/access/authority.ts:23
 T51,access,identity.gap,,,删除,,
 T51,access,identity.login,write,租户,等计划,Db03Identity,modules/access/identity.ts:271
-T51,access,identity.logout,write,租户,等计划,Db03Identity,modules/access/identity.ts:171 modules/access/identity.ts:267 modules/access/identity.ts:365
+T51,access,identity.logout,write,租户,等计划,Db03Identity,modules/access/identity.ts:171 modules/access/identity.ts:267 modules/access/identity.ts:382
 T51,access,identity.open,write,租户,等计划,Db03Identity,modules/access/identity.ts:182
 T51,access,identity.ownerLost,write,租户,等计划,Db03Authority,modules/access/authority.ts:30
-T51,access,identity.previous,one,租户,等计划,Db03Authority Db03Identity,modules/access/authority.ts:88 modules/access/identity.ts:422
-T51,access,identity.principal,one,租户,等计划,Db03Access,modules/access/identity.ts:309
+T51,access,identity.previous,one,租户,等计划,Db03Authority Db03Identity,modules/access/authority.ts:88 modules/access/identity.ts:439
+T51,access,identity.principal,one,租户,调整,Db03Access,modules/access/identity.ts:309
 T51,access,identity.purge,write,租户,等计划,Db03Identity,modules/access/identity.ts:180
-T51,access,identity.receive,write,租户,等计划,Db03Identity,modules/access/identity.ts:435
-T51,access,identity.refresh,write,租户,等计划,Db03Access,modules/access/identity.ts:335
+T51,access,identity.receive,write,租户,等计划,Db03Identity,modules/access/identity.ts:452
+T51,access,identity.refresh,write,租户,等计划,Db03Access,modules/access/identity.ts:352
 T51,access,identity.retire,write,租户,等计划,Db03Access,modules/access/access.ts:84
-T51,access,identity.revision,one,租户,等计划,Db03Identity,modules/access/identity.ts:433
+T51,access,identity.revision,one,租户,等计划,Db03Identity,modules/access/identity.ts:450
 T51,access,identity.sequence,one,租户,等计划,Db03Authority,modules/access/authority.ts:96
-T51,access,identity.session,one,安装或入口定位,等计划,Db03Identity,modules/access/identity.ts:263 modules/access/identity.ts:294 modules/access/identity.ts:361
-T51,access,identity.subject,one,租户,等计划,Db03Authority Db03Directory Db03Identity,modules/access/authority.ts:91 modules/access/directory.ts:284 modules/access/identity.ts:237 modules/access/identity.ts:246 modules/access/identity.ts:416
+T51,access,identity.session,one,安装或入口定位,等计划,Db03Identity,modules/access/identity.ts:263 modules/access/identity.ts:294 modules/access/identity.ts:378
+T51,access,identity.subject,one,租户,等计划,Db03Authority Db03Directory Db03Identity,modules/access/authority.ts:91 modules/access/directory.ts:284 modules/access/identity.ts:237 modules/access/identity.ts:246 modules/access/identity.ts:433
 T51,access,identity.sweep,write,租户,等计划,Db03Identity,modules/access/identity.ts:179
 T51,access,identity.sweepContent,write,租户,等计划,Db03Identity,modules/access/identity.ts:178
 T51,access,identity.watermark,one,租户,等计划,Db03Authority,modules/access/authority.ts:105
@@ -113,7 +113,7 @@ T52,release,agent.get,one,租户,调整,Db03Agents,modules/release/agents.ts:286
 T52,release,agent.interrupted,all,租户,等计划,Db03Releases,modules/release/releases.ts:98
 T52,release,agent.number,write,租户,等计划,Db03Releases,modules/release/releases.ts:473
 T52,release,agent.publish,write,租户,等计划,Db03Releases,modules/release/releases.ts:626
-T52,release,agent.release,one,租户,等计划,CapabilityEvents Db03Agents Db03Bindings Db03Capabilities Db03Deployments,modules/capabilities/events.ts:186 modules/capabilities/service.ts:214 modules/release/agents.ts:425 modules/release/bindings.ts:417 modules/release/deployments.ts:334
+T52,release,agent.release,one,租户,等计划,CapabilityEvents Db03Agents Db03Bindings Db03Capabilities Db03Deployments,modules/capabilities/events.ts:186 modules/capabilities/service.ts:218 modules/release/agents.ts:425 modules/release/bindings.ts:417 modules/release/deployments.ts:336
 T52,release,agent.result,one,租户,等计划,Db03Releases,modules/release/releases.ts:285
 T52,release,agent.reviewInProgress,one,租户,等计划,Db03Releases,modules/release/releases.ts:484
 T52,release,agent.sample,write,租户,等计划,Db03Agents,modules/release/agents.ts:618 modules/release/agents.ts:643
@@ -128,15 +128,17 @@ T52,release,agent.versions,all,租户,调整,Db03Agents,modules/release/agents.t
 T52,release,agent.vote,write,租户,等计划,Db03Releases,modules/release/releases.ts:567
 T52,release,agent.votes,all,租户,等计划,Db03Releases,modules/release/releases.ts:152 modules/release/releases.ts:561 modules/release/releases.ts:603
 T52,release,agent.withdraw,write,租户,等计划,Db03Releases,modules/release/releases.ts:182
-T52,content,catalog.accept,write,租户,等计划,Db03Content,modules/content/public.ts:608
-T52,content,catalog.accepted,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:158 modules/content/public.ts:586 modules/content/public.ts:620
-T52,content,catalog.active,one,租户,等计划,Db03Bindings Db03Content,modules/content/public.ts:408 modules/content/public.ts:572 modules/release/bindings.ts:423 modules/release/bindings.ts:432
-T52,content,catalog.change,write,租户,等计划,Db03Content,modules/content/public.ts:526
-T52,content,catalog.get,one,租户,等计划,Db03Content,modules/content/public.ts:197 modules/content/public.ts:503 modules/content/public.ts:562
-T52,content,catalog.list,all,租户,等计划,Db03Content,modules/content/public.ts:114 modules/content/public.ts:628
-T52,content,catalog.revoke,write,租户,等计划,Db03Content,modules/content/public.ts:555
-T52,content,catalog.submit,write,租户,等计划,Db03Content,modules/content/public.ts:477
-T52,content,catalog.transfer,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:159 modules/content/public.ts:242 modules/content/public.ts:410 modules/content/public.ts:645
+T52,content,catalog.accept,write,租户,等计划,Db03Content,modules/content/public.ts:652
+T52,content,catalog.accepted,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:162 modules/content/public.ts:630 modules/content/public.ts:664
+T52,content,catalog.active,one,租户,等计划,Db03Bindings Db03Content,modules/content/public.ts:452 modules/content/public.ts:616 modules/release/bindings.ts:423 modules/release/bindings.ts:432
+T52,content,catalog.byItem,one,租户,新增,Db03Content,modules/content/public.ts:208 modules/content/public.ts:218
+T52,content,catalog.change,write,租户,等计划,Db03Content,modules/content/public.ts:570
+T52,content,catalog.get,one,租户,等计划,Db03Content,modules/content/public.ts:241 modules/content/public.ts:547 modules/content/public.ts:606
+T52,content,catalog.list,all,租户,调整,Db03Content,modules/content/public.ts:227 modules/content/public.ts:675
+T52,content,catalog.revoke,write,租户,等计划,Db03Content,modules/content/public.ts:599
+T52,content,catalog.submit,write,租户,等计划,Db03Content,modules/content/public.ts:521
+T52,content,catalog.totals,one,租户,新增,Db03Content,modules/content/public.ts:231
+T52,content,catalog.transfer,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:163 modules/content/public.ts:286 modules/content/public.ts:454 modules/content/public.ts:699
 T52,model,conn.change,write,租户,等计划,Db03Connections,modules/model/connections.ts:182
 T52,model,conn.clear,write,租户,等计划,Db03Connections,modules/model/connections.ts:190
 T52,model,conn.grant,one,租户,等计划,Db03Connections,modules/model/connections.ts:129 modules/model/connections.ts:228
@@ -147,64 +149,65 @@ T52,model,conn.issue,write,租户,等计划,Db03Connections,modules/model/connec
 T52,model,conn.list,all,租户,等计划,Db03Connections,modules/model/connections.ts:163
 T52,model,conn.save,write,租户,等计划,Db03Connections,modules/model/connections.ts:195
 T52,model,conn.start,write,租户,等计划,Db03Connections,modules/model/connections.ts:179
-T52,model,conn.version,one,租户,等计划,Db03Connections Db03Knowledge,modules/knowledge/public.ts:226 modules/knowledge/public.ts:246 modules/model/connections.ts:108
+T52,model,conn.version,one,租户,等计划,Db03Connections Db03Knowledge,modules/knowledge/public.ts:229 modules/knowledge/public.ts:249 modules/model/connections.ts:108
 T52,release,grant.accept,write,租户,等计划,Db03Bindings,modules/release/bindings.ts:296
-T52,release,grant.change,write,租户,等计划,Db03Bindings Db03Deployments,modules/release/bindings.ts:236 modules/release/bindings.ts:274 modules/release/bindings.ts:371 modules/release/bindings.ts:384 modules/release/deployments.ts:200 modules/release/deployments.ts:227
-T52,release,grant.clearPilot,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:250
-T52,release,grant.currentPilot,one,租户,等计划,Db03Deployments,modules/release/deployments.ts:248
+T52,release,grant.change,write,租户,等计划,Db03Bindings Db03Deployments,modules/release/bindings.ts:236 modules/release/bindings.ts:274 modules/release/bindings.ts:371 modules/release/bindings.ts:384 modules/release/deployments.ts:202 modules/release/deployments.ts:229
+T52,release,grant.clearPilot,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:252
+T52,release,grant.currentPilot,one,租户,等计划,Db03Deployments,modules/release/deployments.ts:250
 T52,release,grant.direct,one,租户,等计划,Db03Bindings,modules/release/bindings.ts:424
 T52,release,grant.fund,write,租户,等计划,Db03Budget,modules/budget/budget.ts:471
 T52,release,grant.funding,one,租户,等计划,Db03Budget,modules/budget/budget.ts:504
-T52,release,grant.get,one,租户,等计划,Db03AuthoringSites Db03Bindings Db03Budget Db03Capabilities Db03StaffAssignments,modules/authoring/sites.ts:132 modules/authoring/sites.ts:374 modules/budget/budget.ts:398 modules/budget/budget.ts:488 modules/capabilities/service.ts:219 modules/release/bindings.ts:96 modules/staff/directory.ts:386
-T52,release,grant.isPilot,one,租户,等计划,Db03Deployments,modules/release/deployments.ts:164
+T52,release,grant.get,one,租户,等计划,Db03AuthoringSites Db03Bindings Db03Budget Db03Capabilities Db03StaffAssignments,modules/authoring/sites.ts:138 modules/authoring/sites.ts:380 modules/budget/budget.ts:398 modules/budget/budget.ts:488 modules/capabilities/service.ts:223 modules/release/bindings.ts:96 modules/staff/directory.ts:386
+T52,release,grant.isPilot,one,租户,等计划,Db03Deployments,modules/release/deployments.ts:166
 T52,release,grant.issue,write,租户,等计划,Db03Bindings,modules/release/bindings.ts:478
 T52,release,grant.list,all,租户,等计划,Db03Bindings,modules/release/bindings.ts:99
-T52,release,grant.member,one,租户,等计划,AgentPlan Db03Agents Db03Bindings Db03CreationDependencies Db03Deployments Db03Funding Db03JobRecipients Db03Releases,modules/budget/funding.ts:15 modules/creation/dependencies.ts:175 modules/creation/dependencies.ts:207 modules/jobs/recipients.ts:130 modules/jobs/recipients.ts:205 modules/release/agents.ts:566 modules/release/bindings.ts:108 modules/release/bindings.ts:115 modules/release/bindings.ts:137 modules/release/deployments.ts:269 modules/release/deployments.ts:337 modules/release/plan.ts:29 modules/release/releases.ts:607
+T52,release,grant.member,one,租户,等计划,AgentPlan Db03Agents Db03Bindings Db03CreationDependencies Db03Deployments Db03Funding Db03JobRecipients Db03Releases,modules/budget/funding.ts:15 modules/creation/dependencies.ts:175 modules/creation/dependencies.ts:207 modules/jobs/recipients.ts:130 modules/jobs/recipients.ts:205 modules/release/agents.ts:566 modules/release/bindings.ts:108 modules/release/bindings.ts:115 modules/release/bindings.ts:137 modules/release/deployments.ts:271 modules/release/deployments.ts:339 modules/release/plan.ts:29 modules/release/releases.ts:607
 T52,release,grant.narrow,write,租户,等计划,Db03Bindings,modules/release/bindings.ts:304
-T52,release,grant.pilot,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:280
+T52,release,grant.pilot,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:282
 T52,release,grant.restrict,write,租户,等计划,Db03Bindings,modules/release/bindings.ts:328
-T52,release,grant.scope,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:209
-T52,release,grant.select,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:292
-T52,release,grant.selection,one,租户,等计划,Db03Deployments,modules/release/deployments.ts:138
+T52,release,grant.scope,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:211
+T52,release,grant.select,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:294
+T52,release,grant.selection,one,租户,等计划,Db03Deployments,modules/release/deployments.ts:140
 T52,release,grant.sponsor,write,租户,等计划,Db03Bindings,modules/release/bindings.ts:261
 T52,release,grant.sponsors,all,租户,等计划,Db03Bindings,modules/release/bindings.ts:170
-T52,release,grant.stop,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:225
+T52,release,grant.stop,write,租户,等计划,Db03Deployments,modules/release/deployments.ts:227
 T52,release,grant.unsponsor,write,租户,等计划,Db03Bindings,modules/release/bindings.ts:272
-T52,release,grant.visible,all,租户,等计划,Db03Deployments,modules/release/deployments.ts:393
+T52,release,grant.visible,all,租户,调整,Db03Deployments,modules/release/deployments.ts:395
 T52,release,index.agents,all,租户,新增,CatalogSnapshot,modules/catalog/snapshot.ts:87
 T52,release,index.deployments,all,租户,新增,CatalogSnapshot,modules/catalog/snapshot.ts:90
 T52,knowledge,index.knowledge,all,租户,新增,CatalogSnapshot,modules/catalog/snapshot.ts:110
 T52,content,index.offers,all,租户,新增,CatalogSnapshot,modules/catalog/snapshot.ts:68
 T52,content,index.skills,all,租户,新增,CatalogSnapshot,modules/catalog/snapshot.ts:64
 T52,content,index.souls,all,租户,新增,CatalogSnapshot,modules/catalog/snapshot.ts:64
-T52,knowledge,kb.allow,one,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:312 modules/knowledge/public.ts:336
-T52,knowledge,kb.authorize,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:405 modules/knowledge/public.ts:415
-T52,knowledge,kb.binding,one,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:241 modules/knowledge/public.ts:300 modules/knowledge/public.ts:306 modules/knowledge/public.ts:330
-T52,knowledge,kb.chatBasis,one,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:451
-T52,knowledge,kb.chatSources,all,租户,等计划,Db03GovernanceTrace Db03JobAccess,modules/governance/trace.ts:199 modules/jobs/records.ts:345
-T52,knowledge,kb.cite,one,租户,等计划,Db03GovernanceTrace Db03Knowledge,modules/governance/trace.ts:204 modules/knowledge/public.ts:443
-T52,knowledge,kb.consume,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:368
-T52,knowledge,kb.create,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:371
-T52,knowledge,kb.disable,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:346
-T52,knowledge,kb.doc,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:712
-T52,knowledge,kb.event,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:428
-T52,knowledge,kb.finish,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:588
-T52,knowledge,kb.folder,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:424
+T52,knowledge,kb.allow,one,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:315 modules/knowledge/public.ts:339
+T52,knowledge,kb.authorize,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:408 modules/knowledge/public.ts:418
+T52,knowledge,kb.binding,one,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:244 modules/knowledge/public.ts:303 modules/knowledge/public.ts:309 modules/knowledge/public.ts:333
+T52,knowledge,kb.chatBasis,,,删除,,
+T52,knowledge,kb.chatSources,all,租户,等计划,Db03GovernanceTrace Db03JobAccess,modules/governance/trace.ts:207 modules/jobs/records.ts:394
+T52,knowledge,kb.cite,one,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:212
+T52,knowledge,kb.cites,all,租户,新增,Db03Knowledge,modules/knowledge/public.ts:449
+T52,knowledge,kb.consume,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:371
+T52,knowledge,kb.create,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:374
+T52,knowledge,kb.disable,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:349
+T52,knowledge,kb.doc,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:727
+T52,knowledge,kb.event,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:431
+T52,knowledge,kb.finish,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:603
+T52,knowledge,kb.folder,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:427
 T52,knowledge,kb.interrupted,write,租户,调整,Db03Business,bootstrap/platform.ts:83
 T52,knowledge,kb.issue,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:189
-T52,knowledge,kb.lineage,write,租户,等计划,Db03Jobs Db03KnowledgeCalls,modules/jobs/public.ts:380 modules/knowledge/public.ts:681 modules/knowledge/public.ts:691
+T52,knowledge,kb.lineage,write,租户,等计划,Db03Jobs Db03KnowledgeCalls,modules/jobs/public.ts:380 modules/knowledge/public.ts:696 modules/knowledge/public.ts:706
 T52,knowledge,kb.package,write,安装或入口定位,等计划,Db03Knowledge,modules/knowledge/public.ts:157
-T52,knowledge,kb.page,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:720
-T52,knowledge,kb.proof,one,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:353
-T52,knowledge,kb.read,one,租户,等计划,Db03Budget Db03KnowledgeCalls,modules/budget/budget.ts:689 modules/knowledge/public.ts:564
-T52,knowledge,kb.repair,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:381
-T52,knowledge,kb.scope,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:396
-T52,knowledge,kb.snapshot,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:672
-T52,knowledge,kb.test,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:643
+T52,knowledge,kb.page,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:735
+T52,knowledge,kb.proof,one,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:356
+T52,knowledge,kb.read,one,租户,等计划,Db03Budget Db03KnowledgeCalls,modules/budget/budget.ts:689 modules/knowledge/public.ts:572
+T52,knowledge,kb.repair,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:384
+T52,knowledge,kb.scope,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:399
+T52,knowledge,kb.snapshot,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:687
+T52,knowledge,kb.test,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:658
 T52,knowledge,kb.traceJobs,all,租户,新增,Db03GovernanceOrigins,modules/governance/origins.ts:98
 T52,knowledge,kb.unissue,write,租户,等计划,Db03Knowledge,modules/knowledge/public.ts:197
-T52,knowledge,kb.use,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:537
-T52,knowledge,kb.version,one,租户,等计划,Db03Knowledge Db03KnowledgeCalls,modules/knowledge/public.ts:185 modules/knowledge/public.ts:718
+T52,knowledge,kb.use,write,租户,等计划,Db03KnowledgeCalls,modules/knowledge/public.ts:545
+T52,knowledge,kb.version,one,租户,等计划,Db03Knowledge Db03KnowledgeCalls,modules/knowledge/public.ts:185 modules/knowledge/public.ts:733
 T52,release,model.candidateImpact,all,租户,等计划,Db03Model,modules/model/models.ts:135
 T52,model,model.change,write,租户,等计划,Db03Model,modules/model/models.ts:267
 T52,model,model.choose,write,租户,等计划,Db03Model,modules/model/models.ts:248
@@ -222,31 +225,31 @@ T52,model,model.runs,all,租户,等计划,Db03Model,modules/model/models.ts:88
 T52,model,model.save,write,租户,等计划,Db03Model,modules/model/models.ts:184
 T52,model,model.settings,one,租户,等计划,Db03Agents Db03Model,modules/model/models.ts:82 modules/release/agents.ts:291
 T52,model,model.version,one,租户,等计划,Db03Budget Db03Model,modules/budget/budget.ts:683 modules/model/models.ts:105
-T52,content,policy.change,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:441 modules/content/public.ts:538 modules/release/bindings.ts:218 modules/release/bindings.ts:353
-T52,content,policy.changeGrant,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:450 modules/content/public.ts:547 modules/release/bindings.ts:227 modules/release/bindings.ts:362
-T52,content,policy.grant,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:411 modules/content/public.ts:465 modules/release/bindings.ts:466
-T52,content,policy.start,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:401 modules/content/public.ts:455 modules/release/bindings.ts:456
+T52,content,policy.change,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:447 modules/content/public.ts:582 modules/release/bindings.ts:218 modules/release/bindings.ts:353
+T52,content,policy.changeGrant,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:456 modules/content/public.ts:591 modules/release/bindings.ts:227 modules/release/bindings.ts:362
+T52,content,policy.grant,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:417 modules/content/public.ts:509 modules/release/bindings.ts:466
+T52,content,policy.start,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content,modules/authoring/sites.ts:407 modules/content/public.ts:499 modules/release/bindings.ts:456
 T52,knowledge,recovery.knowledge,all,租户,等计划,Db03GovernanceRecovery,modules/governance/recovery.ts:243
-T52,content,review.decide,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content Db03Releases,modules/authoring/sites.ts:497 modules/content/public.ts:512 modules/release/bindings.ts:205 modules/release/releases.ts:579
-T52,content,review.start,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content Db03Releases,modules/authoring/sites.ts:389 modules/content/public.ts:443 modules/release/bindings.ts:444 modules/release/releases.ts:517
-T52,content,skill.file,write,租户,等计划,Db03Content,modules/content/public.ts:342
-T52,content,skill.freeze,write,租户,等计划,Db03Content,modules/content/public.ts:328
-T52,content,skill.latest,one,租户,等计划,Db03Content,modules/content/public.ts:140 modules/content/public.ts:222 modules/content/public.ts:238 modules/content/public.ts:308 modules/content/public.ts:602
-T52,content,skill.list,all,租户,等计划,Db03Content,modules/content/public.ts:118
-T52,content,skill.publish,write,租户,等计划,Db03Content,modules/content/public.ts:368
-T52,content,skill.receipt,write,租户,等计划,Db03Content,modules/content/public.ts:355
-T52,content,skill.save,write,租户,等计划,Db03Content,modules/content/public.ts:277
-T52,content,skill.version,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:149 modules/content/public.ts:175 modules/content/public.ts:649 modules/content/public.ts:667
-T52,content,soul.latest,one,租户,等计划,Db03Content,modules/content/public.ts:141 modules/content/public.ts:239 modules/content/public.ts:309 modules/content/public.ts:603
-T52,content,soul.list,all,租户,等计划,Db03Content,modules/content/public.ts:118
-T52,content,soul.publish,write,租户,等计划,Db03Content,modules/content/public.ts:376
-T52,content,soul.save,write,租户,等计划,Db03Content,modules/content/public.ts:288
-T52,content,soul.version,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:149 modules/content/public.ts:181 modules/content/public.ts:655 modules/content/public.ts:673
+T52,content,review.decide,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content Db03Releases,modules/authoring/sites.ts:503 modules/content/public.ts:556 modules/release/bindings.ts:205 modules/release/releases.ts:579
+T52,content,review.start,write,租户,等计划,Db03AuthoringSites Db03Bindings Db03Content Db03Releases,modules/authoring/sites.ts:395 modules/content/public.ts:487 modules/release/bindings.ts:444 modules/release/releases.ts:517
+T52,content,skill.file,write,租户,等计划,Db03Content,modules/content/public.ts:386
+T52,content,skill.freeze,write,租户,等计划,Db03Content,modules/content/public.ts:372
+T52,content,skill.latest,one,租户,等计划,Db03Content,modules/content/public.ts:138 modules/content/public.ts:266 modules/content/public.ts:282 modules/content/public.ts:352 modules/content/public.ts:646
+T52,content,skill.list,all,租户,等计划,Db03Content,modules/content/public.ts:116
+T52,content,skill.publish,write,租户,等计划,Db03Content,modules/content/public.ts:412
+T52,content,skill.receipt,write,租户,等计划,Db03Content,modules/content/public.ts:399
+T52,content,skill.save,write,租户,等计划,Db03Content,modules/content/public.ts:321
+T52,content,skill.version,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:153 modules/content/public.ts:188 modules/content/public.ts:703 modules/content/public.ts:721
+T52,content,soul.latest,one,租户,等计划,Db03Content,modules/content/public.ts:139 modules/content/public.ts:283 modules/content/public.ts:353 modules/content/public.ts:647
+T52,content,soul.list,all,租户,等计划,Db03Content,modules/content/public.ts:116
+T52,content,soul.publish,write,租户,等计划,Db03Content,modules/content/public.ts:420
+T52,content,soul.save,write,租户,等计划,Db03Content,modules/content/public.ts:332
+T52,content,soul.version,one,租户,等计划,Db03Capabilities Db03Content,modules/capabilities/service.ts:153 modules/content/public.ts:194 modules/content/public.ts:709 modules/content/public.ts:727
 T52,model,test.allocate,write,租户,等计划,Db03Releases,modules/release/releases.ts:255
-T52,model,test.finish,write,租户,等计划,Db03KnowledgeCalls Db03Model Db03Releases,modules/knowledge/public.ts:591 modules/model/models.ts:426 modules/release/releases.ts:406
+T52,model,test.finish,write,租户,等计划,Db03KnowledgeCalls Db03Model Db03Releases,modules/knowledge/public.ts:606 modules/model/models.ts:426 modules/release/releases.ts:406
 T52,model,test.get,one,租户,等计划,Db03Model,modules/model/models.ts:203 modules/model/models.ts:307
 T52,model,test.release,write,租户,等计划,Db03Releases,modules/release/releases.ts:407
-T52,model,test.start,write,租户,等计划,Db03KnowledgeCalls Db03Model Db03Releases,modules/knowledge/public.ts:517 modules/model/models.ts:289 modules/release/releases.ts:228
+T52,model,test.start,write,租户,等计划,Db03KnowledgeCalls Db03Model Db03Releases,modules/knowledge/public.ts:525 modules/model/models.ts:289 modules/release/releases.ts:228
 T53,a2a,a2a.accept,write,租户,等计划,Db03A2aInbound,modules/a2a/inbound.ts:234
 T53,a2a,a2a.bind,write,租户,等计划,Db03A2a,modules/a2a/public.ts:150
 T53,a2a,a2a.byJob,one,租户,等计划,Db03A2aInbound,modules/a2a/inbound.ts:255
@@ -261,12 +264,13 @@ T53,a2a,a2a.unresolved,all,租户,等计划,Db03A2a,modules/a2a/public.ts:286
 T53,jobs,chat.advance,write,租户,等计划,Db03Jobs,modules/jobs/public.ts:258
 T53,jobs,chat.bind,write,租户,等计划,Db03Jobs,modules/jobs/public.ts:283
 T53,jobs,chat.create,write,租户,等计划,Db03Jobs,modules/jobs/public.ts:272
-T53,jobs,chat.get,one,租户,等计划,Db03A2aInbound Db03JobAccess Db03JobRecipients Db03Jobs,modules/a2a/inbound.ts:221 modules/jobs/public.ts:118 modules/jobs/public.ts:249 modules/jobs/public.ts:457 modules/jobs/recipients.ts:204 modules/jobs/records.ts:280 modules/jobs/records.ts:325
+T53,jobs,chat.forJobs,all,租户,新增,Db03JobAccess,modules/jobs/records.ts:344
+T53,jobs,chat.get,one,租户,等计划,Db03A2aInbound Db03JobAccess Db03JobRecipients Db03Jobs,modules/a2a/inbound.ts:221 modules/jobs/public.ts:118 modules/jobs/public.ts:249 modules/jobs/public.ts:457 modules/jobs/recipients.ts:204 modules/jobs/records.ts:276 modules/jobs/records.ts:373
 T53,collaboration,collab.change,write,租户,等计划,Db03A2a Db03ChildRuns Db03Collaboration,modules/a2a/public.ts:437 modules/collaboration/children.ts:304 modules/collaboration/public.ts:96
 T53,collaboration,collab.child,one,租户,等计划,Db03ChildRuns,modules/collaboration/children.ts:185 modules/collaboration/children.ts:209
 T53,collaboration,collab.consume,write,租户,等计划,Db03ChildRuns,modules/collaboration/children.ts:61
 T53,collaboration,collab.costOrigins,all,租户,等计划,Db03StaffCosts,modules/staff/costs.ts:134
-T53,collaboration,collab.items,all,租户,等计划,Db03Collaboration Db03GovernanceTrace,modules/collaboration/public.ts:75 modules/governance/trace.ts:248
+T53,collaboration,collab.items,all,租户,等计划,Db03Collaboration Db03GovernanceTrace,modules/collaboration/public.ts:75 modules/governance/trace.ts:256
 T53,collaboration,collab.link,write,租户,等计划,Db03Collaborators,modules/release/collaborators.ts:105
 T53,collaboration,collab.links,all,租户,等计划,Db03Collaborators,modules/release/collaborators.ts:67
 T53,collaboration,collab.parent,one,租户,等计划,Db03Collaboration,modules/collaboration/public.ts:69
@@ -280,48 +284,48 @@ T53,collaboration,collab.start,write,租户,等计划,Db03A2a Db03ChildRuns,modu
 T53,collaboration,collab.traceOwners,all,租户,新增,Db03GovernanceOrigins,modules/governance/origins.ts:76
 T53,collaboration,collab.wait,one,租户,等计划,Db03Collaboration,modules/collaboration/public.ts:89 modules/collaboration/public.ts:92
 T53,jobs,enterprise.todo,all,租户,等计划,Db03EnterpriseOrders,modules/enterprise/orders.ts:53
-T53,jobs,job.advance,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:78
-T53,jobs,job.answer,one,租户,等计划,Db03JobEvents Db03JobRecipients Db03Jobs,modules/jobs/events.ts:109 modules/jobs/events.ts:129 modules/jobs/events.ts:172 modules/jobs/recipients.ts:165 modules/jobs/records.ts:235
+T53,jobs,job.advance,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:81
+T53,jobs,job.answer,one,租户,等计划,Db03JobEvents Db03JobRecipients Db03Jobs,modules/jobs/events.ts:120 modules/jobs/events.ts:146 modules/jobs/events.ts:189 modules/jobs/recipients.ts:165 modules/jobs/records.ts:231
 T53,jobs,job.attach,write,租户,等计划,Db03JobFiles,modules/jobs/files.ts:135
 T53,jobs,job.attempt,write,租户,等计划,Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/jobs/intake.ts:212 modules/jobs/public.ts:350 modules/jobs/public.ts:550 modules/jobs/purchase.ts:52
-T53,jobs,job.attemptState,write,租户,等计划,Db03IntakeReport Db03JobEvents Db03PurchaseSteps,modules/jobs/events.ts:89 modules/jobs/intake.ts:202 modules/jobs/purchase.ts:42
+T53,jobs,job.attemptState,write,租户,等计划,Db03IntakeReport Db03JobEvents Db03PurchaseSteps,modules/jobs/events.ts:92 modules/jobs/intake.ts:202 modules/jobs/purchase.ts:42
 T53,jobs,job.basisImpact,one,租户,等计划,Db03Bindings,modules/release/bindings.ts:158
 T53,jobs,job.byExecution,one,租户,调整,Db03Jobs Db03RuntimeLease,modules/jobs/execution.ts:63 modules/runtime/leases.ts:192
 T53,jobs,job.changeStep,write,租户,等计划,Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/jobs/execution.ts:218 modules/jobs/intake.ts:184 modules/jobs/intake.ts:269 modules/jobs/public.ts:650 modules/jobs/purchase.ts:118 modules/jobs/purchase.ts:84
 T53,jobs,job.command,write,租户,等计划,Db03IntakeReport Db03Jobs,modules/jobs/intake.ts:235 modules/jobs/public.ts:474
 T53,jobs,job.deliver,write,租户,等计划,Db03JobRecipients,modules/jobs/recipients.ts:110
-T53,jobs,job.dropPartial,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:154
-T53,jobs,job.emit,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:63
+T53,jobs,job.dropPartial,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:171
+T53,jobs,job.emit,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:66
 T53,jobs,job.endWait,write,租户,等计划,Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/jobs/intake.ts:257 modules/jobs/public.ts:494 modules/jobs/public.ts:560 modules/jobs/public.ts:664 modules/jobs/purchase.ts:136 modules/jobs/purchase.ts:143
-T53,jobs,job.events,all,租户,等计划,Db03JobEvents,modules/jobs/events.ts:113
-T53,jobs,job.execution,one,租户,等计划,Db03GovernanceLog Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/governance/log.ts:176 modules/jobs/intake.ts:200 modules/jobs/public.ts:447 modules/jobs/public.ts:470 modules/jobs/purchase.ts:39 modules/jobs/records.ts:187
+T53,jobs,job.events,all,租户,等计划,Db03JobEvents,modules/jobs/events.ts:130
+T53,jobs,job.execution,one,租户,等计划,Db03GovernanceLog Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/governance/log.ts:176 modules/jobs/intake.ts:200 modules/jobs/public.ts:447 modules/jobs/public.ts:470 modules/jobs/purchase.ts:39 modules/jobs/records.ts:183
 T53,jobs,job.file,one,租户,等计划,Db03JobFiles,modules/jobs/files.ts:117
-T53,jobs,job.fileUses,all,租户,等计划,Db03Jobs,modules/jobs/records.ts:119
-T53,jobs,job.files,all,租户,等计划,Db03IntakeReport Db03JobFiles Db03JobRecipients Db03Jobs,modules/jobs/files.ts:139 modules/jobs/intake.ts:86 modules/jobs/public.ts:535 modules/jobs/recipients.ts:239 modules/jobs/records.ts:183 modules/jobs/records.ts:226
-T53,jobs,job.get,one,租户,等计划,Db03Budget Db03EnterpriseOrders Db03EnterpriseShipment Db03GovernanceLog Db03JobAccess Db03JobEvents Db03JobRecipients Db03Jobs,modules/budget/budget.ts:357 modules/enterprise/delivery.ts:138 modules/enterprise/shipment.ts:147 modules/governance/log.ts:225 modules/jobs/events.ts:98 modules/jobs/public.ts:405 modules/jobs/public.ts:490 modules/jobs/public.ts:538 modules/jobs/public.ts:612 modules/jobs/recipients.ts:156 modules/jobs/recipients.ts:93 modules/jobs/records.ts:316
-T53,jobs,job.history,all,租户,等计划,Db03Jobs,modules/jobs/records.ts:137
+T53,jobs,job.fileUses,all,租户,等计划,Db03Jobs,modules/jobs/records.ts:115
+T53,jobs,job.files,all,租户,等计划,Db03IntakeReport Db03JobFiles Db03JobRecipients Db03Jobs,modules/jobs/files.ts:139 modules/jobs/intake.ts:86 modules/jobs/public.ts:535 modules/jobs/recipients.ts:239 modules/jobs/records.ts:179 modules/jobs/records.ts:222
+T53,jobs,job.get,one,租户,等计划,Db03Budget Db03EnterpriseOrders Db03EnterpriseShipment Db03GovernanceLog Db03JobAccess Db03JobEvents Db03JobRecipients Db03Jobs,modules/budget/budget.ts:357 modules/enterprise/delivery.ts:137 modules/enterprise/shipment.ts:147 modules/governance/log.ts:225 modules/jobs/events.ts:101 modules/jobs/public.ts:405 modules/jobs/public.ts:490 modules/jobs/public.ts:538 modules/jobs/public.ts:612 modules/jobs/recipients.ts:156 modules/jobs/recipients.ts:93 modules/jobs/records.ts:312
+T53,jobs,job.history,all,租户,等计划,Db03Jobs,modules/jobs/records.ts:133
 T53,jobs,job.inbox,all,租户,等计划,Db03JobRecipients,modules/jobs/recipients.ts:173
 T53,jobs,job.input,write,租户,等计划,Db03Jobs,modules/jobs/public.ts:360 modules/jobs/public.ts:503
-T53,jobs,job.inputs,all,租户,等计划,Db03Collaboration Db03JobRecipients Db03Jobs,modules/collaboration/public.ts:177 modules/jobs/recipients.ts:240 modules/jobs/records.ts:355
-T53,jobs,job.item,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:54
+T53,jobs,job.inputs,all,租户,等计划,Db03Collaboration Db03JobRecipients Db03Jobs,modules/collaboration/public.ts:177 modules/jobs/recipients.ts:240 modules/jobs/records.ts:404
+T53,jobs,job.item,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:57
 T53,jobs,job.new,write,租户,等计划,Db03Jobs,modules/jobs/public.ts:329
 T53,jobs,job.node,write,租户,等计划,Db03Jobs,modules/jobs/execution.ts:138
 T53,jobs,job.original,one,租户,等计划,Db03Jobs,modules/jobs/public.ts:101 modules/jobs/public.ts:199
 T53,jobs,job.purchase,one,租户,等计划,Db03GovernanceLog Db03PurchaseSteps,modules/governance/log.ts:230 modules/jobs/purchase.ts:17
 T53,jobs,job.readyCalls,all,租户,新增,Db03Enterprise,modules/enterprise/service.ts:164
 T53,jobs,job.rebind,write,租户,等计划,Db03Jobs,modules/jobs/public.ts:50 modules/jobs/public.ts:518 modules/jobs/public.ts:562 modules/jobs/public.ts:618
-T53,jobs,job.receipt,write,租户,等计划,Db03IntakeReport Db03JobEvents Db03Jobs,modules/jobs/events.ts:159 modules/jobs/execution.ts:246 modules/jobs/intake.ts:297
+T53,jobs,job.receipt,write,租户,等计划,Db03IntakeReport Db03JobEvents Db03Jobs,modules/jobs/events.ts:176 modules/jobs/execution.ts:246 modules/jobs/intake.ts:297
 T53,jobs,job.received,one,租户,等计划,Db03JobRecipients,modules/jobs/recipients.ts:82
-T53,jobs,job.recent,all,租户,等计划,Db03Jobs,modules/jobs/records.ts:105
+T53,jobs,job.recent,all,租户,等计划,Db03JobAccess,modules/jobs/records.ts:325
 T53,jobs,job.recipient,one,租户,等计划,Db03JobRecipients,modules/jobs/recipients.ts:144 modules/jobs/recipients.ts:61
-T53,jobs,job.sequence,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:52
-T53,jobs,job.snapshot,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:143
-T53,jobs,job.source,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:47
+T53,jobs,job.sequence,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:55
+T53,jobs,job.snapshot,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:160
+T53,jobs,job.source,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:50
 T53,jobs,job.started,,,删除,,
 T53,jobs,job.step,write,租户,等计划,Db03AuthoringIntake Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/authoring/intake.ts:321 modules/jobs/execution.ts:110 modules/jobs/intake.ts:267 modules/jobs/intake.ts:312 modules/jobs/public.ts:392 modules/jobs/public.ts:542 modules/jobs/purchase.ts:64
-T53,jobs,job.stepInfo,one,租户,等计划,Db03GovernanceLog Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/governance/log.ts:231 modules/jobs/execution.ts:53 modules/jobs/intake.ts:265 modules/jobs/intake.ts:84 modules/jobs/intake.ts:90 modules/jobs/public.ts:629 modules/jobs/purchase.ts:21 modules/jobs/purchase.ts:28 modules/jobs/records.ts:204
-T53,jobs,job.stream,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:48
-T53,jobs,job.subjects,one,租户,等计划,Db03JobAccess,modules/jobs/records.ts:338
+T53,jobs,job.stepInfo,one,租户,等计划,Db03GovernanceLog Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/governance/log.ts:231 modules/jobs/execution.ts:53 modules/jobs/intake.ts:265 modules/jobs/intake.ts:84 modules/jobs/intake.ts:90 modules/jobs/public.ts:629 modules/jobs/purchase.ts:21 modules/jobs/purchase.ts:28 modules/jobs/records.ts:200
+T53,jobs,job.stream,write,租户,等计划,Db03JobEvents,modules/jobs/events.ts:51
+T53,jobs,job.subjects,one,租户,等计划,Db03JobAccess,modules/jobs/records.ts:387
 T53,jobs,job.submit,write,租户,等计划,Db03Jobs,modules/jobs/public.ts:409
 T53,jobs,job.upload,write,租户,等计划,Db03JobFiles,modules/jobs/files.ts:101
 T53,jobs,job.wait,write,租户,等计划,Db03IntakeReport Db03Jobs Db03PurchaseSteps,modules/jobs/execution.ts:111 modules/jobs/intake.ts:315 modules/jobs/purchase.ts:73
@@ -426,7 +430,7 @@ T54,budget,budget.balance,one,租户,等计划,Db03Budget,modules/budget/budget.
 T54,budget,budget.baseline,write,租户,等计划,Db03Budget,modules/budget/budget.ts:259
 T54,budget,budget.baselines,all,租户,等计划,Db03Budget,modules/budget/budget.ts:155
 T54,budget,budget.baselinesAt,all,租户,等计划,Db03Budget,modules/budget/budget.ts:156
-T54,budget,budget.call,one,租户,调整,Db03Budget Db03GovernanceLog Db03GovernanceTrace Db03StaffCosts$Costs,modules/budget/budget.ts:404 modules/budget/budget.ts:513 modules/governance/log.ts:257 modules/governance/trace.ts:268 modules/staff/costs.ts:112
+T54,budget,budget.call,one,租户,调整,Db03Budget Db03GovernanceLog Db03GovernanceTrace Db03StaffCosts$Costs,modules/budget/budget.ts:404 modules/budget/budget.ts:513 modules/governance/log.ts:257 modules/governance/trace.ts:276 modules/staff/costs.ts:112
 T54,budget,budget.clear,write,租户,等计划,Db03Budget,modules/budget/budget.ts:552
 T54,budget,budget.correct,write,租户,等计划,Db03Budget,modules/budget/budget.ts:759
 T54,budget,budget.decide,write,租户,等计划,Db03Budget,modules/budget/budget.ts:324
@@ -470,31 +474,31 @@ T54,budget,budget.thresholdGet,one,租户,等计划,Db03Budget Db03Rates,modules
 T54,enterprise,enterprise.billedCall,one,租户,新增,Db03GovernanceOrigins,modules/governance/origins.ts:60
 T54,enterprise,enterprise.byOperation,one,租户,等计划,Db03EnterpriseOrders,modules/enterprise/ledger.ts:217 modules/enterprise/orders.ts:376
 T54,enterprise,enterprise.byReceipt,one,租户,等计划,Db03EnterpriseOrders,modules/enterprise/orders.ts:369
-T54,enterprise,enterprise.call,one,租户,等计划,Db03EnterpriseOrders Db03GovernanceLog Db03GovernanceTrace Db03Onboarding,modules/enterprise/ledger.ts:163 modules/governance/log.ts:243 modules/governance/trace.ts:231 modules/onboarding/service.ts:123
+T54,enterprise,enterprise.call,one,租户,等计划,Db03EnterpriseOrders Db03GovernanceLog Db03GovernanceTrace Db03Onboarding,modules/enterprise/ledger.ts:163 modules/governance/log.ts:243 modules/governance/trace.ts:239 modules/onboarding/service.ts:123
 T54,enterprise,enterprise.cancellableReads,all,租户,新增,Db03Enterprise,modules/enterprise/service.ts:171
-T54,enterprise,enterprise.claim,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:339 modules/enterprise/shipment.ts:143
+T54,enterprise,enterprise.claim,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:348 modules/enterprise/shipment.ts:143
 T54,enterprise,enterprise.confirm,write,租户,等计划,Db03EnterpriseOrders,modules/enterprise/ledger.ts:193
 T54,enterprise,enterprise.consume,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/callbacks.ts:120 modules/enterprise/shipment.ts:314
-T54,enterprise,enterprise.consumed,one,租户,等计划,Db03EnterpriseOrders Db03GovernanceLog Db03GovernanceTrace,modules/enterprise/callbacks.ts:199 modules/enterprise/delivery.ts:269 modules/enterprise/ledger.ts:244 modules/governance/log.ts:237 modules/governance/trace.ts:237
+T54,enterprise,enterprise.consumed,one,租户,等计划,Db03EnterpriseOrders Db03GovernanceLog Db03GovernanceTrace,modules/enterprise/callbacks.ts:199 modules/enterprise/delivery.ts:278 modules/enterprise/ledger.ts:244 modules/governance/log.ts:237 modules/governance/trace.ts:245
 T54,enterprise,enterprise.costOrigins,all,租户,等计划,Db03StaffCosts,modules/staff/costs.ts:136
-T54,enterprise,enterprise.delivered,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:263 modules/enterprise/orders.ts:400 modules/enterprise/shipment.ts:259 modules/enterprise/site.ts:84
+T54,enterprise,enterprise.delivered,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:272 modules/enterprise/orders.ts:400 modules/enterprise/shipment.ts:259 modules/enterprise/site.ts:84
 T54,enterprise,enterprise.event,one,租户,等计划,Db03EnterpriseOrders,modules/enterprise/callbacks.ts:193
 T54,enterprise,enterprise.intent,write,租户,等计划,Db03EnterpriseOrders,modules/enterprise/ledger.ts:180
 T54,enterprise,enterprise.intentEvidence,one,租户,等计划,Db03EnterpriseShipment,modules/enterprise/shipment.ts:34
 T54,enterprise,enterprise.latest,one,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/orders.ts:396 modules/enterprise/shipment.ts:176 modules/enterprise/site.ts:81
-T54,enterprise,enterprise.lookup,one,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment Db03GovernanceLog,modules/enterprise/callbacks.ts:66 modules/enterprise/delivery.ts:257 modules/enterprise/shipment.ts:205 modules/enterprise/shipment.ts:289 modules/governance/log.ts:252
+T54,enterprise,enterprise.lookup,one,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment Db03GovernanceLog,modules/enterprise/callbacks.ts:66 modules/enterprise/delivery.ts:266 modules/enterprise/shipment.ts:205 modules/enterprise/shipment.ts:289 modules/governance/log.ts:252
 T54,enterprise,enterprise.original,one,租户,等计划,Db03EnterpriseOrders Db03EnterprisePurchase,modules/enterprise/orders.ts:154 modules/enterprise/purchase.ts:135 modules/enterprise/purchase.ts:71
 T54,enterprise,enterprise.originalEnvelope,one,租户,等计划,Db03EnterpriseOrders,modules/enterprise/orders.ts:325
 T54,enterprise,enterprise.outcome,write,租户,等计划,Db03EnterpriseOrders,modules/enterprise/ledger.ts:342
-T54,enterprise,enterprise.permit,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:117 modules/enterprise/shipment.ts:125
+T54,enterprise,enterprise.permit,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:116 modules/enterprise/shipment.ts:125
 T54,enterprise,enterprise.prepare,write,租户,等计划,Db03EnterpriseOrders Db03EnterprisePurchase,modules/enterprise/orders.ts:168 modules/enterprise/purchase.ts:151
 T54,enterprise,enterprise.prepareSite,write,租户,等计划,Db03EnterpriseOrders,modules/enterprise/site.ts:27
-T54,enterprise,enterprise.progress,one,租户,等计划,Db03EnterpriseOrders,modules/enterprise/delivery.ts:304
+T54,enterprise,enterprise.progress,one,租户,等计划,Db03EnterpriseOrders,modules/enterprise/delivery.ts:313
 T54,enterprise,enterprise.prove,write,租户,新增,Db03Enterprise,modules/enterprise/service.ts:300
 T54,enterprise,enterprise.purchaseOperation,one,租户,等计划,Db03EnterprisePurchase,modules/enterprise/purchase.ts:34
 T54,enterprise,enterprise.receive,write,租户,等计划,Db03EnterpriseOrders,modules/enterprise/callbacks.ts:207
 T54,enterprise,enterprise.retry,write,租户,等计划,Db03EnterprisePurchase,modules/enterprise/purchase.ts:228
-T54,enterprise,enterprise.send,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:107 modules/enterprise/shipment.ts:116
+T54,enterprise,enterprise.send,write,租户,等计划,Db03EnterpriseOrders Db03EnterpriseShipment,modules/enterprise/delivery.ts:106 modules/enterprise/shipment.ts:116
 T54,enterprise,enterprise.settled,write,租户,等计划,Db03EnterpriseOrders,modules/enterprise/ledger.ts:330
 T54,enterprise,enterprise.site,one,租户,等计划,Db03EnterpriseOrders,modules/enterprise/site.ts:48
 T54,enterprise,enterprise.storeReceipt,write,租户,等计划,Db03EnterpriseOrders,modules/enterprise/ledger.ts:308
@@ -646,35 +650,35 @@ T55,siteedit,siteedit.byId,one,租户,等计划,Db03AuthoringEdit,modules/author
 T55,siteedit,siteedit.checkpoint,write,租户,等计划,Db03AuthoringEdit,modules/authoring/edit.ts:213
 T55,siteedit,siteedit.fail,write,租户,等计划,Db03AuthoringEdit,modules/authoring/edit.ts:231
 T55,siteedit,siteedit.save,write,租户,等计划,Db03AuthoringEdit,modules/authoring/edit.ts:60
-T55,sites,sites.createVersion,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:270
-T55,sites,sites.decision,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:459
-T55,sites,sites.draft,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:285
-T55,sites,sites.get,one,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:102
-T55,sites,sites.list,all,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:238
-T55,sites,sites.preview,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:336
-T55,sites,sites.publication,one,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:163 modules/authoring/sites.ts:475 modules/authoring/sites.ts:491
-T55,sites,sites.request,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:423
-T55,sites,sites.review,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:512
-T55,sites,sites.start,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:309
-T55,sites,sites.submit,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:380
-T55,sites,sites.version,one,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:127
-T55,sites,sites.withdraw,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:358
-T55,governance,trace.alerts,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:280
-T55,governance,trace.attempts,all,租户,等计划,Db03GovernanceOrigins Db03GovernanceTrace,modules/governance/origins.ts:85 modules/governance/trace.ts:168
-T55,governance,trace.basis,one,租户,等计划,Db03GovernanceLog Db03GovernanceTrace,modules/governance/log.ts:168 modules/governance/trace.ts:154
+T55,sites,sites.createVersion,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:276
+T55,sites,sites.decision,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:465
+T55,sites,sites.draft,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:291
+T55,sites,sites.get,one,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:108
+T55,sites,sites.list,all,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:244
+T55,sites,sites.preview,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:342
+T55,sites,sites.publication,one,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:169 modules/authoring/sites.ts:481 modules/authoring/sites.ts:497
+T55,sites,sites.request,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:429
+T55,sites,sites.review,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:518
+T55,sites,sites.start,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:315
+T55,sites,sites.submit,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:386
+T55,sites,sites.version,one,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:133
+T55,sites,sites.withdraw,write,租户,等计划,Db03AuthoringSites,modules/authoring/sites.ts:364
+T55,governance,trace.alerts,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:288
+T55,governance,trace.attempts,all,租户,等计划,Db03GovernanceOrigins Db03GovernanceTrace,modules/governance/origins.ts:85 modules/governance/trace.ts:176
+T55,governance,trace.basis,one,租户,等计划,Db03GovernanceLog Db03GovernanceTrace,modules/governance/log.ts:168 modules/governance/trace.ts:162
 T55,governance,trace.candidateJobs,,,删除,,
 T55,governance,trace.charge,one,租户,新增,Db03GovernanceOrigins,modules/governance/origins.ts:22
 T55,governance,trace.citationOwners,all,租户,新增,Db03GovernanceOrigins,modules/governance/origins.ts:100
 T55,governance,trace.executionOwner,all,租户,等计划,Db03GovernanceOrigins,modules/governance/origins.ts:51
 T55,governance,trace.export,write,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:46
-T55,governance,trace.incidents,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:291
-T55,governance,trace.notices,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:311
+T55,governance,trace.incidents,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:299
+T55,governance,trace.notices,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:319
 T55,governance,trace.origins,,,删除,,
-T55,governance,trace.pending,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:80
-T55,governance,trace.search,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:114
+T55,governance,trace.pending,all,租户,调整,Db03GovernanceTrace,modules/governance/trace.ts:74
+T55,governance,trace.search,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:118
 T55,governance,trace.sentAttempt,all,租户,调整,Db03GovernanceOrigins,modules/governance/origins.ts:69
-T55,governance,trace.source,one,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:142
-T55,governance,trace.steps,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:228
+T55,governance,trace.source,one,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:150
+T55,governance,trace.steps,all,租户,等计划,Db03GovernanceTrace,modules/governance/trace.ts:236
 T55,governance,trace.toolOwner,one,租户,新增,Db03GovernanceOrigins,modules/governance/origins.ts:64
 T55,governance,trace.toolOwners,,,删除,,
 T55,governance,verification.advance,write,租户,等计划,Db03GovernanceQuality,modules/governance/quality.ts:371
@@ -690,39 +694,40 @@ T57,onboarding,onboarding.request,one,租户,新增,Db03Onboarding,modules/onboa
 T57,onboarding,onboarding.reserve,write,租户,新增,Db03Onboarding,modules/onboarding/service.ts:105
 T60,capabilities,capability.append,write,租户,新增,CapabilityEvents$Fact,modules/capabilities/events.ts:94
 T60,capabilities,capability.batch,all,租户,新增,CapabilityEvents,modules/capabilities/events.ts:51
-T60,capabilities,capability.get,one,租户,新增,CapabilityEvents$Fact Db03Catalog Db03CatalogOps,modules/capabilities/events.ts:240 modules/capabilities/events.ts:82 modules/catalog/public.ts:150 modules/catalog/public.ts:340 modules/catalogops/service.ts:309
-T60,capabilities,capability.head,one,租户,新增,CapabilityGateway,modules/capabilities/gateway.ts:137 modules/capabilities/gateway.ts:177
+T60,capabilities,capability.get,one,租户,新增,CapabilityEvents$Fact Db03Catalog Db03CatalogOps,modules/capabilities/events.ts:240 modules/capabilities/events.ts:82 modules/catalog/public.ts:402 modules/catalogops/service.ts:313
+T60,capabilities,capability.head,one,租户,新增,CapabilityGateway,modules/capabilities/gateway.ts:140 modules/capabilities/gateway.ts:180
 T60,capabilities,capability.put,write,租户,新增,CapabilityEvents$Fact,modules/capabilities/events.ts:91
-T60,capabilities,capability.receipt,one,租户,新增,CapabilityGateway,modules/capabilities/gateway.ts:77
-T60,capabilities,capability.receive,write,租户,新增,CapabilityGateway,modules/capabilities/gateway.ts:104
+T60,capabilities,capability.receipt,one,租户,新增,CapabilityGateway,modules/capabilities/gateway.ts:80
+T60,capabilities,capability.receive,write,租户,新增,CapabilityGateway,modules/capabilities/gateway.ts:107
 T60,capabilities,capability.scopes,all,租户,新增,CapabilityEvents,modules/capabilities/events.ts:205
-T62,catalog,index.advance,write,租户,新增,CatalogIndex CatalogSnapshot,modules/catalog/indexing.ts:393 modules/catalog/snapshot.ts:31 modules/catalog/snapshot.ts:40
-T62,catalog,index.blocked,all,租户,新增,Db03Catalog,modules/catalog/public.ts:162
-T62,catalog,index.checkpoint,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:354
-T62,catalog,index.cleaned,one,租户,新增,Db03Catalog,modules/catalog/public.ts:356
+T62,catalog,index.advance,write,租户,新增,CatalogIndex CatalogSnapshot,modules/catalog/indexing.ts:405 modules/catalog/snapshot.ts:31 modules/catalog/snapshot.ts:40
+T62,catalog,index.blocked,all,租户,新增,Db03Catalog,modules/catalog/public.ts:172
+T62,catalog,index.checkpoint,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:366
+T62,catalog,index.cleaned,one,租户,新增,Db03Catalog,modules/catalog/public.ts:418
 T62,catalog,index.cleanup,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:97
 T62,catalog,index.discover,write,租户,新增,CatalogSnapshot,modules/catalog/snapshot.ts:39
-T62,catalog,index.document,one,租户,新增,CatalogIndex,modules/catalog/indexing.ts:229 modules/catalog/indexing.ts:262
+T62,catalog,index.document,one,租户,新增,CatalogIndex,modules/catalog/indexing.ts:241 modules/catalog/indexing.ts:274
 T62,catalog,index.encode,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:160
 T62,catalog,index.erase,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:105
-T62,catalog,index.events,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:306
-T62,catalog,index.health,one,租户,新增,Db03Catalog,modules/catalog/public.ts:353
-T62,catalog,index.hits,all,租户,新增,Db03Catalog,modules/catalog/public.ts:204
-T62,catalog,index.index,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:271
+T62,catalog,index.events,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:318
+T62,catalog,index.health,one,租户,新增,Db03Catalog,modules/catalog/public.ts:415
+T62,catalog,index.hits,all,租户,新增,Db03Catalog,modules/catalog/public.ts:209
+T62,catalog,index.index,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:283
 T62,catalog,index.installed,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:109
-T62,catalog,index.load,one,租户,新增,CatalogIndex CatalogSnapshot,modules/catalog/indexing.ts:370 modules/catalog/snapshot.ts:19 modules/catalog/snapshot.ts:38
-T62,catalog,index.old,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:447
-T62,catalog,index.post,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:284
+T62,catalog,index.load,one,租户,新增,CatalogIndex CatalogSnapshot,modules/catalog/indexing.ts:382 modules/catalog/snapshot.ts:19 modules/catalog/snapshot.ts:38
+T62,catalog,index.old,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:459
+T62,catalog,index.post,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:296
 T62,catalog,index.process,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:148
 T62,catalog,index.remove,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:96
-T62,catalog,index.revoked,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:419
-T62,catalog,index.scope,one,租户,新增,CatalogIndex Db03Catalog,modules/catalog/indexing.ts:411 modules/catalog/public.ts:323 modules/catalog/public.ts:326
-T62,catalog,index.snapshot,all,租户,新增,CatalogIndex Db03Catalog,modules/catalog/indexing.ts:422 modules/catalog/public.ts:337
-T62,catalog,index.streams,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:298
-T62,catalog,index.tokens,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:222
-T62,catalog,index.track,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:433
+T62,catalog,index.revoked,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:431
+T62,catalog,index.scope,one,租户,新增,CatalogIndex Db03Catalog,modules/catalog/indexing.ts:423 modules/catalog/public.ts:385 modules/catalog/public.ts:388
+T62,catalog,index.snapshot,all,租户,新增,CatalogIndex Db03Catalog,modules/catalog/indexing.ts:434 modules/catalog/public.ts:399
+T62,catalog,index.streams,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:310
+T62,catalog,index.tokens,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:234
+T62,catalog,index.track,write,租户,新增,CatalogIndex,modules/catalog/indexing.ts:445
 T62,catalog,index.usage,one,租户,新增,CatalogIndex,modules/catalog/indexing.ts:143
-T62,catalog,index.vector,one,租户,新增,CatalogIndex,modules/catalog/indexing.ts:138 modules/catalog/indexing.ts:173
+T62,catalog,index.vector,one,租户,新增,CatalogIndex,modules/catalog/indexing.ts:138 modules/catalog/indexing.ts:227
+T62,catalog,index.vectors,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:178
 T62,catalog,index.work,one,租户,新增,CatalogIndex,modules/catalog/indexing.ts:140
 T64,creation,creation.adoptions,all,租户,新增,Db03Matching,modules/matching/service.ts:104
 T64,creation,creation.advance,write,租户,新增,Db03CreationDependencies,modules/creation/dependencies.ts:605
@@ -749,17 +754,17 @@ T71,upgrade,upgrade.option,one,租户,新增,Db03Upgrades,modules/upgrade/servic
 T71,upgrade,upgrade.options,all,租户,新增,Db03Upgrades,modules/upgrade/service.ts:148
 T71,upgrade,upgrade.result,one,租户,新增,Db03Upgrades,modules/upgrade/service.ts:279
 T71,upgrade,upgrade.trial,one,租户,新增,Db03Releases,modules/release/releases.ts:433
-T72,catalogops,catalogOps.approved,one,租户,新增,CatalogIndex Db03CatalogOps,modules/catalog/indexing.ts:236 modules/catalog/indexing.ts:253 modules/catalogops/service.ts:92
-T72,catalogops,catalogOps.changes,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:371
-T72,catalogops,catalogOps.decide,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:372
-T72,catalogops,catalogOps.description,one,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:327 modules/catalogops/service.ts:349
+T72,catalogops,catalogOps.approved,one,租户,新增,CatalogIndex Db03CatalogOps,modules/catalog/indexing.ts:248 modules/catalog/indexing.ts:265 modules/catalogops/service.ts:93
+T72,catalogops,catalogOps.changes,all,租户,新增,CatalogIndex,modules/catalog/indexing.ts:383
+T72,catalogops,catalogOps.decide,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:376
+T72,catalogops,catalogOps.description,one,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:331 modules/catalogops/service.ts:353
 T72,catalogops,catalogOps.feedback,all,租户,新增,Db03CatalogFeedback Db03CatalogFeedback$Batch,modules/catalogfeedback/public.ts:44
-T72,catalogops,catalogOps.insertTerm,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:169
-T72,catalogops,catalogOps.notify,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:136
-T72,catalogops,catalogOps.pending,all,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:263
-T72,catalogops,catalogOps.propose,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:365
+T72,catalogops,catalogOps.insertTerm,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:174
+T72,catalogops,catalogOps.notify,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:141
+T72,catalogops,catalogOps.pending,all,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:267
+T72,catalogops,catalogOps.propose,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:369
 T72,catalogops,catalogOps.record,write,租户,新增,Db03CatalogFeedback,modules/catalogfeedback/public.ts:98
-T72,catalogops,catalogOps.term,one,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:162
-T72,catalogops,catalogOps.terms,all,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:106 modules/catalogops/service.ts:232
-T72,catalogops,catalogOps.updateTerm,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:172
-T72,catalogops,catalogOps.watermark,one,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:124
+T72,catalogops,catalogOps.term,one,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:167
+T72,catalogops,catalogOps.terms,all,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:107 modules/catalogops/service.ts:236
+T72,catalogops,catalogOps.updateTerm,write,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:177
+T72,catalogops,catalogOps.watermark,one,租户,新增,Db03CatalogOps,modules/catalogops/service.ts:125

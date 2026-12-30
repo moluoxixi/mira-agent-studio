@@ -14,6 +14,7 @@ import {
   changed,
   choice,
   conflict,
+  digest,
   found,
   hash,
   id,
@@ -33,6 +34,7 @@ import {
   fields,
   goal,
   initial,
+  mcpSuggestion,
   prompt,
   stamp,
   suggestions,
@@ -51,6 +53,11 @@ import {
 
 type Head = NonNullable<ReturnType<Database['creation']['creationGet']>>
 type Session = { creationId: string; row: Head; state: State; base?: Base; skill?: SkillBase }
+function draftId(state: State) {
+  // MCP has no saved draft. Scope pending deliveries to the same reviewed request.
+  if (state.kind === 'mcp') return 'mcp:' + digest({ goal: state.goal, forbidden: state.forbidden })
+  return state.draft?.draftId ?? state.skillDraft?.id ?? null
+}
 function outdated({ base, skill, state }: Session) {
   if (skill) return outdatedSkill(skill, found(state.skillDraft))
   return base?.revision !== state.draft?.revision
@@ -187,7 +194,7 @@ export class Db03Creation {
         expectedRevision,
         kind: state.kind,
         contentId,
-        draftId: state.draft?.draftId ?? state.skillDraft?.id ?? null,
+        draftId: state.kind === 'mcp' && !batch ? null : draftId(state),
         phase,
         batch,
         origin,
@@ -277,11 +284,12 @@ export class Db03Creation {
       delete state.focus
       state.rejected = []
       delete state.skipped
-      const next = goal(input)
+      delete state.mcpAccepted
+      const next = goal(input, state.kind)
       if (base) next.forbidden = plain(retainedLimits(state.forbidden, next.forbidden, next.goal), 1024)
       return this.append(a, creationId, row.revision, { ...state, ...next }, 'editing')
     }
-    if (!base && !skill) throw Failure.unavailable()
+    if (!base && !skill && state.kind !== 'mcp') throw Failure.unavailable()
     if (outdated(session)) throw conflict()
     if (op === 'creation.generate') {
       if (choice(input, 'step', 'prepare', 'send') === 'prepare') return this.prepare(a, session, input)
@@ -292,6 +300,14 @@ export class Db03Creation {
       return this.append(a, creationId, row.revision, state, 'generating', row.batch, row.origin_key)
     }
     if (op !== 'creation.accept') throw Failure.invisible()
+    if (state.kind === 'mcp') {
+      write(input, 'creationId', 'batch', 'mcpDecision')
+      if (row.batch !== positive(input, 'batch')) throw conflict()
+      const advice = mcpSuggestion(this.answer(a, session), state)
+      state.mcpAccepted = choice(input, 'mcpDecision', 'apply', 'reject') === 'apply'
+      if (state.mcpAccepted && 'requirement' in advice) throw Failure.invalid()
+      return this.append(a, creationId, row.revision, state, 'completed', row.batch, row.origin_key)
+    }
     if (skill) {
       write(input, 'creationId', 'batch', 'draftRevision', 'draftDigest', 'accepted', 'rejected')
       if (row.batch !== positive(input, 'batch')) throw conflict()
@@ -353,7 +369,7 @@ export class Db03Creation {
   private binding(a: Db03Actor, state: State, modelId: string, modelVersion: number): ModelBinding {
     return {
       source: space(a),
-      agent: state.skillDraft ? '' : found(state.draft).agentId,
+      agent: state.draft?.agentId ?? '',
       id: modelId,
       version: modelVersion,
     }
@@ -385,7 +401,7 @@ export class Db03Creation {
       spaceId: space(a),
       actor: a.actor,
       agentId: binding.agent || null,
-      draftId: state.skillDraft?.id ?? found(state.draft).draftId,
+      draftId: found(draftId(state)),
     })
     if (pending) {
       if (pending.state === 'sent') throw new Failure(409, 'DELIVERY_UNKNOWN')
@@ -408,6 +424,7 @@ export class Db03Creation {
     }
     state.rejected = []
     delete state.skipped
+    delete state.mcpAccepted
     return this.append(a, creationId, row.revision, state, 'reserved', batch, origin)
   }
   private expired({ row, state }: Session) {
@@ -489,12 +506,21 @@ export class Db03Creation {
     if (row.billing === 'sent')
       return { ...result, state: row.delivery === 'sent' ? 'generating' : 'unknown' }
     if (outdated(session)) return { ...result, state: 'changed' }
-    if (row.phase === 'editing' || (row.phase === 'completed' && (!base || this.expired(session))))
+    if (
+      row.phase === 'editing' ||
+      (row.phase === 'completed' && ((!base && !state.mcpAccepted) || this.expired(session)))
+    )
       return { ...result, state: row.phase }
     if (this.expired(session)) return { ...result, state: 'expired' }
     if (row.billing === 'held') return { ...result, state: 'reserved' }
     try {
       const answer = this.answer(a, session, true)
+      if (kind === 'mcp')
+        return {
+          ...result,
+          state: state.mcpAccepted ? 'completed' : 'ready',
+          mcpSuggestion: mcpSuggestion(answer, state),
+        }
       if (session.skill) {
         const files = fileSuggestions(answer, state, session.skill)
         return files.length

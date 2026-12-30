@@ -68,7 +68,7 @@ function searchOrigin(a: Db03Actor, input: Json) {
     id(input, 'requestId'),
   )
 }
-function current(row: Views['KbCiteView'] | Views['KbReadView'], plan: Check) {
+function current(row: Views['KbCitesView'] | Views['KbReadView'], plan: Check) {
   if (
     row.source_id !== plan.source.id ||
     row.source_digest !== plan.digest ||
@@ -210,12 +210,15 @@ export class Db03Knowledge {
     return this.db.transaction(() => {
       this.access.require(a, op)
       if (op === 'knowledge.citation') {
+        const basis = 'basisId' in input ? id(input, 'basisId') : undefined
+        if ('citationIds' in input) {
+          only(input, 'citationIds', 'basisId')
+          const refs = ids(input, 'citationIds', 4)
+          if (!refs.length) throw Failure.invalid()
+          return { items: this.citations(a, refs, basis) }
+        }
         only(input, 'citationId', 'basisId')
-        return this.citation(
-          a,
-          id(input, 'citationId'),
-          'basisId' in input ? id(input, 'basisId') : undefined,
-        )
+        return this.citation(a, id(input, 'citationId'), basis)
       }
       shape(input)
       if (op === 'knowledge.status') return this.status(a)
@@ -438,24 +441,29 @@ export class Db03Knowledge {
   }
 
   citation(a: Db03Actor, citation: string, basis?: string) {
+    return this.citations(a, [citation], basis)[0]
+  }
+
+  private citations(a: Db03Actor, refs: string[], basis?: string) {
     this.access.require(a, 'knowledge.citation')
-    const row = found(
-      this.db.knowledge.kbCite({
-        tenantId: a.tenant,
-        citationId: citation,
-        actor: a.actor,
-        spaceId: space(a),
-      }),
-    )
-    current(row, this.ready(a, row.revision, 'search'))
-    const original = this.db.knowledge.kbChatBasis({ tenantId: a.tenant, citationId: citation })
-    if (original) {
-      const bound = original.subject_id
+    const rows = this.db.knowledge.kbCites({
+      tenantId: a.tenant,
+      actor: a.actor,
+      spaceId: space(a),
+      citationIds: JSON.stringify(refs),
+    })
+    if (rows.length !== refs.length) throw Failure.invisible()
+    const byId = new Map(rows.map((row) => [row.citation_id, row]))
+    return refs.map((citation) => {
+      const row = found(byId.get(citation))
+      current(row, this.ready(a, row.revision, 'search'))
+      const bound = row.subject_id ?? basis
       if (basis !== undefined && basis !== bound) throw Failure.forbidden()
-      basis = bound
-    }
-    if (basis !== undefined) this.requireChat(a, basis, row.revision)
-    return this.access.content(a, 'citation', row.content_id)
+      if (bound !== undefined) this.requireChat(a, bound, row.revision)
+      const item = this.access.content(a, 'citation', row.content_id)
+      if (item.citationId !== citation || digest(item) !== row.digest) throw Failure.invisible()
+      return item
+    })
   }
 
   private async request(a: Db03Actor, op: string, input: Json) {
@@ -566,8 +574,15 @@ export class Db03Knowledge {
       if (row.action !== op) throw Failure.invisible()
       current(row, this.plan(a, op, input, row.revision))
       switch (row.state) {
-        case 'done':
-          return access.content(a, 'kb-result', requiredColumn(row.result_id))
+        case 'done': {
+          const receipt = access.content(a, 'kb-result', requiredColumn(row.result_id))
+          if (op !== 'knowledge.search') return receipt
+          return {
+            items: list(receipt, 'items', 4).map((item) => ({
+              citationId: id(asObject(item), 'citationId'),
+            })),
+          }
+        }
         case 'mismatch':
           throw Failure.mismatch()
         case 'rejected':
@@ -696,7 +711,7 @@ export class Db03Knowledge {
                   createdMs: Date.now(),
                 }),
               )
-            return snapshot
+            return { citationId }
           }),
         })
       } else {

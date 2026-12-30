@@ -35,6 +35,7 @@ final class CreationProposal {
     static ObjectNode initial(JsonNode in) {
         String kind = choice(in, "kind", "agent", "skill", "mcp");
         var state = goal(in).put("kind", kind);
+        if ("mcp".equals(kind)) McpProposal.checkGoal(state);
         state.putArray("confirmed");
         state.putArray("rejected");
         if ("agent".equals(kind)) {
@@ -67,6 +68,10 @@ final class CreationProposal {
 
     static String prompt(JsonNode state) {
         // The draft and earlier answers never leave the installation.
+        if ("mcp".equals(state.path("kind").asText())) {
+            McpProposal.checkGoal(state);
+            return McpProposal.INSTRUCTION + goal(state);
+        }
         return (state.has("skillDraft")
                         ? SkillProposal.INSTRUCTION
                         : state.has("focus")

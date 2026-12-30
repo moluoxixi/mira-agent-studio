@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NCheckbox } from 'naive-ui'
 import { computed } from 'vue'
 import { availableReceiptFields, changeReceiptScope, type Opening } from '../../approval.ts'
 import { fieldLabels } from '../../../business/public.ts'
@@ -45,21 +46,22 @@ function change(key?: string) {
     >
     <small>{{ changed ? '调整后' : '可见' }} · {{ modelValue.fields.map(label).join('、') }}</small>
     <template v-if="editable">
-      <label v-if="modelValue.mode === 'portal'">
-        <input
-          type="checkbox"
-          :checked="modelValue.lookupOnly"
-          @change="change()"
-        />仅按业务键找回，禁止按号查单
-      </label>
+      <NCheckbox
+        v-if="modelValue.mode === 'portal'"
+        :checked="!!modelValue.lookupOnly"
+        @update:checked="change()"
+        >仅按业务键找回，禁止按号查单</NCheckbox
+      >
       <template v-if="!modelValue.lookupOnly">
         <p>按号查单默认只返回业务号、状态和版本。请选择可额外披露的字段。</p>
         <div class="p-row">
-          <label v-for="field in availableReceiptFields(registered ?? [])" :key="field">
-            <input type="checkbox" :checked="modelValue.fields.includes(field)" @change="change(field)" />{{
-              label(field)
-            }}
-          </label>
+          <NCheckbox
+            v-for="field in availableReceiptFields(registered ?? [])"
+            :key="field"
+            :checked="modelValue.fields.includes(field)"
+            @update:checked="change(field)"
+            >{{ label(field) }}</NCheckbox
+          >
         </div>
       </template>
     </template>
@@ -67,20 +69,18 @@ function change(key?: string) {
 </template>
 
 <style scoped>
-summary,
-label {
+summary {
   cursor: pointer;
 }
 small,
-label,
 p {
   display: block;
   margin-top: 6px;
 }
+.n-checkbox {
+  margin-top: 6px;
+}
 details[open] {
   flex-basis: 100%;
-}
-input {
-  margin-right: 4px;
 }
 </style>

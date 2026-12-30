@@ -5,8 +5,14 @@ import static io.mira.platform.DomainInput.found;
 import io.mira.platform.agents.ToolBinding;
 import io.mira.platform.protocol.Failure;
 import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -73,19 +79,67 @@ record Db03JobAccess(
 
     JobsStore.JobGetView requireJob(Db03Actor a, String id, boolean receiptOnly) {
         access.require(a, "jobs.read");
-        return visible(a, found(db.jobs.read(new JobsStore.JobGet(a.tenant(), id))), receiptOnly);
+        var row = found(db.jobs.read(new JobsStore.JobGet(a.tenant(), id)));
+        requireReader(a, row);
+        return visible(a, row, receiptOnly, null);
     }
 
-    JobsStore.JobGetView visible(
-            Db03Actor a, JobsStore.JobGetView row, boolean receiptOnly) {
-        String id = row.job_id();
+    private void requireReader(Db03Actor a, JobsStore.JobGetView row) {
         owner(a, row);
         if (Set.of("staff", "a2a").contains(row.channel())
                 && !a.sessionId().equals(sender(row).sessionId())) throw Failure.invisible();
         if (row.tool() != null && "succeeded".equals(row.state()))
             access.require(a, "enterprise.receipt");
+    }
+
+    List<JobsStore.JobGetView> recent(Db03Actor a, boolean home, String sessionId) {
+        var candidates = new ArrayList<JobsStore.JobGetView>();
+        var completed = new ArrayList<JobsStore.JobGetView>();
+        for (var row : db.jobs.list(new JobsStore.JobRecent(a.tenant(), a.actor(), a.space()))) {
+            // A missing receipt permission rejects the whole window, even for a narrower view.
+            try {
+                requireReader(a, row);
+            } catch (Failure failure) {
+                if (failure.status != 404) throw failure;
+                continue;
+            }
+            if (sessionId != null && !sessionId.equals(row.session_id())) continue;
+            if (home && Db03JobEvents.TERMINAL.contains(row.state())) completed.add(row);
+            else candidates.add(row);
+        }
+        var items = visibleBatch(a, candidates, home ? 6 : 100);
+        return home && items.isEmpty() ? visibleBatch(a, completed, 6) : items;
+    }
+
+    private List<JobsStore.JobGetView> visibleBatch(
+            Db03Actor a, List<JobsStore.JobGetView> rows, int limit) {
+        var items = new ArrayList<JobsStore.JobGetView>();
+        for (int start = 0; start < rows.size(); start += limit) {
+            var batch = rows.subList(start, Math.min(start + limit, rows.size()));
+            var ids = batch.stream().map(JobsStore.JobGetView::session_id).distinct().toList();
+            var sessions = new HashMap<String, JobsStore.ChatGetView>();
+            var query = new JobsStore.ChatForJobs(
+                    a.tenant(), a.actor(), a.space(), new String(Json.bytes(ids), StandardCharsets.UTF_8));
+            for (var session : db.jobs.list(query)) sessions.put(session.session_id(), session);
+            for (var row : batch) {
+                try {
+                    items.add(visible(a, row, false, sessions));
+                    if (items.size() == limit) return items;
+                } catch (Failure failure) {
+                    if (failure.status != 404) throw failure;
+                }
+            }
+        }
+        return items;
+    }
+
+    private JobsStore.JobGetView visible(
+            Db03Actor a, JobsStore.JobGetView row, boolean receiptOnly, Map<String, JobsStore.ChatGetView> sessions) {
+        String id = row.job_id();
         try {
-            var session = found(db.jobs.read(new JobsStore.ChatGet(a.tenant(), row.session_id())));
+            var session = found(sessions == null
+                    ? db.jobs.read(new JobsStore.ChatGet(a.tenant(), row.session_id()))
+                    : sessions.get(row.session_id()));
             var selected = binding(a, session, receiptOnly);
             if (row.tool() != null
                     && (!Db03Bindings.fields(selected.basis()).contains("tools")

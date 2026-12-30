@@ -69,8 +69,10 @@ export class Db03Runtime extends RuntimeService {
     const action = 'runtime.' + op
     if (a.node) return this.node(a, op, input)
     if (op === 'catalog' || op === 'inspect') {
-      if (op === 'catalog') shape(input)
-      else only(input, 'jobId')
+      if (op === 'catalog') {
+        only(input, 'view')
+        if ('view' in input) choice(input, 'view', 'bindings')
+      } else only(input, 'jobId')
       return this.db.transaction(() => {
         this.access.require(a, action)
         if (op === 'inspect') {
@@ -82,7 +84,7 @@ export class Db03Runtime extends RuntimeService {
         }
         return {
           rehearsal: this.access.rehearsal(),
-          suites: suites.map((suite) => this.describe(a, suite)),
+          ...('view' in input ? {} : { suites: suites.map((suite) => this.describe(a, suite)) }),
           bindings: this.db.runtime
             .runtimeBindings({ tenantId: a.tenant, spaceId: s, expiresMs: Date.now() })
             .filter((row) => this.published(row))
@@ -115,16 +117,6 @@ export class Db03Runtime extends RuntimeService {
             ? 'simulated'
             : 'unverified'
     const allowed = !!row && this.published(row)
-    const recheck = row ? this.phase(a, row) : 'none'
-    const reason = allowed
-      ? ''
-      : evidence === 'withdrawn' || evidence === 'expired'
-        ? '已撤回或过期，请重新配置和验证新版本'
-        : provider(suite) === 'aliyun'
-          ? '尚未实联，需获准后完成云端运行及销毁恢复验证'
-          : this.access.rehearsal()
-            ? '请先配置并发布本地演练套件'
-            : '需核验双节点 Fast 运行与销毁恢复证据'
     return {
       suiteId: suite,
       provider: provider(suite),
@@ -139,17 +131,7 @@ export class Db03Runtime extends RuntimeService {
       sequence: row?.sequence ?? 0,
       checkNo: row?.check_no ?? 0,
       expiresAt: row?.expires_ms ?? 0,
-      recheck,
-      reason:
-        (
-          {
-            create: '请发起本地演练，核验保存和销毁。',
-            running: '演练已排队或正在运行，请等节点收尾后刷新。',
-            restore: '首轮已销毁，请发起跨节点恢复演练。',
-            ready: '跨节点恢复已验证。可重发同一修订，原绑定不恢复。',
-            blocked: '证明已失效，请重新配置并核对运行环境。',
-          } as Record<string, string>
-        )[recheck] ?? reason,
+      recheck: row ? this.phase(a, row) : 'none',
     }
   }
 

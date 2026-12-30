@@ -9,7 +9,12 @@ export function createApp(platform?: { respond(request: Request): Promise<Respon
   if (platform)
     app.all('*', async (c) => {
       const response = await platform.respond(c.req.raw)
-      response.headers.set('Cache-Control', 'no-store')
+      if (
+        response.status !== 200 ||
+        !c.req.path.startsWith('/assets/') ||
+        !response.headers.has('Cache-Control')
+      )
+        response.headers.set('Cache-Control', 'no-store')
       response.headers.set('X-Content-Type-Options', 'nosniff')
       response.headers.set('Referrer-Policy', 'no-referrer')
       return response

@@ -18,10 +18,13 @@
 
 `creation/start`、`read`、`revise`、`cancel`、`generate`、`accept` 按发起人、原空间、创建号、基稿修订和建议批次记录状态。`generate` 分 `prepare` 核价和 `send` 确认发送，只采纳确认差异。保存和处理回执同事务。外部调用独立防重，按处理方、实际传出字段、原付款方和用途预核，发出后未知转待核。
 
+MCP [批次迁移](../../platform/v1/migrations/db03/creation/004.sql)沿用原列。生成批次用带 `mcp:` 前缀的目标与禁令摘要作为 `draft_id`，在同一发起人和空间内查未决调用。采纳只记录选择，[接入表单](../../apps/web/src/modules/resources/mcp/components/OnboardingPanel/index.vue)保留人工修改，沿用 `onboarding/verifyTools` 和 `onboarding/publishService`。
+
 ## 必测正反例
 
 1. 起一份无工具助手稿，先接受职责、再拒绝其余建议。离开重开后手工修改，重生成只给出差异。重复采纳返回同稿同修订，已有人工决定不被覆盖。
 2. 取消后结果晚到、同号异文、切换身份、旧修订回写、两窗并采、额度耗尽和计费响应丢失。禁止注入原稿、越权回读、重复计费或未核就释放预留。
+3. [MCP 回填](../../apps/web/tests/integration/mcp/onboarding.integration.ts)仅带入方法、相对路径和字段名。来源失配、目标缺少接口依据或手动表单在等待期间变化时保留原表单。采纳后仍须核验，再明确发布。
 
 ## 完成定义
 

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import type {
   DependencyDetail,
   DependencyKind,
@@ -28,6 +31,7 @@ const reasons = {
   needs_definition: '口径需要补充',
 }
 const page = ref<DependencyPage>()
+const expanded = ref(false)
 const detail = ref<DependencyDetail>()
 const lookup = ref('')
 const assignee = ref('')
@@ -72,6 +76,7 @@ function resetInputs() {
 }
 function reset() {
   generation++
+  expanded.value = false
   page.value = undefined
   detail.value = undefined
   lookup.value = ''
@@ -114,6 +119,13 @@ function refresh(more = false) {
     }
     await list(more)
   })
+}
+onMounted(async () => {
+  if (allowed.value && !props.creationId && props.kind === 'skill') await refresh()
+})
+async function toggleInbox() {
+  expanded.value = !expanded.value
+  if (expanded.value && !page.value) await refresh()
 }
 async function load(value: string) {
   const scope = generation
@@ -195,125 +207,138 @@ function label(kind: DependencyKind) {
 <template>
   <section v-if="allowed" class="p-stack p-panel" aria-label="能力补齐">
     <div class="p-between">
-      <h3 v-if="creationId">补齐原稿中的能力</h3>
-      <h2 v-else>交给我的接入需求</h2>
-      <Btn class="secondary" :why="wait" @click="refresh()">{{
-        creationId ? '查看原稿缺口与进度' : '查看待办'
-      }}</Btn>
+      <template v-if="creationId">
+        <h3>补齐原稿中的能力</h3>
+        <Btn :why="wait" @click="refresh()">查看原稿缺口与进度</Btn>
+      </template>
+      <template v-else>
+        <h2>
+          交给我的接入需求
+          <span v-if="page" class="p-badge">{{ page.next ? '已加载 ' : '' }}{{ rows.length }} 项</span>
+        </h2>
+        <Btn :why="wait" :aria-expanded="expanded" @click="toggleInbox">{{
+          expanded ? '收起待办' : '查看待办'
+        }}</Btn>
+      </template>
     </div>
     <p v-if="error" role="alert" class="p-error">{{ error }}</p>
-    <div class="p-row">
-      <label class="p-field">子单号<input v-model.trim="lookup" maxlength="96" autocomplete="off" /></label>
-      <Btn :why="wait || (!valid(lookup) && '请填写完整子单号')" @click="inspect(lookup)">按原号找回</Btn>
-    </div>
-    <div class="p-stack" v-if="page && creationId && write && gaps.length">
-      <div class="p-form">
+    <p v-else-if="!creationId && busy" class="p-muted" role="status">正在核对接入需求…</p>
+    <p v-else-if="!creationId && expanded && page && !rows.length && !detail" class="p-muted" role="status">
+      {{ page.next ? '已加载的记录中没有本类需求，请加载更多。' : '暂无交给我的接入需求。' }}
+    </p>
+    <div v-if="creationId || expanded" class="p-stack">
+      <div class="p-row">
+        <Btn v-if="!creationId" :why="wait" @click="refresh()">刷新待办</Btn>
         <label class="p-field"
-          >待补事项<select v-model="gapId">
-            <option value="">选择一个缺口</option>
-            <option
-              v-for="g in gaps"
-              :value="g.requirementId + '/' + g.expectedKind"
-              :key="g.requirementId + '/' + g.expectedKind"
-            >
-              {{ label(g.expectedKind) }} · {{ g.scope.object }} / {{ g.scope.grain }}
-            </option>
-          </select></label
-        >
-        <label class="p-field">接手人标识<input v-model.trim="assignee" maxlength="96" /></label>
+          >子单号<TrimInput v-model="lookup" maxlength="96" :input-props="{ autocomplete: 'off' }"
+        /></label>
+        <Btn :why="wait || (!valid(lookup) && '请填写完整子单号')" @click="inspect(lookup)">按原号找回</Btn>
       </div>
-      <template v-if="need">
-        <p>
-          接手人将看到 {{ need.scope.object }} · {{ need.scope.grain }} · {{ need.scope.action }}，输入
-          {{ need.scope.inputs.join('、') }}。
-        </p>
-        <p v-for="o in need.scope.outputs" :key="o.name">{{ o.name }} · {{ o.meaning }}（{{ o.unit }}）</p>
-        <p v-if="need.scope.requiredSource">
-          限定来源 {{ need.scope.requiredSource.installation }} · {{ need.scope.requiredSource.serviceId }}
-        </p>
-        <p class="p-muted">仅传递这项需求的业务条件和合成样例。接手人无法打开你的原稿。</p>
-      </template>
-      <Btn
-        :why="
-          wait || (!need ? '请选择需要补齐的条目' : !valid(assignee) ? '请填写有权处理该事项的成员标识' : '')
-        "
-        @click="assign"
-      >
-        {{ assignee === principal?.actor ? '由我补齐' : '转交这项需求' }}
-      </Btn>
-    </div>
-    <div v-for="row in rows" :key="row.dependencyId" class="p-between">
-      <span>{{ label(row.kind) }} · {{ phases[row.phase] }} · {{ row.dependencyId }}</span>
-      <Btn class="secondary" :why="wait" @click="inspect(row.dependencyId)">查看</Btn>
-    </div>
-    <Btn v-if="page?.next" class="secondary" :why="wait" @click="refresh(true)">加载更多</Btn>
-    <article v-if="detail" class="p-stack">
-      <strong>{{ label(detail.kind) }} · {{ phases[detail.phase] }} · {{ detail.dependencyId }}</strong>
-      <p v-if="detail.reason">{{ reasons[detail.reason] }}</p>
-      <p>
-        {{ detail.scope.object }} · {{ detail.scope.grain }} · {{ detail.scope.action }} ·
-        {{ detail.scope.scope }}
-      </p>
-      <p>
-        数量 {{ detail.scope.count }} · 最长时效 {{ detail.scope.freshnessSeconds }} 秒 · 禁止
-        {{ detail.scope.forbidden.join('、') || '无附加动作' }}
-      </p>
-      <p v-if="detail.scope.requiredSource">
-        限定来源 {{ detail.scope.requiredSource.installation }} · {{ detail.scope.requiredSource.serviceId }}
-      </p>
-      <p>合成输入 {{ JSON.stringify(detail.scope.example) }}</p>
-      <p v-for="o in detail.scope.outputs" :key="o.name">{{ o.name }} · {{ o.meaning }}（{{ o.unit }}）</p>
-      <p v-if="detail.check === 'changed'">原稿口径或缺口已变化。请返回原稿重新比较，当前不会写入草稿。</p>
-      <p v-if="detail.check === 'unavailable'">
-        无法核实版本或当前权限。请刷新原单，确认接入与授权后再继续。
-      </p>
-      <template v-if="detail.worker && write && ['assigned', 'requirement'].includes(detail.phase)">
-        <p>请完成独立审核并发布后，提交已核实版本。作者还需单独确认采纳。</p>
+      <div class="p-stack" v-if="page && creationId && write && gaps.length">
         <div class="p-form">
-          <template v-if="!local">
-            <label class="p-field">服务标识<input v-model.trim="serviceId" maxlength="96" /></label>
-            <label class="p-field"
-              >服务版本<input v-model.number="serviceVersion" type="number" min="1"
-            /></label>
-          </template>
           <label class="p-field"
-            >{{ local ? '技能' : '工具' }}标识<input v-model.trim="id" maxlength="96"
+            >待补事项<BaseSelect
+              v-model:value="gapId"
+              :options="[
+                { value: '', label: '选择一个缺口' },
+                ...gaps.map((g) => ({
+                  value: g.requirementId + '/' + g.expectedKind,
+                  label: label(g.expectedKind) + ' · ' + g.scope.object + ' / ' + g.scope.grain,
+                })),
+              ]"
           /></label>
-          <label class="p-field"
-            >{{ local ? '技能' : '工具' }}版本<input v-model.number="version" type="number" min="1"
-          /></label>
+          <label class="p-field">接手人标识<TrimInput v-model="assignee" maxlength="96" /></label>
         </div>
-        <div class="p-row">
-          <Btn :why="ready" @click="act('submit')">提交确切版本</Btn>
-          <Btn
-            v-if="!local && detail.phase === 'assigned'"
-            class="secondary"
-            :why="wait"
-            @click="act('return', 'no_interface')"
-            >暂无接口，保留需求</Btn
-          >
-          <Btn class="secondary" :why="wait" @click="act('return')">退回补充口径</Btn>
-        </div>
-      </template>
-      <template v-if="detail.owner && write && open">
-        <template v-if="detail.result && detail.check === 'confirmed'">
+        <template v-if="need">
           <p>
-            将在原稿新增 {{ detail.result.title }} · {{ detail.result.ref.id }} v{{
-              detail.result.ref.version
-            }}
+            接手人将看到 {{ need.scope.object }} · {{ need.scope.grain }} · {{ need.scope.action }}，输入
+            {{ need.scope.inputs.join('、') }}。
           </p>
-          <p v-if="detail.result.ref.kind === 'tool'">
-            服务 {{ detail.result.ref.serviceId }} v{{ detail.result.ref.serviceVersion }} · 字段
-            {{ detail.result.fields?.join('、') }}
+          <p v-for="o in need.scope.outputs" :key="o.name">{{ o.name }} · {{ o.meaning }}（{{ o.unit }}）</p>
+          <p v-if="need.scope.requiredSource">
+            限定来源 {{ need.scope.requiredSource.installation }} · {{ need.scope.requiredSource.serviceId }}
           </p>
-          <p>版本摘要 {{ detail.result.digest }}</p>
-          <Btn :why="wait" @click="act('accept')">确认写入原稿</Btn>
+          <p class="p-muted">仅传递这项需求的业务条件和合成样例。接手人无法打开你的原稿。</p>
         </template>
-        <Btn v-if="detail.phase === 'submitted'" class="secondary" :why="wait" @click="act('decline')"
-          >不采纳该结果</Btn
+        <Btn
+          :why="
+            wait ||
+            (!need ? '请选择需要补齐的条目' : !valid(assignee) ? '请填写有权处理该事项的成员标识' : '')
+          "
+          @click="assign"
         >
-        <Btn v-else class="secondary" :why="wait" @click="act('cancel')">取消该子单</Btn>
-      </template>
-    </article>
+          {{ assignee === principal?.actor ? '由我补齐' : '转交这项需求' }}
+        </Btn>
+      </div>
+      <div v-for="row in rows" :key="row.dependencyId" class="p-between">
+        <span>{{ label(row.kind) }} · {{ phases[row.phase] }} · {{ row.dependencyId }}</span>
+        <Btn :why="wait" @click="inspect(row.dependencyId)">查看</Btn>
+      </div>
+      <Btn v-if="page?.next" :why="wait" @click="refresh(true)">加载更多</Btn>
+      <article v-if="detail" class="p-stack">
+        <strong>{{ label(detail.kind) }} · {{ phases[detail.phase] }} · {{ detail.dependencyId }}</strong>
+        <p v-if="detail.reason">{{ reasons[detail.reason] }}</p>
+        <p>
+          {{ detail.scope.object }} · {{ detail.scope.grain }} · {{ detail.scope.action }} ·
+          {{ detail.scope.scope }}
+        </p>
+        <p>
+          数量 {{ detail.scope.count }} · 最长时效 {{ detail.scope.freshnessSeconds }} 秒 · 禁止
+          {{ detail.scope.forbidden.join('、') || '无附加动作' }}
+        </p>
+        <p v-if="detail.scope.requiredSource">
+          限定来源 {{ detail.scope.requiredSource.installation }} ·
+          {{ detail.scope.requiredSource.serviceId }}
+        </p>
+        <p>合成输入 {{ JSON.stringify(detail.scope.example) }}</p>
+        <p v-for="o in detail.scope.outputs" :key="o.name">{{ o.name }} · {{ o.meaning }}（{{ o.unit }}）</p>
+        <p v-if="detail.check === 'changed'">原稿口径或缺口已变化。请返回原稿重新比较，当前不会写入草稿。</p>
+        <p v-if="detail.check === 'unavailable'">
+          无法核实版本或当前权限。请刷新原单，确认接入与授权后再继续。
+        </p>
+        <template v-if="detail.worker && write && ['assigned', 'requirement'].includes(detail.phase)">
+          <p>请完成独立审核并发布后，提交已核实版本。作者还需单独确认采纳。</p>
+          <div class="p-form">
+            <template v-if="!local">
+              <label class="p-field">服务标识<TrimInput v-model="serviceId" maxlength="96" /></label>
+              <label class="p-field">服务版本<BaseNumber v-model="serviceVersion" :min="1" /></label>
+            </template>
+            <label class="p-field"
+              >{{ local ? '技能' : '工具' }}标识<TrimInput v-model="id" maxlength="96"
+            /></label>
+            <label class="p-field"
+              >{{ local ? '技能' : '工具' }}版本<BaseNumber v-model="version" :min="1"
+            /></label>
+          </div>
+          <div class="p-row">
+            <Btn :why="ready" @click="act('submit')">提交确切版本</Btn>
+            <Btn
+              v-if="!local && detail.phase === 'assigned'"
+              :why="wait"
+              @click="act('return', 'no_interface')"
+              >暂无接口，保留需求</Btn
+            >
+            <Btn :why="wait" @click="act('return')">退回补充口径</Btn>
+          </div>
+        </template>
+        <template v-if="detail.owner && write && open">
+          <template v-if="detail.result && detail.check === 'confirmed'">
+            <p>
+              将在原稿新增 {{ detail.result.title }} · {{ detail.result.ref.id }} v{{
+                detail.result.ref.version
+              }}
+            </p>
+            <p v-if="detail.result.ref.kind === 'tool'">
+              服务 {{ detail.result.ref.serviceId }} v{{ detail.result.ref.serviceVersion }} · 字段
+              {{ detail.result.fields?.join('、') }}
+            </p>
+            <p>版本摘要 {{ detail.result.digest }}</p>
+            <Btn :why="wait" @click="act('accept')">确认写入原稿</Btn>
+          </template>
+          <Btn v-if="detail.phase === 'submitted'" :why="wait" @click="act('decline')">不采纳该结果</Btn>
+          <Btn v-else :why="wait" @click="act('cancel')">取消该子单</Btn>
+        </template>
+      </article>
+    </div>
   </section>
 </template>

@@ -70,6 +70,15 @@ export class Trace {
     })
   }
 
+  private pendingJobs(actor: Db03Actor, after: string) {
+    return this.db.governance.tracePending({
+      tenantId: actor.tenant,
+      actor: actor.actor,
+      spaceId: actor.space,
+      jobId: after,
+    })
+  }
+
   private search(actor: Db03Actor, input: Json, pending: boolean) {
     const { tenant, actor: user, space } = actor
     const after = Object.hasOwn(input, 'after') ? id(input, 'after') : ''
@@ -77,12 +86,7 @@ export class Trace {
     let candidates: Views['TraceSearchView'][]
     if (pending) {
       only(input, 'after')
-      candidates = this.db.governance.tracePending({
-        tenantId: tenant,
-        actor: user,
-        spaceId: space,
-        jobId: after,
-      })
+      candidates = this.pendingJobs(actor, after)
     } else {
       only(input, 'kind', 'value', 'after')
       let kind = choice(
@@ -120,22 +124,26 @@ export class Trace {
         after,
       })
     }
-    for (const row of candidates) {
-      try {
-        const job = this.jobs.requireJob(actor, row.job_id)
-        if (items.length === 50) return { items, more: true }
-        items.push({
-          jobId: job.job_id,
-          agentId: job.agent_id,
-          version: job.version,
-          state: job.state,
-          updatedMs: job.updated_ms,
-        })
-      } catch (e) {
-        if (!(e instanceof Failure) || e.status >= 500) throw e
+    for (;;) {
+      for (const row of candidates) {
+        try {
+          const job = this.jobs.requireJob(actor, row.job_id)
+          if (items.length === 50) return { items, more: true }
+          items.push({
+            jobId: job.job_id,
+            agentId: job.agent_id,
+            version: job.version,
+            state: job.state,
+            updatedMs: job.updated_ms,
+          })
+        } catch (e) {
+          if (!(e instanceof Failure) || e.status >= 500) throw e
+        }
       }
+      if (!pending || candidates.length < 51) return { items, more: false }
+      // Advance past hidden candidates too. Only a visible extra job sets more.
+      candidates = this.pendingJobs(actor, candidates[candidates.length - 1].job_id)
     }
-    return { items, more: false }
   }
 
   private incidentJob(actor: Db03Actor, trace: string, rights: ReadonlySet<string>, origins: Origins) {

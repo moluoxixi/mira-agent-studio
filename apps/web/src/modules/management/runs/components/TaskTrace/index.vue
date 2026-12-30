@@ -12,12 +12,7 @@ const emit = defineEmits<{ download: [] }>()
   <section class="p-stack trace">
     <div class="p-between">
       <h3>任务追溯</h3>
-      <Btn
-        v-if="can('governance.export')"
-        class="secondary"
-        :why="busy && pendingReason"
-        @click="emit('download')"
-      >
+      <Btn v-if="can('governance.export')" :why="busy && pendingReason" @click="emit('download')">
         导出可见摘要
       </Btn>
     </div>
@@ -49,7 +44,6 @@ const emit = defineEmits<{ download: [] }>()
             <span class="p-muted">{{ item.id }}</span>
             <Btn
               v-if="section.kind === 'incident' && can('governance.inspect')"
-              class="secondary"
               :why="busy && pendingReason"
               @click="go('governance/' + item.id)"
               >查看告警</Btn

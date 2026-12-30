@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NCheckbox, NCheckboxGroup, NInput } from 'naive-ui'
 import { computed, onMounted, ref, watch } from 'vue'
 import { Plus, RefreshCw } from '@lucide/vue'
 import {
@@ -69,12 +70,6 @@ const message = {
   stop: '停止接收新任务。可为原任务指定收尾时间，留空立即停止。收尾期内仍需有效授权。',
   setDefault: '仅影响此空间以后自动选择的新对话。已有会话、工作区和待办继续沿用原版。',
   pilot: '试点仅适用于同时具备默认版和目标版资格的成员，按自然人去重，最多 100 人。',
-}
-const intro = {
-  grants: '提供方管理每条授权。申请人和个人直授的受益人都不能审批这条授权。',
-  sponsors: '本空间的代付申请与历史。请逐项核对使用方、助手版本、授权范围和到期时间。',
-  bindings: '核对接收对象和费用归属。可在提供方允许的范围内收窄，接收后前往投放管理。',
-  deployments: '投放后再指定默认版和试点。不同付款方或能力范围的授权需要在使用时明确选择。',
 }
 let key = requestId()
 watch([fields, automatic, members, until], () => {
@@ -234,14 +229,11 @@ function sent() {
 
 <template>
   <section class="p-stack">
-    <div class="p-between">
-      <p class="p-muted">{{ intro[tab] }}</p>
-      <div v-if="!issuing" class="p-row">
-        <Btn class="secondary" :why="busy && '正在加载，请稍候'" @click="run(refresh)"><RefreshCw />刷新</Btn>
-        <Btn v-if="canIssue" class="primary" :why="busy && '正在读取版本，请稍候'" @click="run(beginGrant)"
-          ><Plus />发起授权</Btn
-        >
-      </div>
+    <div v-if="!issuing" class="p-actions">
+      <Btn :why="busy && '正在加载，请稍候'" @click="run(refresh)"><RefreshCw />刷新</Btn>
+      <Btn v-if="canIssue" type="primary" :why="busy && '正在读取版本，请稍候'" @click="run(beginGrant)"
+        ><Plus />发起授权</Btn
+      >
     </div>
     <p v-if="success" class="p-success" role="status">{{ success }}</p>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
@@ -256,11 +248,11 @@ function sent() {
     />
     <template v-else>
       <label v-if="rows.length" class="p-field"
-        >筛选记录<input
-          v-model="query"
-          type="search"
+        >筛选记录<NInput
+          v-model:value="query"
           placeholder="按助手名称、编号、接收方或授权编号筛选"
           @input="close"
+          :input-props="{ type: 'search' }"
       /></label>
       <p v-if="!visible.length && !error && !busy" class="p-panel p-muted">
         {{ query ? '没有匹配的记录。' : '当前没有可查看的记录。' }}
@@ -319,43 +311,46 @@ function sent() {
             :aria-label="action === 'restrict' ? '提供方授权范围' : '接收范围'"
           >
             <span>文字为必选</span>
-            <label v-for="item in row.fields.filter((key) => key !== 'text')" :key="item">
-              <input v-model="fields" type="checkbox" :value="item" /> {{ fieldLabels[item] }}
-            </label>
+            <NCheckboxGroup v-model:value="fields" class="p-row"
+              ><NCheckbox
+                v-for="item in row.fields.filter((key) => key !== 'text')"
+                :key="item"
+                :value="item"
+                >{{ fieldLabels[item] }}</NCheckbox
+              ></NCheckboxGroup
+            >
           </div>
-          <label v-if="action === 'activate' && row.targetKind === 'space' && row.purpose === 'chat'">
-            <input v-model="automatic" type="checkbox" /> 允许在费用和能力范围相同的版本间自动选择
-          </label>
+          <NCheckbox
+            v-if="action === 'activate' && row.targetKind === 'space' && row.purpose === 'chat'"
+            v-model:checked="automatic"
+            >允许在费用和能力范围相同的版本间自动选择</NCheckbox
+          >
           <template v-if="action === 'pilot'">
             <p v-if="base">
               当前默认 v{{ base.version }}，最晚试点至 {{ date(Math.min(row.expiresMs, base.expiresMs)) }}
             </p>
             <label class="p-field"
-              >试点成员编号<textarea
-                v-model="members"
-                rows="3"
+              >试点成员编号<NInput
+                type="textarea"
+                v-model:value="members"
+                :rows="3"
                 placeholder="用逗号、空格或换行分隔"
-              ></textarea>
+              />
             </label>
           </template>
           <label v-if="action === 'pilot' || action === 'stop'" class="p-field"
             >{{ action === 'pilot' ? '试点截止时间' : '原任务收尾时间（可选）' }}
-            <input v-model="until" type="datetime-local" />
+            <NInput placeholder="" v-model:value="until" :input-props="{ type: 'datetime-local' }" />
           </label>
           <div class="p-actions">
-            <Btn class="secondary" :why="busy && '正在处理，请稍候再关闭'" @click="close">取消</Btn>
-            <Btn class="primary" :why="reason" @click="apply">确认{{ actions[action] }}</Btn>
+            <Btn :why="busy && '正在处理，请稍候再关闭'" @click="close">取消</Btn>
+            <Btn type="primary" :why="reason" @click="apply">确认{{ actions[action] }}</Btn>
           </div>
         </div>
         <div v-else-if="choices(row).length" class="p-row">
-          <Btn
-            v-for="op in choices(row)"
-            :key="op"
-            class="secondary"
-            :why="unavailable(row, op)"
-            @click="prepare(row, op)"
-            >{{ actions[op] }}</Btn
-          >
+          <Btn v-for="op in choices(row)" :key="op" :why="unavailable(row, op)" @click="prepare(row, op)">{{
+            actions[op]
+          }}</Btn>
         </div>
       </article>
     </template>

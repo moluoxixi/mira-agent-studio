@@ -136,13 +136,13 @@ final class KnowledgeStore {
     java.util.List<KbChatSourcesView> list(KbChatSources q) {
         return db.listBound("kb.chatSources", "tenant text", KnowledgeStore::decodeKbChatSourcesView, q.tenantId(), q.jobIds());
     }
-    record KbChatBasisView(String subject_id) {}
-    private static KbChatBasisView decodeKbChatBasisView(BoundStatements.Projection r) throws java.sql.SQLException {
-        return new KbChatBasisView(r.text(1));
+    record KbCitesView(String citation_id, String content_id, String digest, long revision, String source_id, String source_digest, long membership_epoch, long grant_rev, String subject_id) implements Projections.StoredAsset {}
+    private static KbCitesView decodeKbCitesView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new KbCitesView(r.text(1), r.text(2), r.text(3), r.integer(4), r.text(5), r.text(6), r.integer(7), r.integer(8), r.optionalText(9));
     }
-    record KbChatBasis(String tenantId, String citationId) {}
-    KbChatBasisView read(KbChatBasis q) {
-        return db.readBound("kb.chatBasis", "tenant text", KnowledgeStore::decodeKbChatBasisView, q.tenantId(), q.citationId());
+    record KbCites(String tenantId, String actor, String spaceId, String citationIds) {}
+    java.util.List<KbCitesView> list(KbCites q) {
+        return db.listBound("kb.cites", "tenant text text text", KnowledgeStore::decodeKbCitesView, q.tenantId(), q.actor(), q.spaceId(), q.citationIds());
     }
     record KbInterrupted(String tenantId) {}
     int write(KbInterrupted q) {

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref } from 'vue'
 import { Plus, RefreshCw, Download, GitCompare } from '@lucide/vue'
 import { can } from '../../../../../utils/request/platform'
@@ -23,10 +25,8 @@ function distribute() {
   if (!row || pristine.value || distribution.value || row.state !== 'published') return
   go('catalog/' + desk.kind + '/' + row.id + '/' + row.revision)
 }
-function selectVersion(event: Event) {
-  const select = event.target as HTMLSelectElement
-  const target = Number(select.value)
-  select.value = String(desk.selected?.revision)
+function selectVersion(target: number) {
+  if (target === desk.selected?.revision) return
   const row = desk.items.find((a) => a.id === desk.selected?.id && a.revision === target)
   if (row) desk.open(row)
 }
@@ -38,29 +38,29 @@ function selectVersion(event: Event) {
       <div class="p-row p-between">
         <h2>{{ name }}清单</h2>
         <div class="p-row">
-          <Btn class="secondary" :why="desk.op.reason" aria-label="刷新版本" @click="desk.refresh"
+          <Btn :why="desk.op.reason" aria-label="刷新版本" @click="desk.refresh"
             ><RefreshCw :size="15" aria-hidden="true"
           /></Btn>
           <Btn
             v-if="can(domain + 'save') || (desk.kind === 'soul' && can('souls.import'))"
-            class="primary"
+            type="primary"
             :why="desk.op.reason"
             @click="desk.open()"
             ><Plus :size="15" aria-hidden="true" />新建</Btn
           >
         </div>
       </div>
-      <input
+      <NInput
         v-if="desk.shelf.length"
-        v-model="keyword"
-        type="search"
-        :aria-label="'按名称查找' + name"
-        :placeholder="'查找' + name"
+        v-model:value="keyword"
+        :placeholder="'筛选' + name + '清单'"
+        :input-props="{ type: 'search', 'aria-label': '按名称筛选' + name + '清单' }"
       />
       <p v-if="!filtered.length && !desk.op.busy" class="p-muted">
         {{ keyword ? '没有匹配的名称，请调整搜索词。' : '当前空间还没有可见的' + name + '。' }}
       </p>
       <Btn
+        text
         v-for="entry in filtered"
         :key="entry.id"
         class="record"
@@ -87,18 +87,19 @@ function selectVersion(event: Event) {
       <div v-if="desk.selected" class="p-row">
         <label class="p-row"
           >查看版本
-          <select :value="desk.selected.revision" @change="selectVersion">
-            <option v-if="desk.latest?.state === 'draft'" :value="desk.latest.revision">
-              草稿修订 {{ desk.latest.revision }}
-            </option>
-            <option v-for="v in desk.versions" :key="v.revision" :value="v.revision">
-              版本 {{ v.revision }}
-            </option>
-          </select>
+          <BaseSelect
+            :value="desk.selected.revision"
+            @update:value="selectVersion"
+            :options="[
+              ...(desk.latest?.state === 'draft'
+                ? [{ value: desk.latest.revision, label: '草稿修订 ' + desk.latest.revision }]
+                : []),
+              ...desk.versions.map((v) => ({ value: v.revision, label: '版本 ' + v.revision })),
+            ]"
+          />
         </label>
         <Btn
           v-if="desk.eligible && can(domain + 'export') && desk.selected.state === 'published'"
-          class="secondary"
           :why="pristine"
           @click="desk.exportVersion"
           ><Download :size="16" aria-hidden="true" />导出此版本</Btn
@@ -111,14 +112,12 @@ function selectVersion(event: Event) {
             can('catalog.submit') &&
             can(domain + 'grant')
           "
-          class="secondary"
           :why="distribution || pristine"
           @click="distribute"
           >分发此版本</Btn
         >
         <Btn
           v-if="desk.owner && desk.selected.state === 'draft' && can(domain + 'publish')"
-          class="secondary"
           :why="pristine || (!desk.active && '请先核对草稿内容并开通读取权限') || publishIssue"
           @click="desk.publish"
           >发布此修订</Btn
@@ -135,14 +134,14 @@ function selectVersion(event: Event) {
       >
         <div class="p-row">
           <label class="p-row"
-            >对比版本<select v-model="before">
-              <option v-for="entry in desk.previous" :key="entry.revision" :value="entry.revision">
-                版本 {{ entry.revision }}
-              </option>
-            </select></label
-          >
+            >对比版本<BaseSelect
+              v-model:value="before"
+              :options="
+                desk.previous.map((entry) => ({ value: entry.revision, label: '版本 ' + entry.revision }))
+              "
+          /></label>
           <span>→ 版本 {{ desk.selected.revision }}</span>
-          <Btn class="secondary" :why="pristine" @click="desk.compare"
+          <Btn :why="pristine" @click="desk.compare"
             ><GitCompare :size="15" aria-hidden="true" />核对差异</Btn
           >
         </div>
@@ -161,12 +160,13 @@ function selectVersion(event: Event) {
           修改后将保存为独立草稿，已发布内容保持不变。
         </p>
         <label class="p-field"
-          >{{ name }}名称<input
-            v-model="title"
-            required
+          >{{ name }}名称{{ desk.readonly ? '' : '（必填）'
+          }}<NInput
+            v-model:value="title"
             maxlength="100"
             :readonly="desk.readonly || !!desk.op.reason"
             :placeholder="desk.kind === 'skill' ? '如 库存台账校验' : '如 门店复核员'"
+            :input-props="{ required: !desk.readonly }"
         /></label>
         <slot />
       </template>
@@ -180,7 +180,7 @@ function selectVersion(event: Event) {
   gap: 18px;
   align-items: start;
 }
-.record {
+:deep(.record) {
   display: flex;
   flex-direction: column;
   white-space: normal;
@@ -198,7 +198,7 @@ function selectVersion(event: Event) {
   font-weight: 450;
   color: var(--text);
 }
-.record[aria-pressed='true'] {
+:deep(.record[aria-pressed='true']) {
   background: var(--lav);
   color: var(--dark);
 }

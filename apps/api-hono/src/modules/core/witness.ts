@@ -1,6 +1,6 @@
 import { existsSync, lstatSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, type StatementSync } from 'node:sqlite'
 import { Secrets, type Db03Config } from './config.ts'
 import { Lease, identity, realFile } from './lease.ts'
 import { requiredColumn, Failure, hash, sha256, type Json } from './input.ts'
@@ -17,6 +17,7 @@ export class Witness {
   private readonly fileKey: string
   private readonly lease: Lease
   private readonly store: DatabaseSync
+  private cutStatement?: StatementSync
   private readonly installation: string
   private readonly root: string
   private readonly receipts: Secrets
@@ -143,15 +144,19 @@ export class Witness {
       this.writer(db)
       const local = this.local(db)
       check(db.core.installation()!.recovery_point === local.position)
-      const row = this.store
-        .prepare(
-          `SELECT c.position,c.chain_hash,(SELECT COALESCE(MAX(position),0) FROM m_witness_entry e
-        WHERE e.installation_id=c.installation_id) AS tip,(SELECT COUNT(*) FROM m_witness_entry e
-        WHERE e.installation_id=c.installation_id) AS entries FROM m_witness_cut c WHERE c.installation_id=? AND
+      // Both index bounds must prove a single installation before using SQLite's whole-tree count.
+      this.cutStatement ??= this.store.prepare(
+        `SELECT c.position,c.chain_hash,(SELECT COALESCE(MAX(position),0) FROM m_witness_entry e
+        WHERE e.installation_id=c.installation_id) AS tip,
+        CASE WHEN (SELECT MIN(installation_id) FROM m_witness_entry)=c.installation_id
+              AND (SELECT MAX(installation_id) FROM m_witness_entry)=c.installation_id
+             THEN (SELECT COUNT(*) FROM m_witness_entry)
+             ELSE (SELECT COUNT(*) FROM m_witness_entry e WHERE e.installation_id=c.installation_id) END
+        AS entries FROM m_witness_cut c WHERE c.installation_id=? AND
         (c.position=0 OR EXISTS(SELECT 1 FROM m_witness_entry e WHERE e.installation_id=c.installation_id
         AND e.position=c.position AND e.chain_hash=c.chain_hash))`,
-        )
-        .get(this.installation)
+      )
+      const row = this.cutStatement.get(this.installation)
       check(
         row &&
           Number(row.position) <= local.position &&

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { ref, computed, onMounted } from 'vue'
 import { CirclePlus, ContactRound, RefreshCw } from '@lucide/vue'
 import { can, principal, PlatformError } from '../../../../../utils/request/platform.ts'
@@ -26,6 +28,7 @@ const people = ref<Employee[]>([]),
   selectedId = ref(current.value.split('/')[1] ?? '')
 const linkedCase = ref<string | undefined>(current.value.split('/')[2])
 const options = ref<Options>({ staffIds: [], supervisors: [], releases: [], sources: [] })
+const noStaffId = '暂无可用工号，请联系企业管理员登记岗位工号后刷新。'
 const currentTab = ref<Tab>('cases'),
   creating = ref(false),
   draftId = ref(''),
@@ -140,15 +143,13 @@ onMounted(() => run(load))
         <p>按工号跟进交办事项，管理岗位派工和个人限时委托。</p>
       </div>
       <div class="p-row">
-        <Btn class="secondary" :why="busy && '正在核对，完成后可刷新'" @click="refresh"
-          ><RefreshCw />刷新</Btn
-        >
+        <Btn :why="busy && '正在核对，完成后可刷新'" @click="refresh"><RefreshCw />刷新</Btn>
         <Btn
           v-if="can('staff.admin')"
-          class="primary"
+          type="primary"
           :why="
             wait ||
-            (!options.staffIds.length && '暂无可用工号，请由企业登记岗位后刷新') ||
+            (!options.staffIds.length && noStaffId) ||
             (!options.supervisors.length && '当前空间还没有在职且具备主管资格的成员')
           "
           @click="create"
@@ -164,9 +165,14 @@ onMounted(() => run(load))
       <section class="p-panel p-stack">
         <h2>岗位名册</h2>
         <p class="p-muted" v-if="!people.length">
-          {{ busy ? '正在读取名册…' : '暂无可见岗位。管理员可为已登记的工号创建试岗档案。' }}
+          <template v-if="busy">正在读取名册…</template>
+          <template v-else-if="!error && can('staff.admin') && !options.staffIds.length">{{
+            noStaffId
+          }}</template>
+          <template v-else>暂无可见岗位。管理员可为已登记的工号创建试岗档案。</template>
         </p>
         <Btn
+          text
           v-for="{ person, todo } in roster"
           :key="person.staffId"
           class="person"
@@ -186,25 +192,31 @@ onMounted(() => run(load))
       <section class="p-panel p-stack" v-if="creating" @input="ui.dirty = true">
         <h2>创建试岗档案</h2>
         <label class="p-field"
-          >企业工号<select v-model="draftId">
-            <option value="">选择登记工号</option>
-            <option v-for="id in options.staffIds" :key="id">{{ id }}</option>
-          </select></label
-        >
-        <label class="p-field"
-          >岗位名称<input maxlength="100" v-model.trim="title" placeholder="例如 门店盘点员"
+          >企业工号<BaseSelect
+            v-model:value="draftId"
+            @update:value="ui.dirty = true"
+            :options="[
+              { value: '', label: '选择登记工号' },
+              ...options.staffIds.map((id) => ({ value: id, label: id })),
+            ]"
         /></label>
         <label class="p-field"
-          >主管<select v-model="supervisor">
-            <option value="">选择有资格的成员</option>
-            <option v-for="person in options.supervisors" :key="person">{{ person }}</option>
-          </select></label
-        >
+          >岗位名称<TrimInput maxlength="100" v-model="title" placeholder="例如 门店盘点员"
+        /></label>
+        <label class="p-field"
+          >主管<BaseSelect
+            v-model:value="supervisor"
+            @update:value="ui.dirty = true"
+            :options="[
+              { value: '', label: '选择有资格的成员' },
+              ...options.supervisors.map((person) => ({ value: person, label: person })),
+            ]"
+        /></label>
         <p class="p-muted">主管绑定已授权的助手版本并验收试岗结果后，管理员可以确认上岗。</p>
         <div class="p-actions">
-          <Btn class="secondary" :why="busy && '正在提交，请稍后再关闭'" @click="clear">取消</Btn>
+          <Btn :why="busy && '正在提交，请稍后再关闭'" @click="clear">取消</Btn>
           <Btn
-            class="primary"
+            type="primary"
             :why="wait || ((!draftId || !title || !supervisor) && '请填写岗位名称、工号并选择主管')"
             @click="
               commit(
@@ -229,7 +241,6 @@ onMounted(() => run(load))
           <span v-if="alerts.cases">{{ alerts.cases }} 件事项待跟进</span>
           <Btn
             v-if="alerts.cases && currentTab !== 'cases'"
-            class="secondary"
             :why="wait"
             @click="change(employee.staffId, 'cases')"
             >查看事项</Btn
@@ -237,7 +248,6 @@ onMounted(() => run(load))
           <span v-if="alerts.plans">{{ alerts.plans }} 个计划需重新核对</span>
           <Btn
             v-if="alerts.plans && currentTab !== 'plans'"
-            class="secondary"
             :why="wait"
             @click="change(employee.staffId, 'plans')"
             >核对计划</Btn
@@ -245,6 +255,7 @@ onMounted(() => run(load))
         </div>
         <nav class="p-tabs" aria-label="岗位工作">
           <Btn
+            text
             v-for="tab in tabs"
             :key="tab"
             :why="wait"
@@ -303,7 +314,7 @@ onMounted(() => run(load))
   align-items: start;
   gap: 18px;
 }
-.person {
+:deep(.person) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -314,7 +325,7 @@ onMounted(() => run(load))
   background: #f8f9fc;
   border-radius: 9px;
 }
-.person[aria-pressed='true'] {
+:deep(.person[aria-pressed='true']) {
   background: var(--lav);
   color: var(--accent);
 }

@@ -920,6 +920,49 @@ test('T48 | presenter sees only authorized segments and cannot export someone el
   assert.deepEqual((await f.ok(governance + 'search', { kind: 'basis', value: basisId })).items, [])
 })
 
+test('T48 | pending tasks page past hidden jobs among 10,001 candidates without exposing them in more', async (t) => {
+  const { f } = await journey(t, { capabilities: ['jobs', 'governance'] })
+  const { basisId, revision } = await readyRelease(f, { fields: ['text', 'files'] })
+  const submit = (submissionId) =>
+    f.ok('/api/jobs', { agentId, basisId, submissionId, text: '复核库存' }, 'reader')
+  const hidden = await submit('before')
+  await f.ok('/api/v1/bindings/narrow', command({ basisId, expectedRevision: revision, fields: ['text'] }))
+  await f.reject(404, 'NOT_VISIBLE', '/api/v1/jobs/read', { jobId: hidden.jobId }, 'reader')
+  const visible = await submit('after')
+  await f.stop()
+  // Reuse the two real session bindings. The 51st candidate, a full batch and the last job are hidden.
+  f.sql((db) => {
+    const seed = db.prepare(
+      `WITH RECURSIVE ids(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM ids WHERE n<10001)
+       INSERT INTO m_job(tenant_id,job_id,session_id,actor,space_id,agent_id,version,basis_id,attempt_id,
+                         state,revision,created_ms,updated_ms,round,channel,authority_id,last_seq)
+       SELECT tenant_id,printf('pending-%05d',n),session_id,actor,space_id,agent_id,version,basis_id,attempt_id,
+              'needs_input',revision,created_ms,updated_ms,n+1,channel,authority_id,last_seq
+       FROM ids JOIN m_job ON tenant_id='north' AND job_id=CASE WHEN n BETWEEN 51 AND 102 OR n=10001 THEN ? ELSE ? END`,
+    )
+    assert.equal(seed.run(hidden.jobId, visible.jobId).changes, 10_001)
+  }, false)
+  await f.start()
+  const path = notices + 'tasks'
+  const jobId = (n) => 'pending-' + String(n).padStart(5, '0')
+  const page = async (after, first, more) => {
+    const result = await f.ok(path, after ? { after } : {}, 'reader')
+    assert.equal(result.more, more)
+    assert.deepEqual(
+      result.items.map((item) => item.jobId),
+      Array.from({ length: 50 }, (_, index) => jobId(first + index)),
+    )
+    return result.items.at(-1).jobId
+  }
+  const cursor = await page(undefined, 1, true)
+  await page(cursor, 103, true)
+  const last = await page(jobId(9950), 9951, false)
+  const empty = { items: [], more: false }
+  assert.deepEqual(await f.ok(path, { after: last }, 'reader'), empty)
+  assert.deepEqual(await f.ok(path, { after: cursor }, 'reader', 'store'), empty)
+  assert.deepEqual(await f.ok(path, { after: cursor }, 'admin'), empty)
+})
+
 test('T48 | notification pages survive same-millisecond ties, removal of the cursor and reassignment', async (t) => {
   const { f } = await journey(t, { capabilities: ['jobs', 'governance'], setup })
   await f.stop()

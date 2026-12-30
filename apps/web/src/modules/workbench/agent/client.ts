@@ -12,19 +12,42 @@ import {
   type FeedbackRecord,
 } from '@mira/contracts/catalog-maintenance'
 import { agentEndpoints, operations } from './api.ts'
-import { PlatformError, post, principal, requestId } from '../../../utils/request/platform.ts'
+import { can, PlatformError, post, principal, requestId } from '../../../utils/request/platform.ts'
 import { isAgentPath, paymentReady, type AgentPath } from '@mira/contracts/platform'
 import { isCreationProgress, isCreationReceipt, type CreationCommands } from '@mira/contracts/creation'
 
-export async function availableAgents(delegation = false) {
+export async function availableAgents(delegation = false, signal?: AbortSignal) {
   const endpoint = delegation ? agentEndpoints.collaborators : agentEndpoints.available
-  const result = await post<{ items: AgentPath[] }>(endpoint)
+  const result = await post<{ items: AgentPath[] }>(endpoint, undefined, signal)
   if (
     !Array.isArray(result.items) ||
     !result.items.every((row) => isAgentPath(row) && row.state === 'active' && paymentReady(row))
   )
     throw Error('助手目录或付款条件已变化，请刷新后重试')
   return result.items
+}
+
+export async function availableAgentTitles(
+  jobs: readonly { basisId: string }[],
+): Promise<Map<string, string>> {
+  const owner = principal.value
+  if (!jobs.length || !can('agents.available')) return new Map()
+  const keys = new Set(jobs.map((job) => job.basisId))
+  try {
+    const { items } = await post<{ items: { basisId: string; title: string }[] }>(agentEndpoints.available, {
+      basisIds: [...keys],
+    })
+    if (principal.value !== owner || !can('agents.available') || !Array.isArray(items)) return new Map()
+    const titles = new Map<string, string>()
+    for (const { basisId, title } of items) {
+      if (!keys.delete(basisId) || typeof title !== 'string' || !title.trim()) return new Map()
+      titles.set(basisId, title)
+    }
+    return titles
+  } catch {
+    // 目录暂不可用时，仍可按原编号查看已获授权的记录。
+    return new Map()
+  }
 }
 
 import {
@@ -204,8 +227,8 @@ export async function submitDraft(key: DraftChange, reserve: boolean) {
   )
   return row
 }
-export async function resolveRoute(agentId: string) {
-  const item = await post<AgentPath>(agentEndpoints.resolve, { agentId })
+export async function resolveRoute(agentId: string, signal?: AbortSignal) {
+  const item = await post<AgentPath>(agentEndpoints.resolve, { agentId }, signal)
   confirmResult(
     isAgentPath(item) && item.agentId === agentId && item.state === 'active' && paymentReady(item),
   )

@@ -74,9 +74,7 @@ function remove(item: AgentDraft | AgentVersion) {
   <div class="p-stack">
     <UpgradePanel v-if="versions" />
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
-    <Btn v-if="error" class="secondary" :why="busy && '正在读取，请稍候'" @click="run(refresh)"
-      >重新读取首页</Btn
-    >
+    <Btn v-if="error" :why="busy && '正在读取，请稍候'" @click="run(refresh)">重新读取首页</Btn>
     <p v-if="success || changes" role="status">{{ changes || success }}</p>
     <nav
       v-if="page && (index || page.nextPageToken)"
@@ -84,14 +82,12 @@ function remove(item: AgentDraft | AgentVersion) {
       :aria-label="versions ? '发布版本分页' : '草稿分页'"
     >
       <Btn
-        class="secondary"
         :why="busy ? '正在处理，请稍候' : !index && '已在首页，翻到后面才能返回上一页'"
         @click="run(() => load(index - 1))"
         >上一页</Btn
       >
       <span role="status">第 {{ index + 1 }} 页 · {{ page.items.length }} 条</span>
       <Btn
-        class="secondary"
         :why="busy ? '正在处理，请稍候' : !page.nextPageToken && '已到末页，返回上一页后可继续翻页'"
         @click="run(() => load(index + 1))"
         >下一页</Btn
@@ -100,7 +96,7 @@ function remove(item: AgentDraft | AgentVersion) {
     <template v-if="page?.kind === 'drafts'">
       <div v-if="compare" class="p-row">
         <span>对照稿 {{ compare.title }} · 稿号 {{ compare.draftId }}</span>
-        <Btn class="secondary" @click="select()">取消对照</Btn>
+        <Btn @click="select()">取消对照</Btn>
       </div>
       <article v-for="item in page.items" :key="item.draftId" class="p-panel p-stack">
         <div class="p-between">
@@ -115,27 +111,26 @@ function remove(item: AgentDraft | AgentVersion) {
         <div class="p-row">
           <Btn
             v-if="can('agents.draft') && can('agents.save')"
-            class="primary"
+            type="primary"
             @click="go('agents/edit/' + item.agentId + '/' + item.draftId)"
             >继续编辑</Btn
           >
           <template v-if="can('agents.diff') && can('agents.draft')">
-            <Btn v-if="!compare" class="secondary" @click="select(item)"><Files />选作对照</Btn>
+            <Btn v-if="!compare" @click="select(item)"><Files />选作对照</Btn>
             <span v-else-if="compare.draftId === item.draftId" class="p-badge">已选作对照</span>
             <Btn
               v-else-if="compare.agentId === item.agentId"
-              class="secondary"
               :why="busy && '正在处理，请稍候'"
               @click="diff(item)"
               >比较两稿</Btn
             >
           </template>
-          <Btn v-if="can('agents.delete')" class="secondary" @click="confirm = item.draftId">归档</Btn>
+          <Btn v-if="can('agents.delete')" @click="confirm = item.draftId">归档</Btn>
         </div>
         <div v-if="confirm === item.draftId" class="p-row">
           <span>归档后此稿将从列表中移除，已发布版本仍然保留。</span>
-          <Btn class="secondary" @click="confirm = ''">取消</Btn>
-          <Btn class="secondary" :why="busy && '正在归档，请稍候'" @click="remove(item)">确认归档</Btn>
+          <Btn @click="confirm = ''">取消</Btn>
+          <Btn :why="busy && '正在归档，请稍候'" @click="remove(item)">确认归档</Btn>
         </div>
       </article>
     </template>
@@ -150,32 +145,24 @@ function remove(item: AgentDraft | AgentVersion) {
           助手编号 {{ item.agentId }} · {{ new Date(item.publishedMs).toLocaleString('zh-CN') }}
         </p>
         <div class="p-row">
-          <Btn v-if="can('agents.start') && can('agents.save')" class="secondary" @click="open(item, 'start')"
-            >从此版起稿</Btn
-          >
-          <Btn
-            v-if="can('agents.rollback') && can('agents.save')"
-            class="secondary"
-            @click="open(item, 'rollback')"
+          <Btn v-if="can('agents.start') && can('agents.save')" @click="open(item, 'start')">从此版起稿</Btn>
+          <Btn v-if="can('agents.rollback') && can('agents.save')" @click="open(item, 'rollback')"
             ><RotateCcw />创建回滚稿</Btn
           >
           <Btn
             v-if="can('grants.issue') && can('grants.list') && item.state === 'active'"
-            class="primary"
+            type="primary"
             @click="go('agents/grants/' + item.agentId + '/' + item.version)"
             >发起授权</Btn
           >
-          <Btn
-            v-if="can('agents.withdraw') && item.state === 'active'"
-            class="secondary"
-            @click="confirm = item.reviewId"
+          <Btn v-if="can('agents.withdraw') && item.state === 'active'" @click="confirm = item.reviewId"
             >撤下版本</Btn
           >
         </div>
         <div v-if="confirm === item.reviewId" class="p-row">
           <span>撤下后使用该版的授权将失效。</span>
-          <Btn class="secondary" @click="confirm = ''">取消</Btn>
-          <Btn class="secondary" :why="busy && '正在撤下，请稍候'" @click="remove(item)">确认撤下</Btn>
+          <Btn @click="confirm = ''">取消</Btn>
+          <Btn :why="busy && '正在撤下，请稍候'" @click="remove(item)">确认撤下</Btn>
         </div>
       </article>
     </template>

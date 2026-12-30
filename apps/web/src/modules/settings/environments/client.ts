@@ -4,6 +4,7 @@ import { PlatformError, post } from '../../../utils/request/platform'
 import { runtimePaths } from './api'
 import {
   checkpointLabel,
+  runtimeBindings,
   runtimeCatalog,
   suiteChange,
   suiteSnapshot,
@@ -14,6 +15,10 @@ import {
 
 export async function environmentCatalog(signal?: AbortSignal) {
   return runtimeCatalog(await post(runtimePaths.catalog, {}, signal))
+}
+
+export async function environmentBindings() {
+  return runtimeBindings(await post(runtimePaths.catalog, { view: 'bindings' }))
 }
 
 export async function saveEnvironment(command: ResourceCommand, s: Suite) {

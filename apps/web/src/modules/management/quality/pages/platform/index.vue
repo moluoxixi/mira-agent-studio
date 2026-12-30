@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { can } from '../../../../../utils/request/platform.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
@@ -20,7 +23,7 @@ import RetestHistory from '../../components/RetestHistory/index.vue'
 type Case = Awaited<ReturnType<typeof listFeedback>>[number]
 const { run, busy, error, success } = useOperation()
 const submit = useSubmission()
-const { job, items, loadJob } = useCompletedJob()
+const { job, items, titles, loadJob } = useCompletedJob()
 const cases = ref<Case[]>([])
 const review = ref<Case>()
 const rule = ref('receipt-v1')
@@ -33,7 +36,7 @@ const targets = computed(() => {
 })
 const score = ref<number | ''>('')
 const decision = ref('confirmed')
-const category = ref('incorrect')
+const category = ref('')
 const comment = ref('')
 const labels: Record<string, string> = {
   incorrect: '内容有误',
@@ -48,11 +51,11 @@ const states: Record<string, string> = {
   open: '待核实',
   sample_created: '已生成复测样例',
 }
-protectChanges(() => !!(comment.value || review.value))
+protectChanges(() => !!(category.value || comment.value || review.value))
 async function load(id?: string) {
   cases.value = []
   evidence.value = undefined
-  comment.value = ''
+  category.value = comment.value = ''
   review.value = undefined
   const selected = await loadJob(id)
   if (selected) cases.value = await listFeedback(selected.jobId)
@@ -108,7 +111,7 @@ function startReview(item: Case) {
   decision.value = 'confirmed'
 }
 function feedback() {
-  if (!job.value) return
+  if (!job.value || !can('quality.submit') || !Object.hasOwn(labels, category.value)) return
   const { jobId, attemptId } = job.value
   void run(async () => {
     await submit(submitFeedback, {
@@ -117,7 +120,7 @@ function feedback() {
       category: category.value,
       comment: comment.value.trim() || undefined,
     })
-    comment.value = ''
+    category.value = comment.value = ''
     cases.value = await listFeedback(jobId)
   }, '反馈已记录。')
 }
@@ -156,7 +159,6 @@ onMounted(() => run(() => load()))
         v-if="
           can('capabilities.terms') || can('capabilities.aliases') || can('capabilities.reviewDescription')
         "
-        class="secondary"
         :why="busy && pendingReason"
         @click="go('catalog')"
         >核对能力说明与口径</Btn
@@ -164,7 +166,9 @@ onMounted(() => run(() => load()))
     </div>
     <JobChoice
       :items="items"
+      :titles="titles"
       :selected="job?.jobId"
+      :question="job?.text"
       :why="busy && pendingReason"
       @select="(id) => leave() && run(() => load(id))"
     />
@@ -174,7 +178,7 @@ onMounted(() => run(() => load()))
       <div class="p-grid">
         <section class="p-panel p-stack">
           <h2>最终答案 · 版本 {{ job.version }}</h2>
-          <p class="p-muted">{{ job.agentId }} · 第 {{ job.round }} 轮</p>
+          <p class="p-muted">{{ titles.get(job.basisId) ?? job.agentId }} · 第 {{ job.round }} 轮</p>
           <p class="answer">{{ job.answer?.text }}</p>
           <details>
             <summary>查看原问题</summary>
@@ -185,19 +189,23 @@ onMounted(() => run(() => load()))
           <h2>给出反馈</h2>
           <label class="p-field"
             >反馈类型
-            <select v-model="category">
-              <option v-for="(label, key) in labels" :key="key" :value="key">{{ label }}</option>
-            </select>
+            <BaseSelect v-model:value="category" required :options="{ '': '请选择反馈类型', ...labels }" />
           </label>
           <label class="p-field"
-            >补充说明（选填）<textarea
-              v-model="comment"
+            >补充说明（选填）<NInput
+              type="textarea"
+              v-model:value="comment"
               maxlength="2000"
               placeholder="指出需要核实的句子或数据，请勿填写密钥。"
             />
           </label>
           <div class="p-actions">
-            <Btn class="primary" type="submit" :why="busy && pendingReason">提交反馈</Btn>
+            <Btn
+              type="primary"
+              attr-type="submit"
+              :why="(busy && pendingReason) || (!category && '请先选择反馈类型。')"
+              >提交反馈</Btn
+            >
           </div>
         </form>
       </div>
@@ -215,7 +223,6 @@ onMounted(() => run(() => load()))
             <template v-if="job.attemptId === item.attemptId">
               <Btn
                 v-if="item.state === 'open' && can('quality.review')"
-                class="secondary"
                 :why="(busy && pendingReason) || (!!review && '请先完成或取消当前核实。')"
                 @click="startReview(item)"
                 >核实</Btn
@@ -223,18 +230,17 @@ onMounted(() => run(() => load()))
               <div class="p-actions">
                 <template v-if="item.state === 'confirmed' && can('quality.retest')">
                   <label class="p-field"
-                    >合成题规则<select v-model="rule">
-                      <option value="receipt-v1">受理与办成</option>
-                      <option value="citation-v1">条款与出处</option>
-                    </select></label
-                  >
-                  <Btn class="secondary" :why="busy && pendingReason" @click="decide(item, true)"
-                    >生成合成复测样例</Btn
-                  >
+                    >合成题规则<BaseSelect
+                      v-model:value="rule"
+                      :options="[
+                        { value: 'receipt-v1', label: '受理与办成' },
+                        { value: 'citation-v1', label: '条款与出处' },
+                      ]"
+                  /></label>
+                  <Btn :why="busy && pendingReason" @click="decide(item, true)">生成合成复测样例</Btn>
                 </template>
                 <Btn
                   v-if="can('quality.history')"
-                  class="secondary"
                   :why="busy && pendingReason"
                   @click="run(() => inspect(item))"
                   >查看核实依据</Btn
@@ -245,25 +251,21 @@ onMounted(() => run(() => load()))
           </div>
           <form v-if="review?.caseId === item.caseId" class="p-row" @submit.prevent="decide(item, false)">
             <label class="p-field"
-              >核实结论<select v-model="decision">
-                <option value="confirmed">已核实</option>
-                <option value="disputed">有争议</option>
-                <option value="insufficient">证据不足</option>
-              </select></label
-            >
-            <label class="p-field"
-              >评分（0 至 100）<input
-                v-model.number="score"
-                type="number"
-                min="0"
-                max="100"
-                step="1"
-                required
+              >核实结论<BaseSelect
+                v-model:value="decision"
+                :options="[
+                  { value: 'confirmed', label: '已核实' },
+                  { value: 'disputed', label: '有争议' },
+                  { value: 'insufficient', label: '证据不足' },
+                ]"
             /></label>
-            <Btn class="secondary" :why="busy && pendingReason" @click="review = undefined">取消</Btn>
+            <label class="p-field"
+              >评分（0 至 100）<BaseNumber v-model="score" :min="0" :max="100" required
+            /></label>
+            <Btn :why="busy && pendingReason" @click="review = undefined">取消</Btn>
             <Btn
-              class="primary"
-              type="submit"
+              type="primary"
+              attr-type="submit"
               :why="(busy && pendingReason) || (!Number.isInteger(score) && '请填写 0 到 100 之间的整数。')"
               >记录结论</Btn
             >

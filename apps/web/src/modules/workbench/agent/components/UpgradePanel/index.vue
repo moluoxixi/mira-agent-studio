@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type {
   UpgradeBatch,
@@ -204,7 +206,7 @@ function recover() {
   <section v-if="allowed" class="p-panel p-stack" aria-label="版本更新建议">
     <div class="p-between">
       <h2>版本更新建议</h2>
-      <Btn class="secondary" :why="wait" @click="load()">核对版本更新</Btn>
+      <Btn :why="wait" @click="load()">核对版本更新</Btn>
     </div>
     <p class="p-muted">按所选原版分别创建新草稿。默认版本、试点和在途任务保持原样。新稿仍需试跑和审核。</p>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
@@ -212,15 +214,13 @@ function recover() {
     <p v-if="note" role="status">{{ note }}</p>
     <div v-if="pending" class="p-row">
       <span>请核对原操作号 {{ pending }}</span>
-      <Btn class="secondary" :why="wait" @click="recover">按原操作号核对</Btn>
-      <Btn v-if="retry" class="secondary" :why="wait" @click="submitOriginal"
-        >按原号重试所选 {{ pendingKeys.length }} 项</Btn
-      >
+      <Btn :why="wait" @click="recover">按原操作号核对</Btn>
+      <Btn v-if="retry" :why="wait" @click="submitOriginal">按原号重试所选 {{ pendingKeys.length }} 项</Btn>
     </div>
     <template v-if="page">
       <div v-if="page.partial" class="p-row">
         <span>网关还有更新待核对，完成后再选择原版。</span>
-        <Btn class="secondary" :why="wait" @click="load()">继续核对更新</Btn>
+        <Btn :why="wait" @click="load()">继续核对更新</Btn>
       </div>
       <p v-else-if="!page.items.length" role="status">本页没有待处理的建议。</p>
       <article
@@ -241,38 +241,35 @@ function recover() {
         <div v-if="ignoring === item" class="p-row">
           <label
             >忽略原因
-            <select v-model="reason">
-              <option value="defer">稍后再评估</option>
-              <option value="incompatible">与当前任务不兼容</option>
-              <option value="not_needed">无需更新</option>
-            </select>
+            <BaseSelect
+              v-model:value="reason"
+              :options="[
+                { value: 'defer', label: '稍后再评估' },
+                { value: 'incompatible', label: '与当前任务不兼容' },
+                { value: 'not_needed', label: '无需更新' },
+              ]"
+            />
           </label>
-          <Btn class="secondary" :why="wait" @click="ignoring = undefined">取消</Btn>
-          <Btn class="secondary" :why="wait" @click="ignore(item)">确认忽略本次更新</Btn>
+          <Btn :why="wait" @click="ignoring = undefined">取消</Btn>
+          <Btn :why="wait" @click="ignore(item)">确认忽略本次更新</Btn>
         </div>
         <div v-else class="p-row">
-          <Btn
-            class="secondary"
-            :aria-pressed="picks.includes(item)"
-            :why="blocked(item)"
-            @click="toggle(item)"
-          >
+          <Btn :aria-pressed="picks.includes(item)" :why="blocked(item)" @click="toggle(item)">
             {{ picks.includes(item) ? '已选，取消选择' : '选中此原版' }}
           </Btn>
-          <Btn class="secondary" :why="wait" @click="chooseReason(item)">忽略</Btn>
+          <Btn :why="wait" @click="chooseReason(item)">忽略</Btn>
         </div>
       </article>
       <div v-if="picks.length" class="p-row">
         <template v-if="confirming">
           <span>将分别创建 {{ picks.length }} 份新草稿，保留原有字段和禁令。</span>
-          <Btn class="secondary" :why="wait" @click="confirming = false">返回选择</Btn>
-          <Btn class="primary" :why="wait" @click="create">确认起稿</Btn>
+          <Btn :why="wait" @click="confirming = false">返回选择</Btn>
+          <Btn type="primary" :why="wait" @click="create">确认起稿</Btn>
         </template>
-        <Btn v-else class="primary" :why="wait" @click="confirmPicks">核对所选 {{ picks.length }} 项</Btn>
+        <Btn v-else type="primary" :why="wait" @click="confirmPicks">核对所选 {{ picks.length }} 项</Btn>
       </div>
       <Btn
         v-if="page.next"
-        class="secondary"
         :why="wait || (picks.length > 0 && '本页仍有选择，请先起稿或取消选择。')"
         @click="load(page.next)"
         >下一页建议</Btn
@@ -284,13 +281,11 @@ function recover() {
         <span>第 {{ row.slot + 1 }} 项</span>
         <template v-if="row.phase === 'created'">
           <span>{{ row.agentId }} · 原版 v{{ row.version }} · 稿号 {{ row.draftId }}</span>
-          <Btn class="secondary" :why="wait" @click="go('agents/edit/' + row.agentId + '/' + row.draftId)"
-            >打开新稿</Btn
-          >
+          <Btn :why="wait" @click="go('agents/edit/' + row.agentId + '/' + row.draftId)">打开新稿</Btn>
         </template>
         <span v-else>{{ phases[row.phase] }}</span>
       </div>
-      <Btn v-if="results.length < active.count" class="secondary" :why="wait" @click="resume(active)">{{
+      <Btn v-if="results.length < active.count" :why="wait" @click="resume(active)">{{
         completed(active) ? '重新核对结果' : '按原批次继续'
       }}</Btn>
     </div>
@@ -298,9 +293,8 @@ function recover() {
       <summary>按批次查看或继续</summary>
       <div class="p-stack">
         <div class="p-row">
-          <label>原批次号 <input v-model="original" maxlength="96" /></label>
+          <label>原批次号 <NInput v-model:value="original" maxlength="96" /></label>
           <Btn
-            class="secondary"
             :why="wait || (!!pending && '请先核对上次操作号。') || (!original.trim() && '请先输入原批次号。')"
             @click="recover"
             >查找原批次</Btn
@@ -311,9 +305,7 @@ function recover() {
             >{{ new Date(batch.createdMs).toLocaleString('zh-CN') }} · {{ batch.batchId }} · 已处理
             {{ batch.processed }} / {{ batch.count }}</span
           >
-          <Btn class="secondary" :why="wait" @click="resume(batch)">{{
-            completed(batch) ? '核对结果' : '按原号继续'
-          }}</Btn>
+          <Btn :why="wait" @click="resume(batch)">{{ completed(batch) ? '核对结果' : '按原号继续' }}</Btn>
         </div>
       </div>
     </details>

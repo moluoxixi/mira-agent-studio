@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { reactive } from 'vue'
 import { bindingKey, isToolBinding, warehouseBinding } from '@mira/contracts/tool-binding'
 import { actionPolicy } from '@mira/contracts/tool-policy'
-import { visit } from '../../helpers/studio.ts'
+import { deferred, visit } from '../../helpers/studio.ts'
 import { useOperation } from '../../../src/composables/useOperation.ts'
 import { explain, principal, requestId } from '../../../src/utils/request/platform.ts'
 import * as client from '../../../src/modules/workbench/tasks/client.ts'
+import { availableAgentTitles } from '../../../src/modules/workbench/agent/public.ts'
+import { taskListReturn } from '../../../src/modules/workbench/tasks/presentation.ts'
 import * as status from '../../../src/modules/workbench/tasks/status.ts'
 import * as business from '../../../src/modules/management/business/client.ts'
 import * as labels from '../../../src/modules/management/business/enterprise.ts'
@@ -39,7 +42,14 @@ function setup(t: TestContext, permissions: string[]) {
   const { imports, browser } = page
   Object.assign(browser, { confirm: () => true })
   imports['composables/useOperation'] = { useOperation }
-  imports['utils/request/platform'] = { can: (p: string) => permissions.includes(p), requestId, explain }
+  imports['utils/request/platform'] = {
+    can: (p: string) => permissions.includes(p),
+    requestId,
+    explain,
+    principal,
+  }
+  imports['modules/workbench/agent/public'] = { availableAgentTitles }
+  imports[root + 'presentation'] = { taskListReturn }
   imports[root + 'client'] = client
   imports[root + 'status'] = status
   principal.value = {
@@ -55,6 +65,112 @@ function setup(t: TestContext, permissions: string[]) {
   })
   return page
 }
+
+test('首页只请求首页任务，进入任务中心仍请求完整的最近任务窗口', async (t) => {
+  const { mount, imports, current } = setup(t, ['jobs.list'])
+  current.value = 'home'
+  imports[root + 'public'] = { platformJobs: client.platformJobs }
+  imports['modules/workbench/inbox/public'] = { collectPending: async () => ({ items: [], unavailable: [] }) }
+  const queries: object[] = []
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    assert.equal(path, '/api/v1/jobs/list')
+    queries.push(JSON.parse(String(init.body)))
+    return Response.json({ items: [ready] })
+  })
+  const home = await mount('modules/workbench/home/pages/db03/index')
+  assert.deepEqual(home.visible.value, [ready])
+  home.unmount()
+  current.value = 'tasks'
+  const tasks = await mount(root + 'pages/db03/index')
+  assert.deepEqual(tasks.matches.value, [ready])
+  assert.deepEqual(queries, [{ view: 'home' }, {}])
+})
+
+test('助手名称仅请求当前任务的不同绑定，空列表和撤权后均不保留标题', async (t) => {
+  setup(t, ['jobs.list', 'agents.available'])
+  const calls: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    assert.equal(path, '/api/v1/agents/available')
+    calls.push(JSON.parse(String(init.body)))
+    return Response.json({ items: calls.length === 1 ? [{ basisId: 'sales', title: '门店助手' }] : [] })
+  })
+  assert.equal((await availableAgentTitles([])).size, 0)
+  assert.equal((await availableAgentTitles([ready, ready])).get('sales'), '门店助手')
+  assert.equal((await availableAgentTitles([ready])).size, 0)
+  assert.deepEqual(calls, [{ basisIds: ['sales'] }, { basisIds: ['sales'] }])
+})
+
+test('按当前授权显示和检索助手名，同空间返回恢复筛选与位置，换空间清空', async (t) => {
+  const permissions = ['jobs.list', 'jobs.read', 'agents.available']
+  const { mount, current, studio } = setup(t, permissions)
+  Object.assign(studio, { go: (path: string) => (current.value = path) })
+  const returning = deferred<void>()
+  let lookups = 0
+  t.mock.method(globalThis, 'fetch', async (path: string) => {
+    if (path === '/api/v1/jobs/list')
+      return Response.json({ items: [ready, { ...ready, jobId: 'another', basisId: 'previous' }] })
+    assert.equal(path, '/api/v1/agents/available')
+    if (++lookups > 2) throw new TypeError('目录暂不可用')
+    if (lookups === 2) await returning.promise
+    return Response.json({
+      items: [
+        {
+          agentId: 'clerk',
+          basisId: 'sales',
+          title: '仓储复核员',
+          version: 1,
+          revision: 4,
+          state: 'active',
+          targetKind: 'space',
+          target: 'sales',
+          fields: ['text'],
+          payer: 'consumer',
+          purpose: 'chat',
+          expiresMs: Date.now() + 86400000,
+        },
+      ],
+    })
+  })
+  const path = root + 'pages/db03/index'
+  const list = await mount(path)
+  list.query.value = 'CLERK'
+  assert.equal(list.matches.value.length, 2)
+  list.query.value = 'turn'
+  assert.deepEqual(list.matches.value, [ready])
+  list.query.value = '仓储复核员'
+  list.filter.value = '待跟进'
+  assert.deepEqual(list.matches.value, [ready])
+  list.page.value = { closest: () => ({ scrollTop: 420 }) }
+  list.openTask('turn')
+  assert.equal(current.value, 'tasks/turn')
+  list.unmount()
+  current.value = 'tasks'
+  const restored = await mount(path)
+  const scrollTo = t.mock.fn()
+  restored.page.value = { closest: () => ({ scrollTo }) }
+  returning.resolve()
+  await setImmediate()
+  assert.deepEqual(scrollTo.mock.calls[0].arguments, [0, 420])
+  assert.equal(restored.filter.value, '待跟进')
+  assert.equal(restored.query.value, '仓储复核员')
+  assert.deepEqual(restored.matches.value, [ready])
+  await restored.load()
+  assert.equal(restored.error.value, '')
+  assert.equal(restored.matches.value.length, 0)
+  restored.query.value = 'clerk'
+  assert.equal(restored.matches.value.length, 2)
+  restored.openTask('turn')
+  restored.unmount()
+  permissions.pop()
+  principal.value = { ...principal.value!, space: 'store' }
+  current.value = 'tasks'
+  const switched = await mount(path)
+  assert.equal(switched.filter.value, '全部')
+  assert.equal(switched.query.value, '')
+  switched.query.value = '仓储复核员'
+  assert.equal(switched.matches.value.length, 0)
+  assert.equal(lookups, 3)
+})
 
 test('企业摘要在任务、业务列表和待办都显示通用标签；进入详情必须核对完整绑定与原摘要', async (t) => {
   setup(t, ['jobs.read', 'jobs.list', 'enterprise.receipt'])

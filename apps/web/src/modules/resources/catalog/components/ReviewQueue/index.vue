@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NCheckbox, NCheckboxGroup, NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref, shallowRef } from 'vue'
 import type { ReviewFilter, ReviewPage } from '@mira/contracts/catalog-maintenance'
 import { PlatformError } from '../../../../../utils/request/platform'
@@ -41,10 +43,8 @@ function refresh(next: ReviewFilter = filter.value, pageToken?: string) {
     page.value = current
   })
 }
-function narrow(event: Event) {
-  const element = event.target as HTMLSelectElement
-  const kind = element.value as ReviewFilter['kind']
-  element.value = filter.value.kind
+function narrow(kind: ReviewFilter['kind']) {
+  if (kind === filter.value.kind) return
   return refresh({ ...filter.value, kind })
 }
 function decide(action: 'approve' | 'reject') {
@@ -92,13 +92,9 @@ function decide(action: 'approve' | 'reject') {
 <template>
   <div class="p-stack">
     <div class="p-row">
-      <Btn class="secondary" :why="op.reason" @click="refresh({ mine: false, kind: filter.kind })"
-        >待我复核的描述</Btn
-      >
-      <Btn class="secondary" :why="op.reason" @click="refresh({ mine: true, kind: filter.kind })"
-        >我提交的描述</Btn
-      >
-      <Btn v-if="page" class="secondary" :why="op.reason" @click="close">收起清单</Btn>
+      <Btn :why="op.reason" @click="refresh({ mine: false, kind: filter.kind })">待我复核的描述</Btn>
+      <Btn :why="op.reason" @click="refresh({ mine: true, kind: filter.kind })">我提交的描述</Btn>
+      <Btn v-if="page" :why="op.reason" @click="close">收起清单</Btn>
     </div>
     <ResourceNotice :op="op" retry-label="按原号核对后继续本批复核" />
     <p v-if="result" role="status">{{ result }}</p>
@@ -107,37 +103,35 @@ function decide(action: 'approve' | 'reject') {
         <h3>{{ filter.mine ? '我的待审修改' : '待我复核' }}</h3>
         <label class="p-field"
           >资源类型
-          <select :value="filter.kind" @change="narrow">
-            <option v-for="(label, kind) in filters" :key="kind" :value="kind">{{ label }}</option>
-          </select>
+          <BaseSelect :value="filter.kind" @update:value="narrow" :options="filters" />
         </label>
       </div>
       <p class="p-muted">仅列当前空间可核验的本地来源。工具和服务须从原资源逐项核对。</p>
       <p v-if="!page.items.length">当前范围没有待复核的描述。</p>
-      <div v-for="row in page.items" :key="row.capabilityId" class="entry">
-        <label>
-          <input v-if="!filter.mine" type="checkbox" v-model="selected" :value="row.capabilityId" />
-          <strong>{{ row.sourceTitle }} · 版本 {{ row.ref.version }}</strong>
-        </label>
-        <p>拟改为「{{ row.title }}」</p>
-        <p class="p-muted">修订 {{ row.revision }} · {{ row.reason }}</p>
-      </div>
+      <NCheckboxGroup v-model:value="selected" class="p-stack"
+        ><div v-for="row in page.items" :key="row.capabilityId" class="entry">
+          <NCheckbox v-if="!filter.mine" :value="row.capabilityId"
+            ><strong>{{ row.sourceTitle }} · 版本 {{ row.ref.version }}</strong></NCheckbox
+          >
+          <div v-else class="p-row">
+            <strong>{{ row.sourceTitle }} · 版本 {{ row.ref.version }}</strong>
+          </div>
+          <p>拟改为「{{ row.title }}」</p>
+          <p class="p-muted">修订 {{ row.revision }} · {{ row.reason }}</p>
+        </div></NCheckboxGroup
+      >
       <div v-if="!filter.mine && page.items.length" class="p-stack">
         <p>
           已选
           {{ chosen.length }} 条。核准后仅更新对应版本的展示和检索说明，不改变调用规则或审批要求，不调用模型。
         </p>
-        <label class="p-field">本批复核意见<input v-model="reason" maxlength="240" /></label>
+        <label class="p-field">本批复核意见<NInput v-model:value="reason" maxlength="240" /></label>
         <div class="p-row">
-          <Btn class="primary" :why="blocked" @click="decide('approve')">核准所选描述</Btn>
-          <Btn class="secondary" :why="blocked" @click="decide('reject')">退回所选修改</Btn>
+          <Btn type="primary" :why="blocked" @click="decide('approve')">核准所选描述</Btn>
+          <Btn :why="blocked" @click="decide('reject')">退回所选修改</Btn>
         </div>
       </div>
-      <Btn
-        v-if="page.nextPageToken"
-        class="secondary"
-        :why="op.reason"
-        @click="refresh(filter, page.nextPageToken)"
+      <Btn v-if="page.nextPageToken" :why="op.reason" @click="refresh(filter, page.nextPageToken)"
         >下一页待复核描述</Btn
       >
     </template>
@@ -149,11 +143,6 @@ function decide(action: 'approve' | 'reject') {
   border-inline-start: 3px solid var(--line);
   padding-inline-start: 14px;
   overflow-wrap: anywhere;
-}
-.entry label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .entry p {
   margin: 4px 0;

@@ -32,15 +32,29 @@ export async function search(
   signal: AbortSignal,
   basisId?: string,
 ) {
-  const { items } = await post<{ items: Hit[] }>(
+  const { items } = await post<{ items: { citationId: string }[] }>(
     '/api/v1/' + libraryPaths.search,
     { requestId, ...input, ...(basisId ? { basisId } : {}) },
     signal,
   )
-  if (!Array.isArray(items) || items.some((item) => typeof item?.citationId !== 'string' || !item.citationId))
+  if (
+    !Array.isArray(items) ||
+    items.length > 4 ||
+    items.some((item) => typeof item?.citationId !== 'string' || !/^[\w-]{1,96}$/.test(item.citationId))
+  )
     throw Error('引用清单不完整，请重新核对')
-  // Only the authorised snapshots may be shown. Never return snippets from the search itself.
-  return Promise.all(items.map(({ citationId }) => resolveCitation(citationId, signal, basisId)))
+  const citationIds = items.map((item) => item.citationId)
+  if (new Set(citationIds).size !== citationIds.length) throw Error('引用清单重复，请重新核对')
+  if (!citationIds.length) return []
+  if (citationIds.length === 1) return [await resolveCitation(citationIds[0], signal, basisId)]
+  const result = await post<{ items: Hit[] }>(
+    '/api/v1/' + libraryPaths.citation,
+    { citationIds, ...(basisId ? { basisId } : {}) },
+    signal,
+  )
+  if (!Array.isArray(result.items) || result.items.length !== citationIds.length)
+    throw Error('引用清单不完整，请重新核对')
+  return result.items.map((item, index) => checked(item, citationIds[index]))
 }
 export async function resolveCitation(citationId: string, signal?: AbortSignal, basisId?: string) {
   const item = await post<Hit>(
@@ -48,11 +62,16 @@ export async function resolveCitation(citationId: string, signal?: AbortSignal, 
     { citationId, ...(basisId ? { basisId } : {}) },
     signal,
   )
+  return checked(item, citationId)
+}
+function checked(item: Hit, citationId: string) {
   if (
-    item.citationId !== citationId ||
+    item?.citationId !== citationId ||
     typeof item.text !== 'string' ||
     typeof item.title !== 'string' ||
+    typeof item.documentId !== 'string' ||
     !item.documentId ||
+    typeof item.chunkId !== 'string' ||
     !item.chunkId
   )
     throw Error('引用来源无法核对，请重新检索')

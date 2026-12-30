@@ -18,7 +18,7 @@ test('T35 · 断线或回执不符时按原号核对环境操作，不再创建�
   t.after(() => {
     platform.principal.value = null
   })
-  const { mount, imports, read, browser } = visit(t, 'environments')
+  const { mount, imports, read, browser } = visit(t, 'environments/E3/1')
   Object.assign(browser, { confirm: () => true })
   const base = 'modules/settings/environments/'
   imports['composables/useOperation'] = { useOperation }
@@ -44,7 +44,6 @@ test('T35 · 断线或回执不符时按原号核对环境操作，不再创建�
     evidence: 'withdrawn',
     published: false,
     canBind: false,
-    reason: '',
   }))
   const fast = suites[2]
   const calls: { path: string; body: Record<string, unknown> }[] = []
@@ -59,6 +58,11 @@ test('T35 · 断线或回执不符时按原号核对环境操作，不再创建�
     return Response.json(reply)
   })
   const page = await mount(base + 'pages/platform/index')
+  assert.equal(page.draft.value.suiteId, 'E3')
+  assert.equal(page.draft.value.revision, 1)
+  assert.equal(page.linkedBinding.value, false)
+  page.catalog.value.bindings.push({ suiteId: 'E3', revision: 1, environmentId: 'stock' })
+  assert.equal(page.linkedBinding.value, true)
   const pin = { suiteId: 'E3', revision: 1 }
   const cases = [
     ['configure', () => page.configure(), { ...fast, revision: 2 }],

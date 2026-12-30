@@ -34,7 +34,7 @@ function read() {
 <template>
   <section class="p-stack">
     <div class="p-actions">
-      <Btn class="secondary" :why="busy && '正在核对各轮费用，请稍候'" @click="read">
+      <Btn :why="busy && '正在核对各轮费用，请稍候'" @click="read">
         {{ data ? '刷新事项成本' : '查看事项成本' }}
       </Btn>
       <strong v-if="data">已结算 {{ money(data.amountE8) }}</strong>

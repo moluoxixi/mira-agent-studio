@@ -322,11 +322,14 @@ test('T11 + T26 | acceptance never expands fields and automatic routing never co
   const b = await route(f, first.version, { payer: 'source', key: 'other' })
   await f.reject(409, 'ROUTE_REQUIRED', resolve, { agentId }, 'reader')
   assert.equal((await f.ok(resolve, { agentId, basisId: b.basisId }, 'reader')).payer, 'source')
+  const titles = () => f.ok(agents + 'available', { basisIds: [b.basisId] }, 'reader')
+  assert.equal((await titles()).items[0].basisId, b.basisId)
   await f.ok('/api/v1/grants/revoke', {
     requestId: 'close',
     basisId: b.basisId,
     expectedRevision: b.revision,
   })
+  assert.deepEqual(await titles(), { items: [] })
   assert.equal((await f.ok(resolve, { agentId }, 'reader')).basisId, a.basisId)
   const next = await publish(f, await candidate(f, { draftId: 'next' }))
   const d = await route(f, next.version)
@@ -919,6 +922,19 @@ test('T11 | narrowing at the source never restores a recipient opt-out or change
   })
   const get = async () => (await f.ok(agents + 'available', {}, 'reader', 'store')).items
   const offer = (await get()).find((row) => row.basisId === first.basisId)
+  const names = { basisIds: [first.basisId, 'missing'] }
+  assert.deepEqual(await f.ok(agents + 'available', names, 'reader', 'store'), {
+    items: [{ basisId: first.basisId, title: offer.title }],
+  })
+  assert.deepEqual(await f.ok(agents + 'available', names, 'reader'), { items: [] })
+  assert.deepEqual(await f.ok(agents + 'available', { basisIds: [] }, 'reader', 'store'), { items: [] })
+  for (const basisIds of [
+    [first.basisId, first.basisId],
+    [null],
+    null,
+    Array.from({ length: 101 }, (_, i) => 'b' + i),
+  ])
+    await f.reject(400, 'INVALID_REQUEST', agents + 'available', { basisIds }, 'reader', 'store')
   const change = {
     requestId: 'trim-tools',
     basisId: first.basisId,

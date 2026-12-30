@@ -92,7 +92,7 @@ function locate() {
     <div v-if="error" class="p-stack">
       <p role="alert" class="p-error">{{ error }} 请核对原任务，避免重复提交。</p>
       <div>
-        <Btn class="secondary" :why="busy && '正在核对，请稍候'" @click="emit('changed')">重新读取原任务</Btn>
+        <Btn :why="busy && '正在核对，请稍候'" @click="emit('changed')">重新读取原任务</Btn>
       </div>
     </div>
     <p v-else-if="!report" role="status">正在核对原件和本轮依据…</p>
@@ -109,7 +109,7 @@ function locate() {
           >第 1 批 12/12 · 第 2 批 1/1 · {{ report.phase === 'done' ? '已纳入' : '可用于报表' }}
           {{ 13 - missing.length }}/13</span
         >
-        <Btn v-if="waiting && missing.length" class="secondary" @click="locate">查看待处理项</Btn>
+        <Btn v-if="waiting && missing.length" @click="locate">查看待处理项</Btn>
       </div>
       <template v-if="waiting">
         <p v-if="missing.length" role="status" class="p-error">
@@ -138,7 +138,7 @@ function locate() {
               <strong>{{ label(row.position) }}　{{ row.file?.name }}</strong>
               <Btn
                 v-if="row.file"
-                class="secondary"
+                size="small"
                 :aria-label="'下载原件 ' + label(row.position)"
                 :why="!can('jobs.download') ? '请向管理员申请原件下载权限' : busy && '正在核对原件，请稍候'"
                 @click="save(row.file)"
@@ -165,21 +165,16 @@ function locate() {
       </details>
       <div v-if="waiting" class="p-actions">
         <span v-if="reason" class="p-muted">{{ reason }}</span>
-        <Btn
-          v-if="canAct && missing.length"
-          class="secondary"
-          :why="busy && '正在核对，请稍候'"
-          @click="act('rebuild')"
+        <Btn v-if="canAct && missing.length" :why="busy && '正在核对，请稍候'" @click="act('rebuild')"
           >重新整理{{ batch }}</Btn
         >
         <Btn
           v-else-if="canAct && report.phase === 'review'"
-          class="secondary"
           :why="busy && '正在核对，请稍候'"
           @click="act('approve')"
           >确认全部 13 份</Btn
         >
-        <Btn class="primary" :why="reason" @click="act('generate')">生成报表</Btn>
+        <Btn type="primary" :why="reason" @click="act('generate')">生成报表</Btn>
       </div>
       <small class="p-muted">准备单 {{ report.intakeId }}</small>
     </template>
@@ -231,11 +226,6 @@ ol {
   background: var(--lav);
   color: var(--accent);
   border-color: transparent;
-}
-.columns .file button {
-  font-size: 12px;
-  min-height: 28px;
-  padding: 3px 8px;
 }
 .heading {
   margin-top: 16px;

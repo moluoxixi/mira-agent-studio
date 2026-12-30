@@ -359,7 +359,7 @@
   },
   "grant.visible": {
     "mode": "all",
-    "params": {"tenantId": "text", "purpose": "text", "targetId": "text?", "targetIdAlternative": "text"},
+    "params": {"tenantId": "text", "purpose": "text", "targetId": "text?", "targetIdAlternative": "text", "basisIds": "text?"},
     "select": ["b.tenant_id", "b.basis_id", "b.agent_id", "b.version", "b.review_id", "b.grant_id", "b.grant_rev", "b.target_kind", "b.target_id", "b.purpose", "b.payer", "b.allowed_fields", "b.accepted_fields", "b.receiver", "b.receiver_epoch", "b.revision", "b.state", "b.sponsor_space", "r.author", "r.digest", {"as": "review_state", "expr": "r.state"}, "g.valid_from", "g.expires_ms", {"as": "grant_state", "expr": "g.state"}, {"as": "policy_state", "expr": "p.state"}, "p.policy_id", "p.policy_rev", {"as": "source", "expr": "a.space_id"}, {"as": "release_state", "expr": "v.state"}, "v.title", "s.automatic", "s.stopped_ms", "s.finish_until", "r.reviewer", "v.publisher", {"as": "sponsor_member", "expr": "x.approver"}, {"as": "sponsor_epoch", "expr": "x.membership_epoch"}, {"as": "sponsor_identity", "expr": "x.identity_epoch"}, {"as": "sponsor_revoked", "expr": "x.revoked_ms"}],
     "from": {"table": "m_asset_access", "as": "b"},
     "joins": [
@@ -373,6 +373,7 @@
     ],
     "where": ["and",
       ["=", "b.tenant_id", ":tenantId"],
+      ["or", ["is", ":basisIds", null], ["in", "b.basis_id", ["query", {"select": ["value"], "from": {"each": ":basisIds"}}]]],
       ["=", "g.target_kind", "b.target_kind"],
       ["=", "g.target_id", "b.target_id"],
       ["=", "p.resource_kind", {"value": "agent"}],

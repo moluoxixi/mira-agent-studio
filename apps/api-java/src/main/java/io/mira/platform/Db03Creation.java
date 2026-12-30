@@ -175,6 +175,9 @@ final class Db03Creation {
     }
 
     private static String draftId(JsonNode state) {
+        // MCP has no saved draft. Scope pending deliveries to the same reviewed request.
+        if ("mcp".equals(state.path("kind").asText()))
+            return "mcp:" + Secrets.digest(CreationProposal.goal(state));
         return state.has("skillDraft")
                 ? Fields.id(state.path("skillDraft"), "id")
                 : state.path("draft").path("draftId").textValue();
@@ -211,7 +214,9 @@ final class Db03Creation {
                                 Fields.string(state, "kind"),
                                 phase,
                                 content,
-                                draftId(state),
+                                batch == null && "mcp".equals(state.path("kind").asText())
+                                        ? null
+                                        : draftId(state),
                                 batch,
                                 origin,
                                 System.currentTimeMillis())));
@@ -251,7 +256,8 @@ final class Db03Creation {
                     a, key, row.revision(), state, "cancelled", row.batch(), row.origin_key());
         }
         if ("creation.revise".equals(op)) return revise(a, session, in);
-        if (session.base() == null && session.skill() == null) throw Failure.unavailable();
+        if (session.base() == null && session.skill() == null && !"mcp".equals(row.kind()))
+            throw Failure.unavailable();
         if (session.outdated()) throw conflict();
         if ("creation.generate".equals(op)) {
             if ("prepare".equals(choice(in, "step", "prepare", "send")))
@@ -316,8 +322,10 @@ final class Db03Creation {
         state.remove("model");
         state.remove("focus");
         state.remove("skipped");
+        state.remove("mcpAccepted");
         state.putArray("rejected");
         var goal = CreationProposal.goal(in);
+        if ("mcp".equals(row.kind())) McpProposal.checkGoal(goal);
         if (session.base() != null)
             goal.put(
                     "forbidden",
@@ -332,6 +340,15 @@ final class Db03Creation {
     private ObjectNode accept(Db03Actor a, Session session, JsonNode in) {
         var row = session.row();
         var state = session.state();
+        if ("mcp".equals(row.kind())) {
+            write(in, "creationId", "batch", "mcpDecision");
+            if (!Long.valueOf(Fields.positive(in, "batch")).equals(row.batch())) throw conflict();
+            var advice = McpProposal.suggestion(answer(a, session), state);
+            boolean apply = "apply".equals(choice(in, "mcpDecision", "apply", "reject"));
+            if (apply && advice.has("requirement")) throw Failure.invalid();
+            state.put("mcpAccepted", apply);
+            return append(a, session.key(), row.revision(), state, "completed", row.batch(), row.origin_key());
+        }
         if (session.skill() != null) {
             write(
                     in,
@@ -411,7 +428,7 @@ final class Db03Creation {
     private static Db03Model.Binding binding(Db03Actor a, JsonNode state, JsonNode model) {
         return new Db03Model.Binding(
                 space(a),
-                state.has("skillDraft") ? "" : Fields.id(state.path("draft"), "agentId"),
+                state.has("draft") ? Fields.id(state.path("draft"), "agentId") : "",
                 Fields.id(model, "modelId"),
                 Fields.positive(model, "modelVersion"));
     }
@@ -488,6 +505,7 @@ final class Db03Creation {
                 .put("expiresMs", System.currentTimeMillis() + 900_000L);
         state.putArray("rejected");
         state.remove("skipped");
+        state.remove("mcpAccepted");
         return append(a, session.key(), row.revision(), state, "reserved", batch, origin);
     }
 
@@ -575,13 +593,19 @@ final class Db03Creation {
         if ("sent".equals(row.billing()))
             return result.put("state", "sent".equals(row.delivery()) ? "generating" : "unknown");
         if (session.outdated()) return result.put("state", "changed");
+        boolean mcpAccepted = state.path("mcpAccepted").asBoolean();
         if ("editing".equals(row.phase())
-                || "completed".equals(row.phase()) && (session.base() == null || session.expired()))
+                || "completed".equals(row.phase())
+                        && ((session.base() == null && !mcpAccepted) || session.expired()))
             return result.put("state", row.phase());
         if (session.expired()) return result.put("state", "expired");
         if ("held".equals(row.billing())) return result.put("state", "reserved");
         try {
             var answer = answer(a, session, true);
+            if ("mcp".equals(row.kind())) {
+                result.set("mcpSuggestion", McpProposal.suggestion(answer, state));
+                return result.put("state", mcpAccepted ? "completed" : "ready");
+            }
             if (session.skill() != null) {
                 var changes = SkillProposal.changes(answer, state, session.skill());
                 if (changes.isEmpty()) return result.put("state", "completed");

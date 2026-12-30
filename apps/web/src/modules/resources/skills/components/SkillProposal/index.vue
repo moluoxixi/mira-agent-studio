@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NCheckbox, NCheckboxGroup } from 'naive-ui'
 import { computed, ref } from 'vue'
 import type { SkillFileSuggestion } from '@mira/contracts/creation'
 import { skillRequirementsFile } from '@mira/contracts/skills'
@@ -48,40 +49,33 @@ function apply(accept: boolean) {
     <p class="p-muted">
       仅保存勾选的文件。未决定的建议可稍后继续比较。保存后请重新确认业务依赖，技能仍为草稿。
     </p>
-    <article v-for="item in files" :key="item.path" class="p-panel p-stack">
-      <label class="p-row">
-        <input
-          v-if="can('creation.accept') && !reason"
-          v-model="selected"
-          type="checkbox"
-          :value="item.path"
-        />
-        <span class="p-badge">{{ label[item.action] }}</span>
-        <strong>{{ item.action === 'rename' ? item.from + ' → ' : '' }}{{ item.path }}</strong>
-      </label>
-      <div class="comparison">
-        <div v-if="item.action !== 'add'">
-          <strong>当前内容</strong>
-          <pre>{{ prior(item) }}</pre>
+    <NCheckboxGroup v-model:value="selected" class="p-stack"
+      ><article v-for="item in files" :key="item.path" class="p-panel p-stack">
+        <NCheckbox v-if="can('creation.accept') && !reason" :value="item.path"
+          ><span class="p-badge">{{ label[item.action] }}</span>
+          <strong>{{ item.action === 'rename' ? item.from + ' → ' : '' }}{{ item.path }}</strong></NCheckbox
+        >
+        <div v-else class="p-row">
+          <span class="p-badge">{{ label[item.action] }}</span>
+          <strong>{{ item.action === 'rename' ? item.from + ' → ' : '' }}{{ item.path }}</strong>
         </div>
-        <div>
-          <strong>本轮建议</strong>
-          <pre>{{ proposed(item) }}</pre>
+        <div class="comparison">
+          <div v-if="item.action !== 'add'">
+            <strong>当前内容</strong>
+            <pre>{{ prior(item) }}</pre>
+          </div>
+          <div>
+            <strong>本轮建议</strong>
+            <pre>{{ proposed(item) }}</pre>
+          </div>
         </div>
-      </div>
-    </article>
+      </article></NCheckboxGroup
+    >
     <p v-if="reason || (selected.length && issue)" role="alert" class="p-error">{{ reason || issue }}</p>
     <div v-if="can('creation.accept')" class="p-row">
-      <Btn class="primary" :why="reason || issue" @click="apply(true)">采纳所选并保存草稿</Btn>
-      <Btn class="secondary" :why="reason || (!selected.length && '请勾选要拒绝的建议')" @click="apply(false)"
-        >拒绝所选</Btn
-      >
-      <Btn
-        class="secondary"
-        :why="reason || (!selected.length && '先选中建议再取消选择')"
-        @click="selected = []"
-        >取消选择</Btn
-      >
+      <Btn type="primary" :why="reason || issue" @click="apply(true)">采纳所选并保存草稿</Btn>
+      <Btn :why="reason || (!selected.length && '请勾选要拒绝的建议')" @click="apply(false)">拒绝所选</Btn>
+      <Btn :why="reason || (!selected.length && '先选中建议再取消选择')" @click="selected = []">取消选择</Btn>
     </div>
   </section>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CheckCircle2, CircleDashed } from '@lucide/vue'
-import { engines, providers, proofs, type Catalog, type Suite } from '../../suite'
+import { engines, providers, proofs, suiteReason, type Catalog, type Suite } from '../../suite'
 
 defineProps<{ catalog: Catalog; selected?: string; why?: string | false }>()
 defineEmits<{ select: [suite: Suite] }>()
@@ -34,7 +34,9 @@ defineEmits<{ select: [suite: Suite] }>()
             {{ suite.published ? '已发布 · 演练' : proofs[suite.evidence] }}
           </span>
         </div>
-        <p>{{ suite.reason || '当前空间可绑定这一修订，演练结果不用于现场验收。' }}</p>
+        <p>
+          {{ suiteReason(suite, catalog.rehearsal) || '当前空间可绑定这一修订，演练结果不用于现场验收。' }}
+        </p>
         <div class="p-row p-between">
           <span v-if="suite.revision" class="p-muted"
             >修订 {{ suite.revision }} · 时限 {{ suite.timeoutSeconds }} 秒 · 保存预留
@@ -43,7 +45,6 @@ defineEmits<{ select: [suite: Suite] }>()
           <span v-else class="p-muted">尚未配置</span>
           <Btn
             v-if="selected"
-            class="secondary"
             :why="why"
             :aria-pressed="selected === suite.suiteId"
             :aria-label="

@@ -307,6 +307,42 @@ test('T02 | a second account for the same person cannot self-promote or claim an
 
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 
+test('MCP AI | creation upgrade preserves existing revisions, linked plans and the reservation index', async (t) => {
+  const { workflow, allow } = await import('./db03-journey.mjs')
+  const { begin, creation } = await import('./db03-creation.mjs')
+  const f = await db03Fixture(t, { capabilities: [...workflow, 'creation'] })
+  allow(f, 'admin', 'creation', 'start read')
+  allow(f, 'admin', 'agents', 'save draft')
+  const manifest = join(f.dir, 'platform/v1/migrations/db03/manifest.json')
+  const current = readFileSync(manifest, 'utf8')
+  const old = JSON.parse(current)
+  assert.ok(old.files.some(({ name }) => name === 'creation/004.sql'))
+  old.files = old.files.filter(({ name }) => name !== 'creation/004.sql')
+  writeFileSync(manifest, JSON.stringify(old))
+  await f.start()
+  await f.ok(creation + 'start', begin)
+  await f.stop()
+  const rows = (db) => db.prepare('SELECT * FROM m_creation ORDER BY revision').all()
+  const before = f.sql(rows)
+  f.sql(
+    (db) =>
+      db.exec(`INSERT INTO m_matching_plan
+    SELECT tenant_id,space_id,actor,creation_id,1,'old-plan',revision,0,identity_epoch,membership_epoch,
+           content_id,changed_ms FROM m_creation`),
+    false,
+  )
+  writeFileSync(manifest, current)
+  await f.start()
+  assert.equal((await f.ok(creation + 'read', { creationId: begin.creationId })).goal, begin.goal)
+  await f.stop()
+  assert.deepEqual(f.sql(rows), before)
+  f.sql((db) => {
+    assert.equal(db.prepare('SELECT plan_id FROM m_matching_plan').get().plan_id, 'old-plan')
+    assert.ok(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='ix_creation_reservation'").get())
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
+  })
+})
+
 test('PF07 DB03 | clean install, independent migration closure and additive upgrade', async (t) => {
   const f = await db03Fixture(t)
   f.config.capabilities = ['access']

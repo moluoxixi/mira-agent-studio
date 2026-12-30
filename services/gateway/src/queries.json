@@ -140,16 +140,21 @@
     "limit": 1,
     "types": {"present": "int"}
   },
-  "getInteractionsStateRoundByIdState": {
-    "mode": "get",
-    "params": {"id": "text", "expires": "int", "expiry": "int"},
-    "select": ["state", "round"],
-    "from": "interactions",
+  "listDueDeposits": {
+    "mode": "all",
+    "params": {"deposits": "text", "now": "int"},
+    "select": ["i.id", "i.state", "i.round", {"as": "expiry", "expr": ["json_extract", "p.value", {"value": "$.expiry"}]}],
+    "types": {"expiry": "int"},
+    "from": {"each": ":deposits", "as": "p"},
+    "joins": [
+      {"from": {"table": "interactions", "as": "i"}, "on": ["=", "i.id", ["json_extract", "p.value", {"value": "$.id"}]]}
+    ],
     "where": ["and",
-      ["=", "id", ":id"],
-      ["or", ["in", "state", {"value": "closed"}, {"value": "denied"}, {"value": "cancelled"}], ["<=", "expires", ":expires"], ["<=", ":expiry", ":expires"]],
-      ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": "events", "where": ["=", "id", ["||", {"value": "first:"}, "interactions.id"]]}]]
-    ]
+      ["or", ["in", "i.state", {"value": "closed"}, {"value": "denied"}, {"value": "cancelled"}], ["<=", "i.expires", ":now"], ["<=", ["json_extract", "p.value", {"value": "$.expiry"}], ":now"]],
+      ["not", ["exists", {"select": [{"as": "present", "expr": 1}], "from": "events", "where": ["=", "id", ["||", {"value": "first:"}, "i.id"]]}]]
+    ],
+    "order": ["p.key"],
+    "limit": 64
   },
   "updateInteractionsExpiresById": {
     "mode": "run",
@@ -247,16 +252,18 @@
   "scanToolRevisionsByApprover": {
     "mode": "iterate",
     "params": {},
-    "select": ["version", "rules", "digest"],
+    "select": ["version", "rules", "digest", "approval_history.revision"],
     "from": "tool_revisions",
+    "joins": [{"from": "approval_history", "on": ["=", "approval_history.id", 1]}],
     "where": ["is not", "approver", null],
     "order": ["-version"]
   },
   "scanPoliciesByApprover": {
     "mode": "iterate",
     "params": {},
-    "select": ["version", "rules", "digest"],
+    "select": ["version", "rules", "digest", "approval_history.revision"],
     "from": "policies",
+    "joins": [{"from": "approval_history", "on": ["=", "approval_history.id", 1]}],
     "where": ["is not", "approver", null],
     "order": ["-version"]
   },

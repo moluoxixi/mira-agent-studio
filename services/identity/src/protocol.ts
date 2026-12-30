@@ -249,13 +249,16 @@ export class SignIn {
        ${
          login
            ? '<label>企业账号<input required name="account" autocomplete="username" autofocus></label><label>密码<input type="password" required name="password" autocomplete="current-password"></label>'
-           : '<p>当前用户为 ' +
-             escape(dir.get(i.session?.accountId ?? '')?.name) +
-             '。允许此应用访问以下范围？</p><p>' +
-             escape(i.params.scope) +
-             '</p><small>' +
-             escape(client.resource ?? client.redirect) +
-             '</small><br>'
+           : !client.resource && i.params.scope === 'openid'
+             ? `<p>允许 ${escape(dir.get(i.session?.accountId ?? '')?.name)} 使用企业身份登录 ${escape(client.name)} 吗？</p>
+                <details><summary>查看登录范围和回调地址</summary><p>登录范围为 openid</p><small>${escape(client.redirect)}</small></details>`
+             : '<p>当前用户为 ' +
+               escape(dir.get(i.session?.accountId ?? '')?.name) +
+               '。允许此应用访问以下范围？</p><p>' +
+               escape(i.params.scope) +
+               '</p><small>' +
+               escape(client.resource ?? client.redirect) +
+               '</small><br>'
        }
        <button name="decision" value="allow">${login ? '登录' : '同意'}</button>
        <button name="decision" value="deny" formnovalidate>拒绝</button></form>`,

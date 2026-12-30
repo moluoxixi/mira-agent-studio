@@ -195,8 +195,52 @@
   },
   "catalog.list": {
     "mode": "all",
+    "params": {"tenantId": "text", "spaceId": "text", "view": "text", "beforeMs": "int", "afterId": "text"},
+    "select": [{"as": "itemId", "expr": "c.item_id"}, {"as": "source", "expr": "c.space_id"}, {"as": "target", "expr": "c.target_id"}, "c.kind", "c.title", {"as": "version", "expr": "c.revision"}, {"as": "mode", "expr": "c.delivery_mode"}, "c.state", {"as": "expiresMs", "expr": "c.expires_ms"}, {"as": "revision", "expr": "c.item_rev"}, {"as": "localId", "expr": "t.local_id"}, {"as": "received", "expr": "t.state"}, "r.author", "r.digest", "r.submitted_ms"],
+    "from": {"table": "m_catalog_item", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_transfer", "as": "t"}, "left": true, "using": ["tenant_id", "item_id"]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["or", ["=", "c.space_id", ":spaceId"], ["and", ["=", "c.target_id", ":spaceId"], ["or", ["=", "c.state", {"value": "approved"}], ["is not", "t.transfer_id", null]]]],
+      ["or",
+        ["=", ":view", {"value": "all"}],
+        ["and", ["=", ":view", {"value": "in"}], ["=", "c.target_id", ":spaceId"]],
+        ["and", ["=", ":view", {"value": "out"}], ["=", "c.space_id", ":spaceId"]],
+        ["and", ["=", ":view", {"value": "review"}], ["=", "c.space_id", ":spaceId"], ["=", "c.state", {"value": "pending"}]],
+        ["and", ["=", ":view", {"value": "received"}], ["=", "c.target_id", ":spaceId"], ["=", "t.state", {"value": "installed"}], ["<>", "c.delivery_mode", {"value": "copy"}]]
+      ],
+      ["or", ["<", "r.submitted_ms", ":beforeMs"], ["and", ["=", "r.submitted_ms", ":beforeMs"], [">", "c.item_id", ":afterId"]]]
+    ],
+    "order": ["-r.submitted_ms", "c.item_id"],
+    "limit": 51
+  },
+  "catalog.byItem": {
+    "mode": "one",
+    "params": {"tenantId": "text", "spaceId": "text", "itemId": "text"},
+    "select": [{"as": "itemId", "expr": "c.item_id"}, {"as": "source", "expr": "c.space_id"}, {"as": "target", "expr": "c.target_id"}, "c.kind", "c.title", {"as": "version", "expr": "c.revision"}, {"as": "mode", "expr": "c.delivery_mode"}, "c.state", {"as": "expiresMs", "expr": "c.expires_ms"}, {"as": "revision", "expr": "c.item_rev"}, {"as": "localId", "expr": "t.local_id"}, {"as": "received", "expr": "t.state"}, "r.author", "r.digest", "r.submitted_ms"],
+    "from": {"table": "m_catalog_item", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
+      {"from": {"table": "m_transfer", "as": "t"}, "left": true, "using": ["tenant_id", "item_id"]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "c.item_id", ":itemId"],
+      ["or", ["=", "c.space_id", ":spaceId"], ["and", ["=", "c.target_id", ":spaceId"], ["or", ["=", "c.state", {"value": "approved"}], ["is not", "t.transfer_id", null]]]]
+    ]
+  },
+  "catalog.totals": {
+    "mode": "one",
     "params": {"tenantId": "text", "spaceId": "text"},
-    "select": [{"as": "itemId", "expr": "c.item_id"}, {"as": "source", "expr": "c.space_id"}, {"as": "target", "expr": "c.target_id"}, "c.kind", "c.title", {"as": "version", "expr": "c.revision"}, {"as": "mode", "expr": "c.delivery_mode"}, "c.state", {"as": "expiresMs", "expr": "c.expires_ms"}, {"as": "revision", "expr": "c.item_rev"}, {"as": "localId", "expr": "t.local_id"}, {"as": "received", "expr": "t.state"}, "r.author", "r.digest"],
+    "types": {"inbound": "int", "sent": "int", "pending": "int"},
+    "select": [
+      {"as": "inbound", "expr": ["filter", ["count"], ["=", "c.target_id", ":spaceId"]]},
+      {"as": "sent", "expr": ["filter", ["count"], ["=", "c.space_id", ":spaceId"]]},
+      {"as": "pending", "expr": ["filter", ["count"], ["and", ["=", "c.space_id", ":spaceId"], ["=", "c.state", {"value": "pending"}]]]}
+    ],
     "from": {"table": "m_catalog_item", "as": "c"},
     "joins": [
       {"from": {"table": "m_review_request", "as": "r"}, "using": ["tenant_id", "review_id"]},
@@ -205,8 +249,7 @@
     "where": ["and",
       ["=", "c.tenant_id", ":tenantId"],
       ["or", ["=", "c.space_id", ":spaceId"], ["and", ["=", "c.target_id", ":spaceId"], ["or", ["=", "c.state", {"value": "approved"}], ["is not", "t.transfer_id", null]]]]
-    ],
-    "order": ["-r.submitted_ms", "c.item_id"]
+    ]
   },
   "catalog.get": {
     "mode": "one",

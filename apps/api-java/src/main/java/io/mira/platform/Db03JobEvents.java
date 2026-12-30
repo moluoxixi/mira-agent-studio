@@ -76,16 +76,25 @@ final class Db03JobEvents {
     }
 
     ObjectNode page(Db03Actor actor, JobsStore.JobGetView row, JsonNode in) {
-        Fields.shape(in, "jobId", "after_seq");
+        boolean stateOnly = in.has("stateOnly") && Fields.bool(in, "stateOnly");
+        String seen = "";
+        long updated = 0;
+        if (in.has("seenAttempt")) {
+            Fields.shape(in, "jobId", "after_seq", "seenAttempt", "seenUpdatedMs");
+            seen = Fields.id(in, "seenAttempt");
+            updated = Fields.positive(in, "seenUpdatedMs");
+        } else if (in.has("stateOnly")) Fields.shape(in, "jobId", "after_seq", "stateOnly");
+        else Fields.shape(in, "jobId", "after_seq");
         long after = Fields.nonNegativeInteger(in, "after_seq");
         long last = row.last_seq();
         var result = object().put("lastSeq", last).put("terminal", TERMINAL.contains(row.state()));
-        if (Set.of("running", "succeeded").contains(row.state())) {
+        if (!stateOnly && Set.of("running", "succeeded").contains(row.state())) {
             var current =
                     db.jobs.read(
                             new JobsStore.JobAnswer(
                                     actor.tenant(), row.job_id(), row.attempt_id()));
-            if (current != null && Set.of("partial", "stream").contains(current.phase()))
+            if (current != null && Set.of("partial", "stream").contains(current.phase())
+                    && (!seen.equals(row.attempt_id()) || current.updated_ms() > updated))
                 result.set("answer", read(actor, row, current));
         }
         var items = result.putArray("items");
@@ -93,6 +102,7 @@ final class Db03JobEvents {
             result.put("reset", true).set("snapshot", summary(row));
             return result;
         }
+        if (after == last) return result;
         List<JobsStore.JobEventsView> events =
                 db.jobs.list(new JobsStore.JobEvents(row.tenant_id(), row.job_id(), after));
         for (var event : events) {

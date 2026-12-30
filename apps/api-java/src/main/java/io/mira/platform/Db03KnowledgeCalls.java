@@ -166,7 +166,15 @@ final class Db03KnowledgeCalls {
                     if (!op.equals(row.action())) throw Failure.invisible();
                     Db03Knowledge.current(row, plan(a, op, in, row.revision()));
                     return switch (row.state()) {
-                        case "done" -> access.content(a, "kb-result", row.result_id());
+                        case "done" -> {
+                            var receipt = access.content(a, "kb-result", row.result_id());
+                            if (!KNOWLEDGE_SEARCH.equals(op)) yield receipt;
+                            var result = object();
+                            var refs = result.putArray("items");
+                            for (var item : Fields.list(receipt, "items", 4))
+                                refs.addObject().put("citationId", Fields.id(item, "citationId"));
+                            yield result;
+                        }
                         case "mismatch" -> throw Failure.mismatch();
                         case "rejected" -> throw Failure.forbidden();
                         default -> throw new Failure(409, "DELIVERY_UNKNOWN");
@@ -283,7 +291,7 @@ final class Db03KnowledgeCalls {
                                         "chatBasis",
                                         Fields.id(in, "basisId"),
                                         System.currentTimeMillis())));
-            items.add(snapshot);
+            items.addObject().put("citationId", id);
         }
         return result;
     }

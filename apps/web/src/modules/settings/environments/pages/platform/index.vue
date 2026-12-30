@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { NInput, NTable } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { RefreshCw, ShieldCheck } from '@lucide/vue'
+import { current } from '../../../../../router/navigation'
 import { can } from '../../../../../utils/request/platform'
 import { useExpiration, useResourceAction } from '../../../../resources/authoring/public'
 import { ResourceNotice } from '../../../../resources/authoring/ui'
@@ -22,16 +25,24 @@ import {
   providers,
   publishReason,
   suiteChange,
+  suiteReason,
   type Binding,
   type Catalog,
   type Suite,
 } from '../../suite'
 
+const [, linkedSuite, linkedRevision] = current.value.split('/')
 const catalog = ref<Catalog>()
 const inventory = ref<Inventory>()
 const draft = ref<Suite>()
 const name = ref('')
 const original = computed(() => catalog.value?.suites.find((s) => s.suiteId === draft.value?.suiteId))
+const linkedBinding = computed(() =>
+  catalog.value?.bindings.some((b) => b.suiteId === linkedSuite && b.revision === Number(linkedRevision)),
+)
+const withdrawCurrent = computed(
+  () => can('runtime.withdraw') && (original.value?.published || original.value?.evidence === 'expired'),
+)
 const expired = useExpiration(() => [original.value?.expiresAt])
 const stale = computed(
   () =>
@@ -64,7 +75,8 @@ function select(suite: Suite) {
 async function read() {
   if (can('runtime.catalog')) {
     const value = await environmentCatalog()
-    const active = value.suites.find((s) => s.suiteId === draft.value?.suiteId) ?? value.suites[0]
+    const active =
+      value.suites.find((s) => s.suiteId === (draft.value?.suiteId ?? linkedSuite)) ?? value.suites[0]
     catalog.value = value
     draft.value = { ...active }
     name.value = ''
@@ -136,7 +148,7 @@ function bind() {
     await read()
   }, '已绑定到当前空间')
 }
-function groups(binding: Binding) {
+function groups(binding: Pick<Binding, 'suiteId' | 'revision'>) {
   return (
     catalog.value?.bindings.filter((b) => b.suiteId === binding.suiteId && b.revision === binding.revision) ??
     []
@@ -152,9 +164,7 @@ onMounted(refresh)
         <h1>运行环境</h1>
         <p>保存组合参数，核对验证结果，再发布并绑定到当前空间。</p>
       </div>
-      <Btn class="secondary" :why="op.reason" @click="refresh"
-        ><RefreshCw :size="15" aria-hidden="true" />刷新</Btn
-      >
+      <Btn :why="op.reason" @click="refresh"><RefreshCw :size="15" aria-hidden="true" />刷新</Btn>
     </header>
     <ResourceNotice :op="op" />
     <p v-if="!can('runtime.catalog') && !can('runtime.inspect')" class="p-muted">
@@ -172,33 +182,39 @@ onMounted(refresh)
         <h2>{{ draft.suiteId }} · {{ providers[draft.provider] }} · {{ engines[draft.engine] }}</h2>
         <span class="p-muted">{{ draft.revision ? '当前修订 ' + draft.revision : '首次配置' }}</span>
       </div>
+      <p
+        v-if="draft.suiteId === linkedSuite && draft.revision !== Number(linkedRevision)"
+        class="p-muted"
+        role="status"
+      >
+        目录中选择的是 {{ linkedSuite }} 修订 {{ linkedRevision }}。这里展示当前配置。{{
+          linkedBinding ? '原修订请在下方已绑定环境中核对。' : '当前空间没有该修订的可见绑定。'
+        }}
+      </p>
       <form v-if="can('runtime.configure')" class="p-stack" @submit.prevent="configure">
         <div class="p-form">
           <label class="p-field"
-            >运行时限（秒）<input
-              v-model.number="draft.timeoutSeconds"
-              type="number"
+            >运行时限（秒）<BaseNumber
+              v-model="draft.timeoutSeconds"
               required
               :min="draft.provider === 'fast' ? 60 : 2"
-              max="86400"
+              :max="86400"
               :readonly="!!op.reason"
           /></label>
           <label class="p-field"
-            >保存预留（秒）<input
-              v-model.number="draft.saveReserveSeconds"
-              type="number"
+            >保存预留（秒）<BaseNumber
+              v-model="draft.saveReserveSeconds"
               required
-              min="1"
+              :min="1"
               :max="draft.timeoutSeconds - 1"
               :readonly="!!op.reason"
           /></label>
           <label v-if="draft.provider === 'aliyun'" class="p-field"
-            >空闲保留（秒）<input
-              v-model.number="draft.idleDestroySeconds"
-              type="number"
+            >空闲保留（秒）<BaseNumber
+              v-model="draft.idleDestroySeconds"
               required
-              min="0"
-              max="86400"
+              :min="0"
+              :max="86400"
               :readonly="!!op.reason"
           /></label>
           <div v-else class="p-field"><span>回收方式</span><strong>结束立即销毁</strong></div>
@@ -209,10 +225,8 @@ onMounted(refresh)
             >最迟运行至第 {{ draft.timeoutSeconds - draft.saveReserveSeconds }} 秒，余下时间保存工作区。</span
           >
           <div class="p-row">
-            <Btn v-if="changed" class="secondary" :why="op.reason" @click="draft = { ...original }"
-              >还原配置</Btn
-            >
-            <Btn class="primary" type="submit" :why="op.reason || pendingName || checkSuite(draft)">{{
+            <Btn v-if="changed" :why="op.reason" @click="draft = { ...original }">还原配置</Btn>
+            <Btn type="primary" attr-type="submit" :why="op.reason || pendingName || checkSuite(draft)">{{
               draft.revision ? '保存为新修订' : '保存配置'
             }}</Btn>
           </div>
@@ -221,7 +235,7 @@ onMounted(refresh)
       <div class="p-row p-between">
         <span class="p-row"
           ><ShieldCheck aria-hidden="true" :size="17" />{{
-            original.reason || '已获准在本地演练安装中使用。'
+            suiteReason(original, catalog.rehearsal) || '已获准在本地演练安装中使用。'
           }}</span
         >
         <span v-if="original.checkNo" class="p-muted"
@@ -235,7 +249,6 @@ onMounted(refresh)
               original.recheck === 'restore' ||
               original.recheck === 'running')
           "
-          class="secondary"
           :why="
             clean ||
             pendingName ||
@@ -254,29 +267,32 @@ onMounted(refresh)
         </Btn>
         <Btn
           v-if="can('runtime.publish') && !original.published"
-          class="secondary"
           :why="clean || pendingName || stale || publishReason(original, catalog.rehearsal)"
           @click="publish(original, true)"
           >{{ original.sequence ? '重发演练修订' : '发布演练修订' }}</Btn
         >
         <Btn
-          v-if="can('runtime.withdraw') && (original.published || original.evidence === 'expired')"
-          class="danger"
+          v-if="withdrawCurrent"
+          type="error"
+          ghost
           :why="clean || pendingName"
           @click="publish(original, false)"
-          >撤回发布</Btn
+          >撤回 {{ original.suiteId }} 修订 {{ original.revision }}</Btn
         >
       </div>
+      <p v-if="withdrawCurrent && groups(original)" class="p-muted">
+        撤回后，绑定此修订的 {{ groups(original) }} 个环境将一并失效。
+      </p>
       <form v-if="can('runtime.bind') && original.canBind" class="binding" @submit.prevent="bind">
         <label class="p-field"
-          >环境标识<input
-            v-model="name"
-            required
+          >环境标识<NInput
+            v-model:value="name"
             maxlength="96"
             placeholder="如 sales-check"
             :readonly="!!op.reason"
+            :input-props="{ required: true }"
         /></label>
-        <Btn type="submit" class="primary" :why="clean || stale || invalidName">绑定到当前空间</Btn>
+        <Btn attr-type="submit" type="primary" :why="clean || stale || invalidName">绑定到当前空间</Btn>
       </form>
     </section>
     <section v-if="catalog" class="p-panel p-stack">
@@ -289,12 +305,14 @@ onMounted(refresh)
           ><strong>{{ item.environmentId }}</strong> · {{ item.suiteId }} 修订 {{ item.revision }}</span
         >
         <Btn
-          v-if="can('runtime.withdraw')"
-          class="secondary"
+          v-if="
+            can('runtime.withdraw') &&
+            (!withdrawCurrent || original?.suiteId !== item.suiteId || original.revision !== item.revision)
+          "
           :why="clean || pendingName"
           :tip="'此修订关联 ' + groups(item) + ' 个环境，撤回后将一并失效'"
           @click="publish(item, false)"
-          >撤回此修订</Btn
+          >撤回 {{ item.suiteId }} 修订 {{ item.revision }}（影响 {{ groups(item) }} 个环境）</Btn
         >
       </div>
     </section>
@@ -302,7 +320,7 @@ onMounted(refresh)
       <h2>最近实例</h2>
       <p v-if="!inventory.resources.length" class="p-muted">当前空间还没有实例申请。</p>
       <div v-else class="p-table">
-        <table>
+        <NTable>
           <thead>
             <tr>
               <th>资源</th>
@@ -324,7 +342,7 @@ onMounted(refresh)
               <td>{{ time(r.holdUntil || r.expiresAt) }}</td>
             </tr>
           </tbody>
-        </table>
+        </NTable>
       </div>
       <details :open="inventory.workspaces.some((w) => w.checkpointState === 'gap')">
         <summary>工作区（{{ inventory.workspaces.length }}）</summary>

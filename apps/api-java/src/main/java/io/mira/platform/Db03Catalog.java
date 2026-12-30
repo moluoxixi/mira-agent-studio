@@ -174,10 +174,9 @@ final class Db03Catalog {
                                         plan.space(),
                                         context.active(),
                                         token,
+                                        kind,
                                         after));
-                for (var row : rows)
-                    if (kind.isEmpty() || kind.equals(row.kind()))
-                        byId.put(row.capability_id(), row);
+                for (var row : rows) byId.put(row.capability_id(), row);
                 if (rows.size() < CapabilityEvents.PAGE_SIZE) break;
                 after = rows.getLast().capability_id();
             }
@@ -251,7 +250,9 @@ final class Db03Catalog {
         }
     }
 
-    private ObjectNode visible(Db03Actor a, Projections.CatalogCandidate row, Lookup remote) {
+    private ObjectNode visible(
+            Db03Actor a, Projections.CatalogCandidate row, Lookup remote,
+            CapabilitiesStore.CapabilityGetView fresh) {
         ObjectNode item;
         try {
             item =
@@ -266,10 +267,8 @@ final class Db03Catalog {
                 || !row.capability_id().equals(item.path("capabilityId").asText())
                 || !row.digest().equals(item.path("definition").path("digest").asText()))
             return null;
-        var fresh =
-                db.capabilities.read(
-                        new CapabilitiesStore.CapabilityGet(a.tenant(), row.capability_id()));
         return fresh != null && fresh.revision() == row.revision() && "active".equals(fresh.state())
+                        && space(a).equals(fresh.target_space())
                 ? item
                 : null;
     }
@@ -284,7 +283,12 @@ final class Db03Catalog {
             var remote = lookup(a, rows, status, metrics);
             if (remote.partial()
                     || db.transaction(
-                            () -> rows.stream().anyMatch(row -> visible(a, row, remote) != null)))
+                            () -> {
+                                var facts = CapabilityEvents.batch(
+                                        db, a.tenant(), rows, CatalogStore.IndexBlockedView::capability_id);
+                                return rows.stream().anyMatch(row ->
+                                        visible(a, row, remote, facts.get(row.capability_id())) != null);
+                            }))
                 return true;
             if (rows.size() < 50) return false;
             after = rows.getLast().capability_id();
@@ -385,20 +389,28 @@ final class Db03Catalog {
         var query = selected.query();
         var subject = selected.subject();
         var ranked = new ArrayList<Ranked>();
-        for (var row : selected.rows().values()) {
-            var item = visible(a, row, remote);
-            if (item == null) continue;
-            if (GATEWAY_MODE.equals(row.delivery_mode())) source.reviewed(a, item);
-            List<Integer> vector =
-                    context.active().equals(plan.generation())
-                            ? index.vector(plan, row.work_key())
-                            : List.of();
-            var title =
-                    plan.text(item.path("description").path("title").asText());
-            long score = query.score(title, row.resource_id(), vector);
-            if (vector.isEmpty()) partial = true;
-            if (score == 0) continue;
-            ranked.add(new Ranked(item, score));
+        var rows = List.copyOf(selected.rows().values());
+        for (int start = 0; start < rows.size(); start += CapabilityEvents.PAGE_SIZE) {
+            var batch = rows.subList(start, Math.min(start + CapabilityEvents.PAGE_SIZE, rows.size()));
+            var facts = CapabilityEvents.batch(db, a.tenant(), batch, CatalogStore.IndexHitsView::capability_id);
+            var allowed = new LinkedHashMap<CatalogStore.IndexHitsView, ObjectNode>();
+            for (var row : batch) {
+                var item = visible(a, row, remote, facts.get(row.capability_id()));
+                if (item == null) continue;
+                if (GATEWAY_MODE.equals(row.delivery_mode())) source.reviewed(a, item);
+                allowed.put(row, item);
+            }
+            var vectors = index.vectors(context, allowed.keySet());
+            for (var entry : allowed.entrySet()) {
+                var row = entry.getKey();
+                var item = entry.getValue();
+                var vector = vectors.getOrDefault(row.work_key(), List.of());
+                var title = plan.text(item.path("description").path("title").asText());
+                long score = query.score(title, row.resource_id(), vector);
+                if (vector.isEmpty()) partial = true;
+                if (score == 0) continue;
+                ranked.add(new Ranked(item, score));
+            }
         }
         ranked.sort(Ranked.ORDER);
         var questions = new LinkedHashSet<String>();

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import FilePicker from '../../../../../components/FilePicker/index.vue'
 import { computed, ref } from 'vue'
 import { Save } from '@lucide/vue'
 import { can, requestId } from '../../../../../utils/request/platform'
@@ -76,16 +78,19 @@ function save() {
     </header>
     <AssetShelf :desk="desk">
       <div class="p-row p-between">
-        <label for="soul-body"><strong>SOUL.md</strong></label>
+        <label for="soul-body"
+          ><strong>SOUL.md</strong>{{ !desk.readonly && can('souls.save') ? '（必填）' : '' }}</label
+        >
         <span class="p-muted">{{ body.length }} / 6000 字</span>
       </div>
-      <textarea
-        id="soul-body"
-        v-model="body"
-        rows="16"
+      <NInput
+        type="textarea"
+        v-model:value="body"
+        :rows="16"
         maxlength="6000"
         :readonly="desk.readonly || !can('souls.save') || !!desk.op.reason"
         placeholder="说明角色的服务对象、应遵循的规则，以及哪些情况需要人工确认。"
+        :input-props="{ id: 'soul-body', required: !desk.readonly && can('souls.save') }"
       />
       <div
         v-if="!desk.readonly || (can('souls.import') && desk.latest?.revision === desk.selected?.revision)"
@@ -93,11 +98,11 @@ function save() {
       >
         <label v-if="can('souls.import') && !desk.op.reason" class="p-field import"
           >从 SOUL.md 导入
-          <input type="file" accept=".md,text/markdown" @change="pick" />
+          <FilePicker accept=".md,text/markdown" @change="pick" />
         </label>
         <div class="p-row">
           <span v-if="desk.changed" class="p-muted">未保存</span>
-          <Btn class="primary" :why="blocked" @click="save"
+          <Btn type="primary" :why="blocked" @click="save"
             ><Save :size="16" aria-hidden="true" />{{ imported ? '确认导入并保存' : '保存草稿' }}</Btn
           >
         </div>
@@ -106,7 +111,7 @@ function save() {
   </div>
 </template>
 <style scoped>
-textarea {
+:deep(textarea) {
   font-family: ui-monospace, Menlo, monospace;
   line-height: 1.8;
 }

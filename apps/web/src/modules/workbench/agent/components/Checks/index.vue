@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NInput, type CheckboxInst, type InputInst } from 'naive-ui'
+import FilePicker from '../../../../../components/FilePicker/index.vue'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import type { AgentSample, AgentSamples } from '@mira/contracts/agent-studio'
 import type { TrialCheck } from '@mira/contracts/trial-check'
@@ -21,8 +24,8 @@ const question = ref(''),
 const structured = ref(false),
   raw = ref('')
 const verified = shallowRef<{ check: TrialCheck; title: string; file?: string }>()
-const entry = ref<HTMLTextAreaElement>(),
-  confirmBox = ref<HTMLInputElement>()
+const entry = ref<InputInst>(),
+  confirmBox = ref<CheckboxInst>()
 const preview = ref<HTMLElement>(),
   summary = ref<HTMLElement>()
 const selected = ref(false),
@@ -232,13 +235,13 @@ function save() {
     </div>
     <div v-if="!samples" class="p-row">
       <label class="p-field"
-        >助手编号<input
-          v-model.trim="target"
+        >助手编号<TrimInput
+          v-model="target"
           maxlength="96"
           placeholder="向原作者索取助手编号"
           @keydown.enter.prevent="load"
       /></label>
-      <Btn class="primary" :why="lookup" @click="load">读取共用题集</Btn>
+      <Btn type="primary" :why="lookup" @click="load">读取共用题集</Btn>
     </div>
     <template v-else>
       <div class="p-between">
@@ -246,16 +249,16 @@ function save() {
           >助手 {{ target }} · 题集修订 {{ samples.revision }} · 共 {{ samples.items.length }} 题</strong
         >
         <div v-if="!editing" class="p-row">
-          <Btn class="secondary" :why="op.reason" @click="load">重新读取题集</Btn>
-          <Btn class="secondary" :why="op.reason" @click="clear">更换助手</Btn>
+          <Btn :why="op.reason" @click="load">重新读取题集</Btn>
+          <Btn :why="op.reason" @click="clear">更换助手</Btn>
         </div>
       </div>
       <template v-if="!editing">
         <div class="p-row">
-          <Btn class="primary" :why="full || (!visible() && missingSource)" @click="edit(undefined, true)"
+          <Btn type="primary" :why="full || (!visible() && missingSource)" @click="edit(undefined, true)"
             >导入补货核验题</Btn
           >
-          <Btn class="secondary" :why="full" @click="edit()">添加文字保留题</Btn>
+          <Btn :why="full" @click="edit()">添加文字保留题</Btn>
         </div>
         <p v-if="!samples.items.length" class="p-muted">
           题集为空。核题人可以添加保留题，原作者可另行添加人工题或确认生成题。
@@ -267,7 +270,6 @@ function save() {
             }}</strong>
             <Btn
               v-if="row.holdout"
-              class="secondary"
               :why="op.reason || (!!row.check && !visible() && missingSource)"
               @click="edit(row)"
               >替换此保留题</Btn
@@ -282,11 +284,11 @@ function save() {
         <h2>{{ original ? '替换' : '新增' }}{{ structured ? '补货核验题' : '文字保留题' }}</h2>
         <div class="p-grid">
           <label class="p-field"
-            >问题<textarea ref="entry" v-model="question" rows="3" maxlength="5000" />
+            >问题<NInput type="textarea" ref="entry" v-model:value="question" :rows="3" maxlength="5000" />
           </label>
           <label class="p-field"
             >{{ structured ? '独立核题说明' : '回答须包含'
-            }}<textarea v-model="contains" rows="3" maxlength="500" />
+            }}<NInput type="textarea" v-model:value="contains" :rows="3" maxlength="500" />
           </label>
         </div>
         <template v-if="structured">
@@ -294,29 +296,30 @@ function save() {
             只导入合成数据，禁止真实交易、收件地址和凭据。说明供人核对，系统按实际请求和逐行复算判分。
           </p>
           <label v-if="!verified" class="p-field"
-            >合成 JSON 文件 · 最大 64 KiB<input
-              type="file"
-              accept=".json,application/json"
-              @change="filePicked"
+            >合成 JSON 文件 · 最大 64 KiB<FilePicker accept=".json,application/json" @change="filePicked"
           /></label>
           <details v-if="!verified" :open="!!raw">
             <summary>粘贴或修改合成 JSON</summary>
             <label class="p-field"
-              >补货核验数据<textarea v-model="raw" rows="5" maxlength="65536" spellcheck="false" />
+              >补货核验数据<NInput
+                type="textarea"
+                v-model:value="raw"
+                :rows="5"
+                maxlength="65536"
+                :input-props="{ spellcheck: 'false' }"
+              />
             </label>
-            <Btn class="secondary" :why="!raw.trim() && '请先粘贴补货核验数据'" @click="inspect()"
-              >核对材料与只读版本</Btn
-            >
+            <Btn :why="!raw.trim() && '请先粘贴补货核验数据'" @click="inspect()">核对材料与只读版本</Btn>
           </details>
           <template v-if="verified">
             <div class="p-between">
               <strong ref="preview" tabindex="-1"
                 >已核对{{ verified.file ? '文件 ' + verified.file : '粘贴的合成数据' }}</strong
               >
-              <Btn class="secondary" @click="invalidate">更换核验数据</Btn>
+              <Btn @click="invalidate">更换核验数据</Btn>
             </div>
             <TrialEvidence :check="verified.check" preview />
-            <Btn v-if="!selected" class="secondary" @click="choose"
+            <Btn v-if="!selected" @click="choose"
               >选择只读库存版本 · {{ verified.title }} v{{ verified.check.binding.toolVersion }}</Btn
             >
             <p v-else class="p-success" role="status">
@@ -324,14 +327,12 @@ function save() {
             </p>
           </template>
         </template>
-        <label v-if="!structured || selected"
-          ><input ref="confirmBox" v-model="confirmed" type="checkbox" /> 我已核对问题与依据，确认{{
-            original ? '只替换这道' : '新增这道'
-          }}必过题，保留其他题目。</label
+        <NCheckbox v-if="!structured || selected" ref="confirmBox" v-model:checked="confirmed"
+          >我已核对问题与依据，确认{{ original ? '只替换这道' : '新增这道' }}必过题，保留其他题目。</NCheckbox
         >
         <div class="p-row">
-          <Btn class="primary" :why="reason" @click="save">确认保存保留题</Btn>
-          <Btn class="secondary" @click="op.discard() && reset()">取消编辑</Btn>
+          <Btn type="primary" :why="reason" @click="save">确认保存保留题</Btn>
+          <Btn @click="op.discard() && reset()">取消编辑</Btn>
         </div>
       </div>
     </template>
@@ -350,10 +351,5 @@ function save() {
 }
 summary {
   cursor: pointer;
-}
-input[type='file'],
-textarea {
-  width: 100%;
-  min-width: 0;
 }
 </style>

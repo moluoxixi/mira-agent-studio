@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NCheckboxGroup, NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref, watch } from 'vue'
 import { agentFields, type AgentField, type AgentPath } from '@mira/contracts/platform'
 import type { AgentVersion } from '@mira/contracts/agent-studio'
@@ -82,12 +85,16 @@ function submit() {
     <p class="p-muted">一份授权只用于一个版本和一种用途。独立审批后，由接收方确认范围并投放。</p>
     <label class="p-field"
       >发布版本
-      <select v-model="review">
-        <option value="">请选择</option>
-        <option v-for="item in versions" :key="item.reviewId" :value="item.reviewId">
-          {{ item.title }} · v{{ item.version }} · {{ item.agentId }}
-        </option>
-      </select>
+      <BaseSelect
+        v-model:value="review"
+        :options="[
+          { value: '', label: '请选择' },
+          ...versions.map((item) => ({
+            value: item.reviewId,
+            label: item.title + ' · v' + item.version + ' · ' + item.agentId,
+          })),
+        ]"
+      />
     </label>
     <div v-if="more || !versions.length || (agentId && !selected)" class="p-row">
       <span v-if="agentId && !selected" class="p-muted" role="status">{{
@@ -95,7 +102,6 @@ function submit() {
       }}</span>
       <Btn
         v-if="more || !versions.length"
-        class="secondary"
         :why="busy ? '正在提交，请稍候' : loading && '正在读取版本，请稍候'"
         @click="emit('load')"
         >{{ more ? '加载更多有效版本' : '重新读取有效版本' }}</Btn
@@ -104,60 +110,75 @@ function submit() {
     <div class="p-form">
       <label class="p-field"
         >接收对象
-        <select v-model="kind" @change="target = ''">
-          <option value="space">业务空间</option>
-          <option value="member">个人直授</option>
-        </select>
+        <BaseSelect
+          v-model:value="kind"
+          @update:value="target = ''"
+          :options="[
+            { value: 'space', label: '业务空间' },
+            { value: 'member', label: '个人直授' },
+          ]"
+        />
       </label>
       <label class="p-field"
         >{{ kind === 'space' ? '空间编号' : '成员编号' }}
-        <input v-model.trim="target" maxlength="96" autocomplete="off" placeholder="输入接收方编号" />
+        <TrimInput
+          v-model="target"
+          maxlength="96"
+          placeholder="输入接收方编号"
+          :input-props="{ autocomplete: 'off' }"
+        />
       </label>
       <label class="p-field"
         >用途
-        <select v-model="purpose">
-          <option v-for="(name, value) in purposes" :key="value" :value="value">{{ name }}</option>
-        </select>
+        <BaseSelect v-model:value="purpose" :options="purposes" />
       </label>
       <label class="p-field"
         >费用归属
-        <select v-model="payer">
-          <option :value="undefined">请选择付款方</option>
-          <option value="source">提供方付费</option>
-          <option value="consumer">使用方付费</option>
-          <option value="sponsor">其他空间代付</option>
-        </select>
+        <BaseSelect
+          :value="payer ?? ''"
+          @update:value="payer = $event || undefined"
+          :options="[
+            { value: '', label: '请选择付款方' },
+            { value: 'source', label: '提供方付费' },
+            { value: 'consumer', label: '使用方付费' },
+            { value: 'sponsor', label: '其他空间代付' },
+          ]"
+        />
       </label>
       <label v-if="payer === 'sponsor'" class="p-field"
         >代付空间编号
-        <input
-          v-model.trim="sponsorSpace"
+        <TrimInput
+          v-model="sponsorSpace"
           maxlength="96"
-          autocomplete="off"
           placeholder="填写第三方空间编号"
+          :input-props="{ autocomplete: 'off' }"
         />
       </label>
-      <label class="p-field">有效期至<input v-model="expires" type="datetime-local" /></label>
+      <label class="p-field"
+        >有效期至<NInput placeholder="" v-model:value="expires" :input-props="{ type: 'datetime-local' }"
+      /></label>
     </div>
     <p v-if="payer === 'sponsor'" class="p-muted">
       独立审核通过后，代付空间负责人还需同意承担费用，接收方才能接收。代付不会授予办理或查看内容的权限。
     </p>
     <div class="p-row" role="group" aria-label="授权范围">
       <strong>文字为必选</strong>
-      <label
-        v-for="field in agentFields.filter((key) => key !== 'text' && (key !== 'deliver' || canDeliver))"
-        :key="field"
+      <NCheckboxGroup v-model:value="fields" class="p-row"
+        ><NCheckbox
+          v-for="field in agentFields.filter((key) => key !== 'text' && (key !== 'deliver' || canDeliver))"
+          :key="field"
+          :value="field"
+          >{{ fieldLabels[field] }}</NCheckbox
+        ></NCheckboxGroup
       >
-        <input v-model="fields" type="checkbox" :value="field" /> {{ fieldLabels[field] }}
-      </label>
     </div>
     <p v-if="fields.includes('deliver')" class="p-muted">
       允许发起人在本次空间对话中指定收件人。每次发送还要核对收件资格。
     </p>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
     <div class="p-actions">
-      <Btn class="secondary" :why="busy && '正在提交，收到结果后可关闭'" @click="emit('cancel')">取消</Btn>
-      <Btn class="primary" :why="reason" @click="submit">提交独立审批</Btn>
+      <Btn :why="busy && '正在提交，收到结果后可关闭'" @click="emit('cancel')">取消</Btn>
+      <Btn type="primary" :why="reason" @click="submit">提交独立审批</Btn>
     </div>
   </article>
 </template>

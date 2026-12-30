@@ -122,17 +122,32 @@ export class Identity {
     return binding?.gap === 0 && binding.binding_id === to.binding
   }
 
+  private loginTenants(request: Request) {
+    const origin = request.headers.get('origin')
+    return [...this.providers].filter(([, issuer]) => issuer.origin === origin)
+  }
+
+  loginHint(request: Request) {
+    const count = this.loginTenants(request).length
+    return count ? count > 1 : undefined
+  }
+
   private async begin(request: Request, input: Json) {
-    const available = [...this.providers].filter(
-      ([, issuer]) => issuer.origin === request.headers.get('origin'),
-    )
+    const available = this.loginTenants(request)
+    const requiresTenant = available.length > 1
     if (Object.hasOwn(input, 'discover')) {
       only(input, 'discover')
       if (!bool(input, 'discover')) throw Failure.invalid()
       allow(available.length > 0)
-      return Response.json({ requiresTenant: available.length > 1 })
+      return Response.json({ requiresTenant })
     }
-    only(input, 'tenant', 'returnTo', 'switch')
+    if (Object.hasOwn(input, 'requiresTenant')) {
+      only(input, 'tenant', 'returnTo', 'requiresTenant')
+      const expected = bool(input, 'requiresTenant')
+      if (expected !== Object.hasOwn(input, 'tenant')) throw Failure.invalid()
+      allow(available.length > 0)
+      if (expected !== requiresTenant) throw new Failure(409, 'LOGIN_SCOPE_CHANGED')
+    } else only(input, 'tenant', 'returnTo', 'switch')
     const tenant = Object.hasOwn(input, 'tenant')
       ? id(input, 'tenant')
       : available.length === 1
@@ -290,19 +305,19 @@ export class Identity {
   async refresh(request: Request) {
     const token = sessionCookie(request.headers, this.access.rehearsal())
     if (token === null) return
-    const row = this.db.transaction(() =>
-      this.db.access.identitySession({ tokenHash: hash(token), expiresMs: Date.now() }),
-    )
-    if (!row) throw Failure.unauthorized()
-    const tenant = row.tenant_id
-    if (request.method === 'POST') allow(this.provider(tenant).origin === request.headers.get('origin'))
-    await this.refreshPrincipal({
-      tenant,
-      actor: row.member_id,
-      space: null,
-      sessionId: row.session_id,
-      identityEpoch: row.identity_epoch,
-      node: false,
+    await this.refreshSession(() => {
+      const row = this.db.access.identitySession({ tokenHash: hash(token), expiresMs: Date.now() })
+      if (!row) throw Failure.unauthorized()
+      const tenant = row.tenant_id
+      if (request.method === 'POST') allow(this.provider(tenant).origin === request.headers.get('origin'))
+      return {
+        tenant,
+        actor: row.member_id,
+        space: null,
+        sessionId: row.session_id,
+        identityEpoch: row.identity_epoch,
+        node: false,
+      }
     })
   }
   private live(actor: Db03Actor, issuer: Issuer) {
@@ -316,22 +331,39 @@ export class Identity {
     if (!row || issuer.binding !== row.binding_id) throw Failure.unauthorized()
     const sid = string(this.access.load(actor.tenant, 'oidc.sid', requiredColumn(row.sid_ref)), 'sid')
     if (hash(sid) !== row.sid_hash) throw Failure.unauthorized()
-    return { key: row.subject_key, sid, revision: row.rights_rev }
+    return { row, sid }
   }
-  async refreshPrincipal(actor: Db03Actor) {
+  refreshPrincipal(actor: Db03Actor) {
+    return this.refreshSession(() => actor)
+  }
+  private async refreshSession(resolve: () => Db03Actor) {
     const { db } = this
-    if (actor.node || db.inTransaction()) throw Failure.forbidden()
-    const issuer = this.provider(actor.tenant)
-    const before = db.transaction(() => this.live(actor, issuer))
-    const grant = await issuer.rights(before.key, before.sid, before.revision)
+    if (db.inTransaction()) throw Failure.forbidden()
+    const { actor, issuer, before } = db.transaction(() => {
+      const actor = resolve()
+      if (actor.node) throw Failure.forbidden()
+      const issuer = this.provider(actor.tenant)
+      return { actor, issuer, before: this.live(actor, issuer) }
+    })
+    const grant = await issuer.rights(before.row.subject_key, before.sid, before.row.rights_rev)
     db.transaction(() => {
-      const after = this.live(actor, issuer)
+      const { row, sid } = this.live(actor, issuer)
       const now = Date.now()
       if (
-        before.key !== after.key ||
-        before.sid !== after.sid ||
+        before.row.subject_key !== row.subject_key ||
+        before.sid !== sid ||
         grant.until <= now ||
-        after.revision > grant.revision ||
+        row.expires_ms <= now ||
+        row.rights_rev > grant.revision
+      )
+        throw Failure.unauthorized()
+      if (
+        row.rights_rev === grant.revision &&
+        row.rights_until === grant.until &&
+        row.granted === grant.grants
+      )
+        return
+      if (
         db.access.identityRefresh({
           granted: grant.grants,
           rightsUntil: grant.until,

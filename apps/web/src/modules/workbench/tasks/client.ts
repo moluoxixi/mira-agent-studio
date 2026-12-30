@@ -17,8 +17,8 @@ import { jobLabel } from './status.ts'
 import { jobEndpoints } from './api.ts'
 import { isListedJob, validJobRegistration } from '../../management/business/public.ts'
 
-export async function platformJobs() {
-  const result = await post<{ items: JobSummary[] }>(jobEndpoints.list)
+export async function platformJobs(query?: { view: 'home' } | { sessionId: string }, signal?: AbortSignal) {
+  const result = await post<{ items: JobSummary[] }>(jobEndpoints.list, query, signal)
   if (!Array.isArray(result.items) || !result.items.every(isListedJob)) throw Error('任务清单不完整')
   return result.items
 }
@@ -107,14 +107,15 @@ export async function readJob(jobId: string, signal?: AbortSignal) {
   return job
 }
 
-export async function progressPage(jobId: string, after = 0, signal?: AbortSignal) {
-  const page = await post<ProgressPage>(jobEndpoints.events, { jobId, after_seq: after }, signal)
+export async function progressPage(jobId: string, after = 0, signal?: AbortSignal, stateOnly = false) {
+  const input = { jobId, after_seq: after, ...(stateOnly ? { stateOnly } : {}) }
+  const page = await post<ProgressPage>(jobEndpoints.events, input, signal)
   if (!isProgressPage(page, jobId, after)) throw Error('任务进度缺失，请从头重新加载')
   return page
 }
 
-export async function* watchJob(jobId: string, after: number, signal: AbortSignal) {
-  for await (const part of jobStream(jobEndpoints.stream(jobId), after, signal)) {
+export async function* watchJob(jobId: string, after: number, signal: AbortSignal, stateOnly = false) {
+  for await (const part of jobStream(jobEndpoints.stream(jobId), after, signal, stateOnly)) {
     const frame = progressFrame(part, jobId)
     if (!frame) continue
     if (frame.name === 'progress') {

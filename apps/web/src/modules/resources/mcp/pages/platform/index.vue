@@ -7,7 +7,7 @@ import { can } from '../../../../../utils/request/platform.ts'
 import { go } from '../../../../../router/navigation.ts'
 import { fieldLabels, toolLabels } from '../../../../management/business/public.ts'
 import { gatewayPermissions } from '../../../../management/gateway/public.ts'
-import { CreationPanel, DependencyPanel } from '../../../../workbench/agent/ui'
+import { DependencyPanel } from '../../../../workbench/agent/ui'
 import { CapabilitySearch } from '../../../catalog/ui'
 import OnboardingPanel from '../../components/OnboardingPanel/index.vue'
 import { visibleTools } from '../../client.ts'
@@ -35,25 +35,24 @@ onMounted(reload)
         <h1>MCP 服务</h1>
         <p>查看和接入当前工作空间获准使用的工具。</p>
       </div>
-      <Btn class="secondary" :why="busy && '正在读取清单，完成后可刷新'" @click="reload"
-        ><RefreshCw />刷新</Btn
-      >
     </div>
-    <p v-if="error" class="p-error" role="alert">{{ error }}</p>
     <CapabilitySearch kind="tool" purpose="browse" />
-    <CreationPanel kind="mcp" />
     <DependencyPanel kind="tool" />
-    <OnboardingPanel v-if="can('onboarding.readResult')" />
-    <section class="p-panel p-stack" aria-label="仓储服务">
+    <OnboardingPanel />
+    <section class="p-panel p-stack" aria-label="仓储网关工具">
       <div class="p-between">
         <h2 class="p-row">
-          <Database class="mark" />仓储系统
+          <Database class="mark" />仓储网关工具
           <span v-if="catalog?.state === 'ready'" class="p-badge">{{ tools.length }} 个可用工具</span>
         </h2>
-        <Btn v-if="gatewayPermissions.some(can)" class="secondary" @click="go('gateway-policy')"
-          >管理授权<ExternalLink
-        /></Btn>
+        <div class="p-row">
+          <Btn :why="busy && '正在读取清单，完成后可刷新'" @click="reload"><RefreshCw />刷新工具</Btn>
+          <Btn v-if="gatewayPermissions.some(can)" @click="go('gateway-policy')"
+            >管理授权<ExternalLink
+          /></Btn>
+        </div>
       </div>
+      <p v-if="error" class="p-error" role="alert">{{ error }}</p>
       <p v-if="busy" role="status">正在读取授权范围…</p>
       <p v-else-if="catalog && !tools.length" class="p-muted">
         {{ empty[catalog.state] ?? '服务暂不可用，请联系管理员。' }}

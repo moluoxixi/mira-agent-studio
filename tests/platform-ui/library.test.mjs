@@ -81,14 +81,17 @@ test('只展示本次授权复核的引用，任何一条失效均不交付旧�
     }
     assert.equal(url, '/api/v1/knowledge/citation')
     assert.equal(body.basisId, 'grant')
-    if (revoked && body.citationId === '2') return Response.json({ code: 'FORBIDDEN' }, { status: 403 })
+    assert.deepEqual(body.citationIds, ['1', '2'])
+    if (revoked) return Response.json({ code: 'FORBIDDEN' }, { status: 403 })
     return Response.json({
-      citationId: body.citationId,
-      title: '考勤',
-      documentId: 'doc',
-      chunkId: 'part',
-      text: 'verified',
-      score: 1,
+      items: body.citationIds.map((citationId) => ({
+        citationId,
+        title: '考勤',
+        documentId: 'doc',
+        chunkId: 'part',
+        text: 'verified',
+        score: 1,
+      })),
     })
   })
   const read = () => search('lookup', input, new AbortController().signal, 'grant')

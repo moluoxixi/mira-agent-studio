@@ -1,19 +1,26 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import test, { type TestContext } from 'node:test'
 import { useOperation } from '../../../src/composables/useOperation.ts'
 import * as platform from '../../../src/utils/request/platform.ts'
 import * as manifest from '../../../src/modules/resources/authoring/manifest.ts'
+import { toolLabel } from '../../../src/modules/workbench/tasks/status.ts'
 import { useExpiration } from '../../../src/modules/resources/authoring/composables/useExpiration.ts'
 import { usePublishedSite } from '../../../src/modules/resources/authoring/composables/usePublishedSite.ts'
 import { renderView } from '../../helpers/vue.ts'
 import { visit } from '../../helpers/studio.ts'
 
-function siteDesk(t: TestContext) {
+function siteDesk(t: TestContext, tasks: object[] = [], titles = new Map<string, string>()) {
   const { mount, imports, read, browser } = visit(t, 'authoring')
   Object.assign(browser, { confirm: () => true })
   const base = 'modules/resources/authoring/'
   imports['composables/useOperation'] = { useOperation }
   imports['utils/request/platform'] = platform
+  imports['modules/workbench/agent/public'] = { availableAgentTitles: async () => titles }
+  imports['modules/workbench/tasks/public'] = { platformJobs: async () => tasks, toolLabel }
+  const env = 'modules/settings/environments/'
+  imports[env + 'suite'] = read(env + 'suite.ts')
+  imports[env + 'public'] = read(env + 'client.ts')
   imports[base + 'manifest'] = manifest
   imports[base + 'client'] = read(base + 'client.ts')
   imports[base + 'composables/useExpiration'] = { useExpiration }
@@ -21,6 +28,43 @@ function siteDesk(t: TestContext) {
   imports[base + 'composables/useResourceAction'] = read(base + 'composables/useResourceAction.ts')
   return (props = {}) => mount(base + 'pages/platform/SiteDesk', props)
 }
+
+test('网页来源按当前授权显示助手名、任务用途与原号，无法匹配时保留助手编号', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ items: [] }))
+  const task = {
+    jobId: 'first',
+    agentId: 'clerk',
+    basisId: 'shop',
+    state: 'succeeded',
+    version: 1,
+    updatedMs: 1,
+    round: 2,
+  }
+  const tasks = [
+    { ...task, tool: 'stock_lookup' },
+    { ...task, jobId: 'second', basisId: 'older' },
+    { ...task, jobId: 'unavailable', state: 'failed' },
+  ]
+  const page = await siteDesk(t, tasks, new Map([['shop', '门店助手']]))()
+  await page.compose()
+  assert.equal(page.jobs.value.length, 2)
+  assert.match(page.jobLabel(page.selectedJob.value), /^门店助手 · 查询库存 .*first$/)
+  assert.match(page.jobLabel(page.jobs.value[1]), /^clerk · 对话 .*second$/)
+})
+
+test('T16 · 网页编辑按已发布的绑定选择环境，不读取运行组合详情', async (t) => {
+  const requests: unknown[] = []
+  const item = { environmentId: 'stock', suiteId: 'E3', revision: 1 }
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    if (path.endsWith('/list')) return Response.json({ items: [] })
+    requests.push([path, JSON.parse(String(init.body))])
+    return Response.json({ rehearsal: true, bindings: [item] })
+  })
+  const page = await siteDesk(t)()
+  await page.edit()
+  assert.deepEqual(requests, [['/api/v1/environments/catalog', { view: 'bindings' }]])
+  assert.equal(page.env.value, item.environmentId)
+})
 
 test('T16 · 访问者查询只在外框显示库存，伪造跨窗请求和撤回后的旧消息均不得取得页面', async (t) => {
   platform.principal.value = {
@@ -47,15 +91,16 @@ test('T16 · 访问者查询只在外框显示库存，伪造跨窗请求和撤�
     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'\">\n" +
     '<h1>门店库存</h1>'
   let withdrawn = false
+  const reads: unknown[] = []
+  let htmlDigest = createHash('sha256').update(html).digest('hex')
   const queries: Record<string, unknown>[] = []
   t.mock.method(globalThis, 'fetch', async (path: string, options: RequestInit) => {
     const body = JSON.parse(String(options.body))
     if (path.endsWith('/list')) return Response.json({ items: [live] })
     if (path.endsWith('/read')) {
-      assert.deepEqual(body, { siteId: live.siteId, version: live.version })
-      return withdrawn
-        ? Response.json({ code: 'NOT_VISIBLE' }, { status: 404 })
-        : Response.json({ ...live, html })
+      reads.push(body)
+      if (withdrawn) return Response.json({ code: 'NOT_VISIBLE' }, { status: 404 })
+      return Response.json(body.checkOnly ? { ...live, htmlDigest } : { ...live, html })
     }
     assert.equal(path, '/api/v1/sites/query')
     queries.push(body)
@@ -67,6 +112,12 @@ test('T16 · 访问者查询只在外框显示库存，伪造跨窗请求和撤�
   })
   const page = await siteDesk(t)({ siteId: live.siteId, version: live.version })
   assert.equal(page.frame.value.html, html)
+  await page.recheck()
+  assert.equal(page.frame.value.html, html)
+  assert.deepEqual(reads, [
+    { siteId: live.siteId, version: live.version },
+    { siteId: live.siteId, version: live.version, checkOnly: true },
+  ])
   assert.equal(queries.length, 0)
   await page.query()
   assert.ok(page.op.key)
@@ -110,6 +161,12 @@ test('T16 · 访问者查询只在外框显示库存，伪造跨窗请求和撤�
   page.deliverPage(event)
   assert.deepEqual(delivered, [html])
   assert.equal(queries.length, 5)
+  withdrawn = false
+  const stale = await siteDesk(t)({ siteId: live.siteId, version: live.version })
+  assert.equal(stale.frame.value.html, html)
+  htmlDigest = '0'.repeat(64)
+  await stale.recheck()
+  assert.equal(stale.frame.value, undefined)
 })
 
 test('T16/T34 · 网页写入未确认时按原号和原文查回执，未受理保持待核', async (t) => {
@@ -210,7 +267,7 @@ test('T16 · 新建网页仅接受本次首版草稿的回执，查单保留原�
   assert.ok(id)
   const formView = renderView('modules/resources/authoring/pages/platform/SiteDesk', page)
   const locked = await formView()
-  assert.doesNotMatch(locked, /<select\b/)
+  assert.doesNotMatch(locked, /<BaseSelect\b/)
   assert.ok(locked.includes(form.jobId) && locked.includes(page.op.reason))
   assert.ok(!('lookupOnly' in writes[0]))
   for (let i = 1; i <= 4; i++) {

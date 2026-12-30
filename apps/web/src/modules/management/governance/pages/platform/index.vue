@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NTable } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { can, principal } from '../../../../../utils/request/platform.ts'
@@ -177,13 +180,16 @@ onMounted(() => run(refresh))
         <p>核对异常影响，登记跟进和复核结果，确认处理完成后结案。</p>
       </div>
       <div class="p-row">
-        <Btn v-if="can('capabilities.repair')" class="secondary" :why="pending" @click="go('catalog')"
+        <Btn
+          v-if="principal?.space && can('capabilities.repair')"
+          :why="pending"
+          @click="go('catalog/health')"
           >核对目录异常</Btn
         >
-        <Btn class="secondary" :why="pending" @click="leave() && run(refresh)">刷新</Btn>
+        <Btn :why="pending" @click="leave() && run(refresh)">刷新</Btn>
         <Btn
           v-if="can('governance.scan')"
-          class="primary"
+          type="primary"
           :why="pending"
           @click="
             run(async () => {
@@ -204,9 +210,7 @@ onMounted(() => run(refresh))
           <h2>{{ categories[detail.category] ?? detail.category }}</h2>
           <span class="p-badge">{{ currentStatus }}</span>
         </div>
-        <Btn v-if="can('governance.export')" class="secondary" :why="pending" @click="run(download)"
-          >导出脱敏摘要</Btn
-        >
+        <Btn v-if="can('governance.export')" :why="pending" @click="run(download)">导出脱敏摘要</Btn>
       </div>
       <p class="p-muted">追踪编号 {{ detail.traceId }}</p>
       <p v-if="detail.expected != null">
@@ -216,7 +220,6 @@ onMounted(() => run(refresh))
         <p>关联本人任务 {{ detail.jobId }} · 助手版本 {{ detail.version }}</p>
         <Btn
           v-if="can('governance.trace')"
-          class="secondary"
           :why="busy && pendingReason"
           @click="go('job-trace/' + detail.jobId)"
           >追溯整笔任务</Btn
@@ -254,21 +257,20 @@ onMounted(() => run(refresh))
         <div v-if="can('governance.assign')" class="p-stack">
           <label class="p-field"
             >交接给有处置权限的成员
-            <select v-if="candidates" v-model="recipient">
-              <option value="">选择在职成员</option>
-              <option v-for="item in candidates.items" :key="item.actor" :value="item.actor">
-                {{ item.actor }}
-              </option>
-            </select>
-            <input v-else v-model.trim="recipient" placeholder="填写企业成员编号" />
+            <BaseSelect
+              v-if="candidates"
+              v-model:value="recipient"
+              :options="[
+                { value: '', label: '选择在职成员' },
+                ...candidates.items.map((item) => ({ value: item.actor, label: item.actor })),
+              ]"
+            />
+            <TrimInput v-else v-model="recipient" placeholder="填写企业成员编号" />
           </label>
           <p class="p-muted">交接时会核对接手人当前的查看和处置权限。权限不足时，事项仍由你负责。</p>
           <div class="p-actions">
-            <Btn v-if="candidates?.next" class="secondary" :why="pending" @click="run(moreMembers)"
-              >更多成员</Btn
-            >
+            <Btn v-if="candidates?.next" :why="pending" @click="run(moreMembers)">更多成员</Btn>
             <Btn
-              class="secondary"
               :why="pending || (!recipient && '请选择接手人，交接时将检查对方权限。')"
               @click="resolve(true)"
               >确认交接</Btn
@@ -280,17 +282,17 @@ onMounted(() => run(refresh))
             你登记了修复，请交接给其他成员独立复核。没有交接权限时，请联系管理员。
           </p>
           <label v-if="detail.allowedDecisions.length" class="p-field"
-            >处置进度<select v-model="decision">
-              <option value="">请选择处置进度</option>
-              <option v-for="key in detail.allowedDecisions" :key="key" :value="key">
-                {{ labels[key] }}
-              </option>
-            </select></label
-          >
+            >处置进度<BaseSelect
+              v-model:value="decision"
+              :options="[
+                { value: '', label: '请选择处置进度' },
+                ...detail.allowedDecisions.map((key) => ({ value: key, label: labels[key] })),
+              ]"
+          /></label>
           <p v-if="decision === 'remediated'" class="p-muted">登记修复后需交接给其他成员独立复核。</p>
           <p v-else-if="decision && !closing" class="p-muted">登记后仍需跟进或明确结案。</p>
           <div v-if="detail.allowedDecisions.length" class="p-actions">
-            <Btn class="primary" :why="pending || decisionReason" @click="resolve(false)">{{
+            <Btn type="primary" :why="pending || decisionReason" @click="resolve(false)">{{
               closing ? '确认结案' : '登记进度'
             }}</Btn>
           </div>
@@ -299,11 +301,11 @@ onMounted(() => run(refresh))
     </section>
     <section v-if="can('governance.list')" class="p-panel p-stack">
       <nav aria-label="事项状态" class="p-tabs">
-        <Btn :aria-pressed="mode === 'active'" :why="pending" @click="mode = 'active'">待我处置</Btn>
-        <Btn :aria-pressed="mode === 'resolved'" :why="pending" @click="mode = 'resolved'">已办结</Btn>
+        <Btn text :aria-pressed="mode === 'active'" :why="pending" @click="mode = 'active'">待我处置</Btn>
+        <Btn text :aria-pressed="mode === 'resolved'" :why="pending" @click="mode = 'resolved'">已办结</Btn>
       </nav>
       <div v-if="visible.length" class="p-table">
-        <table>
+        <NTable>
           <thead>
             <tr>
               <th>事项</th>
@@ -324,7 +326,6 @@ onMounted(() => run(refresh))
               <td>
                 <Btn
                   v-if="can('governance.inspect')"
-                  class="secondary"
                   :why="pending"
                   @click="leave() && run(() => inspect(item.incidentId))"
                   >查看事项</Btn
@@ -332,12 +333,10 @@ onMounted(() => run(refresh))
               </td>
             </tr>
           </tbody>
-        </table>
+        </NTable>
       </div>
       <p v-else-if="!busy" class="p-muted">当前列表没有匹配的事项。</p>
-      <Btn v-if="more" class="secondary" :why="pending" @click="run(() => list(records.at(-1)?.incidentId))"
-        >更多事项</Btn
-      >
+      <Btn v-if="more" :why="pending" @click="run(() => list(records.at(-1)?.incidentId))">更多事项</Btn>
     </section>
   </div>
 </template>

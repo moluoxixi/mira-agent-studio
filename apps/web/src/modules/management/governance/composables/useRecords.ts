@@ -51,7 +51,7 @@ export function endpoint<const S extends Schema>(path: string, shape: S) {
   return async (input: object = {}, signal?: AbortSignal) => checked(await post(path, input, signal), shape)
 }
 
-function rejected(error: unknown) {
+export function submissionRejected(error: unknown) {
   return (
     error instanceof PlatformError &&
     error.status >= 400 &&
@@ -81,7 +81,7 @@ export function useReceipt<T extends object, R>(
       pending.value = undefined
       return result
     } catch (error) {
-      if (!prior && rejected(error)) pending.value = undefined
+      if (!prior && submissionRejected(error)) pending.value = undefined
       throw error
     }
   }
@@ -103,7 +103,7 @@ export function useSubmission() {
       requests.delete(fingerprint)
       return result
     } catch (error) {
-      if (rejected(error)) requests.delete(fingerprint)
+      if (submissionRejected(error)) requests.delete(fingerprint)
       throw error
     }
   }

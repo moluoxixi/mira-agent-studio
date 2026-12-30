@@ -147,7 +147,7 @@ SELECT n.notice_id, n.created_ms, n.expires_ms, s.seen_ms, d.state AS inbox_stat
 -- name: trace.export
 INSERT INTO m_trace_export(tenant_id, export_id, actor, job_id, digest, created_ms) VALUES (?, ?, ?, ?, ?, ?);
 -- name: trace.pending
-SELECT job_id FROM m_job WHERE ((tenant_id = ?) AND (actor = ?) AND (space_id IS ?) AND (job_id > ?) AND (state IN ('confirm', 'ready', 'interaction_required', 'receipt', 'enterprise_pending', 'needs_input', 'unknown', 'waiting'))) ORDER BY job_id;
+SELECT job_id FROM m_job WHERE ((tenant_id = ?) AND (actor = ?) AND (space_id IS ?) AND (job_id > ?) AND (state IN ('confirm', 'ready', 'interaction_required', 'receipt', 'enterprise_pending', 'needs_input', 'unknown', 'waiting'))) ORDER BY job_id LIMIT 51;
 -- name: reminder.route
 SELECT tenant_id, receiver_ref, enabled, revision FROM m_reminder_route WHERE (tenant_id = ?);
 -- name: reminder.setRoute

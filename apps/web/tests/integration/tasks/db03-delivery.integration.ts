@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Chat } from '@ai-sdk/vue'
 import { ref } from 'vue'
 import type { AgentPath } from '@mira/contracts/platform'
-import { jobTransport } from '../../../src/modules/workbench/chat/transport.ts'
+import { useConversation } from '../../../src/modules/workbench/chat/composables/useConversation.ts'
 import { choiceTag, fieldLabels, payerLabel } from '../../../src/modules/workbench/agent/sharing.ts'
 import { useCitationSearch } from '../../../src/modules/resources/knowledge/public.ts'
 import { submitJob } from '../../../src/modules/workbench/tasks/client.ts'
@@ -33,7 +32,6 @@ test('首问选人只限当前授权，换依据先清人，断联时沿用原�
   const { mount, imports, studio } = visit(t, 'chat/clerk/sales')
   const sent: Record<string, unknown>[] = []
   const visits: string[] = []
-  imports['@ai-sdk/vue'] = { Chat }
   imports['modules/resources/knowledge/public'] = { useCitationSearch }
   imports['modules/workbench/agent/public'] = {
     availableAgents: () => [offered, { ...offered, basisId: 'other', fields: ['text'] }],
@@ -49,7 +47,7 @@ test('首问选人只限当前授权，换依据先清人，断联时沿用原�
     PlatformError,
     requestId,
   }
-  imports['modules/workbench/chat/transport'] = { jobTransport }
+  imports['modules/workbench/chat/composables/useConversation'] = { useConversation }
   imports['modules/workbench/tasks/public'] = {
     scheduleReason: () => false,
     toolLabel: (name: string) => name,
@@ -74,7 +72,21 @@ test('首问选人只限当前授权，换依据先清人，断联时沿用原�
       selection: offered,
     })
   })
-  const page = await mount('modules/workbench/chat/pages/db03/index')
+  const page = await mount<[string, string]>(
+    'modules/workbench/chat/components/SessionDetail/index',
+    { agentId: 'clerk', basisId: 'sales' },
+    (event, id) => {
+      assert.equal(event, 'turn')
+      visits.push(id)
+    },
+  )
+  const [chosen, alternative] = page.assistantOptions.value
+  assert.equal(chosen.value, offered.basisId)
+  assert.match(chosen.label, /当前/)
+  assert.match(alternative.label, /授权 other/)
+  assert.equal(alternative.value, 'other')
+  page.choose(chosen.value)
+  assert.deepEqual(visits, [])
   assert.equal(page.canDeliver.value, false)
   permitted.value = true
   assert.equal(page.canDeliver.value, true)
@@ -102,7 +114,7 @@ test('首问选人只限当前授权，换依据先清人，断联时沿用原�
   page.recipient.value = 'reviewer'
   await page.send(true)
   assert.deepEqual(sent[0], sent[1])
-  assert.deepEqual(visits, ['chat/job/turn'])
+  assert.deepEqual(visits, ['turn'])
 })
 test('私人授权、后续轮次、带引用和无交付约定不能夹带收件人', async (t) => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({}))

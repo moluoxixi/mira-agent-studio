@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import FilePicker from '../../../../../components/FilePicker/index.vue'
 import { computed, ref } from 'vue'
 import { ChevronDown, ChevronRight, File, Folder, Plus, Save, Trash2 } from '@lucide/vue'
 import { documentBytes, isReference, packagePath, skillFilesIssue } from '@mira/domain/skill-files'
@@ -221,29 +223,10 @@ function save() {
         <p>维护技能说明、参考资料和资源文件。整批保存，按版本发布。</p>
       </div>
     </header>
-    <DependencyPanel kind="skill" />
-    <CapabilitySearch
-      purpose="author"
-      kind="skill"
-      select-label="引用此版起草助手"
-      :select="can('agents.save') && can('catalog.resolve') ? useExisting : undefined"
-    />
-    <CreationPanel
-      kind="skill"
-      :skill-draft="pin"
-      :blocked="desk.op.reason || (desk.changed && '请先保存或还原技能编辑，再比较建议')"
-      @refresh="desk.refresh"
-      @skill-saved="savedProposal"
-    >
-      <template #files="{ files, revision, decide, reason }">
-        <SkillProposal :key="revision" :snapshot="saved" :files="files" :decide="decide" :reason="reason" />
-      </template>
-    </CreationPanel>
     <AssetShelf :desk="desk" :publish-issue="publishIssue(snapshot.requirements)">
       <div class="p-row p-between">
         <Btn
           v-if="!desk.selected && !desk.readonly && !snapshot.manifest"
-          class="secondary"
           :why="desk.op.reason || (!desk.title.trim() && '请先填写独立技能的名称')"
           @click="outline"
         >
@@ -253,40 +236,38 @@ function save() {
           >配套文件 {{ snapshot.files.length }} / 64 ·
           {{ fileSize(snapshot.files.reduce((n, f) => n + documentBytes(f), 0)) }} / 384 KB</span
         >
-        <Btn
-          v-if="!desk.readonly"
-          class="secondary"
-          :why="desk.op.reason"
-          :aria-expanded="setup"
-          @click="setup = !setup"
+        <Btn v-if="!desk.readonly" :why="desk.op.reason" :aria-expanded="setup" @click="setup = !setup"
           ><Plus :size="15" aria-hidden="true" />添加与导入</Btn
         >
       </div>
       <section v-if="setup && !desk.readonly && !desk.op.reason" class="attachments p-stack">
         <form class="p-row" @submit.prevent="create">
-          <input v-model="newPath" aria-label="新建文件路径" placeholder="如 references/盘点说明.md" />
-          <Btn type="submit" class="secondary" :why="addReason">新建文本文件</Btn>
+          <NInput
+            v-model:value="newPath"
+            placeholder="如 references/盘点说明.md"
+            :input-props="{ 'aria-label': '新建文件路径' }"
+          />
+          <Btn attr-type="submit" :why="addReason">新建文本文件</Btn>
         </form>
         <div class="p-form">
           <label class="p-field"
-            >配套文件目录（可选）<input v-model="folder" placeholder="如 assets/templates"
+            >配套文件目录（可选）<NInput v-model:value="folder" placeholder="如 assets/templates"
           /></label>
-          <label class="p-field"
-            >添加配套文件<input type="file" multiple @change="upload($event, 'files')"
-          /></label>
+          <label class="p-field">添加配套文件<FilePicker multiple @change="upload($event, 'files')" /></label>
         </div>
         <div class="p-form">
           <label class="p-field"
-            >导入 SKILL.md 或 ZIP<input type="file" accept=".md,.zip" @change="upload($event, 'package')"
+            >导入 SKILL.md 或 ZIP<FilePicker accept=".md,.zip" @change="upload($event, 'package')"
           /></label>
           <label class="p-field"
-            >导入整个技能目录<input type="file" webkitdirectory multiple @change="upload($event, 'folder')"
+            >导入整个技能目录<FilePicker directory multiple @change="upload($event, 'folder')"
           /></label>
         </div>
       </section>
       <div class="workspace">
         <nav aria-label="技能文件树" class="tree">
           <Btn
+            text
             v-for="node in nodes"
             :key="node.path"
             class="tree-node"
@@ -310,7 +291,7 @@ function save() {
         <div class="p-stack editor">
           <div class="p-row p-between">
             <strong>{{ path }}</strong>
-            <Btn v-if="targeted && !desk.readonly" class="danger" :why="desk.op.reason" @click="remove"
+            <Btn v-if="targeted && !desk.readonly" type="error" ghost :why="desk.op.reason" @click="remove"
               ><Trash2 :size="14" aria-hidden="true" />删除文件</Btn
             >
           </div>
@@ -321,18 +302,18 @@ function save() {
           <p v-if="targeted?.encoding === 'base64'" class="p-muted">
             二进制文件 · {{ fileSize(documentBytes(targeted)) }}。发布后可按授权导出技能包。
           </p>
-          <textarea
+          <NInput
+            type="textarea"
             v-else
-            v-model="editor"
+            v-model:value="editor"
             :readonly="desk.readonly || !!desk.op.reason"
-            rows="16"
-            spellcheck="false"
-            :aria-label="'编辑 ' + path"
+            :rows="16"
             :placeholder="
               path === 'SKILL.md'
                 ? '请在 YAML 文件头填写 name 和 description，随后编写技能正文。'
                 : '请输入文件正文'
             "
+            :input-props="{ spellcheck: 'false', 'aria-label': '编辑 ' + path }"
           />
         </div>
       </div>
@@ -350,11 +331,29 @@ function save() {
       </div>
       <div v-if="!desk.readonly" class="p-actions">
         <span v-if="desk.changed" class="p-muted">未保存</span>
-        <Btn class="primary" :why="saveReason" @click="save"
+        <Btn type="primary" :why="saveReason" @click="save"
           ><Save :size="15" aria-hidden="true" />保存全部文件</Btn
         >
       </div>
     </AssetShelf>
+    <CreationPanel
+      kind="skill"
+      :skill-draft="pin"
+      :blocked="desk.op.reason || (desk.changed && '请先保存或还原技能编辑，再比较建议')"
+      @refresh="desk.refresh"
+      @skill-saved="savedProposal"
+    >
+      <template #files="{ files, revision, decide, reason }">
+        <SkillProposal :key="revision" :snapshot="saved" :files="files" :decide="decide" :reason="reason" />
+      </template>
+    </CreationPanel>
+    <DependencyPanel kind="skill" />
+    <CapabilitySearch
+      purpose="author"
+      kind="skill"
+      select-label="引用此版起草助手"
+      :select="can('agents.save') && can('catalog.resolve') ? useExisting : undefined"
+    />
   </div>
 </template>
 <style scoped>
@@ -374,7 +373,7 @@ function save() {
   padding: 8px;
   max-height: 570px;
 }
-.tree-node {
+:deep(.tree-node) {
   width: 100%;
   justify-content: start;
   text-align: left;
@@ -398,7 +397,7 @@ function save() {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.tree-node[aria-pressed='true'] {
+:deep(.tree-node[aria-pressed='true']) {
   background: var(--lav);
   color: var(--dark);
 }
@@ -407,7 +406,7 @@ function save() {
   padding: 14px 14px 14px 0;
   overflow-wrap: anywhere;
 }
-.editor textarea {
+.editor :deep(textarea) {
   font:
     13px/1.7 ui-monospace,
     Menlo,

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { CirclePlus, RefreshCw, ShieldCheck, Plug, ArrowRight } from '@lucide/vue'
 import { can, principal } from '../../../../../utils/request/platform.ts'
 import { ui } from '../../../../../composables/useUi.ts'
-import { go, leave } from '../../../../../router/navigation.ts'
+import { current, go, leave } from '../../../../../router/navigation.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { listConnections, changeConnection, inspectConnection, type Impact } from '../../client.ts'
 import { matchingGrant, purposes, type ConnectionCatalog, type Connection, type Grant } from '../../grants.ts'
@@ -36,7 +39,15 @@ const kinds: Record<string, string> = {
   fastgpt: 'FastGPT',
   dify: 'Dify',
 }
-const rows = computed(() => data.value.items)
+const taskTitle = ref<HTMLElement>()
+const collaboration = current.value === 'connections/a2a'
+const rows = computed(() =>
+  collaboration ? data.value.items.filter((r) => r.kind === 'a2a') : data.value.items,
+)
+const targets = computed(() =>
+  collaboration ? data.value.targets.filter((t) => t.kind === 'a2a') : data.value.targets,
+)
+const { a2a: collaborationPurpose, ...otherPurposes } = purposes
 const grants = computed(() =>
   data.value.grants.filter((g) => g.id === selected.value?.id && g.version === selected.value?.version),
 )
@@ -52,11 +63,13 @@ const invalid = computed(() => {
   if (wait.value) return wait.value
   if (
     task.value === 'register' &&
-    (!/^[a-zA-Z0-9_-]{1,96}$/.test(id.value) || rows.value.some((r) => r.id === id.value))
+    (!/^[a-zA-Z0-9_-]{1,96}$/.test(id.value) || data.value.items.some((r) => r.id === id.value))
   )
     return '请为新连接填写未占用的编号，可用字母、数字、短横线和下划线'
   if ((task.value === 'register' || task.value === 'rotate') && !target.value)
     return '请先选择部署时已登记的目标'
+  if (task.value === 'grant' && (selected.value?.kind === 'a2a') !== (purpose.value === 'a2a'))
+    return '用途与连接类型不符，请重新选择连接或用途'
   if (task.value === 'grant' && !(Date.parse(expiry.value) > Date.now())) return '请选择未来的授权到期时间'
   if (task.value === 'revoke' && prior.value?.state !== 'active') return '授权已经变化，请刷新后重试'
   return ''
@@ -77,9 +90,9 @@ async function list() {
   data.value = loaded
   const key = selected.value?.id ?? id.value
   selected.value =
-    loaded.items.find((r) => r.id === key && r.version === selected.value?.version) ??
-    loaded.items.find((r) => r.id === key) ??
-    loaded.items[0]
+    rows.value.find((r) => r.id === key && r.version === selected.value?.version) ??
+    rows.value.find((r) => r.id === key) ??
+    rows.value[0]
 }
 function refresh() {
   if (!leave()) return
@@ -90,6 +103,7 @@ function begin(next: NonNullable<typeof task.value>, grant?: Grant) {
   if (!leave() || busy.value) return
   cancel()
   task.value = next
+  void nextTick(() => taskTitle.value?.focus())
   id.value = next === 'register' ? '' : (selected.value?.id ?? '')
   target.value = ''
   purpose.value =
@@ -143,14 +157,19 @@ onMounted(() => run(list))
     <header class="p-heading">
       <div>
         <h1>系统连接</h1>
-        <p>按版本维护服务连接，为工作空间和助手分别授权。</p>
+        <p v-if="collaboration">仅显示外部助手协作连接。登记连接并为当前空间授权后，返回协作页核对名片。</p>
+        <p v-else>按版本维护服务连接，为工作空间和助手分别授权。</p>
       </div>
       <div class="p-row">
-        <Btn class="secondary" :why="wait" @click="refresh"><RefreshCw />刷新</Btn>
+        <template v-if="collaboration">
+          <Btn :why="wait" @click="go('a2a')">返回外部助手协作</Btn>
+          <Btn :why="wait" @click="go('connections')">查看所有连接</Btn>
+        </template>
+        <Btn :why="wait" @click="refresh"><RefreshCw />刷新</Btn>
         <Btn
-          class="primary"
+          type="primary"
           v-if="can('connections.register')"
-          :why="wait || (!data.targets.length && '暂无已安装目标，请由部署管理员登记后刷新')"
+          :why="wait || (!targets.length && '暂无已安装目标，请由部署管理员登记后刷新')"
           @click="begin('register')"
           ><CirclePlus />登记连接</Btn
         >
@@ -162,9 +181,16 @@ onMounted(() => run(list))
       <section class="p-panel p-stack">
         <h2>连接版本</h2>
         <p v-if="!rows.length && !error" class="p-muted">
-          {{ busy ? '读取连接中…' : '暂无连接。请先登记已安装的服务目标。' }}
+          {{
+            busy
+              ? '读取连接中…'
+              : collaboration && !targets.length
+                ? '暂无助手协作目标，请联系部署管理员安装后刷新。'
+                : '暂无连接。请先登记已安装的服务目标。'
+          }}
         </p>
         <Btn
+          text
           v-for="row in rows"
           :key="row.id + '-' + row.version"
           class="choice"
@@ -180,27 +206,30 @@ onMounted(() => run(list))
             row.state !== 'active' ? '已停用' : row.version === row.revision ? '当前' : '历史'
           }}</small>
         </Btn>
-        <Btn v-if="can('models.list')" class="secondary" @click="go('models')">管理模型<ArrowRight /></Btn>
+        <Btn v-if="!collaboration && can('models.list')" @click="go('models')">管理模型<ArrowRight /></Btn>
       </section>
       <div class="p-stack">
         <section v-if="selected && task !== 'register'" class="p-panel p-stack">
           <div class="p-between">
             <h2 class="p-row">
               <Plug />{{ selected.id }}<span class="p-badge">第 {{ selected.version }} 版</span>
+              <small v-if="impact">全部连接版本共关联 {{ impact.length }} 个模型版本</small>
             </h2>
             <div class="p-row">
-              <Btn v-if="can('connections.impact')" class="secondary" :why="wait" @click="begin('inspect')"
-                >查看影响</Btn
-              >
+              <Btn v-if="can('connections.impact')" :why="wait" @click="begin('inspect')">查看影响</Btn>
               <template v-if="selected.state === 'active' && selected.version === selected.revision">
                 <Btn
                   v-if="can('connections.rotate')"
-                  class="secondary"
-                  :why="wait || (!data.targets.length && '请先登记可用的服务目标')"
+                  :why="wait || (!targets.length && '请先登记可用的服务目标')"
                   @click="begin('rotate')"
                   >轮换</Btn
                 >
-                <Btn v-if="can('connections.disable')" class="danger" :why="wait" @click="begin('disable')"
+                <Btn
+                  v-if="can('connections.disable')"
+                  type="error"
+                  ghost
+                  :why="wait"
+                  @click="begin('disable')"
                   >停用</Btn
                 >
               </template>
@@ -214,7 +243,6 @@ onMounted(() => run(list))
             <strong class="p-row"><ShieldCheck />授权范围</strong>
             <Btn
               v-if="can('connections.grant') && selected.state === 'active'"
-              class="secondary"
               :why="wait || (!space && '切换到业务空间后才能授权')"
               @click="begin('grant')"
               >新增授权</Btn
@@ -237,14 +265,14 @@ onMounted(() => run(list))
             <div v-if="g.target === space" class="p-row">
               <Btn
                 v-if="can('connections.grant') && selected.state === 'active'"
-                class="secondary"
                 :why="wait"
                 @click="begin('grant', g)"
                 >更新</Btn
               >
               <Btn
                 v-if="can('connections.revoke') && g.state === 'active'"
-                class="danger"
+                type="error"
+                ghost
                 :why="wait"
                 @click="begin('revoke', g)"
                 >撤回</Btn
@@ -253,19 +281,23 @@ onMounted(() => run(list))
           </div>
         </section>
         <section v-if="task" class="p-panel p-stack" @input="ui.dirty = true">
-          <h2>{{ titles[task] }}</h2>
+          <h2 ref="taskTitle" tabindex="-1">{{ titles[task] }}{{ task === 'inspect' ? ' · ' + id : '' }}</h2>
           <template v-if="task === 'register' || task === 'rotate'">
             <label v-if="task === 'register'" class="p-field"
-              >连接编号<input v-model.trim="id" maxlength="96" placeholder="例如 inference"
+              >连接编号<TrimInput v-model="id" maxlength="96" placeholder="例如 inference"
             /></label>
             <label class="p-field"
-              >已安装目标<select v-model="target">
-                <option value="">选择服务目标</option>
-                <option v-for="t in data.targets" :key="t.ref" :value="t.ref">
-                  {{ t.ref }} · {{ kinds[t.kind] ?? t.kind }}
-                </option>
-              </select></label
-            >
+              >已安装目标<BaseSelect
+                v-model:value="target"
+                @update:value="ui.dirty = true"
+                :options="[
+                  { value: '', label: '选择服务目标' },
+                  ...targets.map((t) => ({
+                    value: t.ref,
+                    label: t.ref + ' · ' + (kinds[t.kind] ?? t.kind),
+                  })),
+                ]"
+            /></label>
             <p class="p-muted">
               平台只使用已登记的服务地址和凭据。轮换会新增连接版本，既有模型与授权仍绑定原版本。
             </p>
@@ -273,15 +305,22 @@ onMounted(() => run(list))
           <template v-else-if="task === 'grant'">
             <p class="p-muted">授权空间 {{ space }} · {{ selected?.id }} 第 {{ selected?.version }} 版</p>
             <div class="p-form">
-              <label class="p-field"
-                >用途<select v-model="purpose">
-                  <option v-for="(title, key) in purposes" :key="key" :value="key">{{ title }}</option>
-                </select></label
-              >
-              <label class="p-field"
-                >指定助手（可选）<input v-model="agent" maxlength="96" placeholder="留空为当前空间"
+              <p v-if="selected?.kind === 'a2a'">用途 · {{ collaborationPurpose }}</p>
+              <label v-else class="p-field"
+                >用途<BaseSelect
+                  v-model:value="purpose"
+                  @update:value="ui.dirty = true"
+                  :options="otherPurposes"
               /></label>
-              <label class="p-field">到期时间<input type="datetime-local" v-model="expiry" /></label>
+              <label class="p-field"
+                >指定助手（可选）<NInput v-model:value="agent" maxlength="96" placeholder="留空为当前空间"
+              /></label>
+              <label class="p-field"
+                >到期时间<NInput
+                  placeholder=""
+                  v-model:value="expiry"
+                  :input-props="{ type: 'datetime-local' }"
+              /></label>
             </div>
             <p v-if="prior" class="p-muted">同一范围已登记，将按第 {{ prior.revision }} 版更新。</p>
           </template>
@@ -294,19 +333,17 @@ onMounted(() => run(list))
             }}？后续调用将重新核对权限。
           </p>
           <div v-if="impact" class="p-stack">
-            <strong>关联模型 · {{ impact.length }}</strong>
+            <strong>各版连接关联的模型版本 · {{ impact.length }}</strong>
             <p v-if="!impact.length" class="p-muted">未发现关联模型。</p>
             <p v-for="row in impact" :key="row.id + row.version">
               {{ row.id }} 第 {{ row.version }} 版 · 使用连接第 {{ row.connectionRevision }} 版
             </p>
           </div>
           <div class="p-actions">
-            <Btn class="secondary" :why="wait" @click="cancel">{{
-              task === 'inspect' ? '关闭' : '取消'
-            }}</Btn>
+            <Btn :why="wait" @click="cancel">{{ task === 'inspect' ? '关闭' : '取消' }}</Btn>
             <Btn
               v-if="task !== 'inspect'"
-              :class="['disable', 'revoke'].includes(task) ? 'danger' : 'primary'"
+              :type="['disable', 'revoke'].includes(task) ? 'error' : 'primary'"
               :why="invalid"
               @click="apply"
               >确认{{ titles[task] }}</Btn
@@ -324,7 +361,7 @@ onMounted(() => run(list))
   gap: 18px;
   align-items: start;
 }
-.choice {
+:deep(.choice) {
   display: flex;
   width: 100%;
   text-align: left;
@@ -336,7 +373,7 @@ onMounted(() => run(list))
   border-radius: 9px;
   background: #f8f9fc;
 }
-.choice[aria-pressed='true'] {
+:deep(.choice[aria-pressed='true']) {
   background: var(--lav);
   color: var(--accent);
 }

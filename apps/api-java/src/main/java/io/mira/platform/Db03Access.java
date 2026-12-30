@@ -276,9 +276,11 @@ final class Db03Access {
         return value;
     }
 
-    private record Subject(String key, String sid, long revision) {}
+    private record Subject(Db03Actor actor, String sid, AccessStore.IdentityPrincipalView session) {}
 
-    private Subject live(Db03Actor actor, Db03Issuer issuer) {
+    private Subject live(Db03Actor actor) {
+        if (actor.node()) throw Failure.forbidden();
+        var issuer = provider(actor.tenant());
         var current =
                 db.access.read(
                         new AccessStore.IdentityPrincipal(
@@ -292,32 +294,38 @@ final class Db03Access {
         String sid =
                 Fields.string(load(actor.tenant(), "oidc.sid", current.sid_ref()), "sid");
         if (!Secrets.hash(sid).equals(current.sid_hash())) throw unauthorized();
-        return new Subject(current.subject_key(), sid, current.rights_rev());
+        return new Subject(actor, sid, current);
     }
 
-    void refreshSession(Db03Actor actor) {
-        if (actor.node() || Thread.holdsLock(db)) throw Failure.forbidden();
-        var issuer = provider(actor.tenant());
-        var before = db.transaction(() -> live(actor, issuer));
-        var grant = issuer.rights(before.key(), before.sid(), before.revision());
+    void refreshSession(Supplier<Db03Actor> resolve) {
+        if (Thread.holdsLock(db)) throw Failure.forbidden();
+        var before = db.transaction(() -> live(resolve.get()));
+        var actor = before.actor();
+        var grant = provider(actor.tenant()).rights(
+                before.session().subject_key(), before.sid(), before.session().rights_rev());
         db.transaction(
                 () -> {
-                    var after = live(actor, issuer);
+                    var after = live(actor);
+                    var session = after.session();
                     long now = System.currentTimeMillis();
-                    if (!before.key().equals(after.key())
+                    if (!before.session().subject_key().equals(session.subject_key())
                             || !before.sid().equals(after.sid())
                             || grant.until() <= now
-                            || after.revision() > grant.revision()
-                            || db.access.write(
-                                            new AccessStore.IdentityRefresh(
-                                                    grant.grants(),
-                                                    grant.until(),
-                                                    grant.revision(),
-                                                    actor.tenant(),
-                                                    actor.sessionId(),
-                                                    grant.revision(),
-                                                    now))
-                                    != 1) throw unauthorized();
+                            || session.expires_ms() <= now
+                            || session.rights_rev() > grant.revision()) throw unauthorized();
+                    if (session.rights_rev() == grant.revision()
+                            && session.rights_until() == grant.until()
+                            && grant.grants().equals(session.granted())) return null;
+                    if (db.access.write(
+                                    new AccessStore.IdentityRefresh(
+                                            grant.grants(),
+                                            grant.until(),
+                                            grant.revision(),
+                                            actor.tenant(),
+                                            actor.sessionId(),
+                                            grant.revision(),
+                                            now))
+                            != 1) throw unauthorized();
                     return null;
                 });
     }
@@ -326,7 +334,7 @@ final class Db03Access {
     void refreshPrincipal(Db03Actor actor) {
         String session = actor.sessionId();
         if (!session.startsWith("staff:") && !session.startsWith("a2a:") && !session.startsWith("w-"))
-            refreshSession(actor);
+            refreshSession(() -> actor);
         db.transaction(() -> current(actor));
     }
 

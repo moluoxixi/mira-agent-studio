@@ -64,29 +64,17 @@ final class Db03Content {
 
     private Object read(Db03Actor a, String operation, String kind, JsonNode in) {
         switch (operation) {
-            case "catalog.list", "souls.list", "skills.list" -> {
+            case "catalog.list" -> {
+                return offers(a, in);
+            }
+            case "souls.list", "skills.list" -> {
                 Fields.shape(in);
                 var rows =
-                        "catalog.list".equals(operation)
-                                ? db.content.list(
-                                        new ContentStore.CatalogList(a.tenant(), a.space()))
-                                : ("skill".equals(kind)
-                                        ? db.content.list(
-                                                new ContentStore.SkillList(
-                                                        a.tenant(), a.space(), a.actor()))
-                                        : db.content.list(
-                                                new ContentStore.SoulList(
-                                                        a.tenant(), a.space(), a.actor())));
+                        "skill".equals(kind)
+                                ? db.content.list(new ContentStore.SkillList(a.tenant(), a.space(), a.actor()))
+                                : db.content.list(new ContentStore.SoulList(a.tenant(), a.space(), a.actor()));
                 var items = new ArrayList<ObjectNode>();
-                for (var row : rows) {
-                    var entry = Json.projection(row);
-                    if (row instanceof ContentStore.CatalogListView offer)
-                        entry.putPOJO("portable", copyPaths(a, offer));
-                    else if (row instanceof ContentStore.SoulListView asset)
-                        entry.put("imported", asset.imported() == 1);
-                    else throw Failure.unavailable();
-                    items.add(entry);
-                }
+                for (var row : rows) items.add(Json.projection(row).put("imported", row.imported() == 1));
                 return Map.of("items", items);
             }
             case "catalog.resolve" -> {
@@ -112,9 +100,19 @@ final class Db03Content {
                 return original(a, kind, row);
             }
             case "souls.read", "souls.export", "skills.read", "skills.export" -> {
-                Fields.shape(in, "id", "version");
+                boolean names = "skills.read".equals(operation) && in.has("view");
+                if (names) {
+                    Fields.shape(in, "id", "version", "view");
+                    choice(in, "view", "files");
+                } else Fields.shape(in, "id", "version");
                 access.require(a, kind + "s.read");
-                return original(a, kind, version(a, kind, Fields.id(in, "id"), Fields.positive(in, "version")));
+                var row = version(a, kind, Fields.id(in, "id"), Fields.positive(in, "version"));
+                var snapshot = original(a, kind, row);
+                if (!names) return snapshot;
+                var result = object().put("revision", row.revision()).put("state", row.state());
+                var files = result.putArray("files");
+                for (var file : snapshot.path("files")) files.addObject().put("name", Fields.string(file, "name"));
+                return result;
             }
             case "souls.diff", "skills.diff" -> {
                 Fields.shape(in, "id", "before", "after");
@@ -128,6 +126,45 @@ final class Db03Content {
             }
             default -> throw Failure.invisible();
         }
+    }
+
+    private ObjectNode offers(Db03Actor a, JsonNode in) {
+        var result = object();
+        var items = result.putArray("items");
+        if (in.has("itemId")) {
+            Fields.shape(in, "itemId");
+            var offer = db.content.read(new ContentStore.CatalogByItem(a.tenant(), a.space(), Fields.id(in, "itemId")));
+            if (offer != null) {
+                var entry = Json.projection(offer);
+                entry.remove("submitted_ms");
+                items.add(entry.putPOJO("portable", copyPaths(a, offer)));
+            }
+            return result;
+        }
+        Fields.only(in, "view", "after");
+        String view = in.has("view") ? choice(in, "view", "in", "out", "review") : "all";
+        String after = in.has("after") ? Fields.id(in, "after") : "";
+        long before = Fields.MAX_SAFE_INTEGER;
+        if (!after.isEmpty()) {
+            var anchor = found(db.content.read(new ContentStore.CatalogByItem(a.tenant(), a.space(), after)));
+            if (("in".equals(view) && !a.space().equals(anchor.target()))
+                    || ("out".equals(view) && !a.space().equals(anchor.source()))
+                    || ("review".equals(view) && (!a.space().equals(anchor.source()) || !"pending".equals(anchor.state()))))
+                throw conflict();
+            before = anchor.submitted_ms();
+        }
+        var rows = db.content.list(new ContentStore.CatalogList(a.tenant(), a.space(), view, before, after));
+        for (var row : rows) {
+            if (items.size() == 50) {
+                result.put("next", rows.get(49).itemId());
+                break;
+            }
+            var entry = Json.projection(row);
+            entry.remove("submitted_ms");
+            items.add(entry);
+        }
+        result.set("totals", Json.projection(found(db.content.read(new ContentStore.CatalogTotals(a.tenant(), a.space())))));
+        return result;
     }
 
     private List<String> copyPaths(Db03Actor a, ContentStore.CatalogListView item) {
@@ -575,32 +612,23 @@ final class Db03Content {
     List<Map<String, Object>> received(Db03Actor a) {
         var items = new ArrayList<Map<String, Object>>();
         if (!access.permissions(a).containsAll(Set.of("catalog.list", "catalog.resolve"))) return items;
-        for (var row : db.content.list(new ContentStore.CatalogList(a.tenant(), a.space()))) {
-            if (!a.space().equals(row.target())
-                    || !"installed".equals(row.received())
-                    || "copy".equals(row.mode())) continue;
-            String id = row.localId();
-            String kind = row.kind();
-            long version = row.version();
-            try {
-                var asset = resolve(a, a.space(), kind, id, version);
-                items.add(
-                        Map.of(
-                                "id",
-                                id,
-                                "kind",
-                                kind,
-                                "version",
-                                version,
-                                "mode",
-                                row.mode(),
-                                "title",
-                                asset.title()));
-            } catch (Failure unavailable) {
-                if (unavailable.isServerError()) throw unavailable;
+        long before = Fields.MAX_SAFE_INTEGER;
+        String after = "";
+        for (;;) {
+            var rows = db.content.list(new ContentStore.CatalogList(a.tenant(), a.space(), "received", before, after));
+            for (var row : rows) {
+                try {
+                    var asset = resolve(a, a.space(), row.kind(), row.localId(), row.version());
+                    items.add(Map.of("id", row.localId(), "kind", row.kind(), "version", row.version(),
+                            "mode", row.mode(), "title", asset.title()));
+                } catch (Failure unavailable) {
+                    if (unavailable.isServerError()) throw unavailable;
+                }
             }
+            if (rows.size() < 51) return items;
+            before = rows.getLast().submitted_ms();
+            after = rows.getLast().itemId();
         }
-        return items;
     }
 
     private ContentStore.SoulLatestView resolve(

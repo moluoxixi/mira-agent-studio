@@ -153,6 +153,13 @@ test('T01 · a queued operation refreshes only its own live session and never re
   assert.throws(current, Failure)
   await access.refreshPrincipal(actor)
   assert.deepEqual(current(), ['spaces.list'])
+  const position = () => db.transaction(() => db.core.installation()!.recovery_point)
+  const refreshed = position()
+  await access.refreshPrincipal(actor)
+  assert.equal(position(), refreshed)
+  actions.grant.expiresAt = Number(actions.grant.expiresAt) + 1
+  await access.refreshPrincipal(actor)
+  assert.equal(position(), refreshed + 1)
   await assert.rejects(access.refreshPrincipal({ ...actor, sessionId: 'another-session' }), Failure)
   actions.beforeReply = () =>
     db.deny(() =>

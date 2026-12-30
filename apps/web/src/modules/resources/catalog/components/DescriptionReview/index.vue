@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { CapabilityRef } from '@mira/contracts/capabilities'
 import type { DescriptionReview } from '@mira/contracts/catalog-maintenance'
@@ -84,10 +85,8 @@ function change(action: 'propose' | 'approve' | 'reject') {
 <template>
   <div v-if="can('capabilities.reviewDescription') && can('capabilities.describe')" class="p-stack">
     <div class="p-row">
-      <Btn class="secondary" :why="op.reason" @click="refresh">{{
-        current ? '刷新复核记录' : '维护业务描述'
-      }}</Btn>
-      <Btn v-if="current" class="secondary" :why="op.reason" @click="close">收起复核</Btn>
+      <Btn :why="op.reason" @click="refresh">{{ current ? '刷新复核记录' : '维护业务描述' }}</Btn>
+      <Btn v-if="current" :why="op.reason" @click="close">收起复核</Btn>
     </div>
     <ResourceNotice :op="op" />
     <div v-if="current && !op.key && !op.busy" class="p-stack review">
@@ -111,19 +110,19 @@ function change(action: 'propose' | 'approve' | 'reject') {
       </p>
       <template v-else>
         <label v-if="current.review?.state !== 'pending'" class="p-field">
-          新的业务描述<input v-model="title" maxlength="256" @keydown.enter.prevent />
+          新的业务描述<NInput v-model:value="title" maxlength="256" @keydown.enter.prevent />
         </label>
         <label class="p-field">
           {{ current.review?.state === 'pending' ? '复核意见' : '修改原因' }}
-          <input v-model="reason" maxlength="240" @keydown.enter.prevent />
+          <NInput v-model:value="reason" maxlength="240" @keydown.enter.prevent />
         </label>
         <div v-if="current.review?.state === 'pending'" class="p-row">
-          <Btn class="primary" :why="issue" @click="change('approve')">核准描述</Btn>
-          <Btn class="secondary" :why="issue" @click="change('reject')">退回修改</Btn>
+          <Btn type="primary" :why="issue" @click="change('approve')">核准描述</Btn>
+          <Btn :why="issue" @click="change('reject')">退回修改</Btn>
         </div>
         <div v-else class="p-row">
           <Btn
-            class="primary"
+            type="primary"
             :why="issue || (!title.trim() && '请先填写新的业务描述')"
             @click="change('propose')"
           >

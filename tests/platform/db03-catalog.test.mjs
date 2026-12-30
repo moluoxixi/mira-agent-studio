@@ -149,6 +149,12 @@ test('T62 · 存量上架和部署按页回填，重复扫描不逐条回查，�
   const first = await sample('cold')
   const steady = await sample('steady')
   assert.deepEqual(steady.items, first.items)
+  for (const kind of ['agent', 'soul', 'skill']) {
+    const filtered = await find(f, { ...input, requestId: 'kind-' + kind, kind }, 'admin', 'store')
+    const expected = steady.items.filter((item) => item.ref.kind === kind)
+    assert.equal(filtered.total, kind === 'skill' ? 0 : 3)
+    assert.deepEqual(filtered.items, expected)
+  }
   const events = () => scalar(f, "SELECT count(*) n FROM m_capability_event WHERE tenant_id='north'")
   const before = events()
   for (const family of ['offers', 'deployments']) {
@@ -318,6 +324,23 @@ test('T63 · 同分资源按可见标识跨页，重开后顺序保持一致', a
   await pages('before')
   await f.start()
   await pages('after')
+  // All six references share one work key. Damage must stay visible only inside the authorized result.
+  assert.equal(
+    f.sql(
+      (db) => db.prepare("UPDATE m_catalog_vector SET payload=x'00' WHERE tenant_id='north'").run().changes,
+      false,
+    ),
+    1,
+  )
+  const damaged = await find(f, { requestId: 'damaged', pageSize: 10 })
+  assert.equal(damaged.coverage, 'partial')
+  assert.deepEqual(
+    damaged.items.map((row) => row.ref.id),
+    [...ids].sort(),
+  )
+  const hidden = await find(f, { requestId: 'hidden' }, 'reader')
+  assert.equal(hidden.coverage, 'complete')
+  assert.equal(hidden.total, 0)
 })
 
 test('T63 · 高分无权记录不改变可见结果，精确检索和分页只承认当前主体、空间和代次', async (t) => {

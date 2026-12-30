@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { AgentBrief } from '@mira/contracts/agent-brief'
 import type { AgentTool } from '@mira/contracts/agent-studio'
@@ -321,29 +324,28 @@ function searchTools() {
           {{ progress.draft?.revision }}。上次方案中的缺口仅适用于旧稿，已保留原需求、比较范围和费用上限。
         </p>
         <p>请先在下方核对同批子单。重新匹配会替换原方案，尚未采纳的结果将不能直接写入原稿。</p>
-        <Btn v-if="editable" class="primary" :why="reason" @click="match()">按原条件重新匹配</Btn>
+        <Btn v-if="editable" type="primary" :why="reason" @click="match()">按原条件重新匹配</Btn>
         <p v-else>请联系有匹配权限的原稿作者重新核对。</p>
       </section>
       <div class="p-row">
-        <Btn class="secondary" :why="locked" @click="match(true)">恢复最近方案</Btn>
-        <Btn
-          v-if="editable && progress.support?.requirements"
-          class="secondary"
-          :why="locked"
-          @click="importRequirements"
+        <Btn :why="locked" @click="match(true)">恢复最近方案</Btn>
+        <Btn v-if="editable && progress.support?.requirements" :why="locked" @click="importRequirements"
           >带入建议的业务依赖</Btn
         >
       </div>
       <template v-if="editable">
         <div v-for="hint in progress.support?.resources" :key="hint.kind + hint.query" class="p-row">
           <span>{{ kinds[hint.kind] }}检索建议 · {{ hint.query }}　{{ hint.reason }}</span>
-          <Btn class="secondary" :why="locked" @click="useHint(hint.kind, hint.query)">填入检索词</Btn>
+          <Btn :why="locked" @click="useHint(hint.kind, hint.query)">填入检索词</Btn>
         </div>
         <label class="p-field"
-          >业务检索词<input v-model="query" maxlength="200" placeholder="例如门店可用量"
+          >业务检索词<NInput v-model:value="query" maxlength="200" placeholder="例如门店可用量"
         /></label>
         <label class="p-field"
-          >预计单次费用上限（元）<input v-model="maxCost" inputmode="decimal" maxlength="17"
+          >预计单次费用上限（元）<NInput
+            v-model:value="maxCost"
+            maxlength="17"
+            :input-props="{ inputmode: 'decimal' }"
         /></label>
         <RequirementEditor v-model="requirements" :previous="previous" :readonly="false" matching />
         <details v-if="requirements.items.length || needs.length">
@@ -351,29 +353,25 @@ function searchTools() {
           <div class="p-stack contents">
             <div v-for="(item, index) in needs" :key="index" class="p-row">
               <label class="p-field"
-                >对应步骤<select v-model="item.requirementId">
-                  <option v-for="step in requirements.items" :key="step.id" :value="step.id">
-                    {{ step.id }}
-                  </option>
-                </select></label
-              >
+                >对应步骤<BaseSelect
+                  v-model:value="item.requirementId"
+                  :options="requirements.items.map((step) => ({ value: step.id, label: step.id }))"
+              /></label>
               <label class="p-field"
-                >所需能力<select v-model="item.expectedKind">
-                  <option
-                    v-for="kind in ['skill', 'soul', 'service', 'knowledge', 'agent'] as const"
-                    :key="kind"
-                    :value="kind"
-                  >
-                    {{ kinds[kind] }}
-                  </option>
-                </select></label
-              >
-              <label class="p-field">用途<input v-model.trim="item.title" maxlength="128" /></label>
-              <Btn class="secondary" @click="needs.splice(index, 1)">移除此需求</Btn>
+                >所需能力<BaseSelect
+                  v-model:value="item.expectedKind"
+                  :options="
+                    (['skill', 'soul', 'service', 'knowledge', 'agent'] as const).map((kind) => ({
+                      value: kind,
+                      label: kinds[kind],
+                    }))
+                  "
+              /></label>
+              <label class="p-field">用途<TrimInput v-model="item.title" maxlength="128" /></label>
+              <Btn @click="needs.splice(index, 1)">移除此需求</Btn>
             </div>
             <Btn
               v-if="requirements.items.length"
-              class="secondary"
               :why="needs.length >= 16 && '已达 16 项，请移除一项后再添加'"
               @click="
                 needs.push({ requirementId: requirements.items[0].id, expectedKind: 'skill', title: '' })
@@ -402,9 +400,9 @@ function searchTools() {
             :select-label="searchKind === 'tool' ? '加入比较' : '选入草稿'"
           />
           <div v-for="(item, index) in candidates" :key="pin(item)" class="p-row">
-            {{ pin(item) }} <Btn class="secondary" @click="candidates.splice(index, 1)">移出比较</Btn>
+            {{ pin(item) }} <Btn @click="candidates.splice(index, 1)">移出比较</Btn>
           </div>
-          <Btn v-if="searchKind !== 'tool'" class="secondary" @click="searchTools">返回工具比较</Btn>
+          <Btn v-if="searchKind !== 'tool'" @click="searchTools">返回工具比较</Btn>
         </details>
         <div v-if="restricted" class="p-row">
           <span>{{
@@ -412,9 +410,9 @@ function searchTools() {
               ? '仅比较指定的 ' + candidates.length + ' 个工具版本'
               : '本次不比较工具，可添加指定版本或恢复授权范围'
           }}</span>
-          <Btn class="secondary" :why="locked" @click="restoreScope">恢复授权范围</Btn>
+          <Btn :why="locked" @click="restoreScope">恢复授权范围</Btn>
         </div>
-        <Btn v-if="!adopted" class="primary" :why="reason" @click="match()">按当前条件匹配</Btn>
+        <Btn v-if="!adopted" type="primary" :why="reason" @click="match()">按当前条件匹配</Btn>
       </template>
       <p v-if="error" role="alert" class="p-error">{{ error }}</p>
       <p v-if="message" role="status">{{ message }}</p>
@@ -443,11 +441,7 @@ function searchTools() {
             输出 {{ row.outputs.map((v) => v.name + ' · ' + v.meaning + '（' + v.unit + '）').join('、') }}
           </p>
           <p v-if="inDraft(row)" class="p-muted">已在当前原稿中核对该版本，无需重复采纳。</p>
-          <Btn
-            v-else-if="editable && row.ref.kind !== 'service'"
-            class="secondary"
-            :why="locked"
-            @click="accept(row)"
+          <Btn v-else-if="editable && row.ref.kind !== 'service'" :why="locked" @click="accept(row)"
             >核对并选入草稿</Btn
           >
           <p v-else-if="row.ref.kind === 'service'" class="p-muted">请在工具接入页核对相关服务的可用工具。</p>

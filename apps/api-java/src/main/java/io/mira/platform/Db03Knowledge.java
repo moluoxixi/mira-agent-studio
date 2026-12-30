@@ -18,8 +18,10 @@ import io.mira.platform.knowledge.Products;
 import io.mira.platform.model.ModelTarget;
 import io.mira.platform.protocol.Failure;
 import io.mira.platform.protocol.Fields;
+import io.mira.platform.protocol.Json;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -119,8 +121,15 @@ final class Db03Knowledge {
             default -> db.transaction(() -> {
                 access.require(a, op);
                 if ("knowledge.citation".equals(op)) {
+                    String basis = in.has("basisId") ? Fields.id(in, "basisId") : null;
+                    if (in.has("citationIds")) {
+                        Fields.only(in, "citationIds", "basisId");
+                        var refs = ids(in, "citationIds", 4);
+                        if (refs.isEmpty()) throw Failure.invalid();
+                        return Map.of("items", citations(a, refs, basis));
+                    }
                     Fields.only(in, "citationId", "basisId");
-                    return citation(a, Fields.id(in, "citationId"), in.has("basisId") ? Fields.id(in,"basisId") : null);
+                    return citation(a, Fields.id(in, "citationId"), basis);
                 }
                 Fields.shape(in);
                 if ("knowledge.status".equals(op)) return status(a);
@@ -340,22 +349,33 @@ final class Db03Knowledge {
     }
 
     ObjectNode citation(Db03Actor a, String id) {
-        return citation(a,id,null);
+        return citation(a, id, null);
     }
 
     ObjectNode citation(Db03Actor a, String id, String basis) {
+        return citations(a, List.of(id), basis).getFirst();
+    }
+
+    private List<ObjectNode> citations(Db03Actor a, List<String> refs, String basis) {
         access.require(a, "knowledge.citation");
-        var row =
-                found(
-                        db.knowledge.read(
-                                new KnowledgeStore.KbCite(a.tenant(), id, a.actor(), space(a))));
-        var plan = ready(a, row.revision(), "search");
-        current(row, plan);
-        var original = db.knowledge.read(new KnowledgeStore.KbChatBasis(a.tenant(), id));
-        String bound = original == null ? basis : original.subject_id();
-        if (basis != null && !basis.equals(bound)) throw Failure.forbidden();
-        if (bound != null) requireChat(a, bound, row.revision());
-        return access.content(a, "citation", row.content_id());
+        var rows = db.knowledge.list(new KnowledgeStore.KbCites(
+                a.tenant(), a.actor(), space(a), new String(Json.bytes(refs), StandardCharsets.UTF_8)));
+        if (rows.size() != refs.size()) throw Failure.invisible();
+        var byId = new HashMap<String, KnowledgeStore.KbCitesView>();
+        for (var row : rows) byId.put(row.citation_id(), row);
+        var items = new ArrayList<ObjectNode>(refs.size());
+        for (String id : refs) {
+            var row = found(byId.get(id));
+            current(row, ready(a, row.revision(), "search"));
+            String bound = row.subject_id() == null ? basis : row.subject_id();
+            if (basis != null && !basis.equals(bound)) throw Failure.forbidden();
+            if (bound != null) requireChat(a, bound, row.revision());
+            var item = access.content(a, "citation", row.content_id());
+            if (!id.equals(item.path("citationId").asText()) || !row.digest().equals(Secrets.digest(item)))
+                throw Failure.invisible();
+            items.add(item);
+        }
+        return items;
     }
 
     static void current(Projections.StoredAsset row, Check plan) {

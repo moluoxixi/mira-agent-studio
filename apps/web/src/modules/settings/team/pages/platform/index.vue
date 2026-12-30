@@ -1,10 +1,18 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NInput, NTable } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { Plus, UsersRound } from '@lucide/vue'
 import { can, principal, switchSpace } from '../../../../../utils/request/platform.ts'
 import { go, leave } from '../../../../../router/navigation.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
-import { pendingReason, protectChanges, useSubmission } from '../../../../management/governance/public.ts'
+import {
+  pendingReason,
+  protectChanges,
+  submissionRejected,
+  useSubmission,
+} from '../../../../management/governance/public.ts'
 import { listSpaces, listPeople, listCandidates, changeSpace } from '../../client.ts'
 
 type SpacePage = Awaited<ReturnType<typeof listSpaces>>
@@ -58,7 +66,16 @@ const incomplete = computed(() =>
       ? '请先选择一位在职成员。'
       : false,
 )
-protectChanges(() => !!action.value)
+const initial = ref({ title: '', member: '', role: 'member' })
+const awaitingReceipt = ref(false)
+protectChanges(
+  () =>
+    !!action.value &&
+    (awaitingReceipt.value ||
+      title.value !== initial.value.title ||
+      member.value !== initial.value.member ||
+      role.value !== initial.value.role),
+)
 
 async function select(row: Space) {
   selected.value = row
@@ -94,13 +111,15 @@ function edit(kind: Action, actor = '', previous = 'member') {
     role.value = previous
     title.value = kind === 'rename' ? (selected.value?.name ?? '') : ''
     options.value = undefined
+    initial.value = { title: title.value, member: actor, role: previous }
+    awaitingReceipt.value = false
     action.value = kind
     if ((kind === 'add' || kind === 'create') && can('spaces.candidates')) await moreOptions()
   })
 }
 function save() {
   const kind = action.value
-  if (!kind || incomplete.value) return
+  if (!kind || incomplete.value) return undefined
   const row = selected.value
   const fields =
     kind === 'create'
@@ -111,8 +130,13 @@ function save() {
           ...(kind === 'rename' ? { name: title.value.trim() } : { actor: member.value }),
           ...(kind === 'role' ? { role: role.value } : {}),
         }
-  void run(async () => {
-    const result = await submit(changeSpace[kind], fields)
+  return run(async () => {
+    awaitingReceipt.value = true
+    const result = await submit(changeSpace[kind], fields).catch((cause) => {
+      awaitingReceipt.value = !submissionRejected(cause)
+      throw cause
+    })
+    awaitingReceipt.value = false
     action.value = undefined
     if (
       kind === 'remove' &&
@@ -134,8 +158,8 @@ onMounted(() => run(() => load()))
         <p>按业务范围管理成员和负责人。切换空间后，资源和任务会随之改变。</p>
       </div>
       <div class="p-row">
-        <Btn class="secondary" :why="locked" @click="run(() => load())">刷新</Btn>
-        <Btn v-if="can('spaces.create') && manual" class="primary" :why="locked" @click="edit('create')"
+        <Btn :why="locked" @click="run(() => load())">刷新</Btn>
+        <Btn v-if="can('spaces.create') && manual" type="primary" :why="locked" @click="edit('create')"
           ><Plus :size="16" />新建空间</Btn
         >
       </div>
@@ -147,7 +171,6 @@ onMounted(() => run(() => load()))
       <span>名称和成员由企业目录维护，本地只管理角色与负责人。</span>
       <Btn
         v-if="can('integration.status') || can('spaces.mode.review')"
-        class="secondary"
         :why="locked"
         @click="go('integration')"
         >接入状态</Btn
@@ -157,26 +180,37 @@ onMounted(() => run(() => load()))
       <h2>{{ labels[action] }} · {{ action === 'create' ? '手工维护' : selected?.name }}</h2>
       <div class="p-form">
         <label v-if="action === 'create' || action === 'rename'" class="p-field"
-          >空间名称<input v-model="title" maxlength="120" required
+          >空间名称<NInput v-model:value="title" maxlength="120" :input-props="{ required: true }"
         /></label>
         <label v-if="action === 'create' || action === 'add'" class="p-field">
           {{ action === 'create' ? '初始负责人' : '在职成员' }}
-          <select v-if="options" v-model="member" required>
-            <option value="">选择企业成员</option>
-            <option v-for="item in options.items" :key="item.actor" :value="item.actor">
-              {{ item.actor }}
-            </option>
-          </select>
-          <input v-else v-model.trim="member" required placeholder="输入企业成员编号" />
+          <BaseSelect
+            v-if="options"
+            v-model:value="member"
+            required
+            :options="[
+              { value: '', label: '选择企业成员' },
+              ...options.items.map((item) => ({ value: item.actor, label: item.actor })),
+            ]"
+          />
+          <TrimInput
+            v-else
+            v-model="member"
+            placeholder="输入企业成员编号"
+            :input-props="{ required: true }"
+          />
         </label>
         <p v-else-if="member">成员 · {{ member }}</p>
         <label v-if="action === 'role'" class="p-field"
           >新角色
-          <select v-model="role">
-            <option value="member">成员</option>
-            <option value="developer">开发者</option>
-            <option v-if="owner" value="manager">管理员</option>
-          </select>
+          <BaseSelect
+            v-model:value="role"
+            :options="[
+              { value: 'member', label: '成员' },
+              { value: 'developer', label: '开发者' },
+              ...(owner ? [{ value: 'manager', label: '管理员' }] : []),
+            ]"
+          />
         </label>
       </div>
       <p v-if="action === 'remove'" class="p-error">
@@ -186,20 +220,11 @@ onMounted(() => run(() => load()))
       </p>
       <p v-if="action === 'transfer'" class="p-muted">交接后，你将转为普通成员。</p>
       <div class="p-actions">
+        <Btn v-if="options?.next" :why="busy && pendingReason" @click="run(moreOptions)">更多成员</Btn>
+        <Btn :why="busy && pendingReason" @click="action = undefined">取消</Btn>
         <Btn
-          v-if="options?.next"
-          type="button"
-          class="secondary"
-          :why="busy && pendingReason"
-          @click="run(moreOptions)"
-          >更多成员</Btn
-        >
-        <Btn type="button" class="secondary" :why="busy && pendingReason" @click="action = undefined"
-          >取消</Btn
-        >
-        <Btn
-          type="submit"
-          :class="action === 'remove' ? 'danger' : 'primary'"
+          attr-type="submit"
+          :type="action === 'remove' ? 'error' : 'primary'"
           :why="(busy && pendingReason) || incomplete"
           >确认{{ labels[action] }}</Btn
         >
@@ -208,6 +233,7 @@ onMounted(() => run(() => load()))
     <div class="spaces">
       <nav class="p-stack" aria-label="空间列表">
         <Btn
+          text
           v-for="item in directory?.items"
           :key="item.spaceId"
           class="space"
@@ -219,9 +245,7 @@ onMounted(() => run(() => load()))
           <span v-if="item.spaceId === principal?.space" class="p-badge">当前</span>
           <span v-else-if="item.state === 'unclaimed'" class="p-muted">待认领</span>
         </Btn>
-        <Btn v-if="directory?.next" class="secondary" :why="locked" @click="run(() => load(directory?.next))"
-          >更多空间</Btn
-        >
+        <Btn v-if="directory?.next" :why="locked" @click="run(() => load(directory?.next))">更多空间</Btn>
       </nav>
       <section v-if="selected" class="p-panel p-stack">
         <div class="p-between">
@@ -231,7 +255,6 @@ onMounted(() => run(() => load()))
           </div>
           <Btn
             v-if="selected.isMember === 1 && selected.spaceId !== principal?.space"
-            class="secondary"
             :why="locked"
             @click="leave() && run(() => switchSpace(selected!.spaceId))"
             >切换到此空间</Btn
@@ -244,17 +267,16 @@ onMounted(() => run(() => load()))
           负责人已离开。请指定一位在职成员，恢复空间使用。
         </p>
         <div class="p-row">
-          <Btn v-if="canAdd" class="primary" :why="locked" @click="edit('add')">添加成员</Btn>
+          <Btn v-if="canAdd" type="primary" :why="locked" @click="edit('add')">添加成员</Btn>
           <Btn
             v-if="manual && can('spaces.rename') && !readOnly && selected.state === 'active'"
-            class="secondary"
             :why="locked"
             @click="edit('rename')"
             >修改名称</Btn
           >
         </div>
         <div v-if="people?.items.length" class="p-table">
-          <table>
+          <NTable>
             <thead>
               <tr>
                 <th>成员</th>
@@ -294,7 +316,8 @@ onMounted(() => run(() => load()))
                     </template>
                     <Btn
                       v-if="manual && can('spaces.remove')"
-                      class="danger"
+                      type="error"
+                      ghost
                       :why="locked"
                       @click="edit('remove', item.actor)"
                       >移除</Btn
@@ -303,10 +326,10 @@ onMounted(() => run(() => load()))
                 </td>
               </tr>
             </tbody>
-          </table>
+          </NTable>
         </div>
         <p v-else-if="people" class="p-muted">暂无在职成员。</p>
-        <Btn v-if="people?.next" class="secondary" :why="locked" @click="run(morePeople)">更多成员</Btn>
+        <Btn v-if="people?.next" :why="locked" @click="run(morePeople)">更多成员</Btn>
       </section>
       <p v-else-if="directory" class="p-muted">当前没有可见空间。请联系业务负责人加入空间。</p>
     </div>
@@ -320,7 +343,8 @@ onMounted(() => run(() => load()))
   align-items: start;
   gap: 24px;
 }
-.space {
+:deep(.space) {
+  white-space: normal;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -334,7 +358,7 @@ onMounted(() => run(() => load()))
   flex: 1;
   font-weight: 550;
 }
-.space[aria-pressed='true'] {
+:deep(.space[aria-pressed='true']) {
   background: var(--lav);
   color: var(--accent);
 }

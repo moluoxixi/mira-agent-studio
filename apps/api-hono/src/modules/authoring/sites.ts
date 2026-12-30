@@ -8,6 +8,7 @@ import {
   conflict,
   digest,
   found,
+  hash,
   id,
   ids,
   positive,
@@ -62,9 +63,14 @@ export class Sites extends AuthoringPart {
           shape(input)
           return this.list(a)
         }
-        shape(input, 'siteId', 'version')
+        shape(input, 'siteId', 'version', ...('checkOnly' in input ? ['checkOnly'] : []))
+        const check = 'checkOnly' in input && bool(input, 'checkOnly')
         const site = this.site(a, id(input, 'siteId'))
-        return this.describe(a, site, this.live(a, site, positive(input, 'version')), true, false)
+        const page = this.describe(a, site, this.live(a, site, positive(input, 'version')), true, false)
+        if (!check) return page
+        const { html, ...metadata } = page
+        if (html === undefined) throw Failure.unavailable()
+        return { ...metadata, htmlDigest: hash(html) }
       })
     }
     // Only the original decision is retained. A later draft cannot change its revision or state.

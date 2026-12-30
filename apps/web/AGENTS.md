@@ -21,7 +21,8 @@
 
 - **异步竞态与防重**：切换账号、空间或筛选条件时取消旧请求或用 [useLatest](src/composables/useLatest.ts) 抛弃迟到响应；提交结果未知时按原操作号回查，严禁静默重发；未保存表单切换上下文先确认，取消则原地保留。
 - **XSS 与外部输出**：模板严禁 `v-html`；用户输入与模型输出默认文本渲染；个人网页预览/编辑必须在独立沙箱 iframe 与严格 CSP 隔离源下运行。
-- **禁用原因可感知**：业务模板严禁直接给原生控件写 `disabled`（由 `tests/architecture/module-boundaries.test.ts` 强制拦截）。按钮统一使用 [BaseButton](src/components/BaseButton/index.vue)（`:why` 说明原因与恢复条件）；其他禁用控件必须封装为可鼠标悬停、可键盘聚焦的外层 Tooltip 公共组件并同步补测与更新架构检查。
+- **常规控件**　工作台统一使用 Naive UI，按需具名导入，主题与中文语言包在 [App.vue](src/App.vue) 配置。表格使用 `NTable`，输入与多行文本使用 `NInput`，单选、多选分别使用 `NRadio`、`NCheckbox` 及其组组件。去除首尾空白、数字范围校验和本地文件选择分别复用 [TrimInput](src/components/TrimInput/index.vue)、[BaseNumber](src/components/BaseNumber/index.vue) 和 [FilePicker](src/components/FilePicker/index.vue)。自定义业务内容优先走组件插槽。
+- **禁用原因可感知**　按钮统一使用 [Btn](src/components/BaseButton/index.vue)（提交表单写 `attr-type="submit"`），下拉框使用 [BaseSelect](src/components/BaseSelect/index.vue)。用 `:why` 同时说明禁用原因与恢复条件。禁止在业务模板直接写 `disabled`。其他控件需要禁用时复用可悬停、可键盘聚焦的 [ControlHint](src/components/ControlHint/index.vue)，同步补测与更新[架构检查](../../tests/architecture/module-boundaries.test.ts)。
 
 ## 验证
 

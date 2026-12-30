@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { NInput, NTable } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useLatest } from '../../../../../composables/useLatest.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { current, go } from '../../../../../router/navigation.ts'
 import { can, PlatformError, principal } from '../../../../../utils/request/platform.ts'
 import { moment, pendingReason, useSubmission } from '../../../governance/public.ts'
+import { availableAgentTitles } from '../../../../workbench/agent/public.ts'
 import { jobHistory, listJobs, readJob } from '../../client.ts'
 import { searchTrace, taskTrace, exportTrace, summaryText } from '../../trace.ts'
 import TaskTrace from '../../components/TaskTrace/index.vue'
 
 const { run, busy, error } = useOperation()
 const jobs = ref<Awaited<ReturnType<typeof listJobs>>>([])
+const titles = ref(new Map<string, string>())
+const detailHeading = ref<HTMLElement>()
+let returnFocus = ''
+const pageTitle = computed(() => (current.value.split('/')[0] === 'job-trace' ? '任务追溯' : '运行记录'))
 const job = ref<Awaited<ReturnType<typeof readJob>>>()
 const history = ref<Awaited<ReturnType<typeof jobHistory>>>()
 const trace = ref<Awaited<ReturnType<typeof taskTrace>>>()
@@ -86,6 +93,33 @@ const states: Record<string, string> = {
 const filter = ref('')
 const visible = computed(() => jobs.value.filter((item) => !filter.value || item.state === filter.value))
 const last = computed(() => history.value?.items.at(-1)?.seq ?? 0)
+const duration = computed(() => {
+  const events = history.value
+  const first = events?.items[0]
+  const end = events?.items.at(-1)
+  if (
+    !events?.terminal ||
+    events.reset ||
+    first?.seq !== 1 ||
+    !end ||
+    end.seq !== events.lastSeq ||
+    end.type !== job.value?.state ||
+    end.attemptId !== job.value.attemptId ||
+    end.occurredMs < first.occurredMs
+  )
+    return
+  const ms = end.occurredMs - first.occurredMs
+  return ms < 1000 ? ms + ' 毫秒' : (ms / 1000).toLocaleString('zh-CN') + ' 秒'
+})
+async function collapse() {
+  closeDetails()
+  await nextTick()
+  if (returnFocus) document.getElementById(returnFocus)?.focus()
+}
+function openDetails(id: string, origin: string) {
+  returnFocus = origin
+  void run(() => inspect(id))
+}
 async function inspect(id: string) {
   closeDetails()
   if (!can('jobs.read')) return
@@ -109,6 +143,8 @@ async function inspect(id: string) {
   job.value = record
   trace.value = summary
   history.value = events
+  await nextTick()
+  if (latestRecord()) detailHeading.value?.focus()
 }
 async function next() {
   if (!job.value || !history.value) return
@@ -124,7 +160,16 @@ async function refresh() {
   matches.value = undefined
   const latestRefresh = latest.begin()
   jobs.value = []
-  if (can('jobs.list')) jobs.value = await listJobs()
+  titles.value.clear()
+  if (can('jobs.list')) {
+    const owner = principal.value
+    const items = await listJobs()
+    if (!latestRefresh() || owner !== principal.value || !can('jobs.list')) return
+    jobs.value = items
+    const names = await availableAgentTitles(items)
+    if (!latestRefresh() || owner !== principal.value || !can('jobs.list')) return
+    titles.value = names
+  }
   if (!latestRefresh()) return
   if (query.value.trim()) await search()
   else if (id && can('jobs.read')) await inspect(id)
@@ -149,10 +194,10 @@ onMounted(() => run(refresh))
   <div class="p-page" :aria-busy="busy">
     <div class="p-heading">
       <div>
-        <h1>运行记录</h1>
-        <p>{{ principal?.space ? '当前空间' : '个人范围' }}里由我发起、仍有权查看的任务。</p>
+        <h1>{{ pageTitle }}</h1>
+        <p>{{ principal?.space ? '当前空间' : '个人空间' }}里由我发起、仍有权查看的任务。</p>
       </div>
-      <Btn class="secondary" :why="busy && pendingReason" @click="run(refresh)">刷新记录</Btn>
+      <Btn :why="busy && pendingReason" @click="run(refresh)">刷新记录</Btn>
     </div>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
     <section v-if="can('governance.search')" class="p-panel p-stack">
@@ -160,15 +205,21 @@ onMounted(() => run(refresh))
       <form class="p-row" @submit.prevent="!searchReason && run(() => search())">
         <label
           >查找方式
-          <select v-model="kind">
-            <option v-for="item in kinds" :key="item.key" :value="item.key">{{ item.label }}</option>
-          </select>
+          <BaseSelect
+            v-model:value="kind"
+            :options="kinds.map((item) => ({ value: item.key, label: item.label }))"
+          />
         </label>
         <label class="identifier"
           >完整编号
-          <input v-model="query" maxlength="96" autocomplete="off" placeholder="输入或粘贴编号" />
+          <NInput
+            v-model:value="query"
+            maxlength="96"
+            placeholder="输入或粘贴编号"
+            :input-props="{ autocomplete: 'off' }"
+          />
         </label>
-        <Btn class="primary" type="submit" :why="searchReason">查找任务</Btn>
+        <Btn type="primary" attr-type="submit" :why="searchReason">查找任务</Btn>
       </form>
       <template v-if="matches">
         <p v-if="!matches.items.length" class="p-muted" role="status">
@@ -181,26 +232,32 @@ onMounted(() => run(refresh))
             >
             <p class="p-muted">{{ moment(item.updatedMs) }} · {{ item.jobId }}</p>
           </div>
-          <Btn class="secondary" :why="busy && pendingReason" @click="run(() => inspect(item.jobId))"
+          <Btn
+            :id="'trace-' + item.jobId"
+            :why="busy && pendingReason"
+            @click="openDetails(item.jobId, 'trace-' + item.jobId)"
             >查看追溯</Btn
           >
         </div>
-        <Btn
-          v-if="matches.more"
-          class="secondary"
-          :why="busy && pendingReason"
-          @click="run(() => search(true))"
+        <Btn v-if="matches.more" :why="busy && pendingReason" @click="run(() => search(true))"
           >更多匹配任务</Btn
         >
       </template>
     </section>
     <section v-if="job" class="p-panel p-stack">
       <div class="p-between">
-        <h2>第 {{ job.round }} 轮 · {{ states[job.state] }}</h2>
-        <Btn class="secondary" :why="busy && pendingReason" @click="closeDetails">收起</Btn>
+        <h2 ref="detailHeading" tabindex="-1">
+          {{ titles.get(job.basisId) ?? job.agentId }} · {{ states[job.state] }}
+        </h2>
+        <Btn :why="busy && pendingReason" @click="collapse">收起</Btn>
       </div>
-      <p class="p-muted">助手 {{ job.agentId }} · 版本 {{ job.version }} · 任务 {{ job.jobId }}</p>
-      <TaskTrace v-if="trace" :trace="trace" :busy="busy" @download="run(download)" />
+      <p class="p-muted">
+        版本 {{ job.version }} · 第 {{ job.round }} 轮 · {{ moment(job.updatedMs) }} 更新<span
+          v-if="duration"
+        >
+          · 总耗时 {{ duration }}</span
+        >
+      </p>
       <div class="p-grid">
         <div>
           <h3>问题</h3>
@@ -212,21 +269,22 @@ onMounted(() => run(refresh))
         </div>
       </div>
       <div v-if="job.answer" class="p-actions">
-        <Btn
-          v-if="can('quality.list')"
-          class="secondary"
-          :why="busy && pendingReason"
-          @click="go('quality/' + job.jobId)"
+        <Btn v-if="can('quality.list')" :why="busy && pendingReason" @click="go('quality/' + job.jobId)"
           >评价答案</Btn
         >
         <Btn
           v-if="can('verification.batches')"
-          class="primary"
+          type="primary"
           :why="busy && pendingReason"
           @click="go('verification/' + job.jobId)"
           >核验明细</Btn
         >
       </div>
+      <details>
+        <summary>任务编号与处理记录</summary>
+        <p class="p-muted">助手 {{ job.agentId }} · 任务 {{ job.jobId }}</p>
+        <TaskTrace v-if="trace" :trace="trace" :busy="busy" @download="run(download)" />
+      </details>
       <p v-if="history?.reset" class="p-muted">早期事件已归档，当前显示最新任务状态。</p>
       <ol v-else-if="history?.items.length">
         <li v-for="event in history.items" :key="event.seq">
@@ -236,7 +294,6 @@ onMounted(() => run(refresh))
       </ol>
       <Btn
         v-if="history && !history.reset && history.lastSeq > last"
-        class="secondary"
         :why="busy && pendingReason"
         @click="run(next)"
         >更多事件</Btn
@@ -247,47 +304,64 @@ onMounted(() => run(refresh))
         <h2>最近任务</h2>
         <label class="p-row"
           >状态
-          <select v-model="filter">
-            <option value="">全部</option>
-            <option v-for="state in new Set(jobs.map((item) => item.state))" :key="state" :value="state">
-              {{ states[state] }}
-            </option>
-          </select>
+          <BaseSelect
+            v-model:value="filter"
+            :options="[
+              { value: '', label: '全部' },
+              ...Array.from(new Set(jobs.map((item) => item.state))).map((state) => ({
+                value: state,
+                label: states[state],
+              })),
+            ]"
+          />
         </label>
       </div>
       <div v-if="visible.length" class="p-table">
-        <table>
+        <NTable>
           <thead>
             <tr>
-              <th>更新时间</th>
               <th>助手</th>
-              <th>版本</th>
-              <th>轮次</th>
-              <th>状态</th>
-              <th>任务</th>
+              <th>状态与详情</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in visible" :key="item.jobId">
-              <td>{{ moment(item.updatedMs) }}</td>
-              <td>{{ item.agentId }}</td>
-              <td>{{ item.version }}</td>
-              <td>{{ item.round }}</td>
-              <td>
-                <span class="p-badge">{{ states[item.state] }}</span>
-              </td>
               <td>
                 <Btn
                   v-if="can('jobs.read')"
-                  class="secondary"
+                  :id="'title-' + item.jobId"
+                  class="job-name"
+                  text
+                  type="primary"
                   :why="busy && pendingReason"
-                  @click="run(() => inspect(item.jobId))"
-                  >查看详情</Btn
+                  @click="openDetails(item.jobId, 'title-' + item.jobId)"
+                  >{{ titles.get(item.basisId) ?? item.agentId }}</Btn
                 >
+                <strong v-else>{{ titles.get(item.basisId) ?? item.agentId }}</strong>
+                <p class="p-muted">版本 {{ item.version }} · 第 {{ item.round }} 轮</p>
+                <time>{{ moment(item.updatedMs) }}</time>
+              </td>
+              <td>
+                <div class="p-between">
+                  <span class="p-badge">{{ states[item.state] }}</span>
+                  <Btn
+                    v-if="can('jobs.read')"
+                    :id="'view-' + item.jobId"
+                    :aria-label="
+                      '查看详情 · ' +
+                      (titles.get(item.basisId) ?? item.agentId) +
+                      ' · ' +
+                      moment(item.updatedMs)
+                    "
+                    :why="busy && pendingReason"
+                    @click="openDetails(item.jobId, 'view-' + item.jobId)"
+                    >查看详情</Btn
+                  >
+                </div>
               </td>
             </tr>
           </tbody>
-        </table>
+        </NTable>
       </div>
       <p v-else-if="!busy" class="p-muted">当前没有匹配的任务。完成一次工作台提问后可在这里查看记录。</p>
     </section>
@@ -295,6 +369,33 @@ onMounted(() => run(refresh))
 </template>
 
 <style scoped>
+summary {
+  color: var(--accent);
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+h2[tabindex] {
+  scroll-margin-top: 96px;
+}
+.p-table td:last-child {
+  width: 230px;
+}
+.job-name {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+}
+.job-name :deep(.n-button__content) {
+  white-space: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .p-table td:last-child {
+    width: 130px;
+  }
+}
 form {
   align-items: flex-end;
   flex-wrap: wrap;

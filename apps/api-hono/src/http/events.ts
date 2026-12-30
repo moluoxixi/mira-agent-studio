@@ -13,11 +13,19 @@ export async function jobEvents(
   request: Request,
   id: string,
   query: string,
-  read: (after: number) => Promise<object>,
+  read: (after: number, options: object) => Promise<object>,
 ) {
   let after = cursor(request, query)
+  let snapshot = 0,
+    attempt = ''
+  const stateOnly = request.headers.get('X-Mira-Progress') === 'state'
   const page = async () => {
-    const value = (await read(after)) as ProgressPage
+    const options = stateOnly
+      ? { stateOnly }
+      : attempt
+        ? { seenAttempt: attempt, seenUpdatedMs: snapshot }
+        : {}
+    const value = (await read(after, options)) as ProgressPage
     if (!isProgressPage(value, id, after)) throw Failure.unavailable()
     return value
   }
@@ -30,8 +38,6 @@ export async function jobEvents(
   )
     return Response.json(current)
 
-  let snapshot = 0,
-    attempt = ''
   const cancelled = new AbortController()
   const signal = AbortSignal.any([cancelled.signal, request.signal])
   const encoder = new TextEncoder()

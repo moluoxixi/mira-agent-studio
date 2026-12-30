@@ -159,8 +159,8 @@ final class CatalogIndex {
         if (!policy.approved() || title.vector().isEmpty() || policy.maxVectors() == 0) return null;
         String tenant = plan.tenant();
         String work = work(plan, fact, title);
-        if (store.read(new CatalogStore.IndexVector(tenant, work)) != null
-                && (!repair || vector(plan, work).equals(title.vector()))) return work;
+        var existing = store.read(new CatalogStore.IndexVector(tenant, work));
+        if (existing != null && (!repair || vector(plan, existing).equals(title.vector()))) return work;
         if (store.read(new CatalogStore.IndexWork(tenant, work)) == null) {
             if (policy.maxVectors() < Fields.MAX_SAFE_INTEGER
                     && found(
@@ -193,12 +193,25 @@ final class CatalogIndex {
         return work;
     }
 
-    List<Integer> vector(Plan plan, String work) {
-        if (!plan.policy().approved() || work == null) return List.of();
-        var row = store.read(new CatalogStore.IndexVector(plan.tenant(), work));
-        if (row == null || row.dimensions() != plan.policy().dimensions()) return List.of();
+    Map<String, List<Integer>> vectors(Context context, Set<CatalogStore.IndexHitsView> visible) {
+        var plan = context.plan();
+        var result = new HashMap<String, List<Integer>>();
+        if (!plan.policy().approved() || !context.active().equals(plan.generation())) return result;
+        if (visible.size() > CapabilityEvents.PAGE_SIZE) throw Failure.unavailable();
+        var keys = new HashSet<String>();
+        for (var hit : visible) if (hit.work_key() != null) keys.add(hit.work_key());
+        if (keys.isEmpty()) return result;
+        var query = new CatalogStore.IndexVectors(
+                plan.tenant(), plan.space(), new String(Json.bytes(keys), StandardCharsets.UTF_8));
+        for (var row : store.list(query)) result.put(row.work_key(), vector(plan, row));
+        return result;
+    }
+
+    private List<Integer> vector(Plan plan, CatalogStore.IndexVectorView row) {
+        if (!plan.policy().approved() || row == null || row.dimensions() != plan.policy().dimensions())
+            return List.of();
         try {
-            var data = config.secrets().open(work, row.payload(), row.digest()).path("vector");
+            var data = config.secrets().open(row.work_key(), row.payload(), row.digest()).path("vector");
             if (!data.isArray() || data.size() > row.dimensions()) return List.of();
             var values = new ArrayList<Integer>();
             for (var raw : data) {
@@ -236,7 +249,8 @@ final class CatalogIndex {
         var title = plan.text(value);
         if (doc.work_key() != null
                 && (!doc.work_key().equals(work(plan, fact, title))
-                        || !vector(plan, doc.work_key()).equals(title.vector()))) return false;
+                        || !vector(plan, store.read(new CatalogStore.IndexVector(plan.tenant(), doc.work_key())))
+                                .equals(title.vector()))) return false;
         var expected = postings(fact, title, doc.work_key() != null);
         var existing = new HashSet<String>();
         for (var row :

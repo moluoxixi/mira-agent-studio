@@ -283,7 +283,7 @@ test('工作台生产源码只能从主入口和正式模块路由到达，不�
   )
 })
 
-test('工作台按入口、布局、模块和公共目录放置文件，业务模板共用带原因提示的禁用控件', () => {
+test('工作台按入口、布局、模块和公共目录放置文件', () => {
   const registered = new Set(
     runtime
       .filter(({ file }) => /^apps\/web\/src\/modules\/[^/]+\/[^/]+\/route\.ts$/.test(file))
@@ -301,15 +301,51 @@ test('工作台按入口、布局、模块和公共目录放置文件，业务�
     if (file.endsWith('.vue') && path.includes('components/'))
       assert.match(path, /components\/[A-Z]\w*\/index\.vue$/, file)
   }
-  for (const [file, component] of components) {
-    if (file === web + 'components/BaseButton/index.vue') continue
-    const template = component.template?.content || ''
-    assert.doesNotMatch(
-      template,
-      /<(?:button|input|select|textarea|Btn)\b(?:[^>"']|"[^"]*"|'[^']*')*?\s(?:v-bind:|:)?disabled(?=[\s=>/])/,
-      file,
-    )
-    assert.doesNotMatch(template, /<span\s+[^>]*:title="[^"]+"\s*>\s*<Btn\b/, file)
+})
+
+function checkControls(file: string, component: SFCDescriptor) {
+  const template = component.template
+  if (!template) return
+  assert.ok(template.ast, file)
+  const nodes = [...template.ast.children]
+  for (const node of nodes) {
+    if (!('tag' in node)) continue
+    nodes.push(...node.children)
+    const tag = node.tag.replaceAll('-', '').toLowerCase()
+    const location = file + ':' + node.loc.start.line + ' <' + node.tag + '>'
+    if (tag === 'input' && file === web + 'components/FilePicker/index.vue') {
+      assert.ok(
+        node.props.some((p) => p.name === 'type' && 'value' in p && p.value?.content === 'file'),
+        location,
+      )
+    } else {
+      assert.doesNotMatch(tag, /^(button|input|select|option|textarea|table|progress)$/, location)
+    }
+    if (tag === 'nbutton' || tag === 'nselect') {
+      const owner = tag === 'nbutton' ? 'BaseButton' : 'BaseSelect'
+      assert.equal(file, web + 'components/' + owner + '/index.vue', location)
+    } else {
+      for (const prop of node.props)
+        assert.doesNotMatch(prop.loc.source, /^(?:v-bind:|:)?disabled\b/, location)
+    }
+  }
+  assert.doesNotMatch(template.content, /<span\s+[^>]*:title="[^"]+"\s*>\s*<Btn\b/, file)
+}
+
+test('工作台常规控件共用 Naive UI，禁用状态必须经过带提示的公共组件', () => {
+  for (const [file, component] of components) if (file.startsWith(web)) checkControls(file, component)
+  for (const tag of [
+    'button',
+    'select',
+    'table',
+    'input',
+    'NButton',
+    'n-select',
+    'NInput :disabled="busy"',
+    'Btn disabled',
+  ]) {
+    const { descriptor } = parse('<template><' + tag + ' /></template>')
+    assert.throws(() => checkControls(web + 'App.vue', descriptor))
   }
 })
 

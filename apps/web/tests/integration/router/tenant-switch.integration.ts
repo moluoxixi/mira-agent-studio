@@ -7,6 +7,55 @@ import { deferred, visit } from '../../helpers/studio.ts'
 
 const account = { tenant: 'north', actor: 'reader', space: 'sales', identityEpoch: 1, node: false }
 
+test('EA13 | 会话未登录时复用当前来源提示，错版重新核对并等待确认', async (t) => {
+  const { browser, imports, read, mount } = visit(t, 'home')
+  Object.assign(browser, { clearInterval() {} })
+  imports['utils/request/platform'] = platform
+  imports['composables/useOperation'] = { useOperation }
+  imports['modules/settings/access/logout'] = logout
+  const access = read('modules/settings/access/client.ts')
+  imports['modules/settings/access/client'] = access
+  imports['modules/settings/access/public'] = access
+  imports['router/routes'] = { platformRoutes: () => ({ resolve() {}, navigation: () => [] }) }
+  const calls: unknown[] = []
+  let hint = 'false'
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body))
+    calls.push([url, body])
+    if (url === '/api/v1/session')
+      return Response.json(
+        { code: 'UNAUTHENTICATED' },
+        { status: 401, headers: { 'X-Mira-Requires-Tenant': hint } },
+      )
+    if (body.discover) return Response.json({ requiresTenant: true })
+    return Response.json({ code: 'LOGIN_SCOPE_CHANGED' }, { status: 409 })
+  })
+  for (hint of ['false', 'true', 'invalid']) {
+    calls.length = 0
+    const shell = await mount('layouts/Workbench/Platform', { routes: [] })
+    const page = await mount('modules/settings/access/components/EnterpriseLogin/index', {
+      initialScope: shell.loginHint.value,
+    })
+    const expected: unknown[] = [['/api/v1/session', {}]]
+    if (hint === 'invalid') expected.push(['/api/oidc', { discover: true }])
+    assert.deepEqual(calls, expected)
+    assert.equal(page.requiresTenant.value, hint !== 'false')
+    if (hint === 'true') await page.signIn()
+    if (hint === 'false') {
+      await page.signIn()
+      expected.push(
+        ['/api/oidc', { requiresTenant: false, returnTo: 'home' }],
+        ['/api/oidc', { discover: true }],
+      )
+      assert.equal(page.requiresTenant.value, true)
+      assert.match(page.error.value, /重新确认/)
+    }
+    assert.deepEqual(calls, expected)
+    page.unmount()
+    shell.unmount()
+  }
+})
+
 test('EA13 | 仅多企业显示标识，未能核实接入范围时禁止继续', async (t) => {
   const { imports, read, mount } = visit(t, 'home')
   let value: unknown = 'false'
@@ -103,7 +152,7 @@ test('T75 | 菜单改选成功后忽略旧空间的迟到提示，仍展示当�
   imports['modules/settings/access/public'] = { enterpriseChoices: () => [], spaceOptions: async () => [] }
   imports['router/routes'] = { platformRoutes: () => ({ resolve() {}, navigation: () => [] }) }
   const page = await mount('layouts/Workbench/Platform', { routes: [] })
-  const select = (value: string) => page.selectSpace({ target: { value } })
+  const select = page.selectSpace
   const older = select('store')
   await select('')
   slow.resolve(Response.json({ code: 'FORBIDDEN' }, { status: 403 }))
@@ -126,19 +175,21 @@ test('窄屏导航在首尾循环，关闭先解除主区隔离，切回桌面�
   let width = 40
   page.search.value = { focus: () => focus.push('search') }
   page.menuTrigger.value = {
-    focus: () => focus.push(page.drawer.value ? 'inert' : 'trigger'),
-    getBoundingClientRect: () => ({ width }),
+    element: {
+      focus: () => focus.push(page.drawer.value ? 'inert' : 'trigger'),
+      getBoundingClientRect: () => ({ width }),
+    },
   }
   await page.openMenu()
   await page.closeMenu()
   assert.deepEqual(focus, ['search', 'trigger'])
-  page.brand.value = { focus: () => focus.push('first') }
+  page.brand.value = { element: { focus: () => focus.push('first') } }
   const last = { focus: () => focus.push('last') }
   page.account.value = { open: false, querySelector: () => last }
   await page.openMenu()
   const preventDefault = () => focus.push('cycle')
   page.cycleMenu({ target: last, preventDefault })
-  page.cycleMenu({ target: page.brand.value, shiftKey: true, preventDefault })
+  page.cycleMenu({ target: page.brand.value.element, shiftKey: true, preventDefault })
   assert.deepEqual(focus.slice(3), ['cycle', 'first', 'cycle', 'last'])
   browser.dispatchEvent(new Event('resize'))
   assert.equal(page.drawer.value, true)

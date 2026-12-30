@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { existsSync, lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -246,6 +247,14 @@ test('F4/F5 · publication requires private preview, independent approval, visit
   assert.ok(!page.html.includes('120'))
   assert.ok(!Object.hasOwn(page, 'quantity'))
   assert.equal(page.jobId, undefined)
+  const probe = { ...read, checkOnly: true }
+  const { html, ...metadata } = page
+  assert.deepEqual(await f.ok(sites + 'read', probe, 'reader'), {
+    ...metadata,
+    htmlDigest: createHash('sha256').update(html).digest('hex'),
+  })
+  await f.reject(400, 'INVALID_REQUEST', sites + 'read', { ...read, checkOnly: 'true' }, 'reader')
+  await f.reject(404, 'NOT_VISIBLE', sites + 'read', probe, 'admin', 'store')
   await f.reject(404, 'NOT_VISIBLE', sites + 'read', read, 'admin', 'store')
   const query = { ...read, requestId: 'q1', fields: ['sku', 'quantity'] }
   await f.reject(400, 'INVALID_REQUEST', sites + 'query', { ...query, fields: ['token'] })
@@ -256,6 +265,7 @@ test('F4/F5 · publication requires private preview, independent approval, visit
   assert.deepEqual(await f.ok(sites + 'query', query), result)
   await f.ok(sites + 'withdraw', { requestId: 'withdraw', siteId, expectedRevision: approved.revision })
   await f.reject(404, 'NOT_VISIBLE', sites + 'read', read, 'reader')
+  await f.reject(404, 'NOT_VISIBLE', sites + 'read', probe, 'reader')
   await f.reject(404, 'NOT_VISIBLE', sites + 'query', query)
 })
 

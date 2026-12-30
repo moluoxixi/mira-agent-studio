@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { NProgress, NTable } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { can, explain } from '../../../../../utils/request/platform.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { leave } from '../../../../../router/navigation.ts'
@@ -17,7 +20,7 @@ import {
 
 const { run, busy, error, success } = useOperation()
 const submit = useSubmission()
-const { job, items, loadJob } = useCompletedJob()
+const { job, items, titles, loadJob } = useCompletedJob()
 const batches = ref<Awaited<ReturnType<typeof listBatches>>>()
 const progress = ref<Awaited<ReturnType<typeof batchProgress>>>()
 const corrected = ref<Awaited<ReturnType<typeof correctRow>>>()
@@ -26,6 +29,7 @@ const table = ref('')
 const sourcePreview = ref<Awaited<ReturnType<typeof previewSource>>>()
 const sourceError = ref('')
 const attachments = computed(() => batches.value?.files.filter((source) => source.tables.length > 0) ?? [])
+const hasSource = computed(() => !!(batches.value?.tables.length || attachments.value.length))
 const defaultSource = computed(() =>
   !batches.value?.tables.length && attachments.value.length === 1 ? attachments.value[0]!.fileId : '',
 )
@@ -66,9 +70,7 @@ const startReason = computed(() => {
   const count = sourcePreview.value?.totalRows ?? 0
   return (
     (busy.value && pendingReason) ||
-    (!attachments.value.length &&
-      !batches.value?.tables.length &&
-      '没有可用表格，请检查表头和编号后重新提交任务。') ||
+    (!hasSource.value && '没有可用表格，请更换任务或检查表头和编号后重新提交任务。') ||
     (!tables.value.length && '请选择有可用表格的来源。') ||
     (!table.value && '请先选择要核验的工作表。') ||
     (sourceError.value && '原表读取失败，请检查权限后刷新任务。') ||
@@ -114,11 +116,8 @@ async function inspect(id: string) {
   corrected.value = undefined
   progress.value = await batchProgress(id)
 }
-function chooseBatch(event: Event) {
-  const field = event.target as HTMLSelectElement
-  const batch = field.value
-  field.value = progress.value?.batchId ?? ''
-  if (batch && !busy.value) void run(() => inspect(batch))
+function chooseBatch(batch: string) {
+  if (batch && batch !== progress.value?.batchId && !busy.value) void run(() => inspect(batch))
 }
 async function load(id?: string) {
   progress.value = undefined
@@ -133,6 +132,12 @@ async function load(id?: string) {
   file.value = defaultSource.value
   const first = batches.value.items[0]
   if (first && can('verification.progress')) await inspect(first.batchId)
+}
+async function changeJob() {
+  if (busy.value || !leave()) return
+  await run(() => load(''))
+  await nextTick()
+  document.getElementById('quality-job')?.focus()
 }
 function begin() {
   if (!job.value || !table.value || startReason.value) return
@@ -201,7 +206,9 @@ onMounted(() => run(() => load()))
     </div>
     <JobChoice
       :items="items"
+      :titles="titles"
       :selected="job?.jobId"
+      :question="job?.text"
       :why="busy && pendingReason"
       @select="(id) => leave() && run(() => load(id))"
     />
@@ -218,33 +225,33 @@ onMounted(() => run(() => load()))
           支持 CSV、制表符分隔的表格和 Excel 可见工作表。首行为表头，数据行从 1
           开始。范围留空时核验当前工作表的全部数据行。
         </p>
-        <div class="p-form">
+        <div v-if="hasSource" class="p-form">
           <label class="p-field"
-            >原表来源<select v-model="file">
-              <option v-if="batches.tables.length" value="">任务问题中的表格</option>
-              <option v-else-if="attachments.length !== 1" value="">
-                {{ attachments.length ? '请选择附件' : '没有可核验表格' }}
-              </option>
-              <option v-for="item in attachments" :key="item.fileId" :value="item.fileId">
-                {{ item.name }}
-              </option>
-            </select></label
-          >
+            >原表来源<BaseSelect
+              v-model:value="file"
+              :options="[
+                ...(batches.tables.length ? [{ value: '', label: '任务问题中的表格' }] : []),
+                ...(!batches.tables.length && attachments.length > 1
+                  ? [{ value: '', label: '请选择附件' }]
+                  : []),
+                ...attachments.map((item) => ({ value: item.fileId, label: item.name })),
+              ]"
+          /></label>
           <label v-if="tables.length > 1 || (tables[0] && tables[0] !== 'Sheet1')" class="p-field"
             >工作表
-            <select v-model="table" required>
-              <option v-if="tables.length > 1" value="">请选择工作表</option>
-              <option v-for="name in tables" :key="name" :value="name">{{ name }}</option>
-            </select>
+            <BaseSelect
+              v-model:value="table"
+              required
+              :options="[
+                ...(tables.length > 1 ? [{ value: '', label: '请选择工作表' }] : []),
+                ...tables.map((name) => ({ value: name, label: name })),
+              ]"
+            />
           </label>
+          <label class="p-field">起始数据行<BaseNumber v-model="from" :min="1" placeholder="首行" /></label>
+          <label class="p-field">结束数据行<BaseNumber v-model="to" :min="1" placeholder="末行" /></label>
           <label class="p-field"
-            >起始数据行<input v-model.number="from" type="number" min="1" placeholder="首行"
-          /></label>
-          <label class="p-field"
-            >结束数据行<input v-model.number="to" type="number" min="1" placeholder="末行"
-          /></label>
-          <label class="p-field"
-            >每次处理行数<input v-model.number="size" type="number" min="1" max="1000" required
+            >每次处理行数<BaseNumber v-model="size" :min="1" :max="1000" required
           /></label>
         </div>
         <div v-if="sourcePreview" class="p-stack">
@@ -253,7 +260,7 @@ onMounted(() => run(() => load()))
             >　共 {{ sourcePreview.totalRows }} 行，显示前 {{ sourcePreview.samples.length }} 行
           </p>
           <div class="p-table">
-            <table>
+            <NTable>
               <thead>
                 <tr>
                   <th>原始行号</th>
@@ -266,7 +273,7 @@ onMounted(() => run(() => load()))
                   <td v-for="(value, index) in row.cells" :key="index">{{ value || '空值' }}</td>
                 </tr>
               </tbody>
-            </table>
+            </NTable>
           </div>
           <p v-if="sourcePreview.skippedColumns" class="p-muted">
             另有 {{ sourcePreview.skippedColumns }} 列未识别。含这些列的行需要人工核对。
@@ -274,22 +281,38 @@ onMounted(() => run(() => load()))
         </div>
         <p v-else-if="sourceError" class="p-error" role="alert">{{ sourceError }}</p>
         <p v-else-if="table" class="p-muted" role="status">正在读取原表…</p>
-        <p v-else-if="!batches.tables.length && !attachments.length" class="p-muted">
-          未识别到表格。请检查表头、编号和文件格式后重新提交任务。
+        <p v-else-if="!hasSource" role="status">
+          此任务没有可核验的原表。请选择包含表格的任务，或检查原表的表头、编号和文件格式后重新提交。
         </p>
         <div class="p-actions">
-          <Btn type="submit" class="primary" :why="startReason">开始核验</Btn>
+          <Btn v-if="!hasSource" :why="busy && pendingReason" @click="changeJob">换一个任务</Btn>
+          <Btn attr-type="submit" type="primary" :why="startReason">开始核验</Btn>
         </div>
       </form>
       <div v-if="batches.items.length && can('verification.progress')" class="p-row">
         <label for="batch">已选批次</label>
-        <select id="batch" :value="progress?.batchId ?? ''" @change="chooseBatch">
-          <option v-if="!progress" value="">{{ busy ? pendingReason : '请选择核验批次' }}</option>
-          <option v-for="item in batches.items" :key="item.batchId" :value="item.batchId">
-            {{ sourceName(item.fileId) }} · {{ item.table }} · {{ moment(item.createdMs) }} · 全表
-            {{ item.totalRows }} 行 · {{ item.batchId.slice(-8) }}
-          </option>
-        </select>
+        <BaseSelect
+          id="batch"
+          :value="progress?.batchId ?? ''"
+          @update:value="chooseBatch"
+          :why="busy && pendingReason"
+          :options="[
+            ...(!progress ? [{ value: '', label: busy ? pendingReason : '请选择核验批次' }] : []),
+            ...batches.items.map((item) => ({
+              value: item.batchId,
+              label:
+                sourceName(item.fileId) +
+                ' · ' +
+                item.table +
+                ' · ' +
+                moment(item.createdMs) +
+                ' · 全表 ' +
+                item.totalRows +
+                ' 行 · ' +
+                item.batchId.slice(-8),
+            })),
+          ]"
+        />
       </div>
       <section v-if="progress" class="p-panel p-stack">
         <div class="p-between">
@@ -304,7 +327,7 @@ onMounted(() => run(() => load()))
           </h2>
           <Btn
             v-if="!progress.complete && can('verification.resume')"
-            class="primary"
+            type="primary"
             :why="
               (busy && pendingReason) ||
               ((!Number.isInteger(size) || size < 1 || size > 1000) && '请填写 1 到 1000 行。')
@@ -320,7 +343,11 @@ onMounted(() => run(() => load()))
           已选批次 {{ progress.batchId.slice(-8) }} · {{ sourceName(progress.fileId) }} ·
           {{ progress.table }} · 第 {{ progress.firstRow }} 至 {{ progress.lastRow }} 数据行
         </p>
-        <progress :value="progress.processed" :max="progress.totalRows" aria-label="全表核验进度" />
+        <NProgress
+          :percentage="progress.totalRows ? Math.round((progress.processed / progress.totalRows) * 100) : 0"
+          :show-indicator="false"
+          aria-label="全表核验进度"
+        />
         <p>
           全表已核验 {{ progress.processed }} / {{ progress.totalRows }} 行
           <span v-if="progress.pending">
@@ -337,7 +364,7 @@ onMounted(() => run(() => load()))
           <span v-for="(value, key) in corrected.fields" :key="key">{{ labels[key] }} {{ value }}</span>
         </div>
         <div class="p-table">
-          <table>
+          <NTable>
             <thead>
               <tr>
                 <th>数据行</th>
@@ -356,7 +383,6 @@ onMounted(() => run(() => load()))
                 <td>
                   <Btn
                     v-if="row.state === 'deviation' && can('verification.correct')"
-                    class="secondary"
                     :why="busy && pendingReason"
                     @click="correct(row.dataRow, row.sourceRow)"
                     >按原表校正</Btn
@@ -364,28 +390,25 @@ onMounted(() => run(() => load()))
                 </td>
               </tr>
             </tbody>
-          </table>
+          </NTable>
         </div>
-        <Btn
-          v-if="progress.items.length < progress.processed"
-          class="secondary"
-          :why="busy && pendingReason"
-          @click="run(more)"
+        <Btn v-if="progress.items.length < progress.processed" :why="busy && pendingReason" @click="run(more)"
           >加载更多行</Btn
         >
       </section>
       <p v-else-if="!busy && !batches.items.length" class="p-muted">此任务还没有核验记录。</p>
     </template>
-    <p v-else-if="!busy && !error" class="p-muted">暂无已完成任务。请先提交一份包含表格的任务。</p>
+    <p v-else-if="!busy && !error" class="p-muted">
+      {{
+        items.length
+          ? '请选择一份包含原表的已完成任务。'
+          : '请输入包含原表的已完成任务编号，或先在工作台提交一份包含表格的任务。'
+      }}
+    </p>
   </div>
 </template>
 
 <style scoped>
-progress {
-  width: 100%;
-  height: 8px;
-  accent-color: var(--purple);
-}
 .difference {
   color: var(--red);
   font-weight: 600;

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NCheckboxGroup, NInput, NRadio, NRadioGroup } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { requiresTwoReviews, type AgentConfiguration, type EditorOptions } from '@mira/contracts/agent-studio'
 import type { AgentPath } from '@mira/contracts/platform'
@@ -38,6 +41,20 @@ function choices(kind: 'skill' | 'soul', local: Asset[]) {
 }
 const souls = computed(() => choices('soul', localSouls.value))
 const skills = computed(() => choices('skill', localSkills.value))
+const modelKey = computed({
+  get: () => (config.value.model ? config.value.model.id + '/' + config.value.model.version : ''),
+  set(key: string) {
+    const model = props.options.models.find((item) => item.id + '/' + item.version === key)
+    config.value.model = model && { id: model.id, version: model.version }
+  },
+})
+const soulKey = computed({
+  get: () => (config.value.soul ? config.value.soul.id + '/' + config.value.soul.version : ''),
+  set(key: string) {
+    const soul = souls.value.find((item) => item.id + '/' + item.revision === key)
+    config.value.soul = soul && { id: soul.id, version: soul.revision }
+  },
+})
 const knowledge = ref<{ revision: number; label: string; bindingId: string }>()
 const failed = ref<string[]>([])
 const warehouse = ref<ToolBinding[]>([])
@@ -230,71 +247,83 @@ defineExpose({ pickCapability })
     <div class="p-form">
       <label class="p-field"
         >模型版本
-        <select v-model="config.model">
-          <option :value="undefined">暂不选择</option>
-          <option
-            v-for="item in options.models"
-            :key="item.id + item.version"
-            :value="{ id: item.id, version: item.version }"
-          >
-            {{ item.id }} · v{{ item.version }}{{ item.preferred ? ' · 默认' : '' }}
-          </option>
-        </select>
+        <BaseSelect
+          v-model:value="modelKey"
+          :options="[
+            { value: '', label: '暂不选择' },
+            ...options.models.map((item) => ({
+              value: item.id + '/' + item.version,
+              label: item.id + ' · v' + item.version + (item.preferred ? ' · 默认' : ''),
+            })),
+          ]"
+        />
       </label>
       <label class="p-field"
         >运行环境
-        <select v-model="config.environmentId">
-          <option :value="undefined">暂不选择</option>
-          <option v-for="env in options.environments" :key="env.environmentId" :value="env.environmentId">
-            {{ env.environmentId }} · {{ env.suiteId }}{{ env.preferred ? ' · 默认' : '' }}
-          </option>
-        </select>
+        <BaseSelect
+          :value="config.environmentId ?? ''"
+          @update:value="config.environmentId = $event || undefined"
+          :options="[
+            { value: '', label: '暂不选择' },
+            ...options.environments.map((env) => ({
+              value: env.environmentId,
+              label: env.environmentId + ' · ' + env.suiteId + (env.preferred ? ' · 默认' : ''),
+            })),
+          ]"
+        />
       </label>
       <label class="p-field"
         >执行方式
-        <select v-model="config.execution">
-          <option value="answer">直接回答</option>
-          <option value="auto">自动选择</option>
-          <option value="flow">按流程办理</option>
-        </select>
+        <BaseSelect
+          v-model:value="config.execution"
+          :options="[
+            { value: 'answer', label: '直接回答' },
+            { value: 'auto', label: '自动选择' },
+            { value: 'flow', label: '按流程办理' },
+          ]"
+        />
       </label>
       <label class="p-field"
         >回答方式
-        <select v-model="config.delivery">
-          <option value="whole">整段返回</option>
-          <option value="stream">流式返回</option>
-        </select>
+        <BaseSelect
+          v-model:value="config.delivery"
+          :options="[
+            { value: 'whole', label: '整段返回' },
+            { value: 'stream', label: '流式返回' },
+          ]"
+        />
       </label>
     </div>
     <p v-if="!options.models.length || !options.environments.length" class="p-muted">
       选项仅包含当前授权范围。缺少可用版本时可先暂存，再请管理员检查模型和环境。
     </p>
-    <div class="p-row">
-      <label><input v-model="role" type="radio" value="prompt" @change="setRole" /> 自定义指令</label>
-      <label><input v-model="role" type="radio" value="soul" @change="setRole" /> 使用 Soul 角色</label>
-    </div>
+    <NRadioGroup v-model:value="role" name="role" class="p-row" @update:value="setRole">
+      <NRadio value="prompt">自定义指令</NRadio>
+      <NRadio value="soul">使用 Soul 角色</NRadio>
+    </NRadioGroup>
     <label v-if="role === 'prompt'" class="p-field"
       >角色指令
-      <textarea
-        rows="5"
+      <NInput
+        type="textarea"
+        :rows="5"
         maxlength="6000"
         placeholder="说明助手负责的任务、可使用的信息和回答要求"
-        :value="config.prompt"
-        @input="config.prompt = ($event.target as HTMLTextAreaElement).value || undefined"
+        :value="config.prompt ?? ''"
+        @update:value="config.prompt = $event || undefined"
       />
     </label>
     <label v-else class="p-field"
       >已发布的角色
-      <select v-model="config.soul">
-        <option :value="undefined">请选择版本</option>
-        <option
-          v-for="item in souls"
-          :key="item.id + '-' + item.revision"
-          :value="{ id: item.id, version: item.revision }"
-        >
-          {{ item.title }} · v{{ item.revision }}
-        </option>
-      </select>
+      <BaseSelect
+        v-model:value="soulKey"
+        :options="[
+          { value: '', label: '请选择版本' },
+          ...souls.map((item) => ({
+            value: item.id + '/' + item.revision,
+            label: item.title + ' · v' + item.revision,
+          })),
+        ]"
+      />
     </label>
     <CapabilityPreview
       v-if="role === 'soul' && config.soul"
@@ -310,18 +339,24 @@ defineExpose({ pickCapability })
     <h2>知识与能力</h2>
     <label v-if="knowledge || config.knowledgeRevision" class="p-field"
       >知识来源
-      <select v-model="config.knowledgeRevision">
-        <option :value="undefined">不引用知识库</option>
-        <option v-if="knowledge" :value="knowledge.revision">
-          {{ knowledge.label }} · 修订 {{ knowledge.revision }}
-        </option>
-        <option
-          v-if="config.knowledgeRevision && knowledge?.revision !== config.knowledgeRevision"
-          :value="config.knowledgeRevision"
-        >
-          原修订 {{ config.knowledgeRevision }} · 请重新核对权限
-        </option>
-      </select>
+      <BaseSelect
+        :value="config.knowledgeRevision ?? ''"
+        @update:value="config.knowledgeRevision = $event === '' ? undefined : $event"
+        :options="[
+          { value: '', label: '不引用知识库' },
+          ...(knowledge
+            ? [{ value: knowledge.revision, label: knowledge.label + ' · 修订 ' + knowledge.revision }]
+            : []),
+          ...(config.knowledgeRevision && knowledge?.revision !== config.knowledgeRevision
+            ? [
+                {
+                  value: config.knowledgeRevision,
+                  label: '原修订 ' + config.knowledgeRevision + ' · 请重新核对权限',
+                },
+              ]
+            : []),
+        ]"
+      />
     </label>
     <CapabilityPreview
       v-if="knowledge && knowledge.revision === config.knowledgeRevision"
@@ -330,14 +365,13 @@ defineExpose({ pickCapability })
     />
     <div v-if="skills.length" class="p-row">
       <strong>技能</strong>
-      <label v-for="asset in skills" :key="asset.id + asset.revision">
-        <input
-          type="checkbox"
-          :checked="config.skills?.some((row) => row.id === asset.id && row.version === asset.revision)"
-          @change="toggleSkill(asset)"
-        />
-        {{ asset.title }} · v{{ asset.revision }}
-      </label>
+      <NCheckbox
+        v-for="asset in skills"
+        :key="asset.id + asset.revision"
+        :checked="!!config.skills?.some((row) => row.id === asset.id && row.version === asset.revision)"
+        @update:checked="toggleSkill(asset)"
+        >{{ asset.title }} · v{{ asset.revision }}</NCheckbox
+      >
     </div>
     <CapabilityPreview
       v-for="skill in config.skills"
@@ -353,18 +387,19 @@ defineExpose({ pickCapability })
       class="p-between"
     >
       <span>{{ item.id }} · v{{ item.version }} 无法核实</span>
-      <Btn class="secondary" @click="config.skills = config.skills?.filter((row) => row.id !== item.id)"
-        >移除绑定</Btn
-      >
+      <Btn @click="config.skills = config.skills?.filter((row) => row.id !== item.id)">移除绑定</Btn>
     </div>
     <strong>业务工具</strong>
     <p v-if="!config.tools.length" class="p-muted">当前未选工具。只改写文字时可留空。</p>
     <div class="p-row">
-      <label v-for="tool in candidates" :key="bindingKey(tool)">
-        <span v-if="prohibited(tool) && !chosen(tool)" class="p-muted">原稿已禁止</span>
-        <input v-else type="checkbox" :checked="chosen(tool)" @change="toggle(tool)" />
-        {{ toolLabel(tool.name) }} · {{ tool.serviceId }} v{{ tool.version }}
-      </label>
+      <template v-for="tool in candidates" :key="bindingKey(tool)">
+        <span v-if="prohibited(tool) && !chosen(tool)" class="p-muted"
+          >原稿已禁止 {{ toolLabel(tool.name) }} · {{ tool.serviceId }} v{{ tool.version }}</span
+        >
+        <NCheckbox v-else :checked="chosen(tool)" @update:checked="toggle(tool)"
+          >{{ toolLabel(tool.name) }} · {{ tool.serviceId }} v{{ tool.version }}</NCheckbox
+        ></template
+      >
     </div>
     <div v-for="item in config.tools" :key="bindingKey(item)" class="p-stack">
       <div class="p-between">
@@ -372,7 +407,7 @@ defineExpose({ pickCapability })
           >{{ toolLabel(item.name) }} · {{ item.serviceId }} v{{ item.version }} · 工具第
           {{ item.toolVersion }} 版</strong
         >
-        <Btn class="secondary" @click="toggle(item)">移除绑定</Btn>
+        <Btn @click="toggle(item)">移除绑定</Btn>
       </div>
       <p class="p-muted">
         范围 {{ item.scope }} · {{ item.policy.effect === 'read' ? '只读' : '写入' }} · 依据
@@ -391,11 +426,13 @@ defineExpose({ pickCapability })
       >
         当前版本或授权尚未核实。请核对后重新选择。
       </p>
-      <label>使用目的<input v-model.trim="item.purpose" maxlength="200" /></label>
+      <label>使用目的<TrimInput v-model="item.purpose" maxlength="200" /></label>
       <div class="p-row">
-        <label v-for="term in terms" :key="term.action">
-          <input type="checkbox" v-model="item.forbidden" :value="term.action" />{{ term.label }}
-        </label>
+        <NCheckboxGroup v-model:value="item.forbidden" class="p-row"
+          ><NCheckbox v-for="term in terms" :key="term.action" :value="term.action">{{
+            term.label
+          }}</NCheckbox></NCheckboxGroup
+        >
       </div>
     </div>
     <p class="p-muted">
@@ -413,20 +450,19 @@ defineExpose({ pickCapability })
             edge.version
           }}</span
         >
-        <label><input v-model="edge.required" type="checkbox" /> 必经</label>
-        <label v-if="edge.inventory || canReviewInventory(edge.basisId)"
-          ><input v-model="edge.inventory" type="checkbox" /> 查询库存时允许此助手读取本次库存回执</label
+        <NCheckbox v-model:checked="edge.required">必经</NCheckbox>
+        <NCheckbox v-if="edge.inventory || canReviewInventory(edge.basisId)" v-model:checked="edge.inventory"
+          >查询库存时允许此助手读取本次库存回执</NCheckbox
         >
         <p v-if="edge.inventory && !canReviewInventory(edge.basisId)" class="p-error">
           请核对双方的库存查询和回执范围，或取消该选项。
         </p>
-        <Btn class="secondary" @click="config.collaborators?.splice(index, 1)">移除</Btn>
+        <Btn @click="config.collaborators?.splice(index, 1)">移除</Btn>
       </article>
       <div class="p-row">
         <Btn
           v-for="row in helpers"
           :key="row.basisId"
-          class="secondary"
           :why="
             config.collaborators?.some((edge) => edge.agentId === row.agentId)
               ? '已绑定该助手，请先移除原版本'

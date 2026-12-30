@@ -54,7 +54,6 @@ function save(file?: JobFile) {
       <Btn
         v-for="source in job.citations"
         :key="source.citationId"
-        class="secondary"
         :aria-expanded="opened?.citationId === source.citationId"
         :why="busy && '正在核对来源，请稍候'"
         @click="openCitation(source)"
@@ -67,13 +66,12 @@ function save(file?: JobFile) {
       <Btn
         v-for="file in job.files"
         :key="file.fileId"
-        class="secondary"
         :why="!can('jobs.download') ? '请向管理员申请原件下载权限' : busy && '正在核对内容，请稍候'"
         @click="save(file)"
       >
         <Download />{{ file.name }}
       </Btn>
-      <Btn v-if="canExport" class="secondary" :why="busy && '正在核对内容，请稍候'" @click="save()">
+      <Btn v-if="canExport" :why="busy && '正在核对内容，请稍候'" @click="save()">
         <Download />导出对话至本轮
       </Btn>
     </div>

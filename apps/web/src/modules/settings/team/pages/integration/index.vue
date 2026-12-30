@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NTable } from 'naive-ui'
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { can } from '../../../../../utils/request/platform.ts'
@@ -82,7 +83,7 @@ onMounted(() => run(load))
         <h1>企业接入</h1>
         <p>检查身份来源和目录同步。切换维护方式会影响企业内的全部空间。</p>
       </div>
-      <Btn class="secondary" :why="busy && pendingReason" @click="run(load)">刷新状态</Btn>
+      <Btn :why="busy && pendingReason" @click="run(load)">刷新状态</Btn>
     </div>
     <p v-if="error" role="alert" class="p-error">{{ error }}</p>
     <p v-if="success" role="status" class="p-success">{{ success }}</p>
@@ -105,6 +106,12 @@ onMounted(() => run(load))
           <dd>{{ status.directory ? '已配置' : '未配置' }}</dd>
         </div>
       </dl>
+      <p v-if="!status.events" class="p-muted">
+        身份变更不会通过此通道自动通知工作台。请联系企业身份管理员配置通知。
+      </p>
+      <p v-if="!status.directory" class="p-muted">
+        目录推送未配置，不影响手工维护空间。如需自动同步，请联系企业目录管理员。
+      </p>
       <p v-if="status.gap || status.frozen" class="p-error" role="alert">
         身份事件{{ status.frozen ? '已冻结' : '存在缺口' }}。请让企业管理员核对源记录并补发缺失事件。
       </p>
@@ -117,7 +124,7 @@ onMounted(() => run(load))
         <h2>空间维护方式 · {{ mode(spaces.mode) }}</h2>
         <Btn
           v-if="can('spaces.mode') && (!pending || pending.proposedByMe)"
-          class="primary"
+          type="primary"
           :why="busy && pendingReason"
           @click="preview"
           >{{ pending ? '重新预览' : '预览切换到' + mode(target) }}</Btn
@@ -131,9 +138,7 @@ onMounted(() => run(load))
         <span
           >补发号 <code>{{ spaces.repairFrom }}</code> · 从该目录检查点之后核对</span
         >
-        <Btn class="secondary" :why="busy && pendingReason" @click="intoClipboard(spaces.repairFrom)"
-          >复制补发号</Btn
-        >
+        <Btn :why="busy && pendingReason" @click="intoClipboard(spaces.repairFrom)">复制补发号</Btn>
       </div>
       <p
         v-if="
@@ -158,7 +163,7 @@ onMounted(() => run(load))
           <li v-for="id in pending.affectedOwners" :key="String(id)">请先为 {{ id }} 指定有效负责人。</li>
         </ul>
         <div v-if="spaces.changes.length" class="p-table">
-          <table>
+          <NTable>
             <thead>
               <tr>
                 <th>空间</th>
@@ -177,19 +182,18 @@ onMounted(() => run(load))
                 <td>{{ change.state === 'disabled' ? '停用' : '启用' }}</td>
               </tr>
             </tbody>
-          </table>
+          </NTable>
         </div>
         <div class="p-actions">
           <Btn
             v-if="can('spaces.mode') && pending.proposedByMe"
-            class="secondary"
             :why="busy && pendingReason"
             @click="finish(false)"
             >撤销预览</Btn
           >
           <Btn
             v-if="can('spaces.mode.review') && !pending.proposedByMe"
-            class="primary"
+            type="primary"
             :why="reviewReason"
             @click="finish(true)"
             >复核并切换</Btn

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { nextTick, ref } from 'vue'
 import { compileView, assertGuardedButtons } from '../../helpers/vue.ts'
 import { deferred, visit } from '../../helpers/studio.ts'
+import { explain, PlatformError, requestId } from '../../../src/utils/request/platform.ts'
 import { platformRoutes } from '../../../src/router/routes.ts'
 import { platform as team } from '../../../src/modules/settings/team/route.ts'
 import { platform as governance } from '../../../src/modules/management/governance/route.ts'
@@ -103,6 +104,20 @@ test('EA17 · 单独改额只查规则版本，确认前不写，过期申请无
   }
   const page = await mount(base + 'usage/pages/quota/index')
   assert.deepEqual(page.totals.value, state)
+  page.newLimit.value = '0.123456789'
+  await page.adjust()
+  assert.match(page.limitIssue.value, /八位小数/)
+  assert.equal(page.error.value, '')
+  assert.equal(page.touched.value.limit, true)
+  assert.equal(writes, 0)
+  page.newLimit.value = '100.00'
+  assert.equal(page.limitIssue.value, '')
+  page.amount.value = '0'
+  page.baseline.value.amount = '0'
+  assert.match(page.requestIssue.value, /大于零/)
+  assert.equal(page.baselineIssue.value, '')
+  page.amount.value = '0.00000001'
+  assert.equal(page.requestIssue.value, '')
   page.newLimit.value = '0.00000001'
   await page.adjust()
   assert.equal(writes, 0)
@@ -123,6 +138,28 @@ test('EA17 · 单独改额只查规则版本，确认前不写，过期申请无
   await page.load()
   assert.equal(page.rule.value, 4)
   assert.equal(page.totals.value, undefined)
+})
+
+test('操作审计按中文动作、原始代码和完整编号筛选，未识别的动作仍可查询', async (t) => {
+  const { mount, imports, read } = visit(t, 'audit')
+  const id = '1234567890'.repeat(5)
+  imports['composables/useOperation'] = read('composables/useOperation.ts')
+  imports['modules/management/logs/client'] = {
+    listAudit: () => [
+      { action: 'knowledge.search', actor: 'admin', traceId: id },
+      { action: 'future.action', actor: 'member', traceId: 'second' },
+    ],
+  }
+  const page = await mount('modules/management/logs/pages/platform/index')
+  for (const query of ['知识检索', ' Knowledge.SEARCH ', id, 'admin']) {
+    page.filter.value = query
+    assert.deepEqual(
+      page.visible.value.map((item: { traceId: string }) => item.traceId),
+      [id],
+    )
+  }
+  page.filter.value = 'future.action'
+  assert.equal(page.visible.value[0].traceId, 'second')
 })
 
 test('EA17 · 日志导出只含所筛选的摘要，独立撤销导出权或离开页面后不下载', async (t) => {
@@ -266,7 +303,7 @@ test('企业提醒与站内权限分别确认，待核只查原号，撤销同�
 })
 
 test('按原单追溯只显示本次所选任务，切换条件后撤下原结果并丢弃晚到的明细', async (t) => {
-  const { mount, imports, read } = visit(t, 'runs')
+  const { mount, imports, read, current } = visit(t, 'runs')
   const base = 'modules/management/'
   const auth = new Set(['jobs.read', 'governance.search', 'governance.trace', 'enterprise.receipt'])
   imports['utils/request/platform'] = { can: (key: string) => auth.has(key) }
@@ -296,12 +333,26 @@ test('按原单追溯只显示本次所选任务，切换条件后撤下原结�
     taskTrace: () => record,
   }
   const page = await mount(base + 'runs/pages/platform/index')
+  assert.equal(page.pageTitle.value, '运行记录')
   page.kind.value = 'operation'
   page.query.value = 'order1'
   await page.search()
   assert.equal(page.matches.value.items[0].jobId, 'first')
   await page.inspect('first')
   assert.equal(page.trace.value.jobId, 'first')
+  assert.equal(page.duration.value, undefined)
+  page.job.value.state = 'succeeded'
+  page.history.value = {
+    terminal: true,
+    lastSeq: 2,
+    items: [
+      { seq: 1, occurredMs: 20 },
+      { seq: 2, occurredMs: 1220, type: 'succeeded', attemptId: 'a' },
+    ],
+  }
+  assert.equal(page.duration.value, '1.2 秒')
+  page.history.value.reset = true
+  assert.equal(page.duration.value, undefined)
   const loading = page.inspect('first')
   page.query.value = 'order2'
   assert.equal(page.matches.value, undefined)
@@ -313,25 +364,62 @@ test('按原单追溯只显示本次所选任务，切换条件后撤下原结�
   auth.delete('enterprise.receipt')
   await page.search()
   assert.equal(page.matches.value, undefined)
+  current.value = 'job-trace'
+  assert.equal(page.pageTitle.value, '任务追溯')
+})
+
+test('回答质量须主动选择反馈类型，备注可选，提交成功后清空类型', async (t) => {
+  const { mount, imports, read } = visit(t, 'quality')
+  const base = 'modules/management/'
+  const submitted: object[] = []
+  const job = { jobId: 'job1', attemptId: 'attempt1', state: 'succeeded', answer: {} }
+  imports['utils/request/platform'] = { can: () => true, principal: ref({ actor: 'a' }) }
+  imports['composables/useOperation'] = read('composables/useOperation.ts')
+  imports['modules/workbench/agent/public'] = { availableAgentTitles: () => new Map() }
+  imports[base + 'runs/client'] = { listJobs: () => [job], readJob: () => job }
+  imports[base + 'runs/public'] = read(base + 'runs/composables/useCompletedJob.ts')
+  imports[base + 'governance/public'] = {
+    protectChanges() {},
+    useSubmission: () => (_action: unknown, data: object) => submitted.push(data),
+  }
+  imports[base + 'quality/client'] = { listFeedback: () => [] }
+  const page = await mount(base + 'quality/pages/platform/index')
+  assert.equal(page.category.value, '')
+  page.feedback()
+  assert.equal(submitted.length, 0)
+  page.category.value = 'helpful'
+  page.feedback()
+  await nextTick()
+  assert.deepEqual(submitted, [
+    { jobId: 'job1', attemptId: 'attempt1', category: 'helpful', comment: undefined },
+  ])
+  assert.equal(page.category.value, '')
 })
 
 test('核验与反馈选中任务即开始切换，未接受或正忙时保留原选项', async (t) => {
-  const { mount } = visit(t, 'verification')
-  const props = { items: [{ jobId: 'v2' }, { jobId: 'v1' }], selected: 'v2', why: '' }
+  const { mount, imports } = visit(t, 'verification')
+  imports['modules/management/governance/public'] = { moment: () => '07:05' }
+  const props = {
+    items: [{ jobId: 'v2' }, { jobId: 'v1' }],
+    selected: 'v2',
+    why: '',
+    titles: new Map([['basis', '库存助手']]),
+    question: '查询上月库存',
+  }
   const selected: string[] = []
   const choice = await mount<[string, string]>(
     'modules/management/runs/components/JobChoice/index',
     props,
     (_, id) => selected.push(id),
   )
-  const target = { value: 'v1' }
-  choice.choose({ target })
+  assert.match(choice.jobLabel({ jobId: 'v2', basisId: 'basis' }), /库存助手 · 查询上月库存/)
+  assert.doesNotMatch(choice.jobLabel({ jobId: 'v1', basisId: 'basis' }), /查询上月库存/)
+  choice.choose('v1')
   assert.deepEqual(selected, ['v1'])
-  assert.equal(target.value, 'v2')
-  props.why = '正在处理'
-  target.value = 'v1'
-  choice.choose({ target })
-  assert.equal(target.value, 'v2')
+  assert.equal(props.selected, 'v2')
+  props.why = '正在处理，完成后可切换任务'
+  choice.choose('v1')
+  assert.equal(props.selected, 'v2')
   assert.deepEqual(selected, ['v1'])
 })
 
@@ -342,7 +430,8 @@ test('核验切任务立即撤下旧附件、工作表和校正，等待期间�
   let lastSignal: AbortSignal | undefined
   let requests = 0
   const base = 'modules/management/'
-  imports['utils/request/platform'] = { can: () => true }
+  imports['utils/request/platform'] = { can: () => true, principal: ref({ actor: 'a' }) }
+  imports['modules/workbench/agent/public'] = { availableAgentTitles: () => new Map() }
   imports['composables/useOperation'] = read('composables/useOperation.ts')
   imports[base + 'runs/client'] = {
     listJobs: () => [{ jobId: 'v2', state: 'succeeded' }],
@@ -375,9 +464,8 @@ test('核验切任务立即撤下旧附件、工作表和校正，等待期间�
   assert.equal(page.file.value, 'xlsx')
   assert.equal(page.progress.value.table, '北店')
   page.busy.value = true
-  const field = { value: 'south' }
-  page.chooseBatch({ target: field })
-  assert.equal(field.value, 'north')
+  page.chooseBatch('south')
+  assert.equal(page.progress.value.batchId, 'north')
   assert.equal(page.progress.value.table, '北店')
   page.busy.value = false
   page.corrected.value = { dataRow: 12 }
@@ -405,6 +493,15 @@ test('核验切任务立即撤下旧附件、工作表和校正，等待期间�
   assert.equal(page.sourcePreview.value.table, 'Sheet1')
   assert.deepEqual(page.tables.value, ['Sheet1'])
   assert.equal(page.progress.value, undefined)
+  page.batches.value = { files: [{ tables: [] }], tables: [], items: [] }
+  await nextTick()
+  assert.equal(page.hasSource.value, false)
+  assert.match(page.startReason.value, /更换任务/)
+  page.begin()
+  assert.equal(requests, 0)
+  await page.load('')
+  assert.equal(page.job.value, undefined)
+  assert.equal(page.items.value.length, 1)
 })
 
 test('同一对象追加保全时须重选原因，翻页后仍识别已生效的原因', async (t) => {
@@ -483,6 +580,48 @@ test('治理时间线按显示精度合并重复的发现记录，保留后续�
   assert.match(page.status('open', 'remediated'), /独立复核/)
   assert.match(page.status('open', 'restored'), /待结案/)
   assert.match(page.status('resolved', 'reviewed'), /已办结/)
+})
+
+test('添加成员时空表单不拦截离开，选择成员后保护输入，恢复后取消保护', async (t) => {
+  const { mount, imports, read, studio } = visit(t, 'spaces')
+  imports['utils/request/platform'] = {
+    can: () => false,
+    principal: ref({ actor: 'admin' }),
+    explain,
+    PlatformError,
+    requestId,
+  }
+  imports['composables/useOperation'] = read('composables/useOperation.ts')
+  imports['modules/management/governance/public'] = read(
+    'modules/management/governance/composables/useRecords.ts',
+  )
+  let code = 'REVISION_CONFLICT'
+  imports['modules/settings/team/client'] = {
+    listSpaces: async () => ({ items: [], mode: 'manual' }),
+    changeSpace: {
+      add: async () => {
+        throw new PlatformError(409, code)
+      },
+    },
+  }
+  const page = await mount('modules/settings/team/pages/platform/index')
+  page.edit('add')
+  await nextTick()
+  assert.equal(page.action.value, 'add')
+  assert.equal(studio.ui.dirty, false)
+  page.member.value = 'alice'
+  await nextTick()
+  assert.equal(studio.ui.dirty, true)
+  await page.save()
+  page.member.value = ''
+  await nextTick()
+  assert.equal(studio.ui.dirty, false)
+  page.member.value = 'alice'
+  code = 'DELIVERY_UNKNOWN'
+  await page.save()
+  page.member.value = ''
+  await nextTick()
+  assert.equal(studio.ui.dirty, true)
 })
 
 const pages = [

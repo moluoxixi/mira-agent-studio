@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NCheckboxGroup, NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
+import FilePicker from '../../../../../components/FilePicker/index.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import {
   materialWarning,
@@ -228,9 +232,10 @@ onMounted(() => {
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
     <div class="p-row">
-      <label class="p-field">原操作号<input v-model.trim="lookup" maxlength="96" autocomplete="off" /></label>
+      <label class="p-field"
+        >原操作号<TrimInput v-model="lookup" maxlength="96" :input-props="{ autocomplete: 'off' }"
+      /></label>
       <Btn
-        class="secondary"
         :why="busy ? '正在查询，请稍候' : !lookup && !pending && '请填写导入、核验或发布的原操作号'"
         @click="recover"
         >按原号核对</Btn
@@ -240,46 +245,43 @@ onMounted(() => {
     <div v-else class="p-stack">
       <div class="p-form">
         <label class="p-field"
-          >登记连接<select v-model="connection">
-            <option value="">尚无连接，仅登记需求</option>
-            <option v-for="s in connections" :value="s.connectionId" :key="s.connectionId">
-              {{ s.title }}
-            </option>
-          </select></label
-        >
-        <label class="p-field"
-          >服务标识<input v-model.trim="service" placeholder="例如 branches" maxlength="48"
+          >登记连接<BaseSelect
+            v-model:value="connection"
+            :options="[
+              { value: '', label: '尚无连接，仅登记需求' },
+              ...connections.map((s) => ({ value: s.connectionId, label: s.title })),
+            ]"
         /></label>
         <label class="p-field"
-          >资料类型<select v-model="kind">
-            <option v-for="(label, id) in formats" :key="id" :value="id">{{ label }}</option>
-          </select></label
-        >
+          >服务标识<TrimInput v-model="service" placeholder="例如 branches" maxlength="48"
+        /></label>
+        <label class="p-field">资料类型<BaseSelect v-model:value="kind" :options="formats" /></label>
       </div>
       <label v-if="kind === 'mcp'" class="p-field"
-        >现有版本<select v-model="reference">
-          <option value="">选择登记连接中的服务</option>
-          <option v-for="s in sources" :key="s.digest" :value="s.digest">
-            {{ s.serviceId }} v{{ s.version }}
-          </option>
-        </select></label
-      >
+        >现有版本<BaseSelect
+          v-model:value="reference"
+          :options="[
+            { value: '', label: '选择登记连接中的服务' },
+            ...sources.map((s) => ({ value: s.digest, label: s.serviceId + ' v' + s.version })),
+          ]"
+      /></label>
       <template v-else>
         <label class="p-field"
-          >脱敏内容<textarea
-            v-model="text"
-            rows="4"
+          >脱敏内容<NInput
+            type="textarea"
+            v-model:value="text"
+            :rows="4"
             maxlength="64000"
             placeholder="GET /branches 参数：store 返回：sku,available"
           />
         </label>
         <label class="p-field"
-          >本地资料<input type="file" accept=".docx,.md,.json,.yaml,.yml,.txt" @change="file"
+          >本地资料<FilePicker accept=".docx,.md,.json,.yaml,.yml,.txt" @change="file"
         /></label>
         <p v-if="text && materialWarning(text)" role="alert" class="p-error">{{ materialWarning(text) }}</p>
       </template>
       <div class="p-row">
-        <Btn class="secondary" :why="addReason" @click="add">添加资料</Btn>
+        <Btn :why="addReason" @click="add">添加资料</Btn>
         <Btn :why="stageReason" @click="stage">提取并比较 {{ materials.length }} 份资料</Btn>
       </div>
       <div class="p-between" v-for="(m, i) in materials" :key="m.sourceId">
@@ -288,11 +290,10 @@ onMounted(() => {
           <Btn
             v-if="m.kind !== 'mcp'"
             :why="wait || (!!text && '请先添加或清空编辑中的资料')"
-            class="secondary"
             @click="edit(i)"
             >修正</Btn
           >
-          <Btn class="secondary" :why="wait" @click="materials.splice(i, 1)">移除</Btn>
+          <Btn :why="wait" @click="materials.splice(i, 1)">移除</Btn>
         </div>
       </div>
       <template v-if="batch">
@@ -300,28 +301,30 @@ onMounted(() => {
           {{ batch.state === 'requirement' ? '接入需求已登记。暂无可接入操作。' : '请勾选需要核验的操作。' }}
           原号 {{ batch.requestId }}
         </p>
-        <section v-for="item in batch.items" :key="item.digest" class="p-stack item">
-          <label class="p-row" v-if="item.state === 'ready'">
-            <input v-model="selected" type="checkbox" :value="item.digest" />
-            {{ item.method }} {{ item.path }} · {{ item.proposal?.name }} ·
-            {{ item.proposal?.effect === 'write' ? '写入，需双审' : '只读' }}
-          </label>
-          <strong v-else
-            >{{ item.method }} {{ item.path }} ·
-            {{ item.state === 'blocked' ? '待核对' : '接入需求' }}</strong
-          >
-          <span v-if="item.proposal"
-            >输入 {{ item.proposal.parameters.join('、') }} · 返回 {{ item.proposal.fields.join('、') }}</span
-          >
-          <span v-for="reason in item.differences" :key="reason" class="p-error">{{
-            issues[reason] ?? '请核对登记的定义'
-          }}</span>
-          <p class="p-muted" v-for="e in item.evidence" :key="e.sourceId + e.location">
-            {{ formats[e.kind] }} · {{ e.location }} · {{ e.sourceId }} · 摘要 {{ e.digest.slice(0, 10) }}
-            <span v-if="e.inputs.length"> · 输入 {{ e.inputs.join('、') }}</span>
-            <span v-if="e.outputs.length"> · 返回 {{ e.outputs.join('、') }}</span>
-          </p>
-        </section>
+        <NCheckboxGroup v-model:value="selected" class="p-stack"
+          ><section v-for="item in batch.items" :key="item.digest" class="p-stack item">
+            <NCheckbox v-if="item.state === 'ready'" :value="item.digest"
+              >{{ item.method }} {{ item.path }} · {{ item.proposal?.name }} ·
+              {{ item.proposal?.effect === 'write' ? '写入，需双审' : '只读' }}</NCheckbox
+            >
+            <strong v-else
+              >{{ item.method }} {{ item.path }} ·
+              {{ item.state === 'blocked' ? '待核对' : '接入需求' }}</strong
+            >
+            <span v-if="item.proposal"
+              >输入 {{ item.proposal.parameters.join('、') }} · 返回
+              {{ item.proposal.fields.join('、') }}</span
+            >
+            <span v-for="reason in item.differences" :key="reason" class="p-error">{{
+              issues[reason] ?? '请核对登记的定义'
+            }}</span>
+            <p class="p-muted" v-for="e in item.evidence" :key="e.sourceId + e.location">
+              {{ formats[e.kind] }} · {{ e.location }} · {{ e.sourceId }} · 摘要 {{ e.digest.slice(0, 10) }}
+              <span v-if="e.inputs.length"> · 输入 {{ e.inputs.join('、') }}</span>
+              <span v-if="e.outputs.length"> · 返回 {{ e.outputs.join('、') }}</span>
+            </p>
+          </section></NCheckboxGroup
+        >
         <Btn
           v-if="batch.state === 'imported' && can('onboarding.verifyTools')"
           :why="checkReason"

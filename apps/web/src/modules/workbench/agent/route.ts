@@ -28,6 +28,7 @@ export const platform = [
     },
     group: '工作台',
     label: 'Agent 中心',
+    keywords: '助手 智能体',
     order: 10,
     icon: Bot,
     any: [

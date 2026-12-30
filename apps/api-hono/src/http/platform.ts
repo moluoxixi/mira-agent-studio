@@ -13,7 +13,7 @@ import {
 import { jobEvents } from './events.ts'
 import { TrialEvents } from './trials.ts'
 import type { TrialCall } from '../modules/release/public.ts'
-import { workbench } from './workbench.ts'
+import { createWorkbench } from './workbench.ts'
 
 const gatewayPaths = new Set([
   '/api/gateway/events',
@@ -54,6 +54,7 @@ async function payload(request: Request, path: string) {
 export class Platform {
   private readonly db: Database
   private readonly access: Db03Access | null
+  private readonly workbench: ReturnType<typeof createWorkbench> | null
   private readonly routes = new Map<string, Handler>()
   private readonly trials = new TrialEvents()
   private readonly installed = new Set<string>()
@@ -64,6 +65,9 @@ export class Platform {
   constructor(db: Database, access: Db03Access | null) {
     this.db = db
     this.access = access
+    this.workbench = access
+      ? createWorkbench(db.config.environment.MIRA_PLATFORM_ROOT ?? process.cwd())
+      : null
   }
 
   register(paths: Routes, service: { handle: Handler }) {
@@ -122,16 +126,16 @@ export class Platform {
     if (request.method === 'GET' && path === '/api/v1/profile' && !url.search)
       return Response.json({ schemaVersion: 'DB03', backend: 'hono' })
     if (request.method === 'POST' && url.search) throw Failure.invalid()
-    if (this.access && request.method === 'GET' && !path.startsWith('/api/') && !url.search)
-      return workbench(this.db.config.environment.MIRA_PLATFORM_ROOT ?? process.cwd(), path)
+    if (this.workbench && request.method === 'GET' && !path.startsWith('/api/') && !url.search)
+      return this.workbench(path)
     const identity = await this.access?.identity(request)
     if (identity) return identity
     if (request.method === 'GET') {
       const job = /^\/api\/jobs\/([\w-]{1,96})\/events$/.exec(path)?.[1]
       const events = this.routes.get('/api/v1/jobs/events')
       if (job && events)
-        return jobEvents(request, job, url.search, async (after) =>
-          events(await this.authenticate(request), 'jobs.events', { jobId: job, after_seq: after }),
+        return jobEvents(request, job, url.search, async (after, options) =>
+          events(await this.authenticate(request), 'jobs.events', { jobId: job, after_seq: after, ...options }),
         )
     }
     if (request.method !== 'POST') throw Failure.invisible()
@@ -179,7 +183,16 @@ export class Platform {
       return await this.dispatch(request)
     } catch (error) {
       const failure = error instanceof Failure ? error : Failure.unavailable()
-      return Response.json({ code: failure.code }, { status: failure.status })
+      const response = Response.json({ code: failure.code }, { status: failure.status })
+      if (
+        failure.status === 401 &&
+        request.method === 'POST' &&
+        new URL(request.url).pathname === '/api/v1/session'
+      ) {
+        const hint = this.access?.loginHint(request)
+        if (hint !== undefined) response.headers.set('X-Mira-Requires-Tenant', String(hint))
+      }
+      return response
     }
   }
 }

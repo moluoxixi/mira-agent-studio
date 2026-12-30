@@ -1,5 +1,10 @@
 import { isBrief, retainedLimits, restrictedActions, type AgentBrief } from '@mira/contracts/agent-brief'
-import { isCreationSupport, type CreationSupport } from '@mira/contracts/creation'
+import {
+  isCreationSupport,
+  isMcpSuggestion,
+  mcpMaterialWarning,
+  type CreationSupport,
+} from '@mira/contracts/creation'
 import type { CreationDraft, CreationField, CreationKind } from '@mira/contracts/creation'
 import {
   Failure,
@@ -30,17 +35,20 @@ export type State = SkillState & {
   base?: Record<CreationField, string>
   confirmed: CreationField[]
   rejected: CreationField[]
+  mcpAccepted?: boolean
   model?: { modelId: string; modelVersion: number; grant: number; processor: string; expiresMs: number }
 }
-export function goal(input: Json) {
-  return {
+export function goal(input: Json, kind?: CreationKind) {
+  const value = {
     goal: plain(text(input, 'goal', 4096), 4096),
     forbidden: plain(string(input, 'forbidden'), 1024),
   }
+  if (kind === 'mcp' && mcpMaterialWarning(value.goal + '\n' + value.forbidden)) throw Failure.invalid()
+  return value
 }
 export function initial(input: Json): State {
   const kind = choice(input, 'kind', 'agent', 'skill', 'mcp')
-  const state: State = { kind, ...goal(input), confirmed: [], rejected: [] }
+  const state: State = { kind, ...goal(input, kind), confirmed: [], rejected: [] }
   const common = ['requestId', 'creationId', 'kind', 'goal', 'forbidden']
   if (kind === 'agent') {
     state.forbidden = plain(retainedLimits('', state.forbidden, state.goal), 1024)
@@ -67,6 +75,11 @@ export function stamp(base: Base) {
 }
 export function prompt(state: State) {
   // This is the entire outbound payload. Never add a draft, prior answer or other session fields.
+  if (state.kind === 'mcp')
+    return (
+      '只返回 JSON。按目标为一个 MCP 工具建议 serviceId（2-48 位小写字母、数字、下划线或连字符，避开 stock 和 procurement）和 name（2-56 位小写字母、数字或下划线），均以字母开头。逐字沿用目标中的 method（GET 或 POST）、path（相对路径）、parameters（全部输入名，按原顺序）、fields（所需返回字段名），后两项为非空字符串数组。缺少依据或违反禁止操作时只返回含 requirement 字符串的 JSON 对象，说明待补信息。禁止编造接口、调用工具或返回其他字段。\n' +
+      JSON.stringify(goal(state, state.kind))
+    )
   return (
     (state.skillDraft
       ? skillInstruction
@@ -75,6 +88,12 @@ export function prompt(state: State) {
         : '仅返回 JSON，title 助手名称、prompt 职责和 instructions 交付说明均为字符串。未明确范围、时间、时区和口径放入 questions 字符串数组。可选 samples [{question,contains}]、resources [{kind:skill|tool|soul|agent|knowledge,query,reason}] 与未确认的 requirements。纯文本不推荐工具。禁止执行、发送、调度或提供资源编号。\n') +
     JSON.stringify({ goal: state.goal, forbidden: state.forbidden })
   )
+}
+export function mcpSuggestion(answer: string, state: State) {
+  const value = parseObject(answer)
+  if (!isMcpSuggestion(value, state.goal)) throw Failure.invalid()
+  if ('requirement' in value) plain(value.requirement, 500)
+  return value
 }
 export const fields = ['title', 'prompt', 'instructions'] as const
 export function suggestions(answer: string, state: State, base: Base) {

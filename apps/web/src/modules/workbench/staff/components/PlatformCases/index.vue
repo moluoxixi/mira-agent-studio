@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowRight, Plus, RefreshCw } from '@lucide/vue'
 import { can } from '../../../../../utils/request/platform.ts'
@@ -134,14 +137,13 @@ async function save() {
       <strong>可见事项 · {{ employee.cases.length }}</strong>
       <Btn
         v-if="['trial', 'active'].includes(employee.state) && available.length"
-        class="primary"
+        type="primary"
         :why="wait"
         @click="start('open')"
         ><Plus />{{ employee.state === 'trial' ? '试岗交办' : '新建交办' }}</Btn
       >
       <Btn
         v-else-if="['trial', 'active'].includes(employee.state) && can('staff.assign')"
-        class="secondary"
         :why="wait"
         @click="$emit('profile')"
         >先绑定派工<ArrowRight
@@ -156,17 +158,22 @@ async function save() {
     </p>
     <label class="p-field" v-if="employee.cases.length">
       选择事项
-      <select :value="file?.caseId ?? ''" @change="view(($event.target as HTMLSelectElement).value)">
-        <option value="" hidden>按事项号查看办理记录</option>
-        <option v-for="c in employee.cases" :key="c.caseId" :value="c.caseId">
-          {{ c.trial ? '试岗' : '日常' }} · {{ statuses[c.state] ?? '查看进度' }} · {{ c.caseId }}
-        </option>
-      </select>
+      <BaseSelect
+        :value="file?.caseId ?? null"
+        placeholder="按事项号查看办理记录"
+        @update:value="view($event)"
+        :options="[
+          ...employee.cases.map((c) => ({
+            value: c.caseId,
+            label: (c.trial ? '试岗' : '日常') + ' · ' + (statuses[c.state] ?? '查看进度') + ' · ' + c.caseId,
+          })),
+        ]"
+      />
     </label>
     <template v-if="file">
       <div class="p-between">
         <strong>{{ statuses[file.state] }} · 第 {{ file.rounds.length }} 轮</strong>
-        <Btn class="secondary" :why="wait" @click="view(file.caseId)"><RefreshCw />查看最新进展</Btn>
+        <Btn :why="wait" @click="view(file.caseId)"><RefreshCw />查看最新进展</Btn>
       </div>
       <p class="p-muted">办理截止 {{ formatTime(file.dueMs) }}（北京时间）</p>
       <PlatformCaseCost
@@ -175,9 +182,7 @@ async function save() {
         :case-id="file.caseId"
       />
       <div v-if="file.purchase && can('enterprise.receipt')" class="p-row">
-        <Btn class="secondary" :why="wait" @click="go('business/staff/' + file.caseId)"
-          >核对采购与发货<ArrowRight
-        /></Btn>
+        <Btn :why="wait" @click="go('business/staff/' + file.caseId)">核对采购与发货<ArrowRight /></Btn>
         <span v-if="file.purchase.retryable" class="p-muted">企业确认未受理，请按原业务号重试。</span>
       </div>
       <div v-if="file.answer" class="answer">
@@ -200,62 +205,67 @@ async function save() {
       <div v-if="!mode" class="p-row">
         <template v-if="['failed', 'review'].includes(file.state) && !file.purchase?.retryable">
           <Btn
-            class="secondary"
             :why="wait || (Date.now() >= file.dueMs && '本事项已过期，请核对原结果后另行交办')"
             @click="start('supply')"
             >补充资料</Btn
           >
           <Btn
-            class="secondary"
             :why="wait || (Date.now() >= file.dueMs && '本事项已过期，请核对原结果后另行交办')"
             @click="start('continue')"
             >继续办理</Btn
           >
           <Btn
             v-if="file.state === 'review' && file.answer && can('jobs.read')"
-            class="primary"
+            type="primary"
             :why="wait"
             @click="start('verify')"
             >核验并结案</Btn
           >
         </template>
-        <Btn v-if="canClose" class="primary" :why="wait" @click="start('close')">人工结案</Btn>
+        <Btn v-if="canClose" type="primary" :why="wait" @click="start('close')">人工结案</Btn>
       </div>
     </template>
     <section class="p-stack" v-if="mode" @input="ui.dirty = true">
       <h3>{{ labels[mode] }}</h3>
       <label v-if="mode === 'open'" class="p-field"
-        >执行身份与助手版本<select v-model="role" @change="purchase = false">
-          <option v-for="a in available" :key="a.assignmentId" :value="a.assignmentId">
-            {{ roleLabel(a) }}
-          </option>
-        </select></label
-      >
+        >执行身份与助手版本<BaseSelect
+          v-model:value="role"
+          @update:value="
+            () => {
+              purchase = false
+              ui.dirty = true
+            }
+          "
+          :options="available.map((a) => ({ value: a.assignmentId, label: roleLabel(a) }))"
+      /></label>
       <label class="p-field"
         >{{ needsEvidence ? '核实依据' : '本轮办理要求'
-        }}<textarea
-          rows="4"
-          v-model="text"
+        }}<NInput
+          type="textarea"
+          :rows="4"
+          v-model:value="text"
           :maxlength="needsEvidence ? 2000 : 16000"
           :placeholder="needsEvidence ? '说明实际核对的材料与结论' : '仅填写本轮需要处理的信息'"
         />
       </label>
-      <label v-if="canPurchase" class="p-row"
-        ><input type="checkbox" v-model="purchase" />按岗位授权办理采购、预留和发货</label
+      <NCheckbox v-if="canPurchase" v-model:checked="purchase" @update:checked="ui.dirty = true"
+        >按岗位授权办理采购、预留和发货</NCheckbox
       >
       <p v-if="canPurchase && purchase" class="p-muted">
         每一步都需主管确认。交办后在本事项中核对原单和执行结果。
       </p>
-      <label v-if="!needsEvidence && can('staff.memory')" class="p-row"
-        ><input type="checkbox" v-model="memory" />允许使用当前身份范围内经核实的记忆</label
+      <NCheckbox
+        v-if="!needsEvidence && can('staff.memory')"
+        v-model:checked="memory"
+        @update:checked="ui.dirty = true"
+        >允许使用当前身份范围内经核实的记忆</NCheckbox
       >
       <label v-if="trackTime" class="p-field"
         >各轮人工处理总用时（分钟，可选）
-        <input
-          v-model.trim="reviewMinutes"
-          inputmode="decimal"
+        <TrimInput
+          v-model="reviewMinutes"
           placeholder="含补件与核验用时"
-          @input="ui.dirty = true"
+          :input-props="{ inputmode: 'decimal' }"
         />
         <small class="p-muted">请按实际记录填写，最多三位小数。留空时不估算节省时间。</small>
       </label>
@@ -263,9 +273,9 @@ async function save() {
         下一轮使用独立任务，默认不带入上轮回答。
       </p>
       <div class="p-actions">
-        <Btn class="secondary" :why="wait" @click="cancel">取消</Btn>
+        <Btn :why="wait" @click="cancel">取消</Btn>
         <Btn
-          class="primary"
+          type="primary"
           :why="
             wait ||
             (invalidTime && '请填写非负分钟数，最多三位小数，或留空') ||

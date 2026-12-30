@@ -5,6 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { stack, portalClient, lookup, approve, confirmed, startConsent } from './stack.mjs'
 import { random, data, eventually } from './support.mjs'
 import { serveGateway } from '../../services/gateway/src/main.ts'
+import { FirstUse } from '../../services/gateway/src/first-use.ts'
+import { installJournal } from '../../services/gateway/src/schema.ts'
 const ask = async (p, sku = 'MILK-01') => (await p.call('stock_lookup', { sku })).error.data.elicitations[0]
 const status = async (p, i) =>
   (await p.rpc('mira/interactions/status', { interactionId: i.elicitationId })).data
@@ -328,6 +330,51 @@ test('AC29/76 保留旧轮的真实授权回调直到下一轮，回放和失序
   assert.equal(s.count('applications'), 1)
   assert.equal(s.count('dispatch'), 1)
   assert.equal(s.gdb.prepare("SELECT count(*) n FROM audit WHERE kind='issued'").get().n, 1)
+})
+
+test('AC76 进程内待领分批核对，跨批清理仍复核续期并且只可领取一次', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 100000 })
+  const db = new DatabaseSync(':memory:')
+  installJournal(db)
+  const cleaned = []
+  const first = new FirstUse({
+    db,
+    cfg: {},
+    check() {},
+    write(action) {
+      // Another writer renewed this claim between inspection and the fenced write.
+      db.exec("UPDATE interactions SET expires=300 WHERE id='renewed'")
+      return action()
+    },
+    audit(kind, id) {
+      if (kind === 'first_cleanup_done') cleaned.push(id)
+    },
+  })
+  t.after(() => {
+    first.close()
+    db.close()
+  })
+  db.exec("INSERT INTO calls VALUES('call','test','d','owner','read','hash',NULL,1,'processing',1,NULL)")
+  const add = db.prepare(
+    "INSERT INTO interactions VALUES(?,'call','d','owner','actor','test','test','read','ready',1,200,NULL,'hash','test','auth',NULL,?)",
+  )
+  const ids = ['expire', ...Array.from({ length: 63 }, (_, i) => 'live' + i), 'cancel', 'renewed']
+  for (const [i, id] of ids.entries()) {
+    add.run(id, i + 1)
+    first.put(id, { expires: id === 'expire' ? 102 : 200, domain: 'd', token: random(), until: 0 })
+  }
+  const reads = t.mock.method(db, 'prepare')
+  t.mock.timers.tick(1000)
+  assert.ok(reads.mock.callCount() <= 4) // Two metadata batches, plus expiry and cleanup scans.
+  assert.deepEqual(cleaned, [])
+  db.exec("UPDATE interactions SET state='cancelled' WHERE id='cancel'")
+  db.exec("UPDATE interactions SET state='consumed', expires=100 WHERE id='renewed'")
+  t.mock.timers.tick(2000)
+  assert.deepEqual(cleaned.sort(), ['cancel', 'expire'])
+  assert.equal(first.take('cancel'), undefined)
+  assert.ok(first.take('live62'))
+  assert.equal(first.take('live62'), undefined)
+  assert.ok(first.take('renewed'))
 })
 
 test('AC76/79 无流量时分别清理到期的交互和材料，保留有效轮及归属不明的隔离记录', async (t) => {

@@ -21,9 +21,10 @@ export function enterpriseChoices() {
 export async function beginEnterpriseLogin(tenant: string, path: string, switching = false) {
   const returnTo = ['home', 'chat', 'tasks', 'knowledge', 'business'].includes(path) ? path : 'home'
   if (switching && !enterpriseChoices().includes(tenant)) throw Error('企业切换范围已变化，请刷新后再试。')
+  const selected = tenant.trim() || undefined
   const response = switching
     ? await endSession(identityEndpoints.login, { tenant, returnTo: 'home', switch: true })
-    : await post(identityEndpoints.login, { tenant: tenant.trim() || undefined, returnTo })
+    : await post(identityEndpoints.login, { tenant: selected, requiresTenant: !!selected, returnTo })
   const url = issuerAddress(response.url)
   if (!url) throw Error('登录地址不可用')
   return url.href

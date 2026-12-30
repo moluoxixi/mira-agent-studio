@@ -3,6 +3,21 @@ import assert from 'node:assert/strict'
 import { checkRows, parseCheck, readCheck, reportMessage, checkBinding, trialRows } from './checks.ts'
 import { agentTabs } from './permission.ts'
 
+test('助手栏目只列出当前身份有权查看的选项，每个栏目有自己的操作说明', () => {
+  const all = agentTabs(() => true, 'sales')
+  assert.deepEqual([...new Set(all.map((tab) => tab.group))], ['日常使用', '发布管理'])
+  assert.equal(new Set(all.map((tab) => tab.intro)).size, all.length)
+  const personal = agentTabs(
+    (key) => ['agents.available', 'grants.list', 'deployments.list'].includes(key),
+    null,
+  )
+  assert.deepEqual(
+    personal.map((tab) => tab.key),
+    ['available', 'deployments'],
+  )
+  assert.match(personal[1].intro, /投放/)
+})
+
 const binding = {
   serviceId: 'branches',
   version: 1,

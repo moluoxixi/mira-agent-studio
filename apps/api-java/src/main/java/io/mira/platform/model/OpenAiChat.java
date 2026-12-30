@@ -157,14 +157,14 @@ public final class OpenAiChat {
             answer.append(value);
             if (answer.indexOf(token, from) >= 0) throw Failure.malformed();
             if (value.isEmpty() || Character.isHighSurrogate(answer.charAt(answer.length() - 1))) return;
-            long now = System.nanoTime();
-            if (next == 0 || now >= next) {
+            if (next == 0 || System.nanoTime() >= next) {
                 String text = answer.toString();
                 // Hold a possible credential split between two network frames.
                 int start = text.indexOf(token.charAt(0), Math.max(0, text.length() - token.length() + 1));
                 while (start >= 0 && !token.startsWith(text.substring(start))) start = text.indexOf(token.charAt(0), start + 1);
                 if (start != 0) publish.accept(start < 0 ? text : text.substring(0, start));
-                next = now + 150_000_000L;
+                // A slow snapshot must not make every buffered delta due for another write.
+                next = System.nanoTime() + 150_000_000L;
             }
         }
 

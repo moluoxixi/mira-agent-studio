@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowLeft, ArrowRight, ExternalLink, RefreshCw, Search, ShieldCheck } from '@lucide/vue'
 import { current, go } from '../../../../../router/navigation.ts'
@@ -246,10 +249,8 @@ onMounted(reload)
         </p>
       </div>
       <div class="p-row">
-        <Btn v-if="jobId" class="secondary" @click="go('business')"><ArrowLeft />全部回执</Btn>
-        <Btn class="secondary" :why="wait" @click="reload"
-          ><RefreshCw />{{ jobId ? '核对原单' : '刷新' }}</Btn
-        >
+        <Btn v-if="jobId" @click="go('business')"><ArrowLeft />全部回执</Btn>
+        <Btn :why="wait" @click="reload"><RefreshCw />{{ jobId ? '核对原单' : '刷新' }}</Btn>
       </div>
     </header>
     <p v-if="error" class="p-error" role="alert">
@@ -258,20 +259,24 @@ onMounted(reload)
     <p v-if="success" class="p-success" role="status">{{ success }}</p>
     <template v-if="!jobId">
       <form class="p-panel p-row" @submit.prevent="search">
-        <select v-model="lookupType" aria-label="查单方式" @change="clearLookup">
-          <option value="operationId">原业务号</option>
-          <option value="receiptId">仓储回执号</option>
-        </select>
-        <input
-          id="business-number"
-          v-model="lookup"
+        <BaseSelect
+          v-model:value="lookupType"
+          aria-label="查单方式"
+          @update:value="clearLookup"
+          :options="[
+            { value: 'operationId', label: '原业务号' },
+            { value: 'receiptId', label: '仓储回执号' },
+          ]"
+        />
+        <NInput
+          v-model:value="lookup"
           maxlength="96"
-          :aria-label="lookupLabel"
           :placeholder="'输入完整' + lookupLabel"
           @input="searched = undefined"
+          :input-props="{ id: 'business-number', 'aria-label': lookupLabel }"
         />
         <Btn
-          class="primary"
+          type="primary"
           :why="wait || (!lookup.trim() && '请填写' + lookupLabel + '后查询')"
           @click="search"
           ><Search />查单</Btn
@@ -302,7 +307,6 @@ onMounted(reload)
         </dl>
         <Btn
           v-if="can('jobs.read') && searched.tool !== 'purchase_fulfillment'"
-          class="secondary"
           @click="go('business/' + searched.jobId)"
           >查看当前进度<ArrowRight
         /></Btn>
@@ -310,28 +314,27 @@ onMounted(reload)
       <section v-if="can('jobs.list')" class="p-panel p-stack">
         <h2>最近业务</h2>
         <p class="p-muted" v-if="busy">正在读取业务记录…</p>
-        <p class="p-muted" v-else-if="!jobs.length && !error">
-          暂无记录。在对话中选择仓储工具，相关申请和回执会显示在这里。
-        </p>
-        <button class="entry" v-for="item in jobs" :key="item.jobId" @click="go('business/' + item.jobId)">
+        <div class="p-between" v-else-if="!jobs.length && !error">
+          <p class="p-muted">暂无记录。在对话中选择仓储工具，相关申请和回执会显示在这里。</p>
+          <Btn v-if="can('jobs.submit') && can('agents.available')" @click="go('chat')">
+            前往对话<ArrowRight />
+          </Btn>
+        </div>
+        <Btn text class="entry" v-for="item in jobs" :key="item.jobId" @click="go('business/' + item.jobId)">
           <span
             ><strong>{{ businessSummaryLabel(item.tool) }}</strong
             ><small>{{ item.agentId }} · {{ new Date(item.updatedMs).toLocaleString('zh-CN') }}</small></span
           >
           <span class="p-badge">{{ jobStates[item.state] ?? '查看进度' }}</span><ArrowRight />
-        </button>
+        </Btn>
       </section>
     </template>
     <template v-else-if="job">
       <section class="p-panel p-stack">
         <div class="p-between">
           <h2>{{ job.agentId }} 的{{ caseId ? '岗位事项' : '任务' }}</h2>
-          <Btn v-if="caseId" class="secondary" @click="go('staff/' + job.staffId)"
-            >返回岗位<ArrowRight
-          /></Btn>
-          <Btn v-else-if="can('jobs.read')" class="secondary" @click="go('chat/job/' + jobId)"
-            >返回对话<ArrowRight
-          /></Btn>
+          <Btn v-if="caseId" @click="go('staff/' + job.staffId)">返回岗位<ArrowRight /></Btn>
+          <Btn v-else-if="can('jobs.read')" @click="go('chat/job/' + jobId)">返回对话<ArrowRight /></Btn>
         </div>
         <p v-if="job.text" class="prompt">{{ job.text }}</p>
         <div v-if="purchase" class="p-row steps" aria-label="采购流程">
@@ -355,33 +358,37 @@ onMounted(reload)
         <div v-if="registered" class="p-form">
           <label class="p-field" v-for="parameter in registered.parameters" :key="parameter.name">
             {{ fieldLabels[parameter.name] ?? parameter.name }}
-            <select v-model="selected[parameter.name]">
-              <option value="">请选择</option>
-              <option v-for="value in parameter.choices" :key="value" :value="value">{{ value }}</option>
-            </select>
+            <BaseSelect
+              v-model:value="selected[parameter.name]"
+              @update:value="ui.dirty = true"
+              :options="[
+                { value: '', label: '请选择' },
+                ...parameter.choices.map((value) => ({ value, label: value })),
+              ]"
+            />
           </label>
         </div>
         <div class="p-form" v-else-if="!purchase || job.purchaseStep === 'purchase'">
           <label class="p-field" v-if="purchase"
-            >采购单号<input v-model="reference" maxlength="96" placeholder="企业采购参考号"
+            >采购单号<NInput v-model:value="reference" maxlength="96" placeholder="企业采购参考号"
           /></label>
           <label class="p-field" v-if="purchase"
-            >收货点<input v-model="destination" maxlength="96" placeholder="企业登记的收货点编码"
+            >收货点<NInput v-model:value="destination" maxlength="96" placeholder="企业登记的收货点编码"
           /></label>
           <label v-if="job.tool === 'get_outbound' || cancelling" class="p-field"
-            >{{ cancelling ? '要撤销的原出库单号' : '原业务号' }}<input v-model="original" maxlength="96"
+            >{{ cancelling ? '要撤销的原出库单号' : '原业务号'
+            }}<NInput v-model:value="original" maxlength="96"
           /></label>
           <label v-else class="p-field"
-            >商品编码<input v-model="sku" maxlength="32" placeholder="填写企业商品编码"
+            >商品编码<NInput v-model:value="sku" maxlength="32" placeholder="填写企业商品编码"
           /></label>
           <label v-if="job.tool === 'submit_outbound' || purchase" class="p-field"
-            >{{ purchase ? '采购数量' : '出库数量'
-            }}<input type="number" v-model.number="quantity" min="1" max="20"
+            >{{ purchase ? '采购数量' : '出库数量' }}<BaseNumber v-model="quantity" :min="1" :max="20"
           /></label>
         </div>
         <div class="p-actions">
           <Btn
-            class="primary"
+            type="primary"
             :why="wait || (locked && '请先核对原单，确认状态后可继续') || (!args && instructions.why)"
             @click="act('prepare')"
             >{{ instructions.label }}</Btn
@@ -450,19 +457,17 @@ onMounted(reload)
         </p>
         <div v-if="!locked" class="p-actions">
           <template v-if="state.next === 'confirm' && can('enterprise.confirm') && canChange">
-            <Btn class="secondary" :why="wait" @click="act('reject')">{{
-              cancelling ? '放弃撤单' : '取消申请'
-            }}</Btn>
-            <Btn class="primary" :why="wait" @click="act('confirm')">{{
+            <Btn :why="wait" @click="act('reject')">{{ cancelling ? '放弃撤单' : '取消申请' }}</Btn>
+            <Btn type="primary" :why="wait" @click="act('confirm')">{{
               purchase ? '确认' + stepLabel : cancelling ? '确认撤单内容' : '确认出库内容'
             }}</Btn>
           </template>
-          <Btn v-else-if="canRetry" class="primary" :why="wait" @click="act('retry')"
+          <Btn v-else-if="canRetry" type="primary" :why="wait" @click="act('retry')"
             >按原号重试{{ stepLabel }}</Btn
           >
           <Btn
             v-else-if="!purchase && state.next === 'dispatch' && canChange"
-            class="primary"
+            type="primary"
             :why="wait"
             @click="act('dispatch')"
             >{{ cancelling ? '提交撤单' : '提交至企业' }}</Btn
@@ -471,7 +476,7 @@ onMounted(reload)
             <a v-if="authUrl" :href="authUrl" target="_blank" rel="noopener noreferrer"
               >前往企业授权 <ExternalLink
             /></a>
-            <Btn class="primary" :why="wait || authBlocked" @click="act('continue')">已授权，继续办理</Btn>
+            <Btn type="primary" :why="wait || authBlocked" @click="act('continue')">已授权，继续办理</Btn>
           </template>
           <div
             v-else-if="receipt.status === 'succeeded' && job.state === 'receipt' && can('jobs.resume')"
@@ -489,11 +494,11 @@ onMounted(reload)
               按回执办结会直接使用本单结果，不再调用模型。让助手汇总会在原任务下发起一次新的模型调用，可能产生费用。
             </p>
             <div class="p-actions">
-              <Btn class="secondary" v-if="!caseId && can('models.use')" :why="wait" @click="act('resume')"
+              <Btn v-if="!caseId && can('models.use')" :why="wait" @click="act('resume')"
                 >{{ job.reviewPending ? '继续复核与汇总' : job.files?.length ? '继续分析附件' : '让助手汇总'
                 }}<ArrowRight
               /></Btn>
-              <Btn v-if="!finishBlocked" class="primary" :why="wait" @click="act('finish')">按回执办结</Btn>
+              <Btn v-if="!finishBlocked" type="primary" :why="wait" @click="act('finish')">按回执办结</Btn>
             </div>
           </div>
         </div>
@@ -517,7 +522,7 @@ onMounted(reload)
   color: var(--purple);
   font-weight: 600;
 }
-.entry {
+:deep(.entry) {
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -528,7 +533,7 @@ onMounted(reload)
   padding: 14px 4px;
   white-space: normal;
 }
-.entry:hover {
+:deep(.entry:hover) {
   color: var(--purple);
 }
 .entry small,

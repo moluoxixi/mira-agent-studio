@@ -58,6 +58,60 @@ test('T64 创建回执只含定位信息，建议不能夹带工具、凭据或�
   assert.ok(!isCreationReceipt(ready))
 })
 
+test('MCP 建议只提供有依据的表单字段或待补信息，不能指定连接、凭据、样例或风险', () => {
+  const row = {
+    creationId: 'mcp',
+    revision: 3,
+    batch: 2,
+    origin: 'call',
+    kind: 'mcp',
+    goal: 'GET /branches\n输入 store\n返回 sku, available',
+    forbidden: '不写入',
+    state: 'ready',
+    confirmed: [],
+    call: {
+      modelId: 'basic',
+      modelVersion: 1,
+      processor: 'local',
+      fields: ['goal', 'forbidden'],
+      payer: 'admin',
+      space: 'sales',
+      maxE8: 100,
+      expiresMs: 123,
+      billing: 'settled',
+      amountE8: 10,
+    },
+  }
+  const tool = {
+    serviceId: 'branches',
+    name: 'stock_by_store',
+    method: 'GET',
+    path: '/branches',
+    parameters: ['store'],
+    fields: ['sku'],
+  }
+  assert.ok(isCreationProgress({ ...row, mcpSuggestion: tool }))
+  assert.ok(isCreationProgress({ ...row, goal: '查库存', mcpSuggestion: { requirement: '请提供登记操作' } }))
+  assert.ok(!isCreationProgress({ ...row, goal: '查库存', mcpSuggestion: tool }))
+  assert.ok(!isCreationProgress({ ...row, state: 'cancelled', mcpSuggestion: tool }))
+  assert.ok(!isCreationProgress({ ...row, suggestions: { title: '库存' }, mcpSuggestion: tool }))
+  for (const patch of [
+    { serviceId: 'procurement' },
+    { name: 'bad id' },
+    { method: 'POST' },
+    { path: '/branch' },
+    { fields: ['sku', 'sku'] },
+    { fields: ['cost'] },
+    { parameters: ['stor'] },
+    { fields: [] },
+    { connectionId: 'admin' },
+    { effect: 'read' },
+    { sample: { store: 'demo' } },
+    { requirement: '混合' },
+  ])
+    assert.ok(!isCreationProgress({ ...row, mcpSuggestion: { ...tool, ...patch } }))
+})
+
 test('T66 文件差异只能来自当前技能修订，拒绝同径、越界、受保护文件或命令', () => {
   const row = {
     creationId: 'draft',

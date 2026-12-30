@@ -37,6 +37,15 @@ test('只注册正式工作台的菜单和深链，空分组不展示', () => {
     navigation(() => false, null).flatMap((g) => g.items.map((i) => i.key)),
     ['home'],
   )
+  const keys = (query: string) => navigation(all, 'A', query).flatMap((g) => g.items.map((i) => i.key))
+  assert.deepEqual(keys(' 技能 '), ['skills'])
+  assert.deepEqual(keys('助手'), ['agents', 'a2a'])
+  assert.deepEqual(keys('aGeNt'), ['agents'])
+  assert.deepEqual(
+    navigation(() => false, 'A', '助手'),
+    [],
+  )
+  assert.deepEqual(navigation(all, null, '技能'), [])
   assert.throws(() => platformRoutes([...routes, routes[0]]), /无效页面/)
   for (const key of ['team', 'changes', 'gateway', 'platform'])
     assert.throws(() => platformRoutes([{ ...routes[0], key }]), /无效页面/)
@@ -64,6 +73,9 @@ test('手输或刷新地址只受理已登记的确切目标，旧入口和多�
     'souls/s',
     'authoring/site/2',
     'catalog/skill/k/3',
+    'catalog/health',
+    'connections/a2a',
+    'environments/E3/1',
   ])
     assert.equal(resolve(path, all, 'A')?.key, path.split('/')[0], path)
   for (const path of [
@@ -77,6 +89,11 @@ test('手输或刷新地址只受理已登记的确切目标，旧入口和多�
     'platform',
     'edit/new/A',
     'connections/B',
+    'connections/a2a/all',
+    'environments/E5/1',
+    'environments/E3/0',
+    'environments/E3/99999999999999999999',
+    'catalog/health/other',
     'use/a/A',
     'home/team',
     'reviews/1',
@@ -114,6 +131,9 @@ test('授权只对具体操作生效，根页面可见不代表可读深链', ()
     ['governance/c', 'governance.list'],
     ['catalog/soul/s/1', 'catalog.list'],
     ['quota/q', 'budget.quota'],
+    ['catalog/health', 'catalog.list'],
+    ['connections/a2a', 'connections.list'],
+    ['environments/E3/1', 'runtime.bind'],
   ]) {
     const can = (value: string) => value === permission
     assert.ok(resolve(path.split('/')[0], can, 'A'), path)
@@ -125,6 +145,9 @@ test('授权只对具体操作生效，根页面可见不代表可读深链', ()
     'agents/drafts',
     'agents/versions',
     'catalog/skill/s/1',
+    'connections/a2a',
+    'catalog/health',
+    'environments/E3/1',
   ])
     assert.equal(resolve(path, all, null), undefined, path)
 })
@@ -232,6 +255,9 @@ test('页面加载失败时保留未保存的草稿，提供手动刷新提示',
   const { lazyView } = read('router/lazyView.ts')
   const failure = Error('页面资源离线')
   const app = createSSRApp(lazyView(() => Promise.reject(failure)))
+  imports['naive-ui'] = await import('naive-ui')
+  imports['components/ControlHint/index.vue'] = read('components/ControlHint/index.vue', true)
+  app.component('Btn', read('components/BaseButton/index.vue', true).default)
   const errors: unknown[] = []
   app.config.errorHandler = (error) => errors.push(error)
   const html = await renderToString(app)
@@ -239,5 +265,6 @@ test('页面加载失败时保留未保存的草稿，提供手动刷新提示',
   assert.match(html, /role="alert"/)
   assert.match(html, /先保留草稿/)
   assert.match(html, /刷新页面/)
+  assert.match(html, /<button[^>]*type="button"/)
   assert.equal(studio.ui.dirty, true)
 })
