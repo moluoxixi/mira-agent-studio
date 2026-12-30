@@ -1,3 +1,4 @@
+import { materialWarning, type ProposedTool } from './mcp.ts'
 import { isSkillRequirements, skillRequirementsFile, type SkillRequirements } from './skills.ts'
 
 export type CreationKind = 'agent' | 'skill' | 'mcp'
@@ -9,6 +10,10 @@ export type CreationSupport = {
   resources?: { kind: 'agent' | 'soul' | 'skill' | 'tool' | 'knowledge'; query: string; reason: string }[]
 }
 export type CreationDraft = { agentId: string; draftId: string; revision: number }
+export type McpFormSuggestion = Pick<ProposedTool, 'name' | 'method' | 'path' | 'parameters' | 'fields'> & {
+  serviceId: string
+}
+export type McpSuggestion = McpFormSuggestion | { requirement: string }
 export type SkillDraftPin = { id: string; revision: number; digest: string }
 export type SkillFileSuggestion =
   | { path: string; action: 'add'; text: string }
@@ -40,12 +45,10 @@ export type CreationCommands = {
       | { step: 'prepare'; modelId: string; modelVersion: number; focus?: 'instructions' }
       | { step: 'send'; batch: number }
     )
-  accept: Change & {
-    batch: number
-    draftRevision: number
-  } & (
-      | { accepted: CreationField[]; rejected: CreationField[] }
-      | { accepted: string[]; rejected: string[]; draftDigest: string }
+  accept: Change & { batch: number } & (
+      | { draftRevision: number; accepted: CreationField[]; rejected: CreationField[] }
+      | { draftRevision: number; accepted: string[]; rejected: string[]; draftDigest: string }
+      | { mcpDecision: 'apply' | 'reject' }
     )
 }
 export type CreationReceipt = {
@@ -90,6 +93,7 @@ export type CreationProgress = CreationReceipt &
     call?: CreationCall
     suggestions?: Partial<Record<CreationField, string>>
     fileSuggestions?: SkillFileSuggestion[]
+    mcpSuggestion?: McpSuggestion
     preserved?: string[]
   }
 
@@ -254,6 +258,55 @@ export function isCreationSupport(row: unknown): row is CreationSupport {
         )))
   )
 }
+export function mcpMaterialWarning(value: string) {
+  const normalized = value.normalize('NFKC').replace(/[\u200b-\u200f\ufeff]/g, '')
+  return (
+    materialWarning(normalized) ||
+    (/:\/\/|\b(?:token|secret|key)["']?\s*[:=]/i.test(normalized)
+      ? '请删除主机地址和凭据，只保留方法、相对路径与字段名。'
+      : '')
+  )
+}
+export function isMcpSuggestion(value: unknown, goal: string): value is McpSuggestion {
+  if (record(value, ['requirement']))
+    return (
+      typeof value.requirement === 'string' &&
+      value.requirement.length <= 500 &&
+      !mcpMaterialWarning(value.requirement)
+    )
+  if (!record(value, ['serviceId', 'name', 'method', 'path', 'parameters', 'fields'])) return false
+  const { serviceId, name, method, path } = value
+  const names = new Set(goal.match(/[A-Za-z0-9_]+/g))
+  const listed = (items: unknown, max: number): items is string[] =>
+    Array.isArray(items) &&
+    items.length > 0 &&
+    items.length <= max &&
+    new Set(items).size === items.length &&
+    items.every(
+      (item) =>
+        typeof item === 'string' &&
+        /^[A-Za-z][A-Za-z0-9_]{0,47}$/.test(item) &&
+        !/^(constructor|prototype|secret)$/i.test(item) &&
+        names.has(item),
+    )
+  return (
+    typeof serviceId === 'string' &&
+    /^[a-z][a-z0-9_-]{1,47}$/.test(serviceId) &&
+    serviceId !== 'stock' &&
+    serviceId !== 'procurement' &&
+    typeof name === 'string' &&
+    /^[a-z][a-z0-9_]{1,55}$/.test(name) &&
+    (method === 'GET' || method === 'POST') &&
+    typeof path === 'string' &&
+    /^\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+){0,7}$/.test(path) &&
+    Array.from(goal.matchAll(/(?:^|[\s，。；：])(GET|POST)\s+(\/[\w/-]+)(?=$|[\s,;，。；])/g)).some(
+      ([, verb, route]) => verb === method && route === path,
+    ) &&
+    listed(value.parameters, 12) &&
+    listed(value.fields, 24) &&
+    !mcpMaterialWarning([serviceId, name, path, ...value.parameters, ...value.fields].join('\n'))
+  )
+}
 export function isCreationProgress(row: unknown): row is CreationProgress {
   if (
     !record(row, [
@@ -268,6 +321,7 @@ export function isCreationProgress(row: unknown): row is CreationProgress {
       'support',
       'focus',
       'fileSuggestions',
+      'mcpSuggestion',
       'preserved',
     ]) ||
     !validStamp(row) ||
@@ -277,7 +331,15 @@ export function isCreationProgress(row: unknown): row is CreationProgress {
     !['agent', 'skill', 'mcp'].some((kind) => row.kind === kind) ||
     (row.kind === 'agent') !== 'draft' in row ||
     ('skillDraft' in row && row.kind !== 'skill') ||
-    ('batch' in row && !('draft' in row || 'skillDraft' in row)) ||
+    ('batch' in row && row.kind !== 'mcp' && !('draft' in row || 'skillDraft' in row)) ||
+    ('mcpSuggestion' in row &&
+      (row.kind !== 'mcp' ||
+        (row.state !== 'ready' && row.state !== 'completed') ||
+        !validCall(row.call) ||
+        row.call.billing !== 'settled' ||
+        typeof row.goal !== 'string' ||
+        !isMcpSuggestion(row.mcpSuggestion, row.goal) ||
+        (row.state === 'completed' && 'requirement' in row.mcpSuggestion))) ||
     ('preserved' in row &&
       (!('skillDraft' in row) ||
         !Array.isArray(row.preserved) ||
@@ -302,6 +364,7 @@ export function isCreationProgress(row: unknown): row is CreationProgress {
   )
     return false
   if (row.state !== 'ready') return !('suggestions' in row || 'fileSuggestions' in row)
+  if (row.kind === 'mcp') return 'mcpSuggestion' in row && !('suggestions' in row || 'fileSuggestions' in row)
   if (row.kind === 'skill') {
     if (
       'suggestions' in row ||

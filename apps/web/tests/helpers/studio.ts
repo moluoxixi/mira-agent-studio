@@ -83,6 +83,7 @@ export function visit(t: TestContext, path: string) {
     return Object.assign(result, { unmount })
   }
   Object.assign(studio, read('composables/useUi.ts'))
+  imports['router/lazyView'] = read('router/lazyView.ts')
   return { mount, current, calls, studio, imports, read, browser }
 }
 

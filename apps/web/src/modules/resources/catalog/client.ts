@@ -114,10 +114,34 @@ export async function compareAssets(kind: Kind, id: string, before: number, afte
     throw Error('版本差异未完整返回，请重新核对')
   return result
 }
-export async function listOffers() {
-  const result = await post(catalogApi.offers)
-  if (!Array.isArray(result.items)) throw Error('未取得完整的分发记录，请刷新')
-  return result.items.map(readOffer)
+export type OfferTotals = { inbound: number; sent: number; pending: number }
+export async function listOffers(view: 'in' | 'out' | 'review', after?: string) {
+  const { items, next, totals } = await post<{ items: unknown[]; next?: string; totals: OfferTotals }>(
+    catalogApi.offers,
+    { view, ...(after ? { after } : {}) },
+  )
+  if (
+    !Array.isArray(items) ||
+    items.length > 50 ||
+    !totals ||
+    ![totals.inbound, totals.sent, totals.pending].every((n) => Number.isSafeInteger(n) && n >= 0)
+  )
+    throw Error('未取得完整的分发记录，请刷新')
+  const rows = items.map(readOffer)
+  if (
+    new Set(rows.map((row) => row.itemId)).size !== rows.length ||
+    (next !== undefined && (rows.length !== 50 || next !== rows.at(-1)?.itemId || next === after))
+  )
+    throw Error('分发记录分页异常，请刷新')
+  return { items: rows, next, totals }
+}
+export async function readDistribution(itemId: string) {
+  const result = await post(catalogApi.offers, { itemId })
+  if (!Array.isArray(result.items) || result.items.length !== 1 || result.next !== undefined)
+    throw new PlatformError(404, 'NOT_VISIBLE')
+  const item = readOffer(result.items[0])
+  if (item.itemId !== itemId) throw new PlatformError(404, 'NOT_VISIBLE')
+  return item
 }
 export type Destination = { spaceId: string; name: string; state: string; gap: string | null }
 export async function listDestinations() {
@@ -139,13 +163,13 @@ export async function listDestinations() {
 export async function copyableFiles({ id, revision }: Asset) {
   const result = await post<{ files: { name: string }[]; revision: number; state: string }>(
     catalogApi.portable,
-    { id, version: revision },
+    { id, version: revision, view: 'files' },
   )
   if (
     result.revision !== revision ||
     result.state !== 'published' ||
     !Array.isArray(result.files) ||
-    result.files.some((f) => !f.name)
+    result.files.some((f) => typeof f?.name !== 'string' || !f.name)
   )
     throw Error('技能版本或配套文件清单不一致')
   return result.files.map((f) => f.name)
@@ -207,10 +231,8 @@ export async function resolveAsset(item: CapabilityDescription, space: string) {
   const { kind, version } = ref
   let id: string
   if ('itemId' in ref) {
-    const rows = (await listOffers()).filter((row) => row.itemId === ref.itemId)
-    const record = rows[0]
+    const record = await readDistribution(ref.itemId)
     if (
-      rows.length !== 1 ||
       !record.localId ||
       record.target !== space ||
       record.version !== version ||

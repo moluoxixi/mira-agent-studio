@@ -30,10 +30,10 @@ function open(next: 'intakes' | 'sites') {
         </p>
       </div>
       <nav v-if="can('sites.list') && can('intakes.list')" class="p-tabs" aria-label="工作类型">
-        <Btn :aria-pressed="page === 'intakes'" @click="open('intakes')"
+        <Btn text :aria-pressed="page === 'intakes'" @click="open('intakes')"
           ><FileStack :size="16" aria-hidden="true" />材料清单</Btn
         >
-        <Btn :aria-pressed="page === 'sites'" @click="open('sites')"
+        <Btn text :aria-pressed="page === 'sites'" @click="open('sites')"
           ><PanelsTopLeft :size="16" aria-hidden="true" />个人网页</Btn
         >
       </nav>

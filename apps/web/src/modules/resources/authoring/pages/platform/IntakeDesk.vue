@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
+import FilePicker from '../../../../../components/FilePicker/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { Check, Plus, RefreshCw, Upload } from '@lucide/vue'
 import type { AgentPath } from '@mira/contracts/platform'
@@ -233,16 +236,17 @@ onMounted(refresh)
       <div class="p-row p-between">
         <h2>我的清单</h2>
         <div class="p-row">
-          <Btn class="secondary" :why="op.reason" aria-label="刷新清单" @click="refresh"
+          <Btn :why="op.reason" aria-label="刷新清单" @click="refresh"
             ><RefreshCw :size="16" aria-hidden="true"
           /></Btn>
-          <Btn v-if="can('intakes.create')" class="secondary" :why="op.reason" @click="select('')"
+          <Btn v-if="can('intakes.create')" :why="op.reason" @click="select('')"
             ><Plus :size="15" aria-hidden="true" />新建</Btn
           >
         </div>
       </div>
       <p v-if="!rows.length && !op.busy" class="p-muted">还没有清单。先选择助手并写下任务要求。</p>
       <Btn
+        text
         v-for="row in rows"
         :key="row.intakeId"
         :aria-pressed="selected === row.intakeId"
@@ -286,15 +290,14 @@ onMounted(refresh)
       >
         <label class="p-field"
           >按顺序补入空位
-          <Btn v-if="op.reason" class="secondary" :why="op.reason">选择原件</Btn>
-          <input
-            v-else
+          <FilePicker
+            :why="op.reason"
             :key="picker"
-            type="file"
             multiple
             accept=".txt,.md,.csv,.tsv,.json,.log,.xlsx,.docx,.pdf"
             @change="filesChanged"
-          />
+            >选择原件</FilePicker
+          >
         </label>
         <span class="p-muted"
           >每批最多 12 份。一次选择 13 份时，先传 12 份，再单独确认第 13 份。每份不超过 10 MiB 且文本不超过 10
@@ -308,12 +311,17 @@ onMounted(refresh)
         >
         <label v-if="selection.later.length" class="p-field"
           >留到第 2 批的原件
-          <Btn v-if="op.reason" class="secondary" :why="op.reason">{{ selection.later[0].name }}</Btn>
-          <select v-else v-model="deferred">
-            <option v-for="(file, i) in staged" :key="i" :value="i">
-              {{ i + 1 }}. {{ file.name }} · {{ size(file.size) }}
-            </option>
-          </select>
+          <Btn v-if="op.reason" :why="op.reason">{{ selection.later[0].name }}</Btn>
+          <BaseSelect
+            v-else
+            v-model:value="deferred"
+            :options="
+              staged.map((file, i) => ({
+                value: i,
+                label: i + 1 + '. ' + file.name + ' · ' + size(file.size),
+              }))
+            "
+          />
         </label>
         <ol v-if="staged.length" :start="current.missing[0]">
           <li v-for="(f, i) in selection.batch" :key="i">{{ f.name }} · {{ size(f.size) }}</li>
@@ -322,11 +330,10 @@ onMounted(refresh)
         <div class="p-actions">
           <span role="status">{{ progress }}</span><Btn
             v-if="staged.length"
-            class="secondary"
             :why="op.reason"
             @click="clearBatch"
             >清空本批</Btn
-          ><Btn class="primary" type="submit" :why="uploadReason"
+          ><Btn type="primary" attr-type="submit" :why="uploadReason"
             ><Upload :size="15" aria-hidden="true" />{{
               selection.later.length
                 ? '上传第 1 批 12 份'
@@ -355,17 +362,16 @@ onMounted(refresh)
       <div class="p-actions">
         <Btn
           v-if="can('intakes.check')"
-          class="secondary"
           :why="op.reason || expiry || (!!staged.length && '请先上传或清空本批原件')"
           @click="inspect"
           >核对清单</Btn
         >
-        <Btn v-if="current.jobId && can('jobs.read')" class="primary" @click="go('tasks/' + current.jobId)"
+        <Btn v-if="current.jobId && can('jobs.read')" type="primary" @click="go('tasks/' + current.jobId)"
           >查看任务</Btn
         >
         <Btn
           v-else-if="!current.jobId && can('intakes.confirm') && can('jobs.submit')"
-          class="primary"
+          type="primary"
           :why="confirmReason"
           @click="confirm"
           >确认并提交任务</Btn
@@ -376,31 +382,37 @@ onMounted(refresh)
       <h2>新建材料清单</h2>
       <label class="p-field"
         >处理助手
-        <Btn v-if="op.reason" class="secondary" :why="op.reason">
+        <Btn v-if="op.reason" :why="op.reason">
           {{ agent ? agent.title + ' · 版本 ' + agent.version + ' · ' + agent.target : '选择处理助手' }}
         </Btn>
-        <select v-else v-model="basis" required>
-          <option value="">选择能接收文件的助手</option>
-          <option v-for="a in agents" :key="a.basisId" :value="a.basisId">
-            {{ a.title }} · 版本 {{ a.version }} · {{ a.target }}
-          </option>
-        </select></label
-      >
+        <BaseSelect
+          v-else
+          v-model:value="basis"
+          required
+          :options="[
+            { value: '', label: '选择能接收文件的助手' },
+            ...agents.map((a) => ({
+              value: a.basisId,
+              label: a.title + ' · 版本 ' + a.version + ' · ' + a.target,
+            })),
+          ]"
+      /></label>
       <p v-if="!agents.length && !op.busy" class="p-muted">
         当前空间没有获准接收文件的助手。请管理员为所需版本开放文件授权。
       </p>
       <label class="p-field"
-        >任务要求<textarea
-          v-model="instructions"
+        >任务要求<NInput
+          type="textarea"
+          v-model:value="instructions"
           :readonly="!!op.reason"
-          rows="6"
-          required
+          :rows="6"
           maxlength="32000"
-          placeholder="收齐 13 份原件后，需要助手核对哪些内容？"
+          placeholder="收齐原件后，需要助手核对哪些内容？"
+          :input-props="{ required: true }"
         />
       </label>
-      <p class="p-muted">建立后 24 小时内可分批补件。确认前不会创建任务。</p>
-      <div class="p-actions"><Btn type="submit" class="primary" :why="createReason">建立清单</Btn></div>
+      <p class="p-muted">建立清单后，请在 24 小时内收齐 13 份原件，每批最多 12 份。确认前不会创建任务。</p>
+      <div class="p-actions"><Btn attr-type="submit" type="primary" :why="createReason">建立清单</Btn></div>
     </form>
   </div>
 </template>
@@ -411,7 +423,7 @@ onMounted(refresh)
   gap: 20px;
   align-items: start;
 }
-.entry {
+:deep(.entry) {
   display: grid;
   text-align: left;
   justify-content: start;
@@ -422,7 +434,7 @@ onMounted(refresh)
   overflow-wrap: anywhere;
   background: var(--muted);
 }
-.entry[aria-pressed='true'] {
+:deep(.entry[aria-pressed='true']) {
   color: var(--dark);
   background: var(--lav);
 }

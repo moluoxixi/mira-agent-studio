@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref, shallowRef } from 'vue'
 import type { MatchingPlan } from '@mira/contracts/matching'
 import type { FeedbackPage, FeedbackReason, FeedbackTarget } from '@mira/contracts/catalog-maintenance'
@@ -103,10 +104,8 @@ function record(reason: FeedbackReason) {
 <template>
   <section v-if="allowed() && targets.length" class="p-stack" aria-label="建议反馈">
     <div class="p-row">
-      <Btn class="secondary" :why="op.reason" @click="refresh">{{
-        page ? '刷新反馈' : '反馈建议或缺项'
-      }}</Btn>
-      <Btn v-if="page" class="secondary" :why="op.reason" @click="page = undefined">收起反馈</Btn>
+      <Btn :why="op.reason" @click="refresh">{{ page ? '刷新反馈' : '反馈建议或缺项' }}</Btn>
+      <Btn v-if="page" :why="op.reason" @click="page = undefined">收起反馈</Btn>
     </div>
     <ResourceNotice :op="op" />
     <template v-if="page">
@@ -117,16 +116,17 @@ function record(reason: FeedbackReason) {
       <label class="p-field"
         >选择需要反馈的建议或缺项
         <output v-if="op.reason">{{ choice?.label }} · {{ op.reason }}</output>
-        <select v-else v-model="selected">
-          <option v-for="row in targets" :key="row.key" :value="row.key">{{ row.label }}</option>
-        </select>
+        <BaseSelect
+          v-else
+          v-model:value="selected"
+          :options="targets.map((row) => ({ value: row.key, label: row.label }))"
+        />
       </label>
       <p v-if="prior" role="status">已反馈「{{ reasons[prior.reason] }}」</p>
       <div v-else class="p-row">
         <Btn
           v-for="(label, code) in reasons"
           :key="code"
-          class="secondary"
           :why="op.reason || (!choice && '请先选择一项建议或缺项')"
           @click="record(code)"
           >{{ label }}</Btn

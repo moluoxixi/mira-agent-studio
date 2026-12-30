@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { copyFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { Database, Failure, parseObject } from './public.ts'
@@ -63,6 +64,20 @@ test('T44 · independent Hono installation, singleton writer, rollback, reopen a
       assert.equal(db.core.installation()?.backend, 'hono')
       assert.equal(db.core.installation()?.writer_epoch, epoch)
       assert.throws(() => Database.open(env))
+      const witness = new DatabaseSync(env.MIRA_PLATFORM_DB + '.witness')
+      const prepare = t.mock.method(DatabaseSync.prototype, 'prepare')
+      try {
+        const read = () => db.transaction(() => db.core.installation()?.writer_epoch)
+        assert.equal(read(), epoch)
+        witness.exec('UPDATE m_witness_cut SET position=position+1')
+        assert.throws(read, { status: 503, code: 'CAPABILITY_UNAVAILABLE' })
+        witness.exec('UPDATE m_witness_cut SET position=position-1')
+        assert.equal(read(), epoch)
+        assert.equal(prepare.mock.callCount(), 0)
+      } finally {
+        prepare.mock.restore()
+        witness.close()
+      }
       const effects: number[] = []
       assert.throws(() => db.afterRollback(() => effects.push(0)), Failure)
       db.transaction(() => db.afterRollback(() => effects.push(1)))

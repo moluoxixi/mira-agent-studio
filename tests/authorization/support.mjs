@@ -67,12 +67,16 @@ export function browser() {
     return result
   }
   const login = async (url, account, password, deny = false) => {
+    const signIn = new URL(url).searchParams.get('scope') === 'openid'
     for (let i = 0; i < 15; i++) {
       let r = await go(url)
       if (r.status === 200 && r.body.includes('name="decision"')) {
         assert.equal(r.headers.get('referrer-policy'), 'same-origin', '同源表单必须保留 Origin')
         const csrf = r.body.match(/name="csrf" value="([^"]+)"/)?.[1]
         const credentials = r.body.includes('name="password"') ? { account, password } : {}
+        if (signIn && !credentials.account) {
+          assert.match(r.body, /使用企业身份登录.+<\/p>\s*<details>.*openid.*<\/details>/)
+        }
         r = await go(url, { ...credentials, csrf, decision: deny ? 'deny' : 'allow' })
       }
       assert.ok(r.location, 'unexpected login ' + r.status + ' ' + r.body.slice(0, 180))

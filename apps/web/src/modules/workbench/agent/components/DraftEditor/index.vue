@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NCheckbox, NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ArrowLeft, FlaskConical, Plus, Save, Send, Square, Trash2 } from '@lucide/vue'
 import type { CapabilityDescription } from '@mira/contracts/capabilities'
@@ -426,7 +428,7 @@ function submit() {
   <div class="p-page editor">
     <header class="p-heading">
       <div>
-        <Btn class="secondary" @click="go('agents/drafts')"><ArrowLeft />我的草稿</Btn>
+        <Btn @click="go('agents/drafts')"><ArrowLeft />我的草稿</Btn>
         <h1>{{ draft.revision ? '编辑助手' : '创建助手' }}</h1>
         <p>
           {{ draft.revision ? '草稿修订 ' + draft.revision : '可以先保存名称，稍后补齐配置。'
@@ -435,7 +437,7 @@ function submit() {
       </div>
       <Btn
         v-if="loaded"
-        class="primary"
+        type="primary"
         :why="
           saving ||
           (!draft.title.trim() && '请输入助手名称') ||
@@ -448,7 +450,7 @@ function submit() {
     </header>
     <p v-if="error && !remote" role="alert" class="p-error">{{ error }}</p>
     <p v-if="success" role="status" class="p-success">{{ success }}</p>
-    <Btn v-if="error && !loaded" class="secondary" @click="load">重新读取</Btn>
+    <Btn v-if="error && !loaded" @click="load">重新读取</Btn>
     <section v-if="remote" class="p-panel p-stack">
       <h2>另一窗口已保存修订 {{ remote.revision }}</h2>
       <p role="alert">
@@ -461,8 +463,8 @@ function submit() {
         保留本地输入时将同时保留新修订的创建来源、禁令与待确认问题。
       </p>
       <div class="p-row">
-        <Btn class="secondary" @click="acceptBase">保留本地修改并重新检查</Btn>
-        <Btn class="secondary" @click="remote && replaceDraft(remote)">舍弃本地修改，载入新修订</Btn>
+        <Btn @click="acceptBase">保留本地修改并重新检查</Btn>
+        <Btn @click="remote && replaceDraft(remote)">舍弃本地修改，载入新修订</Btn>
       </div>
     </section>
     <template v-if="loaded">
@@ -484,7 +486,7 @@ function submit() {
         @matched="planChanged"
       />
       <label class="p-field"
-        >助手名称<input v-model="draft.title" maxlength="100" placeholder="例如  仓储复核员"
+        >助手名称<NInput v-model:value="draft.title" maxlength="100" placeholder="例如  仓储复核员"
       /></label>
       <BriefEditor
         v-if="draft.config.brief"
@@ -497,15 +499,14 @@ function submit() {
         <div class="p-between">
           <h2>测试题集 · 修订 {{ sampleSet.revision }}</h2>
           <div class="p-row">
-            <Btn class="secondary" :why="saving || samplePending" @click="refreshSamples">重新读取题集</Btn>
+            <Btn :why="saving || samplePending" @click="refreshSamples">重新读取题集</Btn>
             <template v-if="can('agents.setSamples')">
               <Btn
-                class="secondary"
                 :why="saving || (sampleSet.items.length >= 100 && '已达 100 题，请先移除旧题')"
                 @click="sampleSet.items.push({ id: requestId(), question: '', contains: '', required: true })"
                 ><Plus />添加测试题</Btn
               >
-              <Btn class="secondary" :why="sampleSaveReason" @click="persistSamples">
+              <Btn :why="sampleSaveReason" @click="persistSamples">
                 {{ waitingSamples ? '按原操作号核对题集' : '保存题集' }}
               </Btn>
             </template>
@@ -536,17 +537,22 @@ function submit() {
           <div v-if="can('agents.setSamples') && !sample.holdout" class="p-form">
             <template v-if="!sample.origin">
               <label class="p-field"
-                >问题 {{ index + 1 }}<input v-model="sample.question" maxlength="5000"
+                >问题 {{ index + 1 }}<NInput v-model:value="sample.question" maxlength="5000"
               /></label>
-              <label class="p-field">回答须包含<input v-model="sample.contains" maxlength="500" /></label>
+              <label class="p-field"
+                >回答须包含<NInput v-model:value="sample.contains" maxlength="500"
+              /></label>
             </template>
             <label class="p-field"
-              >要求<select v-model="sample.required">
-                <option :value="undefined">沿用企业要求</option>
-                <option :value="true">必过</option>
-                <option :value="false">选填</option>
-              </select></label
-            >
+              >要求<BaseSelect
+                :value="sample.required === undefined ? '' : String(sample.required)"
+                @update:value="sample.required = $event === '' ? undefined : $event === 'true'"
+                :options="[
+                  { value: '', label: '沿用企业要求' },
+                  { value: 'true', label: '必过' },
+                  { value: 'false', label: '选填' },
+                ]"
+            /></label>
           </div>
           <TrialEvidence
             v-if="sample.check"
@@ -558,7 +564,7 @@ function submit() {
             <code>{{ waitingTrials['sample-' + sample.id].change.requestId }}</code>。
           </p>
           <div class="p-row">
-            <Btn v-if="can('agents.trial')" class="secondary" :why="trialReason(sample)" @click="trial(index)"
+            <Btn v-if="can('agents.trial')" :why="trialReason(sample)" @click="trial(index)"
               ><FlaskConical />{{
                 waitingTrials['sample-' + sample.id]
                   ? '按原号核对本题'
@@ -567,16 +573,11 @@ function submit() {
                     : '试跑本题'
               }}</Btn
             >
-            <Btn
-              v-if="can('agents.setSamples') && !sample.holdout"
-              class="secondary"
-              :why="saving"
-              @click="removeSample(index)"
+            <Btn v-if="can('agents.setSamples') && !sample.holdout" :why="saving" @click="removeSample(index)"
               ><Trash2 />移除</Btn
             >
             <Btn
               v-if="running === 'sample-' + sample.id"
-              class="secondary"
               :why="confirming && '完整回答已收到，正在核对回执，请稍候'"
               @click="stopTrial"
               ><Square />{{ waitingTrials['sample-' + sample.id] ? '停止核对' : '停止试跑' }}</Btn
@@ -595,33 +596,34 @@ function submit() {
         <p class="p-muted">试跑按当前草稿、题集和回答方式留证。修改后需要重新核验。</p>
         <template v-if="can('agents.trial')">
           <label class="p-field"
-            >试跑回答方式<select v-model="mode">
-              <option value="">跟随草稿</option>
-              <option value="stream">流式返回</option>
-              <option value="whole">整段返回</option>
-            </select></label
-          >
+            >试跑回答方式<BaseSelect
+              v-model:value="mode"
+              :options="[
+                { value: '', label: '跟随草稿' },
+                { value: 'stream', label: '流式返回' },
+                { value: 'whole', label: '整段返回' },
+              ]"
+          /></label>
           <p v-if="mode && mode !== draft.config.delivery" class="p-muted">
             回答方式与草稿不同。本次结果仅供比较，不能作为当前稿送审依据。
           </p>
           <label class="p-field"
-            >试跑问题<textarea
-              v-model="question"
+            >试跑问题<NInput
+              type="textarea"
+              v-model:value="question"
               maxlength="5000"
-              rows="2"
+              :rows="2"
               placeholder="输入一条需要助手回答的问题"
             />
           </label>
           <div class="p-row">
             <Btn
-              class="secondary"
               :why="ready || (outdated && changedMessage) || (!question.trim() && '请输入试跑问题')"
               @click="trial()"
               ><FlaskConical />试跑当前稿</Btn
             >
             <Btn
               v-if="running === 'manual'"
-              class="secondary"
               :why="confirming && '完整回答已收到，正在核对回执，请稍候'"
               @click="stopTrial"
               ><Square />停止试跑</Btn
@@ -639,14 +641,14 @@ function submit() {
         </template>
         <div v-if="gate || gateInfo" class="p-between">
           <p role="status" class="p-muted">{{ gate || gateInfo }}</p>
-          <Btn class="secondary" :why="saving" @click="recheck++">重新核对</Btn>
+          <Btn :why="saving" @click="recheck++">重新核对</Btn>
         </div>
         <div v-if="can('agents.submit')" class="p-between">
-          <label v-if="can('agents.reserve')"
-            ><input v-model="reserve" type="checkbox" /> 提前预留版号，仅用于申请授权</label
+          <NCheckbox v-if="can('agents.reserve')" v-model:checked="reserve"
+            >提前预留版号，仅用于申请授权</NCheckbox
           >
           <Btn
-            class="primary"
+            type="primary"
             :why="ready || gate || (!!review && '此修订已送审，请在审核中心核对进度')"
             @click="submit"
             ><Send />提交审核</Btn
@@ -656,9 +658,7 @@ function submit() {
           审核编号 {{ review.reviewId }} · 需 {{ review.votesRequired }} 人审核
           {{ review.reservedVersion ? ' · 预留 v' + review.reservedVersion : '' }}
         </p>
-        <Btn v-if="review && can('agents.reviewList')" class="secondary" @click="go('reviews')"
-          >去审核中心</Btn
-        >
+        <Btn v-if="review && can('agents.reviewList')" @click="go('reviews')">去审核中心</Btn>
       </section>
     </template>
   </div>

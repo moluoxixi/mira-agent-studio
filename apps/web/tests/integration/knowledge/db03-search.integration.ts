@@ -2,15 +2,56 @@ import { renderView } from '../../helpers/vue.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { setImmediate } from 'node:timers/promises'
-import { Chat } from '@ai-sdk/vue'
+import { ref } from 'vue'
 import { useOperation } from '../../../src/composables/useOperation.ts'
 import * as platform from '../../../src/utils/request/platform.ts'
 import * as enterprise from '../../../src/modules/resources/knowledge/enterprise.ts'
 import * as knowledge from '../../../src/modules/resources/knowledge/public.ts'
 import { useKnowledgeSearch } from '../../../src/modules/resources/knowledge/composables/useKnowledgeSearch.ts'
 import { useExpiration } from '../../../src/modules/resources/authoring/composables/useExpiration.ts'
-import { jobTransport } from '../../../src/modules/workbench/chat/transport.ts'
+import { useConversation } from '../../../src/modules/workbench/chat/composables/useConversation.ts'
 import { deferred, visit } from '../../helpers/studio.ts'
+
+test('检索进行中不提示上次待核对，只有原号未结案时才提示复核', async (t) => {
+  const root = 'modules/resources/knowledge/'
+  const file = root + 'pages/platform/index'
+  const { mount, imports, read } = visit(t, 'knowledge')
+  const pending = ref('')
+  const result = deferred<never>()
+  imports['composables/useOperation'] = { useOperation }
+  imports['utils/request/platform'] = {
+    ...platform,
+    can: (p: string) => ['knowledge.search', 'knowledge.citation'].includes(p),
+  }
+  imports['modules/resources/authoring/public'] = {
+    ...read('modules/resources/authoring/composables/useResourceAction.ts'),
+    useExpiration,
+  }
+  imports[root + 'enterprise'] = {
+    ...enterprise,
+    libraryStatus: async () => ({ state: 'ready', revision: 1, provider: 'dify', sourceId: 'guide' }),
+  }
+  imports[root + 'composables/useKnowledgeSearch'] = {
+    useKnowledgeSearch: () => ({
+      pending,
+      restore: () => {},
+      start() {
+        pending.value = 'original-id'
+        return result.promise
+      },
+    }),
+  }
+  const page = await mount(file)
+  const view = renderView(file, page)
+  page.query.value = '库存'
+  const running = page.runSearch()
+  const loading = await view()
+  assert.match(loading, /正在检索/)
+  assert.doesNotMatch(loading, /上次检索待核对|按原号核对/)
+  result.reject(new TypeError('offline'))
+  await running
+  assert.match(await view(), /上次检索待核对.*original-id.*按原号核对/s)
+})
 
 test('T05 | 知识库断线后只按原号核对，缺失或不完整的回执不清除待核状态', async (t) => {
   const root = 'modules/resources/knowledge/'
@@ -59,7 +100,7 @@ test('T05 | 知识库断线后只按原号核对，缺失或不完整的回执�
     assert.ok(key, operation)
     if (operation === 'probe' && page.status.value.state === 'unbound') {
       const locked = await knowledgeView()
-      assert.doesNotMatch(locked, /<select\b/)
+      assert.doesNotMatch(locked, /<BaseSelect\b/)
       assert.ok(locked.includes(source.sourceId) && locked.includes(page.op.reason))
     }
     const path = '/api/v1/knowledge/' + operation
@@ -165,10 +206,9 @@ for (const chat of [false, true]) {
       return Response.json({ items: [{ citationId: 'item', text: '过期' }] })
     })
     const { mount, imports, read } = visit(t, chat ? 'chat/helper/desk' : 'knowledge')
-    imports['@ai-sdk/vue'] = { Chat }
     imports['composables/useOperation'] = { useOperation }
     imports['utils/request/platform'] = platform
-    imports['modules/workbench/chat/transport'] = { jobTransport }
+    imports['modules/workbench/chat/composables/useConversation'] = { useConversation }
     imports['modules/workbench/agent/public'] = {
       availableAgents: async () => [{ agentId: 'helper', basisId: 'desk', fields: ['knowledge'] }],
     }
@@ -180,7 +220,10 @@ for (const chat of [false, true]) {
       useExpiration,
     }
     const page = await mount(
-      chat ? 'modules/workbench/chat/pages/db03/index' : 'modules/resources/knowledge/pages/platform/index',
+      chat
+        ? 'modules/workbench/chat/components/SessionDetail/index'
+        : 'modules/resources/knowledge/pages/platform/index',
+      chat ? { agentId: 'helper', basisId: 'desk' } : {},
     )
     await restored.promise
     await setImmediate()

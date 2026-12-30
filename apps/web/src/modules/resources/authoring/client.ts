@@ -114,8 +114,17 @@ export async function listSites() {
 export async function previewSite(command: ResourceCommand, { siteId, version }: Site) {
   return readFrame(await post(siteApi.preview, { ...command, siteId, version }), siteId, version)
 }
-export async function readLiveSite(siteId: string, version: number, signal?: AbortSignal) {
-  const page = readFrame(await post(siteApi.read, { siteId, version }, signal), siteId, version)
+export async function readLiveSite(siteId: string, version: number, signal?: AbortSignal, html?: string) {
+  // Without Web Crypto, compare the full frame as on the first read.
+  const check = html !== undefined && !!globalThis.crypto?.subtle
+  const result = await post(siteApi.read, { siteId, version, ...(check ? { checkOnly: true } : {}) }, signal)
+  if (check) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(html))
+    signal?.throwIfAborted()
+    const digest = Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, '0')).join('')
+    if (result.htmlDigest !== digest || 'html' in result) throw new PlatformError(502, 'BAD_RESPONSE')
+  }
+  const page = readFrame(check ? { ...result, html } : result, siteId, version)
   if (page.liveVersion !== version) throw Error('页面已换版，请重新打开')
   return page
 }

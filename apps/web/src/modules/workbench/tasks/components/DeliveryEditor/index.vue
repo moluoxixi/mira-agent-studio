@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { ui } from '../../../../../composables/useUi.ts'
@@ -93,7 +94,7 @@ onMounted(() => run(load))
         {{ pending.recipient ? '更换为 ' + pending.recipient : '撤回交付' }}的结果待确认，请按原编号核对。
       </p>
       <div class="p-row">
-        <Btn class="secondary" :why="busy && '正在核对提交结果，请稍候。'" @click="recheck">核对原提交</Btn>
+        <Btn :why="busy && '正在核对提交结果，请稍候。'" @click="recheck">核对原提交</Btn>
       </div>
     </div>
     <template v-else-if="data">
@@ -104,19 +105,22 @@ onMounted(() => run(load))
       <p class="p-muted">仅交付这一次的最终答复，不共享问题、附件或会话记录。换人或撤回后旧链接失效。</p>
       <label v-if="data.allowed" class="p-field">
         当前空间的收件成员编号
-        <input v-model.trim="recipient" maxlength="96" autocomplete="off" placeholder="填写企业成员编号" />
+        <TrimInput
+          v-model="recipient"
+          maxlength="96"
+          placeholder="填写企业成员编号"
+          :input-props="{ autocomplete: 'off' }"
+        />
       </label>
       <div class="p-actions">
-        <Btn v-if="data.allowed" class="primary" :why="reason" @click="submit(recipient)">{{
+        <Btn v-if="data.allowed" type="primary" :why="reason" @click="submit(recipient)">{{
           active ? '更换收件人' : '指定收件人'
         }}</Btn>
-        <Btn v-if="active" class="secondary" :why="busy && '正在核对收件条件，请稍候。'" @click="submit(null)"
-          >撤回交付</Btn
-        >
+        <Btn v-if="active" :why="busy && '正在核对收件条件，请稍候。'" @click="submit(null)">撤回交付</Btn>
       </div>
     </template>
     <div v-else class="p-row">
-      <Btn class="secondary" :why="busy && '正在核对收件条件，请稍候。'" @click="run(load)">重新核对</Btn>
+      <Btn :why="busy && '正在核对收件条件，请稍候。'" @click="run(load)">重新核对</Btn>
     </div>
   </section>
 </template>

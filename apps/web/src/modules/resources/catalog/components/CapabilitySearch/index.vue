@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref, watch } from 'vue'
 import { Search } from '@lucide/vue'
 import type {
@@ -61,7 +63,11 @@ const {
 )
 if (props.initial) query.value = props.initial
 const title = computed(() =>
-  props.kind === 'skill' ? '查找已有技能' : props.kind === 'tool' ? '查找已接入工具' : '查找能力',
+  props.kind === 'skill'
+    ? '搜索能力目录中的技能'
+    : props.kind === 'tool'
+      ? '搜索能力目录中的工具'
+      : '查找能力',
 )
 const origin = (item: CapabilityDescription) =>
   item.ref.kind === 'tool' ? item.ref.serviceId : paths[item.access.path]
@@ -94,12 +100,15 @@ async function receive(item: CapabilityDescription) {
 <template>
   <section v-if="can('capabilities.search')" class="p-panel p-stack capability-search" :aria-label="title">
     <h2>{{ title }}</h2>
+    <p v-if="kind === 'tool' && purpose === 'browse'" class="p-muted">
+      仅搜索能力目录已收录且你可见的工具。仓储网关的授权清单可在本页下方查看。
+    </p>
     <template v-if="can('capabilities.describe')">
       <div class="p-row">
         <label class="p-field search-input"
           >业务目的或资源标识
-          <input
-            v-model="query"
+          <NInput
+            v-model:value="query"
             :readonly="blocked"
             maxlength="200"
             placeholder="例如门店现货、可用库存"
@@ -108,18 +117,19 @@ async function receive(item: CapabilityDescription) {
         </label>
         <label v-if="!kind && !blocked" class="p-field"
           >类型
-          <select v-model="filter">
-            <option value="">全部类型</option>
-            <option v-for="(label, key) in kinds" :key="key" :value="key">{{ label }}</option>
-          </select>
+          <BaseSelect
+            v-model:value="filter"
+            :options="[
+              { value: '', label: '全部类型' },
+              ...Object.entries(kinds).map(([key, label]) => ({ value: key, label })),
+            ]"
+          />
         </label>
-        <Btn class="primary" :why="reason" @click="search()"
-          ><Search :size="15" aria-hidden="true" />搜索</Btn
-        >
+        <Btn type="primary" :why="reason" @click="search()"><Search :size="15" aria-hidden="true" />搜索</Btn>
       </div>
       <p v-if="busy" role="status" class="p-muted">正在核对当前空间和版本权限…</p>
       <p v-if="error" role="alert" class="p-error">{{ error }}</p>
-      <Btn v-if="retry" class="secondary" :why="reason" @click="search('retry')">按原请求重试</Btn>
+      <Btn v-if="retry" :why="reason" @click="search('retry')">按原请求重试</Btn>
       <template v-if="page">
         <div class="p-row">
           <strong role="status"
@@ -135,19 +145,23 @@ async function receive(item: CapabilityDescription) {
         <p v-if="!page.items.length" class="p-muted">未找到符合条件的可见能力，请换个业务用语或资源标识。</p>
         <div v-else-if="!blocked" class="p-row">
           <label class="p-field"
-            >本页可用状态<select v-model="status">
-              <option value="">全部</option>
-              <option>可绑定</option>
-              <option>可申请</option>
-              <option>仅查看</option>
-            </select></label
-          >
+            >本页可用状态<BaseSelect
+              v-model:value="status"
+              :options="[
+                { value: '', label: '全部' },
+                { value: '可绑定', label: '可绑定' },
+                { value: '可申请', label: '可申请' },
+                { value: '仅查看', label: '仅查看' },
+              ]"
+          /></label>
           <label v-if="sources.length > 1" class="p-field"
-            >本页来源<select v-model="source">
-              <option value="">全部</option>
-              <option v-for="name in sources" :key="name">{{ name }}</option>
-            </select></label
-          >
+            >本页来源<BaseSelect
+              v-model:value="source"
+              :options="[
+                { value: '', label: '全部' },
+                ...sources.map((name) => ({ value: name, label: name })),
+              ]"
+          /></label>
         </div>
         <p v-if="page.items.length && !items.length" class="p-muted">本页没有符合筛选条件的结果。</p>
         <article v-for="item in items" :key="item.capabilityId" class="p-stack result">
@@ -168,17 +182,16 @@ async function receive(item: CapabilityDescription) {
             返回字段 {{ item.definition.fields?.join('、') }}
           </p>
           <div class="p-row">
-            <Btn class="secondary" :why="disabled" @click="inspect(item)">核对详情</Btn>
+            <Btn :why="disabled" @click="inspect(item)">核对详情</Btn>
             <Btn
               v-if="select && item.access.bind"
-              class="primary"
+              type="primary"
               :why="disabled"
               @click="choose(item, select)"
               >{{ selectLabel || '选用此版' }}</Btn
             >
             <Btn
               v-if="item.access.request && 'itemId' in item.ref && can('catalog.list')"
-              class="secondary"
               :why="disabled"
               @click="receive(item)"
             >
@@ -212,15 +225,11 @@ async function receive(item: CapabilityDescription) {
         </article>
         <div class="p-row" v-if="pages.length > 1 || page.next">
           <Btn
-            class="secondary"
             :why="disabled || (pages.length === 1 && '已经是第一页，下一页可返回')"
             @click="search('previous')"
             >上一页</Btn
           >
-          <Btn
-            class="secondary"
-            :why="disabled || (!page.next && '已经是最后一页，重新搜索可查看更新')"
-            @click="search('next')"
+          <Btn :why="disabled || (!page.next && '已经是最后一页，重新搜索可查看更新')" @click="search('next')"
             >下一页</Btn
           >
         </div>

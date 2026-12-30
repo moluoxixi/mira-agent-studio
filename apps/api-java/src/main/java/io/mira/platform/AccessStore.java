@@ -212,9 +212,9 @@ final class AccessStore {
     IdentitySessionView read(IdentitySession q) {
         return db.readBound("identity.session", "text int", AccessStore::decodeIdentitySessionView, q.tokenHash(), q.expiresMs());
     }
-    record IdentityPrincipalView(String tenant_id, String session_id, String sid_ref, String sid_hash, String binding_id, long rights_rev, String subject_key, String member_id) {}
+    record IdentityPrincipalView(String tenant_id, String session_id, String sid_ref, String sid_hash, String binding_id, long rights_rev, String granted, long rights_until, long expires_ms, String subject_key, String member_id) {}
     private static IdentityPrincipalView decodeIdentityPrincipalView(BoundStatements.Projection r) throws java.sql.SQLException {
-        return new IdentityPrincipalView(r.text(1), r.text(2), r.optionalText(3), r.optionalText(4), r.text(5), r.integer(6), r.text(7), r.text(8));
+        return new IdentityPrincipalView(r.text(1), r.text(2), r.optionalText(3), r.optionalText(4), r.text(5), r.integer(6), r.text(7), r.integer(8), r.integer(9), r.text(10), r.text(11));
     }
     record IdentityPrincipal(String tenantId, String memberId, String sessionId, long identityEpoch, long expiresMs) {}
     IdentityPrincipalView read(IdentityPrincipal q) {

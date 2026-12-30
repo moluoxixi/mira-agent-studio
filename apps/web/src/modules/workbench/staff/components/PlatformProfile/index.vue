@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref } from 'vue'
 import { Plus } from '@lucide/vue'
 import { can } from '../../../../../utils/request/platform.ts'
@@ -105,14 +107,13 @@ async function save() {
     <div v-if="can('staff.admin')" class="p-row">
       <Btn
         v-if="employee.state === 'trial'"
-        class="primary"
+        type="primary"
         :why="wait || (!employee.verifiedCaseId && '须由本岗主管完成试岗核验后再确认上岗')"
         @click="start('hire')"
         >确认上岗</Btn
       >
       <Btn
         v-if="employee.state !== 'retired'"
-        class="secondary"
         :why="
           wait ||
           (!options.supervisors.some((id) => id !== employee.supervisor) &&
@@ -123,21 +124,21 @@ async function save() {
       >
       <Btn
         v-if="['trial', 'active'].includes(employee.state)"
-        class="danger"
+        type="error"
+        ghost
         :why="wait"
         @click="start('pause')"
         >停用岗位</Btn
       >
       <template v-if="employee.state === 'paused'">
-        <Btn class="secondary" :why="wait" @click="start('resume')">恢复岗位</Btn>
-        <Btn class="danger" :why="wait" @click="start('retire')">离岗</Btn>
+        <Btn :why="wait" @click="start('resume')">恢复岗位</Btn>
+        <Btn type="error" ghost :why="wait" @click="start('retire')">离岗</Btn>
       </template>
     </div>
     <div class="p-between">
       <strong>有效派工 · {{ employee.assignments.length }}</strong>
       <Btn
         v-if="can('staff.assign') && (employee.state === 'active' || (employee.state === 'trial' && manager))"
-        class="secondary"
         :why="wait || (!options.releases.length && '请先为当前空间开通用于岗位的助手发布版本')"
         @click="start('bind')"
         ><Plus />绑定派工</Btn
@@ -152,7 +153,8 @@ async function save() {
         <p class="p-muted">有效至 {{ formatTime(role.expiresMs) }}（北京时间）</p>
       </div>
       <Btn
-        class="danger"
+        type="error"
+        ghost
         v-if="can('staff.assign') && (role.mode === 'delegated' || manager)"
         :why="wait"
         @click="start('revoke', role)"
@@ -165,10 +167,14 @@ async function save() {
       <template v-if="task === 'bind'">
         <label class="p-field"
           >执行身份
-          <select v-model="mode">
-            <option value="position" v-if="manager">岗位独立身份</option>
-            <option value="delegated" v-if="employee.state === 'active'">本人限时委托</option>
-          </select>
+          <BaseSelect
+            v-model:value="mode"
+            @update:value="ui.dirty = true"
+            :options="[
+              ...(manager ? [{ value: 'position', label: '岗位独立身份' }] : []),
+              ...(employee.state === 'active' ? [{ value: 'delegated', label: '本人限时委托' }] : []),
+            ]"
+          />
         </label>
         <p class="p-muted">
           {{
@@ -178,30 +184,53 @@ async function save() {
           }}
         </p>
         <label class="p-field"
-          >已开放的助手版本<select v-model="basisId">
-            <option value="">选择版本</option>
-            <option v-for="version in options.releases" :key="version.basisId" :value="version.basisId">
-              {{ version.title }} · {{ version.agentId }} 第 {{ version.version }} 版 ·
-              {{ formatTime(version.expiresMs) }} 到期
-            </option>
-          </select></label
-        >
-        <label class="p-field">派工截止时间（本地时间）<input type="datetime-local" v-model="until" /></label>
+          >已开放的助手版本<BaseSelect
+            v-model:value="basisId"
+            @update:value="ui.dirty = true"
+            :options="[
+              { value: '', label: '选择版本' },
+              ...options.releases.map((version) => ({
+                value: version.basisId,
+                label:
+                  version.title +
+                  ' · ' +
+                  version.agentId +
+                  ' 第 ' +
+                  version.version +
+                  ' 版 · ' +
+                  formatTime(version.expiresMs) +
+                  ' 到期',
+              })),
+            ]"
+        /></label>
+        <label class="p-field"
+          >派工截止时间（本地时间）<NInput
+            placeholder=""
+            v-model:value="until"
+            :input-props="{ type: 'datetime-local' }"
+        /></label>
         <p class="p-muted">同一身份和助手已有派工时，新的绑定只用于后续交办，原任务保留原版本。</p>
       </template>
       <template v-if="task === 'handover'">
         <div class="p-row">
           <label for="staff-successor">接任主管</label>
-          <select id="staff-successor" v-model="to" @change="preview = undefined">
-            <option value="">选择接任人</option>
-            <option
-              v-for="person in options.supervisors.filter((id) => id !== employee.supervisor)"
-              :key="person"
-            >
-              {{ person }}
-            </option>
-          </select>
-          <Btn class="secondary" :why="wait || (!to && '请先选择接任人')" @click="inspect">预览交接</Btn>
+          <BaseSelect
+            id="staff-successor"
+            v-model:value="to"
+            @update:value="
+              () => {
+                preview = undefined
+                ui.dirty = true
+              }
+            "
+            :options="[
+              { value: '', label: '选择接任人' },
+              ...options.supervisors
+                .filter((id) => id !== employee.supervisor)
+                .map((person) => ({ value: person, label: person })),
+            ]"
+          />
+          <Btn :why="wait || (!to && '请先选择接任人')" @click="inspect">预览交接</Btn>
         </div>
         <p v-if="preview" role="status">
           移交 {{ preview.cases }} 个未结事项、{{ preview.memories }} 条岗位记忆和
@@ -216,9 +245,9 @@ async function save() {
       <p v-if="task === 'resume'">恢复后需重新绑定派工，不会自动补办暂停期间的事项。</p>
       <p v-if="task === 'revoke' && assigned">确认撤回 {{ roleLabel(assigned) }}？使用该派工的计划将停止。</p>
       <div class="p-actions">
-        <Btn class="secondary" :why="wait" @click="cancel">取消</Btn>
+        <Btn :why="wait" @click="cancel">取消</Btn>
         <Btn
-          :class="['retire', 'pause', 'revoke'].includes(task) ? 'danger' : 'primary'"
+          :type="['retire', 'pause', 'revoke'].includes(task) ? 'error' : 'primary'"
           :why="invalid"
           @click="save"
           >{{ actions[task] }}</Btn

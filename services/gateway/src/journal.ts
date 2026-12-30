@@ -1,7 +1,10 @@
 import {
-  hasInteractionsExpiry,
+  guardHistory,
+  hasHistoryGuards,
+  hasHistoryRevision,
+  hasExpiryIndexes,
   hasOutboxTickets,
-  indexInteractions,
+  indexExpiries,
   installJournal,
   installOutboxTickets,
 } from './schema.ts'
@@ -77,6 +80,16 @@ export function registrationDigest(cfg: Config) {
 export class Journal extends FencedDatabase {
   readonly cfg: Config
   private readonly registered?: string
+  private readonly generations = new Map<
+    string,
+    {
+      head: number
+      revision: number
+      digest: string
+      rule: string
+      since: number
+    }
+  >()
   constructor(cfg: Config, create = false) {
     super(join(cfg.folder, 'gateway.sqlite'), cfg.guard, create)
     this.cfg = cfg
@@ -106,7 +119,9 @@ export class Journal extends FencedDatabase {
     try {
       this.check()
       if (!hasOnboarding(this.db)) this.write(() => installOnboarding(this.db))
-      if (!hasInteractionsExpiry(this.db)) this.write(() => indexInteractions(this.db))
+      if (!hasHistoryGuards(this.db)) this.write(() => guardHistory(this.db))
+      ensure(hasHistoryRevision(this.db), 503, 'policy_unavailable')
+      if (!hasExpiryIndexes(this.db)) this.write(() => indexExpiries(this.db))
       if (cfg.installations.some((app) => app.notify && app.receiptIds) && !hasOutboxTickets(this.db))
         this.write(() => installOutboxTickets(this.db))
     } catch (e) {
@@ -196,13 +211,28 @@ export class Journal extends FencedDatabase {
   // Snapshot numbers order proposals globally. Only changes to this specific
   // approved contract advance its reuse generation or invalidate its waiters.
   generation(mode: string, selector: string, tool: boolean, client?: string) {
+    const key = JSON.stringify([tool, mode, selector, client])
+    const prior = this.generations.get(key)
     const history = tool
       ? gatewayQueries(this.db).scanToolRevisionsByApprover({})
       : gatewayQueries(this.db).scanPoliciesByApprover({})
+    let head: { version: number; digest: string; revision: number } | undefined
     let current: string | undefined,
       version = 0
     for (const row of history) {
       ensure(row.digest === sha(String(row.rules)), 503, 'policy_unavailable')
+      head ??= row
+      // Reuse only the verified suffix of this exact history, never a grant decision.
+      if (
+        prior &&
+        prior.revision === row.revision &&
+        prior.head === row.version &&
+        prior.digest === row.digest
+      ) {
+        if (!current) return prior.since
+        if (current === prior.rule) version = prior.since
+        break
+      }
       const raw = JSON.parse(String(row.rules))
       const binding = tool
         ? validateTools(this.cfg, raw).find((x) => x.mode === mode && x.tool === selector)
@@ -222,7 +252,19 @@ export class Journal extends FencedDatabase {
       current = digest
       version = Number(row.version)
     }
-    ensure(version, 403, 'not_authorized')
+    if (!head) ensure(hasHistoryRevision(this.db), 503, 'policy_unavailable')
+    ensure(version && head && current, 403, 'not_authorized')
+    // Never publish a checkpoint derived from a transaction that can still roll back.
+    if (!this.db.isTransaction) {
+      if (this.generations.size >= 256 && !prior) this.generations.clear()
+      this.generations.set(key, {
+        head: head.version,
+        digest: head.digest,
+        revision: head.revision,
+        rule: current,
+        since: version,
+      })
+    }
     return version
   }
   scope(p: Principal, rule: Policy, name: string) {

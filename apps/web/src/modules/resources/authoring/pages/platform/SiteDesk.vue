@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NInput } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import type { ResourceCommand } from '@mira/contracts/operations'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { Earth, Eye, Plus, RefreshCw, Undo2 } from '@lucide/vue'
 import type { JobSummary } from '@mira/contracts/platform'
 import { can, PlatformError } from '../../../../../utils/request/platform'
 import { go } from '../../../../../router/navigation'
-import { platformJobs } from '../../../../workbench/tasks/public'
-import { environmentCatalog, type Binding } from '../../../../settings/environments/public'
+import { availableAgentTitles } from '../../../../workbench/agent/public'
+import { platformJobs, toolLabel } from '../../../../workbench/tasks/public'
+import { environmentBindings, type Binding } from '../../../../settings/environments/public'
 import { useResourceAction } from '../../composables/useResourceAction'
 import { useExpiration } from '../../composables/useExpiration'
 import { usePublishedSite } from '../../composables/usePublishedSite'
@@ -32,6 +37,7 @@ import {
 const props = defineProps<{ siteId?: string; version: number }>()
 const rows = ref<Site[]>([])
 const jobs = ref<JobSummary[]>([])
+const titles = ref(new Map<string, string>())
 const selected = ref<Site>()
 let visibility = 0
 const form = ref<InputPage>()
@@ -192,7 +198,12 @@ function compose(site?: Site) {
   clear()
   selected.value = site
   return op.run(async () => {
-    jobs.value = (await platformJobs()).filter((j) => j.state === 'succeeded')
+    const tasks = (await platformJobs()).filter((j) => j.state === 'succeeded')
+    op.guard()
+    const names = await availableAgentTitles(tasks)
+    op.guard()
+    jobs.value = tasks
+    titles.value = names
     const initial = {
       jobId: site?.jobId ?? jobs.value[0]?.jobId ?? '',
       title: site?.title ?? '',
@@ -226,7 +237,7 @@ function edit() {
   clear()
   return op.run(async () => {
     models.value = await editModels()
-    environments.value = (await environmentCatalog()).bindings
+    environments.value = await environmentBindings()
     env.value = environments.value[0]?.environmentId ?? ''
     model.value = 0
     editOpen.value = true
@@ -268,15 +279,14 @@ function publication(site: Site, approve?: boolean) {
   return change(site, (request, s) => reviewSite(request, s, approve), approve ? '已批准发布' : '已退回作者')
 }
 function jobLabel(job: JobSummary) {
-  return (
-    job.agentId +
-    ' · 版本 ' +
-    job.version +
-    ' · 第 ' +
-    job.round +
-    ' 轮 · ' +
-    new Date(job.updatedMs).toLocaleString('zh-CN')
-  )
+  return [
+    titles.value.get(job.basisId) ?? job.agentId,
+    job.tool ? toolLabel(job.tool) : '对话',
+    new Date(job.updatedMs).toLocaleString('zh-CN'),
+    '版本 ' + job.version,
+    '第 ' + job.round + ' 轮',
+    job.jobId,
+  ].join(' · ')
 }
 const link = computed(() =>
   frame.value && published.value
@@ -327,12 +337,10 @@ onMounted(refresh)
     <div class="p-row p-between">
       <h2>网页清单</h2>
       <div class="p-row">
-        <Btn class="secondary" :why="op.reason" @click="refresh"
-          ><RefreshCw :size="16" aria-hidden="true" />刷新</Btn
-        >
+        <Btn :why="op.reason" @click="refresh"><RefreshCw :size="16" aria-hidden="true" />刷新</Btn>
         <Btn
           v-if="can('sites.saveDraft') && can('jobs.list')"
-          class="primary"
+          type="primary"
           :why="op.reason"
           @click="compose()"
           ><Plus :size="16" aria-hidden="true" />新建网页</Btn
@@ -346,7 +354,7 @@ onMounted(refresh)
       <Btn
         v-for="s in rows"
         :key="s.siteId"
-        class="secondary choice"
+        class="choice"
         :aria-pressed="selected?.siteId === s.siteId"
         :why="op.reason"
         @click="choose(s)"
@@ -361,45 +369,49 @@ onMounted(refresh)
       <output v-if="op.reason"
         >{{ selectedJob ? jobLabel(selectedJob) : form.jobId }} · {{ op.reason }}</output
       >
-      <select v-else v-model="form.jobId" required>
-        <option value="">选择已完成的任务</option>
-        <option v-for="job in jobs" :key="job.jobId" :value="job.jobId">{{ jobLabel(job) }}</option>
-      </select></label
-    >
+      <BaseSelect
+        v-else
+        v-model:value="form.jobId"
+        required
+        :options="[
+          { value: '', label: '选择已完成的任务' },
+          ...jobs.map((job) => ({ value: job.jobId, label: jobLabel(job) })),
+        ]"
+    /></label>
     <p v-if="!jobs.length" class="p-muted">当前没有已完成的任务。请先在任务中心确认任务已成功结束。</p>
     <div class="p-form">
       <label class="p-field"
-        >网页标题<input
-          v-model="form.title"
+        >网页标题<NInput
+          v-model:value="form.title"
           :readonly="!!op.reason"
-          required
           maxlength="128"
           placeholder="如 门店盘点"
+          :input-props="{ required: true }"
       /></label>
       <label class="p-field"
-        >查询商品编码<input
-          v-model.trim="form.sku"
+        >查询商品编码<TrimInput
+          v-model="form.sku"
           :readonly="!!op.reason"
-          required
           minlength="2"
           maxlength="32"
           placeholder="如 MILK-01"
+          :input-props="{ required: true }"
       /></label>
     </div>
     <label class="p-field"
-      >页面内容（HTML）<textarea
-        v-model="form.html"
-        required
-        rows="9"
+      >页面内容（HTML）<NInput
+        type="textarea"
+        v-model:value="form.html"
+        :rows="9"
         :readonly="!!op.reason"
         maxlength="131072"
-        spellcheck="false"
         placeholder="使用示例内容编排网页。不要填写真实业务数据或访问凭据。"
+        :input-props="{ required: true, spellcheck: 'false' }"
       />
     </label>
     <div class="p-actions">
-      <Btn class="secondary" :why="op.reason" @click="cancelEdit">取消</Btn
-      ><Btn type="submit" class="primary" :why="draftReason">保存草稿</Btn>
+      <Btn :why="op.reason" @click="cancelEdit">取消</Btn
+      ><Btn attr-type="submit" type="primary" :why="draftReason">保存草稿</Btn>
     </div>
   </form>
   <template v-else-if="selected">
@@ -409,31 +421,24 @@ onMounted(refresh)
         <span class="p-badge">{{ siteStates[selected.state] }} · 版本 {{ selected.version }}</span>
       </div>
       <div class="p-row">
-        <Btn
-          v-if="selected.jobId && can('jobs.read')"
-          class="secondary"
-          @click="go('tasks/' + selected.jobId)"
+        <Btn v-if="selected.jobId && can('jobs.read')" @click="go('tasks/' + selected.jobId)"
           >查看来源任务</Btn
         >
         <Btn
           v-if="
             can('sites.preview') && (selected.jobId || (selected.state === 'pending' && can('sites.review')))
           "
-          class="secondary"
           :why="op.reason"
           @click="preview(selected)"
           ><Eye :size="16" aria-hidden="true" />私有预览</Btn
         >
-        <Btn
-          v-if="selected.liveVersion && can('sites.read')"
-          class="secondary"
-          :why="op.reason"
-          @click="live(selected)"
+        <Btn v-if="selected.liveVersion && can('sites.read')" :why="op.reason" @click="live(selected)"
           ><Earth :size="16" aria-hidden="true" />查看线上版本 {{ selected.liveVersion }}</Btn
         >
         <Btn
           v-if="selected.jobId && selected.liveVersion && can('sites.withdraw')"
-          class="danger"
+          type="error"
+          ghost
           :why="dirty"
           @click="withdraw(selected)"
           >撤回发布</Btn
@@ -442,21 +447,19 @@ onMounted(refresh)
       <div v-if="selected.jobId && selected.state !== 'pending'" class="p-row">
         <Btn
           v-if="selected.state === 'draft' && can('sites.publish')"
-          class="primary"
+          type="primary"
           :why="ready || skuReason"
           @click="publication(selected)"
           >提交发布审核</Btn
         >
         <Btn
           v-if="can('sites.saveDraft') && can('jobs.list') && can('siteedit.saveDraft')"
-          class="secondary"
           :why="ready"
           @click="compose(selected)"
           >编辑内容</Btn
         >
         <Btn
           v-if="can('siteedit.aiEdit') && can('models.use')"
-          class="secondary"
           :why="
             dirty ||
             skuReason ||
@@ -478,15 +481,9 @@ onMounted(refresh)
         <summary>将旧版本另存为草稿</summary>
         <div class="p-row restore">
           <label class="p-field"
-            >旧版本号<input
-              v-model.number="prior"
-              :readonly="!!op.reason"
-              type="number"
-              min="1"
-              :max="selected.version - 1"
+            >旧版本号<BaseNumber v-model="prior" :readonly="!!op.reason" :min="1" :max="selected.version - 1"
           /></label>
           <Btn
-            class="secondary"
             :why="
               dirty ||
               ((!Number.isInteger(prior) || prior < 1 || prior >= selected.version) &&
@@ -498,8 +495,8 @@ onMounted(refresh)
         </div>
       </details>
       <div v-if="!selected.jobId && selected.state === 'pending' && can('sites.review')" class="p-row">
-        <Btn class="secondary" :why="ready" @click="publication(selected, false)">退回修改</Btn>
-        <Btn class="primary" :why="ready || skuReason" @click="publication(selected, true)">批准发布</Btn>
+        <Btn :why="ready" @click="publication(selected, false)">退回修改</Btn>
+        <Btn type="primary" :why="ready || skuReason" @click="publication(selected, true)">批准发布</Btn>
       </div>
     </section>
     <section v-if="editOpen" class="p-panel p-stack">
@@ -510,47 +507,51 @@ onMounted(refresh)
           <label class="p-field"
             >运行环境
             <output v-if="op.reason">{{ env }} · {{ op.reason }}</output>
-            <select v-else v-model="env">
-              <option value="">选择环境</option>
-              <option v-for="e in environments" :key="e.environmentId" :value="e.environmentId">
-                {{ e.environmentId }} · {{ e.suiteId }} 修订 {{ e.revision }}
-              </option>
-            </select></label
-          >
+            <BaseSelect
+              v-else
+              v-model:value="env"
+              :options="[
+                { value: '', label: '选择环境' },
+                ...environments.map((e) => ({
+                  value: e.environmentId,
+                  label: e.environmentId + ' · ' + e.suiteId + ' 修订 ' + e.revision,
+                })),
+              ]"
+          /></label>
           <label class="p-field"
             >模型
             <output v-if="op.reason"
               >{{ models[model]?.model }} · 版本 {{ models[model]?.version }} · {{ op.reason }}</output
             >
-            <select v-else v-model="model">
-              <option v-for="(m, i) in models" :key="m.id + '-' + m.version" :value="i">
-                {{ m.model }} · 版本 {{ m.version }}
-              </option>
-            </select></label
-          >
+            <BaseSelect
+              v-else
+              v-model:value="model"
+              :options="models.map((m, i) => ({ value: i, label: m.model + ' · 版本 ' + m.version }))"
+          /></label>
         </div>
         <label class="p-field"
-          >修改说明<textarea
-            v-model="instruction"
-            required
+          >修改说明<NInput
+            type="textarea"
+            v-model:value="instruction"
             :readonly="!!op.reason"
             maxlength="4096"
-            rows="4"
+            :rows="4"
             placeholder="描述需要保留和调整的元素"
+            :input-props="{ required: true }"
           />
         </label>
         <div class="p-actions">
-          <Btn class="secondary" :why="op.reason" @click="cancelEdit">取消</Btn
-          ><Btn type="submit" class="primary" :why="editReason">生成候选</Btn>
+          <Btn :why="op.reason" @click="cancelEdit">取消</Btn
+          ><Btn attr-type="submit" type="primary" :why="editReason">生成候选</Btn>
         </div>
       </form>
       <div v-else class="p-row p-between">
         <span>仅含示例内容，候选有效至 {{ new Date(candidate.expiresAt).toLocaleString('zh-CN') }}</span>
         <div class="p-row">
-          <Btn class="secondary" :why="op.reason" @click="cancelEdit">放弃候选</Btn>
+          <Btn :why="op.reason" @click="cancelEdit">放弃候选</Btn>
           <Btn
             v-if="can('siteedit.saveDraft')"
-            class="primary"
+            type="primary"
             :why="op.reason || (expired(candidate.expiresAt) && '候选已过期，请放弃候选后重新生成')"
             @click="commit(selected)"
             >另存为新草稿</Btn
@@ -580,7 +581,6 @@ onMounted(refresh)
         <span>使用当前访问者权限查询 {{ frame.sku }}，网页脚本无法读取结果。</span>
         <strong v-if="stock" role="status">{{ stock.sku }} 可用库存 {{ stock.quantity }}</strong>
         <Btn
-          class="secondary"
           :why="
             op.reason ||
             (!inventorySku(frame.sku) && '商品编码不符合库存查询要求，请联系作者修正并重新发布') ||
@@ -601,7 +601,7 @@ iframe {
   border: 1px solid var(--line);
   border-radius: 10px;
 }
-.choice[aria-pressed='true'] {
+:deep(.choice[aria-pressed='true']) {
   color: var(--dark);
   background: var(--lav);
   border-color: var(--purple);
@@ -619,7 +619,7 @@ summary {
   padding-top: 12px;
   align-items: end;
 }
-textarea[spellcheck='false'] {
+:deep(textarea[spellcheck='false']) {
   font-family: ui-monospace, Menlo, monospace;
 }
 </style>

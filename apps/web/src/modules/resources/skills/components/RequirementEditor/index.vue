@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NCheckboxGroup } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed } from 'vue'
 import { actionPolicies, type ToolAction } from '@mira/contracts/tool-policy'
 import {
@@ -79,24 +83,22 @@ function remove(index: number) {
   current().splice(index, 1)
   change()
 }
-function action(row: SkillRequirement, event: Event) {
+function action(row: SkillRequirement, value: ToolAction) {
   if (props.readonly) return
-  const value = (event.target as HTMLSelectElement).value as ToolAction
   if (!Object.hasOwn(actionPolicies, value)) return
   change(row)
   row.action = value
   row.effect = actionPolicies[value].effect
 }
-function pin(row: SkillRequirement, event: Event) {
+function pin(row: SkillRequirement, checked: boolean) {
   if (props.readonly) return
   change(row)
-  if ((event.target as HTMLInputElement).checked) row.requiredSource = { installation: '', serviceId: '' }
+  if (checked) row.requiredSource = { installation: '', serviceId: '' }
   else delete row.requiredSource
 }
-function inputSource(row: SkillRequirement, index: number, event: Event) {
+function inputSource(row: SkillRequirement, index: number, source: SkillInput['source']) {
   if (props.readonly) return
   change(row)
-  const source = (event.target as HTMLSelectElement).value
   const { name } = row.inputs[index]
   if (source === 'requirement') {
     const first = current().find((item) => item.id !== row.id && item.outputs.length)
@@ -106,11 +108,11 @@ function inputSource(row: SkillRequirement, index: number, event: Event) {
 function upstream(row: SkillRequirement) {
   return current().filter((item) => item.id !== row.id && item.outputs.length)
 }
-function selectedInput(item: SkillInput, event: Event) {
+function selectedInput(owner: SkillRequirement, item: SkillInput, selected: string) {
   if (props.readonly || item.source !== 'requirement') return
-  const selected = (event.target as HTMLSelectElement).value
   const row = current().find((r) => r.id === selected)
   if (row?.outputs.length) {
+    change(owner)
     item.requirementId = row.id
     item.output = row.outputs[0].name
   }
@@ -154,7 +156,7 @@ function addField(row: SkillRequirement, output: boolean) {
     <article v-for="(row, index) in model.items" :key="row.id" class="p-panel p-stack">
       <div class="p-between p-row">
         <strong>{{ row.id }} · {{ actions[row.action] }} · 第 {{ row.version }} 版</strong>
-        <Btn v-if="!readonly" class="secondary" @click="remove(index)">移除此项</Btn>
+        <Btn v-if="!readonly" @click="remove(index)">移除此项</Btn>
       </div>
       <template v-if="readonly">
         <p>
@@ -177,115 +179,117 @@ function addField(row: SkillRequirement, output: boolean) {
         </p>
         <p v-if="row.forbidden.length">禁止 {{ row.forbidden.map((v) => actions[v]).join('、') }}</p>
       </template>
-      <div v-else class="p-stack" @input.capture="change(row)">
+      <div v-else class="p-stack" @input="change(row)">
         <div class="p-form">
           <label class="p-field"
-            >所需动作<select :value="row.action" @change="action(row, $event)">
-              <option v-for="(name, key) in actions" :key="key" :value="key">{{ name }}</option>
-            </select></label
-          >
-          <label class="p-field"
-            >业务对象<input v-model.trim="row.object" maxlength="96" placeholder="例如库存"
+            >所需动作<BaseSelect :value="row.action" @update:value="action(row, $event)" :options="actions"
           /></label>
           <label class="p-field"
-            >每行代表什么<input v-model.trim="row.grain" maxlength="96" placeholder="例如门店与商品"
+            >业务对象<TrimInput v-model="row.object" maxlength="96" placeholder="例如库存"
           /></label>
           <label class="p-field"
-            >最多滞后几秒（0 表示实时）<input
-              v-model.number="row.freshnessSeconds"
-              type="number"
-              min="0"
-              max="31536000"
+            >每行代表什么<TrimInput v-model="row.grain" maxlength="96" placeholder="例如门店与商品"
           /></label>
           <label class="p-field"
-            >至少需要多少条<input v-model.number="row.count" type="number" min="1" max="1000000"
+            >最多滞后几秒（0 表示实时）<BaseNumber v-model="row.freshnessSeconds" :min="0" :max="31536000"
           /></label>
           <label class="p-field"
-            >适用空间（current 表示使用空间）<input v-model.trim="row.scope" maxlength="96"
+            >至少需要多少条<BaseNumber v-model="row.count" :min="1" :max="1000000"
+          /></label>
+          <label class="p-field"
+            >适用空间（current 表示使用空间）<TrimInput v-model="row.scope" maxlength="96"
           /></label>
         </div>
         <div class="p-row">
-          <label><input v-model="row.required" type="checkbox" /> 必需</label>
-          <label><input v-model="row.allowManual" type="checkbox" /> 允许经核实的手填数据</label>
-          <label
-            ><input type="checkbox" :checked="!!row.requiredSource" @change="pin(row, $event)" />
-            必须使用指定系统</label
+          <NCheckbox v-model:checked="row.required" @update:checked="change(row)">必需</NCheckbox>
+          <NCheckbox v-model:checked="row.allowManual" @update:checked="change(row)"
+            >允许经核实的手填数据</NCheckbox
+          >
+          <NCheckbox :checked="!!row.requiredSource" @update:checked="pin(row, $event)"
+            >必须使用指定系统</NCheckbox
           >
         </div>
         <div v-if="row.requiredSource" class="p-form">
           <label class="p-field"
-            >安装标识<input v-model.trim="row.requiredSource.installation" maxlength="96"
+            >安装标识<TrimInput v-model="row.requiredSource.installation" maxlength="96"
           /></label>
           <label class="p-field"
-            >服务标识<input v-model.trim="row.requiredSource.serviceId" maxlength="48"
+            >服务标识<TrimInput v-model="row.requiredSource.serviceId" maxlength="48"
           /></label>
         </div>
         <div class="p-row">
           <strong>禁止操作</strong>
-          <label v-for="key in writes" :key="key"
-            ><input v-model="row.forbidden" type="checkbox" :value="key" /> {{ actions[key] }}</label
+          <NCheckboxGroup v-model:value="row.forbidden" @update:value="change(row)" class="p-row"
+            ><NCheckbox v-for="key in writes" :key="key" :value="key">{{
+              actions[key]
+            }}</NCheckbox></NCheckboxGroup
           >
         </div>
         <div class="p-row p-between">
           <strong>输入来源</strong
           ><Btn
-            class="secondary"
             :why="row.inputs.length >= 12 && '最多 12 项，请先移除不需要的输入'"
             @click="addField(row, false)"
             >添加输入</Btn
           >
         </div>
         <div v-for="(item, i) in row.inputs" :key="i" class="p-form">
-          <label class="p-field">参数名<input v-model.trim="item.name" maxlength="48" /></label>
+          <label class="p-field">参数名<TrimInput v-model="item.name" maxlength="48" /></label>
           <label class="p-field"
-            >由谁提供<select :value="item.source" @change="inputSource(row, i, $event)">
-              <option value="user">用户提供</option>
-              <option value="context">当前上下文</option>
-              <option v-if="upstream(row).length || item.source === 'requirement'" value="requirement">
-                前置依赖输出
-              </option>
-            </select></label
-          >
+            >由谁提供<BaseSelect
+              :value="item.source"
+              @update:value="inputSource(row, i, $event)"
+              :options="[
+                { value: 'user', label: '用户提供' },
+                { value: 'context', label: '当前上下文' },
+                ...(upstream(row).length || item.source === 'requirement'
+                  ? [{ value: 'requirement', label: '前置依赖输出' }]
+                  : []),
+              ]"
+          /></label>
           <template v-if="item.source === 'requirement'">
             <label class="p-field"
-              >前置依赖<select :value="item.requirementId" @change="selectedInput(item, $event)">
-                <option v-for="other in upstream(row)" :key="other.id" :value="other.id">
-                  {{ other.id }} · {{ actions[other.action] }}
-                </option>
-              </select></label
-            >
+              >前置依赖<BaseSelect
+                :value="item.requirementId"
+                @update:value="selectedInput(row, item, $event)"
+                :options="
+                  upstream(row).map((other) => ({
+                    value: other.id,
+                    label: other.id + ' · ' + actions[other.action],
+                  }))
+                "
+            /></label>
             <label class="p-field"
-              >使用字段<select v-model="item.output">
-                <option
-                  v-for="field in model.items.find((v) => v.id === item.requirementId)?.outputs"
-                  :key="field.name"
-                  :value="field.name"
-                >
-                  {{ field.name }}
-                </option>
-              </select></label
-            >
+              >使用字段<BaseSelect
+                v-model:value="item.output"
+                @update:value="change(row)"
+                :options="
+                  (model.items.find((v) => v.id === item.requirementId)?.outputs ?? []).map((field) => ({
+                    value: field.name,
+                    label: field.name,
+                  }))
+                "
+            /></label>
           </template>
-          <Btn class="secondary" @click="removeField(row, 'inputs', i)">移除输入</Btn>
+          <Btn @click="removeField(row, 'inputs', i)">移除输入</Btn>
         </div>
         <div class="p-row p-between">
           <strong>必要输出</strong
           ><Btn
-            class="secondary"
             :why="row.outputs.length >= 24 && '最多 24 项，请先移除不需要的输出'"
             @click="addField(row, true)"
             >添加输出</Btn
           >
         </div>
         <div v-for="(item, i) in row.outputs" :key="i" class="p-form">
-          <label class="p-field">字段名<input v-model.trim="item.name" maxlength="48" /></label>
+          <label class="p-field">字段名<TrimInput v-model="item.name" maxlength="48" /></label>
           <label class="p-field"
-            >业务含义<input v-model.trim="item.meaning" maxlength="96" placeholder="例如可用库存"
+            >业务含义<TrimInput v-model="item.meaning" maxlength="96" placeholder="例如可用库存"
           /></label>
           <label class="p-field"
-            >单位<input v-model.trim="item.unit" maxlength="96" placeholder="例如件、箱或无单位"
+            >单位<TrimInput v-model="item.unit" maxlength="96" placeholder="例如件、箱或无单位"
           /></label>
-          <Btn class="secondary" @click="removeField(row, 'outputs', i)">移除输出</Btn>
+          <Btn @click="removeField(row, 'outputs', i)">移除输出</Btn>
         </div>
       </div>
     </article>
@@ -294,16 +298,11 @@ function addField(row: SkillRequirement, output: boolean) {
       {{ messages[issue.code] }}
     </p>
     <div v-if="!readonly" class="p-row">
-      <Btn
-        class="secondary"
-        :why="model.items.length >= 16 && '最多 16 项，请先移除不需要的依赖'"
-        @click="add"
-        >添加依赖</Btn
-      >
-      <Btn v-if="!model.confirmed" class="secondary" :why="reason" @click="model.confirmed = true">
+      <Btn :why="model.items.length >= 16 && '最多 16 项，请先移除不需要的依赖'" @click="add">添加依赖</Btn>
+      <Btn v-if="!model.confirmed" :why="reason" @click="model.confirmed = true">
         {{ model.items.length ? '确认以上业务要求' : '已核对，无外部依赖' }}
       </Btn>
-      <Btn v-else class="secondary" @click="change()">重新核对</Btn>
+      <Btn v-else @click="change()">重新核对</Btn>
     </div>
     <p v-if="!model.confirmed && !matching" class="p-muted">依赖待确认时可暂存草稿，确认并保存后方可发布。</p>
   </section>

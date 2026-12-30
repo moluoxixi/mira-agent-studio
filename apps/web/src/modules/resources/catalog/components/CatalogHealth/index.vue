@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue'
+import { NInput } from 'naive-ui'
+import { computed, nextTick, onMounted, ref, shallowRef } from 'vue'
 import type { CatalogHealth } from '@mira/contracts/catalog-maintenance'
 import { useResourceAction } from '../../../authoring/public'
 import { ResourceNotice } from '../../../authoring/ui'
 import { catalogHealth } from '../../client'
 
+const props = defineProps<{ showHealth: boolean }>()
+const panel = ref<HTMLElement>()
 const status = shallowRef<CatalogHealth>()
 const reason = ref('')
 const op = useResourceAction(() => !!reason.value)
@@ -30,6 +33,12 @@ function refresh() {
     status.value = current
   })
 }
+onMounted(async () => {
+  if (!props.showHealth) return
+  await refresh()
+  await nextTick()
+  panel.value?.focus()
+})
 function repair() {
   if (issue.value || !status.value) return
   const expectedRevision = status.value.revision
@@ -51,12 +60,10 @@ function repair() {
 </script>
 
 <template>
-  <div class="p-stack">
+  <div ref="panel" tabindex="-1" class="p-stack" role="region" aria-label="目录异常">
     <div class="p-row">
-      <Btn class="secondary" :why="op.reason" @click="refresh">{{
-        status ? '刷新目录状态' : '核对目录异常'
-      }}</Btn>
-      <Btn v-if="status" class="secondary" :why="op.reason" @click="close"> 收起异常 </Btn>
+      <Btn :why="op.reason" @click="refresh">{{ status ? '刷新目录状态' : '核对目录异常' }}</Btn>
+      <Btn v-if="status" :why="op.reason" @click="close"> 收起异常 </Btn>
     </div>
     <ResourceNotice :op="op" />
     <template v-if="status">
@@ -95,8 +102,8 @@ function repair() {
         {{ status.costE8 / 100000000 }} 元。
       </p>
       <div v-if="status.backlog || status.invalid" class="p-row">
-        <label class="p-field">修复原因<input v-model="reason" maxlength="240" /></label>
-        <Btn class="primary" :why="issue" @click="repair">修复当前空间</Btn>
+        <label class="p-field">修复原因<NInput v-model:value="reason" maxlength="240" /></label>
+        <Btn type="primary" :why="issue" @click="repair">修复当前空间</Btn>
       </div>
     </template>
   </div>

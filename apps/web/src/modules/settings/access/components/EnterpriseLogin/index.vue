@@ -1,16 +1,18 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowRight, ShieldCheck } from '@lucide/vue'
 import { beginEnterpriseLogin, loginScope } from '../../client'
 import { current } from '../../../../../router/navigation'
+import { PlatformError } from '../../../../../utils/request/platform'
 import { useOperation } from '../../../../../composables/useOperation'
 
 import { loginNotice, type ExitReceipt } from '../../logout'
 
-defineProps<{ exit?: ExitReceipt }>()
+const props = defineProps<{ exit?: ExitReceipt; initialScope: boolean | undefined }>()
 const tenant = ref('')
 const { run, busy, error } = useOperation()
-const requiresTenant = ref<boolean>()
+const requiresTenant = ref<boolean | undefined>(props.initialScope)
 const discover = () =>
   run(async () => {
     requiresTenant.value = await loginScope()
@@ -24,9 +26,20 @@ const blocked = computed(() => {
 })
 function signIn() {
   if (blocked.value) return
-  return run(async () => location.assign(await beginEnterpriseLogin(tenant.value, current.value)))
+  return run(async () => {
+    try {
+      location.assign(await beginEnterpriseLogin(tenant.value, current.value))
+    } catch (cause) {
+      if (cause instanceof PlatformError && cause.code === 'LOGIN_SCOPE_CHANGED') {
+        tenant.value = ''
+        requiresTenant.value = undefined
+        requiresTenant.value = await loginScope()
+      }
+      throw cause
+    }
+  })
 }
-onMounted(discover)
+if (requiresTenant.value === undefined) onMounted(discover)
 </script>
 
 <template>
@@ -42,23 +55,24 @@ onMounted(discover)
       <p>使用企业账号登录，查看获准的助手、业务空间和任务。</p>
       <label v-if="requiresTenant" class="p-field"
         >企业标识
-        <input
-          v-model.trim="tenant"
-          autocomplete="organization"
+        <TrimInput
+          v-model="tenant"
           maxlength="96"
           placeholder="填写企业提供的标识"
+          :input-props="{ autocomplete: 'organization' }"
         />
       </label>
       <p v-if="error" class="p-error" role="alert">{{ error }}</p>
       <Btn
         v-if="error && requiresTenant === undefined"
-        type="button"
-        class="primary"
+        type="primary"
         :why="busy && '正在核对企业登录信息，请稍候。'"
         @click="discover"
         >重新检查</Btn
       >
-      <Btn v-else type="submit" class="primary" :why="blocked"> 前往企业登录 <ArrowRight :size="17" /> </Btn>
+      <Btn v-else attr-type="submit" type="primary" :why="blocked">
+        前往企业登录 <ArrowRight :size="17" />
+      </Btn>
       <small><ShieldCheck :size="16" />密码与二次验证由企业身份服务处理</small>
     </form>
   </main>
@@ -97,11 +111,5 @@ small {
   align-items: center;
   justify-content: center;
   gap: 6px;
-}
-input {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
 }
 </style>

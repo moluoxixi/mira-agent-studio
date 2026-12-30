@@ -56,8 +56,10 @@ final class Db03Deployments {
                         Fields.only(in, "agentId", "version", "basisId");
                         return List.of(resolve(a, in, "chat").summary());
                     }
-                    Fields.shape(in);
-                    return visible(a, null, "chat").stream().map(DeploymentSelection::summary).toList();
+                    Fields.only(in, "basisIds");
+                    if (in.has("basisIds")) ids(in, "basisIds", 100);
+                    return visible(a, null, "chat", in.has("basisIds") ? in.get("basisIds").toString() : null)
+                            .stream().map(DeploymentSelection::summary).toList();
                 });
     }
 
@@ -69,6 +71,10 @@ final class Db03Deployments {
                 var allowed = enterprise.checkOffers(a, items);
                 items = offers(a, op, in).stream().filter(allowed).toList();
             }
+            if (in.has("basisIds"))
+                return Map.of("items", items.stream()
+                        .map(item -> Map.of("basisId", item.get("basisId"), "title", item.get("title")))
+                        .toList());
             if ("agents.available".equals(op)) return Map.of("items", items);
             if (items.isEmpty()) throw Failure.invisible();
             return items.getFirst();
@@ -343,10 +349,14 @@ final class Db03Deployments {
     }
 
     List<DeploymentSelection> visible(Db03Actor a, String agent, String purpose) {
+        return visible(a, agent, purpose, null);
+    }
+
+    private List<DeploymentSelection> visible(Db03Actor a, String agent, String purpose, String basisIds) {
         var visible = new ArrayList<DeploymentSelection>();
         for (var row :
                 db.release.list(
-                        new ReleaseStore.GrantVisible(a.tenant(), purpose, a.space(), a.actor()))) {
+                        new ReleaseStore.GrantVisible(a.tenant(), purpose, a.space(), a.actor(), basisIds))) {
             if (agent != null && !agent.equals(row.agent_id())) continue;
             try {
                 visible.add(checked(a, row, purpose, false));

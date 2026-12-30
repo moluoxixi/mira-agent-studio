@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { NInput, NTable } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useLatest } from '../../../../../composables/useLatest.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
-import { current } from '../../../../../router/navigation.ts'
+import { current, go } from '../../../../../router/navigation.ts'
 import { csv } from '../../../../../utils/files/download.ts'
 import { can, principal } from '../../../../../utils/request/platform.ts'
 import { categories, moment, pendingReason, protectChanges, useReceipt } from '../../../governance/public.ts'
@@ -75,18 +76,27 @@ onMounted(() => run(() => load()))
     <div class="p-heading">
       <div>
         <h1>系统日志</h1>
-        <p>按组件和追踪编号核对当前企业的异常。操作人和配置变更请查操作审计。</p>
+        <p>
+          按组件和追踪编号核对当前企业的异常。<template v-if="can('audit.list')"
+            >操作人和配置变更请查<Btn text type="primary" :why="busy && pendingReason" @click="go('audit')"
+              >操作审计</Btn
+            >。</template
+          >
+        </p>
       </div>
-      <Btn class="secondary" :why="busy && pendingReason" @click="run(() => load())">刷新日志</Btn>
+      <Btn :why="busy && pendingReason" @click="run(() => load())">刷新日志</Btn>
     </div>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
     <section class="p-panel p-stack">
       <label class="p-row"
-        >筛选已加载日志<input v-model="filter" type="search" placeholder="组件、类别、状态或追踪编号"
+        >筛选已加载日志<NInput
+          v-model:value="filter"
+          placeholder="组件、类别、状态或追踪编号"
+          :input-props="{ type: 'search' }"
       /></label>
       <div class="p-between">
         <span class="p-muted" role="status">已匹配 {{ visible.length }} 条</span>
-        <Btn v-if="can('log.export')" class="secondary" :why="exportReason" @click="run(download)">
+        <Btn v-if="can('log.export')" :why="exportReason" @click="run(download)">
           {{ pending ? '按原号核对并下载' : '导出匹配日志' }}
         </Btn>
       </div>
@@ -95,7 +105,7 @@ onMounted(() => run(() => load()))
         {{ pending.fields.traceIds.length }} 条记录。
       </p>
       <div v-if="visible.length" class="p-table">
-        <table>
+        <NTable>
           <thead>
             <tr>
               <th>发生时间</th>
@@ -116,15 +126,13 @@ onMounted(() => run(() => load()))
               </td>
             </tr>
           </tbody>
-        </table>
+        </NTable>
       </div>
       <p v-else-if="!busy && !error" class="p-muted">
         {{ filter ? '没有匹配记录，请调整筛选内容。' : '当前企业暂无系统日志。' }}
       </p>
       <div v-if="more" class="p-actions">
-        <Btn class="secondary" :why="busy && pendingReason" @click="run(() => load(true))"
-          >加载更早的日志</Btn
-        >
+        <Btn :why="busy && pendingReason" @click="run(() => load(true))">加载更早的日志</Btn>
       </div>
     </section>
   </div>

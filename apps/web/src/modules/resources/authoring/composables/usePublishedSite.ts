@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import type { Frame } from '../manifest.ts'
 
-type Read = (siteId: string, version: number, signal: AbortSignal) => Promise<Frame>
+type Read = (siteId: string, version: number, signal: AbortSignal, html: string) => Promise<Frame>
 
 // The iframe cannot receive platform credentials. Revalidate its immutable version in the trusted parent.
 export function usePublishedSite(read: Read, unavailable?: (page: Frame) => void) {
@@ -26,6 +26,7 @@ export function usePublishedSite(read: Read, unavailable?: (page: Frame) => void
         page.siteId,
         page.version,
         AbortSignal.any([current.signal, AbortSignal.timeout(4000)]),
+        page.html,
       )
       if (
         confirmed.siteId === page.siteId &&

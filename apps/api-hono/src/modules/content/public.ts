@@ -18,6 +18,7 @@ import {
   hash,
   id,
   list,
+  only,
   positive,
   revision,
   sha256,
@@ -107,13 +108,10 @@ export class Db03Content {
       s = space(a)
     switch (op) {
       case 'catalog.list':
+        return this.offers(a, input)
       case 'souls.list':
       case 'skills.list': {
         shape(input)
-        if (op === 'catalog.list') {
-          const offers = this.db.content.catalogList({ tenantId: t, spaceId: s })
-          return { items: offers.map((row) => ({ ...row, portable: this.copyPaths(a, row) })) }
-        }
         const query = { tenantId: t, spaceId: s, author: a.actor }
         const rows = kind === 'skill' ? this.db.content.skillList(query) : this.db.content.soulList(query)
         return { items: rows.map((row) => ({ ...row, imported: row.imported === 1 })) }
@@ -145,10 +143,25 @@ export class Db03Content {
       case 'souls.read':
       case 'souls.export':
       case 'skills.read':
-      case 'skills.export':
-        shape(input, 'id', 'version')
+      case 'skills.export': {
+        const names = op === 'skills.read' && Object.hasOwn(input, 'view')
+        if (names) {
+          shape(input, 'id', 'version', 'view')
+          choice(input, 'view', 'files')
+        } else shape(input, 'id', 'version')
         this.access.require(a, kind + 's.read')
-        return this.original(a, kind, this.version(a, kind, id(input, 'id'), positive(input, 'version')))
+        const snapshot = this.original(
+          a,
+          kind,
+          this.version(a, kind, id(input, 'id'), positive(input, 'version')),
+        )
+        if (!names) return snapshot
+        return {
+          revision: snapshot.revision,
+          state: snapshot.state,
+          files: packageFiles(snapshot).map((file) => ({ name: string(file, 'name') })),
+        }
+      }
       case 'souls.diff':
       case 'skills.diff': {
         shape(input, 'id', 'before', 'after')
@@ -187,6 +200,37 @@ export class Db03Content {
     )
   }
 
+  private offers(a: Db03Actor, input: Json) {
+    const scope = { tenantId: a.tenant, spaceId: space(a) }
+    const { content } = this.db
+    if (Object.hasOwn(input, 'itemId')) {
+      shape(input, 'itemId')
+      const item = content.catalogByItem({ ...scope, itemId: id(input, 'itemId') })
+      if (!item) return { items: [] }
+      const { submitted_ms: _, ...offer } = item
+      return { items: [{ ...offer, portable: this.copyPaths(a, item) }] }
+    }
+    only(input, 'view', 'after')
+    const view = Object.hasOwn(input, 'view') ? choice(input, 'view', 'in', 'out', 'review') : 'all'
+    const afterId = Object.hasOwn(input, 'after') ? id(input, 'after') : ''
+    let beforeMs = Number.MAX_SAFE_INTEGER
+    if (afterId) {
+      const anchor = found(content.catalogByItem({ ...scope, itemId: afterId }))
+      if (
+        (view === 'in' && scope.spaceId !== anchor.target) ||
+        (view === 'out' && scope.spaceId !== anchor.source) ||
+        (view === 'review' && (scope.spaceId !== anchor.source || anchor.state !== 'pending'))
+      )
+        throw conflict()
+      beforeMs = anchor.submitted_ms
+    }
+    const rows = content.catalogList({ ...scope, view, afterId, beforeMs })
+    return {
+      items: rows.slice(0, 50).map(({ submitted_ms: _, ...offer }) => offer),
+      ...(rows.length > 50 ? { next: rows[49].itemId } : {}),
+      totals: found(content.catalogTotals(scope)),
+    }
+  }
   private copyPaths(a: Db03Actor, item: Views['CatalogListView']) {
     if (item.kind !== 'skill' || item.mode !== 'copy') return []
     const key = item.itemId
@@ -625,19 +669,29 @@ export class Db03Content {
     const items: Json[] = []
     if (!permissions.has('catalog.list') || !permissions.has('catalog.resolve')) return items
     const target = space(a)
-    for (const row of this.db.content.catalogList({ tenantId: a.tenant, spaceId: target })) {
-      if (row.target !== target || row.received !== 'installed' || row.mode === 'copy') continue
-      const id = row.localId,
-        kind = row.kind,
-        version = row.version
-      try {
-        const asset = this.resolve(a, target, kind, requiredColumn(id), version)
-        items.push({ id, kind, version, mode: row.mode, title: asset.title })
-      } catch (error) {
-        if (!(error instanceof Failure) || error.status >= 500) throw error
+    let beforeMs = Number.MAX_SAFE_INTEGER,
+      afterId = ''
+    for (;;) {
+      const rows = this.db.content.catalogList({
+        tenantId: a.tenant,
+        spaceId: target,
+        view: 'received',
+        beforeMs,
+        afterId,
+      })
+      for (const row of rows) {
+        const { localId: id, kind, version, mode } = row
+        try {
+          const asset = this.resolve(a, target, kind, requiredColumn(id), version)
+          items.push({ id, kind, version, mode, title: asset.title })
+        } catch (error) {
+          if (!(error instanceof Failure) || error.status >= 500) throw error
+        }
       }
+      if (rows.length < 51) return items
+      beforeMs = rows[rows.length - 1].submitted_ms
+      afterId = rows[rows.length - 1].itemId
     }
-    return items
   }
 
   private resolve(a: Db03Actor, source: string, kind: string, key: string, version: number) {

@@ -42,7 +42,7 @@ const contracts = {
     'GrantGet GrantList',
     'accepted_fields agent_id allowed_fields author basis_id digest expires_ms grant_state policy_state payer purpose receiver receiver_epoch revision review_state sponsor_member sponsor_space sponsor_revoked state target_id target_kind title valid_from version',
   ],
-  StoredAsset: ['KbCite KbRead', 'grant_rev membership_epoch source_digest source_id'],
+  StoredAsset: ['KbCite KbCites KbRead', 'grant_rev membership_epoch source_digest source_id'],
   Submission: ['JobGet ChatGet', 'actor space_id'],
   Attachment: ['IntakeLines JobFiles', 'file_id digest'],
   ChildResult: ['CollabPrevious CollabItems', 'result_id'],

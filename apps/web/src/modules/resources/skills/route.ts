@@ -7,6 +7,7 @@ export const platform = [
     detail: (parts) => parts.length === 1,
     group: '资源',
     label: 'Skills 中心',
+    keywords: '技能',
     icon: Boxes,
     order: 30,
     any: ['skills.list'],

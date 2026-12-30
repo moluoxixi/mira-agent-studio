@@ -3,6 +3,7 @@ import type { Db03Access } from '../access/public.ts'
 import {
   Database,
   Failure,
+  choice,
   conflict,
   digest,
   found,
@@ -100,16 +101,11 @@ export class JobRecords {
     this.access.require(a, op === 'jobs.answer' ? 'jobs.read' : op)
     if (op === 'jobs.list') {
       this.access.require(a, 'jobs.read')
-      shape(input)
-      const items: Json[] = []
-      for (const row of db.jobs.jobRecent({ tenantId: a.tenant, actor: a.actor, spaceId: a.space })) {
-        try {
-          this.visible(a, row)
-          items.push(summary(row))
-        } catch (error) {
-          if (!(error instanceof Failure) || error.status !== 404) throw error
-        }
-      }
+      const home = 'view' in input
+      only(input, home ? 'view' : 'sessionId')
+      if (home) choice(input, 'view', 'home')
+      const sessionId = 'sessionId' in input ? id(input, 'sessionId') : null
+      const items = this.recent(a, home, sessionId).map(summary)
       this.markCancellable(a, items)
       return { items }
     }
@@ -313,16 +309,69 @@ export class JobRecords {
   }
   requireJob(a: Db03Actor, job: string, receiptOnly = false) {
     this.access.require(a, 'jobs.read')
-    return this.visible(a, found(this.db.jobs.jobGet({ tenantId: a.tenant, jobId: job })), receiptOnly)
+    const row = found(this.db.jobs.jobGet({ tenantId: a.tenant, jobId: job }))
+    this.requireReader(a, row)
+    return this.visible(a, row, receiptOnly)
   }
-  private visible(a: Db03Actor, row: Views['JobGetView'], receiptOnly = false) {
-    const job = row.job_id
+  private requireReader(a: Db03Actor, row: Views['JobGetView']) {
     owner(a, row)
     if (['staff', 'a2a'].includes(row.channel) && a.sessionId !== this.sender(row).sessionId)
       throw Failure.invisible()
     if (row.tool != null && row.state === 'succeeded') this.access.require(a, 'enterprise.receipt')
+  }
+  private recent(a: Db03Actor, home: boolean, sessionId: string | null) {
+    const candidates: Views['JobGetView'][] = []
+    const completed: Views['JobGetView'][] = []
+    for (const row of this.db.jobs.jobRecent({ tenantId: a.tenant, actor: a.actor, spaceId: a.space })) {
+      // A missing receipt permission rejects the whole window, even for a narrower view.
+      try {
+        this.requireReader(a, row)
+      } catch (error) {
+        if (!(error instanceof Failure) || error.status !== 404) throw error
+        continue
+      }
+      if (sessionId !== null && sessionId !== row.session_id) continue
+      if (home && terminal.has(row.state)) completed.push(row)
+      else candidates.push(row)
+    }
+    const items = this.visibleBatch(a, candidates, home ? 6 : 100)
+    return home && !items.length ? this.visibleBatch(a, completed, 6) : items
+  }
+  private visibleBatch(a: Db03Actor, rows: Views['JobGetView'][], limit: number) {
+    const items: Views['JobGetView'][] = []
+    for (let start = 0; start < rows.length; start += limit) {
+      const batch = rows.slice(start, start + limit)
+      const bindings = this.db.jobs.chatForJobs({
+        tenantId: a.tenant,
+        actor: a.actor,
+        spaceId: a.space,
+        sessionIds: JSON.stringify([...new Set(batch.map((row) => row.session_id))]),
+      })
+      const sessions = new Map(bindings.map((session) => [session.session_id, session]))
+      for (const row of batch) {
+        try {
+          items.push(this.visible(a, row, false, sessions))
+          if (items.length === limit) return items
+        } catch (error) {
+          if (!(error instanceof Failure) || error.status !== 404) throw error
+        }
+      }
+    }
+    return items
+  }
+  private visible(
+    a: Db03Actor,
+    row: Views['JobGetView'],
+    receiptOnly: boolean,
+    sessions?: ReadonlyMap<string, Views['ChatGetView']>,
+  ) {
+    const job = row.job_id
     try {
-      const session = found(this.db.jobs.chatGet({ tenantId: a.tenant, sessionId: row.session_id }))
+      const session = found(
+        sessions
+          ? sessions.get(row.session_id)
+          : this.db.jobs.chatGet({ tenantId: a.tenant, sessionId: row.session_id }),
+      )
       const selected = this.binding(a, session, receiptOnly)
       const tools = selected.config.tools
       if (

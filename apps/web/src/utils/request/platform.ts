@@ -13,6 +13,7 @@ const descriptions: Record<string, string> = {
   PROFILE_INVALID: '无法识别工作台配置，请联系管理员核对安装版本后重新连接。',
   PROFILE_TIMEOUT: '检查工作台配置超时，请检查网络后重新连接。',
   PROFILE_UNAVAILABLE: '未能读取工作台配置，请检查网络和服务状态后重新连接。',
+  LOGIN_SCOPE_CHANGED: '企业登录范围已更新，请重新确认后登录。',
   STALE_SCOPE: '工作空间已切换，请在当前空间重新查看。',
   UNAUTHENTICATED: '登录状态已失效，请重新登录。',
   FORBIDDEN: '没有操作权限，请核对当前账号、业务空间和授权期限。',
@@ -64,13 +65,15 @@ export class PlatformError extends Error {
   }
   readonly code: string
   readonly status: number
-  constructor(status: number, code: string) {
+  readonly requiresTenant?: boolean
+  constructor(status: number, code: string, requiresTenant?: boolean) {
     super(
       descriptions[code] ??
         (status >= 500 ? descriptions.UNAVAILABLE : '操作未完成，请检查当前权限和记录状态。'),
     )
     this.code = code
     this.status = status
+    this.requiresTenant = requiresTenant
   }
 }
 
@@ -161,8 +164,14 @@ async function send<T>(
       cache: 'no-store',
     })
     const payload = await responseObject(res)
-    if (!res.ok)
-      throw new PlatformError(res.status, typeof payload.code === 'string' ? payload.code : 'BAD_RESPONSE')
+    if (!res.ok) {
+      const code = typeof payload.code === 'string' ? payload.code : 'BAD_RESPONSE'
+      const hint =
+        path === '/api/v1/session' && res.status === 401 && code === 'UNAUTHENTICATED'
+          ? res.headers.get('X-Mira-Requires-Tenant')
+          : null
+      throw new PlatformError(res.status, code, hint === 'true' ? true : hint === 'false' ? false : undefined)
+    }
     if (generation !== initial || signal?.aborted) throw new PlatformError(409, 'STALE_SCOPE')
     return payload as T
   } catch (error) {
@@ -227,10 +236,13 @@ export async function switchSpace(space: string | null) {
   else if (refresh && refresh.space !== space) cancelRefresh()
 }
 
-export function jobStream(url: string, after: number, signal: AbortSignal) {
+export function jobStream(url: string, after: number, signal: AbortSignal, stateOnly = false) {
   if (!/^\/api\/jobs\/[\w-]{1,96}\/events$/.test(url) || !Number.isSafeInteger(after) || after < 0)
     throw new PlatformError(400, 'INVALID_REQUEST')
-  return frames(url, signal, { 'Last-Event-ID': String(after) })
+  return frames(url, signal, {
+    'Last-Event-ID': String(after),
+    ...(stateOnly ? { 'X-Mira-Progress': 'state' } : {}),
+  })
 }
 
 export function trialStream(url: string, body: object, signal: AbortSignal) {

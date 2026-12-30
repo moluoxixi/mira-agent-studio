@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { DraftContent } from '@mira/contracts/agent-studio'
 import type { AgentBrief } from '@mira/contracts/agent-brief'
@@ -126,41 +128,45 @@ useUnsaved(() => brief.value.questions.some((q) => !!replies.value[q]))
     <h2>交付与限制</h2>
     <div v-if="brief.schedule === 'pending'" class="p-stack">
       <p role="status">尚未配置定时调度。保存后不会每日执行，也不会自动发送。</p>
-      <Btn class="secondary" @click="brief.schedule = 'manual'">接受手动运行</Btn>
+      <Btn @click="brief.schedule = 'manual'">接受手动运行</Btn>
     </div>
     <p v-else class="p-muted">不会自动执行或外发。预期读者只用于核对内容，不会收到消息或授权。</p>
     <div class="p-row">
       <strong>预期读者</strong>
       <span>{{ brief.recipient?.actor || '未指定' }}</span>
-      <Btn v-if="allowed" class="secondary" :why="waiting" @click="load()">从空间选择</Btn>
-      <Btn v-if="brief.recipient" class="secondary" @click="delete brief.recipient">移除读者</Btn>
+      <Btn v-if="allowed" :why="waiting" @click="load()">从空间选择</Btn>
+      <Btn v-if="brief.recipient" @click="delete brief.recipient">移除读者</Btn>
     </div>
     <div v-if="page && allowed" class="p-row">
       <label class="p-field"
         >当前空间成员
-        <select value="" @change="select(($event.target as HTMLSelectElement).value)">
-          <option value="">请选择读者</option>
-          <option v-for="row in page.items" :key="row.actor" :value="row.actor">{{ row.actor }}</option>
-        </select>
+        <BaseSelect
+          value=""
+          @update:value="select($event)"
+          :options="[
+            { value: '', label: '请选择读者' },
+            ...page.items.map((row) => ({ value: row.actor, label: row.actor })),
+          ]"
+        />
       </label>
-      <Btn v-if="page.next" class="secondary" :why="waiting" @click="load(true)">下一页</Btn>
-      <Btn class="secondary" @click="invalidate">收起成员</Btn>
+      <Btn v-if="page.next" :why="waiting" @click="load(true)">下一页</Btn>
+      <Btn @click="invalidate">收起成员</Btn>
     </div>
     <p v-if="error" role="alert" class="p-error">{{ error }}</p>
     <label class="p-field"
-      >交付说明<textarea
-        v-model="brief.instructions"
-        rows="3"
+      >交付说明<NInput
+        type="textarea"
+        v-model:value="brief.instructions"
+        :rows="3"
         maxlength="2000"
         placeholder="列出结果需要覆盖的内容、范围和表达方式"
       />
     </label>
     <div v-for="q in brief.questions" :key="q" class="p-row">
       <label class="p-field"
-        >待确认 · {{ q }}<input v-model="replies[q]" maxlength="500" placeholder="填写已核对的口径"
+        >待确认 · {{ q }}<NInput v-model:value="replies[q]" maxlength="500" placeholder="填写已核对的口径"
       /></label>
       <Btn
-        class="secondary"
         :why="
           !replies[q]?.trim()
             ? '填写核对结果后可加入交付说明'

@@ -6,6 +6,7 @@ export default defineConfig({
   // Only the server loads .env. Frontend builds also run during isolated acceptance.
   envDir: false,
   build: {
+    manifest: true,
     rolldownOptions: {
       output: {
         // Keep route code lazy without a separate HTTP request for every shared icon.
@@ -15,6 +16,10 @@ export default defineConfig({
               name: 'ui-vendor',
               test: /[\\/]node_modules[\\/](?:@vue|vue|@lucide[\\/]vue)[\\/]/,
               minShareCount: 2,
+            },
+            {
+              name: 'markdown-parser',
+              test: /[\\/]node_modules[\\/]stream-markdown-parser[\\/]/,
             },
           ],
         },

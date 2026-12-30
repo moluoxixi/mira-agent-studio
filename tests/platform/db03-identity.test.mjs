@@ -65,20 +65,41 @@ test('T01 EA13 | tenant-bound subjects, explicit switching, per-device logout an
   }
   await f.start()
   const options = (body, headers = {}) => browser().go(base + '/api/oidc', body, headers, true)
+  const session = (origin) => browser().go(base + '/api/v1/session', {}, { origin }, true)
+  const anonymous = await session(base)
+  assert.equal(anonymous.status, 401)
+  assert.deepEqual(anonymous.data, { code: 'UNAUTHENTICATED' })
+  assert.equal(anonymous.headers.get('x-mira-requires-tenant'), 'true')
+  assert.equal(anonymous.headers.get('cache-control'), 'no-store')
+  for (const origin of [null, 'https://invalid.example']) {
+    const denied = await session(origin)
+    assert.equal(denied.status, 401)
+    assert.equal(denied.headers.has('x-mira-requires-tenant'), false)
+  }
+  const changed = await options({ requiresTenant: false })
+  assert.equal(changed.status, 409)
+  assert.equal(changed.data.code, 'LOGIN_SCOPE_CHANGED')
+  assert.equal(
+    (await options({ requiresTenant: true, tenant: 'north' }, { origin: 'https://invalid.example' })).status,
+    403,
+  )
   assert.deepEqual((await options({ discover: true })).data, { requiresTenant: true })
   assert.equal((await options({ discover: true, tenant: 'north' })).status, 400)
   assert.equal((await options({ discover: true }, { origin: 'https://invalid.example' })).status, 403)
-  assert.equal((await options({ switch: true, tenant: 'south' })).status, 401)
+  const noSession = await options({ switch: true, tenant: 'south' })
+  assert.equal(noSession.status, 401)
+  assert.equal(noSession.headers.has('x-mira-requires-tenant'), false)
   const signIn = async (tenant) => {
     const client = browser()
     const provider = providers.get(tenant)
     const post = (path, body = {}, headers = {}) => client.go(base + '/api/' + path, body, headers, true)
-    const auth = await post('oidc', { tenant })
+    const auth = await post('oidc', { tenant, requiresTenant: true })
     assert.equal(auth.status, 200)
     const callback = await client.login(auth.data.url, provider.subject, provider.password)
     assert.equal((await client.go(callback.href)).status, 303)
     const session = await post('v1/session')
     assert.equal(session.status, 200)
+    assert.equal(session.headers.has('x-mira-requires-tenant'), false)
     assert.equal(session.data.tenant, tenant)
     assert.equal(session.data.actor, 'reader')
     assert.deepEqual(
@@ -241,7 +262,13 @@ test('T01 | real authorization code, browser binding, one callback, current acce
   const start = (path, body = {}) => client.go(base + '/api/' + path, body, {}, true)
   assert.equal((await start('oidc', { tenant: 'north', returnTo: '//other' })).status, 400)
   assert.deepEqual((await start('oidc', { discover: true })).data, { requiresTenant: false })
-  const attempt = await start('oidc', {})
+  const unauthenticated = await start('v1/session')
+  assert.equal(unauthenticated.headers.get('x-mira-requires-tenant'), 'false')
+  const stale = await start('oidc', { tenant: 'north', requiresTenant: true })
+  assert.equal(stale.status, 409)
+  assert.equal(stale.data.code, 'LOGIN_SCOPE_CHANGED')
+  assert.equal((await start('oidc', { requiresTenant: 'false' })).status, 400)
+  const attempt = await start('oidc', { requiresTenant: false })
   const rejected = await client.login(attempt.data.url, 'reader', password, true)
   assert.equal(rejected.searchParams.get('error'), 'access_denied')
   const html = { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' }
@@ -495,4 +522,22 @@ test('T32 | revocation survives witness outage, grants require independent prese
     }
   }
   assert.equal((await delivery(f, path, recovery)).status, 200)
+  const proof = new DatabaseSync(witness)
+  try {
+    const row = proof.prepare('SELECT * FROM m_witness_entry ORDER BY position LIMIT 1').get()
+    assert.ok(proof.prepare('SELECT MAX(position) AS tip FROM m_witness_entry').get().tip > row.position)
+    const insert = proof.prepare(
+      'INSERT INTO m_witness_entry(installation_id,position,chain_hash) VALUES(?,?,?)',
+    )
+    insert.run('other-installation', row.position, row.chain_hash)
+    await f.ok('/api/v1/session')
+    proof
+      .prepare('DELETE FROM m_witness_entry WHERE installation_id=? AND position=?')
+      .run(row.installation_id, row.position)
+    await f.reject(503, 'CAPABILITY_UNAVAILABLE', '/api/v1/session', {})
+    insert.run(row.installation_id, row.position, row.chain_hash)
+    await f.ok('/api/v1/session')
+  } finally {
+    proof.close()
+  }
 })

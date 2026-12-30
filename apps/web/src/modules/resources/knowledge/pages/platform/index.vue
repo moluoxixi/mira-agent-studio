@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, BookOpenText, FileSearch, RefreshCw, Search } from '@lucide/vue'
 import { can, PlatformError } from '../../../../../utils/request/platform'
@@ -48,6 +50,7 @@ const parts = ref<LibraryPage<Chunk>>()
 const stop = new AbortController()
 const retrieval = useKnowledgeSearch(stop.signal)
 const pendingSearch = retrieval.pending
+const searching = ref('')
 onScopeDispose(() => stop.abort())
 const sourceLabel = { unbound: '尚未绑定', ready: '可用', blocked: '需要核对权限', offline: '已停用' }
 const manage = computed(() => can('knowledge.probe') && (can('knowledge.bind') || can('knowledge.repair')))
@@ -163,8 +166,14 @@ function runSearch() {
   reset()
   return op.run(() =>
     protect(async () => {
-      const result = pendingSearch.value ? await retrieval.lookup() : await retrieval.start(question, scope)
-      if (question === query.value.trim()) hits.value = result
+      const lookup = !!pendingSearch.value
+      searching.value = lookup ? '正在核对原记录' : '正在检索'
+      try {
+        const result = lookup ? await retrieval.lookup() : await retrieval.start(question, scope)
+        if (question === query.value.trim()) hits.value = result
+      } finally {
+        searching.value = ''
+      }
     }),
   )
 }
@@ -235,9 +244,7 @@ onMounted(refresh)
         <h1>企业知识库</h1>
         <p>按当前空间权限检索，回读每条引用的来源。</p>
       </div>
-      <Btn class="secondary" :why="op.reason" @click="refresh"
-        ><RefreshCw :size="15" aria-hidden="true" />刷新权限</Btn
-      >
+      <Btn :why="op.reason" @click="refresh"><RefreshCw :size="15" aria-hidden="true" />刷新权限</Btn>
     </header>
     <ResourceNotice :op="op" />
     <section v-if="status" class="p-panel p-stack">
@@ -263,22 +270,23 @@ onMounted(refresh)
         检索与旧引用暂不可用。请核对空间授权、连接和来源版本后修复。
       </p>
       <form v-if="seek" class="search" role="search" @submit.prevent="runSearch">
-        <div v-if="pendingSearch" class="search-box" role="status">
+        <div v-if="pendingSearch && !searching" class="search-box" role="status">
           <p>上次检索待核对。核对只读取原记录，不重复计费。</p>
           <code class="excerpt">{{ pendingSearch }}</code>
         </div>
         <div v-else class="search-box">
-          <Search :size="18" aria-hidden="true" />
-          <input
-            v-model="query"
+          <NInput
+            v-model:value="query"
             :readonly="!!op.reason"
             maxlength="5000"
-            autocomplete="off"
-            aria-label="检索问题"
             placeholder="输入问题或关键词，查找有依据的片段"
-          />
+            :input-props="{ autocomplete: 'off', 'aria-label': '检索问题' }"
+            ><template #prefix><Search :size="18" aria-hidden="true" /></template
+          ></NInput>
         </div>
-        <Btn type="submit" class="primary" :why="searchWhy">{{ pendingSearch ? '按原号核对' : '检索' }}</Btn>
+        <Btn attr-type="submit" type="primary" :why="searchWhy">
+          <span aria-live="polite">{{ searching || (pendingSearch ? '按原号核对' : '检索') }}</span>
+        </Btn>
       </form>
       <p v-if="status.state === 'ready' && !seek && !browse" class="p-muted">
         当前账号没有检索或文档阅读权限，请向管理员申请访问。
@@ -289,7 +297,7 @@ onMounted(refresh)
             status.provider === 'fastgpt' ? '此来源仅支持检索。' : ''
           }}
         </p>
-        <Btn v-if="browse" class="secondary" :why="op.reason" @click="list(1)"
+        <Btn v-if="browse" :why="op.reason" @click="list(1)"
           ><FileSearch :size="16" aria-hidden="true" />浏览文档</Btn
         >
       </div>
@@ -302,20 +310,25 @@ onMounted(refresh)
       <article v-for="(hit, i) in hits" :key="hit.citationId" class="p-panel p-stack">
         <div class="p-row p-between">
           <strong>{{ i + 1 }} · {{ hit.title }}</strong>
-          <Btn class="secondary" :why="op.reason" @click="cite(hit)">核对引用</Btn>
+          <Btn :why="op.reason" @click="cite(hit)">核对引用</Btn>
         </div>
         <p class="excerpt">{{ hit.text }}</p>
         <aside v-if="citation?.citationId === hit.citationId" class="source">
           <strong>已按当前权限回读</strong>
           <p>{{ citation.text }}</p>
           <div v-if="can('agents.available') && can('jobs.submit')" class="p-row">
-            <select v-if="destinations.length" v-model="destination" aria-label="接收引用的助手">
-              <option v-for="agent in destinations" :key="agent.basisId" :value="agent.basisId">
-                {{ agent.title }} · 版本 {{ agent.version }} · {{ agent.target }}
-              </option>
-            </select>
+            <BaseSelect
+              v-if="destinations.length"
+              v-model:value="destination"
+              aria-label="接收引用的助手"
+              :options="
+                destinations.map((agent) => ({
+                  value: agent.basisId,
+                  label: agent.title + ' · 版本 ' + agent.version + ' · ' + agent.target,
+                }))
+              "
+            />
             <Btn
-              class="secondary"
               :why="
                 op.reason || (!receiver && '当前没有获准接收知识引用的助手，请管理员开放相应版本的知识权限')
               "
@@ -336,13 +349,11 @@ onMounted(refresh)
         <h2>可见文档 · 第 {{ docs.page }} 页</h2>
         <div class="p-row">
           <Btn
-            class="secondary"
             :why="op.reason || (docs.page === 1 && '当前已是第一页，向后翻页后可返回')"
             @click="list(docs.page - 1)"
             ><ArrowLeft :size="15" aria-hidden="true" />上一页</Btn
           >
           <Btn
-            class="secondary"
             :why="op.reason || (!docs.more && '当前已是最后一页，来源更新后可重新浏览')"
             @click="list(docs.page + 1)"
             >下一页<ArrowRight :size="15" aria-hidden="true"
@@ -355,21 +366,18 @@ onMounted(refresh)
         <div class="p-row">
           <Btn
             v-if="can('knowledge.chunks')"
-            class="secondary"
             :why="op.reason || (!doc.ready && '上游仍在编排文档，请稍后重新加载')"
             @click="read(doc, 1)"
             >阅读</Btn
           >
           <Btn
             v-if="can('knowledge.issue')"
-            class="secondary"
             :why="op.reason || (!doc.documentVersion && '请等待文档版本就绪后刷新')"
             @click="issue(doc, true)"
             >授权本版</Btn
           >
           <Btn
             v-if="can('knowledge.withdraw')"
-            class="secondary"
             :why="op.reason || (!doc.documentVersion && '请等待文档版本就绪后刷新')"
             @click="issue(doc, false)"
             >撤回授权</Btn
@@ -380,20 +388,16 @@ onMounted(refresh)
     <section v-if="current && parts" class="p-panel p-stack">
       <div class="p-row p-between">
         <h2>{{ current.title }}</h2>
-        <Btn class="secondary" :why="op.reason" @click="closeDocument">返回文档列表</Btn>
+        <Btn :why="op.reason" @click="closeDocument">返回文档列表</Btn>
       </div>
       <p v-if="!parts.items.length" class="p-muted">此页没有可阅读的片段。</p>
       <p v-for="part in parts.items" :key="part.id" class="excerpt">
         {{ part.text }}<small v-if="part.truncated">（内容较长，仅展示节选）</small>
       </p>
       <div class="p-actions">
-        <Btn v-if="parts.page > 1" class="secondary" :why="op.reason" @click="read(current, parts.page - 1)"
-          >上一页</Btn
-        >
+        <Btn v-if="parts.page > 1" :why="op.reason" @click="read(current, parts.page - 1)">上一页</Btn>
         <span>第 {{ parts.page }} 页</span>
-        <Btn v-if="parts.more" class="secondary" :why="op.reason" @click="read(current, parts.page + 1)"
-          >下一页</Btn
-        >
+        <Btn v-if="parts.more" :why="op.reason" @click="read(current, parts.page + 1)">下一页</Btn>
       </div>
     </section>
 
@@ -408,13 +412,17 @@ onMounted(refresh)
           <label v-if="status.state === 'unbound'" class="p-field"
             >可用来源
             <output v-if="op.reason">{{ source }} · {{ op.reason }}</output>
-            <select v-else v-model="source">
-              <option value="">请选择已授权的知识源</option>
-              <option v-for="s in catalog" :key="s.sourceId" :value="s.sourceId">
-                {{ s.title || s.sourceId }} · {{ products[s.provider] }}
-              </option>
-            </select></label
-          >
+            <BaseSelect
+              v-else
+              v-model:value="source"
+              :options="[
+                { value: '', label: '请选择已授权的知识源' },
+                ...catalog.map((s) => ({
+                  value: s.sourceId,
+                  label: (s.title || s.sourceId) + ' · ' + products[s.provider],
+                })),
+              ]"
+          /></label>
           <p v-else class="p-muted">只能修复已锁定的知识源。验证会调用上游连接并按实际用量计费。</p>
           <p v-if="proof" role="status">
             {{ proof.title || proof.sourceId }} · {{ products[proof.provider] }}，确认有效至
@@ -422,23 +430,20 @@ onMounted(refresh)
           </p>
         </template>
         <div class="p-row">
-          <Btn
-            v-if="manage"
-            class="secondary"
-            :why="op.reason || (!source && '请先配置并选择获准使用的知识源')"
-            @click="probe"
+          <Btn v-if="manage" :why="op.reason || (!source && '请先配置并选择获准使用的知识源')" @click="probe"
             >验证连接（计费）</Btn
           >
           <Btn
             v-if="manage && can(status.revision ? 'knowledge.repair' : 'knowledge.bind')"
-            class="primary"
+            type="primary"
             :why="verification"
             @click="enable"
             >{{ status.revision ? '修复同一来源' : '确认绑定' }}</Btn
           >
           <Btn
             v-if="status.state === 'ready' && can('knowledge.disable')"
-            class="danger"
+            type="error"
+            ghost
             :why="op.reason"
             @click="disable"
             >停用知识源</Btn
@@ -458,16 +463,6 @@ onMounted(refresh)
   min-width: 0;
   flex: 1;
   position: relative;
-}
-.search-box svg {
-  position: absolute;
-  left: 13px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--soft);
-}
-.search-box input {
-  padding: 12px 14px 12px 40px;
 }
 .excerpt,
 .source {

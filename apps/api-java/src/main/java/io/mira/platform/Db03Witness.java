@@ -219,12 +219,16 @@ CREATE TABLE m_witness_guard(
         Cut external;
         if (core.read(new CoreStore.Installation()).recovery_point() != current.position())
             throw Failure.unavailable();
+        // SQLite can count the whole B-tree directly only after both key bounds prove the scope.
         try (var read =
                 store.prepareStatement(
                         """
 SELECT c.position,c.chain_hash, (SELECT MAX(position) FROM m_witness_entry e
     WHERE e.installation_id=c.installation_id) AS tip,
-    (SELECT COUNT(*) FROM m_witness_entry e WHERE e.installation_id=c.installation_id)
+    CASE WHEN (SELECT MIN(installation_id) FROM m_witness_entry)=c.installation_id
+          AND (SELECT MAX(installation_id) FROM m_witness_entry)=c.installation_id
+         THEN (SELECT COUNT(*) FROM m_witness_entry)
+         ELSE (SELECT COUNT(*) FROM m_witness_entry e WHERE e.installation_id=c.installation_id) END
 FROM m_witness_cut c WHERE c.installation_id=? AND
 (c.position=0 OR EXISTS(SELECT 1 FROM m_witness_entry e
    WHERE e.installation_id=c.installation_id AND e.position=c.position

@@ -100,13 +100,25 @@ final class ContentStore {
     int write(CatalogSubmit q) {
         return db.writeBound("catalog.submit", "tenant text text text text text int text text text text text text int", q.tenantId(), q.itemId(), q.reviewId(), q.spaceId(), q.kind(), q.assetId(), q.revision(), q.assetDigest(), q.title(), q.targetId(), q.deliveryMode(), q.grantId(), q.portableId(), q.expiresMs());
     }
-    record CatalogListView(String itemId, String source, String target, String kind, String title, long version, String mode, String state, long expiresMs, long revision, String localId, String received, String author, String digest) {}
+    record CatalogListView(String itemId, String source, String target, String kind, String title, long version, String mode, String state, long expiresMs, long revision, String localId, String received, String author, String digest, long submitted_ms) {}
     private static CatalogListView decodeCatalogListView(BoundStatements.Projection r) throws java.sql.SQLException {
-        return new CatalogListView(r.text(1), r.text(2), r.text(3), r.text(4), r.text(5), r.integer(6), r.text(7), r.text(8), r.integer(9), r.integer(10), r.optionalText(11), r.optionalText(12), r.text(13), r.text(14));
+        return new CatalogListView(r.text(1), r.text(2), r.text(3), r.text(4), r.text(5), r.integer(6), r.text(7), r.text(8), r.integer(9), r.integer(10), r.optionalText(11), r.optionalText(12), r.text(13), r.text(14), r.integer(15));
     }
-    record CatalogList(String tenantId, String spaceId) {}
+    record CatalogList(String tenantId, String spaceId, String view, long beforeMs, String afterId) {}
     java.util.List<CatalogListView> list(CatalogList q) {
-        return db.listBound("catalog.list", "tenant text text", ContentStore::decodeCatalogListView, q.tenantId(), q.spaceId(), q.spaceId());
+        return db.listBound("catalog.list", "tenant text text text text text text text text text text text int int text", ContentStore::decodeCatalogListView, q.tenantId(), q.spaceId(), q.spaceId(), q.view(), q.view(), q.spaceId(), q.view(), q.spaceId(), q.view(), q.spaceId(), q.view(), q.spaceId(), q.beforeMs(), q.beforeMs(), q.afterId());
+    }
+    record CatalogByItem(String tenantId, String spaceId, String itemId) {}
+    CatalogListView read(CatalogByItem q) {
+        return db.readBound("catalog.byItem", "tenant text text text", ContentStore::decodeCatalogListView, q.tenantId(), q.itemId(), q.spaceId(), q.spaceId());
+    }
+    record CatalogTotalsView(long inbound, long sent, long pending) {}
+    private static CatalogTotalsView decodeCatalogTotalsView(BoundStatements.Projection r) throws java.sql.SQLException {
+        return new CatalogTotalsView(r.integer(1), r.integer(2), r.integer(3));
+    }
+    record CatalogTotals(String tenantId, String spaceId) {}
+    CatalogTotalsView read(CatalogTotals q) {
+        return db.readBound("catalog.totals", "text text text tenant text text", ContentStore::decodeCatalogTotalsView, q.spaceId(), q.spaceId(), q.spaceId(), q.tenantId(), q.spaceId(), q.spaceId());
     }
     record CatalogGetView(String tenant_id, String item_id, String review_id, String space_id, String kind, String asset_id, long revision, String asset_digest, String title, String target_id, String delivery_mode, String grant_id, long grant_rev, String portable_id, long expires_ms, String state, long item_rev, String author, String digest, String review_state, String grant_state, String policy_state, String policy_id, long policy_rev, long valid_from, long grant_end) {}
     private static CatalogGetView decodeCatalogGetView(BoundStatements.Projection r) throws java.sql.SQLException {

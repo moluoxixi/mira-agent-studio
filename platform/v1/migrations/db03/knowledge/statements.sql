@@ -50,8 +50,8 @@ UPDATE m_policy_issue SET revoked_ms = ? WHERE ((tenant_id = ?) AND (doc_id = ?)
 WITH scope(tenant_id, category, cutoff) AS (VALUES (?, ?, ?)), refs AS (SELECT r.content_id AS ref FROM m_document_version AS r JOIN scope USING (tenant_id) UNION ALL SELECT r.result_id AS ref FROM m_knowledge_use AS r JOIN scope USING (tenant_id) UNION ALL SELECT r.content_id AS ref FROM m_citation AS r JOIN scope USING (tenant_id)) SELECT c.content_id AS object_id, c.content_id, c.purpose, c.digest, c.created_ms, (COUNT(refs.ref) > 0) AS bound, (COUNT(refs.ref) > 1) AS shared FROM m_tenant_content AS c JOIN scope USING (tenant_id) LEFT JOIN refs ON (refs.ref = c.content_id) WHERE ((c.created_ms <= scope.cutoff) AND (LENGTH(c.payload) > 0) AND ((scope.category = 'knowledge') AND (c.purpose IN ('kb-doc', 'kb-result', 'citation')))) GROUP BY c.content_id ORDER BY c.content_id;
 -- name: kb.chatSources
 SELECT DISTINCT citation_id FROM m_lineage WHERE ((tenant_id = ?) AND (subject_kind = 'job') AND (subject_id IN (SELECT value FROM json_each(?))));
--- name: kb.chatBasis
-SELECT subject_id FROM m_lineage WHERE ((tenant_id = ?) AND (citation_id = ?) AND (subject_kind = 'chatBasis'));
+-- name: kb.cites
+SELECT c.citation_id, c.content_id, c.digest, u.revision, u.source_id, u.source_digest, u.membership_epoch, u.grant_rev, l.subject_id FROM m_citation AS c JOIN m_knowledge_use AS u USING (tenant_id, use_id) LEFT JOIN m_lineage AS l ON ((l.tenant_id = c.tenant_id) AND (l.citation_id = c.citation_id) AND (l.subject_kind = 'chatBasis')) WHERE ((c.tenant_id = ?) AND (u.actor = ?) AND (u.space_id = ?) AND (u.state = 'done') AND (c.citation_id IN (SELECT value FROM json_each(?)))) LIMIT 5;
 -- name: kb.interrupted
 UPDATE m_knowledge_use SET state = 'unknown' WHERE ((tenant_id = ?) AND (state = 'sent'));
 -- name: index.knowledge

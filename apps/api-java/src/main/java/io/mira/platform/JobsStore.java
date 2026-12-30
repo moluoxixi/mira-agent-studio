@@ -20,6 +20,10 @@ final class JobsStore {
     ChatGetView read(ChatGet q) {
         return db.readBound("chat.get", "tenant text", JobsStore::decodeChatGetView, q.tenantId(), q.sessionId());
     }
+    record ChatForJobs(String tenantId, String actor, String spaceId, String sessionIds) {}
+    java.util.List<ChatGetView> list(ChatForJobs q) {
+        return db.listBound("chat.forJobs", "tenant text text? text", JobsStore::decodeChatGetView, q.tenantId(), q.actor(), q.spaceId(), q.sessionIds());
+    }
     record ChatAdvance(String latestJob, String tenantId, String sessionId, long round, String actor) {}
     int write(ChatAdvance q) {
         return db.writeBound("chat.advance", "text tenant text int text", q.latestJob(), q.tenantId(), q.sessionId(), q.round(), q.actor());

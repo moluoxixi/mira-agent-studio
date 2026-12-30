@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NTable } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue'
 import { can } from '../../../../../utils/request/platform.ts'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { leave } from '../../../../../router/navigation.ts'
@@ -12,11 +16,12 @@ const { run, busy, error, success } = useOperation()
 const submit = useSubmission()
 const data = ref<Status>()
 const draft = ref<Policy>()
+const previewTitle = ref<HTMLElement>()
 const preview = ref<Awaited<ReturnType<typeof previewCleanup>> & { category: string }>()
 const receipt = ref<Awaited<ReturnType<typeof clean>>>()
 const category = ref('attachments')
 const reason = ref('dispute')
-const reasonField = ref<HTMLSelectElement>()
+const reasonField = ref<{ focus(): void }>()
 const objectId = ref('')
 const names: Record<string, string> = {
   chats: '对话',
@@ -78,10 +83,10 @@ function edit(rule: Policy) {
   draft.value = { ...rule }
   preview.value = undefined
 }
-function chooseObject(event: Event) {
+function chooseObject(value: string) {
   if (!preview.value) return
   category.value = preview.value.category
-  objectId.value = (event.target as HTMLSelectElement).value
+  objectId.value = value
 }
 function save() {
   const rule = draft.value
@@ -134,6 +139,8 @@ function inspect(key: string) {
     receipt.value = undefined
     preview.value = undefined
     preview.value = { ...(await submit(previewCleanup, { category: key })), category: key }
+    await nextTick()
+    previewTitle.value?.focus()
   })
 }
 function remove() {
@@ -163,7 +170,7 @@ onMounted(() => run(load))
         <h1>保留与恢复</h1>
         <p>按数据类型管理期限。受保全、仍被引用或涉及未决业务的数据会跳过清理。</p>
       </div>
-      <Btn class="secondary" :why="busy && pendingReason" @click="leave() && run(load)">刷新状态</Btn>
+      <Btn :why="busy && pendingReason" @click="leave() && run(load)">刷新状态</Btn>
     </div>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
     <p v-if="success" class="p-success" role="status">{{ success }}</p>
@@ -187,22 +194,20 @@ onMounted(() => run(load))
         <h2>保留规则</h2>
         <form v-if="draft" class="p-stack" @submit.prevent="save">
           <label class="p-field"
-            >{{ names[draft.category] }}保留天数<input
-              v-model.number="draft.days"
-              type="number"
-              min="1"
-              max="3650"
-              step="1"
+            >{{ names[draft.category] }}保留天数<BaseNumber
+              v-model="draft.days"
+              :min="1"
+              :max="3650"
               required
           /></label>
-          <label v-if="can('recovery.cleanup') || draft.automatic" class="p-row"
-            ><input v-model="draft.automatic" type="checkbox" />每天自动检查并清理</label
+          <NCheckbox v-if="can('recovery.cleanup') || draft.automatic" v-model:checked="draft.automatic"
+            >每天自动检查并清理</NCheckbox
           >
           <div class="p-actions">
-            <Btn class="secondary" :why="busy && pendingReason" @click="draft = undefined">取消</Btn>
+            <Btn :why="busy && pendingReason" @click="draft = undefined">取消</Btn>
             <Btn
-              class="primary"
-              type="submit"
+              type="primary"
+              attr-type="submit"
               :why="
                 unavailable ||
                 (draft.automatic && !can('recovery.cleanup') && '请关闭自动清理，或由有清理权限的人员保存。')
@@ -212,7 +217,7 @@ onMounted(() => run(load))
           </div>
         </form>
         <div class="p-table">
-          <table>
+          <NTable>
             <thead>
               <tr>
                 <th>类型</th>
@@ -228,25 +233,19 @@ onMounted(() => run(load))
                 <td>{{ rule.automatic ? '已开启' : '关闭' }}</td>
                 <td>
                   <div class="p-row">
-                    <Btn v-if="can('recovery.policy')" class="secondary" :why="locked" @click="edit(rule)"
-                      >编辑</Btn
-                    >
-                    <Btn
-                      v-if="can('recovery.preview')"
-                      class="secondary"
-                      :why="locked"
-                      @click="inspect(rule.category)"
+                    <Btn v-if="can('recovery.policy')" :why="locked" @click="edit(rule)">编辑</Btn>
+                    <Btn v-if="can('recovery.preview')" :why="locked" @click="inspect(rule.category)"
                       >预览清理</Btn
                     >
                   </div>
                 </td>
               </tr>
             </tbody>
-          </table>
+          </NTable>
         </div>
       </section>
       <section v-if="preview" class="p-panel p-stack">
-        <h2>
+        <h2 ref="previewTitle" tabindex="-1">
           {{ names[preview.category] }} · 可清理 {{ preview.eligible }} 项，跳过 {{ preview.skipped }} 项
         </h2>
         <div class="p-row">
@@ -257,7 +256,8 @@ onMounted(() => run(load))
         <p class="p-muted">有效至 {{ moment(preview.expiresAt) }}。实际清理前会再次核对引用与保全情况。</p>
         <div v-if="can('recovery.cleanup')" class="p-actions">
           <Btn
-            class="danger"
+            type="error"
+            ghost
             :why="
               locked ||
               (!!objectId && '请先登记保全，或清空保全对象编号后再继续。') ||
@@ -274,31 +274,36 @@ onMounted(() => run(load))
         <form v-if="can('recovery.hold')" class="p-stack" @submit.prevent="hold">
           <label v-if="preview?.candidates.length && preview.expiresAt > now" class="p-field">
             从本次预览选择{{ names[preview.category] }}对象（最多列出 50 项）
-            <select :value="category === preview.category ? objectId : ''" @change="chooseObject($event)">
-              <option value="">手动填写对象编号</option>
-              <option v-for="row in preview.candidates" :key="row.objectId" :value="row.objectId">
-                {{ row.objectId }}
-              </option>
-            </select>
+            <BaseSelect
+              :value="category === preview.category ? objectId : ''"
+              @update:value="chooseObject"
+              :options="[
+                { value: '', label: '手动填写对象编号' },
+                ...preview.candidates.map((row) => ({ value: row.objectId, label: row.objectId })),
+              ]"
+            />
           </label>
           <div class="p-form">
+            <label class="p-field">对象类型<BaseSelect v-model:value="category" :options="names" /></label>
             <label class="p-field"
-              >对象类型<select v-model="category">
-                <option v-for="(label, key) in names" :key="key" :value="key">{{ label }}</option>
-              </select></label
-            >
-            <label class="p-field"
-              >对象编号<input v-model.trim="objectId" required placeholder="填写需保全的对象编号"
+              >对象编号<TrimInput
+                v-model="objectId"
+                placeholder="填写需保全的对象编号"
+                :input-props="{ required: true }"
             /></label>
             <label class="p-field"
-              >保全原因<select ref="reasonField" v-model="reason" required>
-                <option value="">请选择原因</option>
-                <option v-for="(label, key) in reasons" :key="key" :value="key">{{ label }}</option>
-              </select></label
-            >
+              >保全原因<BaseSelect
+                ref="reasonField"
+                v-model:value="reason"
+                required
+                :options="[
+                  { value: '', label: '请选择原因' },
+                  ...Object.entries(reasons).map(([key, label]) => ({ value: key, label })),
+                ]"
+            /></label>
           </div>
           <div class="p-actions">
-            <Btn type="submit" class="primary" :why="holdReason">登记保全</Btn>
+            <Btn attr-type="submit" type="primary" :why="holdReason">登记保全</Btn>
           </div>
         </form>
         <div v-for="item in data.holds" :key="item.holdId" class="p-between">
@@ -306,20 +311,17 @@ onMounted(() => run(load))
           <div class="p-actions">
             <Btn
               v-if="can('recovery.hold')"
-              class="secondary"
               :why="locked || (!!objectId && '请先登记当前保全，或清空对象编号。')"
               @click="addReason(item)"
               >追加保全</Btn
             >
-            <Btn v-if="can('recovery.release')" class="danger" :why="locked" @click="release(item)"
+            <Btn v-if="can('recovery.release')" type="error" ghost :why="locked" @click="release(item)"
               >解除此项</Btn
             >
           </div>
         </div>
         <p v-if="!data.holds.length" class="p-muted">没有生效中的保全。</p>
-        <Btn v-if="data.more" class="secondary" :why="busy && pendingReason" @click="run(loadMore)"
-          >加载更多保全</Btn
-        >
+        <Btn v-if="data.more" :why="busy && pendingReason" @click="run(loadMore)">加载更多保全</Btn>
       </section>
     </template>
   </div>

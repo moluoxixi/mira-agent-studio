@@ -19,6 +19,15 @@
     "joins": [{"from": {"table": "m_conversation", "as": "c"}, "using": ["tenant_id", "session_id"]}],
     "where": ["and", ["=", "s.tenant_id", ":tenantId"], ["=", "s.session_id", ":sessionId"]]
   },
+  "chat.forJobs": {
+    "mode": "all",
+    "params": {"tenantId": "text", "actor": "text", "spaceId": "text?", "sessionIds": "text"},
+    "select": ["s.tenant_id", "s.session_id", "s.basis_id", "s.grant_rev", "s.agent_id", "s.version", "s.identity_epoch", "s.membership_epoch", "s.purpose", "s.payer", "s.fields", "s.environment_id", "s.environment_rev", "s.choice_kind", "s.choice_revision", "s.pilot_expires_ms", "c.actor", "c.space_id", "c.channel", "c.round", "c.latest_job"],
+    "from": {"table": "m_session_binding", "as": "s"},
+    "joins": [{"from": {"table": "m_conversation", "as": "c"}, "using": ["tenant_id", "session_id"]}],
+    "where": ["and", ["=", "s.tenant_id", ":tenantId"], ["=", "c.actor", ":actor"], ["is", "c.space_id", ":spaceId"], ["in", "s.session_id", ["query", {"select": ["value"], "from": {"each": ":sessionIds"}}]]],
+    "limit": 100
+  },
   "chat.advance": {
     "mode": "write",
     "params": {"latestJob": "text", "tenantId": "text", "sessionId": "text", "round": "int", "actor": "text"},

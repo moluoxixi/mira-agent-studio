@@ -73,6 +73,11 @@ final class Db03GovernanceTrace {
         return new String(Json.bytes(value), StandardCharsets.UTF_8);
     }
 
+    private List<GovernanceStore.TraceSearchView> pendingJobs(Db03Actor actor, String after) {
+        return db.governance.list(
+                new GovernanceStore.TracePending(actor.tenant(), actor.actor(), actor.space(), after));
+    }
+
     private ObjectNode search(Db03Actor actor, JsonNode in, boolean pending) {
         String tenant = actor.tenant();
         String user = actor.actor();
@@ -82,9 +87,7 @@ final class Db03GovernanceTrace {
         ArrayNode items = response.putArray("items");
         if (pending) {
             Fields.only(in, "after");
-            candidates =
-                    db.governance.list(
-                            new GovernanceStore.TracePending(tenant, user, actor.space(), after));
+            candidates = pendingJobs(actor, after);
         } else {
             Fields.only(in, "kind", "value", "after");
             String kind = Fields.choice(in, "kind", "job", "submission", "basis", "grant", "attempt",
@@ -102,21 +105,25 @@ final class Db03GovernanceTrace {
                             new GovernanceStore.TraceSearch(
                                     tenant, user, actor.space(), kind, value, after));
         }
-        for (var candidate : candidates) {
-            try {
-                JobsStore.JobGetView job = jobs.requireJob(actor, candidate.job_id());
-                if (items.size() == 50) return response.put("more", true);
-                items.addObject()
-                        .put("jobId", job.job_id())
-                        .put("agentId", job.agent_id())
-                        .put("version", job.version())
-                        .put("state", job.state())
-                        .put("updatedMs", job.updated_ms());
-            } catch (Failure hidden) {
-                if (hidden.isServerError()) throw hidden;
+        for (;;) {
+            for (var candidate : candidates) {
+                try {
+                    JobsStore.JobGetView job = jobs.requireJob(actor, candidate.job_id());
+                    if (items.size() == 50) return response.put("more", true);
+                    items.addObject()
+                            .put("jobId", job.job_id())
+                            .put("agentId", job.agent_id())
+                            .put("version", job.version())
+                            .put("state", job.state())
+                            .put("updatedMs", job.updated_ms());
+                } catch (Failure hidden) {
+                    if (hidden.isServerError()) throw hidden;
+                }
             }
+            if (!pending || candidates.size() < 51) return response;
+            // Advance past hidden candidates too. Only a visible extra job sets more.
+            candidates = pendingJobs(actor, candidates.getLast().job_id());
         }
-        return response;
     }
 
     private static ObjectNode record(ArrayNode items, String id, String state) {

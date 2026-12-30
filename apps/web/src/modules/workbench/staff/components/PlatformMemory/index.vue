@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NCheckbox, NInput } from 'naive-ui'
 import { computed, ref, onMounted } from 'vue'
 import { Pin, Plus } from '@lucide/vue'
 import { requestId } from '../../../../../utils/request/platform.ts'
@@ -82,25 +83,15 @@ onMounted(() => show(scope.value))
   <section class="p-stack">
     <div class="p-between">
       <div class="p-row">
-        <Btn
-          v-if="manager"
-          :why="wait"
-          class="secondary"
-          :aria-pressed="scope === 'staff'"
-          @click="show('staff')"
+        <Btn v-if="manager" :why="wait" :aria-pressed="scope === 'staff'" @click="show('staff')"
           >岗位记忆</Btn
         >
-        <Btn
-          v-if="personal"
-          :why="wait"
-          class="secondary"
-          :aria-pressed="scope === 'personal'"
-          @click="show('personal')"
+        <Btn v-if="personal" :why="wait" :aria-pressed="scope === 'personal'" @click="show('personal')"
           >我的私人记忆</Btn
         >
       </div>
       <Btn
-        class="primary"
+        type="primary"
         :why="wait || (notes.length >= 100 && '本范围已有 100 条记忆，请先删除不再使用的内容')"
         @click="edit()"
         ><Plus />新增记忆</Btn
@@ -122,22 +113,28 @@ onMounted(() => show(scope.value))
       </p>
       <template v-if="!deleting">
         <label class="p-field"
-          >记忆内容（{{ Array.from(text).length }} / 500）<textarea
-            v-model="text"
-            rows="4"
+          >记忆内容（{{ Array.from(text).length }} / 500）<NInput
+            type="textarea"
+            v-model:value="text"
+            :rows="4"
             maxlength="1000"
           />
         </label>
-        <label class="p-row"><input type="checkbox" v-model="pinned" />置顶</label>
+        <NCheckbox v-model:checked="pinned" @update:checked="ui.dirty = true">置顶</NCheckbox>
       </template>
       <p v-else>{{ editing.text }}</p>
       <label class="p-field"
         >{{ deleting ? '删除依据' : '核实依据'
-        }}<textarea v-model="evidence" maxlength="2000" placeholder="说明已经核对的事实和依据" />
+        }}<NInput
+          type="textarea"
+          v-model:value="evidence"
+          maxlength="2000"
+          placeholder="说明已经核对的事实和依据"
+        />
       </label>
       <div class="p-actions">
-        <Btn class="secondary" :why="wait" @click="cancel">取消</Btn>
-        <Btn :class="deleting ? 'danger' : 'primary'" :why="invalid" @click="save">{{
+        <Btn :why="wait" @click="cancel">取消</Btn>
+        <Btn :type="deleting ? 'error' : 'primary'" :why="invalid" @click="save">{{
           deleting ? '确认删除' : '保存记忆'
         }}</Btn>
       </div>
@@ -149,8 +146,8 @@ onMounted(() => show(scope.value))
       <p><Pin v-if="note.pinned" aria-label="已置顶" />{{ note.text }}</p>
       <p class="p-muted">依据　{{ note.evidence }}</p>
       <div class="p-row">
-        <Btn class="secondary" :why="wait" @click="edit(note)">修订</Btn
-        ><Btn class="danger" :why="wait" @click="edit(note, true)">删除</Btn>
+        <Btn :why="wait" @click="edit(note)">修订</Btn
+        ><Btn type="error" ghost :why="wait" @click="edit(note, true)">删除</Btn>
       </div>
     </article>
   </section>

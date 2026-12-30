@@ -14,6 +14,9 @@ export class Db03Access extends AccessPolicy {
   tenantChoice(actor: Db03Actor, action: string) {
     return this.auth.tenantChoice(actor, action)
   }
+  loginHint(request: Request) {
+    return this.auth.loginHint(request)
+  }
   identity(request: Request, input?: Json) {
     return this.auth.handle(request, input)
   }

@@ -9,14 +9,13 @@ export type Suite = {
   sequence?: number
   checkNo?: number
   expiresAt?: number
-  recheck?: RuntimeRecheck
+  recheck: RuntimeRecheck
   timeoutSeconds: number
   saveReserveSeconds: number
   idleDestroySeconds: number
   evidence: 'unverified' | 'simulated' | 'expired' | 'withdrawn'
   published: boolean
   canBind: boolean
-  reason: string
 }
 export type Binding = Pick<Suite, 'suiteId' | 'revision' | 'sequence' | 'checkNo'> & { environmentId: string }
 export type Catalog = { rehearsal: boolean; suites: Suite[]; bindings: Binding[] }
@@ -54,6 +53,22 @@ export function checkSuite(s: Suite) {
   return false
 }
 
+const recheckReasons = {
+  create: '请发起本地演练，核验保存和销毁。',
+  running: '演练已排队或正在运行，请等节点收尾后刷新。',
+  restore: '首轮已销毁，请发起跨节点恢复演练。',
+  ready: '跨节点恢复已验证。可重发同一修订，原绑定不恢复。',
+  blocked: '证明已失效，请重新配置并核对运行环境。',
+}
+
+export function suiteReason(s: Suite, rehearsal: boolean) {
+  if (s.recheck !== 'none') return recheckReasons[s.recheck]
+  if (s.published) return ''
+  if (s.evidence === 'withdrawn' || s.evidence === 'expired') return '已撤回或过期，请重新配置和验证新版本'
+  if (s.provider === 'aliyun') return '尚未实联，需获准后完成云端运行及销毁恢复验证'
+  return rehearsal ? '请先配置并发布本地演练套件' : '需核验双节点 Fast 运行与销毁恢复证据'
+}
+
 export function publishReason(s: Suite, rehearsal: boolean) {
   if (s.published) return '此修订已发布，调整配置并保存新修订后可再次发布'
   if (!s.revision) return '请先保存一份配置'
@@ -69,7 +84,8 @@ export function publishReason(s: Suite, rehearsal: boolean) {
     s.expiresAt
   )
     return false
-  if (s.provider !== 'fast' || s.evidence !== 'simulated') return s.reason || '需重新配置并取得适用的验证结果'
+  if (s.provider !== 'fast' || s.evidence !== 'simulated')
+    return suiteReason(s, rehearsal) || '需重新配置并取得适用的验证结果'
   return false
 }
 
@@ -78,25 +94,27 @@ export function suiteChange(s: Suite) {
   return { suiteId, expectedRevision, timeoutSeconds, saveReserveSeconds, idleDestroySeconds }
 }
 
+function integerAtLeast(n: unknown, minimum: number) {
+  return typeof n === 'number' && Number.isSafeInteger(n) && n >= minimum
+}
+
 export function suiteSnapshot(s: Suite) {
   if (
     !s ||
     combinations[s.suiteId] !== s.provider + '/' + s.engine ||
-    !Number.isSafeInteger(s.revision) ||
-    s.revision < 0 ||
-    (s.recheck !== undefined &&
-      (!['none', 'create', 'running', 'restore', 'ready', 'blocked'].includes(s.recheck) ||
-        !Number.isSafeInteger(s.sequence) ||
-        s.sequence! < 0 ||
-        !Number.isSafeInteger(s.checkNo) ||
-        s.checkNo! < (s.revision ? 1 : 0) ||
-        !Number.isSafeInteger(s.expiresAt) ||
-        s.expiresAt! < 0 ||
-        (s.recheck !== 'none' && (s.provider !== 'fast' || !s.sequence || s.evidence !== 'withdrawn')) ||
-        (s.recheck === 'ready' && s.checkNo! < 2))) ||
+    !integerAtLeast(s.revision, 0) ||
+    !integerAtLeast(s.sequence, 0) ||
+    !integerAtLeast(s.checkNo, s.recheck === 'ready' ? 2 : s.revision ? 1 : 0) ||
+    !integerAtLeast(s.expiresAt, 0) ||
+    typeof s.recheck !== 'string' ||
+    (s.recheck !== 'none' &&
+      (!Object.hasOwn(recheckReasons, s.recheck) ||
+        s.provider !== 'fast' ||
+        !s.sequence ||
+        s.evidence !== 'withdrawn')) ||
     typeof s.published !== 'boolean' ||
     s.canBind !== s.published ||
-    typeof s.reason !== 'string' ||
+    typeof s.evidence !== 'string' ||
     !Object.hasOwn(proofs, s.evidence) ||
     checkSuite(s) ||
     (s.published && (!s.revision || s.provider !== 'fast' || s.evidence !== 'simulated'))
@@ -105,34 +123,41 @@ export function suiteSnapshot(s: Suite) {
   return s
 }
 
+export function runtimeBindings(value: unknown) {
+  const catalog = value as Pick<Catalog, 'rehearsal' | 'bindings'>
+  if (!catalog || typeof catalog.rehearsal !== 'boolean' || !Array.isArray(catalog.bindings))
+    throw Error('环境目录不完整，请重新加载')
+  for (const item of catalog.bindings) {
+    if (
+      !item ||
+      !catalog.rehearsal ||
+      (item.suiteId !== 'E3' && item.suiteId !== 'E4') ||
+      typeof item.environmentId !== 'string' ||
+      !item.environmentId ||
+      !integerAtLeast(item.revision, 1) ||
+      ((item.sequence !== undefined || item.checkNo !== undefined) &&
+        (!integerAtLeast(item.sequence, 1) || !integerAtLeast(item.checkNo, 1)))
+    )
+      throw Error('绑定与已发布环境不一致，请重新加载')
+  }
+  return catalog.bindings
+}
+
 export function runtimeCatalog(value: unknown) {
   const catalog = value as Catalog
+  const bindings = runtimeBindings(value)
   if (
-    !catalog ||
-    typeof catalog.rehearsal !== 'boolean' ||
     !Array.isArray(catalog.suites) ||
     catalog.suites.length !== 4 ||
     new Set(catalog.suites.map((s) => suiteSnapshot(s).suiteId)).size !== 4 ||
-    !Array.isArray(catalog.bindings) ||
     (!catalog.rehearsal && catalog.suites.some((s) => s.published || s.evidence === 'simulated'))
   )
     throw Error('环境目录不完整，请重新加载')
-  for (const item of catalog.bindings) {
+  for (const item of bindings) {
     const latest = catalog.suites.find((s) => s.suiteId === item.suiteId)
     if (
       !latest ||
-      latest.provider !== 'fast' ||
-      !catalog.rehearsal ||
-      typeof item.environmentId !== 'string' ||
-      !item.environmentId ||
-      !Number.isSafeInteger(item.revision) ||
-      item.revision < 1 ||
       item.revision > latest.revision ||
-      (item.sequence !== undefined &&
-        (!Number.isSafeInteger(item.sequence) ||
-          item.sequence < 1 ||
-          !Number.isSafeInteger(item.checkNo) ||
-          item.checkNo! < 1)) ||
       (item.revision === latest.revision &&
         (latest.sequence ?? 0) > 1 &&
         (item.sequence !== latest.sequence || item.checkNo !== latest.checkNo)) ||

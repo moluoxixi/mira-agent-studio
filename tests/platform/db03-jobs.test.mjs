@@ -8,6 +8,65 @@ import { runNode } from './db03-runtime-helper.mjs'
 const api = '/api/v1/jobs/'
 const question = { submissionId: 'order', agentId, text: '记录蓝色门店库存 🔎' }
 
+test('T12 | home and conversation views keep recent order, visibility and terminal fallback', async (t) => {
+  const { f } = await journey(t, {
+    capabilities: ['jobs'],
+    requireTests: false,
+    setup: (f) => {
+      allow(f, 'reviewer', 'jobs', 'list')
+      f.config.tenants[1].members[0].permissions.push('jobs.list')
+    },
+  })
+  await readyRelease(f, { skip: true })
+  const list = async (query = {}, actor = 'reader', space) =>
+    (await f.ok(api + 'list', query, actor, space)).items
+  const home = { view: 'home' }
+  const jobs = []
+  for (let index = 0; index < 8; index++)
+    jobs.push(await f.ok('/api/jobs', { ...question, submissionId: 'job-' + index }, 'reader'))
+  const session = { sessionId: jobs[0].sessionId }
+  const cancel = ({ jobId, revision }) =>
+    f.ok(api + 'cancel', { jobId, expectedRevision: revision, requestId: jobId }, 'reader')
+  await cancel(jobs[0])
+  const other = await readyRelease(f, { agentId: 'other', draftId: 'other', key: 'other', skip: true })
+  const hidden = await f.ok('/api/jobs', { ...question, agentId: 'other' }, 'reader')
+  assert.equal((await list(home))[0].jobId, hidden.jobId)
+  await f.ok('/api/v1/grants/revoke', {
+    requestId: 'revoke',
+    basisId: other.basisId,
+    expectedRevision: other.revision,
+  })
+  const all = await list()
+  assert.equal(all.length, jobs.length)
+  assert.deepEqual(await list(home), all.filter((job) => job.state === 'queued').slice(0, 6))
+  assert.deepEqual(
+    await list(session),
+    all.filter((job) => job.sessionId === session.sessionId),
+  )
+  assert.deepEqual(await list({ sessionId: hidden.sessionId }), [])
+  for (const query of [home, session]) {
+    assert.deepEqual(await list(query, 'admin'), [])
+    assert.deepEqual(await list(query, 'southAdmin'), [])
+    assert.deepEqual(await list(query, 'reader', 'store'), [])
+    await f.reject(403, 'FORBIDDEN', api + 'list', query, 'reviewer')
+  }
+  for (const query of [
+    { view: 'all' },
+    { ...home, ...session },
+    { sessionId: '' },
+    { sessionId: null },
+    { limit: 7 },
+  ])
+    await f.reject(400, 'INVALID_REQUEST', api + 'list', query, 'reader')
+  for (const job of jobs.slice(1, -1)) await cancel(job)
+  assert.deepEqual(
+    await list(home),
+    (await list()).filter((job) => job.state === 'queued'),
+  )
+  await cancel(jobs.at(-1))
+  assert.deepEqual(await list(home), (await list()).slice(0, 6))
+})
+
 test('T12/T26 | a confirmed first turn binds the displayed conditions and scheduled execution rechecks them', async (t) => {
   const { f, provider } = await journey(t, { capabilities: ['jobs'] })
   const { permissions } = await f.ok('/api/v1/session', {}, 'reader')
@@ -165,6 +224,11 @@ test('T12/T27 | two submissions, one durable task, authoritative replay, snapsho
     'reader',
   )
   assert.equal((await runNode(f, 'node2', next.jobId)).state, 'done')
+  const history = (await f.ok(api + 'list', { sessionId }, 'reader')).items
+  assert.deepEqual(
+    history.map((turn) => turn.jobId),
+    [next.jobId, first.jobId],
+  )
   const prompt = provider.calls.at(-1).request.messages[0].content
   assert.equal(prompt.split(question.text).length, 2)
   assert.equal(prompt.split('继续').length, 2)
@@ -302,6 +366,21 @@ test('T27 | streaming snapshots resume at UTF-16 boundaries without consuming ev
     const resumed = await f.ok(api + 'events', { jobId, after_seq: partial.lastSeq }, 'reader')
     assert.equal(resumed.items.length, 0)
     assert.deepEqual(resumed.answer, partial.answer)
+    const cursor = { jobId, after_seq: partial.lastSeq }
+    const seen = { ...cursor, seenAttempt: first.attemptId, seenUpdatedMs: partial.answer.updatedMs }
+    const { answer, ...state } = resumed
+    assert.deepEqual(await f.ok(api + 'events', { ...cursor, stateOnly: true }, 'reader'), state)
+    assert.deepEqual(await f.ok(api + 'events', seen, 'reader'), state)
+    assert.deepEqual(await f.ok(api + 'events', { ...seen, seenAttempt: 'earlier' }, 'reader'), resumed)
+    await f.reject(
+      400,
+      'INVALID_REQUEST',
+      api + 'events',
+      { ...cursor, seenAttempt: first.attemptId },
+      'reader',
+    )
+    await f.reject(400, 'INVALID_REQUEST', api + 'events', { ...cursor, stateOnly: 1 }, 'reader')
+    await f.reject(404, 'NOT_VISIBLE', api + 'events', seen)
     await f.reject(404, 'NOT_VISIBLE', api + 'events', { jobId, after_seq: 0 })
   } finally {
     release.resolve()
@@ -316,8 +395,52 @@ test('T27 | streaming snapshots resume at UTF-16 boundaries without consuming ev
   const frame = text.match(/event: answer\ndata: ([^\n]+)/)
   assert.ok(frame)
   assert.deepEqual(JSON.parse(frame[1]), final.answer)
+  const state = await fetch(f.base + '/api/jobs/' + jobId + '/events', {
+    headers: { ...f.headers('reader'), Accept: 'text/event-stream', 'X-Mira-Progress': 'state' },
+  })
+  assert.equal(state.status, 200)
+  assert.equal(await state.text(), text.replace(/event: answer\ndata: [^\n]+\n\n/, ''))
   assert.doesNotMatch(text, /id: \d+\nevent: answer/)
   assert.equal(provider.calls.length, 3)
+})
+
+test('T27 | streaming follow-ups keep one answer per turn and never resend a truncated delivery', async (t) => {
+  const { f, provider } = await journey(t, { capabilities: ['jobs'] })
+  await readyRelease(f, { config: { ...baseConfig, delivery: 'stream' } })
+  const before = provider.calls.length
+  const submit = (input) => f.ok('/api/jobs', input, 'reader')
+  const read = ({ jobId }) => f.ok(api + 'read', { jobId }, 'reader')
+  const first = await submit(question)
+  const { sessionId } = first
+  provider.state.parts = ['蓝色门店', '有 5 箱']
+  assert.equal((await runNode(f, 'node', first.jobId)).state, 'done')
+
+  const follow = { sessionId, expectedRound: 1, submissionId: 'follow', text: '补录两箱后呢？' }
+  const [second, replay] = await Promise.all([submit(follow), submit(follow)])
+  assert.deepEqual(second, replay)
+  provider.state.parts = ['共', ' 7 箱']
+  assert.equal((await runNode(f, 'node2', second.jobId)).state, 'done')
+  assert.equal((await read(second)).answer.text, '共 7 箱')
+  assert.deepEqual(await submit(follow), second)
+  assert.equal(provider.calls.length, before + 2)
+
+  const last = { sessionId, expectedRound: 2, submissionId: 'final', text: '请复述结果' }
+  const third = await submit(last)
+  provider.state.parts = ['未完成的回答']
+  provider.state.truncate = true
+  await assert.rejects(runNode(f, 'node', third.jobId), /generate \(HTTP 409\)/)
+  const prompt = provider.calls.at(-1).request.messages[0].content
+  const history = `用户\n${question.text}\n助手\n蓝色门店有 5 箱\n用户\n${follow.text}\n助手\n共 7 箱\n`
+  assert.ok(prompt.endsWith(history + '用户\n' + last.text))
+  const pending = await read(third)
+  assert.equal(pending.state, 'unknown')
+  assert.equal(pending.answer, undefined)
+  assert.deepEqual(await submit(last), third)
+  const retry = { jobId: third.jobId, requestId: 'blocked', expectedRevision: pending.revision }
+  await f.reject(409, 'REVISION_CONFLICT', api + 'retry', retry, 'reader')
+  assert.equal((await read(first)).answer.text, '蓝色门店有 5 箱')
+  assert.equal((await read(second)).answer.text, '共 7 箱')
+  assert.equal(provider.calls.length, before + 3)
 })
 
 test('BA27/29/33 | scheduled turns survive restart, block early claims and leave no run after cancellation', async (t) => {
@@ -374,7 +497,8 @@ test('T05/T12/T27 | source withdrawal hides answers, references, submissions and
   const {
     items: [citation],
   } = await f.ok(kb + 'search', { requestId: 'read', expectedRevision: 1, query: '流程' })
-  const { citationId, title } = citation
+  const { citationId } = citation
+  const { title } = await f.ok(kb + 'citation', { citationId })
   const input = { ...question, basisId, citationIds: [citationId] }
   const first = await f.ok('/api/jobs', input)
   assert.equal((await runNode(f, 'node', first.jobId)).state, 'done')
@@ -396,7 +520,8 @@ test('T05/T12/T27 | source withdrawal hides answers, references, submissions and
   assert.ok((await f.ok(api + 'read', { jobId: second.jobId })).answer.finished)
   await f.ok(kb + 'disable', { expectedRevision: 1, requestId: 'revoke' })
   await f.reject(404, 'NOT_VISIBLE', '/api/jobs', input)
-  assert.deepEqual((await f.ok(api + 'list', {})).items, [])
+  for (const query of [{}, { view: 'home' }, { sessionId: first.sessionId }])
+    assert.deepEqual((await f.ok(api + 'list', query)).items, [])
   for (const { jobId } of [first, second]) {
     await f.reject(404, 'NOT_VISIBLE', '/api/v1/governance/trace', { jobId })
     for (const op of ['read', 'answer', 'events'])

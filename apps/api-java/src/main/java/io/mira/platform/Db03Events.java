@@ -60,6 +60,7 @@ final class Db03Events {
         boolean stream = accept != null && Arrays.stream(accept.split(","))
                 .anyMatch(value -> "text/event-stream".equalsIgnoreCase(value.split(";", 2)[0].trim()));
         var input = DomainInput.object().put("jobId", jobId);
+        if ("state".equals(Db03Http.single(headers, "X-Mira-Progress"))) input.put("stateOnly", true);
         boolean started = false;
         long lastSnapshot = -1;
         String attempt = "";
@@ -69,7 +70,7 @@ final class Db03Events {
                 if (actor.node()) throw Failure.forbidden();
                 var response = handler.handle(actor, "jobs.events", input.put("after_seq", after));
                 if (!stream) return response;
-                var page = Json.object(Json.bytes(response));
+                if (!(response instanceof JsonNode page) || !page.isObject()) throw Failure.unavailable();
                 if (!started) {
                     exchange.response.setHeader("Content-Type", "text/event-stream; charset=utf-8");
                     exchange.response.setHeader("X-Accel-Buffering", "no");
@@ -87,6 +88,7 @@ final class Db03Events {
                     out.write('\n');
                     lastSnapshot = answer.path("updatedMs").asLong();
                     attempt = answer.path("attemptId").asText();
+                    input.put("seenAttempt", attempt).put("seenUpdatedMs", lastSnapshot);
                 } else if (next == after) out.write(": keep-alive\n\n".getBytes(StandardCharsets.US_ASCII));
                 out.flush();
                 if (page.path("terminal").asBoolean() && next >= page.path("lastSeq").asLong()) break;

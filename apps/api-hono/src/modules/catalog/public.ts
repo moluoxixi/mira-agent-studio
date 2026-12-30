@@ -6,7 +6,12 @@ import {
 } from '@mira/contracts/capabilities'
 import { catalogScores, catalogText } from '@mira/domain/catalog-search'
 import type { Db03Access } from '../access/public.ts'
-import { capabilityPageSize, reference, type Db03Capabilities } from '../capabilities/public.ts'
+import {
+  capabilityBatch,
+  capabilityPageSize,
+  reference,
+  type Db03Capabilities,
+} from '../capabilities/public.ts'
 import type { Db03CatalogOps } from '../catalogops/public.ts'
 import {
   Failure,
@@ -137,7 +142,12 @@ export class Db03Catalog {
     }
   }
 
-  private visible(a: Db03Actor, row: Candidate, remote: Map<string, CapabilityDescription>) {
+  private visible(
+    a: Db03Actor,
+    row: Candidate,
+    remote: Map<string, CapabilityDescription>,
+    current: Views['CapabilityGetView'] | undefined,
+  ) {
     let item: CapabilityDescription | undefined
     try {
       item =
@@ -147,11 +157,11 @@ export class Db03Catalog {
       throw e
     }
     if (item?.capabilityId !== row.capability_id || item.definition.digest !== row.digest) return
-    const current = this.db.capabilities.capabilityGet({
-      tenantId: a.tenant,
-      capabilityId: row.capability_id,
-    })
-    return current?.revision === row.revision && current.state === 'active' ? item : undefined
+    return current?.revision === row.revision &&
+      current.state === 'active' &&
+      current.target_space === space(a)
+      ? item
+      : undefined
   }
 
   // A stream may stall before the first posting. Only visible facts can affect coverage.
@@ -163,7 +173,17 @@ export class Db03Catalog {
       )
       if (!rows.length) return false
       const remote = await this.lookup(a, rows, gateway, metrics)
-      if (remote.partial || this.db.transaction(() => rows.some((row) => this.visible(a, row, remote.items))))
+      if (
+        remote.partial ||
+        this.db.transaction(() => {
+          const facts = capabilityBatch(
+            this.db,
+            a.tenant,
+            rows.map((row) => row.capability_id),
+          )
+          return rows.some((row) => this.visible(a, row, remote.items, facts.get(row.capability_id)))
+        })
+      )
         return true
       if (rows.length < 50) return false
       after = rows[rows.length - 1].capability_id
@@ -190,9 +210,10 @@ export class Db03Catalog {
           ...plan,
           generation: active,
           tokenHash,
+          kind: input.kind ?? '',
           after,
         })
-        for (const row of rows) if (!input.kind || row.kind === input.kind) items.set(row.capability_id, row)
+        for (const row of rows) items.set(row.capability_id, row)
         if (rows.length < capabilityPageSize) break
         after = rows[rows.length - 1].capability_id
       }
@@ -249,16 +270,29 @@ export class Db03Catalog {
         const { plan, active } = context
         let partial = incomplete || context.pending || !plan.approved
         const ranked: Ranked[] = []
-        for (const row of selected.items.values()) {
-          const item = this.visible(a, row, remote.items)
-          if (!item) continue
-          if (row.delivery_mode === 'gateway') this.source.reviewed(a, item)
-          const vector = active === plan.generation ? this.index.vector(plan, row.work_key) : null
-          const title = catalogText(item.description.title, plan.terms, plan.dimensions)
-          const score = catalogScores(query, title, row.resource_id, vector).combined
-          if (!vector) partial = true
-          if (!score) continue
-          ranked.push({ item, score })
+        const rows = [...selected.items.values()]
+        for (let start = 0; start < rows.length; start += capabilityPageSize) {
+          const batch = rows.slice(start, start + capabilityPageSize)
+          const facts = capabilityBatch(
+            db,
+            a.tenant,
+            batch.map((row) => row.capability_id),
+          )
+          const allowed = new Map<Hit, CapabilityDescription>()
+          for (const row of batch) {
+            const item = this.visible(a, row, remote.items, facts.get(row.capability_id))
+            if (!item) continue
+            if (row.delivery_mode === 'gateway') this.source.reviewed(a, item)
+            allowed.set(row, item)
+          }
+          const vectors = this.index.vectors(plan, active, allowed)
+          for (const [row, item] of allowed) {
+            const vector = row.work_key ? (vectors.get(row.work_key) ?? null) : null
+            const title = catalogText(item.description.title, plan.terms, plan.dimensions)
+            const score = catalogScores(query, title, row.resource_id, vector).combined
+            if (!vector) partial = true
+            if (score) ranked.push({ item, score })
+          }
         }
         ranked.sort(compareRanked)
         const questions = new Set<string>()

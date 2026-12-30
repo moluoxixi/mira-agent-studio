@@ -61,8 +61,10 @@ final class Db03Runtime {
         String action = "runtime." + op;
         if (actor.node()) return node(actor, op, input);
         if ("catalog".equals(op) || "inspect".equals(op)) {
-            if ("catalog".equals(op)) shape(input);
-            else Fields.only(input,"jobId");
+            if ("catalog".equals(op)) {
+                Fields.only(input, "view");
+                if (input.has("view")) Fields.choice(input, "view", "bindings");
+            } else Fields.only(input, "jobId");
             return db.transaction(
                     () -> {
                         access.require(actor, action);
@@ -78,15 +80,13 @@ final class Db03Runtime {
                                     db.runtime.list(
                                             new RuntimeStore.RuntimeDisks(
                                                     actor.tenant(), actor.space())));
-                        return Map.of(
-                                "rehearsal",
-                                access.rehearsal(),
-                                "suites",
-                                SUITES.stream().map(s -> describe(actor, s)).toList(),
+                        var result = new TreeMap<String, Object>();
+                        result.put("rehearsal", access.rehearsal());
+                        if (!input.has("view"))
+                            result.put("suites", SUITES.stream().map(s -> describe(actor, s)).toList());
+                        result.put(
                                 "bindings",
-                                db
-                                        .runtime
-                                        .list(
+                                db.runtime.list(
                                                 new RuntimeStore.RuntimeBindings(
                                                         actor.tenant(),
                                                         actor.space(),
@@ -95,6 +95,7 @@ final class Db03Runtime {
                                         .filter(this::published)
                                         .map(Db03Runtime::binding)
                                         .toList());
+                        return result;
                     });
         }
         if ("enqueue".equals(op) && input.has("lookupOnly")) throw Failure.invalid();
@@ -138,24 +139,12 @@ final class Db03Runtime {
                                         : simulated(s) ? "simulated" : "unverified";
         boolean allowed = s != null && published(s);
         data.put("evidence", evidence);
-        String stage = s == null ? "none" : phase(a,s);
-        data.put("recheck",stage);
+        data.put("recheck", s == null ? "none" : phase(a, s));
         data.put("sequence", s == null ? 0 : s.sequence());
         data.put("checkNo", s == null ? 0 : s.check_no());
         data.put("expiresAt", s == null ? 0 : s.expires_ms());
         data.put("published", allowed);
         data.put("canBind", allowed);
-        data.put("reason", allowed ? "" : "withdrawn".equals(evidence) || "expired".equals(evidence)
-                ? "已撤回或过期，请重新配置和验证新版本" : "aliyun".equals(RuntimeRehearsal.provider(suite))
-                ? "尚未实联，需获准后完成云端运行及销毁恢复验证" : access.rehearsal()
-                ? "请先配置并发布本地演练套件" : "需核验双节点 Fast 运行与销毁恢复证据");
-        if (!"none".equals(stage)) data.put("reason", switch (stage) {
-            case "create" -> "请发起本地演练，核验保存和销毁。";
-            case "running" -> "演练已排队或正在运行，请等节点收尾后刷新。";
-            case "restore" -> "首轮已销毁，请发起跨节点恢复演练。";
-            case "ready" -> "跨节点恢复已验证。可重发同一修订，原绑定不恢复。";
-            default -> "证明已失效，请重新配置并核对运行环境。";
-        });
         return data;
     }
 

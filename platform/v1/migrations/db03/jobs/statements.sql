@@ -4,6 +4,8 @@ INSERT INTO m_conversation(tenant_id, session_id, actor, space_id, channel, roun
 INSERT INTO m_session_binding(tenant_id, session_id, basis_id, grant_rev, agent_id, version, identity_epoch, membership_epoch, purpose, payer, fields, environment_id, environment_rev, choice_kind, choice_revision, pilot_expires_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- name: chat.get
 SELECT s.tenant_id, s.session_id, s.basis_id, s.grant_rev, s.agent_id, s.version, s.identity_epoch, s.membership_epoch, s.purpose, s.payer, s.fields, s.environment_id, s.environment_rev, s.choice_kind, s.choice_revision, s.pilot_expires_ms, c.actor, c.space_id, c.channel, c.round, c.latest_job FROM m_session_binding AS s JOIN m_conversation AS c USING (tenant_id, session_id) WHERE ((s.tenant_id = ?) AND (s.session_id = ?));
+-- name: chat.forJobs
+SELECT s.tenant_id, s.session_id, s.basis_id, s.grant_rev, s.agent_id, s.version, s.identity_epoch, s.membership_epoch, s.purpose, s.payer, s.fields, s.environment_id, s.environment_rev, s.choice_kind, s.choice_revision, s.pilot_expires_ms, c.actor, c.space_id, c.channel, c.round, c.latest_job FROM m_session_binding AS s JOIN m_conversation AS c USING (tenant_id, session_id) WHERE ((s.tenant_id = ?) AND (c.actor = ?) AND (c.space_id IS ?) AND (s.session_id IN (SELECT value FROM json_each(?)))) LIMIT 100;
 -- name: chat.advance
 UPDATE m_conversation SET round = (round + 1), latest_job = ? WHERE ((tenant_id = ?) AND (session_id = ?) AND (round = ?) AND (actor = ?));
 -- name: job.new

@@ -45,15 +45,15 @@ final class Db03Server implements AutoCloseable {
     private final Db03Directory directory;
     private final Db03Enterprise enterprise;
     private final Db03A2a a2a;
-    private final Path web;
+    private final Workbench workbench;
 
     Db03Server(Database db, Db03Config config, Path web) {
-        this.web = web;
         var domains = config.capabilities();
         if (!domains.contains("access")) {
             if (domains.size() > 1) throw Failure.invalid();
             access = null;
             identity = null;
+            workbench = null;
             delivery = null;
             authority = null;
             directory = null;
@@ -62,6 +62,7 @@ final class Db03Server implements AutoCloseable {
             return;
         }
         access = new Db03Access(db, config);
+        workbench = new Workbench(web);
         identity = new Db03Identity(db, access);
         delivery = new Db03Delivery(config);
         authority = new Db03Authority(db, access);
@@ -154,8 +155,10 @@ final class Db03Server implements AutoCloseable {
             return Map.of("schemaVersion", "DB03", "backend", Db03Config.BACKEND);
         if (identity != null && "GET".equals(exchange.request.getMethod())) {
             if (!path.startsWith("/api/")) {
-                var asset = Workbench.asset(web, path, exchange.request.getQueryString());
+                var asset = workbench.asset(path, exchange.request.getQueryString());
                 exchange.response.setHeader("Content-Security-Policy", asset.policy());
+                if (asset.immutable())
+                    exchange.response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
                 exchange.respond(200, asset.type(), asset.bytes());
                 return null;
             }
@@ -220,7 +223,13 @@ final class Db03Server implements AutoCloseable {
         Db03Http.Handler handler = routes.get(path);
         boolean session = "/api/v1/session".equals(path);
         if (!session && handler == null) throw Failure.invisible();
-        Db03Actor actor = authenticate(exchange);
+        Db03Actor actor;
+        try {
+            actor = authenticate(exchange);
+        } catch (Failure failure) {
+            if (session && failure.status == 401) identity.loginHint(exchange);
+            throw failure;
+        }
         boolean node = path.startsWith("/api/v1/runtime/")
                 && Db03Runtime.NODE_OPERATIONS.contains(path.substring("/api/v1/runtime/".length()));
         if (actor.node() != node) throw Failure.forbidden();

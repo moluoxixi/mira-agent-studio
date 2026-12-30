@@ -627,6 +627,10 @@ async function purchasePages(t, transport, targets) {
   const imports = {
     vue,
     '@lucide/vue': {},
+    'naive-ui': {},
+    'components/BaseNumber/index.vue': {},
+    'components/BaseSelect/index.vue': {},
+    'components/TrimInput/index.vue': {},
     '@mira/contracts/tool-binding': await import('@mira/contracts/tool-binding'),
     '@mira/contracts/platform': await import('@mira/contracts/platform'),
     'utils/request/platform': transport,

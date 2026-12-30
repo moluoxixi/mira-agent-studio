@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { NCheckbox, NCheckboxGroup, NTable } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { onMounted, ref, computed } from 'vue'
 import { RefreshCw, ShieldCheck } from '@lucide/vue'
 import { ui } from '../../../../../composables/useUi.ts'
@@ -11,6 +14,7 @@ import {
   type Policy,
   type Rule,
 } from '../../approval.ts'
+import { warehouseActions } from '@mira/contracts/tool-policy'
 import { toolLabels } from '../../../business/public.ts'
 import OpeningFields from '../OpeningFields/index.vue'
 import type { Query } from '../../client.ts'
@@ -76,6 +80,18 @@ const measureLabels: Record<string, string> = {
   machine_http: '应用授权',
 }
 const dirty = computed(() => editing.value || editingTools.value)
+const mode = ref('')
+const action = ref('')
+const filtering = computed(() => !dirty.value && !policy.value?.pending && !policy.value?.pendingTools)
+const actions: Record<string, string> = warehouseActions
+function matches(identity: string, operation: string) {
+  return (
+    !filtering.value ||
+    ((!mode.value || mode.value === identity) && (!action.value || action.value === operation))
+  )
+}
+const visibleTools = computed(() => opening.value.filter((item) => matches(item.mode, actions[item.tool])))
+const visibleRules = computed(() => draft.value.filter((item) => matches(item.mode, item.action)))
 const protect = computed(() => (dirty.value ? '请先提交或放弃当前修改，再执行其他操作' : ''))
 const wait = computed(() => (busy.value ? '正在核验授权策略，完成后可继续' : ''))
 const outdated = computed(
@@ -262,10 +278,10 @@ onMounted(() => request())
 <template>
   <header class="page-head web-header p-heading">
     <div>
-      <h1>MCP 授权</h1>
+      <h1>授权与工具</h1>
       <p>按应用身份和业务动作管理仓储访问。</p>
     </div>
-    <Btn class="secondary" :why="wait || protect" @click="request()"><RefreshCw />刷新</Btn>
+    <Btn :why="wait || protect" @click="request()"><RefreshCw />刷新</Btn>
   </header>
   <p class="info warn" v-if="error" role="alert">{{ error }}</p>
   <p v-if="notice" class="p-success" role="status">{{ notice }}</p>
@@ -273,9 +289,7 @@ onMounted(() => request())
     <section v-if="canPolicy" class="web-card p-panel">
       <div class="row wrap">
         <h2 class="row"><ShieldCheck class="purple" />仓储系统</h2>
-        <Btn v-if="policyAdmin" class="secondary push" :why="wait || protect" @click="request('probe')"
-          >检查连接</Btn
-        >
+        <Btn v-if="policyAdmin" :why="wait || protect" @click="request('probe')">检查连接</Btn>
       </div>
       <p
         v-if="policy.checks"
@@ -317,7 +331,7 @@ onMounted(() => request())
         <summary>近 24 小时调用统计</summary>
         <p v-if="!policy.usage.length">暂无投递记录。</p>
         <template v-else>
-          <table>
+          <NTable>
             <thead>
               <tr>
                 <th>入口</th>
@@ -340,7 +354,7 @@ onMounted(() => request())
                 <td v-if="policy.rotateReads">{{ row.rotations }}</td>
               </tr>
             </tbody>
-          </table>
+          </NTable>
           <small>投递在发送前登记。收到响应只说明网关取得了结果，出库以仓储正式回执为准。</small>
         </template>
       </details>
@@ -374,6 +388,14 @@ onMounted(() => request())
         </dl>
       </details>
     </section>
+    <div v-if="filtering && (canTools || canPolicy)" class="p-form">
+      <label class="p-field"
+        >应用身份<BaseSelect v-model:value="mode" :options="{ '': '全部身份', ...modes }"
+      /></label>
+      <label class="p-field"
+        >业务动作<BaseSelect v-model:value="action" :options="{ '': '全部动作', ...tools }"
+      /></label>
+    </div>
     <section v-if="canTools" class="p-panel">
       <header class="page-head summary p-between">
         <div>
@@ -386,33 +408,38 @@ onMounted(() => request())
         <template v-if="policy.pendingTools">
           <Btn
             v-if="toolsAdmin && actor === policy.pendingTools.author"
-            class="secondary"
             :why="wait || protect"
             @click="request('withdrawTools')"
             >撤回工具申请</Btn
           >
           <div v-else-if="toolsReview && actor !== policy.pendingTools.author" class="row wrap">
-            <Btn class="secondary" :why="wait || protect" @click="request('rejectTools')">退回工具申请</Btn>
-            <Btn class="primary" :why="wait || protect" @click="request('approveTools')">复核并开放</Btn>
+            <Btn :why="wait || protect" @click="request('rejectTools')">退回工具申请</Btn>
+            <Btn type="primary" :why="wait || protect" @click="request('approveTools')">复核并开放</Btn>
           </div>
         </template>
         <div v-else-if="editingTools" class="row wrap">
-          <Btn class="secondary" :why="wait" @click="restore">放弃修改</Btn>
-          <Btn class="primary" :why="invalidTools" @click="request('proposeTools')">提交工具复核</Btn>
+          <Btn :why="wait" @click="restore">放弃修改</Btn>
+          <Btn type="primary" :why="invalidTools" @click="request('proposeTools')">提交工具复核</Btn>
         </div>
-        <Btn v-else-if="toolsAdmin" class="secondary" :why="wait || protect" @click="editTools"
-          >调整工具开放</Btn
-        >
+        <Btn v-else-if="toolsAdmin" :why="wait || protect" @click="editTools">调整工具开放</Btn>
       </header>
-      <div v-for="(item, index) in opening" :key="item.tool + item.mode" class="rule">
+      <p v-if="!visibleTools.length" class="p-muted">没有符合条件的工具。</p>
+      <div
+        v-for="(item, index) in opening"
+        v-show="visibleTools.includes(item)"
+        :key="item.tool + item.mode"
+        class="rule"
+      >
         <div>
           <strong>{{ toolLabels[item.tool] ?? item.tool }} · v{{ item.version }}</strong>
           <p>{{ modes[item.mode] }}</p>
         </div>
         <template v-if="editingTools">
-          <label class="row"><input type="checkbox" v-model="item.enabled" />启用</label>
-          <label v-for="app in eligible(item)?.clients ?? []" :key="app" class="row"
-            ><input type="checkbox" v-model="item.clients" :value="app" />{{ app }}</label
+          <NCheckbox v-model:checked="item.enabled">启用</NCheckbox>
+          <NCheckboxGroup v-model:value="item.clients" class="p-row"
+            ><NCheckbox v-for="app in eligible(item)?.clients ?? []" :key="app" :value="app">{{
+              app
+            }}</NCheckbox></NCheckboxGroup
           >
         </template>
         <template v-else>
@@ -443,81 +470,76 @@ onMounted(() => request())
         <template v-if="policy.pending">
           <Btn
             v-if="policyAdmin && actor === policy.pending.author"
-            class="secondary"
             :why="wait || protect"
             @click="request('withdraw')"
             >撤回复核</Btn
           >
           <div v-else-if="policyReview && actor !== policy.pending.author" class="row wrap">
-            <Btn class="secondary" :why="wait || protect" @click="request('reject')">退回</Btn
-            ><Btn class="primary" :why="approvalBlocked || protect" @click="request('approve')"
+            <Btn :why="wait || protect" @click="request('reject')">退回</Btn
+            ><Btn type="primary" :why="approvalBlocked || protect" @click="request('approve')"
               >复核并发布</Btn
             >
           </div>
         </template>
         <template v-else-if="editing">
-          <Btn class="secondary" :why="wait" @click="restore">放弃修改</Btn>
-          <Btn class="primary" :why="invalid" @click="request('propose')">提交复核</Btn>
+          <Btn :why="wait" @click="restore">放弃修改</Btn>
+          <Btn type="primary" :why="invalid" @click="request('propose')">提交复核</Btn>
         </template>
-        <Btn v-else-if="policyAdmin" class="secondary" :why="wait || protect" @click="editPolicy">{{
+        <Btn v-else-if="policyAdmin" :why="wait || protect" @click="editPolicy">{{
           policy.upgradeRequired ? '核对新版策略' : '修改策略'
         }}</Btn>
       </header>
       <p v-if="incompatible" role="alert" class="info warn">{{ incompatible }}下方仅展示生效版本。</p>
+      <p v-if="!visibleRules.length" class="p-muted">没有符合条件的授权策略。</p>
       <div class="rules">
-        <div class="rule" v-for="r in draft" :key="r.action + r.mode">
+        <div class="rule" v-for="r in visibleRules" :key="r.action + r.mode">
           <div>
             <strong>{{ tools[r.action] }}</strong>
             <p>{{ modes[r.mode] }}</p>
           </div>
           <template v-if="editing">
-            <label class="row"><input type="checkbox" v-model="r.enabled" />启用</label>
+            <NCheckbox v-model:checked="r.enabled">启用</NCheckbox>
             <span v-if="r.mode === 'position' || r.mode === 'delegated'">企业专用 · 逐次获取</span>
             <span v-else-if="r.adapter === 'machine'">{{ types[r.adapter] }}</span>
             <span v-else-if="policy.remoteStock && r.mode === 'user' && r.action === 'stock.read'"
               >OAuth 授权码 · 受管库存工具</span
             >
             <span v-else-if="policy.holderBound">OAuth 授权码 · DPoP</span>
-            <select v-else aria-label="凭据适配包" v-model="r.adapter" @change="change(r)">
-              <option
-                v-for="a in policy.packages.filter((a) => a.installed && a.name !== 'machine')"
-                :key="a.name"
-                :value="a.name"
-              >
-                {{ types[a.name] }}
-              </option>
-            </select>
-            <label
+            <BaseSelect
+              v-else
+              aria-label="凭据适配包"
+              v-model:value="r.adapter"
+              @update:value="change(r)"
+              :options="
+                policy.packages
+                  .filter((a) => a.installed && a.name !== 'machine')
+                  .map((a) => ({ value: a.name, label: types[a.name] }))
+              "
+            />
+            <NCheckbox
               v-if="
                 write(r) &&
                 r.adapter === 'existing' &&
                 policy.allowWriteReuse &&
                 (policy.checks?.writeReuse || r.writeReuse)
               "
-              class="row"
+              v-model:checked="r.writeReuse"
+              @update:checked="r.writeReuseSeconds = r.writeReuse ? 10 : 0"
+              >逐笔验签后复用</NCheckbox
             >
-              <input
-                type="checkbox"
-                v-model="r.writeReuse"
-                @change="r.writeReuseSeconds = r.writeReuse ? 10 : 0"
-              />逐笔验签后复用
-            </label>
             <label class="row"
               >复用范围
-              <select v-model="r.reuseMode">
-                <option value="A">按工具隔离</option>
-                <option value="C">同系统相容范围</option>
-              </select>
+              <BaseSelect
+                v-model:value="r.reuseMode"
+                :options="[
+                  { value: 'A', label: '按工具隔离' },
+                  { value: 'C', label: '同系统相容范围' },
+                ]"
+              />
             </label>
             <label v-if="r.action === 'stock.read' && !['position', 'delegated'].includes(r.mode)" class="row"
               >低风险证明
-              <input
-                type="number"
-                class="seconds"
-                min="0"
-                max="300"
-                v-model.number="r.evidenceReuseSeconds"
-              />秒
+              <BaseNumber class="seconds" :min="0" :max="300" v-model="r.evidenceReuseSeconds" />秒
             </label>
             <template
               v-if="
@@ -527,35 +549,26 @@ onMounted(() => request())
                 r.adapter === 'oauth'
               "
             >
-              <label class="row">
-                <input type="checkbox" :checked="r.refreshSeconds !== undefined" @change="toggleRefresh(r)" />
-                本人同意后按需续签
-              </label>
+              <NCheckbox :checked="r.refreshSeconds !== undefined" @update:checked="toggleRefresh(r)"
+                >本人同意后按需续签</NCheckbox
+              >
               <label v-if="r.refreshSeconds !== undefined" class="row"
-                >期限
-                <input class="seconds" type="number" min="10" max="300" v-model.number="r.refreshSeconds" />秒
+                >期限 <BaseNumber class="seconds" :min="10" :max="300" v-model="r.refreshSeconds" />秒
               </label>
             </template>
             <span v-if="write(r) && !r.writeReuse">逐笔独占</span>
             <label v-else-if="write(r)" class="row"
-              >写入复用
-              <input class="seconds" type="number" min="1" max="300" v-model.number="r.writeReuseSeconds" />秒
+              >写入复用 <BaseNumber class="seconds" :min="1" :max="300" v-model="r.writeReuseSeconds" />秒
             </label>
             <label v-else-if="r.mode !== 'position' && r.mode !== 'delegated'" class="row"
-              >复用<input
-                class="seconds"
-                type="number"
-                min="0"
-                max="300"
-                v-model.number="r.readReuseSeconds"
-              />秒</label
+              >复用<BaseNumber class="seconds" :min="0" :max="300" v-model="r.readReuseSeconds" />秒</label
             >
-            <label
+            <NCheckbox
               v-if="
                 r.refreshSeconds === undefined && !write(r) && r.mode !== 'position' && r.mode !== 'delegated'
               "
-              class="row"
-              ><input type="checkbox" v-model="r.coalesceReads" />并发合并</label
+              v-model:checked="r.coalesceReads"
+              >并发合并</NCheckbox
             >
           </template>
           <template v-else>
@@ -608,8 +621,7 @@ dl {
   cursor: pointer;
   font-weight: 500;
 }
-.usage table {
-  border-collapse: collapse;
+.usage .n-table {
   margin: 12px 0;
   width: 100%;
   font-variant-numeric: tabular-nums;
@@ -654,8 +666,8 @@ dd {
 .rule small {
   margin-left: auto;
 }
-.rule select {
-  width: auto;
+.rule :deep(.n-select) {
+  width: 175px;
 }
 .rule .seconds {
   width: 78px;

@@ -91,8 +91,16 @@ for (const backend of backends) {
         tool: frozen,
       }
       const submit = () => f.call('/api/jobs', original)
+      const titles = () => f.call('/api/v1/agents/available', { basisIds: [original.basisId] })
+      assert.equal((await titles()).status, 503)
       assert.equal((await submit()).status, 503)
       offline = false
+      const available = await titles()
+      assert.equal(available.status, 200)
+      assert.deepEqual(
+        available.body.items.map((item) => item.basisId),
+        [original.basisId],
+      )
       const { jobId } = await f.ok('/api/jobs', original)
       offline = true
       const offlineJob = await f.ok('/api/jobs', original)

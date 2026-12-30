@@ -43,6 +43,16 @@ test('T06 | atomic edits, consumed revisions, immutable files and restricted sou
   const next = { ...draft, expectedRevision: 1, requestId: 'edit', files: [{ name: '../x', text: 'two' }] }
   await f.reject(400, 'INVALID_REQUEST', skills + 'save', next)
   assert.equal((await f.ok(skills + 'read', { id: draft.id, version: 1 })).files.length, 2)
+  const names = { id: draft.id, version: 1, view: 'files' }
+  assert.deepEqual(await f.ok(skills + 'read', names), {
+    revision: 1,
+    state: 'published',
+    files: draft.files.map(({ name }) => ({ name })),
+  })
+  await f.reject(400, 'INVALID_REQUEST', skills + 'read', { ...names, view: 'other' })
+  await f.reject(403, 'FORBIDDEN', skills + 'read', names, 'reader')
+  await f.reject(404, 'NOT_VISIBLE', skills + 'read', names, 'admin', 'store')
+  await f.reject(404, 'NOT_VISIBLE', skills + 'read', names, 'southAdmin')
   await f.ok(skills + 'save', { ...next, files: [], deleted: ['assets/templates/spec.csv'] })
   await f.ok(skills + 'publish', { ...publish, requestId: 'release2', expectedRevision: 2 })
   const delta = await f.ok(skills + 'diff', { id: draft.id, before: 1, after: 2 })
@@ -83,8 +93,8 @@ test('T22 | independent review, no indirect export, one portable copy, withdrawa
   await f.ok('/api/v1/skills/save', draft)
   await f.ok('/api/v1/skills/publish', { requestId: 'original', id: draft.id, expectedRevision: 1 })
   assert.equal((await f.ok('/api/v1/skills/list', {})).items[0].imported, false)
-  const listing = async (id, space) =>
-    (await f.ok(base + 'list', {}, 'admin', space)).items.find((row) => row.itemId === id)
+  const listing = async (itemId, space) =>
+    (await f.ok(base + 'list', { itemId }, 'admin', space)).items.find((row) => row.itemId === itemId)
   for (const mode of ['reference', 'copy', 'shared']) {
     const submit = {
       kind: 'skill',
@@ -164,6 +174,56 @@ test('T22 | independent review, no indirect export, one portable copy, withdrawa
       )
     }
   }
+})
+
+test('T22 | 分发清单同时间翻页、单项可见范围和按需核对复制文件', async (t) => {
+  const f = await db03Fixture(t, { capabilities })
+  await f.start()
+  await f.ok('/api/v1/skills/save', draft)
+  await f.ok('/api/v1/skills/publish', { requestId: 'original', id: draft.id, expectedRevision: 1 })
+  const ids = []
+  const list = '/api/v1/catalog/list'
+  const portable = ['references/note.md']
+  for (let i = 0; i < 51; i++) {
+    const { itemId } = await f.ok('/api/v1/catalog/submit', {
+      kind: 'skill',
+      id: draft.id,
+      version: 1,
+      mode: 'copy',
+      target: 'store',
+      expiresMs: Date.now() + 600000,
+      expectedRevision: 0,
+      requestId: 'offer' + i,
+      portable,
+    })
+    ids.push(itemId)
+  }
+  f.sql((db) => db.exec("UPDATE m_review_request SET submitted_ms = 1000 WHERE tenant_id='north'"), false)
+  const page = await f.ok(list, { view: 'review' }, 'reviewer')
+  assert.deepEqual(page.totals, { inbound: 0, sent: 51, pending: 51 })
+  assert.equal(page.items.length, 50)
+  assert.equal(page.next, page.items[49].itemId)
+  assert.ok(page.items.every((item) => !('portable' in item) && !('submitted_ms' in item)))
+  const rest = await f.ok(list, { view: 'review', after: page.next }, 'reviewer')
+  assert.equal(rest.next, undefined)
+  assert.deepEqual(
+    [...page.items, ...rest.items].map((item) => item.itemId),
+    ids.sort(),
+  )
+  const itemId = rest.items[0].itemId
+  assert.deepEqual((await f.ok(list, { itemId }, 'reviewer')).items, [{ ...rest.items[0], portable }])
+  assert.deepEqual((await f.ok(list, { view: 'out' })).items, page.items)
+  assert.deepEqual((await f.ok(list, { view: 'in' })).items, [])
+  assert.deepEqual(await f.ok(list, { view: 'in' }, 'admin', 'store'), {
+    items: [],
+    totals: { inbound: 0, sent: 0, pending: 0 },
+  })
+  assert.deepEqual(await f.ok(list, { itemId }, 'admin', 'store'), { items: [] })
+  assert.deepEqual(await f.ok(list, { itemId }, 'southAdmin'), { items: [] })
+  await f.reject(403, 'FORBIDDEN', list, { itemId }, 'reader')
+  await f.reject(404, 'NOT_VISIBLE', list, { view: 'in', after: page.next }, 'admin', 'store')
+  await f.reject(400, 'INVALID_REQUEST', list, { itemId, view: 'out' })
+  await f.reject(400, 'INVALID_REQUEST', list, { view: 'received' })
 })
 
 test('T60 | 按确切版披露，草稿不入目录，跨域授权及获准副本各自核验', async (t) => {

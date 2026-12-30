@@ -119,7 +119,7 @@ onMounted(() => run(load))
         <h1>待办与通知</h1>
         <p>站内待办按当前职责显示。事项交接、办结或过期后会从列表移除。</p>
       </div>
-      <Btn class="secondary" :why="busy && pendingReason" @click="run(load)">刷新通知</Btn>
+      <Btn :why="busy && pendingReason" @click="run(load)">刷新通知</Btn>
     </div>
     <p v-if="error" role="alert" class="p-error">{{ error }}</p>
     <p v-if="success" role="status" class="p-success">{{ success }}</p>
@@ -138,14 +138,14 @@ onMounted(() => run(load))
             >
           </p>
         </div>
-        <Btn class="secondary" :why="busy && pendingReason" @click="go(item.path)">去办理</Btn>
+        <Btn :why="busy && pendingReason" @click="go(item.path)">去办理</Btn>
       </article>
     </section>
     <p v-else-if="!busy && !error && !records.length" class="p-panel p-muted">目前没有需要你处理的事项。</p>
     <section v-if="preferences" class="p-panel p-stack">
       <div class="p-between">
         <div>
-          <h2>站内提醒</h2>
+          <h2>我的站内提醒</h2>
           <p class="p-muted">
             {{ preferences.enabled ? '企业已启用' : '企业未启用' }} ·
             {{ preferences.consent ? '我已同意接收' : '我尚未同意接收' }}
@@ -154,15 +154,8 @@ onMounted(() => run(load))
         </div>
         <div class="p-row">
           <Btn
-            v-if="can('notices.route')"
-            class="secondary"
-            :why="busy && pendingReason"
-            @click="configure(true)"
-            >{{ preferences.enabled ? '关闭企业通道' : '开启企业通道' }}</Btn
-          >
-          <Btn
             v-if="can('notices.consent')"
-            class="primary"
+            type="primary"
             :why="(busy && pendingReason) || (!preferences.revision && '请先由企业管理员开通站内提醒。')"
             @click="configure(false)"
             >{{ preferences.consent ? '停止接收提醒' : '同意接收提醒' }}</Btn
@@ -172,19 +165,11 @@ onMounted(() => run(load))
     </section>
     <section v-if="external?.available" class="p-panel p-stack">
       <div class="p-between">
-        <h2>企业外部提醒 <span class="p-badge">本机演练</span></h2>
+        <h2>我的外部提醒 <span class="p-badge">本机演练</span></h2>
         <div class="p-row">
           <Btn
-            v-if="can('notices.route')"
-            class="secondary"
-            :why="busy && pendingReason"
-            @click="configure(true, true)"
-          >
-            {{ external.enabled ? '关闭外部通道' : '开启外部通道' }}
-          </Btn>
-          <Btn
             v-if="can('notices.consent')"
-            class="primary"
+            type="primary"
             :why="(busy && pendingReason) || (!external.enabled && '请先由企业管理员开通外部提醒。')"
             @click="configure(false, true)"
             >{{ external.consent ? '停止接收外部提醒' : '同意接收 30 天' }}</Btn
@@ -199,6 +184,18 @@ onMounted(() => run(load))
         仅向本机演练接收端发送投递编号和匿名收件标识。扫描或查看通知时可自动投递，详情仍需回到工作台查看。若响应丢失，按原编号核对，不重复发送。
       </p>
     </section>
+    <section v-if="preferences && can('notices.route')" class="p-panel p-stack">
+      <h2>企业通道管理</h2>
+      <p class="p-muted">管理员操作会影响全企业的提醒投递。个人接收偏好请在上方设置。</p>
+      <div class="p-row">
+        <Btn :why="busy && pendingReason" @click="configure(true)">{{
+          preferences.enabled ? '关闭站内通道' : '开启站内通道'
+        }}</Btn>
+        <Btn v-if="external?.available" :why="busy && pendingReason" @click="configure(true, true)">{{
+          external.enabled ? '关闭外部通道' : '开启外部通道'
+        }}</Btn>
+      </div>
+    </section>
     <section
       v-if="records.length && can('notices.list') && can('governance.inspect')"
       class="p-panel p-stack"
@@ -212,16 +209,11 @@ onMounted(() => run(load))
             <p class="p-muted">第 {{ item.revision }} 版 · 有效至 {{ moment(item.expiresMs) }}</p>
           </div>
           <div class="p-row">
-            <Btn
-              v-if="can('notices.send')"
-              class="secondary"
-              :why="deliveryReason"
-              @click="check(item.noticeId, true)"
+            <Btn v-if="can('notices.send')" :why="deliveryReason" @click="check(item.noticeId, true)"
               >投递站内提醒</Btn
             >
             <Btn
               v-if="can('notices.receipt')"
-              class="secondary"
               :why="busy && pendingReason"
               @click="check(item.noticeId, false)"
               >查看站内回执</Btn
@@ -229,27 +221,20 @@ onMounted(() => run(load))
             <template v-if="external?.available && can('notices.receipt')">
               <Btn
                 v-if="can('notices.send') && !reports[item.noticeId]"
-                class="secondary"
                 :why="externalReason"
                 @click="checkExternal(item.noticeId, true)"
                 >投递或核对外部提醒</Btn
               >
-              <Btn class="secondary" :why="externalReason" @click="checkExternal(item.noticeId, false)"
-                >按原编号核对</Btn
-              >
+              <Btn :why="externalReason" @click="checkExternal(item.noticeId, false)">按原编号核对</Btn>
             </template>
             <Btn
               v-if="can('notices.open')"
-              class="primary"
+              type="primary"
               :why="busy && pendingReason"
               @click="open(item.noticeId)"
               >打开事项</Btn
             >
-            <Btn
-              v-else
-              class="secondary"
-              :why="busy && pendingReason"
-              @click="go('governance/' + item.incidentId)"
+            <Btn v-else :why="busy && pendingReason" @click="go('governance/' + item.incidentId)"
               >查看事项</Btn
             >
           </div>

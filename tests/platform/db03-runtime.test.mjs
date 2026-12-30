@@ -129,7 +129,14 @@ test('SA09–12/56 · rehearsal cannot register provider proof, and release bind
     options.suites.map((row) => row.suiteId),
     ['E1', 'E2', 'E3', 'E4'],
   )
-  assert.ok(options.suites.every((row) => !row.canBind))
+  assert.ok(options.suites.every((row) => !row.canBind && row.recheck === 'none' && !('reason' in row)))
+  const onlyBindings = (actor = 'reader', space = 'sales') =>
+    f.ok(env + 'catalog', { view: 'bindings' }, actor, space)
+  const empty = { rehearsal: true, bindings: [] }
+  assert.deepEqual(await onlyBindings(), empty)
+  await f.reject(403, 'FORBIDDEN', env + 'catalog', { view: 'bindings' }, 'reviewer')
+  for (const body of [{ view: 'all' }, { view: null }, { view: 'bindings', spaceId: 'store' }])
+    await f.reject(400, 'INVALID_REQUEST', env + 'catalog', body)
   const input = { requestId: 'fast-1', ...fast }
   await f.reject(403, 'FORBIDDEN', env + 'configure', input, 'reader')
   await f.reject(400, 'INVALID_REQUEST', env + 'configure', { ...input, proof: true })
@@ -137,6 +144,7 @@ test('SA09–12/56 · rehearsal cannot register provider proof, and release bind
   await f.reject(400, 'INVALID_REQUEST', env + 'configure', { ...input, saveReserveSeconds: 1200 })
   const first = await f.ok(env + 'configure', input)
   assert.equal(first.revision, 1)
+  assert.ok(!('reason' in first))
   assert.deepEqual(await f.ok(env + 'configure', input), first)
   await f.reject(409, 'SUBMISSION_CONFLICT', env + 'configure', { ...input, timeoutSeconds: 1800 })
   await f.reject(409, 'REVISION_CONFLICT', env + 'configure', { ...input, requestId: 'other' })
@@ -149,11 +157,16 @@ test('SA09–12/56 · rehearsal cannot register provider proof, and release bind
   assert.equal(available.suites[2].evidence, 'simulated')
   assert.equal(available.suites[2].canBind, true)
   assert.deepEqual(available.bindings, [{ environmentId: 'stock', suiteId: 'E3', revision: 1 }])
+  const summary = { rehearsal: true, bindings: available.bindings }
+  assert.deepEqual(await onlyBindings(), summary)
+  assert.deepEqual(await onlyBindings('reader', 'store'), empty)
   await f.ok(env + 'configure', { ...input, requestId: 'fast-2', expectedRevision: 1 })
+  assert.deepEqual(await onlyBindings(), summary)
   await f.ok(env + 'withdraw', { ...release, requestId: 'stop' })
   const catalog = await f.ok(env + 'catalog', {})
   assert.equal(catalog.suites[2].revision, 2)
   assert.equal(catalog.suites[2].canBind, false)
+  assert.deepEqual(await onlyBindings(), empty)
   await f.ok(env + 'configure', { ...input, requestId: 'cloud', suiteId: 'E1', idleDestroySeconds: 300 })
   await f.reject(409, 'UNVERIFIED_SUITE', env + 'publish', {
     ...release,
@@ -385,6 +398,7 @@ test('T35 SA12/56 · a deployment profile change closes only that lane and E4 re
   await f.start()
   const drift = await f.ok(env + 'catalog')
   assert.equal(drift.suites[3].evidence, 'unverified')
+  assert.deepEqual((await f.ok(env + 'catalog', { view: 'bindings' })).bindings, drift.bindings)
   assert.deepEqual(
     drift.bindings.map((row) => row.suiteId),
     ['E3'],

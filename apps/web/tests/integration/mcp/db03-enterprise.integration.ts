@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { shallowRef } from 'vue'
+import * as toolPolicy from '@mira/contracts/tool-policy'
 import * as toolBindings from '@mira/contracts/tool-binding'
 import { isJob } from '@mira/contracts/platform'
 import { visit, type Row } from '../../helpers/studio.ts'
@@ -18,6 +19,7 @@ import { PlatformError, explain } from '../../../src/utils/request/platform.ts'
 function workspace(t: TestContext, path: string, replies: Record<string, unknown>) {
   const context = visit(t, path)
   const { studio, imports, calls, read } = context
+  imports['@mira/contracts/tool-policy'] = toolPolicy
   imports['@mira/contracts/tool-binding'] = toolBindings
   imports['@mira/contracts/platform'] = { isJob }
   const targets: string[] = []
@@ -391,7 +393,7 @@ test('DB03 岗位事件不沿用时间参数，计划未到期不丢草稿或锁
     'staff/plans/save': { revision: 1 },
     'staff/plans/triggerOnce': new PlatformError(409, 'NOT_DUE'),
   }
-  const { calls, mount } = workspace(t, 'staff/desk', replies)
+  const { calls, mount, studio } = workspace(t, 'staff/desk', replies)
   const board = await mount('modules/workbench/staff/pages/platform/index')
   assert.equal(board.manager.value, true)
   const form = await mount('modules/workbench/staff/components/PlatformPlans/index', {
@@ -402,6 +404,8 @@ test('DB03 岗位事件不沿用时间参数，计划未到期不丢草稿或锁
     commit: board.commit,
   })
   form.edit()
+  form.resetInventory()
+  assert.equal(studio.ui.dirty, true)
   Object.assign(form.draft.value, {
     planId: 'night',
     text: '整理当日出库回执',
@@ -411,6 +415,7 @@ test('DB03 岗位事件不沿用时间参数，计划未到期不丢草稿或锁
   })
   await form.save()
   const save = calls.find((c) => c.op === 'staff/plans/save')!
+  assert.equal(studio.ui.dirty, false)
   assert.equal(save.source, 'orders')
   assert.equal(save.assignmentId, 'role')
   for (const key of ['catchup', 'weekday', 'time']) assert.equal(Object.hasOwn(save, key), false)
@@ -427,6 +432,36 @@ test('DB03 岗位事件不沿用时间参数，计划未到期不丢草稿或锁
   await form.save()
   assert.equal(calls.filter((c) => c.op === 'staff/plans/save').length, 2)
   assert.equal(calls.filter((c) => c.op === 'staff/plans/save').at(-1)?.expectedRevision, 2)
+})
+test('从外部协作进入连接时只列同类连接和目标，新增编号仍校验所有连接', async (t) => {
+  const { mount } = workspace(t, 'connections/a2a', {
+    'connections/list': {
+      items: [
+        { id: 'kb', kind: 'ragflow', version: 1, revision: 1 },
+        { id: 'bridge', kind: 'a2a', version: 1, revision: 1 },
+      ],
+      grants: [],
+      targets: [
+        { ref: 'data', kind: 'ragflow' },
+        { ref: 'external', kind: 'a2a' },
+      ],
+    },
+  })
+  const page = await mount('modules/settings/connections/pages/platform/index')
+  assert.equal(page.selected.value.id, 'bridge')
+  assert.equal(page.rows.value.length, 1)
+  page.begin('grant')
+  assert.equal(page.purpose.value, 'a2a')
+  page.purpose.value = 'probe'
+  assert.match(page.invalid.value, /用途与连接类型不符/)
+  assert.ok(!Object.hasOwn(page.otherPurposes, 'a2a'))
+  assert.deepEqual(
+    page.targets.value.map((t: Row) => t.ref),
+    ['external'],
+  )
+  page.begin('register')
+  page.id.value = 'kb'
+  assert.match(page.invalid.value, /未占用/)
 })
 test('DB03 连接授权固定当前空间和原版本，撤回时按助手、用途取原授权修订', async (t) => {
   const item = { id: 'bridge', kind: 'a2a', version: 2, revision: 3, state: 'active' }
@@ -478,6 +513,9 @@ test('DB03 试连证明与模型版本绑定，静态检查不触发收费试连
   page.check()
   await setImmediate()
   assert.equal(calls.at(-1)?.op, 'models/check')
+  assert.match(page.success.value, /agent 第 2 版静态检查通过/)
+  page.start(item)
+  assert.equal(page.success.value, '')
   assert.ok(!calls.some((c) => ['models/publish', 'models/probe'].includes(c.op)))
 })
 
@@ -582,7 +620,15 @@ test('DB03 待复核工具保留生效版本，撤回引用待审摘要，普通
   }
   const props = { rights: ['tools.manage'], actor: 'admin', load }
   const page = await mount('modules/management/gateway/components/PolicyEditor/index', props)
+  page.mode.value = 'machine'
+  assert.equal(page.visibleTools.value.length, 0)
+  page.mode.value = live.mode
+  page.action.value = 'stock.read'
+  assert.equal(page.visibleTools.value.length, 1)
+  page.action.value = 'stock.submit'
+  assert.equal(page.visibleTools.value.length, 0)
   page.editTools()
+  assert.equal(page.visibleTools.value.length, 1)
   assert.ok(studio.ui.dirty)
   page.opening.value[0].enabled = true
   assert.match(page.invalidTools.value, /应用/)

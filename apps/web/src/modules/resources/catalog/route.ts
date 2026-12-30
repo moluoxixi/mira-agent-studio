@@ -4,15 +4,17 @@ import { Compass } from '@lucide/vue'
 export const platform = [
   {
     key: 'catalog',
-    detail: ([kind, id, version], can) =>
-      kind === 'in'
+    detail: ([kind, id, version], can) => {
+      if (kind === 'health') return !id && can('capabilities.repair')
+      return kind === 'in'
         ? !!id && /^[1-9]\d*$/.test(version) && can('catalog.list')
         : (kind === 'skill' || kind === 'soul') &&
-          /^[1-9]\d*$/.test(version) &&
-          can('catalog.list') &&
-          can('catalog.submit') &&
-          can(kind + 's.list') &&
-          can(kind + 's.grant'),
+            /^[1-9]\d*$/.test(version) &&
+            can('catalog.list') &&
+            can('catalog.submit') &&
+            can(kind + 's.list') &&
+            can(kind + 's.grant')
+    },
     group: '资源',
     label: '资源广场',
     icon: Compass,

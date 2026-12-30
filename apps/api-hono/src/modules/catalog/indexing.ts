@@ -135,8 +135,8 @@ export class CatalogIndex {
     const { tenantId, targetSpace, dimensions, processorGeneration: generation } = plan
     const workKey = this.work(plan, fact, title)
     const store = this.db.catalog
-    if (store.indexVector({ tenantId, workKey }) && (!repair || this.matches(plan, workKey, vector)))
-      return workKey
+    const existing = store.indexVector({ tenantId, workKey })
+    if (existing && (!repair || this.matches(plan, existing, vector))) return workKey
     if (!store.indexWork({ tenantId, workKey })) {
       if (
         plan.maxVectors < Number.MAX_SAFE_INTEGER &&
@@ -168,15 +168,22 @@ export class CatalogIndex {
     return workKey
   }
 
-  vector(plan: Plan, workKey: string | null) {
-    if (!plan.approved || !workKey) return null
-    const record = this.db.catalog.indexVector({
-      tenantId: plan.tenantId,
-      workKey,
-    })
-    if (!record || record.dimensions !== plan.dimensions) return null
+  vectors(plan: Plan, active: string, visible: ReadonlyMap<Views['IndexHitsView'], unknown>) {
+    const result = new Map<string, number[] | null>()
+    if (!plan.approved || active !== plan.generation) return result
+    if (visible.size > capabilityPageSize) throw Failure.unavailable()
+    const keys = new Set<string>()
+    for (const hit of visible.keys()) if (hit.work_key) keys.add(hit.work_key)
+    if (!keys.size) return result
+    for (const row of this.db.catalog.indexVectors({ ...plan, workKeys: JSON.stringify([...keys]) }))
+      result.set(row.work_key, this.vector(plan, row))
+    return result
+  }
+
+  private vector(plan: Plan, record: Views['IndexVectorView'] | null) {
+    if (!plan.approved || !record || record.dimensions !== plan.dimensions) return null
     try {
-      const { vector } = this.db.config.secrets.open(workKey, record.payload, record.digest)
+      const { vector } = this.db.config.secrets.open(record.work_key, record.payload, record.digest)
       return Array.isArray(vector) &&
         vector.length > 0 &&
         vector.length <= plan.dimensions &&
@@ -190,8 +197,8 @@ export class CatalogIndex {
     }
   }
 
-  private matches(plan: Plan, workKey: string, expected: number[]) {
-    const actual = this.vector(plan, workKey)
+  private matches(plan: Plan, record: Views['IndexVectorView'] | null, expected: number[]) {
+    const actual = this.vector(plan, record)
     return actual?.length === expected.length && actual.every((value, i) => value === expected[i])
   }
 
@@ -214,7 +221,12 @@ export class CatalogIndex {
     const title = catalogText(value, plan.terms, plan.dimensions)
     if (
       doc.work_key &&
-      (doc.work_key !== this.work(plan, fact, title.text) || !this.matches(plan, doc.work_key, title.vector))
+      (doc.work_key !== this.work(plan, fact, title.text) ||
+        !this.matches(
+          plan,
+          this.db.catalog.indexVector({ tenantId: plan.tenantId, workKey: doc.work_key }),
+          title.vector,
+        ))
     )
       return false
     const expected = this.postings(fact, title, !!doc.work_key)

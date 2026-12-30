@@ -28,6 +28,7 @@ class Db03PrincipalTest {
         var host = "http://127.0.0.1:" + iam.getAddress().getPort();
         var count = new AtomicInteger();
         var revoke = new AtomicReference<Runnable>(() -> {});
+        long until = System.currentTimeMillis() / 1000 + 120;
         iam.createContext("/iam/v1/access/resolve", exchange -> {
             try (exchange) {
                 var request = Json.object(exchange.getRequestBody().readAllBytes());
@@ -38,7 +39,7 @@ class Db03PrincipalTest {
                 long now = System.currentTimeMillis() / 1000;
                 var grant = DomainInput.object().put("subject", "account").put("appId", "workspace")
                         .put("tenant", "north").put("issuer", host).put("profile", "C")
-                        .put("issuedAt", now).put("expiresAt", now + 5).put("revision", 2)
+                        .put("issuedAt", now).put("expiresAt", until).put("revision", 2)
                         .put("admitted", true).put("active", true);
                 grant.putArray("allow").add("app.enter").add("jobs.read").add("jobs.submit");
                 grant.putArray("deny").add("jobs.submit");
@@ -95,9 +96,12 @@ class Db03PrincipalTest {
                 assertThrows(Failure.class, () -> db.transaction(() -> access.permissions(actor)));
                 access.refreshPrincipal(actor);
                 assertEquals(List.of("jobs.read"), db.transaction(() -> List.copyOf(access.permissions(actor))));
+                long cut = db.transaction(() -> db.core.read(new CoreStore.Installation()).recovery_point());
+                access.refreshPrincipal(actor);
+                assertEquals(cut, db.transaction(() -> db.core.read(new CoreStore.Installation()).recovery_point()).longValue());
                 var other = new Db03Actor("north", "person", null, "another-session", actor.identityEpoch(), false);
                 assertThrows(Failure.class, () -> access.refreshPrincipal(other));
-                assertEquals(1, count.get());
+                assertEquals(2, count.get());
                 revoke.set(
                         () ->
                                 db.transaction(
@@ -110,7 +114,7 @@ class Db03PrincipalTest {
                 assertThrows(Failure.class, () -> access.refreshPrincipal(actor));
                 assertThrows(Failure.class, () -> access.refreshPrincipal(actor));
                 assertThrows(Failure.class, () -> db.transaction(() -> access.permissions(actor)));
-                assertEquals(2, count.get());
+                assertEquals(3, count.get());
             }
         } finally {
             iam.stop(0);

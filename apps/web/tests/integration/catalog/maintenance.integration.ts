@@ -47,6 +47,114 @@ const first = {
 const second = { ...first, scope: 'space', definition: '含在途' }
 const target = { kind: 'skill', id: 'stock', version: 2 }
 const review = { sourceRevision: 3, sourceTitle: '盘点', revision: 0 }
+const emptyOffers = { items: [], totals: { inbound: 0, sent: 0, pending: 0 } }
+
+test('资源广场默认停留在收到的资源，空列表与手动刷新不切换标签', async (t) => {
+  const { mount } = workspace(t, ['catalog.list', 'catalog.review'], () => emptyOffers)
+  const page = await mount(catalog + 'pages/platform/index')
+  assert.equal(page.op.error, '')
+  assert.equal(page.tab.value, 'in')
+  await page.open('review')
+  await page.refresh()
+  assert.equal(page.tab.value, 'review')
+})
+
+test('分发详情直接核对确切项，刷新时不能显示异空间或异版记录，返回列表从首页开始', async (t) => {
+  const entry = {
+    itemId: 'beyond',
+    source: 'store',
+    target: 'sales',
+    author: 'creator',
+    title: '复核',
+    kind: 'skill',
+    version: 2,
+    revision: 2,
+    mode: 'copy',
+    state: 'approved',
+    received: null,
+    localId: null,
+    digest: 'a'.repeat(64),
+    expiresMs: Date.now() + 60000,
+    portable: ['references/note.md'],
+  }
+  const { mount, current, calls } = workspace(t, ['catalog.list'], (_url, body) =>
+    body.itemId ? { items: [{ ...entry }] } : emptyOffers,
+  )
+  current.value = 'catalog/in/beyond/2'
+  const page = await mount(catalog + 'pages/platform/index')
+  assert.equal(page.op.error, '')
+  assert.deepEqual(page.items.value, [entry])
+  assert.deepEqual(
+    calls.map((c) => c.body),
+    [{ itemId: 'beyond' }],
+  )
+  entry.target = 'another'
+  await page.refresh()
+  assert.ok(page.op.error)
+  assert.deepEqual(page.items.value, [])
+  entry.target = 'sales'
+  entry.version = 3
+  await page.refresh()
+  assert.ok(page.op.error)
+  assert.deepEqual(page.items.value, [])
+  await page.open('in')
+  assert.equal(page.op.error, '')
+  assert.deepEqual(calls.at(-1)?.body, { view: 'in' })
+})
+
+test('分发目录分标签分页，逐项核对许可后才可批准，修订变化时保留阻断', async (t) => {
+  const records = Array.from({ length: 51 }, (_, index) => ({
+    itemId: 'offer' + index,
+    source: 'sales',
+    target: 'store',
+    author: 'creator',
+    title: '复核',
+    kind: 'skill',
+    version: 1,
+    revision: 1,
+    mode: 'copy',
+    state: 'pending',
+    received: null,
+    localId: null,
+    digest: 'a'.repeat(64),
+    expiresMs: Date.now() + 60000,
+  }))
+  const totals = { inbound: 0, sent: 51, pending: 51 }
+  let revision = 2
+  const { mount, calls } = workspace(t, ['catalog.list', 'catalog.review'], (url, body) => {
+    assert.equal(url, '/api/v1/catalog/list')
+    if (body.itemId) return { items: [{ ...records[50], revision, portable: ['references/note.md'] }] }
+    if (body.view === 'in') return { items: [], totals }
+    assert.equal(body.view, 'review')
+    return body.after
+      ? { items: records.slice(50), totals }
+      : { items: records.slice(0, 50), next: 'offer49', totals }
+  })
+  const page = await mount(catalog + 'pages/platform/index')
+  assert.equal(page.items.value.length, 0)
+  assert.deepEqual(page.totals.value, totals)
+  await page.open('review')
+  assert.equal(page.items.value.length, 50)
+  await page.more()
+  assert.equal(page.cursor.value, undefined)
+  assert.equal(page.items.value.length, 51)
+  const item = page.items.value[50]
+  assert.ok(page.scopeIssue(item))
+  await page.decide(item, 'approved')
+  assert.deepEqual(
+    calls.map((c) => c.body),
+    [{ view: 'in' }, { view: 'review' }, { view: 'review', after: 'offer49' }],
+  )
+  await page.inspectScope(item)
+  assert.ok(page.scopeIssue(item))
+  assert.match(page.op.error, /已变化/)
+  revision = 1
+  await page.inspectScope(item)
+  assert.equal(page.op.error, '')
+  assert.equal(page.scopeIssue(item), false)
+  assert.deepEqual(assets.copyScope(item), ['SKILL.md', 'references/note.md'])
+  assert.deepEqual(calls.at(-1)?.body, { itemId: 'offer50' })
+})
 
 test('T72 空间管理员只改空间别名，断线后复核原单，两个编辑器独立保护离开', async (t) => {
   let retry = false
@@ -172,8 +280,13 @@ test('T72 运维只提交可见修订和原因，不向修复命令传入租户�
     if (!body.lookupOnly) throw new TypeError('offline')
     return { ...status, backlog: 0, invalid: 0, processed: 2, cleaned: 1 }
   })
-  const page = await mount(catalog + 'components/CatalogHealth/index')
-  await page.refresh()
+  const health = catalog + 'components/CatalogHealth/index'
+  const panel = await mount(health, { showHealth: false })
+  assert.equal(calls.length, 0)
+  panel.unmount()
+  const page = await mount(health, { showHealth: true })
+  assert.deepEqual(calls[0].body, { action: 'status' })
+  assert.equal(page.status.value.backlog, 2)
   await page.repair()
   assert.equal(calls.length, 1)
   page.reason.value = '补齐来源增量'
@@ -233,7 +346,7 @@ test('T72 反馈绑定批次、确切建议和版本，未知结果按原号核�
   const sending = page.record('scope')
   const locked = await form()
   await sending
-  assert.doesNotMatch(locked, /<select\b/)
+  assert.doesNotMatch(locked, /<BaseSelect\b/)
   assert.ok(locked.includes('可售库存'))
   assert.ok(page.op.key)
   assert.equal(page.page.value, undefined)
@@ -391,7 +504,7 @@ async function sending(t: TestContext, path: string, kinds = ['skill', 'soul']) 
   const { mount, current, calls, browser, imports } = workspace(t, rights, (url, body) => {
     switch (url) {
       case '/api/v1/catalog/list':
-        return { items: [] }
+        return emptyOffers
       case '/api/v1/skills/list':
         return { items: skills }
       case '/api/v1/souls/list':
@@ -399,6 +512,7 @@ async function sending(t: TestContext, path: string, kinds = ['skill', 'soul']) 
       case '/api/v1/spaces/list':
         return { items: [{ name: '门店', spaceId: 'store', state: 'active' }] }
       case '/api/v1/skills/read':
+        assert.equal(body.view, 'files')
         return { revision: body.version, state: 'published', files: [{ name: 'note.md' }] }
       case '/api/v1/catalog/submit':
         return { itemId: 'sent', digest: item.digest, revision: 1 }
@@ -432,9 +546,9 @@ test('指定类型无权分发时不切换为同标识的其他类型，明确�
   assert.equal(page.selected.value, '')
   assert.match(page.issue.value, /重新选择/)
   assert.deepEqual(await submit(), [])
-  page.choose('kind', { target: { value: 'soul' } })
+  page.choose('kind', 'soul')
   assert.equal(page.selected.value, '')
-  page.choose('version', { target: { value: 'stock/1' } })
+  page.choose('version', 'stock/1')
   assert.equal(page.unavailable.value, '')
   assert.equal(page.target.value, '')
   const [sent] = await submit()
@@ -449,7 +563,7 @@ test('普通分发入口默认选择可用类型，确切版本与手动选择�
   assert.equal(ordinary.page.selected.value, 'stock/1')
   const { page, skills, submit } = await sending(t, 'catalog/skill/stock/2')
   assert.equal(page.active.value.revision, 2)
-  page.choose('version', { target: { value: 'stock/3' } })
+  page.choose('version', 'stock/3')
   await page.refresh()
   assert.equal(page.active.value.revision, 3)
   await page.open('out')
@@ -473,15 +587,14 @@ test('分发换版取消时保留原单，确认后重新选择目标、期限�
   await page.inspect()
   page.portable.value = [...page.files.value]
   assert.deepEqual(page.portable.value, ['note.md'])
-  const select = { value: 'stock/3' }
   Object.assign(browser, { confirm: () => false })
-  page.choose('version', { target: select })
-  assert.equal(select.value, 'stock/2')
+  page.choose('version', 'stock/3')
+  assert.equal(page.selected.value, 'stock/2')
   assert.equal(page.active.value.revision, 2)
   assert.equal(page.target.value, 'store')
   assert.deepEqual(page.portable.value, ['note.md'])
   Object.assign(browser, { confirm: () => true })
-  page.choose('version', { target: { value: 'stock/3' } })
+  page.choose('version', 'stock/3')
   assert.equal(page.target.value, '')
   assert.equal(page.expires.value, '')
   assert.equal(page.mode.value, 'reference')
@@ -511,7 +624,7 @@ test('分发申请提交中和待核时只展示原授权范围，明确退回�
   const first = submit()
   async function locked() {
     const html = await form()
-    assert.doesNotMatch(html, /<(select|input)\b/)
+    assert.doesNotMatch(html, /<(BaseSelect|NInput|NCheckbox|NRadio)\b/)
     for (const text of [
       '技能「盘点」',
       '版本 2',
@@ -535,8 +648,8 @@ test('分发申请提交中和待核时只展示原授权范围，明确退回�
   assert.deepEqual(bodies.slice(1), Array(2).fill({ ...bodies[0], lookupOnly: true }))
   assert.equal(page.op.key, undefined)
   const html = await form()
-  assert.match(html, /<select/)
-  assert.match(html, /type="checkbox"/)
+  assert.match(html, /<BaseSelect\b/)
+  assert.match(html, /<NCheckbox\b/)
   assert.equal(page.target.value, 'store')
   assert.equal(page.expires.value, '2099-01-01T00:00')
   assert.equal(page.mode.value, 'copy')
@@ -557,7 +670,7 @@ test('分发提交、审核、撤回与接收缺少有效回执时同一地址�
     const operation =
       action === 'withdrawn' ? 'withdraw' : ['approved', 'rejected'].includes(action) ? 'review' : action
     api.post = async (url: string, body: Row) => {
-      if (url === '/api/v1/catalog/list') return { items: [] }
+      if (url === '/api/v1/catalog/list') return emptyOffers
       attempts.push({ url, body })
       if (attempts.length === 1) return {}
       if (attempts.length === 2) throw new PlatformError(409, 'DELIVERY_UNKNOWN')

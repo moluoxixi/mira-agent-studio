@@ -1,5 +1,21 @@
 import type { DatabaseSync } from 'node:sqlite'
 
+// New approvals extend the verified prefix. A rewrite, removal or out-of-order
+// insertion must invalidate it on every gateway sharing this journal.
+const historyGuards = ['policies', 'tool_revisions']
+  .map((table) => {
+    const overlaps = `EXISTS(SELECT 1 FROM ${table} WHERE version >= NEW.version AND approver IS NOT NULL)`
+    const invalidate = 'UPDATE approval_history SET revision=revision+1 WHERE id=1;'
+    return `
+    CREATE TRIGGER IF NOT EXISTS ${table}_history_insert BEFORE INSERT ON ${table}
+      WHEN ${overlaps} BEGIN ${invalidate} END;
+    CREATE TRIGGER IF NOT EXISTS ${table}_history_update BEFORE UPDATE ON ${table}
+      WHEN OLD.approver IS NOT NULL OR ${overlaps} BEGIN ${invalidate} END;
+    CREATE TRIGGER IF NOT EXISTS ${table}_history_delete BEFORE DELETE ON ${table}
+      WHEN OLD.approver IS NOT NULL BEGIN ${invalidate} END;`
+  })
+  .join('\n')
+
 export const schemas = {
   installJournal: `CREATE TABLE registration(digest TEXT PRIMARY KEY, tenant TEXT NOT NULL) STRICT;
     CREATE TABLE policies(version INTEGER PRIMARY KEY, rules TEXT NOT NULL, digest TEXT NOT NULL, author TEXT NOT NULL, approver TEXT, created INTEGER NOT NULL) STRICT;
@@ -57,7 +73,12 @@ export const schemas = {
      ) STRICT;`,
   installRotations: `CREATE TABLE IF NOT EXISTS rotations(domain TEXT PRIMARY KEY,expires INTEGER NOT NULL,claim TEXT,material BLOB NOT NULL) STRICT`,
   installOutboxTickets: `CREATE TABLE IF NOT EXISTS outbox_ticket(event TEXT PRIMARY KEY REFERENCES outbox(id),receipt TEXT NOT NULL) STRICT`,
-  indexInteractions: `CREATE INDEX IF NOT EXISTS interactions_expiry ON interactions(expires) WHERE state IN ('waiting','ready')`,
+  installHistory: `CREATE TABLE approval_history(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL) STRICT;
+    INSERT INTO approval_history VALUES(1,0);`,
+  guardHistory: `UPDATE approval_history SET revision=revision+1 WHERE id=1;
+    ${historyGuards}`,
+  indexExpiries: `CREATE INDEX IF NOT EXISTS interactions_expiry ON interactions(expires) WHERE state IN ('waiting','ready');
+    CREATE INDEX IF NOT EXISTS external_usage_expiry ON external_usage(deadline) WHERE sent IS NULL;`,
 } as const
 
 export function installRotations(db: DatabaseSync) {
@@ -66,11 +87,36 @@ export function installRotations(db: DatabaseSync) {
 export function installJournal(db: DatabaseSync) {
   db.exec(schemas.installJournal)
 }
-export function hasInteractionsExpiry(db: DatabaseSync) {
-  return !!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='interactions_expiry'").get()
+export function hasHistoryRevision(db: DatabaseSync) {
+  return !!db.prepare('SELECT 1 FROM approval_history WHERE id=1 AND revision>0').get()
 }
-export function indexInteractions(db: DatabaseSync) {
-  db.exec(schemas.indexInteractions)
+export function hasHistoryGuards(db: DatabaseSync) {
+  return (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='trigger' AND name IN (
+    'policies_history_insert','policies_history_update','policies_history_delete',
+    'tool_revisions_history_insert','tool_revisions_history_update','tool_revisions_history_delete')`,
+      )
+      .get()?.n === 6
+  )
+}
+export function guardHistory(db: DatabaseSync) {
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='approval_history'").get())
+    db.exec(schemas.installHistory)
+  db.exec(schemas.guardHistory)
+}
+export function hasExpiryIndexes(db: DatabaseSync) {
+  return (
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='index' AND name IN ('interactions_expiry','external_usage_expiry')",
+      )
+      .get()?.n === 2
+  )
+}
+export function indexExpiries(db: DatabaseSync) {
+  db.exec(schemas.indexExpiries)
 }
 export function hasOutboxTickets(db: DatabaseSync) {
   return !!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='outbox_ticket'").get()

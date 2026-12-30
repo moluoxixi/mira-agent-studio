@@ -212,20 +212,17 @@ final class Db03Jobs implements RuntimeJobs, EnterpriseJobs {
         switch (op) {
             case "jobs.list" -> {
                 access.require(a, JOBS_READ);
-                Fields.shape(in);
+                boolean home = in.has("view");
+                only(in, home ? "view" : "sessionId");
+                if (home) Fields.choice(in, "view", "home");
+                String sessionId = in.has("sessionId") ? Fields.id(in, "sessionId") : null;
                 var result = object();
                 var items = result.putArray("items");
                 var ready = new java.util.HashMap<String, ObjectNode>();
-                for (var row :
-                        db.jobs.list(new JobsStore.JobRecent(a.tenant(), a.actor(), a.space()))) {
-                    try {
-                        var item = Db03JobEvents.summary(jobAccess.visible(a, row, false));
-                        items.add(item);
-                        if ("ready".equals(item.path("state").asText()))
-                            ready.put(row.job_id(), item);
-                    } catch (Failure failure) {
-                        if (failure.status != 404) throw failure;
-                    }
+                for (var row : jobAccess.recent(a, home, sessionId)) {
+                    var item = Db03JobEvents.summary(row);
+                    items.add(item);
+                    if ("ready".equals(item.path("state").asText())) ready.put(row.job_id(), item);
                 }
                 if (enterprise != null)
                     for (var id :

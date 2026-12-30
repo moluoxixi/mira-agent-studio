@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NInput } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, onMounted, onScopeDispose, ref } from 'vue'
 import { ArrowUpRight, FileCheck2, RefreshCw, Send, XCircle } from '@lucide/vue'
 import { can, principal, PlatformError } from '../../../../../utils/request/platform'
@@ -234,9 +237,7 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
         <h1>外部助手协作</h1>
         <p>通过已授权的服务收发委托。发给外部助手的任务在对方运行。</p>
       </div>
-      <Btn class="secondary" :why="op.reason" @click="refresh"
-        ><RefreshCw :size="15" aria-hidden="true" />刷新名片</Btn
-      >
+      <Btn :why="op.reason" @click="refresh"><RefreshCw :size="15" aria-hidden="true" />刷新名片</Btn>
     </header>
     <ResourceNotice :op="op" />
     <div v-if="data" class="a2a-grid">
@@ -249,7 +250,7 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
           <Btn
             v-for="card of data.remote"
             :key="card.cardId"
-            class="secondary target"
+            class="target"
             :aria-pressed="card.cardId === selected"
             :why="op.reason"
             @click="choose(card)"
@@ -262,18 +263,18 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
             <p role="status">
               有一笔委托仍待核对，请按原消息号查询进度。消息号 <code>{{ pending.messageId }}</code>
             </p>
-            <Btn type="button" class="secondary" :why="op.reason" @click="read(pending)">核对待办委托</Btn>
-            <label><input v-model="separate" type="checkbox" /> 我要另发内容不同的新委托</label>
+            <Btn :why="op.reason" @click="read(pending)">核对待办委托</Btn>
+            <NCheckbox v-model:checked="separate">我要另发内容不同的新委托</NCheckbox>
           </div>
           <label class="p-field" for="delegation-message">交给 {{ receiver.name }} 的内容</label>
-          <textarea
+          <NInput
+            type="textarea"
             v-if="!op.reason"
-            id="delegation-message"
-            v-model="draft"
-            rows="5"
+            v-model:value="draft"
+            :rows="5"
             maxlength="10000"
-            aria-describedby="outside"
             placeholder="例如，请复核这份已经脱敏的采购摘要"
+            :input-props="{ id: 'delegation-message', 'aria-describedby': 'outside' }"
           />
           <p v-else class="p-muted">本次消息已锁定，请等待核对完成。</p>
           <small id="outside" class="p-muted"
@@ -281,7 +282,7 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
           >
           <div class="p-row p-between">
             <small>{{ draft.length }} / 10000</small>
-            <Btn type="submit" class="primary" :why="messageReason"
+            <Btn attr-type="submit" type="primary" :why="messageReason"
               ><Send :size="15" aria-hidden="true" />发送委托</Btn
             >
           </div>
@@ -293,9 +294,14 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
         <form v-if="receiver" class="p-row" @submit.prevent="lookupOriginal">
           <label class="p-field">
             {{ receiver.name }} 的原消息号
-            <input v-model.trim="originalId" maxlength="96" :readonly="!!op.reason" autocomplete="off" />
+            <TrimInput
+              v-model="originalId"
+              maxlength="96"
+              :readonly="!!op.reason"
+              :input-props="{ autocomplete: 'off' }"
+            />
           </label>
-          <Btn type="submit" class="secondary" :why="lookupReason">按原号查询</Btn>
+          <Btn attr-type="submit" :why="lookupReason">按原号查询</Btn>
         </form>
         <p v-if="!data.history.length" class="p-muted">暂无委托。发件后可在这里查询原消息和取消进度。</p>
         <article v-if="opened" class="receipt p-stack" aria-live="polite">
@@ -317,10 +323,9 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
             </p>
           </details>
           <div class="p-row">
-            <Btn class="secondary" :why="op.reason" @click="read(opened)">查询原消息</Btn>
+            <Btn :why="op.reason" @click="read(opened)">查询原消息</Btn>
             <Btn
               v-if="can('a2a.cancel') && !['done', 'cancelled', 'failed'].includes(opened.state)"
-              class="secondary"
               :why="cancelReason"
               @click="cancel"
               ><XCircle :size="15" aria-hidden="true" />申请取消</Btn
@@ -336,14 +341,13 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
             >
           </div>
           <Btn
-            class="secondary"
             :why="op.reason"
             :aria-label="'查询 ' + lookup(row.cardId) + ' 的消息 ' + row.messageId"
             @click="read(row)"
             >查回执</Btn
           >
         </div>
-        <Btn v-if="data.next" class="secondary" :why="op.reason" @click="earlier">加载更多委托</Btn>
+        <Btn v-if="data.next" :why="op.reason" @click="earlier">加载更多委托</Btn>
       </section>
       <section v-if="can('a2a.inspect')" class="p-panel p-stack">
         <h2>核对远端名片</h2>
@@ -353,24 +357,25 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
         <template v-else>
           <label v-if="available.length && !op.reason" class="p-field"
             >已授权的协作连接
-            <select v-model="connection" @change="inspected = undefined">
-              <option v-for="link of available" :key="connectionKey(link)" :value="connectionKey(link)">
-                {{ link.id }} · v{{ link.version }}
-              </option>
-            </select>
+            <BaseSelect
+              v-model:value="connection"
+              @update:value="inspected = undefined"
+              :options="
+                available.map((link) => ({
+                  value: connectionKey(link),
+                  label: link.id + ' · v' + link.version,
+                }))
+              "
+            />
           </label>
           <p v-if="!available.length" class="p-muted">
             请在系统连接中为本空间启用外部助手协作用途，然后刷新名片。
           </p>
           <div class="p-row">
-            <Btn
-              class="secondary"
-              :why="op.reason || (!source && '请先授权当前空间的协作连接')"
-              @click="inspect"
-            >
+            <Btn :why="op.reason || (!source && '请先授权当前空间的协作连接')" @click="inspect">
               <FileCheck2 :size="15" aria-hidden="true" />检查名片</Btn
             >
-            <Btn class="secondary" :why="op.reason" @click="go('connections')">系统连接</Btn>
+            <Btn :why="op.reason" @click="go('connections/a2a')">管理协作连接</Btn>
           </div>
           <div v-if="inspected" class="receipt p-stack">
             <strong>{{ inspected.card.name }} · {{ inspected.card.version }}</strong>
@@ -380,9 +385,7 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
               <summary>查看名片摘要</summary>
               <code>{{ inspected.card.digest }}</code>
             </details>
-            <Btn v-if="can('a2a.bind')" class="primary" :why="op.reason" @click="bind"
-              >确认并绑定这版名片</Btn
-            >
+            <Btn v-if="can('a2a.bind')" type="primary" :why="op.reason" @click="bind">确认并绑定这版名片</Btn>
           </div>
         </template>
       </section>
@@ -423,12 +426,14 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
 .a2a-grid :is(code, p, strong, span) {
   overflow-wrap: anywhere;
 }
-.target {
+:deep(.target) {
+  height: auto;
+  min-height: 38px;
   justify-content: space-between;
   white-space: normal;
   text-align: left;
 }
-.target[aria-pressed='true'] {
+:deep(.target[aria-pressed='true']) {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, white);
 }
@@ -447,9 +452,5 @@ onScopeDispose(() => document.removeEventListener('visibilitychange', clearVisib
 }
 .result {
   white-space: pre-wrap;
-}
-textarea {
-  resize: vertical;
-  width: 100%;
 }
 </style>

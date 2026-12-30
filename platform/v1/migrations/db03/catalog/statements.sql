@@ -33,7 +33,9 @@ SELECT COUNT(*) AS n FROM m_catalog_work WHERE ((tenant_id = ?) AND (target_spac
 -- name: index.process
 INSERT INTO m_catalog_work(tenant_id, work_key, target_space, generation, processed_ms, cost_e8) VALUES (?, ?, ?, ?, ?, ?);
 -- name: index.vector
-SELECT dimensions, payload, digest FROM m_catalog_vector WHERE ((tenant_id = ?) AND (work_key = ?));
+SELECT work_key, dimensions, payload, digest FROM m_catalog_vector WHERE ((tenant_id = ?) AND (work_key = ?));
+-- name: index.vectors
+SELECT v.work_key, v.dimensions, v.payload, v.digest FROM m_catalog_vector AS v WHERE ((v.tenant_id = ?) AND EXISTS (SELECT 1 FROM m_catalog_work AS w WHERE ((w.tenant_id = v.tenant_id) AND (w.work_key = v.work_key) AND (w.target_space = ?))) AND (v.work_key IN (SELECT value FROM json_each(?)))) LIMIT 100;
 -- name: index.encode
 INSERT INTO m_catalog_vector(tenant_id, work_key, dimensions, payload, digest) VALUES (?, ?, ?, ?, ?) ON CONFLICT(tenant_id, work_key) DO UPDATE SET dimensions = excluded.dimensions, payload = excluded.payload, digest = excluded.digest;
 -- name: index.erase
@@ -43,7 +45,7 @@ INSERT INTO m_catalog_document(tenant_id, capability_id, generation, target_spac
 -- name: index.post
 INSERT INTO m_catalog_posting(tenant_id, target_space, generation, token_hash, capability_id) VALUES (?, ?, ?, ?, ?);
 -- name: index.hits
-SELECT p.capability_id, d.work_key, c.revision, c.kind, c.resource_id, c.version, c.reference_id, c.reference_version, c.delivery_mode, c.digest FROM m_catalog_posting AS p JOIN m_catalog_document AS d USING (tenant_id, capability_id, generation) JOIN m_capability AS c USING (tenant_id, capability_id) JOIN m_catalog_stream AS s USING (tenant_id, source_installation, source_epoch, source_space) WHERE ((p.tenant_id = ?) AND (p.target_space = ?) AND (p.generation = ?) AND (p.token_hash = ?) AND (p.capability_id > ?) AND (s.state = 'ready') AND (c.state = 'active') AND (c.revision = d.revision) AND (c.target_space = p.target_space)) ORDER BY p.capability_id LIMIT 100;
+SELECT p.capability_id, d.work_key, c.revision, c.kind, c.resource_id, c.version, c.reference_id, c.reference_version, c.delivery_mode, c.digest FROM m_catalog_posting AS p JOIN m_catalog_document AS d USING (tenant_id, capability_id, generation) JOIN m_capability AS c USING (tenant_id, capability_id) JOIN m_catalog_stream AS s USING (tenant_id, source_installation, source_epoch, source_space) WHERE ((p.tenant_id = ?) AND (p.target_space = ?) AND (p.generation = ?) AND (p.token_hash = ?) AND ((? = '') OR (c.kind = ?)) AND (p.capability_id > ?) AND (s.state = 'ready') AND (c.state = 'active') AND (c.revision = d.revision) AND (c.target_space = p.target_space)) ORDER BY p.capability_id LIMIT 100;
 -- name: index.blocked
 SELECT c.capability_id, c.revision, c.kind, c.resource_id, c.version, c.reference_id, c.reference_version, c.delivery_mode, c.digest FROM m_catalog_stream AS s CROSS JOIN m_capability AS c WHERE ((s.tenant_id = ?) AND (s.state IN ('pending', 'gap', 'quarantined')) AND (c.tenant_id = s.tenant_id) AND (c.source_installation = s.source_installation) AND (c.source_epoch = s.source_epoch) AND (c.source_space = s.source_space) AND (c.target_space = ?) AND (c.state = 'active') AND ((? = '') OR (c.kind = ?)) AND (c.capability_id > ?)) ORDER BY c.capability_id LIMIT 50;
 -- name: index.revoked

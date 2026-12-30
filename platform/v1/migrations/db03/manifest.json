@@ -39,7 +39,7 @@
     },
     {
       "name": "access/statements.sql",
-      "sha256": "add537a4b53fad6dc87580b3bee1d7196373e79c42ddbffc44f2359e2e5f12bf"
+      "sha256": "445d64265bbe3b5690084218357c2f45074ee85f9aba88f380183a7913145887"
     },
     {
       "name": "budget/001.sql",
@@ -83,7 +83,7 @@
     },
     {
       "name": "catalog/statements.sql",
-      "sha256": "51990c88cc5b9fb20f9245de159dda8a8b8f407e3237b5b594f63eb3dac734c7"
+      "sha256": "e9e7abc9eec726df9a07c684315db97fa92dc29562d542d83959b8f27541f1ff"
     },
     {
       "name": "catalogops/001.sql",
@@ -111,7 +111,7 @@
     },
     {
       "name": "content/statements.sql",
-      "sha256": "ed3c99f90708452eca7e50fd034bb779b5e780ca34e6d969354e6a69e3e97baf"
+      "sha256": "064aac72e919aa196b45f3e2058a10c3317feffb4070712758f8ccd82f75eae8"
     },
     {
       "name": "creation/001.sql",
@@ -124,6 +124,10 @@
     {
       "name": "creation/003.sql",
       "sha256": "ef8bd859da85bcac55d5b75bfc803d1a145dea6b566c8ef17413eb9002b15325"
+    },
+    {
+      "name": "creation/004.sql",
+      "sha256": "b09161ca603b12a978836bafb5a8b33cec2923f00a2e3d506183f6fc34993b3f"
     },
     {
       "name": "creation/statements.sql",
@@ -171,7 +175,7 @@
     },
     {
       "name": "governance/statements.sql",
-      "sha256": "a32ed895874a8f89e69ce96325f5db44c300449fcdc139e93af6ad5babf9e2bd"
+      "sha256": "4b61785e7c9f657feb52e9d350a8c1d38a5db16cb6e5c566605a132c0297ce14"
     },
     {
       "name": "intake/001.sql",
@@ -195,7 +199,7 @@
     },
     {
       "name": "jobs/statements.sql",
-      "sha256": "a3f1bcc7562f13bf9e88a04dc09e5b389f73cc084f58fc010b124c59b9d0b1b0"
+      "sha256": "625c9a2b675ba1d3f3376b06f8dd594ec633066fd38144b6c82898fcc016d4b6"
     },
     {
       "name": "knowledge/001.sql",
@@ -207,7 +211,7 @@
     },
     {
       "name": "knowledge/statements.sql",
-      "sha256": "4a7ca0216af34394a78209567357cf723cf944a5754014577c5ef7e4cae2a78e"
+      "sha256": "bdf298000c4797ea3990e932a665da2a6c4079c51e2b2ff1824e110e54fa9cdf"
     },
     {
       "name": "model/001.sql",
@@ -255,7 +259,7 @@
     },
     {
       "name": "release/statements.sql",
-      "sha256": "0b90d08b2bf86396e4faacc019e6a946c8862f98d08ccfc4f10c3eb36580378b"
+      "sha256": "7ccab9633f698a4efb882b2f4871666bc5d1c6b4497521784cc02d4087023313"
     },
     {
       "name": "runtime/001.sql",

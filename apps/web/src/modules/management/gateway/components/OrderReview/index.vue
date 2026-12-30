@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import { useOperation } from '../../../../../composables/useOperation.ts'
 import { principal } from '../../../../../utils/request/platform.ts'
@@ -52,8 +53,10 @@ function decide(decision: 'approved' | 'rejected') {
     <h2>出库原单复核</h2>
     <p class="p-muted">按申请人提供的原单号核对商品、数量和用途。两名指定审核人需分别核对同一笔申请。</p>
     <form class="p-row" @submit.prevent="inspect">
-      <label class="p-field">原单号<input v-model="call" maxlength="96" autocomplete="off" /></label>
-      <Btn type="submit" :why="lookup">核对原单</Btn>
+      <label class="p-field"
+        >原单号<NInput v-model:value="call" maxlength="96" :input-props="{ autocomplete: 'off' }"
+      /></label>
+      <Btn attr-type="submit" :why="lookup">核对原单</Btn>
     </form>
     <template v-if="item">
       <div class="p-between">
@@ -79,8 +82,8 @@ function decide(decision: 'approved' | 'rejected') {
         </div>
       </dl>
       <div class="p-actions">
-        <Btn class="secondary" :why="reason" @click="decide('rejected')">拒绝出库</Btn>
-        <Btn class="primary" :why="reason" @click="decide('approved')">同意本次出库</Btn>
+        <Btn :why="reason" @click="decide('rejected')">拒绝出库</Btn>
+        <Btn type="primary" :why="reason" @click="decide('approved')">同意本次出库</Btn>
       </div>
     </template>
     <p v-if="success" role="status">{{ success }}</p>

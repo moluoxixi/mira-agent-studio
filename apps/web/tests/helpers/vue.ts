@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
-import { compile, createSSRApp } from 'vue'
+import { compile, createSSRApp, defineComponent, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { compileScript, parse } from 'vue/compiler-sfc'
 
@@ -25,8 +25,19 @@ export function compileView(filename: string) {
 
 export function renderView(filename: string, page: object) {
   const { descriptor } = compileView(filename + '.vue')
-  const render = compile(descriptor.template!.content, { isCustomElement: (tag) => /^[A-Z]/.test(tag) })
-  return () => renderToString(createSSRApp({ setup: () => ({ ...page }), render }))
+  const template = descriptor.template!.content
+  // Keep child components shallow while compiling named models and slots as Vue.
+  const components: Record<string, Component> = {}
+  for (const [, tag] of template.matchAll(/<([A-Z]\w*)\b/g)) {
+    components[tag] ??= defineComponent({
+      inheritAttrs: false,
+      setup(_, { attrs, slots }) {
+        return () => h(tag, attrs, slots.default?.())
+      },
+    })
+  }
+  const render = compile(template)
+  return () => renderToString(createSSRApp({ components, setup: () => ({ ...page }), render }))
 }
 
 // Panels using only guarded actions must supply a reason to the shared button.

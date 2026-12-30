@@ -221,12 +221,23 @@
       ["in", "subject_id", ["query", {"select": ["value"], "from": {"each": ":jobIds"}}]]
     ]
   },
-  "kb.chatBasis": {
-    "mode": "one",
-    "params": {"tenantId": "text", "citationId": "text"},
-    "select": ["subject_id"],
-    "from": "m_lineage",
-    "where": ["and", ["=", "tenant_id", ":tenantId"], ["=", "citation_id", ":citationId"], ["=", "subject_kind", {"value": "chatBasis"}]]
+  "kb.cites": {
+    "mode": "all",
+    "params": {"tenantId": "text", "actor": "text", "spaceId": "text", "citationIds": "text"},
+    "select": ["c.citation_id", "c.content_id", "c.digest", "u.revision", "u.source_id", "u.source_digest", "u.membership_epoch", "u.grant_rev", "l.subject_id"],
+    "from": {"table": "m_citation", "as": "c"},
+    "joins": [
+      {"from": {"table": "m_knowledge_use", "as": "u"}, "using": ["tenant_id", "use_id"]},
+      {"from": {"table": "m_lineage", "as": "l"}, "left": true, "on": ["and", ["=", "l.tenant_id", "c.tenant_id"], ["=", "l.citation_id", "c.citation_id"], ["=", "l.subject_kind", {"value": "chatBasis"}]]}
+    ],
+    "where": ["and",
+      ["=", "c.tenant_id", ":tenantId"],
+      ["=", "u.actor", ":actor"],
+      ["=", "u.space_id", ":spaceId"],
+      ["=", "u.state", {"value": "done"}],
+      ["in", "c.citation_id", ["query", {"select": ["value"], "from": {"each": ":citationIds"}}]]
+    ],
+    "limit": 5
   },
   "kb.interrupted": {
     "mode": "write",

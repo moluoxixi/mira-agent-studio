@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NCheckbox, NCheckboxGroup, NInput, NRadio, NRadioGroup } from 'naive-ui'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ArrowRight, RefreshCw, Send } from '@lucide/vue'
 import { can, principal } from '../../../../../utils/request/platform'
@@ -29,17 +31,20 @@ import {
   listDestinations,
   listOffers,
   offerAsset,
+  readDistribution,
   resolveOffer,
   type Destination,
+  type OfferTotals,
 } from '../../client'
 
 const offers = ref<Offer[]>([])
+const totals = ref<OfferTotals>()
+const cursor = ref<string>()
 const rows = ref<Record<Kind, Asset[]>>({ skill: [], soul: [] })
 const spaces = ref<Destination[]>([])
 const route = current.value.split('/')
-const tab = ref<'out' | 'in' | 'review' | 'send'>(
-  route[1] === 'in' ? 'in' : route[1] ? 'send' : can('catalog.review') ? 'review' : 'in',
-)
+const pinned = ref(route[1] === 'in' ? route[2] : undefined)
+const tab = ref<'out' | 'in' | 'review' | 'send'>(route[1] === 'skill' || route[1] === 'soul' ? 'send' : 'in')
 const kind = ref<Kind>(route[1] === 'soul' ? 'soul' : 'skill')
 const mode = ref<Offer['mode']>('reference')
 const target = ref('')
@@ -102,14 +107,8 @@ watch(
   },
   { flush: 'sync' },
 )
-function choose(field: 'kind' | 'version', event: Event) {
-  const select = event.target
-  if (!select || !('value' in select) || typeof select.value !== 'string') return
-  if (!op.discard()) {
-    select.value = field === 'kind' ? kind.value : (selected.value ?? '')
-    return
-  }
-  const value = select.value
+function choose(field: 'kind' | 'version', value: string) {
+  if (value === (field === 'kind' ? kind.value : (selected.value ?? '')) || !op.discard()) return
   if (field === 'version') selected.value = value
   else if ((value === 'skill' || value === 'soul') && owner(value)) kind.value = value
 }
@@ -117,13 +116,37 @@ function reset() {
   rows.value = { skill: [], soul: [] }
   resetDelivery()
 }
+async function loadOffers(after?: string) {
+  if (!after) {
+    offers.value = []
+    totals.value = undefined
+    cursor.value = undefined
+  }
+  if (pinned.value) {
+    const match = await readDistribution(pinned.value)
+    if (match.target !== space || match.version !== Number(route[3]))
+      throw Error('当前无法核对该接收记录，请重新搜索后再试。')
+    offers.value = [match]
+    return
+  }
+  const page = await listOffers(tab.value === 'send' ? 'in' : tab.value, after)
+  const existing = new Set(offers.value.map((item) => item.itemId))
+  if (page.items.some((item) => existing.has(item.itemId))) throw Error('分发记录已变化，请刷新后重新查看')
+  offers.value.push(...page.items)
+  totals.value = page.totals
+  cursor.value = page.next
+}
+function more() {
+  if (!cursor.value || op.reason) return
+  return op.run(() => loadOffers(cursor.value))
+}
 function open(next: typeof tab.value) {
-  if (next === tab.value || !op.discard()) return
+  if ((next === tab.value && !pinned.value) || !op.discard()) return
   reset()
+  pinned.value = undefined
   tab.value = next
   op.error = op.success = ''
-  if (next !== 'send') return
-  return op.run(form)
+  return op.run(next === 'send' ? form : () => loadOffers())
 }
 async function form() {
   spaces.value = []
@@ -142,11 +165,9 @@ function refresh() {
   if (!can('catalog.list') || !op.discard()) return
   reset()
   return op.run(async () => {
-    offers.value = []
-    offers.value = await listOffers()
+    await loadOffers()
     if (tab.value === 'send' && author.value) await form()
     else if (tab.value === 'send') tab.value = 'in'
-    else if (tab.value === 'review' && !queue.value.length) tab.value = inbound.value.length ? 'in' : 'out'
   })
 }
 function inspect() {
@@ -158,6 +179,30 @@ function inspect() {
     if (!keep()) return
     files.value = next
     loaded.value = true
+  })
+}
+function inspectScope(item: Offer) {
+  if (op.reason || !scopeIssue(item)) return
+  return op.run(async () => {
+    const current = await readDistribution(item.itemId)
+    if (
+      !copyScope(current) ||
+      current.source !== item.source ||
+      current.target !== item.target ||
+      current.author !== item.author ||
+      current.title !== item.title ||
+      current.kind !== item.kind ||
+      current.mode !== item.mode ||
+      current.version !== item.version ||
+      current.revision !== item.revision ||
+      current.digest !== item.digest ||
+      current.state !== item.state ||
+      current.received !== item.received ||
+      current.localId !== item.localId ||
+      current.expiresMs !== item.expiresMs
+    )
+      throw Error('分发版本或许可已变化，请刷新后重新核对')
+    item.portable = current.portable
   })
 }
 function submit() {
@@ -175,7 +220,7 @@ function submit() {
     await offerAsset(command, details)
     reset()
     tab.value = 'out'
-    offers.value = await listOffers()
+    await loadOffers()
   }, '已送交独立审核。批准后接收方才可使用。')
 }
 function decide(item: Offer, result: 'approved' | 'rejected' | 'withdrawn') {
@@ -189,7 +234,7 @@ function decide(item: Offer, result: 'approved' | 'rejected' | 'withdrawn') {
   if (!window.confirm(hint + '确认处理「' + item.title + '」吗？')) return
   return op.submit(async (command) => {
     await decideOffer(command, item, result)
-    offers.value = await listOffers()
+    await loadOffers()
   }, decisions[result])
 }
 function accept(item: Offer) {
@@ -209,7 +254,7 @@ function accept(item: Offer) {
     return
   return op.submit(async (command) => {
     await acceptOffer(command, item)
-    offers.value = await listOffers()
+    await loadOffers()
   }, '已核对接收回执，使用前请核验当前权限和版本。')
 }
 function validate(item: Offer) {
@@ -217,17 +262,12 @@ function validate(item: Offer) {
 }
 const destination = (id: string) => spaces.value.find((s) => s.spaceId === id)?.name ?? id
 const disabled = (item: Offer) => op.reason || (expired(item.expiresMs) && '授权已到期，请来源空间重新分发')
-const scopeIssue = (item: Offer) => !copyScope(item) && '未取得完整复制范围，请刷新后核对获准文件'
+const scopeIssue = (item: Offer) => !copyScope(item) && '请先点击「核对复制文件」查看获准范围'
 onMounted(async () => {
   await refresh()
-  if (route[1] !== 'in' || op.error) return
-  const match = inbound.value.find((row) => row.itemId === route[2] && row.version === Number(route[3]))
-  if (!match) {
-    op.error = '当前无法核对该接收记录，请重新搜索后再试。'
-    return
-  }
+  if (!pinned.value || !offers.value.length || op.error) return
   await nextTick()
-  document.getElementById('offer-' + match.itemId)?.focus()
+  document.getElementById?.('offer-' + pinned.value)?.focus()
 })
 </script>
 
@@ -240,33 +280,32 @@ onMounted(async () => {
         <p v-else>按当前空间的授权核对资源和版本。</p>
       </div>
       <div v-if="can('catalog.list')" class="p-row">
-        <Btn class="secondary" :why="op.reason" @click="refresh"
-          ><RefreshCw :size="15" aria-hidden="true" />刷新</Btn
-        >
-        <Btn v-if="author" class="primary" :why="op.reason" @click="open('send')"
+        <Btn :why="op.reason" @click="refresh"><RefreshCw :size="15" aria-hidden="true" />刷新</Btn>
+        <Btn v-if="author" type="primary" :why="op.reason" @click="open('send')"
           ><Send :size="15" aria-hidden="true" />分发资源</Btn
         >
       </div>
     </header>
     <CapabilitySearch purpose="browse" />
     <ReviewLookup v-if="can('capabilities.reviewDescription') && !can('capabilities.search')" />
-    <CatalogMaintenance />
+    <CatalogMaintenance :show-health="route[1] === 'health'" />
     <section v-if="can('catalog.list')" class="p-stack">
       <nav class="p-tabs" aria-label="资源分发">
-        <Btn :aria-pressed="tab === 'in'" :why="op.reason" @click="open('in')"
-          >收到的资源 · {{ inbound.length }}</Btn
+        <Btn text :aria-pressed="tab === 'in'" :why="op.reason" @click="open('in')"
+          >收到的资源<template v-if="totals"> · {{ totals.inbound }}</template></Btn
         >
-        <Btn :aria-pressed="tab === 'out'" :why="op.reason" @click="open('out')"
-          >本空间分发 · {{ sent.length }}</Btn
+        <Btn text :aria-pressed="tab === 'out'" :why="op.reason" @click="open('out')"
+          >本空间分发<template v-if="totals"> · {{ totals.sent }}</template></Btn
         >
         <Btn
+          text
           v-if="can('catalog.review')"
           :aria-pressed="tab === 'review'"
           :why="op.reason"
           @click="open('review')"
-          >待审核 · {{ queue.length }}</Btn
+          >待审核<template v-if="totals"> · {{ totals.pending }}</template></Btn
         >
-        <Btn v-if="tab === 'send' && author" aria-pressed="true">新申请</Btn>
+        <Btn text v-if="tab === 'send' && author" aria-pressed="true">新申请</Btn>
       </nav>
       <ResourceNotice :op="op" />
       <form v-if="tab === 'send' && author" class="p-stack p-panel" @submit.prevent="submit">
@@ -284,20 +323,28 @@ onMounted(async () => {
         </p>
         <div v-else class="p-form">
           <label class="p-field"
-            >类型<select :value="kind" @change="choose('kind', $event)">
-              <option v-if="!owner(kind)" :value="kind">请选择可分发的类型</option>
-              <option v-if="owner('skill')" value="skill">技能</option>
-              <option v-if="owner('soul')" value="soul">Soul 角色</option>
-            </select></label
-          >
+            >类型<BaseSelect
+              :value="kind"
+              @update:value="choose('kind', $event)"
+              :options="[
+                ...(!owner(kind) ? [{ value: kind, label: '请选择可分发的类型' }] : []),
+                ...(owner('skill') ? [{ value: 'skill', label: '技能' }] : []),
+                ...(owner('soul') ? [{ value: 'soul', label: 'Soul 角色' }] : []),
+              ]"
+          /></label>
           <label class="p-field"
-            >已发布版本<select :value="selected ?? ''" required @change="choose('version', $event)">
-              <option value="">选择本人发布的版本</option>
-              <option v-for="v in choices" :key="v.id + '/' + v.revision" :value="v.id + '/' + v.revision">
-                {{ v.title }} · 版本 {{ v.revision }}
-              </option>
-            </select></label
-          >
+            >已发布版本<BaseSelect
+              :value="selected ?? ''"
+              required
+              @update:value="choose('version', $event)"
+              :options="[
+                { value: '', label: '选择本人发布的版本' },
+                ...choices.map((v) => ({
+                  value: v.id + '/' + v.revision,
+                  label: v.title + ' · 版本 ' + v.revision,
+                })),
+              ]"
+          /></label>
         </div>
         <p v-if="unavailable" class="p-error" role="alert">{{ unavailable }}</p>
         <CapabilityPreview v-if="active" :target="{ kind, id: active.id, version: active.revision }" />
@@ -306,13 +353,19 @@ onMounted(async () => {
         </p>
         <div v-if="!op.reason" class="p-form">
           <label class="p-field"
-            >目标空间<select v-model="target" required>
-              <option value="">选择目标空间</option>
-              <option v-for="s in spaces" :key="s.spaceId" :value="s.spaceId">{{ s.name }}</option>
-            </select></label
-          >
+            >目标空间<BaseSelect
+              v-model:value="target"
+              required
+              :options="[
+                { value: '', label: '选择目标空间' },
+                ...spaces.map((s) => ({ value: s.spaceId, label: s.name })),
+              ]"
+          /></label>
           <label class="p-field"
-            >授权截止时间<input type="datetime-local" required v-model="expires"
+            >授权截止时间<NInput
+              placeholder=""
+              v-model:value="expires"
+              :input-props="{ type: 'datetime-local', required: true }"
           /></label>
         </div>
         <p v-if="!spaces.length && !op.busy" class="p-muted">
@@ -320,37 +373,36 @@ onMounted(async () => {
         </p>
         <fieldset v-if="!op.reason" class="choices">
           <legend>交付方式</legend>
-          <template v-for="(label, value) in modes" :key="value">
-            <label
-              v-if="value !== 'copy' || (can(kind + 's.copy') && can(kind + 's.read'))"
-              :class="{ picked: mode === value }"
-            >
-              <strong class="p-row"
-                ><input v-model="mode" type="radio" :value="value" name="delivery" />{{ label }}</strong
+          <NRadioGroup v-model:value="mode" name="delivery" class="delivery">
+            <template v-for="(label, value) in modes" :key="value">
+              <NRadio
+                :value="value"
+                v-if="value !== 'copy' || (can(kind + 's.copy') && can(kind + 's.read'))"
+                :class="{ picked: mode === value }"
               >
-              <span>{{ modeDetails[value] }}</span>
-            </label>
-          </template>
+                <strong>{{ label }}</strong>
+                <span>{{ modeDetails[value] }}</span>
+              </NRadio>
+            </template>
+          </NRadioGroup>
         </fieldset>
         <div v-if="!op.reason && kind === 'skill' && mode === 'copy'" class="p-stack">
           <div class="p-row">
             <strong>允许随副本带出的文件</strong>
-            <Btn class="secondary" :why="op.reason || (!active && '请选择技能版本')" @click="inspect"
-              >核对配套文件</Btn
-            >
+            <Btn :why="op.reason || (!active && '请选择技能版本')" @click="inspect">核对配套文件</Btn>
           </div>
           <p class="p-muted">SKILL.md 将随包复制。额外文件默认不包含，请逐项选择。</p>
-          <label v-for="file of files" :key="file" class="p-row"
-            ><input v-model="portable" type="checkbox" :value="file" />{{ file }}</label
+          <NCheckboxGroup v-model:value="portable" class="p-row"
+            ><NCheckbox v-for="file of files" :key="file" :value="file">{{ file }}</NCheckbox></NCheckboxGroup
           >
         </div>
         <div class="p-actions">
-          <Btn class="secondary" :why="op.reason" @click="open('out')">取消</Btn
-          ><Btn class="primary" type="submit" :why="issue">提交审核</Btn>
+          <Btn :why="op.reason" @click="open('out')">取消</Btn
+          ><Btn type="primary" attr-type="submit" :why="issue">提交审核</Btn>
         </div>
       </form>
       <template v-else>
-        <p v-if="!items.length && !op.busy" class="p-muted p-panel">
+        <p v-if="!items.length && !op.busy && !op.error" class="p-muted p-panel">
           {{
             tab === 'in'
               ? '暂无可接收的资源。其他空间批准分发后，可在此查看。'
@@ -401,7 +453,12 @@ onMounted(async () => {
             <details :open="item.mode === 'copy' && !item.received && (tab === 'in' || tab === 'review')">
               <summary>核对版本与许可</summary>
               <template v-if="item.mode === 'copy'">
-                <p v-if="scopeIssue(item)" class="p-error">{{ scopeIssue(item) }}</p>
+                <Btn
+                  v-if="scopeIssue(item) && (item.received || tab !== 'in' || !expired(item.expiresMs))"
+                  :why="op.reason"
+                  @click="inspectScope(item)"
+                  >核对复制文件</Btn
+                >
                 <template v-else-if="item.received || tab !== 'in' || !expired(item.expiresMs)">
                   <p>
                     {{
@@ -429,12 +486,9 @@ onMounted(async () => {
             <div v-if="tab === 'in'" class="p-row">
               <template v-if="item.received === 'installed'">
                 <span>已接收</span>
-                <Btn v-if="can('catalog.resolve')" class="secondary" :why="op.reason" @click="validate(item)"
-                  >核对可用性</Btn
-                >
+                <Btn v-if="can('catalog.resolve')" :why="op.reason" @click="validate(item)">核对可用性</Btn>
                 <Btn
                   v-if="item.mode === 'copy' && can(item.kind + 's.list')"
-                  class="secondary"
                   @click="go(item.kind + 's/' + item.localId)"
                   >打开独立副本</Btn
                 >
@@ -442,7 +496,7 @@ onMounted(async () => {
               <span v-else-if="item.received === 'revoked'">已停止使用</span>
               <Btn
                 v-else-if="can('catalog.accept')"
-                class="primary"
+                type="primary"
                 :why="
                   disabled(item) ||
                   scopeIssue(item) ||
@@ -457,9 +511,9 @@ onMounted(async () => {
             <div v-else-if="item.state === 'pending' && can('catalog.review')" class="p-row">
               <span v-if="item.author === actor" class="p-muted">等待其他审核人处理</span>
               <template v-else>
-                <Btn class="secondary" :why="disabled(item)" @click="decide(item, 'rejected')">退回</Btn>
+                <Btn :why="disabled(item)" @click="decide(item, 'rejected')">退回</Btn>
                 <Btn
-                  class="primary"
+                  type="primary"
                   :why="disabled(item) || scopeIssue(item)"
                   @click="decide(item, 'approved')"
                   >批准分发</Btn
@@ -468,13 +522,16 @@ onMounted(async () => {
             </div>
             <Btn
               v-else-if="item.state === 'approved' && can('catalog.withdraw')"
-              class="danger"
+              type="error"
+              ghost
               :why="op.reason"
               @click="decide(item, 'withdrawn')"
               >撤回分发</Btn
             >
           </div>
         </article>
+        <Btn v-if="cursor" :why="op.reason" @click="more">继续加载</Btn>
+        <Btn v-else-if="pinned" :why="op.reason" @click="open('in')">查看全部收到的资源</Btn>
       </template>
     </section>
   </div>
@@ -492,10 +549,10 @@ onMounted(async () => {
   margin-bottom: 10px;
   color: var(--text);
 }
-.choices label {
-  display: grid;
-  align-content: start;
-  gap: 10px;
+.choices .delivery {
+  display: contents;
+}
+.choices .n-radio {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 16px;
@@ -506,6 +563,8 @@ onMounted(async () => {
   border-color: var(--purple);
 }
 .choices span {
+  display: block;
+  margin-top: 8px;
   color: var(--text);
   font-size: 13px;
   line-height: 1.7;

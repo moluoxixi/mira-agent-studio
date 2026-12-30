@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NCheckbox, NInput } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
+import BaseSelect from '../../../../../components/BaseSelect/index.vue'
 import { computed, ref } from 'vue'
 import { CalendarClock, Plus } from '@lucide/vue'
 import { can } from '../../../../../utils/request/platform.ts'
@@ -46,9 +50,11 @@ const inventory = computed(
   () => roles.value.find((r) => r.assignmentId === draft.value?.assignmentId)?.inventory ?? [],
 )
 function resetInventory() {
+  ui.dirty = true
   if (draft.value) draft.value.inventoryId = ''
 }
 function chooseInventory() {
+  ui.dirty = true
   if (draft.value?.inventoryId) draft.value.useMemory = false
 }
 const editing = ref(0)
@@ -113,7 +119,7 @@ const issue = computed(() => {
       <h3 class="p-row"><CalendarClock />计划与事件</h3>
       <Btn
         v-if="can('staff.plan') && !draft"
-        class="primary"
+        type="primary"
         :why="
           wait ||
           (!roles.length && '请先在档案中绑定有效派工') ||
@@ -127,66 +133,82 @@ const issue = computed(() => {
     <section v-if="draft" class="p-stack" @input="ui.dirty = true">
       <h3 v-if="editing">编辑 {{ draft.planId }} · 第 {{ editing }} 版</h3>
       <label v-else class="p-field"
-        >计划编号<input
-          v-model.trim="draft.planId"
+        >计划编号<TrimInput
+          v-model="draft.planId"
           maxlength="96"
           placeholder="使用字母、数字、连字符或下划线"
       /></label>
       <label class="p-field"
-        >执行派工<select v-model="draft.assignmentId" @change="resetInventory">
-          <option value="">请选择有效派工</option>
-          <option v-for="role in roles" :key="role.assignmentId" :value="role.assignmentId">
-            {{ roleLabel(role) }}
-          </option>
-        </select></label
-      >
+        >执行派工<BaseSelect
+          v-model:value="draft.assignmentId"
+          @update:value="resetInventory"
+          :options="[
+            { value: '', label: '请选择有效派工' },
+            ...roles.map((role) => ({ value: role.assignmentId, label: roleLabel(role) })),
+          ]"
+      /></label>
       <label v-if="inventory.length || draft.inventoryId" class="p-field"
         >办理方式
-        <select v-model="draft.inventoryId" @change="chooseInventory">
-          <option value="">交给助手处理</option>
-          <option v-for="item in inventory" :key="item.id" :value="item.id">
-            按企业授权核对库存 · {{ item.sku }} · {{ item.id }}
-          </option>
-        </select>
+        <BaseSelect
+          v-model:value="draft.inventoryId"
+          @update:value="chooseInventory"
+          :options="[
+            { value: '', label: '交给助手处理' },
+            ...inventory.map((item) => ({
+              value: item.id,
+              label: '按企业授权核对库存 · ' + item.sku + ' · ' + item.id,
+            })),
+          ]"
+        />
       </label>
       <p class="p-muted" v-if="draft.inventoryId">
         仅查询授权商品，按原回执办结。不会调用模型或使用人工记忆。
       </p>
       <div class="p-grid">
         <label class="p-field"
-          >触发条件<select v-model="draft.kind">
-            <option v-for="(label, key) in labels" :key="key" :value="key">{{ label }}</option>
-          </select></label
-        >
+          >触发条件<BaseSelect v-model:value="draft.kind" @update:value="ui.dirty = true" :options="labels"
+        /></label>
         <label v-if="draft.kind === 'weekly'" class="p-field"
-          >星期<select v-model.number="draft.weekday">
-            <option v-for="(day, i) in days" :key="day" :value="i + 1">星期{{ day }}</option>
-          </select></label
-        >
+          >星期<BaseSelect
+            v-model:value="draft.weekday"
+            @update:value="ui.dirty = true"
+            :options="days.map((day, i) => ({ value: i + 1, label: '星期' + day }))"
+        /></label>
         <label v-if="draft.kind !== 'event'" class="p-field"
-          >触发时间<input type="time" v-model="draft.time"
+          >触发时间<NInput placeholder="" v-model:value="draft.time" :input-props="{ type: 'time' }"
         /></label>
         <label v-else class="p-field"
-          >事件来源<select v-model="draft.source">
-            <option value="">{{ options.sources.length ? '选择来源' : '请先登记事件来源' }}</option>
-            <option v-for="id in options.sources" :key="id">{{ id }}</option>
-          </select></label
-        >
+          >事件来源<BaseSelect
+            v-model:value="draft.source"
+            @update:value="ui.dirty = true"
+            :options="[
+              { value: '', label: options.sources.length ? '选择来源' : '请先登记事件来源' },
+              ...options.sources.map((id) => ({ value: id, label: id })),
+            ]"
+        /></label>
         <label class="p-field"
-          >办理时限（小时）<input type="number" min="1" max="744" v-model.number="draft.hours"
+          >办理时限（小时）<BaseNumber :min="1" :max="744" v-model="draft.hours"
         /></label>
       </div>
-      <label class="p-field">交办内容<textarea v-model="draft.text" rows="4" maxlength="16000" /></label>
-      <label class="p-row" v-if="draft.kind !== 'event'"
-        ><input type="checkbox" v-model="draft.catchup" />错过触发时间时，补办仍在时限内的最近一次</label
+      <label class="p-field"
+        >交办内容<NInput type="textarea" v-model:value="draft.text" :rows="4" maxlength="16000"
+      /></label>
+      <NCheckbox
+        v-if="draft.kind !== 'event'"
+        v-model:checked="draft.catchup"
+        @update:checked="ui.dirty = true"
+        >错过触发时间时，补办仍在时限内的最近一次</NCheckbox
       >
-      <label class="p-row" v-if="!draft.inventoryId && can('staff.memory')"
-        ><input type="checkbox" v-model="draft.useMemory" />采用本次派工有权读取的人工记忆</label
+      <NCheckbox
+        v-if="!draft.inventoryId && can('staff.memory')"
+        v-model:checked="draft.useMemory"
+        @update:checked="ui.dirty = true"
+        >采用本次派工有权读取的人工记忆</NCheckbox
       >
       <p class="p-muted">保存后立即启用，从下一次触发起生效。</p>
       <div class="p-actions">
-        <Btn class="secondary" :why="wait" @click="cancel">取消</Btn
-        ><Btn class="primary" :why="wait || issue" @click="save">保存并启用</Btn>
+        <Btn :why="wait" @click="cancel">取消</Btn
+        ><Btn type="primary" :why="wait || issue" @click="save">保存并启用</Btn>
       </div>
     </section>
     <template v-else>
@@ -214,10 +236,9 @@ const issue = computed(() => {
           累计跳过 {{ row.skippedCount }} 期，最近一次应执行时间为 {{ formatTime(row.lastSkippedMs) }}。
         </p>
         <div class="p-row" v-if="row.text">
-          <Btn v-if="can('staff.plan')" class="secondary" :why="wait" @click="edit(row)">编辑</Btn>
+          <Btn v-if="can('staff.plan')" :why="wait" @click="edit(row)">编辑</Btn>
           <Btn
             v-if="can('staff.plan')"
-            class="secondary"
             :why="wait"
             @click="
               commit(
@@ -230,7 +251,6 @@ const issue = computed(() => {
           >
           <Btn
             v-if="can('staff.trigger') && row.enabled && row.kind !== 'event'"
-            class="secondary"
             :why="wait"
             @click="trigger(row)"
             >核对到期事项</Btn
@@ -240,7 +260,6 @@ const issue = computed(() => {
           v-else-if="
             can('staff.plan') && (row.lastDecision === 'review_required' || row.lastDecision === 'revoked')
           "
-          class="secondary"
           :why="wait || (!roles.length && '请在档案与派工中绑定有效派工后，重新配置计划')"
           @click="edit(row)"
           >重新配置</Btn

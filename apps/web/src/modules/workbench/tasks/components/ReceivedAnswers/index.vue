@@ -34,12 +34,15 @@ onMounted(() => load())
 <template>
   <section class="p-panel p-stack" :aria-busy="busy" aria-labelledby="received-caption">
     <div class="p-between">
-      <h2 id="received-caption">收到的答复</h2>
-      <Btn class="secondary" :why="busy && '正在核对收件资格，请稍候。'" @click="load()">更新收件箱</Btn>
+      <h2 id="received-caption">
+        收到的答复 <small v-if="!busy && !error && !items.length" class="p-muted">暂无</small>
+      </h2>
+      <Btn :why="busy && '正在核对收件资格，请稍候。'" @click="load()">更新收件箱</Btn>
     </div>
-    <p class="p-muted">只可查看指定给你的最终答复。打开时会重新核对当前空间和收件权限。</p>
+    <p v-if="items.length" class="p-muted">
+      只可查看指定给你的最终答复。打开时会重新核对当前空间和收件权限。
+    </p>
     <p v-if="error" class="p-error" role="alert">{{ error }}</p>
-    <p v-if="!busy && !error && !items.length" class="p-muted">当前空间还没有可查看的答复。</p>
     <article v-for="item in items" :key="item.deliveryId" class="p-stack received">
       <div class="p-between">
         <div>
@@ -48,23 +51,16 @@ onMounted(() => load())
         </div>
         <Btn
           v-if="answer?.id === item.deliveryId"
-          class="secondary"
           :why="busy && '正在更新答复，请稍候。'"
           @click="answer = undefined"
           >收起答复</Btn
         >
-        <Btn
-          v-else
-          class="secondary"
-          :why="busy && '正在核对收件资格，请稍候。'"
-          @click="open(item.deliveryId)"
-          >查看答复</Btn
-        >
+        <Btn v-else :why="busy && '正在核对收件资格，请稍候。'" @click="open(item.deliveryId)">查看答复</Btn>
       </div>
       <p v-if="answer?.id === item.deliveryId" class="result">{{ answer.text }}</p>
     </article>
     <div v-if="more" class="p-row">
-      <Btn class="secondary" :why="busy && '正在读取当前页，请稍候。'" @click="load(true)">更多答复</Btn>
+      <Btn :why="busy && '正在读取当前页，请稍候。'" @click="load(true)">更多答复</Btn>
     </div>
   </section>
 </template>

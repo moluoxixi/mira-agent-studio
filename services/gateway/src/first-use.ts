@@ -77,15 +77,12 @@ export class FirstUse {
   private inspect(now: number) {
     const j = this.journal
     const rows = this.db
-      ? (vaultQueries(this.db).listPendingIdExpiry({
+      ? vaultQueries(this.db).listPendingIdExpiry({
           expiry: this.scan.expiry,
           id: this.scan.id,
           expiryAlternative: this.recovering ? Number.MAX_SAFE_INTEGER : now,
           take: batch,
-        }) as {
-          id: string
-          expiry: number
-        }[])
+        })
       : Array.from(this.pending, ([id, t]) => ({ id, expiry: t.expires }))
     if (this.db) {
       if (rows.length === batch) this.scan = rows[rows.length - 1]
@@ -95,20 +92,25 @@ export class FirstUse {
       }
     }
     if (!rows.length) return
-    const lookup = gatewayQueries(j.db).getInteractionsStateRoundByIdState
-    const due = ({ id, expiry }: { id: string; expiry: number }) => lookup({ id, expires: now, expiry })
-    const stale = rows.filter(due)
+    const due = (items: typeof rows) => {
+      const matches = []
+      for (let start = 0; start < items.length; start += batch) {
+        const deposits = JSON.stringify(items.slice(start, start + batch), ['id', 'expiry'])
+        matches.push(...gatewayQueries(j.db).listDueDeposits({ deposits, now }))
+      }
+      return matches
+    }
+    const stale = due(rows)
     if (stale.length)
       j.write(() => {
         const present = this.db && vaultQueries(this.db).hasPendingByIdExpiry
-        for (const row of stale) {
-          const i = due(row)
-          if (!i || (present && !present({ id: row.id, expiry: row.expiry }))) continue
-          if (i.state === 'ready' || i.state === 'waiting') {
-            gatewayQueries(j.db).updateInteractionsExpiresById({ now, id: row.id })
-            closeWaiting(j.db, 'expired', row.id)
-          } else if (['closed', 'denied', 'cancelled', 'consumed'].includes(String(i.state))) {
-            queueCleanup(j.db, row.id, Number(i.round), 'recovered')
+        for (const { id, expiry, state, round } of due(stale)) {
+          if (present ? !present({ id, expiry }) : this.pending.get(id)?.expires !== expiry) continue
+          if (state === 'ready' || state === 'waiting') {
+            gatewayQueries(j.db).updateInteractionsExpiresById({ now, id })
+            closeWaiting(j.db, 'expired', id)
+          } else if (['closed', 'denied', 'cancelled', 'consumed'].includes(state)) {
+            queueCleanup(j.db, id, round, 'recovered')
           }
         }
       })

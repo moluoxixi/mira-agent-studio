@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NInput } from 'naive-ui'
+import BaseNumber from '../../../../../components/BaseNumber/index.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { AgentBrief } from '@mira/contracts/agent-brief'
 import type { AgentSample, AgentTool } from '@mira/contracts/agent-studio'
 import type { CapabilityDescription } from '@mira/contracts/capabilities'
 import type { MatchingPlan } from '@mira/contracts/matching'
+import { mcpMaterialWarning, type McpFormSuggestion } from '@mira/contracts/creation'
 import { ChevronRight, Sparkles } from '@lucide/vue'
 import type {
   CreationDraft,
@@ -24,6 +28,7 @@ import DependencyPanel from '../DependencyPanel/index.vue'
 
 const props = defineProps<{
   kind: CreationKind
+  mcpSource?: string
   draft?: CreationDraft
   skillDraft?: SkillDraftPin
   currentTitle?: string
@@ -50,7 +55,7 @@ const visible = computed(
         ? can('skills.save')
         : can('onboarding.verifyTools') && managementFor(can).includes('tools.manage')),
 )
-const labels = { agent: '助手', skill: '技能', mcp: 'MCP 服务' }
+const headings = { agent: '让 AI 帮我配置', skill: '技能创建进度', mcp: '让 AI 帮我配置 MCP' }
 const fields = { title: '助手名称', prompt: '职责', instructions: '交付说明' }
 const statuses: Record<CreationProgress['state'], string> = {
   editing: '可编辑',
@@ -153,7 +158,23 @@ const locked = computed(
     props.blocked ||
     (different.value && '请打开原稿，在对应稿件上继续'),
 )
-const goalReason = computed(() => locked.value || (!goal.value.trim() && '请填写创建目标'))
+const goalReason = computed(
+  () =>
+    locked.value ||
+    (!goal.value.trim() && '请填写创建目标') ||
+    (props.kind === 'mcp' && mcpMaterialWarning(goal.value + '\n' + forbidden.value)) ||
+    false,
+)
+const mcpSourceReason = computed(() => {
+  if (locked.value) return locked.value
+  if (!props.mcpSource) return '请先在接入表单选择已获准的操作'
+  if (goal.value.includes(props.mcpSource)) return '目标已有此操作，切换操作后可再次带入'
+  return goal.value.length + props.mcpSource.length + 1 > 4096 && '请精简目标，为操作说明留出空间'
+})
+function includeMcpSource() {
+  if (props.mcpSource && !mcpSourceReason.value)
+    goal.value = [goal.value, props.mcpSource].filter(Boolean).join('\n')
+}
 const decideReason = computed(
   () =>
     locked.value ||
@@ -170,7 +191,7 @@ const prepareReason = computed(
     (!/^[\w-]{1,96}$/.test(modelId.value) && '请填写获准辅助创建的模型编号') ||
     ((!Number.isSafeInteger(modelVersion.value) || modelVersion.value < 1) && '请填写正整数版本号'),
 )
-const generative = computed(() => props.kind === 'agent' || !!progress.value?.skillDraft)
+const generative = computed(() => props.kind !== 'skill' || !!progress.value?.skillDraft)
 const manual = computed(() => generative.value && (!can('creation.generate') || !can('models.use')))
 const active = computed(() => progress.value && progress.value.state !== 'cancelled')
 const pending = computed(() => progress.value?.call?.billing === 'sent')
@@ -220,6 +241,7 @@ function restore() {
   })
 }
 function start() {
+  if (goalReason.value) return
   return run(async () => {
     key.value ||= requestId()
     const values = { creationId: key.value, goal: goal.value, forbidden: forbidden.value }
@@ -242,6 +264,7 @@ function change() {
   return { creationId: row.creationId, expectedRevision: row.revision }
 }
 function revise(keepSuggestions = false) {
+  if (goalReason.value) return
   return run(async () => {
     const body = {
       ...change(),
@@ -318,6 +341,39 @@ function decide(field: CreationField, accept: boolean) {
     await refresh()
   })
 }
+async function decideMcp(suggestion?: McpFormSuggestion) {
+  const row = progress.value
+  if (
+    !row?.batch ||
+    !row.mcpSuggestion ||
+    !visible.value ||
+    !can('creation.accept') ||
+    decideReason.value ||
+    (suggestion && suggestion !== row.mcpSuggestion)
+  )
+    return false
+  const batch = row.batch
+  let accepted = false
+  await run(async () => {
+    if (row.state === 'ready') {
+      const body = { ...change(), batch, mcpDecision: suggestion ? 'apply' : 'reject' } as const
+      await creationCommand('accept', { ...body, requestId: commandId('accept', body) })
+    }
+    if (closed) return
+    const next = await refresh()
+    accepted =
+      !!suggestion &&
+      next?.state === 'completed' &&
+      next.batch === batch &&
+      next.origin === row.origin &&
+      next.revision === row.revision + (row.state === 'ready' ? 1 : 0) &&
+      !!next.mcpSuggestion &&
+      !edits.value &&
+      visible.value &&
+      can('creation.accept')
+  })
+  return accepted
+}
 function decideFiles(accepted: string[], rejected: string[]) {
   const progressAtClick = progress.value
   const pin = progressAtClick?.skillDraft
@@ -356,7 +412,7 @@ function openOriginal() {
   <details v-if="visible" class="p-panel creation">
     <summary class="p-row">
       <ChevronRight class="arrow" /><Sparkles />
-      {{ kind === 'agent' ? '让 AI 帮我配置' : labels[kind] + '创建进度' }}
+      {{ headings[kind] }}
       <span v-if="progress" class="p-badge">{{ statuses[progress.state] }}</span>
     </summary>
     <div class="p-stack contents">
@@ -365,12 +421,9 @@ function openOriginal() {
       </p>
       <div v-if="!progress" class="p-row">
         <label class="p-field"
-          >已有创建号<input v-model.trim="key" maxlength="96" placeholder="输入原号继续"
+          >已有创建号<TrimInput v-model="key" maxlength="96" placeholder="输入原号继续"
         /></label>
-        <Btn
-          class="secondary"
-          :why="waiting || (!/^[\w-]{1,96}$/.test(key) && '请输入正确的创建号')"
-          @click="restore"
+        <Btn :why="waiting || (!/^[\w-]{1,96}$/.test(key) && '请输入正确的创建号')" @click="restore"
           >恢复进度</Btn
         >
       </div>
@@ -379,7 +432,7 @@ function openOriginal() {
           <p>
             创建号 <code>{{ progress.creationId }}</code> · 修订 {{ progress.revision }}
           </p>
-          <Btn class="secondary" :why="waiting" @click="run(() => refresh())">刷新进度</Btn>
+          <Btn :why="waiting" @click="run(() => refresh())">刷新进度</Btn>
         </div>
         <p class="p-muted">请保留创建号，离开后可在原空间继续。</p>
         <p v-if="progress.draft">
@@ -394,11 +447,7 @@ function openOriginal() {
         <p v-if="progress.preserved?.length" class="p-muted">
           已保留人工修改或采纳的文件：{{ progress.preserved.join('、') }}
         </p>
-        <Btn
-          v-if="different && progress.draft?.revision"
-          class="secondary"
-          :why="waiting || blocked"
-          @click="openOriginal"
+        <Btn v-if="different && progress.draft?.revision" :why="waiting || blocked" @click="openOriginal"
           >打开原稿</Btn
         >
         <p v-if="draftMoved && progress.state !== 'changed'" role="status">
@@ -406,7 +455,7 @@ function openOriginal() {
         </p>
         <p v-if="progress.state === 'changed'" role="status">
           原稿已有更新，请核对当前草稿并保存目标，以保留手工改动。
-          <Btn class="secondary" :why="locked" @click="emit('refresh')">重新读取草稿</Btn>
+          <Btn :why="locked" @click="emit('refresh')">重新读取草稿</Btn>
           <Btn
             v-if="
               progress.skillDraft &&
@@ -414,7 +463,6 @@ function openOriginal() {
               progress.call?.billing === 'settled' &&
               can('creation.revise')
             "
-            class="secondary"
             :why="
               locked ||
               (edits && '目标已改，请还原后再合并建议') ||
@@ -453,7 +501,7 @@ function openOriginal() {
         暂时无法使用建议，请核对模型、辅助创建授权与返回内容。仍可手工编辑草稿。
       </p>
       <p v-if="progress?.state === 'expired'">建议或预留已过期。请重新核对目标和预算后再生成。</p>
-      <p v-if="progress?.state === 'completed'">本批没有更多差异，已确认的内容会保留。</p>
+      <p v-if="progress?.state === 'completed' && kind !== 'mcp'">本批没有更多差异，已确认的内容会保留。</p>
       <p v-if="progress?.confirmed.length">
         已保留 {{ progress.confirmed.map((field) => fields[field]).join('、') }}
       </p>
@@ -464,7 +512,7 @@ function openOriginal() {
         <p>禁止操作　{{ progress.forbidden || '未填写' }}</p>
         <template v-if="progress.state === 'reserved' && !manual">
           <p>只向上述处理方发送目标和禁止操作。原稿不会发出，生成后按实际用量计费。</p>
-          <Btn class="primary" :why="decideReason" @click="send">确认并发送</Btn>
+          <Btn type="primary" :why="decideReason" @click="send">确认并发送</Btn>
         </template>
       </template>
       <template v-else>
@@ -478,18 +526,34 @@ function openOriginal() {
         <p v-if="kind === 'skill' && progress && !progress.skillDraft" class="p-muted">
           此创建号只记录目标。打开已保存的技能草稿后，可另起一批文件建议。
         </p>
+        <template v-if="kind === 'mcp'">
+          <p class="p-muted">
+            说明要解决的问题，带入下方所选操作的方法、相对路径和字段名。请勿填写地址、样例值或凭据。
+            只有需求时，AI 会列出待补信息。
+          </p>
+          <div class="p-row">
+            <Btn :why="mcpSourceReason" @click="includeMcpSource">带入已登记操作</Btn>
+            <code v-if="mcpSource">{{ mcpSource.split('\n')[0] }}</code>
+          </div>
+        </template>
         <label class="p-field"
-          >创建目标<textarea
-            v-model="goal"
-            rows="2"
+          >创建目标<NInput
+            type="textarea"
+            v-model:value="goal"
+            :rows="kind === 'mcp' ? 4 : 2"
             maxlength="4096"
-            placeholder="想完成什么、结果交给谁。请勿填写凭据或私密原文。"
+            :placeholder="
+              kind === 'mcp'
+                ? '例如，按门店查询商品编码和可用库存。'
+                : '想完成什么、结果交给谁。请勿填写凭据或私密原文。'
+            "
           />
         </label>
         <label class="p-field"
-          >禁止操作<textarea
-            v-model="forbidden"
-            rows="2"
+          >禁止操作<NInput
+            type="textarea"
+            v-model:value="forbidden"
+            :rows="2"
             maxlength="1024"
             placeholder="例如 只能汇总，禁止下单"
           />
@@ -498,12 +562,11 @@ function openOriginal() {
           禁令会随原稿保留。有禁令时禁止所有写入工具。名单、调度和授权不会由模型设定。
         </p>
         <div class="p-row">
-          <Btn v-if="!progress && can('creation.start')" class="primary" :why="goalReason" @click="start"
+          <Btn v-if="!progress && can('creation.start')" type="primary" :why="goalReason" @click="start"
             >保存创建目标</Btn
           >
           <Btn
             v-if="progress && can('creation.revise')"
-            class="secondary"
             :why="
               goalReason ||
               (!edits &&
@@ -514,8 +577,25 @@ function openOriginal() {
             @click="revise()"
             >保存目标与当前修订</Btn
           >
-          <Btn v-if="progress && edits" class="secondary" :why="waiting" @click="restore">还原目标</Btn>
+          <Btn v-if="progress && edits" :why="waiting" @click="restore">还原目标</Btn>
         </div>
+        <article v-if="progress?.mcpSuggestion" class="call p-stack">
+          <p v-if="'requirement' in progress.mcpSuggestion" role="status">
+            待补信息 · {{ progress.mcpSuggestion.requirement }}
+          </p>
+          <slot
+            v-else
+            name="mcp"
+            :suggestion="progress.mcpSuggestion"
+            :forbidden="progress.forbidden"
+            :decide="decideMcp"
+            :reason="decideReason"
+            :accepted="progress.state === 'completed'"
+          />
+          <div v-if="progress.state === 'ready' && can('creation.accept')" class="p-row">
+            <Btn :why="decideReason" @click="decideMcp()">拒绝本批建议</Btn>
+          </div>
+        </article>
         <template v-if="progress?.state === 'ready'">
           <slot
             v-if="progress.skillDraft && sameDraft && progress.fileSuggestions"
@@ -539,7 +619,7 @@ function openOriginal() {
             <p>建议　{{ value }}</p>
             <div v-if="can('creation.accept')" class="p-row">
               <Btn
-                class="primary"
+                type="primary"
                 :why="
                   decideReason ||
                   (field !== 'title' && !progress.draft?.revision && '请先采纳名称或手动保存名称后重新生成')
@@ -547,7 +627,7 @@ function openOriginal() {
                 @click="decide(field, true)"
                 >采纳并保存{{ fields[field] }}</Btn
               >
-              <Btn class="secondary" :why="decideReason" @click="decide(field, false)">拒绝此项</Btn>
+              <Btn :why="decideReason" @click="decide(field, false)">拒绝此项</Btn>
             </div>
           </article>
         </template>
@@ -561,7 +641,6 @@ function openOriginal() {
             <p>{{ sample.question }} · 预期包含「{{ sample.contains }}」</p>
             <Btn
               v-if="can('agents.samples') && can('agents.setSamples')"
-              class="secondary"
               :why="sampleReason(sample.question)"
               @click="queueSample(index)"
               >加入待保存题集</Btn
@@ -570,12 +649,11 @@ function openOriginal() {
           <p v-if="progress.support.samples?.length" class="p-muted">试题需单独保存，不会自动执行。</p>
         </template>
         <div v-if="progress && generative && !manual && progress.state !== 'changed'" class="p-row">
-          <label class="p-field">获准辅助创建的模型编号<input v-model.trim="modelId" maxlength="96" /></label>
-          <label class="p-field">模型版本<input v-model.number="modelVersion" type="number" min="1" /></label>
-          <Btn class="secondary" :why="prepareReason" @click="prepare()">核价并预留额度</Btn>
+          <label class="p-field">获准辅助创建的模型编号<TrimInput v-model="modelId" maxlength="96" /></label>
+          <label class="p-field">模型版本<BaseNumber v-model="modelVersion" :min="1" /></label>
+          <Btn :why="prepareReason" @click="prepare()">核价并预留额度</Btn>
           <Btn
             v-if="kind === 'agent' && progress.draft?.revision"
-            class="secondary"
             :why="prepareReason"
             @click="prepare('instructions')"
             >只重写交付说明并核价</Btn
@@ -605,10 +683,8 @@ function openOriginal() {
         @accepted="dependencyAccepted"
       />
       <div v-if="progress" class="p-row">
-        <Btn v-if="active && can('creation.cancel')" class="secondary" :why="waiting" @click="cancel"
-          >取消本次创建</Btn
-        >
-        <Btn class="secondary" :why="waiting || (sending && '正在发送，完成或取消后可切换')" @click="reset"
+        <Btn v-if="active && can('creation.cancel')" :why="waiting" @click="cancel">取消本次创建</Btn>
+        <Btn :why="waiting || (sending && '正在发送，完成或取消后可切换')" @click="reset"
           >收起并切换创建号</Btn
         >
       </div>

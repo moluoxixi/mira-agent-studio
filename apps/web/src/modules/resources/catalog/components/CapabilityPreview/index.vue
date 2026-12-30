@@ -32,7 +32,6 @@ const paths: Record<CapabilityPath, string> = {
   <div v-if="can('capabilities.describe')" class="p-stack">
     <div class="p-row">
       <Btn
-        class="secondary"
         :why="
           (busy && '正在核对当前版本和授权，完成后可重新查看') || (editing && '请先完成描述修改或收起复核')
         "
@@ -40,11 +39,7 @@ const paths: Record<CapabilityPath, string> = {
       >
         {{ busy ? '核对中…' : detail ? '重新核对' : '查看能力摘要' }}{{ label ? ' · ' + label : '' }}
       </Btn>
-      <Btn
-        v-if="busy || detail || error"
-        class="secondary"
-        :why="editing && '请先完成描述修改或收起复核'"
-        @click="close"
+      <Btn v-if="busy || detail || error" :why="editing && '请先完成描述修改或收起复核'" @click="close"
         >收起</Btn
       >
     </div>

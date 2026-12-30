@@ -163,6 +163,7 @@ test('T63 选用共享项按接收单核实本地标识、摘要和修订，未�
   )
   assert.equal(calls.length, 0)
   for (const change of [
+    { itemId: 'different' },
     { target: 'there' },
     { version: 4 },
     { received: null, localId: null },
@@ -172,13 +173,18 @@ test('T63 选用共享项按接收单核实本地标识、摘要和修订，未�
     replies.push({ items: [{ ...record, ...change }] })
     await assert.rejects(resolveAsset(description, 'here'), PlatformError)
   }
+  for (const items of [[], [record, record]]) {
+    replies.push({ items })
+    await assert.rejects(resolveAsset(description, 'here'), PlatformError)
+  }
   replies.push({ items: [record] }, { ...local, capabilityId: '2'.repeat(64) })
   await assert.rejects(resolveAsset(description, 'here'), PlatformError)
   replies.push({ items: [record] }, local, { ...current, digest: 'c'.repeat(64) })
   await assert.rejects(resolveAsset(description, 'here'), PlatformError)
   replies.push({ items: [record] }, local, current)
   assert.deepEqual(await resolveAsset(description, 'here'), { id: 'installed', version: 2 })
-  assert.deepEqual(calls.slice(-2), [
+  assert.deepEqual(calls.slice(-3), [
+    ['/api/v1/catalog/list', { itemId: record.itemId }],
     ['/api/v1/capabilities/describe', ref],
     ['/api/v1/catalog/resolve', ref],
   ])

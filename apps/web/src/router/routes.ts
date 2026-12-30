@@ -15,6 +15,7 @@ export type PlatformRoute = {
   key: string
   group: (typeof platformGroups)[number]
   label: string
+  keywords?: string
   order: number
   any: string[]
   requiresSpace?: boolean
@@ -42,9 +43,15 @@ export function platformRoutes(items: PlatformRoute[]) {
     if (parts.length && !route?.detail?.(parts, can, space)) return
     return route && allowed(route, can, space) ? route : undefined
   }
-  function navigation(can: Allowed, space: string | null) {
+  function navigation(can: Allowed, space: string | null, query = '') {
+    const term = query.trim().toLowerCase()
     const available = items
-      .filter((route) => !route.hidden && allowed(route, can, space))
+      .filter(
+        (route) =>
+          !route.hidden &&
+          allowed(route, can, space) &&
+          (route.group + route.label + ' ' + (route.keywords ?? '')).toLowerCase().includes(term),
+      )
       .sort((a, b) => a.order - b.order)
     return platformGroups
       .map((title) => ({ title, items: available.filter((route) => route.group === title) }))

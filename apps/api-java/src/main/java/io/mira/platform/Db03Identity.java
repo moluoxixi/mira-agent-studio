@@ -83,17 +83,35 @@ final class Db03Identity {
         return binding != null && binding.gap() == 0 && to.binding.equals(binding.binding_id());
     }
 
-    Object begin(Db03Http exchange, JsonNode input, Db03Actor switching) {
+    private List<String> loginTenants(Db03Http exchange) {
         String origin = single(exchange.headers, "Origin");
-        var available = access.providers.entrySet().stream().filter(e -> e.getValue().origin.equals(origin))
+        return access.providers.entrySet().stream().filter(e -> e.getValue().origin.equals(origin))
                 .map(Map.Entry::getKey).toList();
+    }
+
+    void loginHint(Db03Http exchange) {
+        var origins = exchange.headers.get("Origin");
+        if (origins == null || origins.size() != 1) return;
+        var available = loginTenants(exchange);
+        if (!available.isEmpty())
+            exchange.response.setHeader("X-Mira-Requires-Tenant", Boolean.toString(available.size() > 1));
+    }
+
+    Object begin(Db03Http exchange, JsonNode input, Db03Actor switching) {
+        var available = loginTenants(exchange);
         if (input.has("discover")) {
             Fields.shape(input, "discover");
             if (!Fields.bool(input, "discover")) throw Failure.invalid();
             allow(!available.isEmpty());
             return Map.of("requiresTenant", available.size() > 1);
         }
-        Fields.only(input, "tenant", "returnTo", "switch");
+        if (input.has("requiresTenant")) {
+            Fields.only(input, "tenant", "returnTo", "requiresTenant");
+            boolean expected = Fields.bool(input, "requiresTenant");
+            if (expected != input.has("tenant")) throw Failure.invalid();
+            allow(!available.isEmpty());
+            if (expected != (available.size() > 1)) throw new Failure(409, "LOGIN_SCOPE_CHANGED");
+        } else Fields.only(input, "tenant", "returnTo", "switch");
         String tenant = input.has("tenant") ? Fields.id(input, "tenant")
                 : available.size() == 1 ? available.getFirst() : "";
         String token = switching == null ? null : cookieValue(exchange);
@@ -303,24 +321,16 @@ final class Db03Identity {
     }
 
     void refresh(Db03Http exchange, String token) {
-        var current =
-                db.transaction(
-                        () ->
-                                db.access.read(
-                                        new AccessStore.IdentitySession(
-                                                Secrets.hash(token), System.currentTimeMillis())));
-        if (current == null) throw Db03Access.unauthorized();
-        String tenant = current.tenant_id();
-        var issuer = access.provider(tenant);
-        if ("POST".equals(exchange.request.getMethod())) sameOrigin(exchange, issuer);
         access.refreshSession(
-                new Db03Actor(
-                        tenant,
-                        current.member_id(),
-                        null,
-                        current.session_id(),
-                        current.identity_epoch(),
-                        false));
+                () -> {
+                    var current = db.access.read(
+                            new AccessStore.IdentitySession(Secrets.hash(token), System.currentTimeMillis()));
+                    if (current == null) throw Db03Access.unauthorized();
+                    String tenant = current.tenant_id();
+                    if ("POST".equals(exchange.request.getMethod())) sameOrigin(exchange, access.provider(tenant));
+                    return new Db03Actor(tenant, current.member_id(), null, current.session_id(),
+                            current.identity_epoch(), false);
+                });
     }
 
     Object logout(Db03Http exchange, JsonNode input) {

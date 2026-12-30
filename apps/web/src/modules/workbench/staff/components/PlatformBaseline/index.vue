@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TrimInput from '../../../../../components/TrimInput/index.vue'
+import { NInput } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import { RefreshCw } from '@lucide/vue'
 import { ui } from '../../../../../composables/useUi.ts'
@@ -50,7 +52,7 @@ onMounted(refresh)
   <section class="p-stack">
     <div class="p-between">
       <h2>单件人工基准</h2>
-      <Btn class="secondary" :why="wait" @click="refresh"><RefreshCw />重新读取版本</Btn>
+      <Btn :why="wait" @click="refresh"><RefreshCw />重新读取版本</Btn>
     </div>
     <p class="p-muted">使用同一岗位的历史样本，登记人工独立办完一件事项的标准用时。时间均按北京时间记录。</p>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -73,30 +75,42 @@ onMounted(refresh)
     <form v-if="employee.state !== 'retired'" class="p-stack" @submit.prevent="save" @input="ui.dirty = true">
       <h3>核准新版本</h3>
       <div class="fields">
-        <label class="p-field">样本开始<input type="datetime-local" v-model="form.from" required /></label>
-        <label class="p-field">样本结束<input type="datetime-local" v-model="form.to" required /></label>
         <label class="p-field"
-          >样本数（件）<input inputmode="numeric" v-model.trim="form.samples" required
+          >样本开始<NInput
+            placeholder=""
+            v-model:value="form.from"
+            :input-props="{ type: 'datetime-local', required: true }"
         /></label>
         <label class="p-field"
-          >单件标准用时（分钟）<input
-            inputmode="decimal"
-            v-model.trim="form.minutes"
+          >样本结束<NInput
+            placeholder=""
+            v-model:value="form.to"
+            :input-props="{ type: 'datetime-local', required: true }"
+        /></label>
+        <label class="p-field"
+          >样本数（件）<TrimInput
+            v-model="form.samples"
+            :input-props="{ inputmode: 'numeric', required: true }"
+        /></label>
+        <label class="p-field"
+          >单件标准用时（分钟）<TrimInput
+            v-model="form.minutes"
             placeholder="最多三位小数"
-            required
+            :input-props="{ inputmode: 'decimal', required: true }"
         /></label>
       </div>
       <label class="p-field"
         >复核依据
-        <textarea
-          v-model.trim="form.proof"
-          rows="2"
+        <TrimInput
+          type="textarea"
+          v-model="form.proof"
+          :rows="2"
           maxlength="2000"
-          required
           placeholder="填写工时抽样记录或已核准报告编号"
+          :input-props="{ required: true }"
         />
       </label>
-      <div class="p-actions"><Btn type="submit" class="primary" :why="reason">核准并登记</Btn></div>
+      <div class="p-actions"><Btn attr-type="submit" type="primary" :why="reason">核准并登记</Btn></div>
     </form>
   </section>
 </template>
@@ -116,8 +130,7 @@ summary {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   gap: 16px;
 }
-.fields label,
-input {
+.fields label {
   min-width: 0;
   max-width: 100%;
 }

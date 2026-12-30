@@ -212,9 +212,26 @@
   "index.vector": {
     "mode": "one",
     "params": {"tenantId":"text","workKey":"text"},
-    "select": ["dimensions","payload","digest"],
+    "select": ["work_key","dimensions","payload","digest"],
     "from": "m_catalog_vector",
     "where": ["and",["=","tenant_id",":tenantId"],["=","work_key",":workKey"]]
+  },
+  "index.vectors": {
+    "mode": "all",
+    "params": {"tenantId":"text","targetSpace":"text","workKeys":"text"},
+    "select": ["v.work_key","v.dimensions","v.payload","v.digest"],
+    "from": {"table":"m_catalog_vector","as":"v"},
+    "where": [
+      "and",
+      ["=","v.tenant_id",":tenantId"],
+      ["exists",{
+        "select":[1],
+        "from":{"table":"m_catalog_work","as":"w"},
+        "where":["and",["=","w.tenant_id","v.tenant_id"],["=","w.work_key","v.work_key"],["=","w.target_space",":targetSpace"]]
+      }],
+      ["in","v.work_key",["query",{"select":["value"],"from":{"each":":workKeys"}}]]
+    ],
+    "limit": 100
   },
   "index.encode": {
     "mode": "write",
@@ -278,7 +295,7 @@
   },
   "index.hits": {
     "mode": "all",
-    "params": {"tenantId":"text","targetSpace":"text","generation":"text","tokenHash":"text","after":"text"},
+    "params": {"tenantId":"text","targetSpace":"text","generation":"text","tokenHash":"text","kind":"text","after":"text"},
     "select": [
       "p.capability_id",
       "d.work_key",
@@ -298,6 +315,7 @@
       ["=","p.target_space",":targetSpace"],
       ["=","p.generation",":generation"],
       ["=","p.token_hash",":tokenHash"],
+      ["or",["=",":kind",{"value":""}],["=","c.kind",":kind"]],
       [">","p.capability_id",":after"],
       ["=","s.state",{"value":"ready"}],
       ["=","c.state",{"value":"active"}],

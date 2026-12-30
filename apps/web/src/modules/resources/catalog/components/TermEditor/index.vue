@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
 import { computed, ref, shallowRef } from 'vue'
 import type { CatalogTerm, TermPage, TermScope } from '@mira/contracts/catalog-maintenance'
 import { can, PlatformError } from '../../../../../utils/request/platform'
@@ -90,20 +91,14 @@ function change(action: 'save' | 'retire') {
 <template>
   <div class="p-stack">
     <div class="p-row">
-      <Btn class="secondary" :why="op.reason" @click="refresh()">{{
-        page ? '刷新词表' : '核对业务词表'
-      }}</Btn>
-      <Btn v-if="page" class="secondary" :why="op.reason" @click="close">收起词表</Btn>
+      <Btn :why="op.reason" @click="refresh()">{{ page ? '刷新词表' : '核对业务词表' }}</Btn>
+      <Btn v-if="page" :why="op.reason" @click="close">收起词表</Btn>
     </div>
     <ResourceNotice :op="op" />
     <template v-if="page">
       <div class="p-row">
-        <Btn v-if="right('enterprise')" class="secondary" :why="op.reason" @click="edit('enterprise')"
-          >新增企业定义</Btn
-        >
-        <Btn v-if="right('space')" class="secondary" :why="op.reason" @click="edit('space')"
-          >新增空间别名</Btn
-        >
+        <Btn v-if="right('enterprise')" :why="op.reason" @click="edit('enterprise')">新增企业定义</Btn>
+        <Btn v-if="right('space')" :why="op.reason" @click="edit('space')">新增空间别名</Btn>
       </div>
       <div v-if="editing && !op.busy && !op.key" class="p-stack editor">
         <strong
@@ -118,22 +113,27 @@ function change(action: 'save' | 'retire') {
         </p>
         <div class="p-form">
           <strong v-if="editing.item">{{ term }}</strong>
-          <label v-else class="p-field">词条<input v-model="term" maxlength="64" /></label>
-          <label class="p-field">业务定义<input v-model="definition" maxlength="256" /></label>
-          <label class="p-field">变更原因<input v-model="reason" maxlength="240" /></label>
+          <label v-else class="p-field">词条<NInput v-model:value="term" maxlength="64" /></label>
+          <label class="p-field">业务定义<NInput v-model:value="definition" maxlength="256" /></label>
+          <label class="p-field">变更原因<NInput v-model:value="reason" maxlength="240" /></label>
         </div>
         <div class="p-row">
           <Btn
-            class="primary"
+            type="primary"
             :why="issue || (!definition.trim() && '请先填写业务定义')"
             @click="change('save')"
           >
             {{ editing.item?.state === 'retired' ? '保存并启用' : '保存词条' }}
           </Btn>
-          <Btn v-if="editing.item?.state === 'active'" class="danger" :why="issue" @click="change('retire')"
+          <Btn
+            v-if="editing.item?.state === 'active'"
+            type="error"
+            ghost
+            :why="issue"
+            @click="change('retire')"
             >停用词条</Btn
           >
-          <Btn class="secondary" :why="op.reason" @click="op.discard() && reset()">取消</Btn>
+          <Btn :why="op.reason" @click="op.discard() && reset()">取消</Btn>
         </div>
       </div>
       <p v-if="!page.items.length" class="p-muted">暂无词条。新增定义后可核对企业和当前空间的用法。</p>
@@ -147,12 +147,12 @@ function change(action: 'save' | 'retire') {
           </div>
           <p>{{ item.definition }}</p>
         </div>
-        <Btn v-if="right(item.scope)" class="secondary" :why="op.reason" @click="edit(item.scope, item)">
+        <Btn v-if="right(item.scope)" :why="op.reason" @click="edit(item.scope, item)">
           编辑{{ label[item.scope] }}
         </Btn>
       </div>
       <div v-if="page.nextPageToken" class="p-row">
-        <Btn class="secondary" :why="op.reason" @click="refresh(page.nextPageToken)">下一页</Btn>
+        <Btn :why="op.reason" @click="refresh(page.nextPageToken)">下一页</Btn>
       </div>
     </template>
   </div>
