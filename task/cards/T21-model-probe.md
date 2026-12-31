@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03Model](../../apps/api-java/src/main/java/io/mira/platform/Db03Model.java) 将试连、发布和默认值绑定到确切修订，经[预算服务](../../apps/api-java/src/main/java/io/mira/platform/Db03Budget.java)预留后调用 [Spring AI 适配器](../../apps/api-java/src/main/java/io/mira/platform/model/OpenAiChat.java)。Hono 对照[模型服务](../../apps/api-hono/src/modules/model/models.ts)和 [AI SDK 适配器](../../apps/api-hono/src/modules/model/provider.ts)。
+- Java 的 [ModelService](../../apps/api-java/src/main/java/io/mira/platform/model/ModelService.java) 将试连、发布和默认值绑定到确切修订，经[预算服务](../../apps/api-java/src/main/java/io/mira/platform/budget/Budget.java)预留后调用 [Spring AI 适配器](../../apps/api-java/src/main/java/io/mira/platform/model/OpenAiChat.java)。Hono 对照[模型服务](../../apps/api-hono/src/modules/model/models.ts)和 [AI SDK 适配器](../../apps/api-hono/src/modules/model/provider.ts)。
 - [模型页](../../apps/web/src/modules/settings/models/pages/platform/index.vue)按[试连状态](../../apps/web/src/modules/settings/models/readiness.ts)控制发布入口。[模型回归](../../tests/platform/db03-model.test.mjs)核实际请求、结算及在途撤权，[企业接入回归](../../tests/platform/db03-enterprise-model.test.mjs)核超时、改密与同号重开。
 
 协议用例使用固定回答。另以本机 Qwen3.5-2B 实际推理，经回环 Chat Completions 接口回传模型的输入、输出词元数。两端分别复核原号重放、实际结算与重启后的默认版。外部供应商须另行取证。
@@ -19,7 +19,7 @@
 ## 存储、接口与约束
 
 - `/api/v1/models/` 的 `probe/publish/enable/setDefault/disable` 绑定 `046`、连接修订和策略。`146/147` 记录独立试验及适用分配，模型探测不伪造助手或正式运行，先预留再发固定无业务内容的探测词，限制时长、输出与成本。`068` 默认可空。
-- `Db03Model.ROUTES` 显式登记 `setDefault`，保留操作名大小写。试连先过 [T31 首次计费检查](T31-budget-settlement.md#before-charge)，按 `146` 的试连类型核目标，候选专属的 `057/058/072` 不作为模型试连输入。
+- `ModelService.ROUTES` 显式登记 `setDefault`，保留操作名大小写。试连先过 [T31 首次计费检查](T31-budget-settlement.md#before-charge)，按 `146` 的试连类型核目标，候选专属的 `057/058/072` 不作为模型试连输入。
 - 分清配置有效、连接可达、真实生成和能力验证。禁用 SDK 自动工具执行、隐式重试及模型替换。响应只交付安全诊断、用量和修订范围，远程调用在事务外。
 
 ## 必测正反例

@@ -91,12 +91,12 @@
 - [授权搜索](../../../../apps/web/src/modules/resources/catalog/components/CapabilitySearch/index.vue)　`apps/web/src/modules/resources/catalog/components/CapabilitySearch/index.vue`
 - [目录维护](../../../../apps/web/src/modules/resources/catalog/components/CatalogMaintenance/index.vue)　`apps/web/src/modules/resources/catalog/components/CatalogMaintenance/index.vue`
 - [摘要与搜索契约](../../../../packages/contracts/src/capabilities.ts)　`packages/contracts/src/capabilities.ts`
-- [Java 摘要](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Capabilities.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Capabilities.java`
+- [Java 摘要](../../../../apps/api-java/src/main/java/io/mira/platform/capabilities/Capabilities.java)　`apps/api-java/src/main/java/io/mira/platform/capabilities/Capabilities.java`
 - [Hono 摘要](../../../../apps/api-hono/src/modules/capabilities/service.ts)　`apps/api-hono/src/modules/capabilities/service.ts`
-- [Java 目录](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Catalog.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Catalog.java`
-- [Hono 目录](../../../../apps/api-hono/src/modules/catalog/public.ts)　`apps/api-hono/src/modules/catalog/public.ts`
-- [Java 内容分发](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Content.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Content.java`
-- [Hono 内容分发](../../../../apps/api-hono/src/modules/content/public.ts)　`apps/api-hono/src/modules/content/public.ts`
+- [Java 目录](../../../../apps/api-java/src/main/java/io/mira/platform/catalog/Catalog.java)　`apps/api-java/src/main/java/io/mira/platform/catalog/Catalog.java`
+- [Hono 目录](../../../../apps/api-hono/src/modules/catalog/catalog.ts)　`apps/api-hono/src/modules/catalog/catalog.ts`
+- [Java 内容分发](../../../../apps/api-java/src/main/java/io/mira/platform/content/Content.java)　`apps/api-java/src/main/java/io/mira/platform/content/Content.java`
+- [Hono 内容分发](../../../../apps/api-hono/src/modules/content/content.ts)　`apps/api-hono/src/modules/content/content.ts`
 - [分发回归](../../../../tests/platform/db03-assets.test.mjs)　`tests/platform/db03-assets.test.mjs`
 - [检索回归](../../../../tests/platform/db03-catalog.test.mjs)　`tests/platform/db03-catalog.test.mjs`
 

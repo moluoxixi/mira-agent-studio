@@ -86,9 +86,9 @@
 - [审计日志](../../../../apps/web/src/modules/management/logs/pages/platform/index.vue)　`apps/web/src/modules/management/logs/pages/platform/index.vue`
 - [治理处置](../../../../apps/web/src/modules/management/governance/pages/platform/index.vue)　`apps/web/src/modules/management/governance/pages/platform/index.vue`
 - [站内提醒](../../../../apps/web/src/modules/workbench/inbox/pages/platform/index.vue)　`apps/web/src/modules/workbench/inbox/pages/platform/index.vue`
-- [Java 追溯](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceTrace.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceTrace.java`
+- [Java 追溯](../../../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceTrace.java)　`apps/api-java/src/main/java/io/mira/platform/governance/GovernanceTrace.java`
 - [Hono 追溯](../../../../apps/api-hono/src/modules/governance/trace.ts)　`apps/api-hono/src/modules/governance/trace.ts`
-- [Java 提醒](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceReminders.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceReminders.java`
+- [Java 提醒](../../../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceReminders.java)　`apps/api-java/src/main/java/io/mira/platform/governance/GovernanceReminders.java`
 - [Hono 提醒](../../../../apps/api-hono/src/modules/governance/reminders.ts)　`apps/api-hono/src/modules/governance/reminders.ts`
 - [治理回归](../../../../tests/platform/db03-governance.test.mjs)　`tests/platform/db03-governance.test.mjs`
 

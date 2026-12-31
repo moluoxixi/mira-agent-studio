@@ -45,7 +45,6 @@ export default defineConfig({
         '**/*.key',
         '**/backups/**',
         '**/*.gguf',
-        '**/apps/api/**',
         '**/apps/executor/**',
         '**/packages/runner/**',
         '**/*.test.ts',

@@ -37,7 +37,7 @@ const check = (value, label) => {
 }
 const encode = (data) => Buffer.from(JSON.stringify(data))
 const write = (path, bytes) => writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 })
-const root = fileURLToPath(new URL('../v1/migrations/db03/', import.meta.url))
+const root = fileURLToPath(new URL('../../spec/control/', import.meta.url))
 const magic = 'MIRA-DB03-BACKUP-1'
 const fileLimit = 512 * 1024 * 1024
 const stateKey = (s) => env['MIRA_DB03_' + s + '_KEY']
@@ -184,10 +184,12 @@ function protocol(info, db) {
       .prepare("SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")
       .all()
   try {
-    for (const { name, sha256 } of plan.files) {
+    for (const { name: path, sha256 } of plan.files) {
+      check(path.startsWith('domains/'), 'INVALID_MANIFEST')
+      const name = path.slice('domains/'.length)
       check(/^[a-z][a-z0-9_-]*\/(?:[0-9]{3}|statements)\.sql$/.test(name), 'INVALID_MANIFEST')
       if (!selected.has(name.split('/')[0])) continue
-      const sql = stable(join(root, name)).toString('utf8')
+      const sql = stable(join(root, path)).toString('utf8')
       check(hash(sql) === sha256, 'INVALID_MANIFEST')
       if (name.endsWith('statements.sql')) {
         for (const block of sql.split(/^-- name: /gm).filter((s) => s.trim())) {

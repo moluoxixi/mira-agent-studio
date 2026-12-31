@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-从[内容](../../apps/api-java/src/main/java/io/mira/platform/Db03Content.java)、[模型](../../apps/api-java/src/main/java/io/mira/platform/Db03Model.java)、[知识](../../apps/api-java/src/main/java/io/mira/platform/Db03Knowledge.java)到[发布](../../apps/api-java/src/main/java/io/mira/platform/Db03Releases.java)逐组替换。Hono 对应 [content](../../apps/api-hono/src/modules/content/)、[model](../../apps/api-hono/src/modules/model/)、[knowledge](../../apps/api-hono/src/modules/knowledge/)、[release](../../apps/api-hono/src/modules/release/)。对照[资源工作台](../../apps/web/src/modules/resources/catalog/pages/platform/)返回字段。
+从[内容](../../apps/api-java/src/main/java/io/mira/platform/content/Content.java)、[模型](../../apps/api-java/src/main/java/io/mira/platform/model/ModelService.java)、[知识](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Knowledge.java)到[发布](../../apps/api-java/src/main/java/io/mira/platform/release/Releases.java)逐组替换。Hono 对应 [content](../../apps/api-hono/src/modules/content/)、[model](../../apps/api-hono/src/modules/model/)、[knowledge](../../apps/api-hono/src/modules/knowledge/)、[release](../../apps/api-hono/src/modules/release/)。对照[资源工作台](../../apps/web/src/modules/resources/catalog/pages/platform/)返回字段。
 
 ## 存储、接口与红线
 

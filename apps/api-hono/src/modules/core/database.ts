@@ -1,13 +1,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { DatabaseSync, type StatementSync, type SQLOutputValue } from 'node:sqlite'
-import { absolute, configure, type Db03Config } from './config.ts'
+import { DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite'
+import { absolute, configure, type ControlConfig } from './config.ts'
 import { Failure, hash, type Env, type Json, type SqlValue } from './input.ts'
 import { Lease, identity, realFile } from './lease.ts'
 import { initialize, install, loadPlan } from './migrations.ts'
-import { Repositories, type Fields, type Projection } from './repositories.ts'
-import { Witness } from './witness.ts'
+import type { BoundStatements, Fields, Projection } from './statements.ts'
+import { CoreStore } from './store.generated.ts'
+import { Witness, type RecoveryJournal } from './witness.ts'
 
 function bind(value: SqlValue) {
   if (value === null || typeof value === 'string' || value instanceof Uint8Array) return value
@@ -39,9 +40,9 @@ function project<T extends Fields>(row: Record<string, SQLOutputValue>, fields: 
   return Object.freeze(row) as Projection<T>
 }
 
-export class Database extends Repositories {
+export class Database implements BoundStatements {
   private readonly tenants: ReadonlySet<unknown>
-  readonly config: Db03Config
+  readonly config: ControlConfig
   private readonly store: DatabaseSync
   private readonly lease: Lease
   private readonly file: string
@@ -60,10 +61,9 @@ export class Database extends Repositories {
     store: DatabaseSync,
     lease: Lease,
     file: string,
-    config: Db03Config,
+    config: ControlConfig,
     sql: Map<string, string>,
   ) {
-    super()
     this.tenants = new Set(config.tenants.map((item) => item.tenant))
     this.store = store
     this.lease = lease
@@ -75,7 +75,7 @@ export class Database extends Repositories {
   static id(): string {
     return randomUUID()
   }
-  static open(env: Env) {
+  static open(openJournal: (db: BoundStatements, installation: string) => RecoveryJournal, env: Env) {
     const config = configure(env)
     const plan = loadPlan(config)
     const file = realFile(absolute(env.MIRA_PLATFORM_DB))
@@ -90,21 +90,22 @@ export class Database extends Repositories {
       store = new DatabaseSync(file)
       initialize(store)
       const db = new Database(store, lock, file, config, plan.statements)
+      const core = new CoreStore(db)
       let create = fresh
       if (!fresh && access) {
-        const writer = db.core.installation()
+        const writer = core.installation()
         if (writer?.backend !== 'hono' || writer.verifier_ref !== config.verifier) throw Failure.unavailable()
         create = !writer.capabilities.split(',').includes('access')
         if (create) Witness.location(file, config, true)
         else {
-          witness = new Witness(file, config, false)
-          witness.verify(db)
+          witness = new Witness(file, config, false, core, openJournal(db, config.installationId))
+          witness.verify()
         }
       }
-      db.epoch = install(store, plan, config, fresh, db.core)
+      db.epoch = install(store, plan, config, fresh, core)
       if (access && create) {
-        witness = new Witness(file, config, true)
-        witness.verify(db)
+        witness = new Witness(file, config, true, core, openJournal(db, config.installationId))
+        witness.verify()
       }
       db.witness = witness
       return db
@@ -120,6 +121,11 @@ export class Database extends Repositories {
       }
       throw error
     }
+  }
+  checkpoint() {
+    const row = new CoreStore(this).installation()
+    if (!row) throw Failure.unavailable()
+    return { recovery_point: row.recovery_point, writer_epoch: row.writer_epoch }
   }
   enabled(domain: string) {
     return this.config.capabilities.has(domain)
@@ -149,7 +155,7 @@ export class Database extends Repositories {
     if (this.closed || this.inTransaction()) throw Failure.unavailable()
     this.lease.verify()
     if (identity(this.file) !== this.fileKey) throw Failure.unavailable()
-    if (!deny) this.witness?.verify(this)
+    if (!deny) this.witness?.verify()
     this.change = ''
     this.journal = this.witness?.journaling ? [] : undefined
     this.after = []
@@ -157,7 +163,7 @@ export class Database extends Repositories {
     this.store.exec('BEGIN IMMEDIATE')
     let committed = false
     try {
-      const active = this.core.installation()
+      const active = new CoreStore(this).installation()
       if (
         active?.backend !== 'hono' ||
         active.format_no !== 3 ||
@@ -168,15 +174,15 @@ export class Database extends Repositories {
         throw Failure.unavailable()
       const result = work()
       if (result && typeof (result as { then?: unknown }).then === 'function') throw Failure.unavailable()
-      const cut = this.witness && this.change ? this.witness.record(this, this.change, deny) : undefined
+      const cut = this.witness && this.change ? this.witness.record(this.change, deny) : undefined
       if (cut && this.journal) {
         const steps = this.journal
         this.journal = undefined
-        this.witness!.stage(this, cut, steps)
+        this.witness!.stage(cut, steps)
       }
       this.store.exec('COMMIT')
       committed = true
-      if (cut) this.witness!.publish(this, cut)
+      if (cut) this.witness!.publish(cut)
       return result
     } catch (error) {
       if (!committed) {
@@ -244,7 +250,7 @@ export class Database extends Repositories {
       throw Failure.invalid()
     }
   }
-  protected readBound<T extends Fields>(name: string, signature: string, values: SqlValue[], fields: T) {
+  readBound<T extends Fields>(name: string, signature: string, values: SqlValue[], fields: T) {
     this.validate(signature, values)
     const statement = this.statement(name, values.length)
     statement.setReadBigInts(true)
@@ -255,7 +261,7 @@ export class Database extends Repositories {
     }
     return result
   }
-  protected listBound<T extends Fields>(name: string, signature: string, values: SqlValue[], fields: T) {
+  listBound<T extends Fields>(name: string, signature: string, values: SqlValue[], fields: T) {
     this.validate(signature, values)
     const statement = this.statement(name, values.length)
     statement.setReadBigInts(true)
@@ -266,7 +272,7 @@ export class Database extends Repositories {
     }
     return result
   }
-  protected writeBound(name: string, signature: string, values: SqlValue[]) {
+  writeBound(name: string, signature: string, values: SqlValue[]) {
     this.validate(signature, values)
     if (!this.inTransaction()) throw Failure.unavailable()
     const written = Number(this.statement(name, values.length).run(...values.map(bind)).changes)

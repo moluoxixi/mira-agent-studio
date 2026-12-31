@@ -12,11 +12,11 @@
 
 ## 代码落点与分工
 
-[Java 迁移](../../apps/api-java/src/main/java/io/mira/platform/Db03Migrations.java)和 [Hono 迁移](../../apps/api-hono/src/modules/core/migrations.ts)区分安装与租户范围。[Java 身份](../../apps/api-java/src/main/java/io/mira/platform/Db03Access.java)、[Hono 身份](../../apps/api-hono/src/modules/access/access.ts)与两端目录投递按安装、权限、SP-1 顺序迁移，每域独立签收。
+[Java 迁移](../../apps/api-java/src/main/java/io/mira/platform/core/Migrations.java)和 [Hono 迁移](../../apps/api-hono/src/modules/core/migrations.ts)区分安装与租户范围。[Java 身份](../../apps/api-java/src/main/java/io/mira/platform/access/Access.java)、[Hono 身份](../../apps/api-hono/src/modules/access/access.ts)与两端目录投递按安装、权限、SP-1 顺序迁移，每域独立签收。
 
 ## 存储、接口与红线
 
-对应 [core](../../platform/v1/migrations/db03/core/)、[access](../../platform/v1/migrations/db03/access/)、[sp1](../../platform/v1/migrations/db03/sp1/) 的 7、68、21 个旧定义。安装查询仅接收已核安装身份。成员命令固定租户、空间、主体、来源修订和事件号。撤权水位与回执同事务。禁止空租户代表全体或坏配置回落到健康模式。
+对应 [core](../../spec/control/domains/core/)、[access](../../spec/control/domains/access/)、[sp1](../../spec/control/domains/sp1/) 的 7、68、21 个旧定义。安装查询仅接收已核安装身份。成员命令固定租户、空间、主体、来源修订和事件号。撤权水位与回执同事务。禁止空租户代表全体或坏配置回落到健康模式。
 
 ## 必测正反例
 

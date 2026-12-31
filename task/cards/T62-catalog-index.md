@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-对接[网关变更](../../services/gateway/src/events.ts)、[Java 来源](../../apps/api-java/src/main/java/io/mira/platform/Db03Delivery.java)、[Hono 来源](../../apps/api-hono/src/modules/access/delivery.ts)、[模型选择](../../apps/api-java/src/main/java/io/mira/platform/Db03Model.java)、[模型适配](../../apps/api-hono/src/modules/model/models.ts)及双端计量、恢复任务。将索引置于可重建的数据边界内。
+对接[网关变更](../../services/gateway/src/events.ts)、[Java 来源](../../apps/api-java/src/main/java/io/mira/platform/access/Delivery.java)、[Hono 来源](../../apps/api-hono/src/modules/access/delivery.ts)、[模型选择](../../apps/api-java/src/main/java/io/mira/platform/model/ModelService.java)、[模型适配](../../apps/api-hono/src/modules/model/models.ts)及双端计量、恢复任务。将索引置于可重建的数据边界内。
 
 ## 存储、接口与红线
 

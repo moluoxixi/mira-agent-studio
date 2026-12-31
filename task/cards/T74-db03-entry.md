@@ -8,11 +8,11 @@
 | 直接前置 | `T00`、`T01`、`T44`、`T24` |
 | 关联验收 | [AI25](../05-ai-creation-and-data-access.md#ai25) |
 
-**必读**　[工程规范](../../AGENTS.md) · [交付规则](../README.md#rules) · [首装取舍](../../docs/设计/方案多维度审核报告.md#single-entry) · [独立安装](../../platform/v1/db03.md) · [工程约束](../../.agents/rules/standards.md#engineering) · [接口与存储](../../docs/设计/评审稿/能力目录与创作契约.md#commands)
+**必读**　[工程规范](../../AGENTS.md) · [交付规则](../README.md#rules) · [首装取舍](../../docs/设计/方案多维度审核报告.md#single-entry) · [独立安装](../../spec/control/db03.md) · [工程约束](../../.agents/rules/standards.md#engineering) · [接口与存储](../../docs/设计/评审稿/能力目录与创作契约.md#commands)
 
 ## 代码落点与分工
 
-[双击入口](../../启动%20Mira.command)和[命令行初始化与启动](../../scripts/authorization.mjs)共用当前安装配置。[Java 主程序](../../apps/api-java/src/main/java/io/mira/platform/Main.java)只通过[配置校验](../../apps/api-java/src/main/java/io/mira/platform/Db03Config.java)进入 [DB03 装配](../../apps/api-java/src/main/java/io/mira/platform/Db03Application.java)。[Hono](../../apps/api-hono/src/bootstrap/platform.ts)单独装配。同步核对[安装手册](../../docs/授权部署与联验.md)、[测试发现](../../scripts/test-suites.ts)和[系统设计首页模板](../../docs/设计/编制/成册.py)。
+[双击入口](../../启动%20Mira.command)和[命令行初始化与启动](../../scripts/authorization.mjs)共用当前安装配置。[Java 主程序](../../apps/api-java/src/main/java/io/mira/platform/Main.java)只通过[配置校验](../../apps/api-java/src/main/java/io/mira/platform/core/ControlConfig.java)进入 [DB03 装配](../../apps/api-java/src/main/java/io/mira/platform/http/ControlApplication.java)。[Hono](../../apps/api-hono/src/bootstrap/platform.ts)单独装配。同步核对[安装手册](../../docs/授权部署与联验.md)、[测试发现](../../scripts/test-suites.ts)和[系统设计首页模板](../../docs/设计/编制/成册.py)。
 
 ## 存储、接口与红线
 
@@ -37,7 +37,7 @@ mvn -f apps/api-java/pom.xml test
 npm run typecheck -w @mira/api-hono && npm run test:hono && npm run build -w @mira/api-hono
 npm run test:contracts && npm run test:domain && npm run test:contract
 npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
-npm run test:api && npm run test:integration
+npm run test:integration
 npm run platform:verify
 npm run authorization:verify
 python3 -B docs/设计/编制/绘图.py --check

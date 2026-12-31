@@ -1,12 +1,12 @@
 import {
   Database,
   Failure,
+  SealedContent,
   asObject,
   bool,
   changed,
   digest,
   envName,
-  found,
   hash,
   id,
   ids,
@@ -15,11 +15,12 @@ import {
   positive,
   sha256,
   string,
-  type Db03Actor,
-  type Db03Config,
+  type Actor,
+  type ControlConfig,
   type Json,
 } from '../core/public.ts'
 import { Delivery, consume, type DeliveryProof } from './delivery.ts'
+import { AccessStore } from './store.generated.ts'
 
 type Member = { tenant: string; actor: string; space: string | null; node: boolean; permissions: Set<string> }
 type StaffValidator = (tenant: string, space: string, principal: string, grantId: string) => number
@@ -52,16 +53,20 @@ export function sessionCookie(headers: Headers, rehearsal: boolean) {
 }
 
 export class AccessPolicy {
+  readonly #accessStore: AccessStore
   readonly db: Database
-  readonly config: Db03Config
+  private readonly sealed: SealedContent
+  readonly config: ControlConfig
   private readonly members = new Map<string, Member>()
   private readonly people = new Map<string, string>()
   private readonly workloads = new Map<string, Member>()
   private readonly events: Delivery
   private staffValidator?: StaffValidator
-  private a2aValidator?: (actor: Db03Actor) => void
+  private a2aValidator?: (actor: Actor) => void
 
   constructor(db: Database) {
+    this.#accessStore = new AccessStore(db)
+    this.sealed = new SealedContent(db, db.config)
     this.db = db
     this.config = db.config
     this.events = new Delivery(db.config)
@@ -70,21 +75,20 @@ export class AccessPolicy {
     })
   }
   private install(company: Json) {
-    const db = this.db
     const tenant = id(company, 'tenant')
     const oidc = company.oidc === undefined ? undefined : asObject(company.oidc)
     const issuer = oidc ? string(oidc, 'issuer') : 'unbound'
-    db.access.accessSettingsInit({ tenantId: tenant })
-    const previous = db.access.identityBinding({ tenantId: tenant })
+    this.#accessStore.accessSettingsInit({ tenantId: tenant })
+    const previous = this.#accessStore.identityBinding({ tenantId: tenant })
     if (oidc) {
       const epoch = Object.hasOwn(oidc, 'epoch') ? positive(oidc, 'epoch') : 1
       const binding = hash(tenant, digest(oidc))
       if (previous && previous.binding_id !== binding) {
         if (epoch <= previous.epoch) throw Failure.invalid()
-        db.access.identityRetire({ tenantId: tenant })
-        db.access.identityExpire({ revokedMs: Date.now(), tenantId: tenant })
+        this.#accessStore.identityRetire({ tenantId: tenant })
+        this.#accessStore.identityExpire({ revokedMs: Date.now(), tenantId: tenant })
       }
-      db.access.accessBindingInit({ tenantId: tenant, bindingId: binding, issuerKey: issuer, epoch })
+      this.#accessStore.accessBindingInit({ tenantId: tenant, bindingId: binding, issuerKey: issuer, epoch })
     } else if (previous) throw Failure.invalid()
     for (const raw of list(company, 'members', 100000)) {
       const user = asObject(raw)
@@ -125,15 +129,15 @@ export class AccessPolicy {
         if (!token || !/^[!-~]{32,}$/.test(token) || this.workloads.has(hash(token))) throw Failure.invalid()
         this.workloads.set(hash(token), member)
       }
-      db.access.accessMemberInit({
+      this.#accessStore.accessMemberInit({
         tenantId: tenant,
         memberId: actor,
         issuerKey: node ? 'node' : issuer,
         subjectKey: subject,
         node: Number(node),
       })
-      db.access.accessPrincipalInit({ tenantId: tenant, principalId: actor, memberId: actor })
-      const live = db.access.accessCurrent({ tenantId: tenant, memberId: actor })
+      this.#accessStore.accessPrincipalInit({ tenantId: tenant, principalId: actor, memberId: actor })
+      const live = this.#accessStore.accessCurrent({ tenantId: tenant, memberId: actor })
       if (
         live &&
         (subject !== live.subject_key ||
@@ -146,13 +150,15 @@ export class AccessPolicy {
       if (!this.rehearsal()) throw Failure.invalid()
       const seed = asObject(item)
       const space = id(seed, 'spaceId')
-      if (!db.access.accessSeedSpace({ tenantId: tenant, spaceId: space, name: string(seed, 'name') }))
+      if (
+        !this.#accessStore.accessSeedSpace({ tenantId: tenant, spaceId: space, name: string(seed, 'name') })
+      )
         continue
       const owner = id(seed, 'owner')
       if (!this.knownHuman(tenant, owner)) throw Failure.invalid()
       for (const actor of ids(seed, 'members', 100000)) {
         if (!this.members.has(key(tenant, actor))) throw Failure.invalid()
-        db.access.accessSeedMembership({
+        this.#accessStore.accessSeedMembership({
           tenantId: tenant,
           spaceId: space,
           memberId: actor,
@@ -160,7 +166,12 @@ export class AccessPolicy {
         })
       }
       if (
-        !db.access.accessSpace({ tenantId: tenant, spaceId: space, memberId: owner, validUntil: Date.now() })
+        !this.#accessStore.accessSpace({
+          tenantId: tenant,
+          spaceId: space,
+          memberId: owner,
+          validUntil: Date.now(),
+        })
       )
         throw Failure.invalid()
     }
@@ -174,7 +185,7 @@ export class AccessPolicy {
   consume(kind: 'identity' | 'space' | 'a2a', proof: DeliveryProof) {
     consume(this.db, kind, proof)
   }
-  authenticate(headers: Headers): Db03Actor {
+  authenticate(headers: Headers): Actor {
     const cookie = sessionCookie(headers, this.rehearsal())
     const auth = headers.get('authorization')
     if ((auth === null) === (cookie === null)) throw Failure.unauthorized()
@@ -187,11 +198,11 @@ export class AccessPolicy {
       member = this.workloads.get(token)
       if (!member) throw Failure.unauthorized()
       sessionId = 'w-' + token
-      const live = this.db.access.accessCurrent({ tenantId: member.tenant, memberId: member.actor })
+      const live = this.#accessStore.accessCurrent({ tenantId: member.tenant, memberId: member.actor })
       if (!live) throw Failure.forbidden()
       identityEpoch = live.identity_epoch
     } else {
-      const row = this.db.access.accessSession({ tokenHash: hash(cookie!), expiresMs: Date.now() })
+      const row = this.#accessStore.accessSession({ tokenHash: hash(cookie!), expiresMs: Date.now() })
       if (!row) throw Failure.unauthorized()
       member = this.members.get(key(row.tenant_id, row.member_id))
       if (!member || member.node) throw Failure.unauthorized()
@@ -206,7 +217,7 @@ export class AccessPolicy {
     }
     if (
       space !== null &&
-      !this.db.access.accessSpace({
+      !this.#accessStore.accessSpace({
         tenantId: member.tenant,
         spaceId: space,
         memberId: member.actor,
@@ -238,7 +249,7 @@ export class AccessPolicy {
     return actor
   }
 
-  permissions(actor: Db03Actor): ReadonlySet<string> {
+  permissions(actor: Actor): ReadonlySet<string> {
     const member = this.members.get(key(actor.tenant, actor.actor))
     if (actor.sessionId.startsWith('staff:')) {
       const parts = actor.sessionId.split(':')
@@ -248,7 +259,7 @@ export class AccessPolicy {
         throw Failure.forbidden()
       return new Set(staffActions.filter((action) => !member || member.permissions.has(action)))
     }
-    const row = this.db.access.accessCurrent({ tenantId: actor.tenant, memberId: actor.actor })
+    const row = this.#accessStore.accessCurrent({ tenantId: actor.tenant, memberId: actor.actor })
     if (!member || actor.node !== member.node || !row || row.identity_epoch !== actor.identityEpoch)
       throw Failure.forbidden()
     let actions = new Set(member.permissions)
@@ -259,24 +270,28 @@ export class AccessPolicy {
     } else if (actor.sessionId.startsWith('w-')) {
       if (this.workloads.get(actor.sessionId.slice(2)) !== member) throw Failure.unauthorized()
     } else {
-      const live = this.db.access.accessLive({
-        tenantId: actor.tenant,
-        memberId: actor.actor,
-        sessionId: actor.sessionId,
-        identityEpoch: actor.identityEpoch,
-        expiresMs: Date.now(),
-      })
+      const live = this.live(actor, Date.now())
       if (!live || live.rights_until <= Date.now()) throw Failure.unauthorized()
       actions = new Set(live.granted.split(',').filter((action) => actions.has(action)))
     }
     if (actor.space !== null) this.member(actor, actor.space)
     return actions
   }
-  require(actor: Db03Actor, permission: string) {
+  protected live(actor: Actor, expiresMs: number) {
+    return this.#accessStore.accessLive({
+      tenantId: actor.tenant,
+      memberId: actor.actor,
+      sessionId: actor.sessionId,
+      identityEpoch: actor.identityEpoch,
+      expiresMs,
+    })
+  }
+
+  require(actor: Actor, permission: string) {
     if (!this.permissions(actor).has(permission)) throw Failure.forbidden()
   }
-  member(actor: Db03Actor, spaceId: string) {
-    const row = this.db.access.accessSpace({
+  member(actor: Actor, spaceId: string) {
+    const row = this.#accessStore.accessSpace({
       tenantId: actor.tenant,
       spaceId,
       memberId: actor.actor,
@@ -293,7 +308,7 @@ export class AccessPolicy {
   eligible(tenant: string, member: string, permission: string) {
     return (
       this.configuredForMember(tenant, member, [permission]) &&
-      !!this.db.access.accessCurrent({ tenantId: tenant, memberId: member })
+      !!this.#accessStore.accessCurrent({ tenantId: tenant, memberId: member })
     )
   }
   person(tenant: string, actor: string) {
@@ -308,14 +323,14 @@ export class AccessPolicy {
     if (this.staffValidator) throw Failure.invalid()
     this.staffValidator = validate
   }
-  registerA2aValidator(validate: (actor: Db03Actor) => void) {
+  registerA2aValidator(validate: (actor: Actor) => void) {
     if (this.a2aValidator) throw Failure.invalid()
     this.a2aValidator = validate
   }
-  staff(tenant: string, space: string, principal: string, grantId: string): Db03Actor {
+  staff(tenant: string, space: string, principal: string, grantId: string): Actor {
     if (!this.staffValidator || !space || !/^[a-zA-Z0-9_-]{1,96}$/.test(grantId)) throw Failure.forbidden()
-    const row = this.db.access.accessCurrent({ tenantId: tenant, memberId: principal })
-    const relation = this.db.access.accessSpace({
+    const row = this.#accessStore.accessCurrent({ tenantId: tenant, memberId: principal })
+    const relation = this.#accessStore.accessSpace({
       tenantId: tenant,
       spaceId: space,
       memberId: principal,
@@ -340,7 +355,7 @@ export class AccessPolicy {
     }
   }
   resourceCommand<T extends object>(
-    actor: Db03Actor,
+    actor: Actor,
     action: string,
     input: Json,
     work: (() => T) | null,
@@ -353,7 +368,7 @@ export class AccessPolicy {
     return this.command<T>(actor, action, original, null, permission, recheck)
   }
   command<T extends object>(
-    actor: Db03Actor,
+    actor: Actor,
     action: string,
     input: Json,
     work: (() => T) | null,
@@ -369,7 +384,7 @@ export class AccessPolicy {
         actor.space === null ? '-' : String(this.member(actor, actor.space)),
         digest(input),
       )
-      const prior = this.db.access.accessReceipt({
+      const prior = this.#accessStore.accessReceipt({
         tenantId: actor.tenant,
         actor: actor.actor,
         action,
@@ -394,7 +409,7 @@ export class AccessPolicy {
     const bytes = Buffer.from(JSON.stringify(asObject(result)))
     const scope = hash('command', tenant, actor, action, request, fingerprint)
     if (
-      this.db.access.accessAudit({
+      this.#accessStore.accessAudit({
         tenantId: tenant,
         actor,
         action,
@@ -407,10 +422,10 @@ export class AccessPolicy {
     )
       throw Failure.unavailable()
   }
-  putContent(actor: Db03Actor, purpose: string, value: object) {
+  putContent(actor: Actor, purpose: string, value: object) {
     return this.store(actor.tenant, purpose, value)
   }
-  content(actor: Db03Actor, purpose: string, id: string) {
+  content(actor: Actor, purpose: string, id: string) {
     return this.load(actor.tenant, purpose, id)
   }
   history<T>(
@@ -432,29 +447,13 @@ export class AccessPolicy {
     return rows
   }
   store(tenant: string, purpose: string, value: object) {
-    if (!purpose.trim()) throw Failure.invalid()
-    const id = Database.id()
-    const bytes = Buffer.from(JSON.stringify(asObject(value)))
-    const payload = this.config.secrets.seal(hash('content', tenant, purpose, id), bytes)
-    if (
-      this.db.core.corePut({
-        tenantId: tenant,
-        contentId: id,
-        purpose,
-        digest: sha256(bytes),
-        payload,
-        createdMs: Date.now(),
-      }) !== 1
-    )
-      throw Failure.unavailable()
-    return id
+    return this.sealed.store(tenant, purpose, value)
   }
   load(tenant: string, purpose: string, id: string) {
-    const row = found(this.db.core.coreGet({ tenantId: tenant, purpose, contentId: id }))
-    return this.config.secrets.open(hash('content', tenant, purpose, id), row.payload, row.digest)
+    return this.sealed.load(tenant, purpose, id)
   }
   handover(
-    actor: Db03Actor,
+    actor: Actor,
     kind: string,
     resourceId: string,
     from: string,
@@ -463,12 +462,12 @@ export class AccessPolicy {
     request: string,
   ) {
     if (!this.db.inTransaction() || revision <= 0 || !from || from === to) throw Failure.invalid()
-    if (this.db.access.accessCurrent({ tenantId: actor.tenant, memberId: to })?.node !== 0)
+    if (this.#accessStore.accessCurrent({ tenantId: actor.tenant, memberId: to })?.node !== 0)
       throw Failure.forbidden()
     const id = Database.id()
     const scope = this.putContent(actor, 'handover.scope', { kind, resourceId, from, to, revision })
     changed(
-      this.db.access.accessHandover({
+      this.#accessStore.accessHandover({
         tenantId: actor.tenant,
         handoverId: id,
         kind,
@@ -483,5 +482,42 @@ export class AccessPolicy {
       }),
     )
     return id
+  }
+
+  currentMember(q: Readonly<{ tenantId: string; memberId: string }>) {
+    return this.#accessStore.accessCurrent(q)
+  }
+  membershipAt(q: Readonly<{ tenantId: string; spaceId: string; memberId: string; validUntil: number }>) {
+    return this.#accessStore.accessSpace(q)
+  }
+  priorReceipt(q: Readonly<{ tenantId: string; actor: string; action: string; requestId: string }>) {
+    return this.#accessStore.accessReceipt(q)
+  }
+
+  registerStaff(tenant: string, scope: string, principal: string, staff: string) {
+    changed(
+      this.#accessStore.accessMemberInit({
+        tenantId: tenant,
+        memberId: principal,
+        issuerKey: 'staff',
+        subjectKey: staff,
+        node: 0,
+      }),
+    )
+    changed(
+      this.#accessStore.accessPrincipalInit({
+        tenantId: tenant,
+        principalId: principal,
+        memberId: principal,
+      }),
+    )
+    changed(
+      this.#accessStore.accessSeedMembership({
+        tenantId: tenant,
+        spaceId: scope,
+        memberId: principal,
+        role: 'member',
+      }),
+    )
   }
 }

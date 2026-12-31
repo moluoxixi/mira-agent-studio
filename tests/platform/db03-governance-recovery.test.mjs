@@ -354,13 +354,14 @@ test('T33 | page active holds without losing the boundary when a hold is release
     setup(f) {
       allow(f, 'admin', 'recovery', 'status hold release')
       // Install the previous revision in this fixture, then upgrade with an active legal hold.
-      manifest = join(f.dir, 'platform/v1/migrations/db03/manifest.json')
+      manifest = join(f.dir, 'spec/control/manifest.json')
       current = readFileSync(manifest)
       const older = JSON.parse(current)
       older.files = older.files.filter(
-        (item) => !/^governance\/[0-9]+\.sql$/.test(item.name) || item.name <= 'governance/004.sql',
+        (item) =>
+          !/^domains\/governance\/[0-9]+\.sql$/.test(item.name) || item.name <= 'domains/governance/004.sql',
       )
-      queries = join(f.dir, 'platform/v1/migrations/db03/governance/statements.sql')
+      queries = join(f.dir, 'spec/control/domains/governance/statements.sql')
       latest = readFileSync(queries, 'utf8')
       const priorQueries = latest
         .split('-- name: trace.search')[0]
@@ -369,7 +370,9 @@ test('T33 | page active holds without losing the boundary when a hold is release
           '',
         )
       assert.doesNotMatch(priorQueries, /m_reminder_dispatch/)
-      older.files.find((item) => item.name === 'governance/statements.sql').sha256 = createHash('sha256')
+      older.files.find((item) => item.name === 'domains/governance/statements.sql').sha256 = createHash(
+        'sha256',
+      )
         .update(priorQueries)
         .digest('hex')
       writeFileSync(queries, priorQueries)

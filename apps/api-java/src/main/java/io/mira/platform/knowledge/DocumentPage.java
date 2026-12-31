@@ -10,7 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-public record DocumentPage(List<Map<String, Object>> items, long page, boolean more) {
+record DocumentPage(List<Map<String, Object>> items, long page, boolean more) {
     private static final int SIZE = 12;
     private static final String ID = "[a-zA-Z0-9_-]{1,96}";
 

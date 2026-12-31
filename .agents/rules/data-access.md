@@ -15,6 +15,16 @@
 
 **对象化同时约束调用方式和查询定义。** 新增常规读写用查询对象或类型安全构造器表达。条件、列、排序只能从编译期定义或受审生成的有限集合选择。不能把 SQL 塞入对象字段后声称完成迁移。禁止开放给调用方的“万能查询 JSON”。同一业务含义只有一个维护源，双端生成物可复现并审查差异。验收核对生成物的语义和可复现性，不指定具体生成工具或 ORM。
 
+<a id="ownership"></a>
+
+## 控制面仓储归属
+
+[领域映射](../../platform/tools/db03-domains.ts)为两端指定同一个模块。安装单元仍按[能力依赖](../../spec/control/capabilities.json)分别启用。`sp1` 归 `access`，`intake`、`sites`、`siteedit` 归 `authoring`，其他单元使用同名模块。改动查询对象后运行 `node platform/tools/db03-manifest.mjs --write`，复核生成差异与已登记 SQL 摘要。
+
+- 仓储构造器只接收 `BoundStatements`。Java 将仓储与命令限制在所属包内。Hono 的 `store.generated.ts` 只由本模块内部导入，公开入口禁止直接或间接转出。数据库负责连接、执行、事务和安装一致性，业务层禁止调用底层绑定方法。
+- 跨域调用由数据所属模块提供具体的只读投影或受控命令，在 [Java 装配](../../apps/api-java/src/main/java/io/mira/platform/http/BusinessModules.java)和 [Hono 装配](../../apps/api-hono/src/bootstrap/platform.ts)注入。反向协作通过调用方声明的窄接口收取，包和模块依赖保持无环。调用方须在原事务内核权并检查可选能力，持有接口不授予访问权。
+- 例如预算只核对计费来源，任务模块提供任务归属。审批与策略变更由内容模块一次完成条件更新。治理可追溯费用、列出恢复候选，清理仍须复核范围、状态与见证。入口与正反例见[仓储门禁](../../tests/architecture/query-objects.test.ts)、[模块门禁](../../tests/architecture/module-boundaries.test.ts)及 [ArchUnit](../../apps/api-java/src/test/java/io/mira/platform/PackageDependenciesTest.java)。
+
 <a id="scope"></a>
 
 ## 范围、顺序与事务

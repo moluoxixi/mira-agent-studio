@@ -14,7 +14,7 @@
 
 ### BA05 入口清单
 
-从[工作台路由](../apps/web/src/router/routes.ts)、[Java 路由](../apps/api-java/src/main/java/io/mira/platform/Db03Server.java)、[Hono 路由](../apps/api-hono/src/http/platform.ts)、[平台接口](../platform/v1/README.md)和[独立网关](../docs/设计/MCP统一授权网关.md)逐版导出已登记方法与动作。覆盖登录与退出、设置、资源、试跑、正式任务与事件、文件与交付、节点、企业回告和运维。按页面及机器调用方逐一对表。拒绝时核对未新增的授权、队列、外发和结算。
+从[工作台路由](../apps/web/src/router/routes.ts)、[Java 路由](../apps/api-java/src/main/java/io/mira/platform/http/ControlServer.java)、[Hono 路由](../apps/api-hono/src/http/platform.ts)、[平台接口](../spec/control/README.md)和[独立网关](../docs/设计/MCP统一授权网关.md)逐版导出已登记方法与动作。覆盖登录与退出、设置、资源、试跑、正式任务与事件、文件与交付、节点、企业回告和运维。按页面及机器调用方逐一对表。拒绝时核对未新增的授权、队列、外发和结算。
 
 <a id="ba"></a>
 

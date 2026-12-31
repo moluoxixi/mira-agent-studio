@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 受理](../../apps/api-java/src/main/java/io/mira/platform/Db03Jobs.java)和 [Hono 受理](../../apps/api-hono/src/modules/jobs/public.ts)先核原提交可见性，再按摘要取回受理凭证。版本下线后，原凭证、答案阅读和新执行分别判权。[执行节点](../../apps/executor/src/transport/db03-runtime.ts)领取时由 [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)或 [Hono](../../apps/api-hono/src/modules/runtime/leases.ts)核任务和实例租约。
+- [Java 受理](../../apps/api-java/src/main/java/io/mira/platform/jobs/Jobs.java)和 [Hono 受理](../../apps/api-hono/src/modules/jobs/jobs.ts)先核原提交可见性，再按摘要取回受理凭证。版本下线后，原凭证、答案阅读和新执行分别判权。[执行节点](../../apps/executor/src/transport/db03-runtime.ts)领取时由 [Java](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java)或 [Hono](../../apps/api-hono/src/modules/runtime/leases.ts)核任务和实例租约。
 - [对话页](../../apps/web/src/modules/workbench/chat/pages/db03/index.vue)断线后沿用原提交号和原文，[任务客户端](../../apps/web/src/modules/workbench/tasks/client.ts)校验回执中的版本、使用依据和付款条件。用[任务用例](../../tests/platform/db03-jobs.test.mjs)、[租约用例](../../tests/platform/db03-runtime.test.mjs)和[提交交互](../../apps/web/tests/integration/tasks/db03-transport.integration.ts)核对并发、重启、撤权和原号回读。
 
 ## 存储、接口与约束

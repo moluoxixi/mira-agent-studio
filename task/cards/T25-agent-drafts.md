@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 草稿与题集](../../apps/api-java/src/main/java/io/mira/platform/Db03Agents.java)和 [Hono 草稿与题集](../../apps/api-hono/src/modules/release/agents.ts)分别校验稿号、作者和修订。助手共用题集，归档只作用于指定草稿。
+- [Java 草稿与题集](../../apps/api-java/src/main/java/io/mira/platform/release/Agents.java)和 [Hono 草稿与题集](../../apps/api-hono/src/modules/release/agents.ts)分别校验稿号、作者和修订。助手共用题集，归档只作用于指定草稿。
 - [草稿列表](../../apps/web/src/modules/workbench/agent/components/DraftList/index.vue)支持从本人发布的版本起稿、比较本人草稿的差异，[编辑器](../../apps/web/src/modules/workbench/agent/components/DraftEditor/index.vue)处理保存冲突和题集更新。用[编辑器测试](../../apps/web/src/modules/workbench/agent/studio.test.ts)和[双端发布用例](../../tests/platform/db03-release.test.mjs)核对默认值、旧修订和改题后重新取证。
 
 ## 存储、接口与约束

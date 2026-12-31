@@ -1,8 +1,8 @@
 import { isBrief } from '@mira/contracts/agent-brief'
-import { asObject, id, list, positive, type Db03Actor, type Json, type Views } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Content } from '../content/public.ts'
-import type { Db03Enterprise } from '../enterprise/public.ts'
+import type { Access } from '../access/public.ts'
+import type { Content } from '../content/public.ts'
+import { asObject, id, list, positive, type Actor, type Json, type Views } from '../core/public.ts'
+import type { Enterprise } from '../enterprise/public.ts'
 
 export function binding(source: string, agent: string, config: Json) {
   const model = asObject(config.model)
@@ -10,22 +10,22 @@ export function binding(source: string, agent: string, config: Json) {
 }
 
 export class AgentContent {
-  private readonly access: Db03Access
-  readonly content: Db03Content
-  readonly enterprise: Db03Enterprise | null
-  constructor(access: Db03Access, content: Db03Content, enterprise: Db03Enterprise | null) {
+  private readonly access: Access
+  readonly content: Content
+  readonly enterprise: Enterprise | null
+  constructor(access: Access, content: Content, enterprise: Enterprise | null) {
     this.access = access
     this.content = content
     this.enterprise = enterprise
   }
   config(
-    a: Db03Actor,
+    a: Actor,
     row: Views['AgentCandidateView'] | Views['AgentDraftView'] | Views['AgentReleaseView'],
   ): Json {
     return this.access.content(a, 'agent', row.content_id)
   }
 
-  instructions(a: Db03Actor, source: string, config: Json) {
+  instructions(a: Actor, source: string, config: Json) {
     let prompt =
       'soul' in config ? this.content.soulContext(a, source, config.soul) : String(config.prompt ?? '')
     const supplies =

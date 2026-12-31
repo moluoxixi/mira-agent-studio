@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-[Java 审计](../../apps/api-java/src/main/java/io/mira/platform/Db03Access.java)和 [Hono 审计](../../apps/api-hono/src/modules/access/access.ts)关联主体、动作、请求及摘要。[Java 见证](../../apps/api-java/src/main/java/io/mira/platform/Db03Witness.java)与 [Hono 见证](../../apps/api-hono/src/modules/core/witness.ts)独立检查恢复截止。按[恢复手册](../../platform/v1/operations.md#db03-同安装隔离恢复)和[过期副本用例](../../tests/platform/db03-core.test.mjs)复核旧快照。演练库只用本地见证，正式保全和备份证明由受信系统提供。
+[Java 审计](../../apps/api-java/src/main/java/io/mira/platform/access/Access.java)和 [Hono 审计](../../apps/api-hono/src/modules/access/access.ts)关联主体、动作、请求及摘要。[Java 见证](../../apps/api-java/src/main/java/io/mira/platform/core/Witness.java)与 [Hono 见证](../../apps/api-hono/src/modules/core/witness.ts)独立检查恢复截止。按[恢复手册](../../spec/control/operations.md#db03-同安装隔离恢复)和[过期副本用例](../../tests/platform/db03-core.test.mjs)复核旧快照。演练库只用本地见证，正式保全和备份证明由受信系统提供。
 
 ## 存储、接口与约束
 

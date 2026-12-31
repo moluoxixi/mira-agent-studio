@@ -231,13 +231,13 @@ Agent 只声明是否需要知识和所需能力。实际检索取当前租户�
 - [依赖交接](../../../../apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue`
 - [独立核题](../../../../apps/web/src/modules/workbench/agent/components/Checks/index.vue)　`apps/web/src/modules/workbench/agent/components/Checks/index.vue`
 - [升级稿](../../../../apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue)　`apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue`
-- [Java 创作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Creation.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Creation.java`
+- [Java 创作](../../../../apps/api-java/src/main/java/io/mira/platform/creation/Creation.java)　`apps/api-java/src/main/java/io/mira/platform/creation/Creation.java`
 - [Hono 创作](../../../../apps/api-hono/src/modules/creation/creation.ts)　`apps/api-hono/src/modules/creation/creation.ts`
-- [Java 匹配](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Matching.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Matching.java`
+- [Java 匹配](../../../../apps/api-java/src/main/java/io/mira/platform/matching/Matching.java)　`apps/api-java/src/main/java/io/mira/platform/matching/Matching.java`
 - [Hono 匹配](../../../../apps/api-hono/src/modules/matching/service.ts)　`apps/api-hono/src/modules/matching/service.ts`
-- [Java 草稿](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Agents.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Agents.java`
+- [Java 草稿](../../../../apps/api-java/src/main/java/io/mira/platform/release/Agents.java)　`apps/api-java/src/main/java/io/mira/platform/release/Agents.java`
 - [Hono 草稿](../../../../apps/api-hono/src/modules/release/agents.ts)　`apps/api-hono/src/modules/release/agents.ts`
-- [Java 发布](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Releases.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Releases.java`
+- [Java 发布](../../../../apps/api-java/src/main/java/io/mira/platform/release/Releases.java)　`apps/api-java/src/main/java/io/mira/platform/release/Releases.java`
 - [Hono 发布](../../../../apps/api-hono/src/modules/release/releases.ts)　`apps/api-hono/src/modules/release/releases.ts`
 - [双端发布](../../../../tests/platform/db03-release.test.mjs)　`tests/platform/db03-release.test.mjs`
 - [隔离试跑](../../../../tests/platform/db03-trial-check.test.mjs)　`tests/platform/db03-trial-check.test.mjs`

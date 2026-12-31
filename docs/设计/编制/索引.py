@@ -11,20 +11,8 @@ import sys
 D = Path(__file__).resolve().parents[1] / "技术设计"
 ROOT = D.parents[2]
 DEST = D / '22-工程索引'
-API = ROOT / 'apps/api/src'
 HONO = ROOT / 'apps/api-hono/src'
 WEB = ROOT / 'apps/web/src'
-OWNERS = {
-    'case-access':'原单访问', 'egress':'出站', 'job-events':'任务事件', 'job-review':'任务审核',
-    'library-access':'资源访问', 'operation-policy':'操作规则', 'recovery-drills':'恢复演练', 'recovery-guard':'恢复校验',
-    'authorization':'授权', 'actions':'团队变更', 'agents':'Agent', 'authoring':'AI 起草', 'billing':'用量与预算',
-    'catalog':'资源与 Soul', 'connections':'连接目录', 'execution':'运行环境', 'files':'文件',
-    'gateway':'网关', 'governance':'治理', 'home':'首页', 'identity':'身份', 'inbox':'待办与通知',
-    'jobs':'任务', 'knowledge':'知识库', 'logs':'日志与记录', 'mcp':'MCP 服务', 'models':'模型',
-    'operations':'业务动作', 'platform':'平台与环境', 'quality':'质量与审批', 'recovery':'恢复',
-    'retention':'保留策略', 'runtime':'实际执行', 'sessions':'会话与登录', 'skills':'Skills',
-    'staff':'数字员工', 'tasks':'任务', 'teams':'团队', 'tenant-knowledge':'企业服务', 'verification':'数据核验', 'workroom':'对话',
-}
 def sources(base):
     return sorted(p for p in base.rglob('*.ts') if not p.name.endswith(('.test.ts','.d.ts')))
 
@@ -110,10 +98,9 @@ def pages():
                 common.append([link(area),'、'.join(link(file,file.relative_to(area).as_posix()) for file in files)])
     save('01-页面与组件',entries+[table(['目录','组件与基础实现'],common)])
 
-JAVA = ROOT/'apps/api-java/src/main/java/io/mira/platform/Main.java'
+JAVA = ROOT/'apps/api-java/src/main/java/io/mira/platform'
 
 def routes():
-    operations=[]
     app=HONO/'http/app.ts'
     if "app.get('/healthz'," not in read(app):
         raise ValueError('请核对 Hono 存活检查路径')
@@ -126,71 +113,50 @@ def routes():
         ('已装领域动作',['POST /api/v1/:domain/:operation']),
     ]
     paths=[item.split()[1] for _,entries in common for item in entries if ':' not in item]
-    for source in [JAVA.with_name('Db03Server.java'), HONO/'http/platform.ts']:
+    for source in [JAVA/'http/ControlServer.java', HONO/'http/platform.ts']:
         text=read(source)
         for route in paths:
             if not any(mark+route+mark in text for mark in ["'",'"']):
                 raise ValueError(f'请核对 {source.name} 的 {route}')
-    for area in sorted((API/'modules').iterdir()):
-        if not area.is_dir():continue
-        for p in sources(area):
-            matches=re.findall(r"\bop\s*(?:===|!==)\s*'([A-Za-z][\w.-]*)'",read(p))
-            if matches:
-                operations.append([OWNERS[area.name],link(p),join(sorted(set(matches)))])
     save('02-接口与操作',[
         '## DB03 两个独立入口',
-        'Java 使用 '+link(JAVA.with_name('Db03Server.java'))+' 和 '+link(JAVA.with_name('Db03Business.java'))+' 注册当前安装的操作。Hono 的 '+link(app)+' 在无安装配置时只注册 '+code('GET /healthz')+'。配置完整后由 '+link(HONO/'bootstrap/platform.ts')+' 独立装配 '+link(HONO/'http/platform.ts')+'，两端都从本端控制库核对权限。下表只列共同工作台路径，安装条件和已开放的动作须同时核对领域注册与当前授权。',
+        'Java 使用 '+link(JAVA/'http/ControlServer.java')+' 和 '+link(JAVA/'http/BusinessModules.java')+' 注册当前安装的操作。Hono 的 '+link(app)+' 在无安装配置时只注册 '+code('GET /healthz')+'。配置完整后由 '+link(HONO/'bootstrap/platform.ts')+' 独立装配 '+link(HONO/'http/platform.ts')+'，两端都从本端控制库核对权限。下表只列共同工作台路径，安装条件和已开放的动作须同时核对领域注册与当前授权。',
         table(['工作台动作','两端共同路径'],[[label,join(entries)] for label,entries in common]),
-        '## TypeScript 业务库的操作名',
-        '下表定位服务端与 op 直接比较的字符串，包含相等、排除和分支检查。这些操作没有 HTTP 入口。动态分派、集合判断和协议方法不在这一摘录内，不能把它当作可调用动作的白名单。',
-        table(['模块','实现','比较的操作名'],operations)])
+        '应用操作按安装范围注册。先在 '+link(ROOT/'spec/control/capabilities.json')+' 核对依赖，再按上表定位所选后端的请求入口。'
+    ])
 
-
-def columns(sql, offset):
-    level=1
-    start=offset
-    for n in range(offset,len(sql)):
-        c=sql[n]
-        if c=='(':level+=1
-        if c==')':level-=1
-        if (level==1 and c==',') or not level:
-            yield ' '.join(sql[start:n].split())
-            if not level: return
-            start=n+1
-    raise ValueError('未找到建表语句结尾')
 
 def schema():
-    inventory=API/'infrastructure/storage/tables.ts'
-    names=set(re.findall(r"'(\w+)'",read(inventory)))
-    rows=[]
-    for p in sources(API):
-        text=read(p)
-        for m in re.finditer(r"CREATE (?:VIRTUAL )?TABLE (?:IF NOT EXISTS )?(\w+)\s*(?:USING fts5)?\s*\(",text,re.I):
-            k=m.group(1)
-            if k=='recoveryUpgradeProbe': continue
-            role='业务投影' if k in names else ('检索索引' if k=='passages' else '中心存储')
-            statements=list(columns(text,m.end()))
-            items=[]
-            for v in statements:
-                if v.startswith(('PRIMARY ','CONSTRAINT ','UNIQUE','FOREIGN ','CHECK','tokenize=')):continue
-                items.append(v.split()[0])
-            pk=next((v for v in statements if v.startswith('PRIMARY KEY')),None)
-            keys=pk.partition('(')[2].split(')')[0].replace(' ','').split(',') if pk else [v.split()[0] for v in statements if 'PRIMARY KEY' in v]
-            rows.append([code(k)+' · '+role,join(items),join(keys),link(p)])
-            names.discard(k)
-    if names:raise ValueError(names)
-    db03=ROOT/'platform/v1/migrations/db03'
+    db03=ROOT/'spec/control'
+    dependencies=json.loads(read(db03/'capabilities.json'))
     domains=defaultdict(list)
     for item in json.loads(read(db03/'manifest.json'))['files']:
         path=db03/item['name']
         domains[path.parent.name].append(path)
+    if set(dependencies)!=domains.keys()-{'core'}:raise ValueError('能力依赖图与迁移清单不一致')
+    def prerequisites(name):
+        if name=='core':return '必装'
+        rule=dependencies[name]
+        if 'anyOf' in rule:return '至少一项 · '+join(rule['anyOf'])
+        return join(rule['allOf']) or '无'
+    stores=[]
+    for name in domains:
+        matches=list(JAVA.glob('*/'+name.capitalize()+'Store.java'))
+        if len(matches)!=1:raise ValueError('请核对仓储归属 '+name)
+        store=matches[0]
+        owner=store.parent.name
+        adapter=HONO/'modules'/owner/'store.generated.ts'
+        if 'export class '+store.stem+' {' not in read(adapter):raise ValueError('双端仓储归属不一致 '+name)
+        stores.append([code(name),link(store,owner+'/'+store.name),link(adapter,owner+'/'+adapter.name)])
     parts=['## DB03 有序迁移与命名语句',
-           '两端从 '+link(db03/'manifest.json')+' 按安装能力和依赖关系选择同一份定义。启动、重开及见证要求见 '+link(ROOT/'platform/v1/db03.md')+'。',
+           '两端按 '+link(db03/'capabilities.json')+' 校验显式启用的能力，按 '+link(db03/'manifest.json')+' 的登记顺序执行迁移。核心库随安装建立。除标有“至少一项”的组合外，直接前置项均须启用。启动、重开及见证要求见 '+link(db03/'db03.md')+'。',
            '每域以 '+code('queries.json')+' 表达查询与命令，由 '+link(ROOT/'platform/tools/db03-manifest.mjs')+' 复核两端仓储和生成的语句。安装维护与业务访问的划分见 '+link(ROOT/'task/evidence/db03/操作清单.csv')+'。',
-           table(['领域','查询对象','按清单排序的脚本'],[[code(name),link(db03/name/'queries.json'),links(files)] for name,files in domains.items()]),
-           '## TypeScript 业务库存储',
-           '列名来自各模块的初始建表语句，主键一列只包含显式主键。完整约束、唯一索引、触发器及后续升级请打开对应文件。业务投影范围由 '+link(inventory)+' 维护。中心模式由 PostgreSQL 保存业务投影及安装信息，检索索引可重建。编码在 body 等列中的属性继续看共享类型和各模块的读写转换。',
-           '## 物理表与投影',table(['表与用途','初始列','显式主键','定义'],sorted(rows))]
+           table(['领域','直接前置','查询对象','按清单排序的脚本'],[
+               [code(name),prerequisites(name),
+                link(db03/'domains'/name/'queries.json'),links(files)] for name,files in domains.items()]),
+           '## 控制面领域仓储',
+           '按'+link(ROOT/'platform/tools/db03-domains.ts','领域映射')+'生成同模块私有仓储。多个安装单元可以归同一模块，各自的启用条件和迁移顺序保持独立。跨域服务见 '+link(JAVA/'http/BusinessModules.java')+' 与 '+link(HONO/'bootstrap/platform.ts')+'。查询只能经领域仓储使用本端的绑定接口。',
+           table(['安装单元','Java · 相对 io/mira/platform/','Hono · 相对 src/modules/'],stores)]
     for key,label in [('contracts','跨应用契约'),('domain','共享领域类型与计算'),('runner','执行器与调度')]:
         base=ROOT/'packages'/key/'src'
         entries=[]
@@ -204,11 +170,6 @@ def schema():
     save('03-数据与契约',parts)
 
 ENV = """MIRA_HONO_PORT|Hono 回环端口，默认 4311
-MIRA_DATA_DIR|本地运行数据和默认模型所在目录
-MIRA_MODEL_FILE|指定本机推理模型
-MIRA_BACKUP_DIR|本地备份目的目录
-MIRA_RECOVERY_LEDGER_DIR|恢复记录所在目录
-MIRA_STUDIO_PLATFORM|保留的 TS 业务库使用的企业映射文件
 MIRA_ACCESS_HOME|授权联验私有目录，其下使用 java 子目录
 MIRA_AUTH_PORT|初始化端口基数，Java 工作台端口为该值加 10
 MIRA_INVENTORY_ROOT|独立仓储工程目录
@@ -224,90 +185,39 @@ MIRA_CATALOG_METRICS|仅演练模式启用目录测量输出
 MIRA_OIDC_KEY|本地身份联验使用的客户端密钥引用
 MIRA_IDENTITY_EVENTS_KEY|本地身份事件投递的核验密钥引用
 MIRA_DB03_GATEWAY_CONFIG|独立网关的受信安装配置文件路径
+MIRA_GATEWAY_PORT|独立网关监听端口
 MIRA_TEST_REMINDER|本机企业提醒回环使用的演练凭据名前缀
 MIRA_DB03_WITNESS_DB|DB03 同安装的独立见证库
 MIRA_DB03_GUARD_KEY|保全和备份证明的独立核验材料
 MIRA_DB03_JOURNAL_KEY|DB03 恢复变更日志密钥，与控制库密钥分开
+MIRA_DB03_INSTALLATION|离线恢复核验的原安装标识
+MIRA_DB03_BACKEND|离线恢复的原后端类型
+MIRA_DB03_OPERATOR|恢复操作员标识
+MIRA_DB03_CONFIRM_REHEARSAL|确认当前环境仅用于隔离演练
+MIRA_DB03_|恢复工具密钥变量前缀，按控制、日志、备份、审批四种用途分别提供
 MIRA_DB03_REHEARSAL_|按 E1 至 E4 分项指定的本机演练范围摘要，后缀含组合编号与 _SCOPE
 MIRA_SANDBOX|启用及选择隔离模式
 MIRA_SANDBOX_LIMIT|并行沙箱上限
 MIRA_WARM_MIN|预热池下限
 MIRA_WARM_MAX|预热池上限
-MIRA_WORKERS|独立节点目录和连接信息
-MIRA_WORKER_IMAGE|执行镜像标识
 MIRA_WORKER_NAME|单个执行节点名
 MIRA_WORKER_KEY|执行节点与控制端的认证配置
 MIRA_WORKER_PORT|执行节点监听端口
 MIRA_WORKER_DIR|执行节点独立运行目录
-MIRA_NOTICE_TERMINAL|任务终态通知开关
-MIRA_NOTICE_DIRECTORY|通知收件人与目录
-MIRA_NOTICE_URL|投递服务地址
-MIRA_NOTICE_KEY|通知投递认证
-MIRA_RUN_TIMEOUT_MS|单次执行的时间上限，毫秒
 MIRA_DOCKER_HOST|隔离服务使用的容器引擎
-MIRA_REQUIRE_LOGIN|要求登录的部署模式
-MIRA_ORIGIN|业务库中受信部署的来源地址
-MIRA_SESSION_HOURS|会话有效时间，小时
-MIRA_OPERATORS|部署管理员名单
-MIRA_MASTER_KEY|保护持久配置所用的主密钥
-MIRA_OIDC_ISSUER|企业身份提供方
-MIRA_OIDC_CLIENT_ID|登录应用标识
-MIRA_OIDC_CLIENT_SECRET|登录应用认证配置
-MIRA_KEYCLOAK_ROUTES|企业身份交换路由
-MIRA_A2A_TRACING|跨服务跟踪选项
-MIRA_BROKER_URL|业务身份代理地址
-MIRA_BROKER_KEY|代理访问认证
-MIRA_BROKER_ROUTES|身份代理的交换规则
-MIRA_BROKER_TARGETS|允许交换的目标
-MIRA_BROKER_APPROVAL_TARGETS|可在已固定地址的个人写操作换票时接收复核人和输入摘要的目标，默认关闭
-MIRA_BROKER_ALLOW_LOCAL|本地身份使用代理的开关
-MIRA_BROKER_ALLOW_EMPLOYEES|数字员工使用代理的开关
-MIRA_DELEGATION_KEY|委托声明的认证配置
-MIRA_DELEGATION_URL|委托服务地址
-RESPONSES_BASE_URL|外部模型接口根地址
-RESPONSES_MODEL|外部模型标识
-RESPONSES_API_KEY|外部模型调用认证
-RESPONSES_TEAMS|可用团队范围
-MIRA_MCP|接入的上游 MCP 服务配置
-MANUAL_TOKEN|示例上游服务中 tokenEnv 所引用的自定义名称
-MIRA_MCP_APPLICATIONS|对外服务的应用、身份、工具与业务目标目录
-MIRA_MCP_ISSUER_KEY_|按配置添加后缀的签发方认证变量前缀
-MIRA_GATEWAY_MODE|网关联调模式选项
-MIRA_GATEWAY_TRUST|网关联调信任关系
-MIRA_GATEWAY_SECRET_|按目标配置的网关联调变量前缀
-MIRA_STORAGE_ID|中心存储和队列的部署标识
-MIRA_PG_HOST|PostgreSQL 地址
-MIRA_PG_PORT|PostgreSQL 端口
-MIRA_PG_DATABASE|PostgreSQL 库名
-MIRA_PG_USER|PostgreSQL 账号
-MIRA_PG_PASSWORD|PostgreSQL 账号认证
-MIRA_S3_URL|对象存储服务地址
-MIRA_S3_REGION|对象存储区域
-MIRA_S3_BUCKET|对象存储桶
-MIRA_S3_ACCESS|对象存储访问标识
-MIRA_S3_SECRET|对象存储访问认证
-MIRA_REDIS_HOST|队列后端地址
-MIRA_REDIS_PORT|队列后端端口
-MIRA_REDIS_USER|队列后端账号
-MIRA_REDIS_PASSWORD|队列后端认证
-MIRA_BAO_URL|OpenBao 连接地址
-MIRA_BAO_PATH|OpenBao 中的配置路径
-MIRA_BAO_TOKEN|OpenBao 认证变量的处理边界
-MIRA_BAO_TOKEN_FILE|OpenBao 只读令牌文件的路径
-MIRA_OTLP_URL|跟踪数据接收地址
-MIRA_OTLP_TOKEN|跟踪数据投递认证
-MIRA_LANGFUSE_URL|Langfuse 接收地址
-MIRA_LANGFUSE_PUBLIC|Langfuse 项目标识
-MIRA_LANGFUSE_SECRET|Langfuse 项目认证
+MIRA_REQUIRE_LOGIN|登录限制开启时拒绝本机文字执行
+MIRA_ORIGIN|设置外部入口时拒绝本机文字执行
 MIRA_DIST|覆盖网页构建目录
 MIRA_ACCEPTANCE_BUILD|验证过程选用的构建产物
 MIRA_ACCEPTANCE_ID|单次验证的内部标识
-MIRA_TEST_SANDBOX|测试过程中的隔离配置"""
+MIRA_TEST_DB03_BACKEND|对照测试指定的独立后端
+MIRA_TEST_DB03_GROUP|对照测试组名
+MIRA_TEST_DB03_RUN|对照测试运行标识"""
 def parameters():
     names=dict(x.split('|') for x in ENV.splitlines())
     mentions=defaultdict(set)
-    files=[ROOT/'scripts/authorization.mjs', *JAVA.parent.rglob('*.java')]
-    for base in [API,HONO,ROOT/'apps/executor/src',ROOT/'packages/runner/src',ROOT/'packages/domain/src',ROOT/'scripts']:
+    files=[*(ROOT/'scripts').glob('*.mjs'),ROOT/'platform/tools/db03-backup.mjs',*JAVA.rglob('*.java')]
+    for base in [HONO,*sorted((ROOT/'services').glob('*/src')),ROOT/'apps/executor/src',ROOT/'packages/runner/src',ROOT/'packages/domain/src',ROOT/'scripts']:
         files.extend(sources(base))
     for p in files:
         for key in re.findall(r'\b((?:MIRA_|RESPONSES_)[A-Z0-9_]+)\b|\bprocess\.env\.(PORT)\b',read(p)):
@@ -316,10 +226,10 @@ def parameters():
                 mentions[key[0] or key[1]].add(p)
     example=ROOT/'.env.example'
     prescribed=set(re.findall(r'^#?\s*([A-Z][A-Z0-9_]+)=',read(example),re.M))
-    missing=(set(mentions)|prescribed)-names.keys()-{'MIRA_REDIS_','MIRA_PG_','MIRA_S3_'}
+    missing=(set(mentions)|prescribed)-names.keys()
     if missing:raise ValueError(missing)
     parts=['参考 '+link(example)+' 了解公开样例。此处只列配置名、用途和直接提及它的源码文件。文件中可能执行读取、校验、清理或转发。自定义引用名由部署指定。前缀条目需要补全后缀。不会读取本机实际配置。']
-    groups={'MIRA_HONO_PORT':'入口、模型文件与运行目录','MIRA_STUDIO_PLATFORM':'工作台与企业服务','MIRA_SANDBOX':'执行环境与通知','MIRA_REQUIRE_LOGIN':'会话和企业身份','MIRA_A2A_TRACING':'远端协作与业务身份','RESPONSES_BASE_URL':'模型与 MCP','MIRA_STORAGE_ID':'中心部署','MIRA_OTLP_URL':'观测','MIRA_DIST':'构建与测试内部变量'}
+    groups={'MIRA_HONO_PORT': '服务入口与安装', 'MIRA_DB03_INSTALLATION': '离线恢复', 'MIRA_SANDBOX': '执行环境', 'MIRA_DIST': '构建与验收'}
     rows=[]
     for key,desc in names.items():
         if key in groups:
@@ -351,15 +261,15 @@ def tests():
         ['npm run test:matching','冻结样本、双端两档独立安装、回放及目录压力','Java 包、Hono 构建、本地网关和空白验收目录'],
         ['npm run test:integration','回环和跨进程交互','允许本机子进程及监听'],
         ['npm run test:local','本机模型','本地推理文件及运行依赖'],
-        ['npm run test:isolated','模型、隔离和进程','容器引擎、执行镜像与本机模型'],
-        ['npm run test:stack','存储、密钥与执行环境','容器与服务镜像'],
+        ['npm run test:isolated','节点接管、工作区隔离和回收','容器引擎与执行镜像'],
+        ['npm run test:stack','验收中断与资源回收','容器引擎与 Redis 镜像'],
         ['npm run test:hono','Hono 存活检查、无配置拒绝和 DB03 模块测试','Node.js 24'],
         ['npm run authorization:verify','独立授权与仓储，Java、Hono 各跑 DB03 授权用例','JDK 21、Maven 3.9、独立仓储工程'],
-        ['npm run verify','常规、本机、隔离、服务组合','本机模型和服务镜像，不含已移除的 HTTP 全链路用例'],
+        ['npm run verify','常规、本机推理、节点隔离与资源回收','本机模型、容器引擎与执行镜像'],
     ]
     parts=['以 '+link(ROOT/'scripts/test-suites.ts')+' 定义的归属和 '+link(ROOT/'scripts/run-tests.ts')+' 的发现结果为准。各套件合计覆盖 '+str(len(unique))+' 个 TypeScript 测试文件。平台命令另核两端独立启动、恢复和同组样本。单列的 Node.js 和 Java 专项文件不计入上述数量。下表描述的是选择范围，与执行结果无关。',
        '## 组合命令',table(['命令','选择范围','环境条件'],[[code(c),s,d] for c,s,d in rows]),
-       '各工作区和专项套件还可用 '+code('npm run test:名称')+' 单独执行。例如 '+code('npm run test:web')+'、'+code('npm run test:api')+'、'+code('npm run test:architecture')+'。完整名称见 '+link(ROOT/'package.json')+'。']
+       '各工作区和专项套件还可用 '+code('npm run test:名称')+' 单独执行。例如 '+code('npm run test:web')+'、'+code('npm run test:hono')+'、'+code('npm run test:architecture')+'。完整名称见 '+link(ROOT/'package.json')+'。']
     groups=defaultdict(list)
     for file in sorted(unique):
         major=file.split('/')

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [独立节点](../../apps/executor/src/transport/db03-runtime.ts)通过[演练进程](../../packages/runner/src/rehearsal.ts)核线程与末位，按[帧协议](../../packages/runner/src/runtime-protocol.ts)和[回执校验](../../packages/runner/src/worker-wire.ts)处理当轮输入输出。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java)与 [Hono](../../apps/api-hono/src/modules/runtime/turns.ts)复核历史授权和输入摘要。[双端恢复回归](../../tests/platform/harness-resume.test.mjs)核换节点后的输入与答案。
+- [独立节点](../../apps/executor/src/transport/db03-runtime.ts)通过[演练进程](../../packages/runner/src/rehearsal.ts)核线程与末位，按[帧协议](../../packages/runner/src/runtime-protocol.ts)和[回执校验](../../packages/runner/src/worker-wire.ts)处理当轮输入输出。[Java](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeTurns.java)与 [Hono](../../apps/api-hono/src/modules/runtime/turns.ts)复核历史授权和输入摘要。[双端恢复回归](../../tests/platform/harness-resume.test.mjs)核换节点后的输入与答案。
 - [原生恢复程序](../../deploy/sandbox/native.py)在新 Home 中重建获准日志。[隔离容器用例](../../tests/isolation/harness-resume.integration.ts)分别核 Codex、DSH 的原生号、末位和模型替身实际收到的历史。
 
 DB03 协议演练与隔离容器的原生恢复分别取证。真实套件和模型入口按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 SA31–36 逐组合复验。

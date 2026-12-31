@@ -3,7 +3,7 @@ export { docker } from '../../scripts/testing/docker.ts'
 import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, chmodSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import type { TestContext } from 'node:test'
 import { makeRunner } from '@mira/runner/controller'
@@ -15,8 +15,7 @@ const images = JSON.parse(
 const acceptance = process.env.MIRA_ACCEPTANCE_ID
 const runLabel =
   acceptance && /^[0-9a-f]{32}$/.test(acceptance) ? ['--label', 'io.mira.acceptance=' + acceptance] : []
-export const secret = () => randomBytes(24).toString('hex')
-const nonce = () => secret().slice(0, 10)
+const nonce = () => randomBytes(5).toString('hex')
 export async function until<T>(
   name: string,
   fn: () => Promise<T | undefined | false>,
@@ -31,20 +30,6 @@ export async function until<T>(
   }
   throw Error('等待超时 · ' + name)
 }
-export const live = (url: string, ms?: number, expect = (r: Response) => r.ok) =>
-  until(
-    url,
-    async () => {
-      try {
-        const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(4000) })
-        await r.body?.cancel()
-        return expect(r)
-      } catch {
-        return false
-      }
-    },
-    ms,
-  )
 // Resolve missing dependencies outside timed scenarios. Every service is still pinned at launch.
 async function ensureImage(image: string, report: (msg: string) => void) {
   const ref = images[image]
@@ -60,23 +45,7 @@ async function ensureImage(image: string, report: (msg: string) => void) {
   return { ref, pin }
 }
 export async function prepareComponents() {
-  const list = ['postgres', 'minio', 'redis', 'openbao']
-  console.log('核对存储与执行环境测试需要的 ' + list.length + ' 个固定镜像。首次准备需要较多空间和下载时间。')
-  for (const name of list) await ensureImage(name, console.log)
-  console.log('联调镜像已就绪。')
-}
-type Settings = {
-  env?: Record<string, string>
-  cmd?: string[]
-  mem?: number
-  ports?: number[]
-  mounts?: [string, string][]
-}
-type Service = {
-  id: string
-  port: (internal: number) => number
-  url: string
-  remove: () => Promise<void>
+  await ensureImage('redis', console.log)
 }
 export class Lab {
   readonly label = 'mira-test-' + nonce()
@@ -113,20 +82,13 @@ export class Lab {
       if (failures.length) throw Error(this.label + ' 有 ' + failures.length + ' 个验收资源未能正常回收')
     })())
   }
-  file(name: string, data: string, readable = false) {
-    if (!/^[\w.-]+$/.test(name)) throw Error('无效文件名')
-    const path = join(this.root, name)
-    writeFileSync(path, data, { mode: 0o600 })
-    // Only non-root service containers need read access. Parent directory is mode 0700.
-    if (readable) chmodSync(path, 0o644)
-    return path
-  }
   sandbox() {
     const s = makeRunner(this.root, 'opensandbox')!
     this.after(() => s.shutdown())
     return s
   }
-  async service(image: string, opts: Settings = {}): Promise<Service> {
+  async service() {
+    const image = 'redis'
     const { ref, pin } = await ensureImage(image, (msg) => this.t.diagnostic(msg))
     if (!this.network) {
       this.network = await docker(
@@ -139,12 +101,6 @@ export class Lab {
       )
     }
     const name = this.label + '-' + image
-    const values = Object.entries(opts.env || {}).map(([k, v]) => {
-      if (!/^[\w.]+$/.test(k) || /[\r\n\0]/.test(v)) throw Error('不支持的环境字段 ' + k)
-      return k + '=' + v
-    })
-    const envfile = this.file(image + '.env', values.join('\n') + '\n')
-    const ports = opts.ports || []
     const id = await docker(
       'run',
       '-d',
@@ -159,21 +115,13 @@ export class Lab {
       this.network,
       '--network-alias',
       image,
-      '--env-file',
-      envfile,
       '--memory',
-      String(opts.mem || 1024) + 'm',
+      '160m',
       '--log-opt',
       'max-size=4m',
       '--log-opt',
       'max-file=1',
-      ...ports.flatMap((p) => ['-p', '127.0.0.1::' + p]),
-      ...(opts.mounts || []).flatMap(([src, target]) => [
-        '--mount',
-        'type=bind,source=' + src + ',target=' + target + ',readonly',
-      ]),
       pin,
-      ...(opts.cmd || []),
     )
     if (!/^[0-9a-f]{64}$/.test(id)) throw Error('未能获得容器标识')
     let removed = false
@@ -192,18 +140,7 @@ export class Lab {
       removed = true
     }
     this.after(remove)
-    const mapping = new Map<number, number>()
-    for (const port of ports) {
-      const target = await docker('port', id, String(port) + '/tcp')
-      if (!/^127\.0\.0\.1:\d+$/.test(target)) throw Error('验收服务需要绑定回环地址')
-      mapping.set(port, Number(target.split(':')[1]))
-    }
     console.log('启动 ' + ref.split('@')[0])
-    return {
-      id,
-      port: (n) => mapping.get(n)!,
-      url: ports.length ? 'http://127.0.0.1:' + mapping.get(ports[0]) : '',
-      remove,
-    }
+    return { id }
   }
 }

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 协作](../../apps/api-java/src/main/java/io/mira/platform/Db03Collaboration.java)与 [Hono 协作](../../apps/api-hono/src/modules/collaboration/public.ts)按助手身份判环，按发布版、授权依据和顺序复核。[Java 子运行](../../apps/api-java/src/main/java/io/mira/platform/Db03ChildRuns.java)与 [Hono 子运行](../../apps/api-hono/src/modules/collaboration/children.ts)记录子实例的占用、等待和释放。
+- [Java 协作](../../apps/api-java/src/main/java/io/mira/platform/collaboration/Collaboration.java)与 [Hono 协作](../../apps/api-hono/src/modules/collaboration/collaboration.ts)按助手身份判环，按发布版、授权依据和顺序复核。[Java 子运行](../../apps/api-java/src/main/java/io/mira/platform/collaboration/ChildRuns.java)与 [Hono 子运行](../../apps/api-hono/src/modules/collaboration/children.ts)记录子实例的占用、等待和释放。
 - [草稿资源](../../apps/web/src/modules/workbench/agent/components/DraftResources/index.vue)配置顺序和必经项，[任务详情](../../apps/web/src/modules/workbench/tasks/pages/db03/index.vue)分列父子费用与释放状态。[协作用例](../../tests/platform/db03-collab.test.mjs)核对撤权、原委托续办和必经复核。[任务详情交互](../../apps/web/tests/integration/tasks/db03-transport.integration.ts)另核断流补读、迟到帧与失权清屏。本地只传回限定结论，跨节点隔离另验。
 
 ## 存储、接口与约束

@@ -1,21 +1,22 @@
 import type { Views } from '../core/public.ts'
 import {
-  space,
-  requiredColumn,
   Database,
   Failure,
   changed,
   found,
   hash,
   id,
+  requiredColumn,
   shape,
+  space,
   string,
   text,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import { RuntimePart, state, type RuntimeService } from './service.ts'
 import type { Leases } from './leases.ts'
+import { RuntimePart, state, type RuntimeService } from './service.ts'
+import { RuntimeStore } from './store.generated.ts'
 
 type Input = { job: string; question: string; prompt: string; synthetic: boolean }
 
@@ -33,26 +34,27 @@ function inventory(prompt: string) {
 
 // Only data read under current authorization enters a prompt. A node cannot supply business content.
 export class Turns extends RuntimePart {
+  readonly #runtimeStore = new RuntimeStore(this.db)
   private readonly leases: Leases
   constructor(runtime: RuntimeService, leases: Leases) {
     super(runtime)
     this.leases = leases
   }
 
-  sample(a: Db03Actor, job: string, input: Json) {
+  sample(a: Actor, job: string, input: Json) {
     const question = 'question' in input ? text(input, 'question', 2048) : 'inventory'
     const note = 'privateNote' in input ? text(input, 'privateNote', 2048) : 'stock=0'
     if (!/^stock=[0-9]{1,9}$/.test(note)) throw Failure.invalid()
     const ref = this.access.putContent(a, 'runtime.sample', { question, note })
     changed(
-      this.db.runtime.runtimeSample({ tenantId: a.tenant, spaceId: space(a), jobId: job, contentId: ref }),
+      this.#runtimeStore.runtimeSample({ tenantId: a.tenant, spaceId: space(a), jobId: job, contentId: ref }),
     )
   }
 
-  inspect(a: Db03Actor, input: Json) {
+  inspect(a: Actor, input: Json) {
     shape(input, 'jobId')
     const r = found(
-      this.db.runtime.runtimeInspect({
+      this.#runtimeStore.runtimeInspect({
         tenantId: a.tenant,
         spaceId: space(a),
         ownerId: a.actor,
@@ -69,11 +71,11 @@ export class Turns extends RuntimePart {
     }
   }
 
-  private prepare(a: Db03Actor, r: Views['RuntimeActiveView']): Input {
+  private prepare(a: Actor, r: Views['RuntimeActiveView']): Input {
     const job = r.job_id,
       synthetic = r.synthetic === 1
     if (!synthetic && !this.jobs) throw Failure.unavailable()
-    const history = this.db.runtime.runtimeHistory({
+    const history = this.#runtimeStore.runtimeHistory({
       tenantId: a.tenant,
       spaceId: space(a),
       workspaceId: r.workspace_id,
@@ -93,7 +95,7 @@ export class Turns extends RuntimePart {
     let question: string
     if (synthetic) {
       const sample = found(
-        this.db.runtime.runtimeExample({ tenantId: a.tenant, spaceId: space(a), jobId: job }),
+        this.#runtimeStore.runtimeExample({ tenantId: a.tenant, spaceId: space(a), jobId: job }),
       )
       const data = this.access.content(a, 'runtime.sample', sample.content_id)
       question = string(data, 'question')
@@ -105,13 +107,13 @@ export class Turns extends RuntimePart {
     return { job, question, prompt, synthetic }
   }
 
-  context(a: Db03Actor, r: Views['RuntimeActiveView']) {
+  context(a: Actor, r: Views['RuntimeActiveView']) {
     available(r)
     const { prompt } = this.prepare(a, r)
     return { prompt, digest: hash(prompt) }
   }
 
-  async generate(a: Db03Actor, input: Json) {
+  async generate(a: Actor, input: Json) {
     shape(input, 'requestId', 'ticket', 'digest')
     const digest = id(input, 'digest'),
       t = a.tenant,
@@ -123,7 +125,7 @@ export class Turns extends RuntimePart {
       const data = this.prepare(a, r)
       state(digest === hash(data.prompt))
       changed(
-        this.db.runtime.runtimeTurn({
+        this.#runtimeStore.runtimeTurn({
           tenantId: t,
           spaceId: s,
           runId: r.run_id,
@@ -150,7 +152,7 @@ export class Turns extends RuntimePart {
       state(hash(current.prompt) === digest)
       let answer: string
       if (!source) {
-        const result = found(this.db.runtime.runtimeResult({ tenantId: t, spaceId: s, runId: run }))
+        const result = found(this.#runtimeStore.runtimeResult({ tenantId: t, spaceId: s, runId: run }))
         state(r.state === 'answered' && result.result_id != null)
         answer = string(this.access.content(a, 'runtime.answer', result.result_id), 'answer')
       } else {
@@ -171,7 +173,7 @@ export class Turns extends RuntimePart {
         }
         const ref = this.access.putContent(a, 'runtime.answer', body)
         changed(
-          this.db.runtime.runtimeAnswer({
+          this.#runtimeStore.runtimeAnswer({
             resultId: ref,
             resultHash: hash(answer),
             tenantId: t,
@@ -186,14 +188,16 @@ export class Turns extends RuntimePart {
     })
   }
 
-  freeze(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
+  freeze(a: Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'answerDigest')
     state(r.state === 'answered')
     const run = r.run_id
-    const result = found(this.db.runtime.runtimeResult({ tenantId: a.tenant, spaceId: space(a), runId: run }))
+    const result = found(
+      this.#runtimeStore.runtimeResult({ tenantId: a.tenant, spaceId: space(a), runId: run }),
+    )
     state(id(input, 'answerDigest') === result.result_hash)
     changed(
-      this.db.runtime.runtimeFinish({
+      this.#runtimeStore.runtimeFinish({
         tenantId: a.tenant,
         spaceId: space(a),
         runId: run,
@@ -205,19 +209,19 @@ export class Turns extends RuntimePart {
     return { state: 'finalizing' }
   }
 
-  complete(a: Db03Actor, r: Views['RuntimeActiveView']) {
+  complete(a: Actor, r: Views['RuntimeActiveView']) {
     this.leases.owner(r)
     state(r.finish_kind === 'complete' && r.version === r.base_version)
     const t = a.tenant,
       s = space(a),
       run = r.run_id
-    const result = found(this.db.runtime.runtimeResult({ tenantId: t, spaceId: s, runId: run }))
+    const result = found(this.#runtimeStore.runtimeResult({ tenantId: t, spaceId: s, runId: run }))
     state(result.request_hash === hash(this.prepare(a, r).prompt))
     const saved = found(
-      this.db.runtime.runtimeCandidate({ tenantId: t, spaceId: s, copyId: r.candidate_id, runId: run }),
+      this.#runtimeStore.runtimeCandidate({ tenantId: t, spaceId: s, copyId: r.candidate_id, runId: run }),
     )
     changed(
-      this.db.runtime.runtimeCheckpoint({
+      this.#runtimeStore.runtimeCheckpoint({
         tenantId: t,
         spaceId: s,
         workspaceId: r.workspace_id,
@@ -229,7 +233,7 @@ export class Turns extends RuntimePart {
       }),
     )
     changed(
-      this.db.runtime.runtimePublish({
+      this.#runtimeStore.runtimePublish({
         tenantId: t,
         spaceId: s,
         workspaceId: r.workspace_id,

@@ -4,8 +4,8 @@ import { readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = fileURLToPath(new URL('../v1/migrations/db03/', import.meta.url))
-const destination = join(root, 'manifest.json')
+const root = fileURLToPath(new URL('../../spec/control/domains/', import.meta.url))
+const destination = join(root, '..', 'manifest.json')
 const domains = readdirSync(root, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => d.name)
@@ -21,7 +21,7 @@ for (const domain of new Set(['core', 'access', 'budget', ...domains])) {
   plan.push({ domain, migrations })
 }
 const java = fileURLToPath(new URL('../../apps/api-java/src/main/java/io/mira/platform/', import.meta.url))
-const hono = fileURLToPath(new URL('../../apps/api-hono/src/modules/core/', import.meta.url))
+const hono = fileURLToPath(new URL('../../apps/api-hono/src/modules/', import.meta.url))
 const output = generate(root, plan, java, hono)
 verifyFiles(output.files, write)
 const files = []
@@ -31,7 +31,10 @@ for (const { domain, migrations } of plan) {
     if (name !== 'statements.sql' && name !== String(index + 1).padStart(3, '0') + '.sql')
       throw Error('Out of order ' + domain + '/' + name)
     const bytes = readFileSync(join(root, domain, name))
-    files.push({ name: domain + '/' + name, sha256: createHash('sha256').update(bytes).digest('hex') })
+    files.push({
+      name: 'domains/' + domain + '/' + name,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+    })
   }
 }
 const result = JSON.stringify({ version: 'DB03', files }, null, 2) + '\n'

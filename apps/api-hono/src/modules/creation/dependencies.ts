@@ -1,21 +1,19 @@
 import { isCapabilityRef, type CapabilityDescription } from '@mira/contracts/capabilities'
-import type { SkillRequirement } from '@mira/contracts/skills'
-import { bindingKey, fromService, isToolSet, type ToolBinding } from '@mira/contracts/tool-binding'
+import type { DependencyRef, DependencyScope } from '@mira/contracts/dependencies'
 import type { MatchingPlan as Plan } from '@mira/contracts/matching'
 import type { ActiveService } from '@mira/contracts/mcp'
-import type { DependencyScope, DependencyRef } from '@mira/contracts/dependencies'
+import type { SkillRequirement } from '@mira/contracts/skills'
+import { bindingKey, fromService, isToolSet, type ToolBinding } from '@mira/contracts/tool-binding'
 import { matchRequirements, skillIssues } from '@mira/domain/skill-requirements'
-import type { Db03Capabilities } from '../capabilities/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Agents } from '../release/public.ts'
-import { readEvidence, type Db03Enterprise } from '../enterprise/public.ts'
+import type { Access } from '../access/public.ts'
+import type { Capabilities } from '../capabilities/public.ts'
 import {
   Database,
   Failure,
   asObject,
+  changed,
   choice,
   conflict,
-  changed,
   digest,
   found,
   id,
@@ -28,12 +26,16 @@ import {
   space,
   string,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
   type Routes,
   type Views,
 } from '../core/public.ts'
+import { readEvidence, type Enterprise } from '../enterprise/public.ts'
+import type { Agents } from '../release/public.ts'
+import { type Deployments } from '../release/public.ts'
 import { stamp, type State } from './proposal.ts'
+import { CreationStore } from './store.generated.ts'
 
 type Ticket = Views['CreationDependencyView']
 type Gap = Plan['gaps'][number]
@@ -109,24 +111,29 @@ function resultKey(proof: Review) {
   }
 }
 
-type Plans = { current(a: Db03Actor, creationId: string, planId: string): Plan }
+type Plans = { current(a: Actor, creationId: string, planId: string): Plan }
 
-export class Db03CreationDependencies {
+export class CreationDependencies {
+  private readonly deployments: Deployments
+  readonly #creationStore: CreationStore
   static readonly ROUTES: Routes = { creation: ['requestDependency', 'resume'] }
   readonly db: Database
-  readonly access: Db03Access
-  readonly agents: Db03Agents
+  readonly access: Access
+  readonly agents: Agents
   readonly plans: Plans
-  readonly capabilities: Db03Capabilities
-  readonly enterprise: Db03Enterprise | null
+  readonly capabilities: Capabilities
+  readonly enterprise: Enterprise | null
   constructor(
     db: Database,
-    access: Db03Access,
-    agents: Db03Agents,
+    access: Access,
+    agents: Agents,
     plans: Plans,
-    capabilities: Db03Capabilities,
-    enterprise: Db03Enterprise | null,
+    capabilities: Capabilities,
+    enterprise: Enterprise | null,
+    deployments: Deployments,
   ) {
+    this.deployments = deployments
+    this.#creationStore = new CreationStore(db)
     this.db = db
     this.access = access
     this.agents = agents
@@ -134,14 +141,14 @@ export class Db03CreationDependencies {
     this.capabilities = capabilities
     this.enterprise = enterprise
   }
-  private root(a: Db03Actor, creationId: string) {
+  private root(a: Actor, creationId: string) {
     const actor = a.actor,
       tenantId = a.tenant,
       spaceId = space(a),
       identityEpoch = a.identityEpoch,
       membershipEpoch = this.access.member(a, spaceId)
     const key = { tenantId, spaceId, actor, creationId, identityEpoch, membershipEpoch }
-    const row = found(this.db.creation.creationGet(key))
+    const row = found(this.#creationStore.creationGet(key))
     if (row.kind !== 'agent') throw Failure.invisible()
     this.access.require(a, 'creation.read')
     this.access.require(a, 'agents.save')
@@ -150,7 +157,7 @@ export class Db03CreationDependencies {
     const base = this.agents.creationDraft(a, draft.agentId, draft.draftId)
     return { key, row, state, draft, base }
   }
-  private current(a: Db03Actor, creationId: string, planId: string) {
+  private current(a: Actor, creationId: string, planId: string) {
     const root = this.root(a, creationId)
     // The matching service checks prior adoptions against the current parent and draft revisions.
     const plan = this.plans.current(a, creationId, planId)
@@ -170,9 +177,9 @@ export class Db03CreationDependencies {
       (can('enterprise.tools.manage') || (!can('enterprise.policy.manage') && can('enterprise.admin')))
     )
   }
-  private worker(a: Db03Actor, assignee: string, kind: string) {
+  private worker(a: Actor, assignee: string, kind: string) {
     const member = found(
-      this.db.release.grantMember({ tenantId: a.tenant, spaceId: space(a), memberId: assignee }),
+      this.deployments.eligibleMember({ tenantId: a.tenant, spaceId: space(a), memberId: assignee }),
     )
     if (!this.workerRights(kind, (right) => this.access.configuredForMember(a.tenant, assignee, [right])))
       throw Failure.forbidden()
@@ -182,9 +189,9 @@ export class Db03CreationDependencies {
     }
     return member
   }
-  private load(a: Db03Actor, dependencyId: string) {
+  private load(a: Actor, dependencyId: string) {
     const row = found(
-      this.db.creation.creationDependency({ tenantId: a.tenant, spaceId: space(a), dependencyId }),
+      this.#creationStore.creationDependency({ tenantId: a.tenant, spaceId: space(a), dependencyId }),
     )
     const membership = this.access.member(a, space(a))
     const owner =
@@ -198,13 +205,13 @@ export class Db03CreationDependencies {
     if (worker && !owner) this.requireWorker(a, row)
     return { row, owner, worker }
   }
-  private requireWorker(a: Db03Actor, row: Ticket) {
+  private requireWorker(a: Actor, row: Ticket) {
     const member = this.worker(a, row.assignee, row.kind)
     if (member.identity_epoch !== row.assignee_epoch || member.membership_epoch !== row.assignee_membership)
       throw Failure.invisible()
   }
-  private origin(a: Db03Actor, row: Ticket) {
-    const creator = this.db.release.grantMember({
+  private origin(a: Actor, row: Ticket) {
+    const creator = this.deployments.eligibleMember({
       tenantId: a.tenant,
       spaceId: space(a),
       memberId: row.author,
@@ -217,7 +224,7 @@ export class Db03CreationDependencies {
     )
       throw Failure.invisible()
     const parent = found(
-      this.db.creation.creationGet({
+      this.#creationStore.creationGet({
         tenantId: a.tenant,
         spaceId: space(a),
         actor: row.author,
@@ -229,7 +236,7 @@ export class Db03CreationDependencies {
     if (parent.phase === 'cancelled') throw Failure.invisible()
     this.requireWorker(a, row)
   }
-  private assign(a: Db03Actor, input: Json) {
+  private assign(a: Actor, input: Json) {
     write(input, 'step', 'creationId', 'planId', 'requirementId', 'kind', 'assignee', 'requirementRevision')
     const creationId = id(input, 'creationId'),
       planId = id(input, 'planId'),
@@ -250,10 +257,10 @@ export class Db03CreationDependencies {
       requirementId,
       kind,
     }
-    if (this.db.creation.creationOpenDependency(head)) throw conflict()
+    if (this.#creationStore.creationOpenDependency(head)) throw conflict()
     const dependencyId = Database.id()
     changed(
-      this.db.creation.creationAssign({
+      this.#creationStore.creationAssign({
         ...head,
         dependencyId,
         assignee,
@@ -272,7 +279,7 @@ export class Db03CreationDependencies {
     return { dependencyId, revision: 1, phase: 'assigned' }
   }
 
-  private page(a: Db03Actor, input: Json) {
+  private page(a: Actor, input: Json) {
     const tenantId = a.tenant,
       spaceId = space(a),
       afterId = 'afterId' in input ? id(input, 'afterId') : ''
@@ -287,7 +294,7 @@ export class Db03CreationDependencies {
       const creationId = id(input, 'creationId')
       this.root(a, creationId)
       result.creationId = creationId
-      rows = this.db.creation.creationAuthorPage({
+      rows = this.#creationStore.creationAuthorPage({
         tenantId,
         spaceId,
         creationId,
@@ -300,7 +307,7 @@ export class Db03CreationDependencies {
         const planId = id(input, 'planId')
         const { plan, row } = this.current(a, creationId, planId)
         const occupied = new Set(
-          this.db.creation
+          this.#creationStore
             .creationOpenGaps({ tenantId, spaceId, author: a.actor, creationId, planId })
             .map((row) => row.requirement_id + '/' + row.kind),
         )
@@ -326,7 +333,7 @@ export class Db03CreationDependencies {
     } else {
       only(input, 'inbox', 'afterId')
       if (input.inbox !== true) throw Failure.invalid()
-      rows = this.db.creation.creationAssigneePage({
+      rows = this.#creationStore.creationAssigneePage({
         tenantId,
         spaceId,
         assignee: a.actor,
@@ -348,7 +355,7 @@ export class Db03CreationDependencies {
     return result
   }
 
-  private async evidence(a: Db03Actor, ref: DependencyRef): Promise<Review> {
+  private async evidence(a: Actor, ref: DependencyRef): Promise<Review> {
     const description = await this.capabilities.describe(a, ref)
     if (ref.kind === 'skill') return { ref, description }
     const endpoint = found(this.enterprise).endpoint(a)
@@ -379,7 +386,7 @@ export class Db03CreationDependencies {
       throw Failure.invisible()
     return { ref, description, service }
   }
-  private async prepare(a: Db03Actor, input: Json, step: string) {
+  private async prepare(a: Actor, input: Json, step: string) {
     const ref = this.db.transaction(() => {
       this.access.require(a, 'creation.resume')
       if (step !== 'read') this.access.require(a, 'creation.requestDependency')
@@ -395,7 +402,7 @@ export class Db03CreationDependencies {
     })
     return ref ? this.evidence(a, ref) : null
   }
-  private compare(a: Db03Actor, row: Ticket, proof: Review) {
+  private compare(a: Actor, row: Ticket, proof: Review) {
     const { plan, base, draft, state, key, row: parent } = this.current(a, row.creation_id, row.plan_id)
     const requirement = matched(plan, row.requirement_id, row.kind)
     if (
@@ -471,7 +478,7 @@ export class Db03CreationDependencies {
     return { base, draft, state, key, parent, binding, previewDigest }
   }
 
-  private detail(a: Db03Actor, dependencyId: string, proof: Review | null) {
+  private detail(a: Actor, dependencyId: string, proof: Review | null) {
     const { row, worker, owner } = this.load(a, dependencyId)
     if (!owner) this.origin(a, row)
     const data: Json = {
@@ -518,7 +525,7 @@ export class Db03CreationDependencies {
     }
     return data
   }
-  private adopt(a: Db03Actor, row: Ticket, proof: Review, input: Json) {
+  private adopt(a: Actor, row: Ticket, proof: Review, input: Json) {
     const { base, draft, state, key, parent, binding, previewDigest } = this.compare(a, row, proof)
     if (string(input, 'previewDigest') !== previewDigest || !base.title) throw conflict()
     if (binding) {
@@ -546,7 +553,7 @@ export class Db03CreationDependencies {
     draft.revision = draftRevision
     state.base = stamp(base)
     changed(
-      this.db.creation.creationAppend({
+      this.#creationStore.creationAppend({
         ...key,
         kind: 'agent',
         phase: parent.phase,
@@ -560,7 +567,7 @@ export class Db03CreationDependencies {
     )
     return { draftRevision, creationRevision: parent.revision + 1 }
   }
-  private change(a: Db03Actor, input: Json, step: string, proof: Review | null) {
+  private change(a: Actor, input: Json, step: string, proof: Review | null) {
     this.access.require(a, 'creation.resume')
     if (step === 'assign') return this.assign(a, input)
     const dependencyId = id(input, 'dependencyId')
@@ -602,7 +609,7 @@ export class Db03CreationDependencies {
       }
     }
     changed(
-      this.db.creation.creationAdvance({
+      this.#creationStore.creationAdvance({
         phase,
         resultRef,
         reason,
@@ -617,7 +624,7 @@ export class Db03CreationDependencies {
     )
     return { dependencyId, phase, revision: row.revision + 1, ...adopted }
   }
-  async handle(a: Db03Actor, op: string, input: Json) {
+  async handle(a: Actor, op: string, input: Json) {
     if (a.node || a.sessionId.startsWith('staff:')) throw Failure.forbidden()
     if (op === 'creation.resume') {
       if (!('dependencyId' in input))

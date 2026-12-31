@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [本机控制器](../../packages/runner/src/controller.ts)调用[Fast 适配器](../../packages/runner/src/fast.ts)核对申请和 UID。[独立节点](../../apps/executor/src/transport/db03-runtime.ts)校验领取签名，从[版本库](../../packages/runner/src/checkpoint.ts)恢复文件。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)与 [Hono](../../apps/api-hono/src/modules/runtime/public.ts)分别管理复验和发布，[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)展示检查进度及实例状态。
+- [本机控制器](../../packages/runner/src/controller.ts)调用[Fast 适配器](../../packages/runner/src/fast.ts)核对申请和 UID。[独立节点](../../apps/executor/src/transport/db03-runtime.ts)校验领取签名，从[版本库](../../packages/runner/src/checkpoint.ts)恢复文件。[Java](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeControl.java)与 [Hono](../../apps/api-hono/src/modules/runtime/runtime.ts)分别管理复验和发布，[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)展示检查进度及实例状态。
 - 用[故障接管](../../tests/platform/node-executor.test.mjs)、[空节点恢复](../../tests/platform/harness-resume.test.mjs)和[同版重发](../../tests/platform/db03-runtime.test.mjs)核对本机记录。按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 F、C 和对应引擎列分别取证。
 
 本机以独立进程和临时目录模拟节点。KVM、真实 `execd` 传输、微虚拟机终止和 E3、E4 双节点续办均待获准现场验证。

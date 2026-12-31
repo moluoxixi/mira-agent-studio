@@ -7,7 +7,7 @@ import type { Run } from '@mira/domain/types'
 test('等待外层验收程序停止', async (t) => {
   if (!process.env.MIRA_ACCEPTANCE_ID) throw Error('需要独立的验收标识')
   const lab = new Lab(t)
-  await lab.service('redis', { mem: 160 })
+  await lab.service()
   const pool = lab.sandbox()
   const run = {} as Run
   const lease = await pool.start(run, AbortSignal.timeout(95000), async () => ({

@@ -11,8 +11,8 @@
 
 ## 代码落点与分工
 
-- [Java 准备单](../../apps/api-java/src/main/java/io/mira/platform/Db03AuthoringIntake.java)和 [Hono 准备单](../../apps/api-hono/src/modules/authoring/intake.ts)按原号找回创建和上传回执。[准备页](../../apps/web/src/modules/resources/authoring/pages/platform/IntakeDesk.vue)按 12 + 1 份核对清单，确认后只受理一笔任务。
-- F3 由 [Java 报表](../../apps/api-java/src/main/java/io/mira/platform/Db03IntakeReport.java)和 [Hono 报表](../../apps/api-hono/src/modules/jobs/intake.ts)沿原任务逐份核对摘录与报表行。[任务核对页](../../apps/web/src/modules/workbench/tasks/components/IntakeReview/index.vue)只重整缺项所在批次，更新后的摘录须本人重新确认，再生成报表。
+- [Java 准备单](../../apps/api-java/src/main/java/io/mira/platform/authoring/AuthoringIntake.java)和 [Hono 准备单](../../apps/api-hono/src/modules/authoring/intake.ts)按原号找回创建和上传回执。[准备页](../../apps/web/src/modules/resources/authoring/pages/platform/IntakeDesk.vue)按 12 + 1 份核对清单，确认后只受理一笔任务。
+- F3 由 [Java 报表](../../apps/api-java/src/main/java/io/mira/platform/jobs/IntakeReport.java)和 [Hono 报表](../../apps/api-hono/src/modules/jobs/intake.ts)沿原任务逐份核对摘录与报表行。[任务核对页](../../apps/web/src/modules/workbench/tasks/components/IntakeReview/index.vue)只重整缺项所在批次，更新后的摘录须本人重新确认，再生成报表。
 - 用[双端准备单用例](../../tests/platform/db03-intake.test.mjs)和[工作台交互](../../apps/web/tests/integration/authoring/db03-intake.integration.ts)核对缺件、取消、撤权及重放。本地覆盖本人上传的 UTF-8 文本原件，外部文档源的版本与撤权另验。
 
 ## 存储、接口与约束

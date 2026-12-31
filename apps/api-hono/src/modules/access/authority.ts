@@ -14,26 +14,27 @@ import {
   string,
   text,
 } from '../core/public.ts'
-import { consume, time, type DeliveryProof } from './delivery.ts'
 import type { AccessPolicy } from './access.ts'
+import { consume, time, type DeliveryProof } from './delivery.ts'
+import { AccessStore } from './store.generated.ts'
 
-function restrict(db: Database, tenant: string, member: string, scope: string, deny: boolean) {
+function restrict(store: AccessStore, tenant: string, member: string, scope: string, deny: boolean) {
   const now = Date.now()
   if (scope === 'enterprise') {
-    db.access.identityFrozen({ identityFrozen: Number(deny), tenantId: tenant })
-    db.access.identityExpire({ revokedMs: now, tenantId: tenant })
+    store.identityFrozen({ identityFrozen: Number(deny), tenantId: tenant })
+    store.identityExpire({ revokedMs: now, tenantId: tenant })
     return
   }
   if (scope !== 'identity' && scope !== 'application') return
-  db.access.identityClose({ revokedMs: now, tenantId: tenant, memberId: member })
+  store.identityClose({ revokedMs: now, tenantId: tenant, memberId: member })
   if (deny && scope === 'identity') {
-    db.access.identityOwnerLost({ tenantId: tenant, memberId: member })
-    db.access.identityDropMemberships({ tenantId: tenant, memberId: member })
+    store.identityOwnerLost({ tenantId: tenant, memberId: member })
+    store.identityDropMemberships({ tenantId: tenant, memberId: member })
   }
   changed(
     scope === 'identity'
-      ? db.access.identityDenyAccount({ identityDenied: Number(deny), tenantId: tenant, memberId: member })
-      : db.access.identityDenyApplication({
+      ? store.identityDenyAccount({ identityDenied: Number(deny), tenantId: tenant, memberId: member })
+      : store.identityDenyApplication({
           applicationDenied: Number(deny),
           tenantId: tenant,
           memberId: member,
@@ -42,6 +43,7 @@ function restrict(db: Database, tenant: string, member: string, scope: string, d
 }
 
 export function receive(db: Database, access: AccessPolicy, proof: DeliveryProof) {
+  const store = new AccessStore(db)
   const { input, tenant } = proof
   shape(
     input,
@@ -85,30 +87,29 @@ export function receive(db: Database, access: AccessPolicy, proof: DeliveryProof
   const fingerprint = digest(input)
   const apply = () => {
     consume(db, 'identity', proof)
-    const prior = db.access.identityPrevious({ tenantId: tenant, source, eventId })
+    const prior = store.identityPrevious({ tenantId: tenant, source, eventId })
     if (prior && prior.digest === fingerprint) return true
     if (!deny) db.requireRecovery()
-    const row = db.access.identitySubject({
+    const row = store.identitySubject({
       tenantId: tenant,
       issuerKey: proof.source,
       subjectKey: subjectId,
     })
-    const next = 1 + found(db.access.identitySequence({ tenantId: tenant, source })).seq
+    const next = 1 + found(store.identitySequence({ tenantId: tenant, source })).seq
     if (prior || !row || sequence !== next || !['identity', 'application', 'enterprise'].includes(scope)) {
-      db.access.identityBlock({ sequence: Math.max(next, sequence), tenantId: tenant })
-      if (deny && row && !prior && sequence > next) restrict(db, tenant, row.member_id, scope, true)
+      store.identityBlock({ sequence: Math.max(next, sequence), tenantId: tenant })
+      if (deny && row && !prior && sequence > next) restrict(store, tenant, row.member_id, scope, true)
       return false
     }
     const member = row.member_id
     if (
-      revision <=
-      found(db.access.identityWatermark({ tenantId: tenant, source, memberId: member, scope })).rev
+      revision <= found(store.identityWatermark({ tenantId: tenant, source, memberId: member, scope })).rev
     ) {
-      db.access.identityBlock({ sequence, tenantId: tenant })
+      store.identityBlock({ sequence, tenantId: tenant })
       return false
     }
-    restrict(db, tenant, member, scope, deny)
-    db.access.identityDelivered({
+    restrict(store, tenant, member, scope, deny)
+    store.identityDelivered({
       tenantId: tenant,
       memberId: member,
       source,
@@ -118,7 +119,7 @@ export function receive(db: Database, access: AccessPolicy, proof: DeliveryProof
       sequence,
       scope,
     })
-    db.access.identityAdvance({ tenantId: tenant, identityGap: sequence })
+    store.identityAdvance({ tenantId: tenant, identityGap: sequence })
     access.audit(tenant, member, 'identity.' + scope, hash(source, eventId), fingerprint, {
       revision,
       denied: deny,

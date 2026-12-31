@@ -103,7 +103,7 @@ MCP 网关在 tools/list 时返回实际使用关系、执行主体、适用的�
 - [网关管理](../../../../apps/web/src/modules/management/gateway/pages/platform/index.vue)　`apps/web/src/modules/management/gateway/pages/platform/index.vue`
 - [工具绑定](../../../../packages/contracts/src/tool-binding.ts)　`packages/contracts/src/tool-binding.ts`
 - [动作与后果](../../../../packages/contracts/src/tool-policy.ts)　`packages/contracts/src/tool-policy.ts`
-- [Java 接入](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java`
+- [Java 接入](../../../../apps/api-java/src/main/java/io/mira/platform/onboarding/Onboarding.java)　`apps/api-java/src/main/java/io/mira/platform/onboarding/Onboarding.java`
 - [Hono 接入](../../../../apps/api-hono/src/modules/onboarding/service.ts)　`apps/api-hono/src/modules/onboarding/service.ts`
 - [来源定义](../../../../services/gateway/src/onboarding-source.ts)　`services/gateway/src/onboarding-source.ts`
 - [服务核验和发布](../../../../services/gateway/src/onboarding.ts)　`services/gateway/src/onboarding.ts`

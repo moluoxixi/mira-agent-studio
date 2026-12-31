@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 选版](../../apps/api-java/src/main/java/io/mira/platform/Db03Deployments.java)和 [Hono 选版](../../apps/api-hono/src/modules/release/deployments.ts)分别维护默认与试点修订，按自然人核试点上限、基线资格和付款路径。[投放面板](../../apps/web/src/modules/workbench/agent/components/SharingBoard/index.vue)设置范围，[对话页](../../apps/web/src/modules/workbench/chat/pages/db03/index.vue)在首问前确认所选依据。
+- [Java 选版](../../apps/api-java/src/main/java/io/mira/platform/release/Deployments.java)和 [Hono 选版](../../apps/api-hono/src/modules/release/deployments.ts)分别维护默认与试点修订，按自然人核试点上限、基线资格和付款路径。[投放面板](../../apps/web/src/modules/workbench/agent/components/SharingBoard/index.vue)设置范围，[对话页](../../apps/web/src/modules/workbench/chat/pages/db03/index.vue)在首问前确认所选依据。
 - [双端投放用例](../../tests/platform/db03-release.test.mjs)、[试点表单测试](../../apps/web/src/modules/workbench/agent/studio.test.ts)和[首问交互](../../apps/web/tests/integration/tasks/db03-transport.integration.ts)核对换默认、重复试点、代付冲突及预览过期后的重新选择。
 
 ## 存储、接口与约束

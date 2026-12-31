@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[批量接入页](../../apps/web/src/modules/resources/mcp/components/ImportPanel/index.vue)在本地[提取文档](../../apps/web/src/utils/files/extract.ts)，由[导入客户端](../../apps/web/src/modules/resources/mcp/importer.ts)按[共享契约](../../packages/contracts/src/mcp.ts)提交选项。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java) 和 [Hono](../../apps/api-hono/src/modules/onboarding/service.ts) 核对接入权限和原操作号。G 负责[来源定位与去重](../../services/gateway/src/onboarding-import.ts)和[受控核验](../../services/gateway/src/onboarding-tools.ts)。真实连接及[凭据保管](../../services/gateway/src/credentials.ts)由独立网关负责，禁止复用模型密钥。
+[批量接入页](../../apps/web/src/modules/resources/mcp/components/ImportPanel/index.vue)在本地[提取文档](../../apps/web/src/utils/files/extract.ts)，由[导入客户端](../../apps/web/src/modules/resources/mcp/importer.ts)按[共享契约](../../packages/contracts/src/mcp.ts)提交选项。[Java](../../apps/api-java/src/main/java/io/mira/platform/onboarding/Onboarding.java) 和 [Hono](../../apps/api-hono/src/modules/onboarding/service.ts) 核对接入权限和原操作号。G 负责[来源定位与去重](../../services/gateway/src/onboarding-import.ts)和[受控核验](../../services/gateway/src/onboarding-tools.ts)。真实连接及[凭据保管](../../services/gateway/src/credentials.ts)由独立网关负责，禁止复用模型密钥。
 
 ## 存储、接口与红线
 

@@ -5,10 +5,12 @@ import { copyFileSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { Database, Failure, parseObject } from './public.ts'
+import { fileURLToPath } from 'node:url'
+import { openJournal } from '../access/public.ts'
 import { Lease } from './lease.ts'
+import { Database, Failure, parseObject } from './public.ts'
+import { CoreStore } from './store.generated.ts'
 
 test('T32 · replacing an active writer marker with an identical copy invalidates the lease', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'mira-hono-fence-'))
@@ -59,15 +61,15 @@ test('T44 · independent Hono installation, singleton writer, rollback, reopen a
     }),
   )
   for (let epoch = 1; epoch <= 2; epoch++) {
-    const db = Database.open(env)
+    const db = Database.open(openJournal, env)
     try {
-      assert.equal(db.core.installation()?.backend, 'hono')
-      assert.equal(db.core.installation()?.writer_epoch, epoch)
-      assert.throws(() => Database.open(env))
+      assert.equal(new CoreStore(db).installation()?.backend, 'hono')
+      assert.equal(new CoreStore(db).installation()?.writer_epoch, epoch)
+      assert.throws(() => Database.open(openJournal, env))
       const witness = new DatabaseSync(env.MIRA_PLATFORM_DB + '.witness')
       const prepare = t.mock.method(DatabaseSync.prototype, 'prepare')
       try {
-        const read = () => db.transaction(() => db.core.installation()?.writer_epoch)
+        const read = () => db.transaction(() => new CoreStore(db).installation()?.writer_epoch)
         assert.equal(read(), epoch)
         witness.exec('UPDATE m_witness_cut SET position=position+1')
         assert.throws(read, { status: 503, code: 'CAPABILITY_UNAVAILABLE' })
@@ -86,19 +88,29 @@ test('T44 · independent Hono installation, singleton writer, rollback, reopen a
           db.transaction(() => {
             db.afterRollback(() => effects.push(2))
             db.afterRollback(() => effects.push(3))
-            db.access.accessSettingsInit({ tenantId: 'north' })
+            new CoreStore(db).corePut({
+              tenantId: 'north',
+              contentId: 'probe',
+              purpose: 'rollback',
+              digest: 'probe',
+              payload: Buffer.of(1),
+              createdMs: 1,
+            })
             throw Failure.forbidden()
           }),
         Failure,
       )
-      assert.equal(db.access.spaceSettings({ tenantId: 'north' }), null)
+      assert.equal(
+        new CoreStore(db).coreGet({ tenantId: 'north', contentId: 'probe', purpose: 'rollback' }),
+        null,
+      )
       assert.deepEqual(effects, [3, 2])
       db.requireRecovery()
     } finally {
       db.close()
     }
   }
-  assert.throws(() => Database.open({ ...env, DATA: 'b'.repeat(64) }))
+  assert.throws(() => Database.open(openJournal, { ...env, DATA: 'b'.repeat(64) }))
 })
 
 test('T44 · an abnormal exit releases the writer without discarding a live lock', async (t) => {
@@ -125,8 +137,10 @@ test('T44 · an abnormal exit releases the writer without discarding a live lock
   const program =
     'import { Database } from ' +
     JSON.stringify(module) +
-    ';const db=Database.open(process.env);' +
-    "process.send('ready');setInterval(()=>db.one('installation'),5000)"
+    ';import { openJournal } from ' +
+    JSON.stringify(new URL('../access/public.ts', import.meta.url).href) +
+    ';const db=Database.open(openJournal, process.env);' +
+    "process.send('ready');setInterval(()=>db.transaction(()=>db.checkpoint()),5000)"
   const child = spawn(process.execPath, ['--input-type=module', '-e', program], {
     env,
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
@@ -137,14 +151,14 @@ test('T44 · an abnormal exit releases the writer without discarding a live lock
       await Promise.race([once(child, 'message', { signal: AbortSignal.timeout(30000) }), exit]),
       ['ready', undefined],
     )
-    assert.throws(() => Database.open(env))
+    assert.throws(() => Database.open(openJournal, env))
   } finally {
     child.kill('SIGKILL')
     await exit
   }
-  const db = Database.open(env)
+  const db = Database.open(openJournal, env)
   try {
-    assert.equal(db.core.installation()?.writer_epoch, 2)
+    assert.equal(new CoreStore(db).installation()?.writer_epoch, 2)
   } finally {
     db.close()
   }

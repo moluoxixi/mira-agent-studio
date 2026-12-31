@@ -86,11 +86,11 @@
 
 - [数字员工](../../../../apps/web/src/modules/workbench/staff/pages/platform/index.vue)　`apps/web/src/modules/workbench/staff/pages/platform/index.vue`
 - [计划与触发](../../../../apps/web/src/modules/workbench/staff/components/PlatformPlans/index.vue)　`apps/web/src/modules/workbench/staff/components/PlatformPlans/index.vue`
-- [Java 岗位](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Staff.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Staff.java`
+- [Java 岗位](../../../../apps/api-java/src/main/java/io/mira/platform/staff/Staff.java)　`apps/api-java/src/main/java/io/mira/platform/staff/Staff.java`
 - [Hono 岗位](../../../../apps/api-hono/src/modules/staff/service.ts)　`apps/api-hono/src/modules/staff/service.ts`
-- [Java 事项](../../../../apps/api-java/src/main/java/io/mira/platform/Db03StaffCases.java)　`apps/api-java/src/main/java/io/mira/platform/Db03StaffCases.java`
+- [Java 事项](../../../../apps/api-java/src/main/java/io/mira/platform/staff/StaffCases.java)　`apps/api-java/src/main/java/io/mira/platform/staff/StaffCases.java`
 - [Hono 事项](../../../../apps/api-hono/src/modules/staff/cases.ts)　`apps/api-hono/src/modules/staff/cases.ts`
-- [Java 计划](../../../../apps/api-java/src/main/java/io/mira/platform/Db03StaffPlans.java)　`apps/api-java/src/main/java/io/mira/platform/Db03StaffPlans.java`
+- [Java 计划](../../../../apps/api-java/src/main/java/io/mira/platform/staff/StaffPlans.java)　`apps/api-java/src/main/java/io/mira/platform/staff/StaffPlans.java`
 - [Hono 计划](../../../../apps/api-hono/src/modules/staff/plans.ts)　`apps/api-hono/src/modules/staff/plans.ts`
 - [岗位回归](../../../../tests/platform/db03-staff.test.mjs)　`tests/platform/db03-staff.test.mjs`
 

@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[Java 匹配](../../apps/api-java/src/main/java/io/mira/platform/Db03Matching.java) 与 [Hono 匹配](../../apps/api-hono/src/modules/matching/service.ts)沿 T63 搜索并核对预算，按 [Java 组合规则](../../apps/api-java/src/main/java/io/mira/platform/CapabilityPlan.java)和[共享领域规则](../../packages/domain/src/capability-plan.ts)形成[方案](../../packages/contracts/src/matching.ts)。[匹配面板](../../apps/web/src/modules/workbench/agent/components/MatchingPanel/index.vue)展示建议与缺口，按原创建号读取[已存方案](../../platform/v1/migrations/db03/creation/003.sql)。
+[Java 匹配](../../apps/api-java/src/main/java/io/mira/platform/matching/Matching.java) 与 [Hono 匹配](../../apps/api-hono/src/modules/matching/service.ts)沿 T63 搜索并核对预算，按 [Java 组合规则](../../apps/api-java/src/main/java/io/mira/platform/matching/CapabilityPlan.java)和[共享领域规则](../../packages/domain/src/capability-plan.ts)形成[方案](../../packages/contracts/src/matching.ts)。[匹配面板](../../apps/web/src/modules/workbench/agent/components/MatchingPanel/index.vue)展示建议与缺口，按原创建号读取[已存方案](../../spec/control/domains/creation/003.sql)。
 
 ## 存储、接口与红线
 

@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[技能编辑器](../../apps/web/src/modules/resources/skills/pages/platform/index.vue)共用 T63 查重与 T64 创建进度，用[文件差异](../../apps/web/src/modules/resources/skills/components/SkillProposal/index.vue)逐项确认。[Java](../../apps/api-java/src/main/java/io/mira/platform/SkillProposal.java) 与 [Hono](../../apps/api-hono/src/modules/creation/skill.ts)核验基稿、变更路径与整包引用，再交各端技能保存。文件树与链接规则见[文件校验](../../packages/domain/src/skill-files.ts)和[引用校验](../../packages/domain/src/skill-links.ts)。
+[技能编辑器](../../apps/web/src/modules/resources/skills/pages/platform/index.vue)共用 T63 查重与 T64 创建进度，用[文件差异](../../apps/web/src/modules/resources/skills/components/SkillProposal/index.vue)逐项确认。[Java](../../apps/api-java/src/main/java/io/mira/platform/creation/SkillProposal.java) 与 [Hono](../../apps/api-hono/src/modules/creation/skill.ts)核验基稿、变更路径与整包引用，再交各端技能保存。文件树与链接规则见[文件校验](../../packages/domain/src/skill-files.ts)和[引用校验](../../packages/domain/src/skill-links.ts)。
 
 ## 存储、接口与红线
 

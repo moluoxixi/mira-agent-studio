@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[工作台选择](../../apps/web/src/modules/workbench/agent/components/DraftResources/index.vue)和[稿件契约](../../packages/contracts/src/agent-studio.ts)使用[确切工具绑定](../../packages/contracts/src/tool-binding.ts)。[Java 绑定校验](../../apps/api-java/src/main/java/io/mira/platform/agents/ToolBinding.java)与 [Hono 草稿](../../apps/api-hono/src/modules/release/agents.ts)核对配置。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Releases.java) 和 [Hono](../../apps/api-hono/src/modules/release/releases.ts) 在发布时冻结版本。[Java 任务](../../apps/api-java/src/main/java/io/mira/platform/Db03Jobs.java)和 [Hono 任务](../../apps/api-hono/src/modules/jobs/public.ts)沿原绑定向[网关](../../services/gateway/src/binding.ts)核验现权。
+[工作台选择](../../apps/web/src/modules/workbench/agent/components/DraftResources/index.vue)和[稿件契约](../../packages/contracts/src/agent-studio.ts)使用[确切工具绑定](../../packages/contracts/src/tool-binding.ts)。[Java 绑定校验](../../apps/api-java/src/main/java/io/mira/platform/agents/ToolBinding.java)与 [Hono 草稿](../../apps/api-hono/src/modules/release/agents.ts)核对配置。[Java](../../apps/api-java/src/main/java/io/mira/platform/release/Releases.java) 和 [Hono](../../apps/api-hono/src/modules/release/releases.ts) 在发布时冻结版本。[Java 任务](../../apps/api-java/src/main/java/io/mira/platform/jobs/Jobs.java)和 [Hono 任务](../../apps/api-hono/src/modules/jobs/jobs.ts)沿原绑定向[网关](../../services/gateway/src/binding.ts)核验现权。
 
 ## 存储、接口与红线
 

@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[Java 任务](../../apps/api-java/src/main/java/io/mira/platform/Db03Jobs.java)、[租约](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)、[子任务](../../apps/api-java/src/main/java/io/mira/platform/Db03ChildRuns.java)与 [A2A](../../apps/api-java/src/main/java/io/mira/platform/Db03A2a.java)分别对应 Hono 的 [jobs](../../apps/api-hono/src/modules/jobs/)、[runtime](../../apps/api-hono/src/modules/runtime/)、[collaboration](../../apps/api-hono/src/modules/collaboration/)、[a2a](../../apps/api-hono/src/modules/a2a/)。按任务事件、租约与工作区、协作和外部事件逐批迁移。
+[Java 任务](../../apps/api-java/src/main/java/io/mira/platform/jobs/Jobs.java)、[租约](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java)、[子任务](../../apps/api-java/src/main/java/io/mira/platform/collaboration/ChildRuns.java)与 [A2A](../../apps/api-java/src/main/java/io/mira/platform/a2a/A2a.java)分别对应 Hono 的 [jobs](../../apps/api-hono/src/modules/jobs/)、[runtime](../../apps/api-hono/src/modules/runtime/)、[collaboration](../../apps/api-hono/src/modules/collaboration/)、[a2a](../../apps/api-hono/src/modules/a2a/)。按任务事件、租约与工作区、协作和外部事件逐批迁移。
 
 ## 存储、接口与红线
 

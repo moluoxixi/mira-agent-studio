@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03Content](../../apps/api-java/src/main/java/io/mira/platform/Db03Content.java) 和 [Hono 内容服务](../../apps/api-hono/src/modules/content/public.ts)按[资产迁移](../../platform/v1/migrations/db03/content/001.sql)记录审核、接收和撤回，使用受控引用时复核来源与版本。
+- Java 的 [Content](../../apps/api-java/src/main/java/io/mira/platform/content/Content.java) 和 [Hono 内容服务](../../apps/api-hono/src/modules/content/content.ts)按[资产迁移](../../spec/control/domains/content/001.sql)记录审核、接收和撤回，使用受控引用时复核来源与版本。
 - [资源广场](../../apps/web/src/modules/resources/catalog/pages/platform/index.vue)通过[目录客户端](../../apps/web/src/modules/resources/catalog/client.ts)办理分发与接收。[页面规则测试](../../apps/web/src/modules/resources/catalog/assets.test.ts)核文件清单与禁止转授，[接口回归](../../tests/platform/db03-assets.test.mjs)核三种交付方式、重复接收和撤回后的读取权限。
 
 ## 存储、接口与约束

@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[原稿试跑](../../apps/web/src/modules/workbench/agent/components/DraftEditor/index.vue)、[独立核题](../../apps/web/src/modules/workbench/agent/components/Checks/index.vue)和[试跑报告](../../apps/web/src/modules/workbench/agent/components/TrialEvidence/index.vue)共用[题目与证据契约](../../packages/contracts/src/trial-check.ts)。[Java](../../apps/api-java/src/main/java/io/mira/platform/TrialCheck.java) 与 [Hono](../../apps/api-hono/src/modules/release/trial-check.ts)只读合成数据并独立核算。[Java 发布](../../apps/api-java/src/main/java/io/mira/platform/Db03Releases.java)和 [Hono 发布](../../apps/api-hono/src/modules/release/releases.ts)复核题集、原稿与试跑凭证。
+[原稿试跑](../../apps/web/src/modules/workbench/agent/components/DraftEditor/index.vue)、[独立核题](../../apps/web/src/modules/workbench/agent/components/Checks/index.vue)和[试跑报告](../../apps/web/src/modules/workbench/agent/components/TrialEvidence/index.vue)共用[题目与证据契约](../../packages/contracts/src/trial-check.ts)。[Java](../../apps/api-java/src/main/java/io/mira/platform/release/TrialCheck.java) 与 [Hono](../../apps/api-hono/src/modules/release/trial-check.ts)只读合成数据并独立核算。[Java 发布](../../apps/api-java/src/main/java/io/mira/platform/release/Releases.java)和 [Hono 发布](../../apps/api-hono/src/modules/release/releases.ts)复核题集、原稿与试跑凭证。
 
 ## 存储、接口与红线
 

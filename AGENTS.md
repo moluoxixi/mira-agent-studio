@@ -17,14 +17,15 @@
 | Hono HTTP 入口、独立 DB03 安装与业务 | [Hono 后端规范](apps/api-hono/AGENTS.md) |
 | 独立身份、门户、MCP 统一授权网关与仓储示例 | [独立服务与网关规范](services/AGENTS.md) |
 | 执行节点、隔离沙箱与运行控制 | [沙箱与执行器规范](packages/runner/AGENTS.md) |
-| 共享契约、领域包与 `platform/v1` 迁移 | [目录规范](.agents/rules/directories.md) |
+| 共享契约、领域包与 `spec/control` 迁移 | [目录规范](.agents/rules/directories.md) |
 | 系统设计文档、矢量图与 AI 任务卡 | [文档与任务规范](.agents/rules/docs-and-tasks.md) |
 
 ## 三、现行运行面边界
 
 - **`apps/api-java`**：当前正式控制面入口。使用 JDK 21 与 Maven 3.9。本机工作台脚本默认 `:58150`，直接启动 DB03 时按 `MIRA_PLATFORM_PORT`，未指定时为 `:4310`。
 - **`apps/api-hono`**　无安装配置只提供 `GET /healthz`，配置后可独立装配 DB03 并与 Java 分库对照。正式部署按所选安装另验，严禁代理转发给 Java。
-- **`apps/api`**：仅保留 TypeScript 业务、存储、外部协议客户端与备份恢复工具；禁止恢复旧 NestJS HTTP 入口，禁止改写历史数据中的 `nest` 标识。
+- **控制面契约**　两个后端在获取写锁前核对[能力依赖](spec/control/capabilities.json)与[迁移清单](spec/control/manifest.json)。按[安装手册](spec/control/db03.md)独立建库。不得恢复旧 HTTP 入口或改写历史来源标识。
+- **领域边界**　按[仓储归属](.agents/rules/data-access.md#ownership)从同一查询定义生成两端私有仓储。跨域只使用显式领域方法，装配时注入，禁止从数据库对象取得其他模块的仓储。
 
 ## 四、完成定义（DoD）
 

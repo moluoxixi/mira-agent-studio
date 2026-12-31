@@ -11,7 +11,7 @@ import {
   shape,
   space,
   string,
-  type Db03Actor,
+  type Actor,
   type Env,
   type Json,
 } from '../core/public.ts'
@@ -137,7 +137,7 @@ export class Gateway {
       timingSafeEqual(value, this.#inbound)
     )
   }
-  context(a: Db03Actor): Json {
+  context(a: Actor): Json {
     if (this.tenant !== a.tenant) throw Failure.forbidden()
     return {
       tenant: this.tenant,

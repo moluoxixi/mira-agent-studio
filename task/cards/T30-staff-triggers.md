@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 计划](../../apps/api-java/src/main/java/io/mira/platform/Db03StaffPlans.java)与 [Hono 计划](../../apps/api-hono/src/modules/staff/plans.ts)按北京时间计算到期批次，按登记来源和事件号核对业务事件。[Java 库存派工](../../apps/api-java/src/main/java/io/mira/platform/Db03StaffInventory.java)和 [Hono 库存派工](../../apps/api-hono/src/modules/staff/inventory.ts)区分岗位与限时委托，发件前由[网关](../../services/gateway/src/internal.ts)复验。
+- [Java 计划](../../apps/api-java/src/main/java/io/mira/platform/staff/StaffPlans.java)与 [Hono 计划](../../apps/api-hono/src/modules/staff/plans.ts)按北京时间计算到期批次，按登记来源和事件号核对业务事件。[Java 库存派工](../../apps/api-java/src/main/java/io/mira/platform/staff/StaffInventory.java)和 [Hono 库存派工](../../apps/api-hono/src/modules/staff/inventory.ts)区分岗位与限时委托，发件前由[网关](../../services/gateway/src/internal.ts)复验。
 - [计划与事件页](../../apps/web/src/modules/workbench/staff/components/PlatformPlans/index.vue)提交规则和已登记的派工号。用[岗位触发用例](../../tests/platform/db03-staff.test.mjs)与[表单测试](../../apps/web/src/modules/workbench/staff/plan.test.ts)核对跨修订防重、重启补核和到期停发。库存派工用本机服务联验，企业事件源另验。
 
 ## 存储、接口与约束

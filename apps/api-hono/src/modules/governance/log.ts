@@ -1,6 +1,6 @@
+import type { Access } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   bool,
@@ -14,14 +14,16 @@ import {
   ids,
   only,
   positive,
+  requiredColumn,
   shape,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { GovernanceJobs } from './services.ts'
 import { Origins } from './origins.ts'
+import type { GovernanceJobs } from './services.ts'
+import { type TraceSources } from './services.ts'
+import { GovernanceStore } from './store.generated.ts'
 
 function summary(row: Views['GovernanceIncidentView']): Json {
   const body: Json = {
@@ -38,15 +40,19 @@ function summary(row: Views['GovernanceIncidentView']): Json {
 }
 
 export class GovernanceLog {
+  private readonly audit: TraceSources
+  readonly #governanceStore: GovernanceStore
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly jobs: GovernanceJobs
-  constructor(db: Database, access: Db03Access, jobs: GovernanceJobs) {
+  constructor(db: Database, access: Access, jobs: GovernanceJobs, audit: TraceSources) {
+    this.audit = audit
+    this.#governanceStore = new GovernanceStore(db)
     this.db = db
     this.access = access
     this.jobs = jobs
   }
-  handle(actor: Db03Actor, op: string, input: Json) {
+  handle(actor: Actor, op: string, input: Json) {
     if (
       [
         'log.read',
@@ -97,16 +103,16 @@ export class GovernanceLog {
       },
     )
   }
-  private systemEvents(actor: Db03Actor, input: Json) {
+  private systemEvents(actor: Actor, input: Json) {
     this.access.require(actor, 'log.read')
     shape(input, 'requestId', 'traceIds')
     const traces = ids(input, 'traceIds', 100)
     if (!traces.length) throw Failure.invalid()
     return traces.map((trace) =>
-      found(this.db.governance.logExport({ tenantId: actor.tenant, traceId: trace })),
+      found(this.#governanceStore.logExport({ tenantId: actor.tenant, traceId: trace })),
     )
   }
-  private read(actor: Db03Actor, op: string, input: Json) {
+  private read(actor: Actor, op: string, input: Json) {
     const { db, access, jobs } = this,
       { tenant } = actor
     switch (op) {
@@ -114,8 +120,8 @@ export class GovernanceLog {
         return {
           items: access.history(
             input,
-            (occurredMs) => db.governance.logRead({ tenantId: tenant, occurredMs }),
-            (occurredMs) => db.governance.logReadAt({ tenantId: tenant, occurredMs }),
+            (occurredMs) => this.#governanceStore.logRead({ tenantId: tenant, occurredMs }),
+            (occurredMs) => this.#governanceStore.logReadAt({ tenantId: tenant, occurredMs }),
             (row) => row.traceId,
           ),
         }
@@ -123,14 +129,21 @@ export class GovernanceLog {
         only(input, 'after')
         const after = Object.hasOwn(input, 'after') ? id(input, 'after') : ''
         return {
-          items: db.governance.governanceList({ tenantId: tenant, owner: actor.actor, incidentId: after }),
+          items: this.#governanceStore.governanceList({
+            tenantId: tenant,
+            owner: actor.actor,
+            incidentId: after,
+          }),
         }
       }
       case 'governance.inspect': {
         shape(input, 'incidentId')
         const row = this.incident(actor, input)
         const result = summary(row)
-        const history = db.governance.governanceFacts({ tenantId: tenant, incidentId: row.incident_id })
+        const history = this.#governanceStore.governanceFacts({
+          tenantId: tenant,
+          incidentId: row.incident_id,
+        })
         result.facts = history.map((fact) => ({
           revision: fact.revision,
           decision: fact.decision,
@@ -143,7 +156,7 @@ export class GovernanceLog {
         result.allowedDecisions =
           row.state !== 'resolved' && permissions.has('governance.resolve') ? review.allowed : []
         const category = row.category
-        new Origins(db, tenant).link(category, source)
+        new Origins(db, tenant, this.audit).link(category, source)
         if (!Origins.allowed(permissions, category, source)) return result
         const ledger = permissions.has('budget.ledger')
         if (row.category.startsWith('budget.') && permissions.has('budget.alerts')) {
@@ -165,7 +178,7 @@ export class GovernanceLog {
             version: job.version,
             jobState: job.state,
           })
-          const submission = db.governance.traceBasis({ tenantId: tenant, jobId: job.job_id })
+          const submission = this.#governanceStore.traceBasis({ tenantId: tenant, jobId: job.job_id })
           if (submission) result.submissionId = submission.submission_id
           if (metered && permissions.has('enterprise.receipt') && db.enabled('enterprise'))
             this.business(result, tenant, source, false)
@@ -173,7 +186,7 @@ export class GovernanceLog {
           const attempt = source.attemptId ?? (row.category.startsWith('job.') ? source.origin : null)
           if (
             typeof attempt !== 'string' ||
-            !db.jobs.jobExecution({ tenantId: tenant, jobId: job.job_id, attemptId: attempt })
+            !this.audit.jobs.hasExecution({ tenantId: tenant, jobId: job.job_id, attemptId: attempt })
           )
             return result
           result.attemptId = attempt
@@ -191,7 +204,7 @@ export class GovernanceLog {
         const before = next ? positive(input, 'before') : null
         const after = next ? id(input, 'after') : ''
         return {
-          items: db.governance.noticesList({
+          items: this.#governanceStore.noticesList({
             beforeMs: before,
             afterId: after,
             tenantId: tenant,
@@ -203,7 +216,7 @@ export class GovernanceLog {
       case 'notices.settings':
         shape(input)
         return (
-          db.governance.noticesSettings({ actor: actor.actor, tenantId: tenant }) ?? {
+          this.#governanceStore.noticesSettings({ actor: actor.actor, tenantId: tenant }) ?? {
             enabled: 0,
             revision: 0,
             consent: 0,
@@ -214,7 +227,7 @@ export class GovernanceLog {
         shape(input, 'noticeId')
         const notice = id(input, 'noticeId')
         this.notice(actor, notice, false)
-        return found(db.governance.noticesReceipt({ tenantId: tenant, noticeId: notice }))
+        return found(this.#governanceStore.noticesReceipt({ tenantId: tenant, noticeId: notice }))
       }
       default:
         throw Failure.invisible()
@@ -222,25 +235,23 @@ export class GovernanceLog {
   }
   private pinJob(context: Json, tenant: string, job: string, attempt?: string) {
     context.jobId = job
-    const current = this.db.jobs.jobGet({ tenantId: tenant, jobId: job })
+    const current = this.audit.jobs.job({ tenantId: tenant, jobId: job })
     if (!current) return
     context.attemptId = attempt ?? current.attempt_id
     if (!this.db.enabled('enterprise') || context.attemptId !== current.attempt_id) return
-    const step =
-      this.db.jobs.jobPurchase({ tenantId: tenant, jobId: job }) ??
-      this.db.jobs.jobStepInfo({ tenantId: tenant, jobId: job, stepId: 'tool' })
+    const step = this.audit.jobs.toolStep(tenant, job)
     if (!step || step.call_id == null) return
     const call = step.call_id
     context.stepId = step.step_id
     context.callId = call
     if (step.operation_id != null) context.operationId = step.operation_id
-    const sent = this.db.enterprise.enterpriseConsumed({ tenantId: tenant, callId: call })
+    const sent = this.audit.enterprise.delivered({ tenantId: tenant, callId: call })
     if (sent) context.outboxId = sent.outbox_id
   }
   private business(result: Json, tenant: string, context: Json, ledger: boolean) {
     const call = context.callId
     if (typeof call !== 'string') return
-    const original = this.db.enterprise.enterpriseCall({ tenantId: tenant, callId: call })
+    const original = this.audit.enterprise.order({ tenantId: tenant, callId: call })
     if (!original || original.job_id !== context.jobId) return
     result.callId = call
     result.stepId = context.stepId
@@ -249,12 +260,12 @@ export class GovernanceLog {
     if (
       ledger &&
       typeof outbox === 'string' &&
-      this.db.enterprise.enterpriseLookup({ tenantId: tenant, outboxId: outbox, callId: call })
+      this.audit.enterprise.receipt({ tenantId: tenant, outboxId: outbox, callId: call })
     )
       this.charge(result, tenant, 'enterprise/' + outbox)
   }
   private charge(result: Json, tenant: string, origin: string) {
-    const row = this.db.budget.budgetCall({ tenantId: tenant, originKey: origin })
+    const row = this.audit.budget.charge({ tenantId: tenant, originKey: origin })
     if (!row) return
     const item: Json = {
       reference: hash(tenant, origin),
@@ -266,10 +277,10 @@ export class GovernanceLog {
     if (row.revision != null) item.actualE8 = row.amount_e8
     result.charges = Array.isArray(result.charges) ? [...result.charges, item] : [item]
   }
-  private incident(actor: Db03Actor, input: Json) {
+  private incident(actor: Actor, input: Json) {
     this.access.require(actor, 'governance.inspect')
     return found(
-      this.db.governance.governanceIncident({
+      this.#governanceStore.governanceIncident({
         tenantId: actor.tenant,
         incidentId: id(input, 'incidentId'),
         owner: actor.actor,
@@ -278,7 +289,7 @@ export class GovernanceLog {
   }
   private notify(tenant: string, incident: string, revision: number, recipient: string, now: number) {
     changed(
-      this.db.governance.noticesIntent({
+      this.#governanceStore.noticesIntent({
         tenantId: tenant,
         noticeId: Database.id(),
         recipient,
@@ -289,7 +300,7 @@ export class GovernanceLog {
       }),
     )
   }
-  private scan(actor: Db03Actor, input: Json) {
+  private scan(actor: Actor, input: Json) {
     shape(input, 'requestId')
     const { db, access } = this,
       { tenant } = actor
@@ -297,18 +308,23 @@ export class GovernanceLog {
     const batchId = Database.id(),
       now = Date.now()
     let created = 0
-    db.governance.governancePolicy({ tenantId: tenant })
+    this.#governanceStore.governancePolicy({ tenantId: tenant })
     changed(
-      db.governance.governanceBatch({ tenantId: tenant, batchId, scannedMs: now, operator: actor.actor }),
+      this.#governanceStore.governanceBatch({
+        tenantId: tenant,
+        batchId,
+        scannedMs: now,
+        operator: actor.actor,
+      }),
     )
-    const origins = new Origins(db, tenant)
-    for (const row of db.governance.governanceScan({ tenantId: tenant, sentMs: now - 60000 })) {
+    const origins = new Origins(db, tenant, this.audit)
+    for (const row of this.#governanceStore.governanceScan({ tenantId: tenant, sentMs: now - 60000 })) {
       const category = row.category,
         source = row.source,
         origin = row.origin
       const trace = hash('incident', tenant, category, source, origin)
       if (
-        !db.governance.governanceEvent({
+        !this.#governanceStore.governanceEvent({
           tenantId: tenant,
           batchId,
           traceId: trace,
@@ -325,7 +341,7 @@ export class GovernanceLog {
         this.pinJob(context, tenant, source, category === 'log.gap' ? undefined : origin)
       if (category === 'log.gap')
         changed(
-          db.governance.governanceGap({
+          this.#governanceStore.governanceGap({
             tenantId: tenant,
             traceId: trace,
             expectedCount: requiredColumn(row.expected),
@@ -334,7 +350,7 @@ export class GovernanceLog {
         )
       const ref = access.putContent(actor, 'incident.source', context)
       changed(
-        db.governance.governanceImpact({
+        this.#governanceStore.governanceImpact({
           tenantId: tenant,
           impactId: impact,
           traceId: trace,
@@ -342,7 +358,7 @@ export class GovernanceLog {
         }),
       )
       changed(
-        db.governance.governanceOpen({
+        this.#governanceStore.governanceOpen({
           tenantId: tenant,
           incidentId: incident,
           impactId: impact,
@@ -351,7 +367,7 @@ export class GovernanceLog {
         }),
       )
       changed(
-        db.governance.governanceFact({
+        this.#governanceStore.governanceFact({
           tenantId: tenant,
           incidentId: incident,
           revision: 1,
@@ -363,11 +379,11 @@ export class GovernanceLog {
       this.notify(tenant, incident, 1, actor.actor, now)
       created++
     }
-    changed(db.governance.governanceCursor({ tenantId: tenant, scannedMs: now, batchId }))
+    changed(this.#governanceStore.governanceCursor({ tenantId: tenant, scannedMs: now, batchId }))
     return { created, batchId, scannedAt: now }
   }
   // Ownership changes leave the last substantive decision and the independent review requirement intact.
-  private review(actor: Db03Actor, history: Views['GovernanceFactsView'][]) {
+  private review(actor: Actor, history: Views['GovernanceFactsView'][]) {
     const { access } = this
     const { tenant } = actor
     let stage = 'detected',
@@ -398,8 +414,8 @@ export class GovernanceLog {
     if (!repaired && stage !== 'restored') allowed.push('false_positive')
     return { allowed, independent: ownRepair }
   }
-  private decide(actor: Db03Actor, op: string, input: Json) {
-    const { db, access } = this,
+  private decide(actor: Actor, op: string, input: Json) {
+    const { access } = this,
       { tenant } = actor
     const row = this.incident(actor, input)
     const incidentId = row.incident_id,
@@ -410,7 +426,7 @@ export class GovernanceLog {
         body = summary(row)
       const content = access.putContent(actor, 'governance.export', body)
       changed(
-        db.governance.governanceExport({
+        this.#governanceStore.governanceExport({
           tenantId: tenant,
           exportId,
           actor: actor.actor,
@@ -457,13 +473,16 @@ export class GovernanceLog {
         'restored',
         'closed',
       )
-      const review = this.review(actor, db.governance.governanceFacts({ tenantId: tenant, incidentId }))
+      const review = this.review(
+        actor,
+        this.#governanceStore.governanceFacts({ tenantId: tenant, incidentId }),
+      )
       if (review.independent && decision === 'reviewed') throw Failure.forbidden()
       if (!review.allowed.includes(decision)) throw conflict()
       state = decision === 'closed' || decision === 'false_positive' ? 'resolved' : 'open'
     }
     changed(
-      db.governance.governanceAdvance({
+      this.#governanceStore.governanceAdvance({
         owner: recipient,
         state,
         updatedMs: now,
@@ -475,7 +494,7 @@ export class GovernanceLog {
     )
     if (state !== 'resolved') this.notify(tenant, incidentId, revision + 1, recipient, now)
     changed(
-      db.governance.governanceFact({
+      this.#governanceStore.governanceFact({
         tenantId: tenant,
         incidentId,
         revision: revision + 1,
@@ -485,7 +504,7 @@ export class GovernanceLog {
       }),
     )
     changed(
-      db.governance.governanceReview({
+      this.#governanceStore.governanceReview({
         tenantId: tenant,
         impactId: row.impact_id,
         revision: revision + 1,
@@ -496,23 +515,23 @@ export class GovernanceLog {
     )
     return { incidentId, state, revision: revision + 1 }
   }
-  private configure(actor: Db03Actor, op: string, input: Json) {
-    const { db } = this,
-      { tenant } = actor
+  private configure(actor: Actor, op: string, input: Json) {
+    const { tenant } = actor
     shape(input, 'requestId', 'expectedRevision', 'enabled')
     const revision = expected(input),
       enabled = bool(input, 'enabled')
     const route = op === 'notices.route'
-    const installed = db.governance.noticesRouteGet({ tenantId: tenant })
+    const installed = this.#governanceStore.noticesRouteGet({ tenantId: tenant })
     if (!route && !installed) throw conflict()
     const current = route
       ? installed
-      : db.governance.noticesConsentGet({ tenantId: tenant, actor: actor.actor })
+      : this.#governanceStore.noticesConsentGet({ tenantId: tenant, actor: actor.actor })
     if ((current?.revision ?? 0) !== revision) throw conflict()
-    if (route) changed(db.governance.noticesRoute({ tenantId: tenant, enabled: Number(enabled), revision }))
+    if (route)
+      changed(this.#governanceStore.noticesRoute({ tenantId: tenant, enabled: Number(enabled), revision }))
     else
       changed(
-        db.governance.noticesConsent({
+        this.#governanceStore.noticesConsent({
           tenantId: tenant,
           actor: actor.actor,
           enabled: Number(enabled),
@@ -521,42 +540,46 @@ export class GovernanceLog {
       )
     return { channel: 'inbox', enabled, revision: revision + 1 }
   }
-  private notice(actor: Db03Actor, key: string, sending: boolean) {
+  private notice(actor: Actor, key: string, sending: boolean) {
     this.access.require(actor, 'governance.inspect')
     const row = found(
-      this.db.governance.noticesCurrent({
+      this.#governanceStore.noticesCurrent({
         tenantId: actor.tenant,
         noticeId: key,
         recipient: actor.actor,
         expiresMs: Date.now(),
       }),
     )
-    if (sending && !this.db.governance.noticesAllowed({ tenantId: actor.tenant, actor: actor.actor }))
+    if (sending && !this.#governanceStore.noticesAllowed({ tenantId: actor.tenant, actor: actor.actor }))
       throw Failure.forbidden()
     return row
   }
-  private deliver(actor: Db03Actor, op: string, input: Json) {
+  private deliver(actor: Actor, op: string, input: Json) {
     shape(input, 'requestId', 'noticeId')
     const key = id(input, 'noticeId'),
       send = op === 'notices.send'
     const current = this.notice(actor, key, send)
     const now = Date.now(),
-      { db } = this,
       { tenant } = actor
     if (!send) {
-      db.governance.noticesSeen({ tenantId: tenant, noticeId: key, recipient: actor.actor, seenMs: now })
+      this.#governanceStore.noticesSeen({
+        tenantId: tenant,
+        noticeId: key,
+        recipient: actor.actor,
+        seenMs: now,
+      })
       return { incidentId: current.incident_id, revision: current.incident_rev }
     }
-    const previous = db.governance.noticesReceipt({ tenantId: tenant, noticeId: key })
+    const previous = this.#governanceStore.noticesReceipt({ tenantId: tenant, noticeId: key })
     if (previous) return previous
     changed(
-      db.governance.noticesDelivery({
+      this.#governanceStore.noticesDelivery({
         tenantId: tenant,
         noticeId: key,
         deliveryId: Database.id(),
         deliveredMs: now,
       }),
     )
-    return found(db.governance.noticesReceipt({ tenantId: tenant, noticeId: key }))
+    return found(this.#governanceStore.noticesReceipt({ tenantId: tenant, noticeId: key }))
   }
 }

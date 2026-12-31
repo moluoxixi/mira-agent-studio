@@ -1,4 +1,4 @@
-export type ProviderId = 'ragflow' | 'dify' | 'fastgpt' | 'knowledge-api'
+export type ProviderId = 'ragflow' | 'dify' | 'fastgpt'
 
 export type Connection = {
   provider: ProviderId

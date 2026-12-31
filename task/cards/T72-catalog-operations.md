@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-以[广场](../../apps/web/src/modules/resources/catalog/pages/platform/)、[质量](../../apps/web/src/modules/management/quality/)、[治理](../../apps/web/src/modules/management/governance/)为入口。核对[Java 治理](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceQuality.java)、[Hono 治理](../../apps/api-hono/src/modules/governance/quality.ts)与[事件回查](../../services/gateway/src/events.ts)的责任边界。
+以[广场](../../apps/web/src/modules/resources/catalog/pages/platform/)、[质量](../../apps/web/src/modules/management/quality/)、[治理](../../apps/web/src/modules/management/governance/)为入口。核对[Java 治理](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceQuality.java)、[Hono 治理](../../apps/api-hono/src/modules/governance/quality.ts)与[事件回查](../../services/gateway/src/events.ts)的责任边界。
 
 ## 存储、接口与红线
 
@@ -25,7 +25,7 @@
 
 ## 完成定义
 
-**本地核对**　[目录维护](../../apps/web/src/modules/resources/catalog/components/CatalogMaintenance/index.vue)按权限分开词表、描述复核与修复，反馈按原建议去重。Java 与 Hono 的[七项对照](../../tests/platform/db03-catalogops.test.mjs)覆盖同名异义、禁止自审、换人翻页和撤权重放。修正跨页丢失修复标志后，第 101 条损坏向量可续修，重试不重复计费。统计只纳入当前授权可核实的来源，反馈不会自动改写词表。按[原回执规则](../../platform/v1/db03.md#操作结果不明时查原回执)核对反馈和描述，网关精确复核不触发增量同步。失联复核时能力记录、事件和投递数保持不变。
+**本地核对**　[目录维护](../../apps/web/src/modules/resources/catalog/components/CatalogMaintenance/index.vue)按权限分开词表、描述复核与修复，反馈按原建议去重。Java 与 Hono 的[七项对照](../../tests/platform/db03-catalogops.test.mjs)覆盖同名异义、禁止自审、换人翻页和撤权重放。修正跨页丢失修复标志后，第 101 条损坏向量可续修，重试不重复计费。统计只纳入当前授权可核实的来源，反馈不会自动改写词表。按[原回执规则](../../spec/control/db03.md#操作结果不明时查原回执)核对反馈和描述，网关精确复核不触发增量同步。失联复核时能力记录、事件和投递数保持不变。
 
 [治理](../../tests/platform/db03-governance.test.mjs)、[恢复](../../tests/platform/db03-governance-recovery.test.mjs)、[工作台](../../tests/platform-ui/db03-workbench.test.mjs)区分三类角色，交修复前后计数、拒绝样本、复核决定与经授权的清理结果。
 

@@ -1,6 +1,6 @@
+import type { Access } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   changed,
@@ -9,28 +9,31 @@ import {
   found,
   id,
   positive,
+  requiredColumn,
   shape,
   space,
   string,
   text,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Runtime } from '../runtime/public.ts'
+import type { RuntimeControl } from '../runtime/public.ts'
 import type { AuthoringModel, Binding } from './services.ts'
 import { frame, requireInventorySku, type Sites } from './sites.ts'
+import { SiteeditStore } from './store.generated.ts'
 
 type EditRequest = { edit: string; run: string; binding: Binding; prompt: string }
 
 // A model response is a sealed proposal. Saving a draft and changing its audience require separate commands.
 export class Edit {
+  readonly #siteeditStore: SiteeditStore
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly sites: Sites
   private readonly models: AuthoringModel
-  private readonly runtime: Db03Runtime
-  constructor(db: Database, access: Db03Access, sites: Sites, models: AuthoringModel, runtime: Db03Runtime) {
+  private readonly runtime: RuntimeControl
+  constructor(db: Database, access: Access, sites: Sites, models: AuthoringModel, runtime: RuntimeControl) {
+    this.#siteeditStore = new SiteeditStore(db)
     this.db = db
     this.access = access
     this.sites = sites
@@ -38,7 +41,7 @@ export class Edit {
     this.runtime = runtime
   }
 
-  handle(a: Db03Actor, op: string, input: Json) {
+  handle(a: Actor, op: string, input: Json) {
     if (op === 'siteedit.aiEdit') return this.generate(a, input)
     const receipt = this.access.resourceCommand(a, op, input, () => {
       const site = this.sites.edit(a, input),
@@ -57,7 +60,7 @@ export class Edit {
           candidate = this.approved(a, input, edit, 'ready')
         this.sites.append(a, site, base.job_id, this.snapshot(a, candidate), 'edit', current)
         changed(
-          this.db.siteedit.siteeditSave({
+          this.#siteeditStore.siteeditSave({
             tenantId: a.tenant,
             spaceId: space(a),
             editId: edit,
@@ -74,12 +77,12 @@ export class Edit {
     })
   }
 
-  private approved(a: Db03Actor, input: Json, edit: string, state: string) {
+  private approved(a: Actor, input: Json, edit: string, state: string) {
     this.access.require(a, 'siteedit.aiEdit')
     this.access.require(a, 'models.use')
     const site = this.sites.edit(a, input)
     const candidate = found(
-      this.db.siteedit.siteeditById({
+      this.#siteeditStore.siteeditById({
         tenantId: a.tenant,
         spaceId: space(a),
         siteId: site.site_id,
@@ -109,13 +112,13 @@ export class Edit {
     return candidate
   }
 
-  private snapshot(a: Db03Actor, candidate: Views['SiteeditByIdView']) {
+  private snapshot(a: Actor, candidate: Views['SiteeditByIdView']) {
     const data = this.access.content(a, 'siteedit.candidate', requiredColumn(candidate.candidate_id))
     if (digest(data) !== candidate.candidate_digest) throw Failure.unavailable()
     return data
   }
 
-  private async generate(a: Db03Actor, input: Json) {
+  private async generate(a: Actor, input: Json) {
     shape(
       input,
       'siteId',
@@ -150,7 +153,7 @@ export class Edit {
         string(content, 'html')
       const run = this.runtime.isolated(a, 'edit-' + key, env, 'edit')
       changed(
-        this.db.siteedit.siteeditBegin({
+        this.#siteeditStore.siteeditBegin({
           tenantId: a.tenant,
           spaceId: space(a),
           siteId: site.site_id,
@@ -185,7 +188,7 @@ export class Edit {
     })
   }
 
-  private async run(a: Db03Actor, input: Json, request: EditRequest) {
+  private async run(a: Actor, input: Json, request: EditRequest) {
     let saved = false
     try {
       const html = await this.models.generate(
@@ -210,7 +213,7 @@ export class Edit {
         const data = { ...this.sites.body(a, current), html }
         const ref = this.access.putContent(a, 'siteedit.candidate', data)
         changed(
-          this.db.siteedit.siteeditCheckpoint({
+          this.#siteeditStore.siteeditCheckpoint({
             candidateId: ref,
             candidateDigest: digest(data),
             tenantId: a.tenant,
@@ -228,7 +231,7 @@ export class Edit {
         this.db.transaction(() => {
           this.runtime.releaseIsolated(a, request.run, false)
           changed(
-            this.db.siteedit.siteeditFail({
+            this.#siteeditStore.siteeditFail({
               tenantId: a.tenant,
               spaceId: space(a),
               editId: request.edit,

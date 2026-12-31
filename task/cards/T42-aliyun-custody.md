@@ -11,9 +11,9 @@
 
 ## 代码落点与分工
 
-- 沿用[参考项目](../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference)扫描后复核持有人的做法，到期清理无需等待 `PAUSED`。[Java 租约](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)和 [Hono 租约](../../apps/api-hono/src/modules/runtime/leases.ts)用[运行域的条件更新](../../platform/v1/migrations/db03/runtime/queries.json)保证认领和销毁只能成功一方。[Java 工作区](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeWorkspace.java)与 [Hono 工作区](../../apps/api-hono/src/modules/runtime/workspace.ts)核对交还条件和最早截止时间。
+- 沿用[参考项目](../../docs/设计/沙箱生命周期与会话恢复.md#hub-reference)扫描后复核持有人的做法，到期清理无需等待 `PAUSED`。[Java 租约](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java)和 [Hono 租约](../../apps/api-hono/src/modules/runtime/leases.ts)用[运行域的条件更新](../../spec/control/domains/runtime/queries.json)保证认领和销毁只能成功一方。[Java 工作区](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeWorkspace.java)与 [Hono 工作区](../../apps/api-hono/src/modules/runtime/workspace.ts)核对交还条件和最早截止时间。
 - [独立节点](../../apps/executor/src/transport/db03-runtime.ts)通过[回环适配器](../../apps/executor/src/transport/aliyun-runtime.ts)核旧通道失效、再次连接和终止回执。[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)显示原申请、持有代次和最晚释放时间。
-- [可控时钟](../../apps/api-java/src/test/java/io/mira/platform/Db03RuntimeTest.java)核截止边界。[双端短留用例](../../tests/platform/aliyun-custody.test.mjs)核竞争、接管和删除次数。仅限本机合成任务，云端状态、旧票直连阻断和费用按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 SA24–30、SA39、SA51 另验。
+- [可控时钟](../../apps/api-java/src/test/java/io/mira/platform/runtime/RuntimeTest.java)核截止边界。[双端短留用例](../../tests/platform/aliyun-custody.test.mjs)核竞争、接管和删除次数。仅限本机合成任务，云端状态、旧票直连阻断和费用按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 SA24–30、SA39、SA51 另验。
 
 ## 存储、接口与约束
 

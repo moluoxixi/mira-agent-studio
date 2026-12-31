@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [入口](../../apps/web/src/main.ts)收集模块声明，[platformRoutes](../../apps/web/src/router/routes.ts) 按权限与空间解析菜单和深链，[工作台布局](../../apps/web/src/layouts/Workbench/Platform.vue)渲染导航。Java 的 [Db03Server](../../apps/api-java/src/main/java/io/mira/platform/Db03Server.java) 和 [Hono 接口层](../../apps/api-hono/src/http/platform.ts)分别按已启用能力投影会话权限。
+- [入口](../../apps/web/src/main.ts)收集模块声明，[platformRoutes](../../apps/web/src/router/routes.ts) 按权限与空间解析菜单和深链，[工作台布局](../../apps/web/src/layouts/Workbench/Platform.vue)渲染导航。Java 的 [ControlServer](../../apps/api-java/src/main/java/io/mira/platform/http/ControlServer.java) 和 [Hono 接口层](../../apps/api-hono/src/http/platform.ts)分别按已启用能力投影会话权限。
 - [路由测试](../../apps/web/src/router/platform.test.ts)核空组和旧书签，[工作台联验](../../tests/platform-ui/db03-workbench.test.mjs)核静态资源及切换后失权，[架构检查](../../tests/architecture/module-boundaries.test.ts)核禁用控件。键盘、鼠标和各角色界面仍按下列场景逐项核验。
 
 ## 存储、接口与约束

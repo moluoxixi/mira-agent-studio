@@ -86,12 +86,12 @@
 - [文件与依赖契约](../../../../packages/contracts/src/skills.ts)　`packages/contracts/src/skills.ts`
 - [Java 依赖核验](../../../../apps/api-java/src/main/java/io/mira/platform/assets/SkillRequirements.java)　`apps/api-java/src/main/java/io/mira/platform/assets/SkillRequirements.java`
 - [共享依赖核验](../../../../packages/domain/src/skill-requirements.ts)　`packages/domain/src/skill-requirements.ts`
-- [Java 采纳](../../../../apps/api-java/src/main/java/io/mira/platform/SkillProposal.java)　`apps/api-java/src/main/java/io/mira/platform/SkillProposal.java`
+- [Java 采纳](../../../../apps/api-java/src/main/java/io/mira/platform/creation/SkillProposal.java)　`apps/api-java/src/main/java/io/mira/platform/creation/SkillProposal.java`
 - [Hono 采纳](../../../../apps/api-hono/src/modules/creation/skill.ts)　`apps/api-hono/src/modules/creation/skill.ts`
 - [Java 文件包](../../../../apps/api-java/src/main/java/io/mira/platform/assets/SkillPackage.java)　`apps/api-java/src/main/java/io/mira/platform/assets/SkillPackage.java`
 - [Hono 文件包](../../../../apps/api-hono/src/modules/content/skill-package.ts)　`apps/api-hono/src/modules/content/skill-package.ts`
-- [保存与发布](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Content.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Content.java`
-- [Hono 内容命令](../../../../apps/api-hono/src/modules/content/public.ts)　`apps/api-hono/src/modules/content/public.ts`
+- [保存与发布](../../../../apps/api-java/src/main/java/io/mira/platform/content/Content.java)　`apps/api-java/src/main/java/io/mira/platform/content/Content.java`
+- [Hono 内容命令](../../../../apps/api-hono/src/modules/content/content.ts)　`apps/api-hono/src/modules/content/content.ts`
 - [资产回归](../../../../tests/platform/db03-assets.test.mjs)　`tests/platform/db03-assets.test.mjs`
 
 ---

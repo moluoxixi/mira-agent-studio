@@ -1,17 +1,19 @@
-import { Database, Failure, changed, digest, found, hash, space, type Db03Actor } from '../core/public.ts'
+import { Database, Failure, changed, digest, found, hash, space, type Actor } from '../core/public.ts'
 import { envelope, execute, reserve } from './delivery.ts'
 import { INPUT, OUTPUT, READ, actionFor, type Ledger } from './ledger.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 // Each call is scoped to a visitor and a server-generated site request. The
 // validator lives only while this visitor's request is in flight.
 export async function siteInventory(
   ledger: Ledger,
-  a: Db03Actor,
+  a: Actor,
   origin: string,
   sku: string,
   lookupOnly: boolean,
   recheck: () => void,
 ) {
+  const store = new EnterpriseStore(ledger.db)
   const { db, access, endpoint } = ledger
   const args = { sku }
   actionFor('stock_availability', args)
@@ -24,7 +26,7 @@ export async function siteInventory(
       recheck()
       const call = Database.id()
       changed(
-        db.enterprise.enterprisePrepareSite({
+        store.enterprisePrepareSite({
           tenantId: a.tenant,
           callId: call,
           installationRef: endpoint.client,
@@ -45,7 +47,7 @@ export async function siteInventory(
     recheck,
   )
   const call = db.transaction(() => {
-    const stored = db.enterprise.enterpriseSite({
+    const stored = store.enterpriseSite({
       tenantId: a.tenant,
       installationRef: endpoint.client,
       spaceId: space(a),
@@ -69,7 +71,8 @@ export async function siteInventory(
   })
 }
 
-async function dispatchSite(ledger: Ledger, a: Db03Actor, call: string, recheck: () => void) {
+async function dispatchSite(ledger: Ledger, a: Actor, call: string, recheck: () => void) {
+  const store = new EnterpriseStore(ledger.db)
   const { db } = ledger
   if (ledger.siteChecks.has(call)) throw new Failure(409, 'REQUEST_PENDING')
   ledger.siteChecks.set(call, recheck)
@@ -78,10 +81,10 @@ async function dispatchSite(ledger: Ledger, a: Db03Actor, call: string, recheck:
       const item = ledger.owned(a, call)
       ledger.enabled(a, item)
       if (item.state !== 'sending') return null
-      const ticket = found(db.enterprise.enterpriseLatest({ tenantId: a.tenant, callId: call }))
+      const ticket = found(store.enterpriseLatest({ tenantId: a.tenant, callId: call }))
       if (ticket.expires_ms <= Date.now()) {
         changed(
-          db.enterprise.enterpriseDelivered({
+          store.enterpriseDelivered({
             delivery: 'closed',
             tenantId: a.tenant,
             outboxId: ticket.outbox_id,

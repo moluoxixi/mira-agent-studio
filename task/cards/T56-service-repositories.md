@@ -1,4 +1,4 @@
-# T56 · 清理独立服务与保留业务模块的无用读写
+# T56 · 清理独立服务的无用读写
 
 控制面停机时网关和门户能独立办单，仅给实际使用的存储与备份路径交付对象化访问。
 
@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-分别从[身份存储](../../services/identity/src/store.ts)、[门户](../../services/portal/src/)、[网关账本](../../services/gateway/src/journal.ts)和[共享服务](../../services/shared/src/)追查驱动调用。另核[保留业务模块](../../apps/api/src/modules/)与[存储及备份](../../apps/api/src/infrastructure/storage/)，逐服务建立仓储和直接语句清单。
+分别从[身份存储](../../services/identity/src/store.ts)、[门户](../../services/portal/src/)、[网关账本](../../services/gateway/src/journal.ts)和[共享服务](../../services/shared/src/)追查驱动调用。按服务列明仓储、调用方和独立建库入口。
 
 ## 存储、接口与红线
 
@@ -25,7 +25,7 @@
 
 ## 完成定义
 
-**本地核对**　已移除无调用方的旧读写，保留各服务的独立安装、事务和恢复边界。[仓储清单](../../platform/tools/service-repositories.mjs)用 `node platform/tools/service-repositories.mjs --inventory` 复查，[调用方测试](../../tests/architecture/service-repositories.test.ts)排除同名字段误报。[身份管理页](../../tests/authorization/identity.test.mjs)按账号游标每页显示至多 20 人，分开查询本页人员、角色和可恢复应用。关闭最后一份应用授权后不显示空选择框，恢复时重新核对账号与应用。上、下翻页入口和退出后再访问均有断言。复查到类方法后，7 个查询各自唯一的上游入口均已退出，连同对应定义移除。基线留下 737 处 prepare 和 13 处 exec，归入 748 个方法，加上接入流程新增的 16 个，共 764 个方法、812 处类型化引用。[本轮验收](../本轮本地验收.md#cases)单列 DB03 和独立服务。后者的逐项对照与 SQLite 执行计划在 `~/workspace/Mira-验收/本地服务仓储-20261228/`。
+**本地核对**　已移除无调用方的旧读写，保留各服务的独立安装、事务和恢复边界。[仓储清单](../../platform/tools/service-repositories.mjs)用 `node platform/tools/service-repositories.mjs --inventory` 复查，[调用方测试](../../tests/architecture/service-repositories.test.ts)排除同名字段误报。[身份管理页](../../tests/authorization/identity.test.mjs)按账号游标每页显示至多 20 人，分开查询本页人员、角色和可恢复应用。关闭最后一份应用授权后不显示空选择框，恢复时重新核对账号与应用。上、下翻页入口和退出后再访问均有断言。本轮独立服务清单含 240 个方法、264 处类型化调用。网关、保管、身份、门户和接入分别有 158、6、58、2、16 个方法，无缺失调用方。
 
 逐服务列文件、操作、调用者与处置，不混入 666 个定义。用[网关](../../tests/authorization/gateway.test.mjs)、[身份](../../tests/authorization/identity.test.mjs)、[门户](../../tests/authorization/portal.test.mjs)、[恢复](../../tests/authorization/recovery.test.mjs)核订单与独立性。
 
@@ -35,7 +35,7 @@ npm run test:architecture
 node platform/tools/db03-manifest.mjs
 mvn -f apps/api-java/pom.xml test
 npm run typecheck -w @mira/api-hono && npm run test:hono && npm run build -w @mira/api-hono
-npm run test:api && npm run test:integration
+npm run test:integration
 npm run platform:verify
 npm run authorization:verify
 ```

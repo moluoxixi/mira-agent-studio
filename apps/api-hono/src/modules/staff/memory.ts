@@ -1,6 +1,5 @@
 import type { Views } from '../core/public.ts'
 import {
-  space,
   Failure,
   asObject,
   bool,
@@ -12,17 +11,19 @@ import {
   positive,
   revision,
   shape,
+  space,
   string,
   text,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import { sameActor, type StaffDirectory } from './directory.ts'
+import { StaffStore } from './store.generated.ts'
 
 const memory = 'staff.memory'
 
-function owner(staff: StaffDirectory, a: Db03Actor, employee: Views['StaffGetView'], input: Json) {
+function owner(staff: StaffDirectory, a: Actor, employee: Views['StaffGetView'], input: Json) {
   staff.access.require(a, memory)
   if (choice(input, 'scope', 'staff', 'personal') === 'staff') {
     staff.requireSupervisor(a, employee)
@@ -32,11 +33,11 @@ function owner(staff: StaffDirectory, a: Db03Actor, employee: Views['StaffGetVie
   return a.actor
 }
 
-export function memories(staff: StaffDirectory, a: Db03Actor, input: Json) {
+export function memories(staff: StaffDirectory, a: Actor, input: Json) {
   shape(input, 'staffId', 'scope')
   const key = id(input, 'staffId')
   const who = owner(staff, a, staff.profile(a, key), input)
-  const items = staff.db.staff
+  const items = new StaffStore(staff.db)
     .staffMemories({ tenantId: a.tenant, staffId: key, privateOwner: who })
     .map((row) => ({
       ...staff.access.content(a, memory, row.content_id),
@@ -49,7 +50,7 @@ export function memories(staff: StaffDirectory, a: Db03Actor, input: Json) {
 
 export function requireOwner(
   staff: StaffDirectory,
-  a: Db03Actor,
+  a: Actor,
   profile: Views['StaffGetView'],
   note: Views['StaffMemoryView'],
 ) {
@@ -60,8 +61,9 @@ export function requireOwner(
   return who
 }
 
-export function edit(staff: StaffDirectory, a: Db03Actor, op: string, input: Json) {
-  const { db, access } = staff
+export function edit(staff: StaffDirectory, a: Actor, op: string, input: Json) {
+  const store = new StaffStore(staff.db)
+  const { access } = staff
   const employee = id(input, 'staffId'),
     memoryId = id(input, 'memoryId')
   const deleting = op.endsWith('delete')
@@ -69,18 +71,16 @@ export function edit(staff: StaffDirectory, a: Db03Actor, op: string, input: Jso
   else write(input, 'staffId', 'memoryId', 'scope', 'text', 'pinned', 'evidence')
   const profile = staff.profile(a, employee)
   if (profile.state !== 'active') throw Failure.forbidden()
-  const old = db.staff.staffMemory({ tenantId: a.tenant, staffId: employee, memoryId })
+  const old = store.staffMemory({ tenantId: a.tenant, staffId: employee, memoryId })
   const who = deleting ? requireOwner(staff, a, profile, found(old)) : owner(staff, a, profile, input)
   if (old && (old.private_owner !== who || old.state !== 'current')) throw Failure.invisible()
   const next = revision(input, old?.revision ?? 0)
   if (old)
-    changed(
-      db.staff.staffArchiveMemory({ tenantId: a.tenant, staffId: employee, memoryId, revision: next - 1 }),
-    )
+    changed(store.staffArchiveMemory({ tenantId: a.tenant, staffId: employee, memoryId, revision: next - 1 }))
   const pinned = !deleting && bool(input, 'pinned')
   const details: Json = { evidence: text(input, 'evidence', 2000) }
   if (!deleting) {
-    const active = db.staff.staffMemories({ tenantId: a.tenant, staffId: employee, privateOwner: who })
+    const active = store.staffMemories({ tenantId: a.tenant, staffId: employee, privateOwner: who })
     if (active.length >= 100 || (pinned && active.filter((row) => row.pinned === 1).length >= 3))
       throw new Failure(409, 'MEMORY_LIMIT')
     const body = text(input, 'text', 1000)
@@ -88,7 +88,7 @@ export function edit(staff: StaffDirectory, a: Db03Actor, op: string, input: Jso
     details.text = body
   }
   changed(
-    db.staff.staffSaveMemory({
+    store.staffSaveMemory({
       tenantId: a.tenant,
       staffId: employee,
       memoryId,
@@ -102,7 +102,7 @@ export function edit(staff: StaffDirectory, a: Db03Actor, op: string, input: Jso
     }),
   )
   if (old) {
-    for (const item of db.staff.staffActiveSelections({
+    for (const item of store.staffActiveSelections({
       tenantId: a.tenant,
       staffId: employee,
       privateOwner: who,
@@ -111,7 +111,7 @@ export function edit(staff: StaffDirectory, a: Db03Actor, op: string, input: Jso
       const used = list(selection, 'used', 5).map(asObject)
       if (used.some((note) => id(note, 'memoryId') === memoryId && positive(note, 'revision') === next - 1))
         changed(
-          db.staff.staffAdvance({
+          store.staffAdvance({
             state: 'human',
             updatedMs: Date.now(),
             verifiedJob: null,
@@ -139,7 +139,7 @@ export function select(
 ) {
   const tenant = item.tenant_id
   if (!staff.access.eligible(tenant, recipient(role), memory)) throw Failure.forbidden()
-  const notes = staff.db.staff.staffMemories({
+  const notes = new StaffStore(staff.db).staffMemories({
     tenantId: tenant,
     staffId: item.staff_id,
     privateOwner: item.private_owner,
@@ -164,9 +164,10 @@ export function select(
 
 // Memory is selected at submission. A revoked or revised entry invalidates that
 // exact round at execution and disclosure; it is never silently substituted.
-export function requireSelection(staff: StaffDirectory, a: Db03Actor, job: string, dispatch = false) {
-  const { db, access } = staff
-  const round = found(db.staff.staffSelected({ tenantId: a.tenant, jobId: job, spaceId: space(a) }))
+export function requireSelection(staff: StaffDirectory, a: Actor, job: string, dispatch = false) {
+  const store = new StaffStore(staff.db)
+  const { access } = staff
+  const round = found(store.staffSelected({ tenantId: a.tenant, jobId: job, spaceId: space(a) }))
   if (dispatch && (round.state !== 'working' || round.due_ms <= Date.now())) throw Failure.forbidden()
   const role = staff.assignment(a, round.assignment_id)
   if (!sameActor(a, staff.executor(role, false))) throw Failure.forbidden()
@@ -174,7 +175,7 @@ export function requireSelection(staff: StaffDirectory, a: Db03Actor, job: strin
   const notes = list(selection, 'used', 5).map(asObject)
   if (notes.length && !access.eligible(a.tenant, recipient(role), memory)) throw Failure.forbidden()
   for (const note of notes) {
-    const item = db.staff.staffMemory({
+    const item = store.staffMemory({
       tenantId: a.tenant,
       staffId: round.staff_id,
       memoryId: id(note, 'memoryId'),

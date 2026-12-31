@@ -1,12 +1,4 @@
 import { acceptanceSuites, discover } from './test-suites.ts'
-const purchaseChecks = {
-  'purchase-dsh-2': { engine: 'dsh', provider: 'opensandbox', label: 'DSH' },
-  'purchase-codex-3': { engine: 'codex', provider: 'opensandbox', label: 'Codex' },
-  'purchase-dsh-4': { engine: 'dsh', provider: 'opensandbox', label: '切回 DSH' },
-  'purchase-dsh-5': { engine: 'dsh', provider: 'docker', label: 'DSH' },
-  'purchase-codex-6': { engine: 'codex', provider: 'docker', label: 'Codex' },
-} as const
-type Workspace = { workspace: string; release: string; tokens: number }
 type WorkerLimit = {
   user: string
   network: string
@@ -16,22 +8,6 @@ type WorkerLimit = {
   cpus: number
 }
 type Evidence =
-  | {
-      test: keyof typeof purchaseChecks
-      engine: 'codex' | 'dsh'
-      model: string
-      turns: number
-      receipts: number
-      workers: (Workspace & { provider: string; engine: string; rounds: number })[]
-      active: number
-      answer: string
-    }
-  | {
-      test: 'employee'
-      matched: string
-      closed: boolean
-      workers: (Workspace & { dsh: boolean; policy: boolean })[]
-    }
   | { test: 'remote-takeover'; nodes: number; modelCalls: number; ack: number[]; recovered: boolean }
   | {
       test: 'prewarm-docker' | 'prewarm-opensandbox'
@@ -41,7 +17,6 @@ type Evidence =
       idle: number
       cleanup: number
     }
-  | { test: 'two-teams'; matchedReferences: string[]; workers: Workspace[] }
   | {
       test: 'concurrent-opensandbox' | 'concurrent-docker'
       containers: number
@@ -121,6 +96,7 @@ export function validateReport(report: Report) {
     throw Error('检查结果不完整，无法生成通过报告')
   const select = discover()
   for (const [i, stage] of stages.entries()) {
+    if (stage.suite !== 'isolated' && stage.evidence.length) throw Error('隔离验收证据与测试阶段不符')
     if (
       stage.suite !== acceptanceSuites[scope][i] ||
       JSON.stringify(stage.files) !== JSON.stringify(select(stage.suite)) ||
@@ -144,7 +120,6 @@ export function validateReport(report: Report) {
   if (built || scope === 'all') {
     if (
       !built ||
-      !built['apps/api/dist/infrastructure/storage/store.js'] ||
       !built['apps/api-hono/dist/bootstrap/main.js'] ||
       !built['apps/executor/dist/main.js'] ||
       !['contracts', 'domain', 'runner'].every((pkg) =>
@@ -152,36 +127,24 @@ export function validateReport(report: Report) {
       ) ||
       !Object.entries(built).every(
         ([file, hash]) =>
-          /^(?:apps\/(?:api|api-hono|executor)|packages\/(?:contracts|runner|domain))\/dist\/(?:[\w-]+\/)*(?![\w.-]*\.(?:test|integration|e2e)\.js$)[\w-]+(?:\.[\w-]+)*\.js$/.test(
+          /^(?:apps\/(?:api-hono|executor)|packages\/(?:contracts|runner|domain))\/dist\/(?:[\w-]+\/)*(?![\w.-]*\.(?:test|integration|e2e)\.js$)[\w-]+(?:\.[\w-]+)*\.js$/.test(
             file,
           ) && /^[a-f0-9]{64}$/.test(hash),
       )
     )
       throw Error('服务和共享包构建清单不完整')
   }
-  const required = [
-    ...(scope === 'all' || scope === 'isolated'
-      ? ['concurrent-opensandbox', 'concurrent-docker', 'two-teams']
-      : []),
-  ]
-  if (
-    (scope === 'isolated' || scope === 'all') &&
-    stages.some((s) => s.cases.some((c) => c.includes('数字员工在独立工作区')))
-  )
-    required.push('employee')
-  if (
-    (scope === 'all' || scope === 'isolated') &&
-    stages.some((s) => s.cases.some((c) => c.includes('采购核对使用真实本机模型')))
-  )
-    required.push(...Object.keys(purchaseChecks))
-  if (stages.some((s) => s.cases.some((c) => c.includes('ARCH-05 至 09'))))
-    required.push('remote-takeover', 'prewarm-docker', 'prewarm-opensandbox')
+  const required =
+    scope === 'stack'
+      ? []
+      : [
+          'concurrent-opensandbox',
+          'concurrent-docker',
+          'remote-takeover',
+          'prewarm-docker',
+          'prewarm-opensandbox',
+        ]
   const records = stages.flatMap((s) => s.evidence)
-  const workspaces = (rows: Workspace[], count: number) =>
-    rows.length === count &&
-    new Set(rows.map((r) => r.workspace)).size === count &&
-    rows.every((r) => r.workspace && r.release === 'released' && r.tokens > 0)
-  const purchaseWorkspaces = new Set<string>()
   for (const row of records) {
     let ok = false
     switch (row.test) {
@@ -201,41 +164,6 @@ export function validateReport(report: Report) {
           row.active === 0 &&
           row.idle === 0 &&
           row.cleanup === 0
-        break
-      case 'purchase-dsh-2':
-      case 'purchase-codex-3':
-      case 'purchase-dsh-4':
-      case 'purchase-dsh-5':
-      case 'purchase-codex-6': {
-        const expected = purchaseChecks[row.test]
-        ok =
-          row.engine === expected.engine &&
-          row.turns === 3 &&
-          row.model === 'local' &&
-          row.receipts === 1 &&
-          Array.isArray(row.workers) &&
-          workspaces(row.workers, 2) &&
-          row.workers.every(
-            (w, i) =>
-              w.provider === expected.provider &&
-              w.engine === row.engine &&
-              w.rounds === 2 - i &&
-              !purchaseWorkspaces.has(w.workspace),
-          ) &&
-          row.active === 0 &&
-          ['3194', '牛奶', '乳品'].every((value) => row.answer.includes(value))
-        if (ok) for (const w of row.workers) purchaseWorkspaces.add(w.workspace)
-        break
-      }
-      case 'employee':
-        ok =
-          workspaces(row.workers, 2) &&
-          row.workers.every((w) => w.dsh === true && w.policy === true) &&
-          row.closed === true &&
-          row.matched === '4628'
-        break
-      case 'two-teams':
-        ok = workspaces(row.workers, 2) && row.matchedReferences.join(',') === '3194,8752'
         break
       case 'concurrent-docker':
       case 'concurrent-opensandbox':
@@ -273,28 +201,6 @@ function proof(row: Evidence) {
         (row.test === 'prewarm-docker' ? 'Docker' : 'OpenSandbox') +
         '</h3><p>示例引擎在两个不同容器里分别执行两轮，均收到授权反馈。排空后无活跃、空闲或待回收工作区。</p></article>'
       )
-    case 'purchase-dsh-2':
-    case 'purchase-codex-3':
-    case 'purchase-dsh-4':
-    case 'purchase-dsh-5':
-    case 'purchase-codex-6':
-      return (
-        '<article><h3>采购核对 · ' +
-        purchaseChecks[row.test].label +
-        ' · ' +
-        (purchaseChecks[row.test].provider === 'docker' ? 'Docker 直连' : 'OpenSandbox') +
-        '</h3><p>用 Qwen3.5-2B 实际推理三轮。检索、提交操作审批、重建任务处理器和续办均通过。审批前后的两个工作区都已回收，收到一份 MCP 回执。</p><p>' +
-        esc(row.answer) +
-        '</p><p class="codes">' +
-        row.workers
-          .map((w) => '<code>' + esc(w.workspace) + '</code> ' + esc(w.rounds) + ' 轮 · 已回收')
-          .join('　') +
-        '</p></article>'
-      )
-    case 'employee':
-      return `<article><h3>数字员工与协作 Agent</h3><p>主 Agent 从岗位记忆中核对出测试批次 <b>${esc(row.matched)}</b>。主 Agent 和协作 Agent 使用独立工作区，均通过策略检查、完成 DSH 并已回收。事项通过人工核验流程结案。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> 已回收`).join('　')}</p></article>`
-    case 'two-teams':
-      return `<article><h3>两个团队同时提问</h3><p>同一知识库按团队授权到不同文档，回答分别命中自己的编号 <b>${row.matchedReferences.map(esc).join('、')}</b>。跨团队访问和读取他人会话均被拦截。</p><p class="codes">${row.workers.map((w) => `<code>${esc(w.workspace)}</code> ${w.release === 'released' ? '已回收' : '待核对'}`).join('　')}</p></article>`
     default: {
       const limit = row.limits[0]
       return `<article><h3>${row.test === 'concurrent-opensandbox' ? 'OpenSandbox 默认模式' : 'Docker 直接模式'}</h3><p>${esc(row.containers)} 个并发容器，${esc(row.distinctPids)} 个独立进程，${esc(row.distinctNetworkNamespaces)} 个独立网络空间。分别写入同名临时文件并核对了内容。</p><p>${limit.network === 'none' ? '无外部网络' : '网络待核对'} · ${limit.readOnly ? '根目录只读' : '权限待核对'} · 用户 ${esc(limit.user)}<br>${esc(limit.cpus)} 核 · ${esc(limit.bytes / 1048576)} MiB · 最多 ${esc(limit.processes)} 个进程</p></article>`
@@ -306,7 +212,7 @@ export function renderReport(report: Report) {
   validateReport(report)
   const { scope, started, finished, stages } = report
   const name = (
-    { all: '现有模块', isolated: '运行隔离', stack: '存储、密钥与执行环境' } as Record<string, string>
+    { all: '现有模块', isolated: '运行隔离', stack: '验收中断与资源回收' } as Record<string, string>
   )[scope]
   const hashes = [
     ['源码和练习材料', report.sourceSha256],
@@ -341,7 +247,7 @@ footer{margin-top:28px;color:#66657b;font-size:13px}
 </header>
 <section class="summary"><div class="row"><strong>${esc(report.passed)} / ${esc(report.total)} 项通过</strong><span>用时 ${duration(Date.parse(finished) - Date.parse(started))}</span></div>
 <p>失败 0 项　跳过 0 项　取消 0 项　待办 0 项</p>
-<p class="meta">本次使用独立账号和样例数据，结果只代表本轮验收。${scope === 'all' ? '本机推理样例分别在直接调用和独立工作区内各执行一次。' : ''}当前服务状态请在「平台管理」查看。</p></section>
+<p class="meta">本次使用独立账号和样例数据，结果只代表本轮验收。${scope === 'all' ? '本机推理通过 DB03 模型接口核验。' : ''}当前服务状态请在「平台管理」查看。</p></section>
 ${evidence.length ? '<h2>关键结果</h2><section class="grid">' + evidence.map(proof).join('') + '</section>' : ''}
 <h2>逐项核对</h2>
 <p class="meta">展开各项可查看检查内容。阶段耗时另加构建和环境准备时间，即为本次总用时。</p>

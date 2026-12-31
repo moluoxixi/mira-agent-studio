@@ -1,9 +1,0 @@
-{
-  "listOperationsBodyByTeam": {
-    "mode": "all",
-    "params": {"team": "text", "at": "int"},
-    "select": ["body"],
-    "from": "operations",
-    "where": ["and", ["=", "team", ":team"], [">=", "at", ":at"]]
-  }
-}

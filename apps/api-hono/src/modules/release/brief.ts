@@ -1,8 +1,8 @@
 import { isBrief, type AgentBrief } from '@mira/contracts/agent-brief'
 import { isToolSet } from '@mira/contracts/tool-binding'
-import type { Db03Access } from '../access/public.ts'
+import type { Access } from '../access/public.ts'
 import { plain } from '../content/public.ts'
-import { Failure, space, type Db03Actor, type Database, type Json } from '../core/public.ts'
+import { Failure, space, type Actor, type Json } from '../core/public.ts'
 
 const restricted = () => new Failure(409, 'CREATION_RESTRICTION')
 export function validateBrief(config: Json, complete: boolean) {
@@ -33,15 +33,15 @@ export function protectBrief(config: Json, previous: unknown, trusted: boolean) 
   )
     throw restricted()
 }
-export function checkRecipient(db: Database, access: Db03Access, a: Db03Actor, config: Json) {
+export function checkRecipient(access: Access, a: Actor, config: Json) {
   if (!isBrief(config.brief) || !config.brief.recipient) return
   access.require(a, 'spaces.members')
   const { actor: memberId, epoch } = config.brief.recipient
   const scope = { tenantId: a.tenant, memberId }
   if (
     !access.knownHuman(a.tenant, memberId) ||
-    db.access.accessCurrent(scope)?.node !== 0 ||
-    db.access.accessSpace({ ...scope, spaceId: space(a), validUntil: Date.now() })?.membership_epoch !== epoch
+    access.currentMember(scope)?.node !== 0 ||
+    access.membershipAt({ ...scope, spaceId: space(a), validUntil: Date.now() })?.membership_epoch !== epoch
   )
     throw Failure.forbidden()
 }

@@ -1,1 +1,2 @@
-export { Db03Onboarding } from './service.ts'
+export { OrderIntents } from './intents.ts'
+export { Onboarding } from './service.ts'

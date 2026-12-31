@@ -19,7 +19,7 @@ test('验收摘要绑定 Java、独立服务与 DB03 迁移，排除测试产生
     'scripts',
     'tests',
     'services',
-    'platform/v1',
+    'spec/control/domains/core',
     'platform/tools',
   ])
     mkdirSync(join(root, dir), { recursive: true })
@@ -36,14 +36,16 @@ test('验收摘要绑定 Java、独立服务与 DB03 迁移，排除测试产生
     put(file)
   let before = sourceDigest(root)
   put('apps/api-java/target/report.txt')
-  put('platform/v1/temporary.sqlite')
+  put('spec/control/temporary.sqlite')
   assert.equal(sourceDigest(root), before)
   for (const file of [
     'apps/api-java/Main.java',
     'apps/api-java/pom.xml',
     'apps/api-java/.mvn/jvm.config',
     'services/gateway.ts',
-    'platform/v1/001.sql',
+    'spec/control/domains/core/001.sql',
+    'spec/control/manifest.json',
+    'spec/control/capabilities.json',
     'platform/tools/backup.mjs',
   ]) {
     put(file)
@@ -79,7 +81,7 @@ const sample = (): Report => ({
       todo: 0,
       ms: 50000,
       cases: ['测试 </li><script>unsafe()</script> & <返回>'],
-      evidence: [{ test: 'remote-takeover', nodes: 2, modelCalls: 1, ack: [1, 2], recovered: true }],
+      evidence: [],
     },
   ],
 })
@@ -89,7 +91,7 @@ test('离线验收报告按实际运行数据呈现，检查名称作为纯文�
   const html = renderReport(data)
   for (const literal of [
     '1 / 1 项通过',
-    '独立节点故障接管',
+    '验收中断与资源回收',
     '1 分 3 秒',
     '&lt;script&gt;',
     '&amp; &lt;返回&gt;',
@@ -111,14 +113,27 @@ test('跳过、失败、取消、计数不符、缺失证据时不能生成通�
   data.stages[0].cases = []
   assert.throws(() => renderReport(data))
   const inconsistent = sample()
-  const row = inconsistent.stages[0].evidence[0]
-  assert.ok(row.test === 'remote-takeover')
-  row.recovered = false
+  inconsistent.stages[0].evidence.push({
+    test: 'remote-takeover',
+    nodes: 2,
+    modelCalls: 1,
+    ack: [1, 2],
+    recovered: true,
+  })
   assert.throws(() => renderReport(inconsistent), /验收证据/)
   const incomplete = sample()
-  incomplete.stages[0].cases = ['ARCH-05 至 09']
-  incomplete.stages[0].evidence = []
+  incomplete.scope = 'isolated'
+  incomplete.stages[0].suite = 'isolated'
+  incomplete.stages[0].files = discover()('isolated')
   assert.throws(() => renderReport(incomplete), /缺少或重复验收证据/)
+  incomplete.stages[0].evidence.push({
+    test: 'remote-takeover',
+    nodes: 2,
+    modelCalls: 1,
+    ack: [1, 2],
+    recovered: false,
+  })
+  assert.throws(() => renderReport(incomplete), /验收证据不完整/)
   assert.throws(() => renderReport({ ...sample(), scope: 'full' }))
 })
 
@@ -143,88 +158,33 @@ test('验收核对入口和所有页面资源，保留旧标签页仍使用的�
   assert.ok(!matchesBuild(uiFiles, buildManifest(dir)))
 })
 
-test('数字员工验收证据必须来自两个不同的已回收 DSH 工作区', () => {
+test('缺少并发隔离与两个预热模式的回收证据时拒绝通过', () => {
   const report = sample()
-  const workers = ['work-a', 'work-b'].map((workspace) => ({
-    workspace,
-    release: 'released',
-    tokens: 20,
-    dsh: true,
-    policy: true,
-  }))
-  report.stages[0].evidence.push({ test: 'employee', matched: '4628', closed: true, workers })
-  assert.match(renderReport(report), /数字员工与协作 Agent/)
-  workers[0].dsh = false
-  assert.throws(() => renderReport(report), /验收证据/)
-  workers[0].dsh = true
-  workers[1].workspace = workers[0].workspace
-  assert.throws(() => renderReport(report), /验收证据/)
-})
-
-test('更换执行程序的验收需保留引擎一致、互不相同的两次工作区回收记录和唯一回执', () => {
-  const report = sample()
-  const workers = ['first', 'second'].map((workspace, i) => ({
-    workspace,
-    rounds: 2 - i,
-    release: 'released',
-    provider: 'opensandbox',
-    engine: 'codex',
-    tokens: 12,
-  }))
-  const record = {
-    test: 'purchase-codex-3' as const,
-    engine: 'codex' as const,
-    model: 'local',
-    turns: 3,
-    receipts: 1,
-    workers,
-    active: 0,
-    answer: '3194 牛奶 乳品',
-  }
-  report.stages[0].evidence.push(record)
-  assert.match(renderReport(report), /采购核对 · Codex/)
-  for (const changed of [
-    { engine: 'dsh' },
-    { provider: 'docker' },
-    { workspace: 'first' },
-    { release: 'cleanup-pending' },
-    { rounds: 2 },
-  ]) {
-    const old = workers[1]
-    workers[1] = { ...old, ...changed }
-    assert.throws(() => renderReport(report), /验收证据/)
-    workers[1] = old
-  }
-  record.receipts = 2
-  assert.throws(() => renderReport(report), /验收证据/)
-  record.receipts = 1
-  const dockerWorkers = workers.map((w) => ({ ...w, provider: 'docker' }))
-  report.stages[0].evidence.push({ ...record, test: 'purchase-codex-6', workers: dockerWorkers })
-  assert.throws(() => renderReport(report), /验收证据/)
-  for (const w of dockerWorkers) w.workspace = 'docker-' + w.workspace
-  assert.match(renderReport(report), /采购核对 · Codex · Docker 直连/)
+  report.scope = 'isolated'
+  report.stages[0].suite = 'isolated'
+  report.stages[0].files = discover()('isolated')
+  assert.throws(() => renderReport(report), /缺少或重复验收证据/)
 })
 
 test('错套件、漏文件、重复匹配和工具文件假通过均不能出具报告', () => {
   for (const changes of [
     { suite: 'test' },
     { files: [] },
-    { files: ['tests/stack/recovery.integration.ts', 'tests/stack/recovery.integration.ts'] },
-    { cases: ['tests/stack/recovery.integration.ts'] },
+    { files: ['tests/stack/cancel.integration.ts', 'tests/stack/cancel.integration.ts'] },
+    { cases: ['tests/stack/cancel.integration.ts'] },
   ]) {
     const data = sample()
     Object.assign(data.stages[0], changes)
     assert.throws(() => renderReport(data), /发现文件/)
   }
 })
-test('构建清单包含业务库和 Hono，拒绝遗漏入口、越界文件和误编译的测试', () => {
+test('构建清单包含执行节点和 Hono，拒绝遗漏入口、越界文件和误编译的测试', () => {
   const data = sample()
   const built = (data.serverFiles = Object.fromEntries(
     [
-      'apps/api/dist/infrastructure/storage/store.js',
       'apps/api-hono/dist/bootstrap/main.js',
       'apps/executor/dist/main.js',
-      'apps/api/dist/modules/jobs/jobs.js',
+      'apps/api-hono/dist/modules/jobs/jobs.js',
       'packages/contracts/dist/jobs/events.js',
       'packages/runner/dist/ports.js',
       'packages/domain/dist/types.js',
@@ -232,20 +192,17 @@ test('构建清单包含业务库和 Hono，拒绝遗漏入口、越界文件和
   ))
   assert.match(renderReport(data), /jobs\.js/)
   for (const path of [
-    'apps/api/dist/../main.js',
-    'apps/api/dist/file.test.js',
+    'apps/api-hono/dist/../main.js',
+    'apps/api-hono/dist/file.test.js',
     'apps/api-hono/dist/http/app.test.js',
-    'apps/api/dist/file.integration.js',
-    'apps/api/dist/file.e2e.js',
+    'apps/api-hono/dist/file.integration.js',
+    'apps/api-hono/dist/file.e2e.js',
   ]) {
     built[path] = 'b'.repeat(64)
     assert.throws(() => renderReport(data), /构建清单/)
     delete built[path]
   }
-  for (const entry of [
-    'apps/api/dist/infrastructure/storage/store.js',
-    'apps/api-hono/dist/bootstrap/main.js',
-  ]) {
+  for (const entry of ['apps/executor/dist/main.js', 'apps/api-hono/dist/bootstrap/main.js']) {
     const digest = built[entry]
     delete built[entry]
     assert.throws(() => renderReport(data), /构建清单/)

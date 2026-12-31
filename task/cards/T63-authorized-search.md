@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[资源广场](../../apps/web/src/modules/resources/catalog/pages/platform/index.vue)、[草稿资源](../../apps/web/src/modules/workbench/agent/components/DraftResources/index.vue)、[技能](../../apps/web/src/modules/resources/skills/pages/platform/index.vue)和 [MCP 接入](../../apps/web/src/modules/resources/mcp/pages/platform/index.vue)共用[搜索组件](../../apps/web/src/modules/resources/catalog/components/CapabilitySearch/index.vue)与[客户端](../../apps/web/src/modules/resources/catalog/client.ts)。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Catalog.java) 与 [Hono](../../apps/api-hono/src/modules/catalog/public.ts)按[检索契约](../../packages/contracts/src/capabilities.ts)核对本地来源与网关现权后排序。
+[资源广场](../../apps/web/src/modules/resources/catalog/pages/platform/index.vue)、[草稿资源](../../apps/web/src/modules/workbench/agent/components/DraftResources/index.vue)、[技能](../../apps/web/src/modules/resources/skills/pages/platform/index.vue)和 [MCP 接入](../../apps/web/src/modules/resources/mcp/pages/platform/index.vue)共用[搜索组件](../../apps/web/src/modules/resources/catalog/components/CapabilitySearch/index.vue)与[客户端](../../apps/web/src/modules/resources/catalog/client.ts)。[Java](../../apps/api-java/src/main/java/io/mira/platform/catalog/Catalog.java) 与 [Hono](../../apps/api-hono/src/modules/catalog/catalog.ts)按[检索契约](../../packages/contracts/src/capabilities.ts)核对本地来源与网关现权后排序。
 
 ## 存储、接口与红线
 

@@ -1,6 +1,5 @@
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Failure,
   asObject,
   choice,
@@ -9,14 +8,16 @@ import {
   hash,
   id,
   positive,
+  requiredColumn,
   shape,
   space,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Enterprise, InventoryDuty, InventoryValidator } from '../enterprise/public.ts'
+import type { Enterprise, InventoryDuty, InventoryValidator } from '../enterprise/public.ts'
 import { records, sameActor, type StaffDirectory, type StaffJobs } from './directory.ts'
+import { StaffStore } from './store.generated.ts'
 
 type Registration = { issuer: string; client: string; binding: string; duties: Map<string, Json> }
 type Candidate = Omit<InventoryDuty, 'basis'> & { basis?: string }
@@ -32,15 +33,16 @@ function eligible(item: Json, role: Views['StaffAssignmentView']) {
 }
 
 export class StaffInventory implements InventoryValidator {
+  readonly #staffStore: StaffStore
   private readonly registrations = new Map<string, Registration>()
   private readonly staff: StaffDirectory
   private readonly jobs: StaffJobs
-  private readonly enterprise: Db03Enterprise | null
+  private readonly enterprise: Enterprise | null
   private readonly inflight = new Set<string>()
 
-  buyer(a: Db03Actor, job: string, write: boolean) {
+  buyer(a: Actor, job: string, write: boolean) {
     const { staff } = this
-    const link = staff.db.staff.staffSelected({ tenantId: a.tenant, jobId: job, spaceId: space(a) })
+    const link = this.#staffStore.staffSelected({ tenantId: a.tenant, jobId: job, spaceId: space(a) })
     if (!link) return null
     const role = staff.assignment(a, link.assignment_id),
       approver = role.supervisor
@@ -70,7 +72,8 @@ export class StaffInventory implements InventoryValidator {
     return { actor, staffId: link.staff_id, approver }
   }
 
-  constructor(staff: StaffDirectory, enterprise: Db03Enterprise | null, jobs: StaffJobs) {
+  constructor(staff: StaffDirectory, enterprise: Enterprise | null, jobs: StaffJobs) {
+    this.#staffStore = new StaffStore(staff.db)
     this.staff = staff
     this.enterprise = enterprise
     this.jobs = jobs
@@ -124,7 +127,7 @@ export class StaffInventory implements InventoryValidator {
     const entry = registration?.duties.get(identifier)
     if (!entry || !registration || !eligible(entry, role)) throw Failure.forbidden()
     const employee = found(
-      this.staff.db.staff.staffGet({ tenantId: tenant, spaceId: role.space_id, staffId: role.staff_id }),
+      this.#staffStore.staffGet({ tenantId: tenant, spaceId: role.space_id, staffId: role.staff_id }),
     )
     if (employee.state !== 'active') throw Failure.forbidden()
     this.staff.requireInventory(role)
@@ -137,7 +140,7 @@ export class StaffInventory implements InventoryValidator {
     }
   }
 
-  private async resolve(a: Db03Actor, duty: Candidate): Promise<Proof> {
+  private async resolve(a: Actor, duty: Candidate): Promise<Proof> {
     const issuer = this.registrations.get(a.tenant)
     if (!issuer || this.staff.db.inTransaction()) throw Failure.forbidden()
     const decision = await this.staff.access.assignment(a.tenant, space(a), duty.id)
@@ -183,7 +186,7 @@ export class StaffInventory implements InventoryValidator {
     return { digest: duty.digest, basis, until: until * 1000 }
   }
 
-  async authorizePlan(a: Db03Actor, input: Json) {
+  async authorizePlan(a: Actor, input: Json) {
     if (!('inventoryId' in input)) return null
     const { staff } = this
     const target = staff.db.transaction(() => {
@@ -207,16 +210,16 @@ export class StaffInventory implements InventoryValidator {
     return { ...duty, basis: id(spec, 'inventoryBasis') }
   }
 
-  async refresh(a: Db03Actor, job: string) {
+  async refresh(a: Actor, job: string) {
     await this.resolve(
       a,
       this.staff.db.transaction(() => this.require(a, job)),
     )
   }
 
-  require(a: Db03Actor, job: string): InventoryDuty {
+  require(a: Actor, job: string): InventoryDuty {
     const { staff } = this
-    const link = found(staff.db.staff.staffSelected({ tenantId: a.tenant, jobId: job, spaceId: space(a) }))
+    const link = found(this.#staffStore.staffSelected({ tenantId: a.tenant, jobId: job, spaceId: space(a) }))
     const role = staff.assignment(a, link.assignment_id)
     if (!sameActor(a, staff.executor(role, true)) || link.state !== 'working' || link.due_ms <= Date.now())
       throw Failure.forbidden()
@@ -231,10 +234,10 @@ export class StaffInventory implements InventoryValidator {
       { db } = staff
     try {
       const work = db.transaction(() => {
-        const row = db.staff.staffInventoryJob({ tenantId: tenant, jobId: job })
+        const row = this.#staffStore.staffInventoryJob({ tenantId: tenant, jobId: job })
         if (!row) return null
         const role = found(
-          db.staff.staffAssignment({
+          this.#staffStore.staffAssignment({
             tenantId: tenant,
             assignmentId: row.assignment_id,
             spaceId: requiredColumn(row.space_id),
@@ -251,15 +254,15 @@ export class StaffInventory implements InventoryValidator {
       }
       db.transaction(() => {
         this.require(work.actor, job)
-        if (db.staff.staffInventoryJob({ tenantId: tenant, jobId: job })?.state === 'receipt')
+        if (this.#staffStore.staffInventoryJob({ tenantId: tenant, jobId: job })?.state === 'receipt')
           this.jobs.staffReceipt(work.actor, job)
       })
     } catch (error) {
       if (!(error instanceof Failure)) throw error
       if (error.status < 500 && error.status !== 409)
         db.transaction(() => {
-          db.staff.staffInventorySuspend({ tenantId: tenant, jobId: job })
-          db.staff.staffInventoryReview({ updatedMs: Date.now(), tenantId: tenant, jobId: job })
+          this.#staffStore.staffInventorySuspend({ tenantId: tenant, jobId: job })
+          this.#staffStore.staffInventoryReview({ updatedMs: Date.now(), tenantId: tenant, jobId: job })
         })
     } finally {
       this.inflight.delete(key)
@@ -269,9 +272,7 @@ export class StaffInventory implements InventoryValidator {
   async tick() {
     if (!this.enterprise) return
     for (const tenant of this.registrations.keys()) {
-      const rows = this.staff.db.transaction(() =>
-        this.staff.db.staff.staffInventoryDue({ tenantId: tenant }),
-      )
+      const rows = this.staff.db.transaction(() => this.#staffStore.staffInventoryDue({ tenantId: tenant }))
       for (const row of rows) await this.deliver(tenant, row.job_id)
     }
   }

@@ -3,76 +3,37 @@ import test from 'node:test'
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate'
 import { workbook } from '../../apps/web/src/utils/files/sheet.ts'
 import { extract } from '../helpers/workbook.ts'
-import { prepareVerification } from '../../apps/api/src/modules/verification/verification-plan.ts'
-import { verifyAnswer } from '../../apps/api/src/modules/verification/verification-answer.ts'
-import type { ResourceFile } from '@mira/contracts/files'
+import { VerificationTable } from '../../apps/api-hono/src/modules/governance/table.ts'
 
-function inventory(n = 1000, negative = 253) {
+function inventory(n = 1000) {
   return [
-    ['商品ID', '名称', '库存', '单位'],
-    ...Array.from({ length: n }, (_, i) => [
-      'ID' + String(i + 1).padStart(4, '0'),
-      '样品',
-      i + 1 === negative ? '-2' : '3',
-      '盒',
-    ]),
+    ['商品编号', '数量', '单位'],
+    ...Array.from({ length: n }, (_, i) => ['ID' + String(i + 1).padStart(4, '0'), '3', '盒']),
   ]
 }
-const csv = (rows: string[][]): ResourceFile => ({
-  name: '清点.csv',
-  text: rows.map((r) => r.join(',')).join('\n'),
-})
-const xlsx = (rows: string[][]): ResourceFile => ({ name: '清点.xlsx', text: extract(workbook(rows)) })
-const answer = '逐行核对 1,000 条，只有第 253 条数据 ID0253 库存 -2 盒。'
-const question = '请查遍全表，逐行检查库存，只报负库存的编号、行号和数量。'
-const synthetic = inventory()
-const query = (file: ResourceFile, q: string, a: string) => verifyAnswer(prepareVerification(q, [file]), a)!
 
-test('问题 13 · 千行 CSV 与真实 XLSX 逐行扫描一致，唯一负数和精确编号都能命中', () => {
-  for (const f of [csv(synthetic), xlsx(synthetic)]) {
-    for (const q of [
-      question,
-      '所有商品中库存小于 0 的是哪一行？',
-      '请在整张表里找出负库存，不要只看节选',
-      '查遍全表，不能只看 ID0253 的库存',
-    ]) {
-      const plan = prepareVerification(q, [f])!
-      assert.equal(plan.scope, 'all')
-      const [t] = plan.tables
-      assert.deepEqual([t.total, t.checked, t.failed, t.pending], [1000, 1000, 0, 0])
-      assert.deepEqual(t.ranges, [{ from: 1, to: 1000, state: 'checked' }])
-      assert.deepEqual(t.totals, [{ field: '库存', value: '2995', unit: '盒' }])
-      assert.deepEqual(t.rows, [
-        { row: 253, line: 254, values: { 编号: 'ID0253', 库存: '-2盒' }, issues: ['负库存'] },
-      ])
-      assert.match(plan.prompt, /第 253 条数据.*ID0253.*-2盒/)
-      assert.doesNotMatch(plan.prompt, /ID0001|ID0252|ID0254|ID1000/)
-      assert.equal(verifyAnswer(plan, answer)!.status, 'verified')
-      for (const wrong of [
-        '没有负库存，全部正常。',
-        answer.replace('253 条', '352 条'),
-        answer.replace('-2', '-3'),
-        answer + '另有异常 ID0456。',
-      ]) {
-        const result = verifyAnswer(plan, wrong)!
-        assert.equal(result.status, 'wrong')
-        assert.ok(result.safeAnswer?.includes('ID0253'))
-      }
-    }
-    const selected = query(f, '只查 ID0253 的库存', 'ID0253 的库存为 -2盒。')
-    assert.equal(selected.scope, 'lookup')
-    assert.equal(selected.status, 'verified')
-    assert.deepEqual(selected.tables[0].ranges, [{ from: 253, to: 253, state: 'checked' }])
-    assert.equal(selected.tables[0].total, 1000)
-    assert.equal(selected.tables[0].checked, 1)
-    assert.equal(selected.canContinue, false)
-    assert.equal(query(f, '查询 ID02530 库存', '未查到匹配记录').status, 'verified')
-    assert.equal(query(f, '查询 ID02530 库存', 'ID02530 库存是 -2 盒').status, 'wrong')
+test('千行 CSV 与 XLSX 核验同一份回答，精确定位第 253 条，编号前缀不能替代原编号', () => {
+  const rows = inventory()
+  const csv = rows.map((row) => row.join(',')).join('\n')
+  const answer = csv.replace('ID0253,3', 'ID0253,2')
+  for (const [name, source] of [
+    ['Sheet1', csv],
+    ['结果', extract(workbook(rows))],
+  ]) {
+    const table = VerificationTable.open(source, answer, name)
+    assert.equal(table.size, 1000)
+    for (let i = 1; i <= table.size; i++)
+      assert.equal(table.check(i).state, i === 253 ? 'deviation' : 'confirmed')
+    assert.equal(table.check(253).sourceRow, 254)
+    assert.deepEqual(table.correction(253), { id: 'ID0253', quantity: '3', unit: '盒' })
+    const missing = VerificationTable.open(source, answer.replace('ID0253,', 'ID02530,'), name)
+    assert.equal(missing.check(253).state, 'indeterminate')
+    assert.equal(missing.extraAnswerRows, 1)
   }
 })
 
-test('Excel 保留原表行号，隐藏行的值不入库，只有未缓存公式的行标为失败', () => {
-  const zip = unzipSync(workbook(inventory(3, 3)))
+test('Excel 保留原表行号，隐藏行的值不入库，未缓存公式不能静默消失', () => {
+  const zip = unzipSync(workbook(inventory(3)))
   const path = 'xl/worksheets/sheet1.xml'
   const xml = strFromU8(zip[path])
     .replace('<row r="2"', '<row hidden="1" r="2"')
@@ -80,12 +41,6 @@ test('Excel 保留原表行号，隐藏行的值不入库，只有未缓存公�
   zip[path] = strToU8(xml)
   const text = extract(zipSync(zip))
   assert.doesNotMatch(text, /ID0001/)
-  const plan = prepareVerification(question, [{ name: '工作簿.xlsx', text }])!
-  assert.deepEqual(
-    plan.tables[0].rows.map((r) => [r.row, r.line]),
-    [[2, 4]],
-  )
-  assert.equal(plan.tables[0].failed, 1)
-  assert.equal(plan.canContinue, false)
-  assert.notEqual(verifyAnswer(plan, '全表正常')!.status, 'verified')
+  assert.match(text, /ID0003.*\n【缺少公式计算结果】$/)
+  assert.throws(() => VerificationTable.open(text, text, '结果'))
 })

@@ -12,7 +12,7 @@
 ## 代码落点与分工
 
 - [版本库](../../packages/runner/src/checkpoint.ts)核路径、文件、删除清单和原生位置，回读加密候选，在全新目录恢复后整版切换。[独立节点](../../apps/executor/src/transport/db03-runtime.ts)协调冻结、保存与清场。
-- [Java 保存](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeWorkspace.java)与 [Hono 保存](../../apps/api-hono/src/modules/runtime/workspace.ts)登记候选。[Java 结案](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java)与 [Hono 结案](../../apps/api-hono/src/modules/runtime/turns.ts)在释放或交还时推进可见版本头。[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)显示待核和版本缺口。
+- [Java 保存](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeWorkspace.java)与 [Hono 保存](../../apps/api-hono/src/modules/runtime/workspace.ts)登记候选。[Java 结案](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeTurns.java)与 [Hono 结案](../../apps/api-hono/src/modules/runtime/turns.ts)在释放或交还时推进可见版本头。[工作台](../../apps/web/src/modules/settings/environments/pages/platform/index.vue)显示待核和版本缺口。
 - [文件集回归](../../packages/runner/src/checkpoint.test.ts)验证损坏、链接与超额拒绝。[跨节点恢复](../../tests/platform/harness-resume.test.mjs)和[封存回执丢失](../../tests/platform/aliyun-custody.test.mjs)验证缺口阻断。按[沙箱验收矩阵](../04-sandbox-and-recovery.md#sa)的 SA13–18、SA37–41 复验。
 
 [参考节点](../../tests/platform/reference-node.test.mjs)只验独立目录、单槽单写和未知文件保护。真实挂载与跨机存储分别由 T19、T17 验收。

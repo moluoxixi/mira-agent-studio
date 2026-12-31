@@ -8,7 +8,7 @@
 | 直接前置 | `T03`、`T44` |
 | 关联验收 | [AI26](../05-ai-creation-and-data-access.md#ai26) |
 
-**必读**　[工程规范](../../AGENTS.md) · [交付规则](../README.md#rules) · [首装取舍](../../docs/设计/方案多维度审核报告.md#single-entry) · [独立安装](../../platform/v1/db03.md) · [工程约束](../../.agents/rules/standards.md#engineering) · [接口与存储](../../docs/设计/评审稿/能力目录与创作契约.md#commands)
+**必读**　[工程规范](../../AGENTS.md) · [交付规则](../README.md#rules) · [首装取舍](../../docs/设计/方案多维度审核报告.md#single-entry) · [独立安装](../../spec/control/db03.md) · [工程约束](../../.agents/rules/standards.md#engineering) · [接口与存储](../../docs/设计/评审稿/能力目录与创作契约.md#commands)
 
 ## 代码落点与分工
 

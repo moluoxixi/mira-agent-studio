@@ -1,7 +1,5 @@
 import type { CapabilityDescription, CapabilityRef } from '@mira/contracts/capabilities'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Enterprise } from '../enterprise/public.ts'
-import { Db03Onboarding } from '../onboarding/public.ts'
+import type { Access } from '../access/public.ts'
 import {
   Failure,
   asObject,
@@ -17,11 +15,14 @@ import {
   space,
   string,
   text,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
 } from '../core/public.ts'
-import { recordCapability, summary, type Source, type Fact } from './events.ts'
+import type { Enterprise } from '../enterprise/public.ts'
+import { Onboarding } from '../onboarding/public.ts'
+import { recordCapability, summary, type Fact, type Source } from './events.ts'
+import { CapabilitiesStore } from './store.generated.ts'
 
 const eventPageSize = 50
 const lookupBatchSize = 50
@@ -51,7 +52,14 @@ function fact(source: Source, service: string, revision: number, tool: Json | nu
 }
 
 // Events travel only over the installed gateway channel. A receipt and all its scope changes commit together.
-function deliver(db: Database, source: Source, client: string, sequence: number, event: Json) {
+function deliver(
+  db: Database,
+  store: CapabilitiesStore,
+  source: Source,
+  client: string,
+  sequence: number,
+  event: Json,
+) {
   shape(
     event,
     'tenant',
@@ -77,7 +85,7 @@ function deliver(db: Database, source: Source, client: string, sequence: number,
     throw Failure.mismatch()
   const eventId = token(event, 'eventId'),
     sum = digest(event)
-  const prior = db.capabilities.capabilityReceipt({ ...source, sequence })
+  const prior = store.capabilityReceipt({ ...source, sequence })
   if (prior) {
     if (prior.source_epoch !== source.sourceEpoch || prior.event_id !== eventId || prior.digest !== sum)
       throw Failure.mismatch()
@@ -104,19 +112,21 @@ function deliver(db: Database, source: Source, client: string, sequence: number,
     )
   }
   if (!names.size) throw Failure.malformed()
-  changed(db.capabilities.capabilityReceive({ ...source, sequence, eventId, digest: sum }))
+  changed(store.capabilityReceive({ ...source, sequence, eventId, digest: sum }))
 }
 
 export class CapabilityGateway {
+  readonly #capabilitiesStore: CapabilitiesStore
   readonly db: Database
-  readonly access: Db03Access
-  readonly enterprise: Db03Enterprise
-  constructor(db: Database, access: Db03Access, enterprise: Db03Enterprise) {
+  readonly access: Access
+  readonly enterprise: Enterprise
+  constructor(db: Database, access: Access, enterprise: Enterprise) {
+    this.#capabilitiesStore = new CapabilitiesStore(db)
     this.db = db
     this.access = access
     this.enterprise = enterprise
   }
-  private source(a: Db03Actor) {
+  private source(a: Actor) {
     const endpoint = this.enterprise.endpoint(a)
     const sourceInstallation = hash(
       'gateway',
@@ -126,18 +136,18 @@ export class CapabilityGateway {
     )
     return { tenantId: a.tenant, sourceInstallation, sourceSpace: space(a) }
   }
-  private guard(a: Db03Actor) {
+  private guard(a: Actor) {
     this.access.require(a, 'capabilities.describe')
     this.access.require(a, 'enterprise.read')
     this.access.require(a, 'onboarding.readResult')
     return this.access.member(a, space(a))
   }
-  async sync(a: Db03Actor) {
+  async sync(a: Actor) {
     const endpoint = this.enterprise.endpoint(a)
     const scope = this.source(a)
     const request = this.db.transaction(() => {
       const membershipEpoch = this.guard(a)
-      const head = this.db.capabilities.capabilityHead(scope)
+      const head = this.#capabilitiesStore.capabilityHead(scope)
       const input = head ? { sourceEpoch: head.source_epoch, after: head.sequence } : { after: 0 }
       return { ...endpoint.context(a), op: 'events', identityEpoch: a.identityEpoch, membershipEpoch, input }
     })
@@ -152,11 +162,18 @@ export class CapabilityGateway {
       if (more && events.length !== eventPageSize) throw Failure.mismatch()
       let sequence = request.input.after
       for (const event of events)
-        deliver(this.db, { ...scope, sourceEpoch }, endpoint.client, ++sequence, asObject(event))
+        deliver(
+          this.db,
+          this.#capabilitiesStore,
+          { ...scope, sourceEpoch },
+          endpoint.client,
+          ++sequence,
+          asObject(event),
+        )
       return more
     })
   }
-  async describe(a: Db03Actor, ref: Remote, lookupOnly: boolean): Promise<CapabilityDescription> {
+  async describe(a: Actor, ref: Remote, lookupOnly: boolean): Promise<CapabilityDescription> {
     const serviceId = ref.kind === 'tool' ? ref.serviceId : ref.id
     const version = ref.kind === 'tool' ? ref.serviceVersion : ref.version
     const scope = this.source(a)
@@ -169,17 +186,17 @@ export class CapabilityGateway {
         if (!(error instanceof Failure) || ![503, 504].includes(error.status)) throw error
       }
     }
-    const endpoint = new Db03Onboarding(this.db, this.access, this.enterprise)
+    const endpoint = new Onboarding(this.db, this.access, this.enterprise)
     const response = await endpoint.handle(a, 'onboarding.readResult', { serviceId, version })
     return this.db.transaction(() => {
       if (this.guard(a) !== epoch) throw Failure.forbidden()
       return this.result(a, ref, response, { ...scope, sourceEpoch: this.head(a) })
     })
   }
-  private head(a: Db03Actor) {
-    return this.db.capabilities.capabilityHead(this.source(a))?.source_epoch ?? 'pending'
+  private head(a: Actor) {
+    return this.#capabilitiesStore.capabilityHead(this.source(a))?.source_epoch ?? 'pending'
   }
-  private result(a: Db03Actor, ref: Remote, response: Json, source: Source): CapabilityDescription {
+  private result(a: Actor, ref: Remote, response: Json, source: Source): CapabilityDescription {
     const serviceId = ref.kind === 'tool' ? ref.serviceId : ref.id
     const version = ref.kind === 'tool' ? ref.serviceVersion : ref.version
     if (
@@ -215,7 +232,7 @@ export class CapabilityGateway {
     throw Failure.invisible()
   }
 
-  async lookup(a: Db03Actor, refs: CapabilityRef[]) {
+  async lookup(a: Actor, refs: CapabilityRef[]) {
     const endpoint = this.enterprise.endpoint(a)
     const groups = new Map<string, { serviceId: string; version: number; refs: Remote[] }>()
     for (const ref of refs) {

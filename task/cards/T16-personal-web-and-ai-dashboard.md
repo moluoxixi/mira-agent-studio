@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 网页](../../apps/api-java/src/main/java/io/mira/platform/Db03AuthoringSites.java)和 [Hono 网页](../../apps/api-hono/src/modules/authoring/sites.ts)分开校验预览、发布审核与撤回。[工作台外框](../../apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue)只向[隔离预览页](../../apps/web/public/site-frame.html)传递核准页面。[Java 库存查询](../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)和 [Hono 库存查询](../../apps/api-hono/src/modules/enterprise/site.ts)以当前访客身份经网关查数。
+- [Java 网页](../../apps/api-java/src/main/java/io/mira/platform/authoring/AuthoringSites.java)和 [Hono 网页](../../apps/api-hono/src/modules/authoring/sites.ts)分开校验预览、发布审核与撤回。[工作台外框](../../apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue)只向[隔离预览页](../../apps/web/public/site-frame.html)传递核准页面。[Java 库存查询](../../apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java)和 [Hono 库存查询](../../apps/api-hono/src/modules/enterprise/site.ts)以当前访客身份经网关查数。
 - [网页回归](../../tests/platform/db03-sites.test.mjs)和[跨窗隔离](../../apps/web/tests/integration/authoring/db03-sites.integration.ts)核对私有访问、独立审核、字段限制与撤回。[双门店回环用例](../../tests/platform/db03-enterprise-read.test.mjs)让同一租户的两位访客用相同请求号查询同一发布页，逐人核对网关身份、仓储记录和库存。真实门店映射和企业授权另验。
 
 ## 存储、接口与约束

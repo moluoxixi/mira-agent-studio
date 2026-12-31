@@ -17,10 +17,11 @@ import {
   string,
   text,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import { AuthoringPart } from './services.ts'
+import { IntakeStore } from './store.generated.ts'
 
 const required = 13
 function source(allowed: boolean): asserts allowed {
@@ -52,25 +53,32 @@ function manifest(r: Views['IntakeGetView'], lines: Views['IntakeLinesView'][]) 
   })
 }
 
-export function requireManifest(db: Database, a: Db03Actor, job: string) {
+export function requireManifest(db: Database, a: Actor, job: string) {
+  const store = new IntakeStore(db)
   const record = found(
-    db.intake.intakeConfirmed({ tenantId: a.tenant, spaceId: space(a), actor: a.actor, jobId: job }),
+    store.intakeConfirmed({ tenantId: a.tenant, spaceId: space(a), actor: a.actor, jobId: job }),
   )
-  const lines = db.intake.intakeLines({ tenantId: a.tenant, spaceId: space(a), intakeId: record.intake_id })
+  const lines = store.intakeLines({ tenantId: a.tenant, spaceId: space(a), intakeId: record.intake_id })
   source(
     lines.length === required &&
       record.identity_epoch === a.identityEpoch &&
       record.manifest_digest === manifest(record, lines) &&
-      found(db.intake.intakeCoverage({ tenantId: a.tenant, spaceId: space(a), jobId: job, actor: a.actor }))
+      found(store.intakeCoverage({ tenantId: a.tenant, spaceId: space(a), jobId: job, actor: a.actor }))
         .count === required,
   )
+  return {
+    intakeId: record.intake_id,
+    digest: record.manifest_digest,
+    batches: lines.map((line) => line.batch_revision),
+  }
 }
 
 // Uploading and checking never allocate a job. Only a confirmed complete manifest can be submitted.
 export class Intake extends AuthoringPart {
-  private receipt(a: Db03Actor, action: string, request: string) {
+  readonly #intakeStore = new IntakeStore(this.db)
+  private receipt(a: Actor, action: string, request: string) {
     this.access.require(a, action)
-    const prior = this.db.access.accessReceipt({
+    const prior = this.access.priorReceipt({
       tenantId: a.tenant,
       actor: a.actor,
       action,
@@ -81,7 +89,7 @@ export class Intake extends AuthoringPart {
     return this.access.config.secrets.open(scope, prior.receipt, prior.receipt_hash)
   }
 
-  handle(a: Db03Actor, op: string, input: Json) {
+  handle(a: Actor, op: string, input: Json) {
     if (op === 'intakes.list' || op === 'intakes.check') {
       return this.db.transaction(() => {
         this.access.require(a, op)
@@ -109,7 +117,7 @@ export class Intake extends AuthoringPart {
         }
         shape(input)
         const items = []
-        for (const row of this.db.intake.intakeList({
+        for (const row of this.#intakeStore.intakeList({
           tenantId: a.tenant,
           spaceId: space(a),
           author: a.actor,
@@ -138,9 +146,9 @@ export class Intake extends AuthoringPart {
     })
   }
 
-  private get(a: Db03Actor, key: string) {
+  private get(a: Actor, key: string) {
     const record = found(
-      this.db.intake.intakeGet({ tenantId: a.tenant, spaceId: space(a), intakeId: key, author: a.actor }),
+      this.#intakeStore.intakeGet({ tenantId: a.tenant, spaceId: space(a), intakeId: key, author: a.actor }),
     )
     if (
       record.identity_epoch !== a.identityEpoch ||
@@ -158,14 +166,14 @@ export class Intake extends AuthoringPart {
     return record
   }
 
-  private capacity(a: Db03Actor, r: Views['IntakeGetView'], lines: Views['IntakeLinesView'][]) {
+  private capacity(a: Actor, r: Views['IntakeGetView'], lines: Views['IntakeLinesView'][]) {
     const content = this.access.content(a, 'intake.input', r.content_id)
     return this.jobs.intakeRemaining(a, route(r), string(content, 'text'), lines, required)
   }
 
-  private view(a: Db03Actor, r: Views['IntakeGetView']) {
+  private view(a: Actor, r: Views['IntakeGetView']) {
     const key = r.intake_id
-    const lines = this.db.intake.intakeLines({ tenantId: a.tenant, spaceId: space(a), intakeId: key })
+    const lines = this.#intakeStore.intakeLines({ tenantId: a.tenant, spaceId: space(a), intakeId: key })
     const missing: number[] = [],
       items: Json[] = []
     let position = 1
@@ -192,7 +200,7 @@ export class Intake extends AuthoringPart {
     }
   }
 
-  private change(a: Db03Actor, op: string, input: Json) {
+  private change(a: Actor, op: string, input: Json) {
     const t = a.tenant,
       s = space(a),
       now = Date.now()
@@ -207,7 +215,7 @@ export class Intake extends AuthoringPart {
       const key = Database.id(),
         ref = this.access.putContent(a, 'intake.input', { text: instructions })
       changed(
-        this.db.intake.intakeCreate({
+        this.#intakeStore.intakeCreate({
           tenantId: t,
           spaceId: s,
           intakeId: key,
@@ -248,7 +256,7 @@ export class Intake extends AuthoringPart {
         const meta = this.jobs.file(a, file)
         source(sum === meta.digest)
         changed(
-          this.db.intake.intakeAdd({
+          this.#intakeStore.intakeAdd({
             tenantId: t,
             spaceId: s,
             intakeId: key,
@@ -261,11 +269,11 @@ export class Intake extends AuthoringPart {
           }),
         )
       }
-      const lines = this.db.intake.intakeLines({ tenantId: t, spaceId: s, intakeId: key })
+      const lines = this.#intakeStore.intakeLines({ tenantId: t, spaceId: s, intakeId: key })
       this.capacity(a, r, lines)
       const ready = lines.length === required
       changed(
-        this.db.intake.intakeAdvance({
+        this.#intakeStore.intakeAdvance({
           state: ready ? 'ready' : 'preparing',
           tenantId: t,
           spaceId: s,
@@ -296,7 +304,7 @@ export class Intake extends AuthoringPart {
     }
     const job = id(this.jobs.submit(a, submission, 'intake'), 'jobId')
     changed(
-      this.db.intake.intakeAdvance({
+      this.#intakeStore.intakeAdvance({
         state: 'confirmed',
         tenantId: t,
         spaceId: s,
@@ -306,7 +314,7 @@ export class Intake extends AuthoringPart {
       }),
     )
     changed(
-      this.db.intake.intakeConfirm({
+      this.#intakeStore.intakeConfirm({
         tenantId: t,
         spaceId: s,
         intakeId: key,
@@ -317,9 +325,7 @@ export class Intake extends AuthoringPart {
         confirmedMs: now,
       }),
     )
-    changed(
-      this.db.jobs.jobStep({ tenantId: t, jobId: job, stepId: 'intake', kind: 'intake', state: 'both' }),
-    )
+    this.jobs.startIntake(a, job)
     requireManifest(this.db, a, job)
     return key
   }

@@ -11,10 +11,6 @@ import { portalQueries } from '../../services/portal/src/repository.generated.ts
 import { installPortal, openPortal } from '../../services/portal/src/schema.ts'
 import { vaultQueries } from '../../services/gateway/src/vault-repository.generated.ts'
 import { installVault } from '../../services/gateway/src/vault-schema.ts'
-import { storageQueries } from '../../apps/api/src/infrastructure/storage/repository.generated.ts'
-import { installKnowledge, installStore } from '../../apps/api/src/infrastructure/storage/schema.ts'
-import { billingQueries } from '../../apps/api/src/modules/billing/repository.generated.ts'
-import { knowledgeQueries } from '../../apps/api/src/modules/knowledge/repository.generated.ts'
 
 test('AI07 · 仓储清单按方法来源识别调用和方法引用，排除同名字段、对象展开与其他调用', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'mira-repository-callers-'))
@@ -41,14 +37,14 @@ test('AI07 · 仓储清单按方法来源识别调用和方法引用，排除同
   assert.deepEqual(callers.get('repository.generated.ts:record'), ['use.ts:5'])
 })
 
-test('AI07 · 独立服务与保留模块从各自空库复现全部仓储，禁止在门户引用其他库或自定义语句', () => {
+test('AI07 · 独立服务从各自空库复现全部仓储，禁止在门户引用其他库或自定义语句', () => {
   const report = execFileSync(process.execPath, ['platform/tools/service-repositories.mjs', '--inventory'], {
     encoding: 'utf8',
     maxBuffer: 4 * 1024 * 1024,
   })
   const operations: { owner: string; domain: string; method: string; callers: string[] }[] =
     JSON.parse(report)
-  for (const name of ['portal', 'identity', 'gateway', 'vault', 'onboarding', 'api'])
+  for (const name of ['portal', 'identity', 'gateway', 'vault', 'onboarding'])
     assert.ok(operations.some((op) => op.owner === name || op.domain === name))
   assert.deepEqual(
     operations.filter((op) => !op.callers.length).map((op) => op.domain + '.' + op.method),
@@ -138,38 +134,6 @@ test('AI07 · 独立保管库只在有效期内领一次，调用方回滚后仍
     assert.deepEqual(repository.removePendingById(claim)?.material, entry.material)
     assert.equal(repository.removePendingById(claim), undefined)
     assert.equal(repository.removePendingByIdForFlush({ id: entry.id }).changes, 0)
-  } finally {
-    db.close()
-  }
-})
-
-test('AI07 · 预算、可空上限、全文检索段号按领域类型解码，空授权集合不扩大可见范围', () => {
-  const db = new DatabaseSync(':memory:')
-  try {
-    installStore(db)
-    installKnowledge(db)
-    const storage = storageQueries(db)
-    const billing = billingQueries(db)
-    const id = 'team'
-    storage.saveSpaces({ id, body: JSON.stringify({ budget: 25 }) })
-    const row = billing.getSpacesById({ id })
-    assert.equal(row?.budget, 25)
-    assert.equal(row?.ceiling, null)
-    storage.saveSpaces({ id, body: JSON.stringify({ budget: '25' }) })
-    assert.throws(() => billing.getSpacesById({ id }))
-    const index = knowledgeQueries(db)
-    const source = { team: id, service: 'library' }
-    const doc = { ...source, doc: 'document', label: 'label', part: 1, body: 'example', terms: 'example' }
-    index.addPassagesForModify(doc)
-    index.addPassagesForModify({ ...doc, team: 'other', part: 2 })
-    const query = { ...source, query: 'example' }
-    assert.equal(index.listPassagesByTeamServiceDoc({ ...query, permitted: '[]' }).length, 0)
-    const hits = index.listPassagesByTeamServiceDoc({ ...query, permitted: JSON.stringify([doc.doc]) })
-    assert.deepEqual(
-      hits.map((hit) => hit.part),
-      [1],
-    )
-    assert.ok(Number.isFinite(hits[0].score))
   } finally {
     db.close()
   }

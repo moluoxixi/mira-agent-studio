@@ -27,10 +27,7 @@ if (suite === 'list') {
   }
 } else {
   const paths = files(suite)
-  if (suite === 'local') {
-    await node(['scripts/model.ts'])
-    await node(['scripts/model.ts', '--4b'])
-  }
+  if (suite === 'local') await node(['scripts/model.ts'])
   if (suite === 'contracts' || suite === 'test') {
     await node(['node_modules/typescript/bin/tsc', '-p', 'packages/contracts/tsconfig.json'])
   }
@@ -40,7 +37,7 @@ if (suite === 'list') {
     env.MIRA_DOCKER_HOST = localDocker().host
     env.MIRA_SANDBOX = 'opensandbox'
     await node(['scripts/sandbox.ts', '--ensure'])
-    const { child, done } = testProcess(testArgs(paths), { ...env, MIRA_TEST_SANDBOX: '1' })
+    const { child, done } = testProcess(testArgs(paths), env)
     child.stdout.pipe(process.stdout, { end: false })
     process.exitCode = (await done) ?? 1
   } else await node(testArgs(paths))

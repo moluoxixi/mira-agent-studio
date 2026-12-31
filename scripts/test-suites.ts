@@ -3,7 +3,6 @@ import { join } from 'node:path'
 
 const projects = {
   web: 'apps/web',
-  api: 'apps/api',
   hono: 'apps/api-hono',
   executor: 'apps/executor',
   contracts: 'packages/contracts',
@@ -14,7 +13,7 @@ const regular = [...Object.keys(projects), 'architecture', 'contract', 'loopback
 const groups: Record<string, string[]> = {
   test: regular,
   integration: ['loopback', 'process'],
-  isolated: ['local', 'isolation', 'process'],
+  isolated: ['isolation', 'process'],
 }
 export const suiteNames = [...regular, 'test', 'integration', 'local', 'isolated', 'stack']
 export const acceptanceSuites: Record<string, string[]> = {
@@ -95,11 +94,12 @@ const db03Minimum: Record<string, number> = {
   acceptance: 1,
   independent: 1,
   workbench: 12,
-  core: 10,
+  core: 14,
   budget: 11,
   identity: 5,
   spaces: 4,
-  model: 11,
+  model: 8,
+  creation: 3,
   knowledge: 13,
   assets: 7,
   capabilities: 2,
@@ -154,11 +154,13 @@ const authorizationGroups = [
   'retry',
 ]
 export function platformSuites(scope: 'platform' | 'authorization') {
-  const independent = ['apps/api/src/modules/tenant-knowledge/providers/providers.test.ts']
+  const independent = [
+    'apps/api-hono/src/modules/knowledge/products.test.ts',
+    'packages/domain/src/knowledge-providers/ragflow.test.ts',
+  ]
   const standalone = new Set([
     'tests/platform/aliyun-sandbox.test.mjs',
     'tests/platform/evidence.test.mjs',
-    'tests/platform/operations.test.mjs',
     'tests/platform/reference-node.test.mjs',
     'tests/platform/storage.test.mjs',
     'tests/platform-ui/library.test.mjs',

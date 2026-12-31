@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[Java 企业原单](../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)、[岗位](../../apps/api-java/src/main/java/io/mira/platform/Db03Staff.java)、[预算](../../apps/api-java/src/main/java/io/mira/platform/Db03Budget.java)与 Hono 的 [enterprise](../../apps/api-hono/src/modules/enterprise/)、[staff](../../apps/api-hono/src/modules/staff/)、[budget](../../apps/api-hono/src/modules/budget/)按预留、出库、等待和结算分别核对。
+[Java 企业原单](../../apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java)、[岗位](../../apps/api-java/src/main/java/io/mira/platform/staff/Staff.java)、[预算](../../apps/api-java/src/main/java/io/mira/platform/budget/Budget.java)与 Hono 的 [enterprise](../../apps/api-hono/src/modules/enterprise/)、[staff](../../apps/api-hono/src/modules/staff/)、[budget](../../apps/api-hono/src/modules/budget/)按预留、出库、等待和结算分别核对。
 
 ## 存储、接口与红线
 

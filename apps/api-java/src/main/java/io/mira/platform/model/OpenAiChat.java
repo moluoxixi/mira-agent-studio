@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /** One text completion. No chat memory, tool manager, implicit failover or SDK retry policy. */
-public final class OpenAiChat {
+final class OpenAiChat {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final int LIMIT = 1_048_576;
 

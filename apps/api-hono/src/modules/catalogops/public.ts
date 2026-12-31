@@ -1,1 +1,1 @@
-export { Db03CatalogOps } from './service.ts'
+export { CatalogOps } from './service.ts'
