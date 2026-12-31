@@ -4,10 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { billing } from '../../bootstrap/billing.ts'
+import { Access, openJournal } from '../access/public.ts'
 import { Database, Failure, type Json } from '../core/public.ts'
-import { Db03Access } from '../access/public.ts'
-import { Db03Budget } from './public.ts'
+import { Budget } from './public.ts'
 import { periodWindow } from './rates.ts'
+import { BudgetStore } from './store.generated.ts'
 
 function withBudget(t: TestContext, overrides: Json = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'mira-hono-budget-'))
@@ -53,14 +55,14 @@ function withBudget(t: TestContext, overrides: Json = {}) {
       ],
     }),
   )
-  const db = Database.open(env)
+  const db = Database.open(openJournal, env)
   writer = db
-  const access = new Db03Access(db)
-  const budget = new Db03Budget(db, access)
+  const access = new Access(db)
+  const budget = new Budget(db, access, billing(db))
   const actor = (key: string) => access.authenticate(new Headers({ authorization: 'Bearer ' + key }))
   const reopen = () => {
     db.close()
-    const next = Database.open(env)
+    const next = Database.open(openJournal, env)
     writer = next
     return next
   }
@@ -74,7 +76,8 @@ test('T31 · a member threshold alerts once at the boundary, even with spare ten
     alertPercent: 80,
     limits: [{ rule: 2, dimension: 'member', subject: 'a', period: 'day', limitE8: 100 }],
   })
-  const alerts = () => db.budget.budgetAlerts({ tenantId: 'north', createdMs: Number.MAX_SAFE_INTEGER })
+  const alerts = () =>
+    new BudgetStore(db).budgetAlerts({ tenantId: 'north', createdMs: Number.MAX_SAFE_INTEGER })
   db.transaction(() => {
     budget.reserve(a, 'below', 'model.trial', 79)
     assert.equal(alerts().length, 0)
@@ -137,14 +140,14 @@ test('T31 · malformed rule collections cannot hide limits or replace an install
   const tenant = db.config.tenants[0]!
   for (const field of ['limits', 'prices']) {
     tenant[field] = 'unexpected'
-    assert.throws(() => new Db03Budget(db, access), rejected('INVALID_REQUEST'))
+    assert.throws(() => new Budget(db, access, billing(db)), rejected('INVALID_REQUEST'))
     delete tenant[field]
   }
   tenant.alertPercent = 100
-  assert.throws(() => new Db03Budget(db, access), rejected('INVALID_REQUEST'))
+  assert.throws(() => new Budget(db, access, billing(db)), rejected('INVALID_REQUEST'))
   tenant.alertPercent = 70
-  new Db03Budget(db, access)
-  assert.equal(db.budget.budgetThresholdGet({ tenantId: 'north', ruleRev: 1 })?.threshold, 70)
+  new Budget(db, access, billing(db))
+  assert.equal(new BudgetStore(db).budgetThresholdGet({ tenantId: 'north', ruleRev: 1 })?.threshold, 70)
 })
 
 test('T31 · concurrent last-unit hold, attributed settlement, append-only correction', async (t) => {
@@ -179,11 +182,12 @@ test('T31 · concurrent last-unit hold, attributed settlement, append-only corre
   assert.equal(budget.balance(a).heldE8, 0)
   assert.equal(budget.balance(a).spentE8, 70)
   assert.equal(
-    db.budget.budgetPrevious({ tenantId: 'north', originKey: origin, source: 'original' })?.amount_e8,
+    new BudgetStore(db).budgetPrevious({ tenantId: 'north', originKey: origin, source: 'original' })
+      ?.amount_e8,
     80,
   )
   assert.equal(
-    db.budget.budgetPrevious({ tenantId: 'north', originKey: origin, source: 'r1' })?.amount_e8,
+    new BudgetStore(db).budgetPrevious({ tenantId: 'north', originKey: origin, source: 'r1' })?.amount_e8,
     70,
   )
 })
@@ -216,7 +220,10 @@ test('T31 · explicit price gaps and scope limits deny the call but preserve ale
     rejected('BUDGET_EXCEEDED'),
   )
   assert.equal(budget.balance(a).heldE8, 0)
-  assert.equal(db.budget.budgetAlerts({ tenantId: 'north', createdMs: Number.MAX_SAFE_INTEGER }).length, 3)
+  assert.equal(
+    new BudgetStore(db).budgetAlerts({ tenantId: 'north', createdMs: Number.MAX_SAFE_INTEGER }).length,
+    3,
+  )
   db.transaction(() => {
     budget.reserve(a, 'ok', 'model.trial', 30)
     budget.releaseUnsent(a, 'ok')
@@ -242,9 +249,9 @@ test('T31 · cross-day sending competes for the new period, pending holds surviv
   const { db, access, a, reopen } = withBudget(t, { limits, budgetZone: 'UTC' })
   const before = () => Date.parse('2025-11-25T23:59:59Z'),
     after = () => Date.parse('2025-11-26T00:00:01Z')
-  const prior = new Db03Budget(db, access, before)
+  const prior = new Budget(db, access, billing(db), before)
   db.transaction(() => prior.reserve(a, 'prior', 'model.trial', 40))
-  const today = new Db03Budget(db, access, after)
+  const today = new Budget(db, access, billing(db), after)
   db.transaction(() => today.reserve(a, 'today', 'model.trial', 40))
   assert.throws(() => db.transaction(() => today.sent(a, 'prior')), rejected('BUDGET_EXCEEDED'))
   db.transaction(() => {
@@ -252,7 +259,7 @@ test('T31 · cross-day sending competes for the new period, pending holds surviv
     today.sent(a, 'prior')
   })
   const next = reopen()
-  const recovered = new Db03Budget(next, new Db03Access(next), after)
+  const recovered = new Budget(next, new Access(next), billing(next), after)
   assert.equal(recovered.balance(a).heldE8, 40)
   assert.throws(
     () => next.transaction(() => recovered.reserve(a, 'more', 'model.trial', 11)),

@@ -1,8 +1,0 @@
-{
-  "removeInvitesByTeam": {
-    "mode": "run",
-    "params": {"team": "text"},
-    "delete": "invites",
-    "where": ["=", "team", ":team"]
-  }
-}

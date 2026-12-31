@@ -11,22 +11,25 @@ import {
   space,
   string,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import { summary, type StaffDirectory } from './directory.ts'
 import type { StaffCases } from './cases.ts'
+import { summary, type StaffDirectory } from './directory.ts'
+import { StaffStore } from './store.generated.ts'
 
 function stop(staff: StaffDirectory, row: Views['StaffGetView']) {
+  const store = new StaffStore(staff.db)
   const tenant = row.tenant_id,
     employee = row.staff_id
-  staff.db.staff.staffStop({ tenantId: tenant, staffId: employee })
-  staff.db.staff.staffPause({ tenantId: tenant, staffId: employee })
-  staff.db.staff.staffClosePrivate({ updatedMs: Date.now(), tenantId: tenant, staffId: employee })
-  staff.db.staff.staffTakeover({ updatedMs: Date.now(), tenantId: tenant, staffId: employee })
+  store.staffStop({ tenantId: tenant, staffId: employee })
+  store.staffPause({ tenantId: tenant, staffId: employee })
+  store.staffClosePrivate({ updatedMs: Date.now(), tenantId: tenant, staffId: employee })
+  store.staffTakeover({ updatedMs: Date.now(), tenantId: tenant, staffId: employee })
 }
 
-export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Db03Actor, op: string, input: Json) {
+export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Actor, op: string, input: Json) {
+  const store = new StaffStore(staff.db)
   const key = id(input, 'staffId'),
     row = staff.profile(a, key)
   revision(input, row.revision)
@@ -34,7 +37,7 @@ export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Db03Actor
   if (op === 'staff.hire') {
     write(input, 'staffId', 'caseId')
     const trial = found(
-      staff.db.staff.staffCase({ tenantId: a.tenant, spaceId: space(a), caseId: id(input, 'caseId') }),
+      store.staffCase({ tenantId: a.tenant, spaceId: space(a), caseId: id(input, 'caseId') }),
     )
     if (
       state !== 'trial' ||
@@ -62,8 +65,7 @@ export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Db03Actor
         staff.state(row, row.hired_case == null ? 'trial' : 'active', null)
         break
       case 'staff.retire':
-        if (state !== 'paused' || staff.db.staff.staffOpenWork({ tenantId: a.tenant, staffId: key }))
-          throw conflict()
+        if (state !== 'paused' || store.staffOpenWork({ tenantId: a.tenant, staffId: key })) throw conflict()
         staff.state(row, 'retired', null)
         break
       default:
@@ -73,19 +75,20 @@ export function lifecycle(staff: StaffDirectory, cases: StaffCases, a: Db03Actor
   return summary(staff.profile(a, key))
 }
 
-function scope(staff: StaffDirectory, a: Db03Actor, row: Views['StaffGetView'], to: string) {
-  const { db } = staff
+function scope(staff: StaffDirectory, a: Actor, row: Views['StaffGetView'], to: string) {
+  const store = new StaffStore(staff.db)
+
   const staffId = row.staff_id
   const who = staff.supervisor(a.tenant, space(a), to)
   if (to === row.supervisor || row.state === 'retired') throw Failure.forbidden()
-  const activities = db.staff
+  const activities = store
     .staffCases({ tenantId: a.tenant, staffId, privateOwner: null })
     .filter((item) => !['closed', 'cancelled'].includes(item.state))
     .map((item) => [item.case_id, item.revision, item.state])
-  const notes = db.staff
+  const notes = store
     .staffMemories({ tenantId: a.tenant, staffId, privateOwner: null })
     .map((item) => [item.memory_id, item.revision])
-  const schedules = db.staff
+  const schedules = store
     .staffTransferPlans({ tenantId: a.tenant, staffId })
     .map((item) => [item.plan_id, item.revision, item.enabled])
   const digest = sha256(
@@ -105,13 +108,13 @@ function scope(staff: StaffDirectory, a: Db03Actor, row: Views['StaffGetView'], 
   return { staffId, cases: activities.length, memories: notes.length, plans: schedules.length, digest }
 }
 
-export function preview(staff: StaffDirectory, a: Db03Actor, input: Json) {
+export function preview(staff: StaffDirectory, a: Actor, input: Json) {
   shape(input, 'staffId', 'supervisor')
   staff.access.require(a, 'staff.admin')
   return scope(staff, a, staff.profile(a, id(input, 'staffId')), id(input, 'supervisor'))
 }
 
-export function transfer(staff: StaffDirectory, a: Db03Actor, input: Json) {
+export function transfer(staff: StaffDirectory, a: Actor, input: Json) {
   write(input, 'staffId', 'supervisor', 'digest')
   const staffId = id(input, 'staffId'),
     to = id(input, 'supervisor'),
@@ -130,7 +133,7 @@ export function transfer(staff: StaffDirectory, a: Db03Actor, input: Json) {
   )
   stop(staff, row)
   changed(
-    staff.db.staff.staffTransfer({
+    new StaffStore(staff.db).staffTransfer({
       supervisor: to,
       supervisorEpoch: who.epoch,
       supervisorMembership: who.membership,

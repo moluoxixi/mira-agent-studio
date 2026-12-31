@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[发布版本列表](../../apps/web/src/modules/workbench/agent/components/DraftList/index.vue)挂载[升级建议面板](../../apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue)。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Upgrades.java) 和 [Hono](../../apps/api-hono/src/modules/upgrade/service.ts) 依据[来源事件](../../services/gateway/src/onboarding-events.ts)和[反向依赖查询](../../platform/v1/migrations/db03/upgrade/queries.json)定位受影响的原版。两端分别用 [Java](../../apps/api-java/src/main/java/io/mira/platform/UpgradeProof.java) 和 [Hono](../../apps/api-hono/src/modules/upgrade/proof.ts) 核验差异，按[同一契约](../../packages/contracts/src/upgrades.ts)返回分项结果。
+[发布版本列表](../../apps/web/src/modules/workbench/agent/components/DraftList/index.vue)挂载[升级建议面板](../../apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue)。[Java](../../apps/api-java/src/main/java/io/mira/platform/upgrade/Upgrades.java) 和 [Hono](../../apps/api-hono/src/modules/upgrade/service.ts) 依据[来源事件](../../services/gateway/src/onboarding-events.ts)和[反向依赖查询](../../spec/control/domains/upgrade/queries.json)定位受影响的原版。两端分别用 [Java](../../apps/api-java/src/main/java/io/mira/platform/upgrade/UpgradeProof.java) 和 [Hono](../../apps/api-hono/src/modules/upgrade/proof.ts) 核验差异，按[同一契约](../../packages/contracts/src/upgrades.ts)返回分项结果。
 
 ## 存储、接口与红线
 

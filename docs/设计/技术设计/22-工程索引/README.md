@@ -2,13 +2,13 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [21 跨模块调用链](../21-跨模块调用链/README.md)　/　下一节 [附表 01 页面与组件](01-页面与组件.md)　/　交互对应 [13 业务全流程](../../交互设计/13-业务全流程/README.md)
 
-**核对范围**　附表取自当前源码，涵盖 Java 和 Hono 的独立 DB03 安装、工作台及保留业务库。按[本轮验收](../../../../task/本轮本地验收.md)复核实际结果。
+**核对范围**　附表取自当前源码，涵盖 Java 和 Hono 的独立 DB03 安装、工作台和跨端契约。按[本轮验收](../../../../task/本轮本地验收.md)复核实际结果。
 
 这章供需要核对实现的人使用。先按业务问题找图，再看下面的五份附表。网页版和打印版将附表放在本章末尾。仓库里的 Markdown 还可以直接打开源码。
 
 - [附表一　页面与组件](01-页面与组件.md)　从页面、弹层和共享组件找交互归属。
-- [附表二　接口与操作](02-接口与操作.md)　查 DB03 两端入口、存活检查、工作台公共路径和保留的业务操作。
-- [附表三　数据与契约](03-数据与契约.md)　从表名找创建语句，从字段类型找共同约定。
+- [附表二　接口与操作](02-接口与操作.md)　查 DB03 两端入口、存活检查、工作台公共路径和模块装配。
+- [附表三　数据与契约](03-数据与契约.md)　按领域查能力前置、查询对象和有序迁移，再按文件核对共享类型。
 - [附表四　部署参数](04-部署参数.md)　核对配置名与消费位置，只列名称和用途。
 - [附表五　测试入口](05-测试入口.md)　查用例归属、执行条件和组合命令。
 
@@ -38,8 +38,8 @@
 
 ### 怎样理解接口索引
 
-- DB03 工作台请求从 Java 的 `Db03Server`、`Db03Business` 或 Hono 的 `bootstrap/platform.ts`、`http/platform.ts` 追到领域模块。两端独立装配，存活检查不代表业务能力已启用。
-- 保留的 TypeScript 业务操作只表示代码位置，不能据此推断已经开放某个 HTTP 接口。
+- DB03 工作台请求从 Java 的 `ControlServer`、`BusinessModules` 或 Hono 的 `bootstrap/platform.ts`、`http/platform.ts` 追到领域模块。两端独立装配，存活检查不代表业务能力已启用。
+- [能力依赖图](../../../../spec/control/capabilities.json)由两端共同核对。检查接口权限时，还要复核主体与当前空间。
 
 ## 03　从设计变更到验证
 
@@ -65,12 +65,12 @@
 
 - [页面装配](../../../../apps/web/src/App.vue)　`apps/web/src/App.vue`
 - [DB03 工作台布局](../../../../apps/web/src/layouts/Workbench/Platform.vue)与[请求和会话](../../../../apps/web/src/utils/request/platform.ts)
-- [Java DB03 入口](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Server.java)与[业务分派](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Business.java)
+- [Java DB03 入口](../../../../apps/api-java/src/main/java/io/mira/platform/http/ControlServer.java)与[业务分派](../../../../apps/api-java/src/main/java/io/mira/platform/http/BusinessModules.java)
 - [Hono 独立装配](../../../../apps/api-hono/src/bootstrap/platform.ts)、[业务入口](../../../../apps/api-hono/src/http/platform.ts)与[存活检查](../../../../apps/api-hono/src/http/app.ts)
-- 兼容路径保留 [Java 工作台请求](../../../../apps/api-java/src/main/java/io/mira/platform/Workbench.java)与[企业服务](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)
-- [通用操作分派](../../../../apps/api/src/modules/actions/change.ts)　`apps/api/src/modules/actions/change.ts`
+- [Java 工作台请求](../../../../apps/api-java/src/main/java/io/mira/platform/http/Workbench.java)与[企业服务](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)
+- [DB03 控制面契约](../../../../spec/control/README.md)
 - [共享类型](../../../../packages/contracts/src)　`packages/contracts/src`
-- [数据表范围](../../../../apps/api/src/infrastructure/storage/tables.ts)　`apps/api/src/infrastructure/storage/tables.ts`
+- [有序迁移清单](../../../../spec/control/manifest.json)与[各域定义](../../../../spec/control/domains/)
 - [套件归属](../../../../scripts/test-suites.ts)　`scripts/test-suites.ts`
 - [命令](../../../../package.json)　`package.json`
 

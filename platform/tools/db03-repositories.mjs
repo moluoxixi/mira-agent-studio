@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { moduleFor } from './db03-domains.ts'
 import { compile } from './query-objects.ts'
 
 const upper = (value) => value[0].toUpperCase() + value.slice(1)
@@ -20,8 +21,7 @@ const project = (fields, render) =>
     .join(', ')
 const args = (fields) => project(fields, (key, type) => javaType[type] + ' ' + key)
 const shape = (fields) => project(fields, (key, type) => key + ': ' + quote(type))
-const banner =
-  '// Generated from platform/v1/migrations/db03/*/queries.json by db03-manifest.mjs. Do not edit.'
+const banner = '// Generated from spec/control/domains/*/queries.json by db03-manifest.mjs. Do not edit.'
 const number = (type) => type === 'int' || type === 'int?'
 
 // Shared read-only projections, not table entities. The emitter verifies every
@@ -46,6 +46,7 @@ const contracts = {
   Submission: ['JobGet ChatGet', 'actor space_id'],
   Attachment: ['IntakeLines JobFiles', 'file_id digest'],
   ChildResult: ['CollabPrevious CollabItems', 'result_id'],
+  ChildLease: ['CollabChild', 'child_run child_space resource_key owner_epoch rev instance_id lease_id'],
   Delegation: ['A2aGet A2aList', 'basis_id created_ms delegation_id message_id revision state'],
   StaffRound: ['StaffCurrentRound StaffRounds', 'job_id memory_selection'],
   Reservation: [
@@ -76,17 +77,73 @@ function implementsViews(result) {
   return names.length ? ' implements ' + names.join(', ') : ''
 }
 
+// Only projections used by other modules leave the package. Queries and commands never do.
+const shared = new Set([
+  'AccessCurrentView',
+  'AccessCutView',
+  'AccessJournalReadView',
+  'AccessReceiptView',
+  'AccessSpaceView',
+  'AccessUnpublishedView',
+  'AgentDraftRevisionView',
+  'AgentReleaseView',
+  'BudgetCallView',
+  'CapabilityGetView',
+  'CatalogGetView',
+  'CatalogOpsApprovedView',
+  'CatalogOpsChangesView',
+  'CatalogOpsFeedbackView',
+  'CatalogTransferView',
+  'ChatGetView',
+  'CollabItemsView',
+  'CollabTraceOwnersView',
+  'ConnVersionView',
+  'CreationAdoptionsView',
+  'CreationConfirmedView',
+  'EnterpriseBilledCallView',
+  'EnterpriseOriginalEnvelopeView',
+  'EnterpriseOriginalView',
+  'EnterpriseTodoView',
+  'GrantFundingView',
+  'GrantGetView',
+  'GrantMemberView',
+  'IndexAgentsView',
+  'IndexDeploymentsView',
+  'IndexKnowledgeView',
+  'IndexOffersView',
+  'IndexSkillsView',
+  'IntakeLinesView',
+  'JobBasisImpactView',
+  'JobGetView',
+  'JobReadyCallsView',
+  'JobStepInfoView',
+  'KbChatSourcesView',
+  'KbCiteView',
+  'KbTraceJobsView',
+  'MatchingDraftView',
+  'MatchingLatestView',
+  'ModelCandidateImpactView',
+  'ModelDeliveryView',
+  'ModelJobImpactView',
+  'ModelListView',
+  'ModelPlanImpactView',
+  'ModelReleaseImpactView',
+  'ModelSettingsView',
+  'RuntimeBindingsView',
+  'RuntimePriorIsolationView',
+  'SoulLatestView',
+])
 function declarations(schemas) {
   const lines = [
     banner,
-    'package io.mira.platform;',
+    'package io.mira.platform.projection;',
     '',
-    'final class Projections {',
+    'public final class Projections {',
     '    private Projections() {}',
   ]
   for (const [name, [views, columns]] of Object.entries(contracts)) {
     const shapes = views.split(' ').map((view) => schemas.get(view + 'View'))
-    lines.push('    interface ' + name + ' {')
+    lines.push('    public interface ' + name + ' {')
     for (const column of columns.split(' ')) {
       const types = new Set(shapes.map((fields) => javaType[fields?.[column]]))
       if (types.has(undefined) || types.size !== 1)
@@ -94,6 +151,11 @@ function declarations(schemas) {
       lines.push('        ' + [...types][0] + ' ' + column + '();')
     }
     lines.push('    }')
+  }
+  for (const name of shared) {
+    const fields = schemas.get(name)
+    if (!fields) throw Error('Unknown shared projection ' + name)
+    lines.push('    public record ' + name + '(' + args(fields) + ')' + implementsViews(name) + ' {}')
   }
   return [...lines, '}', ''].join('\n')
 }
@@ -125,8 +187,7 @@ export function generate(root, domains, javaRoot, honoRoot) {
   const operations = new Map()
   const db = new DatabaseSync(':memory:')
   const schemas = new Map()
-  const ts = []
-  const stores = []
+  const modules = new Map()
   try {
     for (const { domain, migrations } of domains) {
       for (const migration of migrations) db.exec(readFileSync(join(root, domain, migration), 'utf8'))
@@ -134,18 +195,22 @@ export function generate(root, domains, javaRoot, honoRoot) {
     for (const { domain } of domains) {
       const source = JSON.parse(readFileSync(join(root, domain, 'queries.json'), 'utf8'))
       const store = upper(domain) + 'Store'
-      stores.push('    final ' + store + ' ' + domain + ' = new ' + store + '(this);')
+      const owner = moduleFor(domain)
+      if (!modules.has(owner)) modules.set(owner, { types: [], code: [] })
+      const { types, code } = modules.get(owner)
+      const imports = new Set(['io.mira.platform.core.BoundStatements'])
       const java = [
-        banner,
-        'package io.mira.platform;',
-        '',
         'final class ' + store + ' {',
         '    private final BoundStatements db;',
         '    ' + store + '(BoundStatements db) { this.db = db; }',
       ]
       const records = new Map()
       const statements = []
-      ts.push('  readonly ' + domain + ' = {')
+      code.push(
+        'export class ' + store + ' {',
+        '  readonly #db: BoundStatements',
+        '  constructor(db: BoundStatements) { this.#db = db }',
+      )
       for (const [name, query] of Object.entries(source)) {
         if (!/^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)?$/.test(name) || operations.has(name))
           throw Error('Invalid operation ' + name)
@@ -175,7 +240,14 @@ export function generate(root, domains, javaRoot, honoRoot) {
             result = operation + 'View'
             records.set(shapeKey, result)
             schemas.set(result, columns)
-            java.push('    record ' + result + '(' + args(columns) + ')' + implementsViews(result) + ' {}')
+            types.push('  ' + result + ': { ' + shape(columns) + ' },')
+            if (shared.has(result)) {
+              imports.add('io.mira.platform.projection.Projections.' + result)
+            } else {
+              const bases = implementsViews(result)
+              if (bases) imports.add('io.mira.platform.projection.Projections')
+              java.push('    record ' + result + '(' + args(columns) + ')' + bases + ' {}')
+            }
             const decoded = Object.entries(columns).map(([key, type], i) => {
               const method = number(type) ? 'integer' : type.startsWith('blob') ? 'bytes' : 'text'
               return 'r.' + (type.endsWith('?') ? 'optional' + upper(method) : method) + '(' + (i + 1) + ')'
@@ -214,16 +286,11 @@ export function generate(root, domains, javaRoot, honoRoot) {
             '        return db.' + call + 'Bound(' + javaCall.join(', ') + ');',
             '    }',
           )
-          ts.push(
-            '    ' +
-              lower(operation) +
-              ': (' +
-              (jsArgs ? 'q: Readonly<{ ' + jsArgs + ' }>' : '') +
-              ') => this.' +
-              call +
-              'Bound(' +
-              honoCall.join(', ') +
-              '),',
+          const parameter = jsArgs ? 'q: Readonly<{ ' + jsArgs + ' }>' : ''
+          code.push(
+            '  ' + lower(operation) + '(' + parameter + ') {',
+            '    return this.#db.' + call + 'Bound(' + honoCall.join(', ') + ')',
+            '  }',
           )
           statements.push('-- name: ' + name + '\n' + sql)
           operations.set(name, { domain, operation, params, mode, result, columns, bindings })
@@ -232,37 +299,48 @@ export function generate(root, domains, javaRoot, honoRoot) {
         }
       }
       java.push('}', '')
-      ts.push('  }')
+      code.push('}', '')
       files.set(join(root, domain, 'statements.sql'), statements.join('\n') + '\n')
-      files.set(join(javaRoot, store + '.java'), java.join('\n'))
+      const header = [
+        banner,
+        'package io.mira.platform.' + owner + ';',
+        '',
+        ...[...imports].sort().map((name) => 'import ' + name + ';'),
+        '',
+      ]
+      files.set(join(javaRoot, owner, store + '.java'), [...header, ...java].join('\n'))
     }
-    files.set(join(javaRoot, 'Projections.java'), declarations(schemas))
+    files.set(join(javaRoot, 'projection/Projections.java'), declarations(schemas))
+    for (const [owner, { types, code }] of modules) {
+      const binding = owner === 'core' ? './statements.ts' : '../core/public.ts'
+      files.set(
+        join(honoRoot, owner, 'store.generated.ts'),
+        [
+          banner,
+          'import type { BoundStatements } from ' + quote(binding),
+          '',
+          'const views = {',
+          ...types,
+          '} as const',
+          '',
+          ...code,
+        ].join('\n'),
+      )
+    }
+    // The shared surface is type-only and has no imports from the domain implementations.
     files.set(
-      join(honoRoot, 'repositories.ts'),
+      join(honoRoot, 'core/views.generated.ts'),
       [
         banner,
-        "import type { SqlValue } from './input.ts'",
+        "import type { Projection } from './statements.ts'",
         '',
-        'const views = {',
-        ...[...schemas].map(([name, fields]) => '  ' + name + ': { ' + shape(fields) + ' },'),
-        '} as const',
-        '',
-        "type Kind = 'int' | 'text' | 'blob'",
-        'export type Fields = Readonly<Record<string, Kind | `\${Kind}?`>>',
-        "type Value<K> = K extends 'int' ? number : K extends 'text' ? string : K extends 'blob' ? Buffer : never",
-        'export type Projection<T extends Fields> = { readonly [K in keyof T]: T[K] extends `\${infer V}?` ? Value<V> | null : Value<T[K]> }',
-        'export type Views = { [K in keyof typeof views]: Projection<typeof views[K]> }',
-        '',
-        'export abstract class Repositories {',
-        '  protected abstract writeBound(name: string, signature: string, args: SqlValue[]): number',
-        '  protected abstract readBound<T extends Fields>(name: string, signature: string, args: SqlValue[], fields: T): Projection<T> | null',
-        '  protected abstract listBound<T extends Fields>(name: string, signature: string, args: SqlValue[], fields: T): Projection<T>[]',
-        ...ts,
+        'export type Views = {',
+        ...[...schemas].map(([name, fields]) => '  ' + name + ': Projection<{ ' + shape(fields) + ' }>'),
         '}',
         '',
       ].join('\n'),
     )
-    return { files, operations, stores }
+    return { files, operations }
   } finally {
     db.close()
   }
@@ -272,6 +350,7 @@ export function verifyFiles(files, write) {
   for (const [path, content] of files) {
     if (existsSync(path) && readFileSync(path, 'utf8') === content) continue
     if (!write) throw Error('Stale generated repository: ' + path)
+    mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, content)
   }
 }

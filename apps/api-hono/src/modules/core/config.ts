@@ -43,7 +43,7 @@ export class Secrets {
   }
 }
 
-export type Db03Config = {
+export type ControlConfig = {
   installationId: string
   capabilities: ReadonlySet<string>
   rehearsal: boolean
@@ -56,7 +56,7 @@ export function absolute(value: string | undefined) {
   if (!value || !isAbsolute(value)) throw Failure.invalid()
   return value
 }
-export function configure(env: Env): Db03Config {
+export function configure(env: Env): ControlConfig {
   const input = parseObject(readFileSync(absolute(env.MIRA_PLATFORM_CONFIG)))
   only(input, 'schemaVersion', 'dialect', 'installationId', 'keyEnv', 'capabilities', 'tenants', 'rehearsal')
   if (input.schemaVersion !== 'DB03' || input.dialect !== 'sqlite') throw Failure.invalid()

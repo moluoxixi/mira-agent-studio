@@ -1,27 +1,29 @@
 import { builtin, isToolSet, type ToolBinding } from '@mira/contracts/tool-binding'
-import { readEvidence } from './evidence.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
 import {
   Failure,
   changed,
   conflict,
-  list,
-  space,
   digest,
   hash,
   id,
+  list,
   shape,
+  space,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
 import { callback } from './callbacks.ts'
+import { readEvidence } from './evidence.ts'
 import { Gateway } from './gateway.ts'
 import { Ledger, READ, type EnterpriseJobs, type InventoryValidator } from './ledger.ts'
 import { Orders } from './orders.ts'
 import { siteInventory } from './site.ts'
+import { type OrderSources } from './sources.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 function rightFor(operation: string) {
   switch (operation) {
@@ -107,7 +109,9 @@ function checkPolicy(op: string, input: Json) {
   }
 }
 
-export class Db03Enterprise {
+export class Enterprise {
+  private readonly sources: OrderSources
+  readonly #enterpriseStore: EnterpriseStore
   static readonly ROUTES: Routes = {
     enterprise: [
       'status',
@@ -122,15 +126,17 @@ export class Db03Enterprise {
     ],
   }
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly orders = new Map<string, Orders>()
   private readonly publication = new Map<string, { until: number; status: Json }>()
 
-  constructor(db: Database, access: Db03Access, budget: Db03Budget) {
+  constructor(db: Database, access: Access, budget: Budget, sources: OrderSources) {
+    this.sources = sources
+    this.#enterpriseStore = new EnterpriseStore(db)
     this.db = db
     this.access = access
     for (const [tenant, gateway] of Gateway.load(access.config)) {
-      this.orders.set(tenant, new Orders(new Ledger(db, access, budget, gateway)))
+      this.orders.set(tenant, new Orders(new Ledger(db, access, budget, gateway, sources)))
     }
   }
 
@@ -140,35 +146,35 @@ export class Db03Enterprise {
   inventory(validator: InventoryValidator) {
     for (const order of this.orders.values()) order.ledger.inventory(validator)
   }
-  endpoint(a: Db03Actor) {
+  endpoint(a: Actor) {
     return this.domain(a).ledger.endpoint
   }
 
-  private domain(a: Db03Actor) {
+  private domain(a: Actor) {
     if (a.node || a.space == null) throw Failure.forbidden()
     const domain = this.orders.get(a.tenant)
     if (!domain) throw Failure.unavailable()
     return domain
   }
-  assigned(a: Db03Actor, job: string) {
+  assigned(a: Actor, job: string) {
     return this.domain(a).assigned(a, job)
   }
-  purchaseExecute(a: Db03Actor, job: string, attempt: string) {
+  purchaseExecute(a: Actor, job: string, attempt: string) {
     return this.domain(a).shipment.execute(a, job, attempt)
   }
   // Read and cancel use the same predicate. While the job still says ready the call may already be sending.
-  cancellableReads(a: Db03Actor, jobs: string[]) {
+  cancellableReads(a: Actor, jobs: string[]) {
     const endpoint = this.orders.get(a.tenant)?.ledger.endpoint
     if (!jobs.length || !endpoint || !a.space || a.node || !this.access.permissions(a).has('jobs.cancel'))
       return new Map<string, string>()
-    const steps = this.db.jobs.jobReadyCalls({
+    const steps = this.sources.work.readyCalls({
       tenantId: a.tenant,
       spaceId: a.space,
       actor: a.actor,
       jobIds: JSON.stringify(jobs),
     })
     const pending = new Map(steps.map((step) => [step.call_id, step]))
-    const rows = this.db.enterprise.enterpriseCancellableReads({
+    const rows = this.#enterpriseStore.enterpriseCancellableReads({
       tenantId: a.tenant,
       installationRef: endpoint.client,
       spaceId: a.space,
@@ -184,7 +190,7 @@ export class Db03Enterprise {
     }
     return calls
   }
-  cancelRead(a: Db03Actor, job: string) {
+  cancelRead(a: Actor, job: string) {
     const call = this.cancellableReads(a, [job]).get(job)
     if (!call) throw conflict()
     const ledger = this.domain(a).ledger
@@ -192,18 +198,18 @@ export class Db03Enterprise {
     ledger.outcome(item, { state: 'cancelled', operation: null, revision: 0, business: null })
     ledger.notify(a, call)
   }
-  purchaseRetry(a: Db03Actor, job: string, call: string) {
+  purchaseRetry(a: Actor, job: string, call: string) {
     this.domain(a).purchase.retry(a, job, call)
   }
-  receiptText(a: Db03Actor, call: string) {
+  receiptText(a: Actor, call: string) {
     return this.domain(a).receiptText(a, call)
   }
-  siteInventory(a: Db03Actor, origin: string, sku: string, lookupOnly: boolean, recheck: () => void) {
+  siteInventory(a: Actor, origin: string, sku: string, lookupOnly: boolean, recheck: () => void) {
     return siteInventory(this.domain(a).ledger, a, origin, sku, lookupOnly, recheck)
   }
 
   // Bind each answer to its complete local definition, not its name or the current default.
-  async checkOffers(a: Db03Actor, offers: Json[]) {
+  async checkOffers(a: Actor, offers: Json[]) {
     const tools = (offer: Json) => {
       if (offer.tools === undefined) return []
       if (!isToolSet(offer.tools)) throw Failure.invisible()
@@ -236,7 +242,7 @@ export class Db03Enterprise {
     return (offer: Json) => tools(offer).every((binding) => allowed.has(digest(binding)))
   }
 
-  async checkUse(a: Db03Actor, binding: ToolBinding) {
+  async checkUse(a: Actor, binding: ToolBinding) {
     const endpoint = this.domain(a).ledger.endpoint
     const request = this.db.transaction(() => ({
       ...endpoint.context(a),
@@ -250,7 +256,7 @@ export class Db03Enterprise {
       throw Failure.unavailable()
   }
 
-  async refreshTools(a: Db03Actor, author: string, bindings: unknown[]) {
+  async refreshTools(a: Actor, author: string, bindings: unknown[]) {
     const key = digest(a)
     this.publication.delete(key)
     const endpoint = this.orders.get(a.tenant)?.ledger.endpoint
@@ -276,7 +282,7 @@ export class Db03Enterprise {
       if (this.access.member(a, spaceId) !== request.membershipEpoch) throw Failure.forbidden()
       for (const [pos, binding] of bindings.entries()) {
         const key = { tenantId, spaceId, bindingDigest: digest(binding) }
-        const prior = this.db.enterprise.enterpriseSupply(key)
+        const prior = this.#enterpriseStore.enterpriseSupply(key)
         const business = proofs[pos]
         if (!business) {
           if (prior) throw Failure.mismatch()
@@ -297,7 +303,7 @@ export class Db03Enterprise {
           if (prior.proof_digest !== proofDigest) throw Failure.mismatch()
         } else {
           const contentId = this.access.putContent(a, 'tool.business', tool)
-          changed(this.db.enterprise.enterpriseProve({ ...key, proofDigest, contentId }))
+          changed(this.#enterpriseStore.enterpriseProve({ ...key, proofDigest, contentId }))
         }
       }
     })
@@ -310,10 +316,10 @@ export class Db03Enterprise {
   }
 
   // A pinned definition describes fields. Actual use still requires the live gateway check.
-  supplies(a: Db03Actor, source: string, tools: unknown) {
+  supplies(a: Actor, source: string, tools: unknown) {
     if (!isToolSet(tools)) throw Failure.invalid()
     return tools.flatMap((binding) => {
-      const row = this.db.enterprise.enterpriseSupply({
+      const row = this.#enterpriseStore.enterpriseSupply({
         tenantId: a.tenant,
         spaceId: source,
         bindingDigest: digest(binding),
@@ -326,7 +332,7 @@ export class Db03Enterprise {
     })
   }
 
-  requireTools(a: Db03Actor, tools: unknown): string {
+  requireTools(a: Actor, tools: unknown): string {
     if (!Array.isArray(tools)) throw Failure.invalid()
     if (!tools.length) return digest(tools)
     this.access.require(a, READ)
@@ -338,7 +344,7 @@ export class Db03Enterprise {
     return hash(endpoint.tenant, endpoint.client, id(status, 'digest'))
   }
 
-  async handle(a: Db03Actor, operation: string, input: Json): Promise<object> {
+  async handle(a: Actor, operation: string, input: Json): Promise<object> {
     if (a.node) throw Failure.forbidden()
     if (operation === 'enterprise.todo')
       return this.db.transaction(() => {
@@ -395,5 +401,9 @@ export class Db03Enterprise {
     if (typeof input.action === 'string' && input.action.startsWith('procurement.'))
       return orders.shipment.verify(path, input)
     return callback(orders.ledger, path, input)
+  }
+
+  callForReview(q: Readonly<{ tenantId: string; callId: string }>) {
+    return this.#enterpriseStore.enterpriseCall(q)
   }
 }

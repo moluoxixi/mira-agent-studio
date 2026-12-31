@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[草稿与版本](../../apps/web/src/modules/workbench/agent/components/DraftList/index.vue)和[共享授权](../../apps/web/src/modules/workbench/agent/components/SharingBoard/index.vue)共用[分页客户端](../../apps/web/src/modules/workbench/agent/client.ts)。用[发布域查询对象](../../platform/v1/migrations/db03/release/queries.json)和[编译器](../../platform/tools/query-objects.ts)生成双端仓储与[参数化语句](../../platform/v1/migrations/db03/release/statements.sql)。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Agents.java) 与 [Hono](../../apps/api-hono/src/modules/release/agents.ts)分别经本端事务入口执行，分页使用[草稿与正式版索引](../../platform/v1/migrations/db03/release/004.sql)。
+[草稿与版本](../../apps/web/src/modules/workbench/agent/components/DraftList/index.vue)和[共享授权](../../apps/web/src/modules/workbench/agent/components/SharingBoard/index.vue)共用[分页客户端](../../apps/web/src/modules/workbench/agent/client.ts)。用[发布域查询对象](../../spec/control/domains/release/queries.json)和[编译器](../../platform/tools/query-objects.ts)生成双端仓储与[参数化语句](../../spec/control/domains/release/statements.sql)。[Java](../../apps/api-java/src/main/java/io/mira/platform/release/Agents.java) 与 [Hono](../../apps/api-hono/src/modules/release/agents.ts)分别经本端事务入口执行，分页使用[草稿与正式版索引](../../spec/control/domains/release/004.sql)。
 
 ## 存储、接口与红线
 

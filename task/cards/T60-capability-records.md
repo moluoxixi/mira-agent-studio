@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-内容发布、分发接收、助手部署和知识变动时，同步记录[来源版本与事件](../../platform/v1/migrations/db03/capabilities/001.sql)。[网关](../../services/gateway/src/onboarding-events.ts)独立写入服务与工具事件。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Capabilities.java) 与 [Hono](../../apps/api-hono/src/modules/capabilities/service.ts)沿[原始引用](../../packages/contracts/src/capabilities.ts)复核现权，[资源广场和编辑器](../../apps/web/src/modules/resources/catalog/components/CapabilityPreview/index.vue)共用摘要回读。
+内容发布、分发接收、助手部署和知识变动时，同步记录[来源版本与事件](../../spec/control/domains/capabilities/001.sql)。[网关](../../services/gateway/src/onboarding-events.ts)独立写入服务与工具事件。[Java](../../apps/api-java/src/main/java/io/mira/platform/capabilities/Capabilities.java) 与 [Hono](../../apps/api-hono/src/modules/capabilities/service.ts)沿[原始引用](../../packages/contracts/src/capabilities.ts)复核现权，[资源广场和编辑器](../../apps/web/src/modules/resources/catalog/components/CapabilityPreview/index.vue)共用摘要回读。
 
 ## 存储、接口与红线
 

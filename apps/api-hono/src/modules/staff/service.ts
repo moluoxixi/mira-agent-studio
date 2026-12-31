@@ -1,24 +1,25 @@
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
-import type { Db03Enterprise } from '../enterprise/public.ts'
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
 import {
   Failure,
   found,
   id,
   shape,
   space,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
-import { StaffDirectory, summary, type StaffDeployments, type StaffJobs } from './directory.ts'
+import type { Enterprise } from '../enterprise/public.ts'
 import { StaffCases } from './cases.ts'
-import { staffCosts } from './costs.ts'
+import { staffCosts, type CostSources } from './costs.ts'
+import { StaffDirectory, summary, type StaffDeployments, type StaffJobs } from './directory.ts'
 import { StaffInventory } from './inventory.ts'
-import { StaffPlans } from './plans.ts'
 import { lifecycle, preview, transfer } from './lifecycle.ts'
 import { edit, memories, requireOwner } from './memory.ts'
+import { StaffPlans } from './plans.ts'
+import { StaffStore } from './store.generated.ts'
 
 function permission(op: string) {
   switch (op) {
@@ -51,7 +52,9 @@ function permission(op: string) {
   }
 }
 
-export class Db03Staff {
+export class Staff {
+  private readonly costSources: CostSources
+  readonly #staffStore: StaffStore
   static readonly ROUTES: Routes = {
     staff: [
       'list',
@@ -78,12 +81,15 @@ export class Db03Staff {
   private busy = false
   constructor(
     db: Database,
-    access: Db03Access,
-    budget: Db03Budget,
+    access: Access,
+    budget: Budget,
     deployments: StaffDeployments,
     jobs: StaffJobs,
-    enterprise: Db03Enterprise | null = null,
+    enterprise: Enterprise | null,
+    costSources: CostSources,
   ) {
+    this.costSources = costSources
+    this.#staffStore = new StaffStore(db)
     this.staff = new StaffDirectory(db, access, deployments)
     this.inventory = new StaffInventory(this.staff, enterprise, jobs)
     this.cases = new StaffCases(this.staff, jobs, this.inventory)
@@ -101,12 +107,12 @@ export class Db03Staff {
     }
   }
 
-  async handle(a: Db03Actor, op: string, input: Json): Promise<object> {
+  async handle(a: Actor, op: string, input: Json): Promise<object> {
     if (a.node || a.sessionId.startsWith('staff:')) throw Failure.forbidden()
     space(a)
     const { staff, cases, inventory, plans } = this,
       { db, access } = staff
-    if (op.startsWith('staff.costs.')) return staffCosts(staff, a, op, input)
+    if (op.startsWith('staff.costs.')) return staffCosts(staff, a, op, input, this.costSources)
     if (
       [
         'staff.list',
@@ -178,7 +184,7 @@ export class Db03Staff {
     )
   }
 
-  private recheck(a: Db03Actor, op: string, input: Json) {
+  private recheck(a: Actor, op: string, input: Json) {
     const { staff } = this
     if (op === 'staff.cases.open' || op === 'staff.plans.save') {
       const role = staff.assignment(a, id(input, 'assignmentId'))
@@ -192,7 +198,7 @@ export class Db03Staff {
     } else if (op.startsWith('staff.memories.')) {
       const employee = staff.profile(a, id(input, 'staffId'))
       const note = found(
-        staff.db.staff.staffMemory({
+        this.#staffStore.staffMemory({
           tenantId: a.tenant,
           staffId: employee.staff_id,
           memoryId: id(input, 'memoryId'),
@@ -201,7 +207,7 @@ export class Db03Staff {
       requireOwner(staff, a, employee, note)
     } else if (op === 'staff.plans.toggle') {
       const plan = found(
-        staff.db.staff.staffPlan({ tenantId: a.tenant, spaceId: space(a), planId: id(input, 'planId') }),
+        this.#staffStore.staffPlan({ tenantId: a.tenant, spaceId: space(a), planId: id(input, 'planId') }),
       )
       const role = staff.assignment(a, plan.assignment_id)
       staff.authorize(a, staff.profile(a, plan.staff_id), role)
@@ -213,17 +219,17 @@ export class Db03Staff {
     }
   }
 
-  private list(a: Db03Actor, input: Json, pending: boolean) {
+  private list(a: Actor, input: Json, pending: boolean) {
     shape(input)
     const { staff } = this,
-      { access, db } = staff
+      { access } = staff
     const items: Json[] = []
     const permissions = access.permissions(a)
     const manager = permissions.has('staff.admin')
     const canConfirm = ['enterprise.write', 'enterprise.confirm', 'enterprise.receipt'].every((p) =>
       permissions.has(p),
     )
-    for (const row of db.staff.staffList({ tenantId: a.tenant, spaceId: space(a) })) {
+    for (const row of this.#staffStore.staffList({ tenantId: a.tenant, spaceId: space(a) })) {
       let supervisor = false
       if (a.actor === row.supervisor) {
         try {
@@ -244,7 +250,7 @@ export class Db03Staff {
         plans: pending ? [] : this.plans.visible(a, row, supervisor),
       }
       if (!pending)
-        for (const role of db.staff.staffAssignments({
+        for (const role of this.#staffStore.staffAssignments({
           tenantId: a.tenant,
           staffId: row.staff_id,
           expiresMs: Date.now(),
@@ -264,7 +270,7 @@ export class Db03Staff {
             assignments.push(grant)
           }
         }
-      for (const entry of db.staff.staffCases({
+      for (const entry of this.#staffStore.staffCases({
         tenantId: a.tenant,
         staffId: row.staff_id,
         privateOwner: a.actor,

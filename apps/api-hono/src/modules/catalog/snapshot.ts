@@ -1,14 +1,16 @@
 import { capabilityPageSize, recordSnapshot, type Fact } from '../capabilities/public.ts'
 import { changed, Failure, id, text, type Database, type Json } from '../core/public.ts'
+import { type CatalogSources } from './sources.ts'
+import { CatalogStore } from './store.generated.ts'
 
 type LoadRow = { position: number }
 const policyMatch = 1
 
 // Each family owns its cursor. A restart cannot reset a watermark or recreate a withdrawn fact.
-export function snapshot(db: Database, tenant: Json) {
+export function snapshot(db: Database, tenant: Json, sources: CatalogSources) {
   const tenantId = id(tenant, 'tenant')
   const source = { tenantId, sourceInstallation: db.config.installationId, sourceEpoch: '1' }
-  const store = db.catalog
+  const store = new CatalogStore(db)
   let more = false
   function page<T extends LoadRow>(
     family: string,
@@ -61,69 +63,86 @@ export function snapshot(db: Database, tenant: Json) {
   })
   if (db.enabled('content')) {
     for (const kind of ['skill', 'soul']) {
-      page(kind, kind === 'skill' ? db.content.indexSkills : db.content.indexSouls, (r) =>
-        local(kind, r.space_id, r.asset_id, r.revision, r.title, r.digest),
+      page(
+        kind,
+        (key) => (kind === 'skill' ? sources.assets.skills(key) : sources.assets.souls(key)),
+        (r) => local(kind, r.space_id, r.asset_id, r.revision, r.title, r.digest),
       )
     }
-    page('offers', db.content.indexOffers, (item) => {
-      if (item.expires_ms <= Date.now()) return
-      if (item.matched !== policyMatch) throw Failure.invisible()
-      return {
-        ...source,
-        sourceSpace: item.space_id,
-        kind: item.kind,
-        resourceId: item.asset_id,
-        version: item.revision,
-        title: item.title,
-        digest: item.asset_digest,
-        targetSpace: item.target_id,
-        deliveryMode: item.delivery_mode,
-        referenceId: item.item_id,
-        referenceVersion: item.revision,
-      }
-    })
+    page(
+      'offers',
+      (key) => sources.assets.offers(key),
+      (item) => {
+        if (item.expires_ms <= Date.now()) return
+        if (item.matched !== policyMatch) throw Failure.invisible()
+        return {
+          ...source,
+          sourceSpace: item.space_id,
+          kind: item.kind,
+          resourceId: item.asset_id,
+          version: item.revision,
+          title: item.title,
+          digest: item.asset_digest,
+          targetSpace: item.target_id,
+          deliveryMode: item.delivery_mode,
+          referenceId: item.item_id,
+          referenceVersion: item.revision,
+        }
+      },
+    )
   }
   if (db.enabled('release')) {
-    page('agents', db.release.indexAgents, (r) =>
-      local('agent', r.space_id, r.agent_id, r.version, r.title, r.digest),
+    page(
+      'agents',
+      (key) => sources.agents.releases(key),
+      (r) => local('agent', r.space_id, r.agent_id, r.version, r.title, r.digest),
     )
-    page('deployments', db.release.indexDeployments, (basis) => {
-      if (basis.matched !== policyMatch) throw Failure.invisible()
-      if (basis.automatic == null || basis.sponsor_revoked != null || basis.release_state !== 'active') return
-      return {
-        ...source,
-        sourceSpace: basis.source,
-        kind: 'agent',
-        resourceId: basis.agent_id,
-        version: basis.version,
-        title: basis.title,
-        digest: basis.digest,
-        targetSpace: basis.target_kind === 'space' ? basis.target_id : '@personal',
-        deliveryMode: 'deployment',
-        referenceId: basis.basis_id,
-        referenceVersion: basis.version,
-      }
-    })
+    page(
+      'deployments',
+      (key) => sources.agents.deployments(key),
+      (basis) => {
+        if (basis.matched !== policyMatch) throw Failure.invisible()
+        if (basis.automatic == null || basis.sponsor_revoked != null || basis.release_state !== 'active')
+          return
+        return {
+          ...source,
+          sourceSpace: basis.source,
+          kind: 'agent',
+          resourceId: basis.agent_id,
+          version: basis.version,
+          title: basis.title,
+          digest: basis.digest,
+          targetSpace: basis.target_kind === 'space' ? basis.target_id : '@personal',
+          deliveryMode: 'deployment',
+          referenceId: basis.basis_id,
+          referenceVersion: basis.version,
+        }
+      },
+    )
   }
   if (db.enabled('knowledge')) {
-    const sources = Array.isArray(tenant.knowledgeSources) ? tenant.knowledgeSources : []
-    page('knowledge', db.knowledge.indexKnowledge, (r) => {
-      const config = sources.find((entry) => entry.sourceId === r.source_id)
-      if (!config || r.expires_ms <= Date.now()) return
-      return {
-        ...source,
-        sourceSpace: '@tenant',
-        kind: 'knowledge',
-        resourceId: r.binding_id,
-        version: r.revision,
-        title: text(config, 'title', 120),
-        digest: r.source_digest,
-        targetSpace: r.space_id,
-        deliveryMode: 'knowledge',
-        referenceId: r.binding_id,
-        referenceVersion: r.revision,
-      }
-    })
+    const configured = Array.isArray(tenant.knowledgeSources) ? tenant.knowledgeSources : []
+    page(
+      'knowledge',
+      (key) => sources.knowledge.bindings(key),
+      (r) => {
+        const config = configured.find((entry) => entry.sourceId === r.source_id)
+        if (!config || r.expires_ms <= Date.now()) return
+        return {
+          ...source,
+          sourceSpace: '@tenant',
+          kind: 'knowledge',
+          resourceId: r.binding_id,
+          version: r.revision,
+          title: text(config, 'title', 120),
+          digest: r.source_digest,
+          targetSpace: r.space_id,
+          deliveryMode: 'knowledge',
+          referenceId: r.binding_id,
+          referenceVersion: r.revision,
+        }
+      },
+    )
   }
   return more
 }

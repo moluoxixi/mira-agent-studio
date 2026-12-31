@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-[DB03 安装](../../platform/v1/migrations/db03/manifest.json)和[身份网关夹具](../../tests/authorization/stack.mjs)建立独立环境。[同安装主线](../../tests/platform/db03-acceptance.test.mjs)按[连续出库步骤](../../tests/platform/db03-acceptance.mjs)对照三个租户的两笔业务，另查[工作台断线补读](../../tests/platform-ui/db03-workbench.test.mjs)、[整条旅程](../../tests/platform/db03-journey.test.mjs)与[构建和进程记录](../../scripts/check-platform.mjs)。按[分域验收](../README.md#acceptance)区分本机回环、隔离环境和经授权的实机。
+[DB03 安装](../../spec/control/manifest.json)和[身份网关夹具](../../tests/authorization/stack.mjs)建立独立环境。[同安装主线](../../tests/platform/db03-acceptance.test.mjs)按[连续出库步骤](../../tests/platform/db03-acceptance.mjs)对照三个租户的两笔业务，另查[工作台断线补读](../../tests/platform-ui/db03-workbench.test.mjs)、[整条旅程](../../tests/platform/db03-journey.test.mjs)与[构建和进程记录](../../scripts/check-platform.mjs)。按[分域验收](../README.md#acceptance)区分本机回环、隔离环境和经授权的实机。
 
 ## 存储、接口与约束
 

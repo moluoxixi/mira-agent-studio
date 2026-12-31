@@ -1,9 +1,7 @@
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
 import type { Views } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
-import { Db03Connections, type ModelTarget, type ConnectionGrant } from './connections.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -14,16 +12,20 @@ import {
   hash,
   id,
   positive,
+  requiredColumn,
   revision,
   shape,
   space,
   string,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
+import { Connections, type ConnectionGrant, type ModelTarget } from './connections.ts'
+import { type ModelImpact } from './impact.ts'
 import { completion } from './provider.ts'
+import { ModelStore } from './store.generated.ts'
 
 export type ModelBinding = {
   source: string
@@ -34,7 +36,7 @@ export type ModelBinding = {
   jobId?: string
 }
 type Send = {
-  actor: Db03Actor
+  actor: Actor
   origin: string
   purpose: string
   binding: ModelBinding
@@ -55,23 +57,27 @@ function checkKind(target: ModelTarget) {
   if (target.kind !== 'local' && target.kind !== 'openai') throw Failure.invalid()
 }
 
-export class Db03Model {
+export class ModelService {
+  private readonly impact: ModelImpact
+  readonly #modelStore: ModelStore
   static readonly ROUTES: Routes = {
     models: ['list', 'draft', 'check', 'probe', 'publish', 'enable', 'setDefault', 'disable', 'impact'],
   }
   private readonly db: Database
-  private readonly access: Db03Access
-  private readonly budget: Db03Budget
-  private readonly connections: Db03Connections
+  private readonly access: Access
+  private readonly budget: Budget
+  private readonly connections: Connections
 
-  constructor(db: Database, access: Db03Access, budget: Db03Budget, connections: Db03Connections) {
+  constructor(db: Database, access: Access, budget: Budget, connections: Connections, impact: ModelImpact) {
+    this.impact = impact
+    this.#modelStore = new ModelStore(db)
     this.db = db
     this.access = access
     this.budget = budget
     this.connections = connections
   }
 
-  async handle(a: Db03Actor, operation: string, input: Json): Promise<object> {
+  async handle(a: Actor, operation: string, input: Json): Promise<object> {
     const { db, access } = this
     if (operation === 'models.probe') return this.probe(a, input)
     if (['models.list', 'models.check', 'models.impact'].includes(operation))
@@ -79,20 +85,20 @@ export class Db03Model {
         access.require(a, operation)
         if (operation === 'models.list') {
           shape(input)
-          const row = found(db.model.modelSettings({ tenantId: a.tenant }))
+          const row = found(this.#modelStore.modelSettings({ tenantId: a.tenant }))
           const selected = row.default_model_id
           return {
             settingsRevision: row.model_settings_rev,
             defaultModel: selected == null ? null : { id: selected, version: row.default_model_ver },
-            items: db.model.modelList({ tenantId: a.tenant }),
-            runs: db.model.modelRuns({ tenantId: a.tenant }),
+            items: this.#modelStore.modelList({ tenantId: a.tenant }),
+            runs: this.#modelStore.modelRuns({ tenantId: a.tenant }),
           }
         }
         shape(input, 'id', 'version')
         const key = id(input, 'id'),
           version = positive(input, 'version'),
           row = this.model(a, key, version)
-        if (operation === 'models.impact') return this.impact(a, key, version)
+        if (operation === 'models.impact') return this.previewImpact(a, key, version)
         this.target(a, row)
         return { state: row.state, version, id: key }
       })
@@ -101,28 +107,30 @@ export class Db03Model {
     )
   }
 
-  private model(a: Db03Actor, key: string, version: number) {
-    return found(this.db.model.modelVersion({ tenantId: a.tenant, modelId: key, modelVer: version }))
+  private model(a: Actor, key: string, version: number) {
+    return found(this.#modelStore.modelVersion({ tenantId: a.tenant, modelId: key, modelVer: version }))
   }
 
-  private target(a: Db03Actor, row: Views['ModelVersionView']) {
+  private target(a: Actor, row: Views['ModelVersionView']) {
     checkKind(this.connections.version(a, row.connection_id, row.conn_rev))
   }
 
-  private impact(a: Db03Actor, key: string, version: number) {
+  private previewImpact(a: Actor, key: string, version: number) {
     const { db, access } = this
     const tenant = a.tenant,
       installed = db.config.capabilities,
       permissions = access.permissions(a),
       now = Date.now()
-    const pending = found(db.model.modelPendingImpact({ tenantId: tenant, modelId: key, modelVer: version }))
+    const pending = found(
+      this.#modelStore.modelPendingImpact({ tenantId: tenant, modelId: key, modelVer: version }),
+    )
     const dependencies: Json = { pending: pending.pending }
     if (permissions.has('budget.ledger')) dependencies.heldE8 = pending.heldE8
     if (installed.has('release')) {
       Object.assign(
         dependencies,
         found(
-          db.release.modelReleaseImpact({
+          this.impact.releases.references({
             tenantId: tenant,
             modelId: key,
             modelVer: version,
@@ -132,7 +140,7 @@ export class Db03Model {
       )
       if (permissions.has('agents.reviewList')) {
         let count = 0
-        for (const row of db.release.modelCandidateImpact({ tenantId: tenant })) {
+        for (const row of this.impact.releases.candidates({ tenantId: tenant })) {
           const model = asObject(access.content(a, 'agent', row.content_id).model)
           if (model.id === key && model.version === version) count++
         }
@@ -142,28 +150,33 @@ export class Db03Model {
     if (installed.has('jobs'))
       Object.assign(
         dependencies,
-        found(db.jobs.modelJobImpact({ tenantId: tenant, modelId: key, modelVer: version })),
+        found(this.impact.jobs.modelImpact({ tenantId: tenant, modelId: key, modelVer: version })),
       )
     if (installed.has('staff'))
       Object.assign(
         dependencies,
         found(
-          db.staff.modelPlanImpact({ tenantId: tenant, modelId: key, modelVer: version, expiresMs: now }),
+          this.impact.staff.modelImpact({
+            tenantId: tenant,
+            modelId: key,
+            modelVer: version,
+            expiresMs: now,
+          }),
         ),
       )
     return {
       dependencies,
-      items: db.model.modelImpact({ tenantId: tenant, modelId: key, modelVer: version }),
+      items: this.#modelStore.modelImpact({ tenantId: tenant, modelId: key, modelVer: version }),
     }
   }
 
-  private draft(a: Db03Actor, input: Json) {
+  private draft(a: Actor, input: Json) {
     write(input, 'id', 'connectionId', 'connectionRevision', 'model', 'contextLimit', 'maxOutput')
     const key = id(input, 'id'),
       connection = id(input, 'connectionId')
     const version = revision(
       input,
-      found(this.db.model.modelLast({ tenantId: a.tenant, modelId: key })).revision,
+      found(this.#modelStore.modelLast({ tenantId: a.tenant, modelId: key })).revision,
     )
     const connRev = positive(input, 'connectionRevision'),
       context = positive(input, 'contextLimit')
@@ -181,7 +194,7 @@ export class Db03Model {
     checkKind(this.connections.version(a, connection, connRev))
     const digest = hash(connection, String(connRev), model, String(context), String(output))
     changed(
-      this.db.model.modelSave({
+      this.#modelStore.modelSave({
         tenantId: a.tenant,
         modelId: key,
         modelVer: version,
@@ -198,9 +211,9 @@ export class Db03Model {
     return { id: key, version, state: 'draft' }
   }
 
-  private evidence(a: Db03Actor, input: Json, key: string, version: number, row: Views['ModelVersionView']) {
+  private evidence(a: Actor, input: Json, key: string, version: number, row: Views['ModelVersionView']) {
     const evidence = id(input, 'runId')
-    const run = this.db.model.testGet({ tenantId: a.tenant, runId: evidence, kind: 'model' })
+    const run = this.#modelStore.testGet({ tenantId: a.tenant, runId: evidence, kind: 'model' })
     if (
       row.state !== 'draft' ||
       run?.state !== 'verified' ||
@@ -214,13 +227,13 @@ export class Db03Model {
     const grant = this.connections.grant(a, row.connection_id, row.conn_rev, space(a), 'probe', '')
     if (
       grant.revision !==
-      found(this.db.model.modelDelivery({ tenantId: a.tenant, origin: evidence })).grant_rev
+      found(this.#modelStore.modelDelivery({ tenantId: a.tenant, origin: evidence })).grant_rev
     )
       throw new Failure(409, 'PROBE_REQUIRED')
     return evidence
   }
 
-  private change(a: Db03Actor, operation: string, input: Json) {
+  private change(a: Actor, operation: string, input: Json) {
     const key = id(input, 'id'),
       version = expected(input)
     const row = this.model(a, key, version),
@@ -245,7 +258,7 @@ export class Db03Model {
         this.target(a, row)
         const settings = positive(input, 'settingsRevision')
         changed(
-          this.db.model.modelChoose({
+          this.#modelStore.modelChoose({
             defaultModelId: key,
             defaultModelVer: version,
             tenantId: a.tenant,
@@ -257,14 +270,14 @@ export class Db03Model {
       case 'models.disable':
         write(input, 'id')
         if (from === 'disabled') throw conflict()
-        this.db.model.modelClear({ tenantId: a.tenant, defaultModelId: key, defaultModelVer: version })
+        this.#modelStore.modelClear({ tenantId: a.tenant, defaultModelId: key, defaultModelVer: version })
         state = 'disabled'
         break
       default:
         throw Failure.invisible()
     }
     changed(
-      this.db.model.modelChange({
+      this.#modelStore.modelChange({
         state,
         evidenceId: evidence,
         tenantId: a.tenant,
@@ -276,7 +289,7 @@ export class Db03Model {
     return { id: key, version, state }
   }
 
-  private async probe(a: Db03Actor, input: Json) {
+  private async probe(a: Actor, input: Json) {
     write(input, 'id')
     const key = id(input, 'id'),
       version = expected(input)
@@ -285,54 +298,36 @@ export class Db03Model {
       const runId = Database.id(),
         row = this.model(a, key, version)
       const binding = { source: space(a), agent: '', id: key, version }
-      changed(
-        this.db.model.testStart({
-          tenantId: a.tenant,
-          runId,
-          kind: 'model',
-          targetId: key,
-          targetRev: version,
-          digest: row.digest,
-          actor: a.actor,
-          spaceId: space(a),
-          createdMs: Date.now(),
-        }),
-      )
+      this.startTest(a, runId, 'model', key, version, row.digest, Date.now())
       pending = this.prepare(a, runId, 'probe', binding, probePrompt)
       return { runId }
     })
     if (pending) await this.send(pending, a, () => this.access.require(a, 'models.probe'), null)
     return this.db.transaction(() => {
       this.access.require(a, 'models.probe')
-      const state = found(this.db.model.testGet({ tenantId: a.tenant, runId, kind: 'model' })).state
+      const state = found(this.#modelStore.testGet({ tenantId: a.tenant, runId, kind: 'model' })).state
       return { runId, id: key, version, state: state === 'pending' ? 'unknown' : state }
     })
   }
 
-  checkReceiptGrant(a: Db03Actor, binding: ModelBinding) {
+  checkReceiptGrant(a: Actor, binding: ModelBinding) {
     const row = this.model(a, binding.id, binding.version)
     this.connections.grantRevision(a, row.connection_id, row.conn_rev, binding.source, 'chat', binding.agent)
   }
 
-  authorize(a: Db03Actor, binding: ModelBinding, purpose: string): ConnectionGrant {
+  authorize(a: Actor, binding: ModelBinding, purpose: string): ConnectionGrant {
     const row = this.model(a, binding.id, binding.version)
     if (row.state !== 'enabled' && !(purpose === 'probe' && row.state === 'draft'))
       throw new Failure(409, 'MODEL_INACTIVE')
     return this.connections.grant(a, row.connection_id, row.conn_rev, binding.source, purpose, binding.agent)
   }
 
-  remainingInput(a: Db03Actor, binding: ModelBinding, prompt: string) {
+  remainingInput(a: Actor, binding: ModelBinding, prompt: string) {
     const row = this.model(a, binding.id, binding.version)
     return remainingBytes(row, row.max_output, prompt)
   }
 
-  private prepare(
-    a: Db03Actor,
-    origin: string,
-    purpose: string,
-    binding: ModelBinding,
-    prompt: string,
-  ): Send {
+  private prepare(a: Actor, origin: string, purpose: string, binding: ModelBinding, prompt: string): Send {
     const grant = this.authorize(a, binding, purpose),
       row = this.model(a, binding.id, binding.version)
     const output = purpose === 'probe' ? Math.min(row.max_output, 16) : row.max_output
@@ -345,7 +340,7 @@ export class Db03Model {
       model: binding.id,
     })
     changed(
-      this.db.model.modelDeliver({
+      this.#modelStore.modelDeliver({
         tenantId: a.tenant,
         origin,
         actor: a.actor,
@@ -364,7 +359,7 @@ export class Db03Model {
 
   // The reservation and origin are durable before any network I/O. Replays read
   // the same result, including unknown outcomes, without issuing another call.
-  private async send(out: Send, requester: Db03Actor, recheck: () => void, stream: Stream) {
+  private async send(out: Send, requester: Actor, recheck: () => void, stream: Stream) {
     const { db, access, budget } = this
     const { actor: a, origin, model, prompt, output, purpose, binding, grant } = out
     const verify = () => {
@@ -412,7 +407,7 @@ export class Db03Model {
       }
       const now = Date.now()
       changed(
-        db.model.modelFinish({
+        this.#modelStore.modelFinish({
           state,
           responseId: answer,
           tokens: result?.tokens ?? null,
@@ -421,35 +416,26 @@ export class Db03Model {
           origin,
         }),
       )
-      if (purpose === 'probe')
-        changed(
-          db.model.testFinish({
-            state: state === 'done' ? 'verified' : state,
-            finishedMs: now,
-            proofId: null,
-            tenantId: a.tenant,
-            runId: origin,
-          }),
-        )
+      if (purpose === 'probe') this.finishTest(a, origin, state === 'done' ? 'verified' : state, now, null)
     })
   }
 
   async generate(
-    a: Db03Actor,
+    a: Actor,
     origin: string,
     purpose: string,
     binding: ModelBinding,
     prompt: string,
     recheck: () => void,
     stream: Stream = null,
-    requester: Db03Actor = a,
+    requester: Actor = a,
   ): Promise<string> {
     const { access, db } = this
     if (db.inTransaction()) throw Failure.unavailable()
     await access.refreshIfExpiring(requester)
     const outbound = db.transaction(() => {
       recheck()
-      const previous = db.model.modelDelivery({ tenantId: a.tenant, origin })
+      const previous = this.#modelStore.modelDelivery({ tenantId: a.tenant, origin })
       if (!previous) return this.prepare(a, origin, purpose, binding, prompt)
       if (
         a.actor !== previous.actor ||
@@ -465,7 +451,7 @@ export class Db03Model {
     if (outbound) await this.send(outbound, requester, recheck, stream)
     return db.transaction(() => {
       recheck()
-      const row = found(db.model.modelDelivery({ tenantId: a.tenant, origin }))
+      const row = found(this.#modelStore.modelDelivery({ tenantId: a.tenant, origin }))
       if (this.authorize(a, binding, purpose).revision !== row.grant_rev) throw Failure.forbidden()
       switch (row.state) {
         case 'done':
@@ -478,5 +464,68 @@ export class Db03Model {
           throw new Failure(409, 'DELIVERY_UNKNOWN')
       }
     })
+  }
+
+  availableModels(q: Readonly<{ tenantId: string }>) {
+    return this.#modelStore.modelList(q)
+  }
+
+  preferences(q: Readonly<{ tenantId: string }>) {
+    return this.#modelStore.modelSettings(q)
+  }
+
+  delivery(q: Readonly<{ tenantId: string; origin: string }>) {
+    return this.#modelStore.modelDelivery(q)
+  }
+
+  startTest(
+    a: Actor,
+    runId: string,
+    kind: 'model' | 'candidate' | 'knowledge',
+    targetId: string,
+    targetRev: number,
+    digest: string,
+    createdMs: number,
+  ) {
+    changed(
+      this.#modelStore.testStart({
+        tenantId: a.tenant,
+        runId,
+        kind,
+        targetId,
+        targetRev,
+        digest,
+        actor: a.actor,
+        spaceId: space(a),
+        createdMs,
+      }),
+    )
+  }
+  allocateTrial(
+    a: Actor,
+    runId: string,
+    allocationId: string,
+    environmentId: string,
+    revision: number,
+    createdMs: number,
+  ) {
+    changed(
+      this.#modelStore.testAllocate({
+        tenantId: a.tenant,
+        runId,
+        allocationId,
+        environmentId,
+        revision,
+        createdMs,
+      }),
+    )
+  }
+  finishTest(a: Actor, runId: string, state: string, finishedMs: number, proofId: string | null) {
+    changed(this.#modelStore.testFinish({ state, finishedMs, proofId, tenantId: a.tenant, runId }))
+  }
+  finishTrial(a: Actor, runId: string, state: string, proofId: string | null) {
+    const now = Date.now()
+    this.finishTest(a, runId, state, now, proofId)
+    changed(this.#modelStore.testRelease({ releasedMs: now, tenantId: a.tenant, runId }))
   }
 }

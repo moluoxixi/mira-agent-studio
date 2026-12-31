@@ -11,15 +11,15 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03Connections](../../apps/api-java/src/main/java/io/mira/platform/Db03Connections.java) 按租户登记目标引用、轮换和授权，[Db03Model](../../apps/api-java/src/main/java/io/mira/platform/Db03Model.java) 保存草稿、离线检查并查询影响。Hono 对照[连接](../../apps/api-hono/src/modules/model/connections.ts)与[模型](../../apps/api-hono/src/modules/model/models.ts)。
+- Java 的 [Connections](../../apps/api-java/src/main/java/io/mira/platform/model/Connections.java) 按租户登记目标引用、轮换和授权，[ModelService](../../apps/api-java/src/main/java/io/mira/platform/model/ModelService.java) 保存草稿、离线检查并查询影响。Hono 对照[连接](../../apps/api-hono/src/modules/model/connections.ts)与[模型](../../apps/api-hono/src/modules/model/models.ts)。
 - [连接页](../../apps/web/src/modules/settings/connections/pages/platform/index.vue)与[模型页](../../apps/web/src/modules/settings/models/pages/platform/index.vue)分别维护修订和绑定。[模型回归](../../tests/platform/db03-model.test.mjs)核离线零调用及影响范围，[权限回归](../../tests/platform/db03-enterprise-model.test.mjs)核跨租户拒绝与凭据轮换。
 
-本地从安装配置读取目标和密钥环境变量，真实凭据保管通道另验。空间基础表随 [access](../../platform/v1/migrations/db03/access/001.sql) 安装，默认模型约束随 [model](../../platform/v1/migrations/db03/model/001.sql) 追加。
+本地从安装配置读取目标和密钥环境变量，真实凭据保管通道另验。空间基础表随 [access](../../spec/control/domains/access/001.sql) 安装，默认模型约束随 [model](../../spec/control/domains/model/001.sql) 追加。
 
 ## 存储、接口与约束
 
 - `023/024/025` 分开连接身份、不可变修订和授权，`046` 保存模型修订，仅在 T02 的 `068` 已就绪后衔接模型设置修订，默认值由 T21 决定，`077` 记决定。密钥经专用通道进入保管方，普通编辑只见受限引用状态。
-- [Db03Business](../../apps/api-java/src/main/java/io/mira/platform/Db03Business.java) 按能力注册 `/api/v1/connections/` 的登记、修订、轮换、授权、停用及 `/api/v1/models/` 的列表、草稿、配置检查和影响预览。新写入需原号和预期修订。静态通过只得到待验配置。
+- [BusinessModules](../../apps/api-java/src/main/java/io/mira/platform/http/BusinessModules.java) 按能力注册 `/api/v1/connections/` 的登记、修订、轮换、授权、停用及 `/api/v1/models/` 的列表、草稿、配置检查和影响预览。新写入需原号和预期修订。静态通过只得到待验配置。
 - 区分模型管理、凭据维护、实际使用。联验时企业默认仅在未选择时提示，不改变现有 Agent、任务与计费归属。
 
 ## 必测正反例

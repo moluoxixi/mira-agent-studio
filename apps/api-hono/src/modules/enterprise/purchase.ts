@@ -1,6 +1,5 @@
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -10,28 +9,32 @@ import {
   hash,
   id,
   positive,
+  requiredColumn,
   shape,
   space,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import { INPUT, OUTPUT, RECEIPT, WRITE, expect, type Ledger } from './ledger.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 export const TOOL = 'purchase_fulfillment'
-export type Buyer = { actor: Db03Actor; approver: string; staffId?: string }
+export type Buyer = { actor: Actor; approver: string; staffId?: string }
 const fingerprint = (step: string, args: Json) => hash(TOOL, step, digest(args))
 
 // Each confirmation authorizes a single immutable step. The original job and
 // registered assignment determine the buyer, never the submitted form.
 export class Purchase {
+  readonly #enterpriseStore: EnterpriseStore
   readonly ledger: Ledger
   constructor(ledger: Ledger) {
+    this.#enterpriseStore = new EnterpriseStore(ledger.db)
     this.ledger = ledger
   }
 
-  operation(a: Db03Actor, input: Json) {
-    const { db, endpoint } = this.ledger
-    return db.enterprise.enterprisePurchaseOperation({
+  operation(a: Actor, input: Json) {
+    const { endpoint } = this.ledger
+    return this.#enterpriseStore.enterprisePurchaseOperation({
       tenantId: a.tenant,
       installationRef: endpoint.client,
       spaceId: space(a),
@@ -39,7 +42,7 @@ export class Purchase {
     })?.call_id
   }
 
-  private buyer(a: Db03Actor, job: string, write: boolean): Buyer {
+  private buyer(a: Actor, job: string, write: boolean): Buyer {
     const position = this.ledger.buyer(a, job, write)
     if (!position && a.sessionId.startsWith('staff:')) throw Failure.forbidden()
     const buyer = position ?? { actor: a, approver: a.actor }
@@ -49,7 +52,7 @@ export class Purchase {
     return buyer
   }
 
-  owner(a: Db03Actor, item: Views['EnterpriseOriginalView'], write: boolean) {
+  owner(a: Actor, item: Views['EnterpriseOriginalView'], write: boolean) {
     if (item.tool !== TOOL || item.space_id !== space(a)) throw Failure.forbidden()
     const buyer = this.buyer(a, requiredColumn(item.job_id), write)
     this.ledger.owned(buyer.actor, item.call_id)
@@ -62,13 +65,13 @@ export class Purchase {
     return state
   }
 
-  private previous(a: Db03Actor, job: string, step: string) {
+  private previous(a: Actor, job: string, step: string) {
     if (step === 'purchase') return null
     const key = step === 'reserve' ? 'purchase' : step === 'ship' ? 'reserve' : null
     if (!key) throw Failure.invalid()
-    const { db, endpoint, access } = this.ledger
+    const { endpoint, access } = this.ledger
     const prior = found(
-      db.enterprise.enterpriseOriginal({
+      this.#enterpriseStore.enterpriseOriginal({
         tenantId: a.tenant,
         installationRef: endpoint.client,
         jobId: job,
@@ -88,27 +91,27 @@ export class Purchase {
     expect(receipt.operationId === prior.operation_id && receipt.step === key && receipt.status === 'done')
     return prior
   }
-  previousId(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+  previousId(a: Actor, item: Views['EnterpriseOriginalView']) {
     const prior = this.previous(a, requiredColumn(item.job_id), item.step_id)
     if (!prior) return null
     expect(prior.input_ref === item.input_ref)
     return prior.operation_id
   }
-  args(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+  args(a: Actor, item: Views['EnterpriseOriginalView']) {
     const params = this.ledger.access.content(a, INPUT, item.input_ref)
     expect(fingerprint(item.step_id, params) === item.input_digest)
     return params
   }
-  view(a: Db03Actor, item: Views['EnterpriseOriginalView']): Json {
+  view(a: Actor, item: Views['EnterpriseOriginalView']): Json {
     return { ...this.ledger.view(item), step: item.step_id, args: this.args(a, item) }
   }
 
-  private announce(a: Db03Actor, call: string) {
+  private announce(a: Actor, call: string) {
     const item = this.ledger.row(a.tenant, call)
     this.ledger.jobs.toolResult(a, requiredColumn(item.job_id), call, item.state, item.operation_id)
     return this.view(a, item)
   }
-  prepare(a: Db03Actor, input: Json) {
+  prepare(a: Actor, input: Json) {
     shape(input, 'requestId', 'jobId', 'step', 'ordinal', 'tool', 'args')
     const job = id(input, 'jobId'),
       step = id(input, 'step'),
@@ -121,7 +124,7 @@ export class Purchase {
       if (!/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(id(params, 'sku')) || positive(params, 'quantity') > 20)
         throw Failure.invalid()
     } else shape(params)
-    const { db, access, jobs, endpoint } = this.ledger
+    const { access, jobs, endpoint } = this.ledger
     return access.command(
       a,
       'enterprise.prepare',
@@ -132,7 +135,7 @@ export class Purchase {
         expect(state.purchaseStep === step)
         const prior = this.previous(who, job, step)
         const args = prior ? this.args(who, prior) : params
-        const original = db.enterprise.enterpriseOriginal({
+        const original = this.#enterpriseStore.enterpriseOriginal({
           tenantId: a.tenant,
           installationRef: endpoint.client,
           jobId: job,
@@ -148,7 +151,7 @@ export class Purchase {
         expect(state.state === 'waiting' && !state.callId)
         const call = Database.id()
         changed(
-          db.enterprise.enterprisePrepare({
+          this.#enterpriseStore.enterprisePrepare({
             tenantId: a.tenant,
             callId: call,
             installationRef: endpoint.client,
@@ -175,7 +178,7 @@ export class Purchase {
       },
     )
   }
-  confirm(a: Db03Actor, input: Json) {
+  confirm(a: Actor, input: Json) {
     shape(input, 'requestId', 'id', 'expectedRevision', 'decision')
     const call = id(input, 'id'),
       decision = id(input, 'decision')
@@ -212,7 +215,7 @@ export class Purchase {
     )
   }
 
-  retry(a: Db03Actor, job: string, call: string) {
+  retry(a: Actor, job: string, call: string) {
     const item = this.ledger.owned(a, call),
       buyer = this.owner(a, item, true)
     expect(item.job_id === job && this.current(buyer, item).state === 'waiting' && !!item.receipt_ref)
@@ -225,7 +228,7 @@ export class Purchase {
     )
     this.previousId(a, item)
     changed(
-      this.ledger.db.enterprise.enterpriseRetry({
+      this.#enterpriseStore.enterpriseRetry({
         updatedMs: Date.now(),
         tenantId: a.tenant,
         callId: call,
@@ -235,7 +238,7 @@ export class Purchase {
     this.announce(a, call)
   }
 
-  summary(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+  summary(a: Actor, item: Views['EnterpriseOriginalView']) {
     this.owner(a, item, false)
     const args = this.args(a, item)
     expect(item.step_id === 'ship' && item.operation_status === 'done' && !!this.previousId(a, item))

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-[Hono 工程规范](../../apps/api-hono/AGENTS.md) · [外部工程基准](../../.agents/rules/standards.md)。[模型适配](../../apps/api-hono/src/modules/model/provider.ts)、[知识](../../apps/api-hono/src/modules/knowledge/public.ts)、[资产](../../apps/api-hono/src/modules/content/public.ts)、[环境](../../apps/api-hono/src/modules/runtime/public.ts)、[计量](../../apps/api-hono/src/modules/budget/public.ts)和[发布](../../apps/api-hono/src/modules/release/public.ts)按安装启用。对照[模型信任依据](../../tests/platform/db03-model.test.mjs)、[发布选版](../../tests/platform/db03-release.test.mjs)、[代付](../../tests/platform/db03-sponsor.test.mjs)及[节点协议](../../tests/platform/node-executor.test.mjs)，独立核验相同流程。
+[Hono 工程规范](../../apps/api-hono/AGENTS.md) · [外部工程基准](../../.agents/rules/standards.md)。[模型适配](../../apps/api-hono/src/modules/model/provider.ts)、[知识](../../apps/api-hono/src/modules/knowledge/knowledge.ts)、[资产](../../apps/api-hono/src/modules/content/content.ts)、[环境](../../apps/api-hono/src/modules/runtime/runtime.ts)、[计量](../../apps/api-hono/src/modules/budget/public.ts)和[发布](../../apps/api-hono/src/modules/release/public.ts)按安装启用。对照[模型信任依据](../../tests/platform/db03-model.test.mjs)、[发布选版](../../tests/platform/db03-release.test.mjs)、[代付](../../tests/platform/db03-sponsor.test.mjs)及[节点协议](../../tests/platform/node-executor.test.mjs)，独立核验相同流程。
 
 ## 存储、接口与约束
 

@@ -1,3 +1,5 @@
+export { type ControlConfig } from './config.ts'
+export { Database } from './database.ts'
 export {
   Failure,
   amount,
@@ -22,17 +24,18 @@ export {
   sha256,
   shape,
   space,
+  canonical as stable,
   string,
   text,
   write,
-  type Db03Actor,
+  type Actor,
   type Env,
   type Handler,
   type Json,
   type Routes,
   type SqlValue,
 } from './input.ts'
-export { canonical as stable } from './input.ts'
-export { type Db03Config } from './config.ts'
-export { Database } from './database.ts'
-export type { Views } from './repositories.ts'
+export { SealedContent } from './sealed-content.ts'
+export type { BoundStatements } from './statements.ts'
+export type { Views } from './views.generated.ts'
+export type { RecoveryJournal } from './witness.ts'

@@ -13,7 +13,7 @@
     "authorization": "node scripts/authorization.mjs",
     "authorization:verify": "npm run build && npm run platform:build:java && npm run authorization:check && node scripts/check-platform.mjs authorization",
     "authorization:check": "tsc -p services/tsconfig.json && node --test --test-concurrency=1 --test-timeout=60000 tests/authorization/*.test.mjs",
-    "platform:verify": "npm run build && npm run platform:build:java && tsc --noEmit -p apps/api/tsconfig.json && npm run platform:test",
+    "platform:verify": "npm run build && npm run platform:build:java && npm run platform:test",
     "platform:mock:aliyun": "node platform/tools/aliyun-sandbox/start.mjs",
     "platform:probe:aliyun": "node platform/tools/aliyun-sandbox/probe.mjs",
     "platform:java": "java -jar apps/api-java/target/mira-api-java.jar",
@@ -22,16 +22,9 @@
     "dev": "npm run dev --workspace @mira/web",
     "dev:hono": "npm run dev --workspace @mira/api-hono",
     "model": "node scripts/model.ts",
-    "model:4b": "node scripts/model.ts --4b",
-    "model:embedding": "node scripts/model.ts --embedding",
     "worker": "node --env-file-if-exists=.env.worker apps/executor/src/main.ts",
     "sandbox:setup": "node --env-file-if-exists=.env scripts/sandbox.ts",
     "sandbox:check": "node --env-file-if-exists=.env scripts/sandbox.ts --ensure",
-    "backup": "node --env-file-if-exists=.env scripts/data.ts backup",
-    "restore": "node --env-file-if-exists=.env scripts/data.ts restore",
-    "central:backup": "node --env-file-if-exists=.env scripts/central.ts backup",
-    "central:restore": "node --env-file-if-exists=.env scripts/central.ts restore",
-    "central:import": "node --env-file-if-exists=.env scripts/central.ts import",
     "format": "prettier --write apps packages scripts tests tsconfig*.json package.json",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json",
     "build": "npm run typecheck && node scripts/build.ts",
@@ -47,7 +40,6 @@
     "worker:built": "node --conditions=mira-built --env-file-if-exists=.env.worker apps/executor/dist/main.js",
     "test:list": "node scripts/run-tests.ts list",
     "test:web": "node scripts/run-tests.ts web",
-    "test:api": "node scripts/run-tests.ts api",
     "test:hono": "node scripts/run-tests.ts hono",
     "test:executor": "node scripts/run-tests.ts executor",
     "test:contracts": "node scripts/run-tests.ts contracts",
@@ -60,17 +52,14 @@
     "test:integration": "node scripts/run-tests.ts integration"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "3.1189.0",
     "@mira/contracts": "0.4.0",
     "@mira/domain": "0.4.0",
     "@mira/runner": "0.4.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@types/node": "24.19.5",
-    "@types/pg": "8.23.1",
     "fflate": "0.8.4",
     "jose": "6.3.1",
     "node-llama-cpp": "3.22.4",
-    "pg": "8.23.1",
     "prettier": "3.10.2",
     "typescript": "5.9.3",
     "vite": "8.4.2",
@@ -78,10 +67,6 @@
     "vue-tsc": "3.4.1"
   },
   "overrides": {
-    "casbin": {
-      "csv-parse": "7.0.3",
-      "minimatch": "11.0.12"
-    },
     "cmake-js": {
       "tar": "8.1.7"
     }

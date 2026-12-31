@@ -1,15 +1,15 @@
 import {
+  isRepairInput,
   isReviewInput,
   isReviewQueue,
-  type PendingReview,
-  isRepairInput,
   isTermInput,
   type CatalogHealth,
   type DescriptionReview,
+  type PendingReview,
   type TermInput,
 } from '@mira/contracts/catalog-maintenance'
-import type { Db03Access } from '../access/public.ts'
-import { reference, type Db03Capabilities } from '../capabilities/public.ts'
+import type { Access } from '../access/public.ts'
+import { reference, type Capabilities } from '../capabilities/public.ts'
 import {
   Failure,
   changed,
@@ -22,11 +22,12 @@ import {
   sha256,
   space,
   string,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
+import { CatalogopsStore } from './store.generated.ts'
 
 const termsPageSize = 100
 const tenant = '@tenant'
@@ -34,26 +35,28 @@ const terms = 'capabilities.terms'
 const aliases = 'capabilities.aliases'
 const review = 'capabilities.reviewDescription'
 const repair = 'capabilities.repair'
-type Repair = (a: Db03Actor, rebuild: boolean, expectedRevision: number) => CatalogHealth
+type Repair = (a: Actor, rebuild: boolean, expectedRevision: number) => CatalogHealth
 
-export class Db03CatalogOps {
+export class CatalogOps {
+  readonly #catalogopsStore: CatalogopsStore
   static readonly ROUTES: Routes = { capabilities: ['terms', 'reviewDescription', 'repair'] }
   private readonly db: Database
-  private readonly access: Db03Access
-  private readonly capabilities: Db03Capabilities
+  private readonly access: Access
+  private readonly capabilities: Capabilities
   private repair?: Repair
 
   attachRepair(value: Repair) {
     this.repair = value
   }
 
-  constructor(db: Database, access: Db03Access, capabilities: Db03Capabilities) {
+  constructor(db: Database, access: Access, capabilities: Capabilities) {
+    this.#catalogopsStore = new CatalogopsStore(db)
     this.db = db
     this.access = access
     this.capabilities = capabilities
   }
 
-  handle(a: Db03Actor, op: string, input: Json) {
+  handle(a: Actor, op: string, input: Json) {
     space(a)
     if (op === terms) return this.maintain(a, input)
     if (op === review)
@@ -64,7 +67,7 @@ export class Db03CatalogOps {
     throw Failure.invisible()
   }
 
-  private rebuild(a: Db03Actor, input: Json) {
+  private rebuild(a: Actor, input: Json) {
     if (!isRepairInput(input)) throw Failure.invalid()
     const status = () => {
       this.access.require(a, repair)
@@ -88,9 +91,9 @@ export class Db03CatalogOps {
   }
 
   // Callers have already checked the source or authorized a scoped directory read.
-  approved(a: Db03Actor, capabilityId: string, digest: string) {
+  approved(a: Actor, capabilityId: string, digest: string) {
     return (
-      this.db.catalogops.catalogOpsApproved({
+      this.description({
         tenantId: a.tenant,
         spaceId: space(a),
         capabilityId,
@@ -104,7 +107,7 @@ export class Db03CatalogOps {
     let afterTerm = ''
     let afterSpace = ''
     for (;;) {
-      const rows = this.db.catalogops.catalogOpsTerms({
+      const rows = this.#catalogopsStore.catalogOpsTerms({
         tenantId,
         spaceId,
         activeOnly: 1,
@@ -121,16 +124,16 @@ export class Db03CatalogOps {
     }
   }
 
-  private watermark(a: Db03Actor, spaceId: string) {
-    return found(this.db.catalogops.catalogOpsWatermark({ tenantId: a.tenant, spaceId })).sequence
+  private watermark(a: Actor, spaceId: string) {
+    return found(this.#catalogopsStore.catalogOpsWatermark({ tenantId: a.tenant, spaceId })).sequence
   }
 
-  revisions(a: Db03Actor) {
+  revisions(a: Actor) {
     return { enterprise: this.watermark(a, tenant), local: this.watermark(a, space(a)) }
   }
 
   private notifyChange(
-    a: Db03Actor,
+    a: Actor,
     spaceId: string,
     capabilityId: string | null,
     term: string | null,
@@ -138,7 +141,7 @@ export class Db03CatalogOps {
     changedMs: number,
   ) {
     changed(
-      this.db.catalogops.catalogOpsNotify({
+      this.#catalogopsStore.catalogOpsNotify({
         tenantId: a.tenant,
         spaceId,
         sequence: this.watermark(a, spaceId) + 1,
@@ -151,7 +154,7 @@ export class Db03CatalogOps {
     )
   }
 
-  private maintain(a: Db03Actor, input: Json) {
+  private maintain(a: Actor, input: Json) {
     if (!isTermInput(input)) throw Failure.invalid()
     if (input.action === 'list') return this.db.transaction(() => this.page(a, input))
     const { scope, reason } = input
@@ -163,7 +166,7 @@ export class Db03CatalogOps {
       terms,
       input,
       () => {
-        const store = this.db.catalogops
+        const store = this.#catalogopsStore
         const prior = store.catalogOpsTerm(key)
         const next = revision(input, prior?.revision ?? 0)
         const state = input.action === 'save' ? 'active' : 'retired'
@@ -189,7 +192,7 @@ export class Db03CatalogOps {
     )
   }
 
-  private pageCursor(a: Db03Actor, purpose: string, pageToken?: string) {
+  private pageCursor(a: Actor, purpose: string, pageToken?: string) {
     const { secrets, installationId } = this.access.config
     const spaceId = space(a)
     const scope = hash(
@@ -228,12 +231,12 @@ export class Db03CatalogOps {
     return { cursor, next, spaceId }
   }
 
-  private page(a: Db03Actor, input: Extract<TermInput, { action: 'list' }>) {
+  private page(a: Actor, input: Extract<TermInput, { action: 'list' }>) {
     const rights = this.access.permissions(a)
     if (!rights.has(terms) && !rights.has(aliases)) throw Failure.forbidden()
     const size = Math.min(input.pageSize || 20, 100)
     const { cursor, next, spaceId } = this.pageCursor(a, terms, input.pageToken)
-    const rows = this.db.catalogops.catalogOpsTerms({
+    const rows = this.#catalogopsStore.catalogOpsTerms({
       tenantId: a.tenant,
       spaceId,
       activeOnly: 0,
@@ -254,7 +257,7 @@ export class Db03CatalogOps {
     return { items, nextPageToken: next({ term: last.term, area: last.space_id }) }
   }
 
-  private queue(a: Db03Actor, input: Json) {
+  private queue(a: Actor, input: Json) {
     this.access.require(a, review)
     this.access.require(a, 'capabilities.describe')
     if (!isReviewQueue(input)) throw Failure.invalid()
@@ -264,7 +267,7 @@ export class Db03CatalogOps {
     const items: PendingReview[] = []
     const person = this.access.person(a.tenant, a.actor)
     for (;;) {
-      const rows = this.db.catalogops.catalogOpsPending({
+      const rows = this.#catalogopsStore.catalogOpsPending({
         tenantId: a.tenant,
         spaceId,
         person,
@@ -296,7 +299,7 @@ export class Db03CatalogOps {
     }
   }
 
-  private async review(a: Db03Actor, input: Json) {
+  private async review(a: Actor, input: Json) {
     const { db, access, capabilities } = this
     const actor = { tenantId: a.tenant, spaceId: space(a) }
     const membership = db.transaction(() => {
@@ -310,7 +313,7 @@ export class Db03CatalogOps {
     const source = () => {
       access.require(a, review)
       access.require(a, 'capabilities.describe')
-      const row = found(db.capabilities.capabilityGet({ tenantId: a.tenant, capabilityId }))
+      const row = found(this.capabilities.fact({ tenantId: a.tenant, capabilityId }))
       if (
         access.member(a, actor.spaceId) !== membership ||
         row.state !== 'active' ||
@@ -324,7 +327,7 @@ export class Db03CatalogOps {
       if (input.action !== 'read' && input.sourceRevision !== row.revision) throw conflict()
       return row.revision
     }
-    const store = db.catalogops
+    const store = this.#catalogopsStore
     if (input.action === 'read')
       return db.transaction(() => {
         const sourceRevision = source()
@@ -380,6 +383,46 @@ export class Db03CatalogOps {
       },
       review,
       source,
+    )
+  }
+
+  description(q: Readonly<{ tenantId: string; spaceId: string; capabilityId: string; digest: string }>) {
+    return this.#catalogopsStore.catalogOpsApproved(q)
+  }
+
+  changes(q: Readonly<{ tenantId: string; spaceId: string; after: number; take: number }>) {
+    return this.#catalogopsStore.catalogOpsChanges(q)
+  }
+
+  feedback(a: Actor, creationId: string, planId: string) {
+    return this.#catalogopsStore.catalogOpsFeedback({
+      tenantId: a.tenant,
+      spaceId: space(a),
+      actor: a.actor,
+      creationId,
+      planId,
+    })
+  }
+  recordFeedback(
+    a: Actor,
+    response: {
+      creationId: string
+      planId: string
+      requirementId: string
+      kind: string
+      revision: number
+      reason: string
+      targetHash: string
+    },
+  ) {
+    changed(
+      this.#catalogopsStore.catalogOpsRecord({
+        ...response,
+        tenantId: a.tenant,
+        spaceId: space(a),
+        actor: a.actor,
+        createdMs: Date.now(),
+      }),
     )
   }
 }

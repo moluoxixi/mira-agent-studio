@@ -11,8 +11,8 @@
 
 ## 代码落点与分工
 
-- [Java 追溯](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceTrace.java)和 [Hono 追溯](../../apps/api-hono/src/modules/governance/trace.ts)按现权关联任务、原单与费用。[Java 处置](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceLog.java)和 [Hono 处置](../../apps/api-hono/src/modules/governance/log.ts)核交接对象的查看与处置权，交接后旧通知失效。登记修复后须由另一人复核，再明确结案。
-- [治理事项](../../apps/web/src/modules/management/governance/pages/platform/index.vue)、[原单追溯](../../apps/web/src/modules/management/runs/pages/platform/index.vue)与[待办通知](../../apps/web/src/modules/workbench/inbox/pages/platform/index.vue)分开核权。[Java 提醒](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceReminders.java)和 [Hono 提醒](../../apps/api-hono/src/modules/governance/reminders.ts)在响应丢失后只查原投递号。对照[治理回归](../../tests/platform/db03-governance.test.mjs)和[页面交互](../../apps/web/tests/integration/governance/db03-management.integration.ts)核对交接、复核和重放。外部提醒仅用本机回环接收端。
+- [Java 追溯](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceTrace.java)和 [Hono 追溯](../../apps/api-hono/src/modules/governance/trace.ts)按现权关联任务、原单与费用。[Java 处置](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceLog.java)和 [Hono 处置](../../apps/api-hono/src/modules/governance/log.ts)核交接对象的查看与处置权，交接后旧通知失效。登记修复后须由另一人复核，再明确结案。
+- [治理事项](../../apps/web/src/modules/management/governance/pages/platform/index.vue)、[原单追溯](../../apps/web/src/modules/management/runs/pages/platform/index.vue)与[待办通知](../../apps/web/src/modules/workbench/inbox/pages/platform/index.vue)分开核权。[Java 提醒](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceReminders.java)和 [Hono 提醒](../../apps/api-hono/src/modules/governance/reminders.ts)在响应丢失后只查原投递号。对照[治理回归](../../tests/platform/db03-governance.test.mjs)和[页面交互](../../apps/web/tests/integration/governance/db03-management.integration.ts)核对交接、复核和重放。外部提醒仅用本机回环接收端。
 
 ## 存储、接口与约束
 

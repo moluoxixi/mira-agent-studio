@@ -1,29 +1,31 @@
 import { actionPolicy, warehouseAction, warehouseActions } from '@mira/contracts/tool-policy'
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
 import type { Views } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
 import {
-  requiredColumn,
   Failure,
   changed,
   conflict,
   id,
   positive,
+  requiredColumn,
   shape,
   space,
   string,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
 } from '../core/public.ts'
 import type { Gateway } from './gateway.ts'
+import { type OrderSources } from './sources.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 export type EnterpriseJobs = {
-  toolBinding(a: Db03Actor, job: string, tool: string): import('@mira/contracts/tool-binding').ToolBinding
-  purchaseState(a: Db03Actor, job: string): Json
-  requireTool(a: Db03Actor, job: string, tool: string): void
-  requireReceipt(a: Db03Actor, job: string, tool: string): void
-  toolResult(a: Db03Actor, job: string, call: string, status: string, operationId: string | null): void
+  toolBinding(a: Actor, job: string, tool: string): import('@mira/contracts/tool-binding').ToolBinding
+  purchaseState(a: Actor, job: string): Json
+  requireTool(a: Actor, job: string, tool: string): void
+  requireReceipt(a: Actor, job: string, tool: string): void
+  toolResult(a: Actor, job: string, call: string, status: string, operationId: string | null): void
 }
 export type InventoryDuty = {
   id: string
@@ -34,13 +36,9 @@ export type InventoryDuty = {
   basis: string
 }
 export type InventoryValidator = {
-  buyer(
-    a: Db03Actor,
-    job: string,
-    write: boolean,
-  ): { actor: Db03Actor; staffId: string; approver: string } | null
-  require(a: Db03Actor, job: string): InventoryDuty
-  refresh(a: Db03Actor, job: string): Promise<void>
+  buyer(a: Actor, job: string, write: boolean): { actor: Actor; staffId: string; approver: string } | null
+  require(a: Actor, job: string): InventoryDuty
+  refresh(a: Actor, job: string): Promise<void>
 }
 export const READ = 'enterprise.read',
   WRITE = 'enterprise.write',
@@ -125,15 +123,19 @@ export type Outcome = {
 }
 
 export class Ledger {
+  readonly sources: OrderSources
+  readonly #enterpriseStore: EnterpriseStore
   readonly db: Database
-  readonly access: Db03Access
-  readonly budget: Db03Budget
+  readonly access: Access
+  readonly budget: Budget
   readonly endpoint: Gateway
   readonly siteChecks = new Map<string, () => void>()
   private workflows?: EnterpriseJobs
   private assignments?: InventoryValidator
 
-  constructor(db: Database, access: Db03Access, budget: Db03Budget, endpoint: Gateway) {
+  constructor(db: Database, access: Access, budget: Budget, endpoint: Gateway, sources: OrderSources) {
+    this.sources = sources
+    this.#enterpriseStore = new EnterpriseStore(db)
     this.db = db
     this.access = access
     this.budget = budget
@@ -151,7 +153,7 @@ export class Ledger {
     if (!this.workflows) throw Failure.unavailable()
     return this.workflows
   }
-  buyer(a: Db03Actor, job: string, write: boolean) {
+  buyer(a: Actor, job: string, write: boolean) {
     return this.assignments?.buyer(a, job, write) ?? null
   }
   get validator() {
@@ -160,12 +162,12 @@ export class Ledger {
   }
 
   row(tenant: string, call: string) {
-    const item = this.db.enterprise.enterpriseCall({ tenantId: tenant, callId: call })
+    const item = this.#enterpriseStore.enterpriseCall({ tenantId: tenant, callId: call })
     if (!item || this.endpoint.client !== item.installation_ref) throw Failure.invisible()
     return item
   }
 
-  owned(a: Db03Actor, call: string) {
+  owned(a: Actor, call: string) {
     const item = this.row(a.tenant, call)
     if (a.actor !== item.member_id || space(a) !== item.space_id) throw Failure.invisible()
     if (a.identityEpoch !== item.identity_epoch || this.access.member(a, space(a)) !== item.membership_epoch)
@@ -173,11 +175,11 @@ export class Ledger {
     return item
   }
 
-  recordIntent(a: Db03Actor, item: Views['EnterpriseOriginalView'], decision: string, intent: string) {
+  recordIntent(a: Actor, item: Views['EnterpriseOriginalView'], decision: string, intent: string) {
     const now = Date.now(),
       expires = now + 300_000
     changed(
-      this.db.enterprise.enterpriseIntent({
+      this.#enterpriseStore.enterpriseIntent({
         tenantId: a.tenant,
         callId: item.call_id,
         callRevision: item.revision,
@@ -190,7 +192,7 @@ export class Ledger {
       }),
     )
     changed(
-      this.db.enterprise.enterpriseConfirm({
+      this.#enterpriseStore.enterpriseConfirm({
         state: decision === 'confirm' ? 'ready' : 'cancelled',
         intentRef: intent,
         intentExpiresMs: expires,
@@ -203,7 +205,7 @@ export class Ledger {
     return expires
   }
 
-  duty(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+  duty(a: Actor, item: Views['EnterpriseOriginalView']) {
     if (item.tool !== 'stock_lookup') throw Failure.forbidden()
     const duty = this.validator.require(a, requiredColumn(item.job_id))
     if (duty.position !== item.step_id || duty.sku !== this.access.content(a, INPUT, item.input_ref).sku)
@@ -211,10 +213,10 @@ export class Ledger {
     return duty
   }
 
-  original(a: Db03Actor, args: Json, consumed: boolean) {
+  original(a: Actor, args: Json, consumed: boolean) {
     this.access.require(a, 'enterprise.cancel')
     this.access.require(a, RECEIPT)
-    const source = this.db.enterprise.enterpriseByOperation({
+    const source = this.#enterpriseStore.enterpriseByOperation({
       tenantId: a.tenant,
       installationRef: this.endpoint.client,
       spaceId: space(a),
@@ -228,7 +230,7 @@ export class Ledger {
     expect(consumed || (original.state === 'enterprise_pending' && original.operation_status === 'pending'))
   }
 
-  enabled(a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+  enabled(a: Actor, item: Views['EnterpriseOriginalView']) {
     if (item.site_request_id != null) {
       this.access.require(a, READ)
       const check = this.siteChecks.get(item.call_id)
@@ -241,7 +243,7 @@ export class Ledger {
     if (a.sessionId.startsWith('staff:')) this.duty(a, item)
     if (item.action === 'stock.receipt') this.access.require(a, RECEIPT)
     if (item.action === 'stock.cancel') {
-      const prior = this.db.enterprise.enterpriseConsumed({ tenantId: a.tenant, callId: item.call_id })
+      const prior = this.#enterpriseStore.enterpriseConsumed({ tenantId: a.tenant, callId: item.call_id })
       this.original(a, this.access.content(a, INPUT, item.input_ref), !!prior)
     }
   }
@@ -261,13 +263,13 @@ export class Ledger {
     return result
   }
 
-  notify(a: Db03Actor, call: string) {
+  notify(a: Actor, call: string) {
     const item = this.row(a.tenant, call)
     this.jobs.toolResult(a, requiredColumn(item.job_id), call, item.state, item.operation_id)
     return this.view(item)
   }
 
-  response(a: Db03Actor, call: string, permission: string, withArgs = false) {
+  response(a: Actor, call: string, permission: string, withArgs = false) {
     this.access.require(a, permission)
     const item = this.owned(a, call)
     if (item.site_request_id != null) throw Failure.invisible()
@@ -290,7 +292,7 @@ export class Ledger {
 
   private ticket(item: Views['EnterpriseOriginalView']) {
     if (item.action !== 'stock.submit') return null
-    return this.db.enterprise.enterpriseTicket({
+    return this.#enterpriseStore.enterpriseTicket({
       tenantId: item.tenant_id,
       installationRef: this.endpoint.client,
       callId: item.call_id,
@@ -305,7 +307,7 @@ export class Ledger {
     receipt: string,
   ) {
     expect(item.action === 'stock.submit' && ['done', 'denied'].includes(status))
-    this.db.enterprise.enterpriseStoreReceipt({
+    this.#enterpriseStore.enterpriseStoreReceipt({
       tenantId: item.tenant_id,
       installationRef: this.endpoint.client,
       callId: item.call_id,
@@ -323,11 +325,11 @@ export class Ledger {
     )
   }
 
-  settle(a: Db03Actor, permit: Views['EnterpriseOriginalEnvelopeView'] | null, sent: boolean) {
+  settle(a: Actor, permit: Views['EnterpriseOriginalEnvelopeView'] | null, sent: boolean) {
     if (!permit || permit.probe === 1 || permit.settled_ms != null) return
     this.budget.settle(a, 'enterprise/' + permit.outbox_id, sent ? permit.price_e8 : 0)
     changed(
-      this.db.enterprise.enterpriseSettled({
+      this.#enterpriseStore.enterpriseSettled({
         settledMs: Date.now(),
         tenantId: a.tenant,
         outboxId: permit.outbox_id,
@@ -339,7 +341,7 @@ export class Ledger {
     if (item.action === 'stock.submit' && value.business === 'done' && !this.ticket(item))
       value.state = 'unknown'
     changed(
-      this.db.enterprise.enterpriseOutcome({
+      this.#enterpriseStore.enterpriseOutcome({
         state: value.state,
         operationId: value.operation,
         operationRevision: value.revision,

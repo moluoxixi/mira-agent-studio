@@ -10,7 +10,6 @@ export const serverProjects = [
   'packages/contracts',
   'packages/domain',
   'packages/runner',
-  'apps/api',
   'apps/api-hono',
   'apps/executor',
 ]
@@ -52,7 +51,17 @@ export function sourceDigest(root = process.cwd()) {
         files.push(path)
     }
   }
-  for (const dir of ['apps', 'packages', 'deploy', 'examples', 'scripts', 'tests', 'services', 'platform'])
+  for (const dir of [
+    'apps',
+    'packages',
+    'deploy',
+    'examples',
+    'scripts',
+    'tests',
+    'services',
+    'platform',
+    'spec',
+  ])
     collect(dir)
   const digest = createHash('sha256')
   for (const path of files.sort()) digest.update(JSON.stringify([path, hash(resolve(root, path))]) + '\n')

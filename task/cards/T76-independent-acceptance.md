@@ -12,11 +12,11 @@
 
 ## 代码落点与分工
 
-由未参与相应实现的验收人从[独立安装](../../platform/v1/db03.md)、[平台对照](../../scripts/check-platform.mjs)、[授权对照](../../tests/authorization/)、[工作台](../../tests/platform-ui/db03-workbench.test.mjs)核验每项。复查[架构检查](../../tests/architecture/)与[发布清单](../../platform/v1/migrations/db03/manifest.json)。
+由未参与相应实现的验收人从[独立安装](../../spec/control/db03.md)、[平台对照](../../scripts/check-platform.mjs)、[授权对照](../../tests/authorization/)、[工作台](../../tests/platform-ui/db03-workbench.test.mjs)核验每项。复查[架构检查](../../tests/architecture/)与[发布清单](../../spec/control/manifest.json)。
 
 ## 存储、接口与红线
 
-空库、同版重开和受信恢复分别固定构建、结构、策略、样本及报告指纹。两端独立写入，不共库、不代理。按[原始定义](../../docs/设计/评审稿/双后端一致性与防漂移.md#object-rollout)逐项销账，独立服务和保留库另列。核准例外有证据与到期版本，未处置为零。
+空库、同版重开和受信恢复分别固定构建、结构、策略、样本及报告指纹。两端独立写入，不共库、不代理。按[原始定义](../../docs/设计/评审稿/双后端一致性与防漂移.md#object-rollout)逐项销账，独立服务的仓储另列。核准例外有证据与到期版本，未处置为零。
 
 ## 必测正反例
 
@@ -37,7 +37,7 @@ mvn -f apps/api-java/pom.xml test
 npm run typecheck -w @mira/api-hono && npm run test:hono && npm run build -w @mira/api-hono
 npm run test:contracts && npm run test:domain && npm run test:contract
 npm run typecheck -w @mira/web && npm run test:web && npm run build -w @mira/web
-npm run test:api && npm run test:integration
+npm run test:integration
 npm run test:runner && npm run test:executor
 npm run platform:verify
 npm run authorization:verify

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 核验](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceQuality.java)与 [Hono 核验](../../apps/api-hono/src/modules/governance/quality.ts)按授权原件、工作表和行号分批比对。[Java 复测](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRetest.java)和 [Hono 复测](../../apps/api-hono/src/modules/governance/retest.ts)按原问题类别生成合成题，再核所选版本和模型权限。
+- [Java 核验](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceQuality.java)与 [Hono 核验](../../apps/api-hono/src/modules/governance/quality.ts)按授权原件、工作表和行号分批比对。[Java 复测](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceRetest.java)和 [Hono 复测](../../apps/api-hono/src/modules/governance/retest.ts)按原问题类别生成合成题，再核所选版本和模型权限。
 - [核验页](../../apps/web/src/modules/management/verification/pages/platform/index.vue)负责续查与更正，[质量页](../../apps/web/src/modules/management/quality/pages/platform/index.vue)记录反馈、评价和复测结果。用[双端核验用例](../../tests/platform/db03-governance.test.mjs)和[页面交互](../../apps/web/tests/integration/governance/db03-management.integration.ts)核对 1001 行分轮、原件撤权和切换任务清除旧依据。
 
 ## 存储、接口与约束

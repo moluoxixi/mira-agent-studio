@@ -16,7 +16,7 @@ import {
   parseObject,
   positive,
   string,
-  type Db03Config,
+  type ControlConfig,
   type Json,
 } from '../core/public.ts'
 import { readBytes } from './delivery.ts'
@@ -61,7 +61,7 @@ export class Issuer {
   private readonly config: Json
   private keys?: JSONWebKeySet
   private refreshAt = 0
-  constructor(config: Db03Config, item: Json) {
+  constructor(config: ControlConfig, item: Json) {
     this.tenant = id(item, 'tenant')
     const source = (this.config = asObject(item.oidc))
     this.issuer = origin(string(source, 'issuer'), config.rehearsal)

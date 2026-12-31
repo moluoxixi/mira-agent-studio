@@ -1,4 +1,3 @@
-import { isToolSet } from '@mira/contracts/tool-binding'
 import { isCapabilityRef, type CapabilityDescription, type CapabilityRef } from '@mira/contracts/capabilities'
 import {
   isMatchRequest,
@@ -6,19 +5,16 @@ import {
   type MatchRequest,
   type MatchingPlan,
 } from '@mira/contracts/matching'
+import { isToolSet } from '@mira/contracts/tool-binding'
 import { planCapabilities, type MatchOffer } from '@mira/domain/capability-plan'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
-import type { Db03Capabilities } from '../capabilities/public.ts'
-import type { Db03Catalog } from '../catalog/public.ts'
-import type { Db03Creation } from '../creation/public.ts'
-import { readEvidence, type Db03Enterprise } from '../enterprise/public.ts'
-import { Db03Onboarding } from '../onboarding/public.ts'
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
+import type { Capabilities } from '../capabilities/public.ts'
+import type { Catalog } from '../catalog/public.ts'
 import {
   Failure,
   amount,
   asObject,
-  changed,
   conflict,
   digest,
   found,
@@ -29,35 +25,38 @@ import {
   shape,
   space,
   text,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
+import type { Creation } from '../creation/public.ts'
+import { readEvidence, type Enterprise } from '../enterprise/public.ts'
+import { Onboarding } from '../onboarding/public.ts'
 
 const purpose = 'creation.plan'
 const cap = 40
 type Evidence = { ref: CapabilityRef; capabilityId: string; stamp: string }
 type Snapshot = { plan: MatchingPlan; evidence: Evidence[] }
 
-export class Db03Matching {
+export class Matching {
   static readonly ROUTES: Routes = { creation: ['match', 'plan'] }
   private readonly db: Database
-  private readonly access: Db03Access
-  private readonly budget: Db03Budget
-  private readonly source: Db03Capabilities
-  private readonly catalog: Db03Catalog
-  private readonly creation: Db03Creation
-  private readonly enterprise: Db03Enterprise | null
+  private readonly access: Access
+  private readonly budget: Budget
+  private readonly source: Capabilities
+  private readonly catalog: Catalog
+  private readonly creation: Creation
+  private readonly enterprise: Enterprise | null
 
   constructor(
     db: Database,
-    access: Db03Access,
-    budget: Db03Budget,
-    source: Db03Capabilities,
-    catalog: Db03Catalog,
-    creation: Db03Creation,
-    enterprise: Db03Enterprise | null,
+    access: Access,
+    budget: Budget,
+    source: Capabilities,
+    catalog: Catalog,
+    creation: Creation,
+    enterprise: Enterprise | null,
   ) {
     this.db = db
     this.access = access
@@ -68,23 +67,15 @@ export class Db03Matching {
     this.enterprise = enterprise
   }
 
-  private context(a: Db03Actor, creationId: string) {
-    const spaceId = space(a)
-    const key = {
-      tenantId: a.tenant,
-      actor: a.actor,
-      spaceId,
-      creationId,
-      identityEpoch: a.identityEpoch,
-      membershipEpoch: this.access.member(a, spaceId),
-    }
+  private context(a: Actor, creationId: string) {
+    const key = this.creation.planScope(a, creationId)
     const creation = this.creation.planning(a, creationId)
-    return { key, creation, row: this.db.creation.matchingLatest(key) }
+    return { key, creation, row: this.creation.latestPlan(key) }
   }
-  private snapshot(a: Db03Actor, creationId: string, planId?: string) {
+  private snapshot(a: Actor, creationId: string, planId?: string) {
     for (const right of [purpose, 'capabilities.search', 'capabilities.describe'])
       this.access.require(a, right)
-    const { row, creation } = this.context(a, creationId)
+    const { row, creation, key } = this.context(a, creationId)
     if (!row || (planId && row.plan_id !== planId)) throw Failure.invisible()
     const snapshot = this.access.content(a, purpose, row.content_id)
     const plan = snapshot.plan
@@ -101,13 +92,7 @@ export class Db03Matching {
     let revision = plan.revision,
       draft = plan.draftRevision
     if (creation.revision !== revision)
-      for (const step of this.db.creation.creationAdoptions({
-        tenantId: a.tenant,
-        spaceId: space(a),
-        author: a.actor,
-        creationId,
-        planId: plan.planId,
-      })) {
+      for (const step of this.creation.adoptions(key, plan.planId)) {
         if (step.accepted_revision !== ++revision || step.accepted_draft !== ++draft) throw conflict()
       }
     if (creation.revision !== revision || creation.draftRevision !== draft) throw conflict()
@@ -118,11 +103,11 @@ export class Db03Matching {
     }
     return { plan, evidence: snapshot.evidence } satisfies Snapshot
   }
-  current(a: Db03Actor, creationId: string, planId: string) {
+  current(a: Actor, creationId: string, planId: string) {
     return this.snapshot(a, creationId, planId).plan
   }
 
-  async read(a: Db03Actor, creationId: string, planId?: string) {
+  async read(a: Actor, creationId: string, planId?: string) {
     const load = () => this.snapshot(a, creationId, planId)
     const { plan, evidence } = this.db.transaction(load)
     const live = await this.source.lookup(
@@ -141,13 +126,13 @@ export class Db03Matching {
     })
   }
 
-  private async offers(a: Db03Actor, items: CapabilityDescription[]) {
+  private async offers(a: Actor, items: CapabilityDescription[]) {
     const authorized = new Map<string, Json>()
     const result: MatchOffer[] = []
     if (!items.length) return result
     const enterprise = found(this.enterprise)
     const endpoint = enterprise.endpoint(a)
-    const gateway = new Db03Onboarding(this.db, this.access, enterprise)
+    const gateway = new Onboarding(this.db, this.access, enterprise)
     for (const item of items) {
       if (item.ref.kind !== 'tool') throw Failure.invalid()
       const { serviceId, serviceVersion: version } = item.ref
@@ -194,7 +179,7 @@ export class Db03Matching {
     return result
   }
 
-  private async retrieve(a: Db03Actor, input: MatchRequest) {
+  private async retrieve(a: Actor, input: MatchRequest) {
     if (!input.requirements.items.length) {
       if (input.candidates?.length) throw Failure.invalid()
       return { items: [], partial: false, questions: [] }
@@ -217,12 +202,12 @@ export class Db03Matching {
   }
 
   // A similar name or an unrelated skill already on the draft does not close a hand-off.
-  private confirmed(a: Db03Actor, ctx: ReturnType<Db03Matching['context']>, plan: MatchingPlan) {
+  private confirmed(a: Actor, ctx: ReturnType<Matching['context']>, plan: MatchingPlan) {
     const { config } = ctx.creation
     for (const need of plan.needs) {
       const { requirementId, expectedKind: kind } = need
       if (kind !== 'skill' && kind !== 'service') continue
-      const ticket = this.db.creation.creationConfirmed({ ...ctx.key, requirementId, kind })
+      const ticket = this.creation.confirmed(ctx.key, requirementId, kind)
       if (!ticket?.result_ref) continue
       const prior = this.access.content(a, purpose, ticket.content_id).plan
       const row = plan.requirements.items.find((r) => r.id === requirementId)
@@ -285,7 +270,7 @@ export class Db03Matching {
       plan.state = plan.gaps.length ? (plan.selections.length ? 'partial' : 'missing') : 'ready'
   }
 
-  async handle(a: Db03Actor, op: string, input: Json) {
+  async handle(a: Actor, op: string, input: Json) {
     const creationId = id(input, 'creationId')
     if (op === purpose) {
       shape(input, 'creationId', ...('planId' in input ? ['planId'] : []))
@@ -343,17 +328,7 @@ export class Db03Matching {
         evidence,
         blocked: [...creation.blocked].sort(),
       })
-      changed(
-        this.db.creation.matchingRecord({
-          ...key,
-          requirementRevision,
-          planId,
-          creationRevision: creation.revision,
-          draftRevision: creation.draftRevision,
-          contentId,
-          createdMs: Date.now(),
-        }),
-      )
+      this.creation.recordPlan(key, requirementRevision, planId, creation, contentId)
       return { planId }
     })
     return this.read(a, creationId, receipt.planId)

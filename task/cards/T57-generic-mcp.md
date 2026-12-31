@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[手工接入页](../../apps/web/src/modules/resources/mcp/components/OnboardingPanel/index.vue)通过[客户端](../../apps/web/src/modules/resources/mcp/client.ts)选择已有连接、核验样例、发布并回读配置。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java) 和 [Hono](../../apps/api-hono/src/modules/onboarding/service.ts) 核对成员资格并登记原操作号。G 按[受信来源](../../services/gateway/src/onboarding-source.ts)和[工具定义](../../services/gateway/src/onboarding-tools.ts)核验，[发布服务](../../services/gateway/src/onboarding.ts)与[独立 MCP 入口](../../services/gateway/src/mcp.ts)按服务版本提供查询。保留既有仓储和采购编排。
+[手工接入页](../../apps/web/src/modules/resources/mcp/components/OnboardingPanel/index.vue)通过[客户端](../../apps/web/src/modules/resources/mcp/client.ts)选择已有连接、核验样例、发布并回读配置。[Java](../../apps/api-java/src/main/java/io/mira/platform/onboarding/Onboarding.java) 和 [Hono](../../apps/api-hono/src/modules/onboarding/service.ts) 核对成员资格并登记原操作号。G 按[受信来源](../../services/gateway/src/onboarding-source.ts)和[工具定义](../../services/gateway/src/onboarding-tools.ts)核验，[发布服务](../../services/gateway/src/onboarding.ts)与[独立 MCP 入口](../../services/gateway/src/mcp.ts)按服务版本提供查询。保留既有仓储和采购编排。
 
 ## 存储、接口与红线
 

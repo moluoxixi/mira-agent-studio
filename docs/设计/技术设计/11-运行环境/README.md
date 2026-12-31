@@ -372,9 +372,9 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 - [运行环境](../../../../apps/web/src/modules/settings/environments/pages/platform/index.vue)　`apps/web/src/modules/settings/environments/pages/platform/index.vue`
 - [环境目录](../../../../apps/web/src/modules/settings/runtime-catalog/pages/platform/index.vue)　`apps/web/src/modules/settings/runtime-catalog/pages/platform/index.vue`
-- [Java 运行控制](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java`
+- [Java 运行控制](../../../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeControl.java)　`apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeControl.java`
 - [Hono 运行控制](../../../../apps/api-hono/src/modules/runtime/service.ts)　`apps/api-hono/src/modules/runtime/service.ts`
-- [Java 双租约](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java`
+- [Java 双租约](../../../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java)　`apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java`
 - [Hono 双租约](../../../../apps/api-hono/src/modules/runtime/leases.ts)　`apps/api-hono/src/modules/runtime/leases.ts`
 - [独立节点](../../../../apps/executor/src/main.ts)　`apps/executor/src/main.ts`
 - [运行协议](../../../../packages/runner/src/runtime-protocol.ts)　`packages/runner/src/runtime-protocol.ts`

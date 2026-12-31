@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03Spaces](../../apps/api-java/src/main/java/io/mira/platform/Db03Spaces.java) 处理成员、角色与负责人交接，[Db03Administration](../../apps/api-java/src/main/java/io/mira/platform/Db03Administration.java) 提供候选人。Hono 对照[空间处理器](../../apps/api-hono/src/modules/access/spaces.ts)。
+- Java 的 [Spaces](../../apps/api-java/src/main/java/io/mira/platform/access/Spaces.java) 处理成员、角色与负责人交接，[Administration](../../apps/api-java/src/main/java/io/mira/platform/access/Administration.java) 提供候选人。Hono 对照[空间处理器](../../apps/api-hono/src/modules/access/spaces.ts)。
 - [业务空间页](../../apps/web/src/modules/settings/team/pages/platform/index.vue)通过[空间客户端](../../apps/web/src/modules/settings/team/client.ts)提交变更。[核心回归](../../tests/platform/db03-core.test.mjs)核同名隔离、重新加入、补任冲突和追加模型后的默认值约束。
 
 ## 存储、接口与约束

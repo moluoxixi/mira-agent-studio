@@ -53,7 +53,7 @@ export function compile(source: unknown, name = '') {
 }
 
 export function compileService(source: unknown, owner: string, tables: ReadonlySet<string>) {
-  requireShape(['gateway','identity','portal','shared','api'].includes(owner) && tables.size)
+  requireShape(['gateway','identity','portal','shared'].includes(owner) && tables.size)
   return build(source, owner, tables)
 }
 
@@ -127,7 +127,6 @@ function build(source: unknown, name: string, tables?: ReadonlySet<string>) {
       return 'CASE' + base + branches.join('') + ' ELSE ' + expr(third) + ' END'
     }
     if (op === 'count' && !args.length) return 'COUNT(*)'
-    if (op === 'mira_audit_view' && tables && name === 'api' && args.length === 2) return op + group(', ')
     requireShape(functions.has(op) && args.length)
     return op.toUpperCase() + group(', ')
   }

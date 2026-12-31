@@ -32,6 +32,7 @@ import {
   validate,
   type Batch,
 } from './facts.ts'
+import { AccessStore, Sp1Store } from './store.generated.ts'
 
 export type Channel = { tenant: string; source: string; maxAge: number }
 
@@ -47,10 +48,14 @@ function view(row: Views['Sp1ReceiptView']) {
 }
 
 export class Directory {
+  readonly #accessStore: AccessStore
+  readonly #sp1Store: Sp1Store
   private readonly db: Database
   private readonly access: AccessPolicy
   private readonly channels = new Map<string, Channel>()
   constructor(db: Database, access: AccessPolicy) {
+    this.#accessStore = new AccessStore(db)
+    this.#sp1Store = new Sp1Store(db)
     this.db = db
     this.access = access
     for (const item of db.config.tenants) {
@@ -64,11 +69,11 @@ export class Directory {
     db.transaction(() => {
       for (const item of db.config.tenants) {
         const tenant = id(item, 'tenant')
-        const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+        const settings = found(this.#accessStore.spaceSettings({ tenantId: tenant }))
         if (settings.space_mode !== 'push') continue
         const channel = this.channel(tenant),
           epoch = settings.mode_epoch
-        if (!db.sp1.sp1Latest({ tenantId: tenant, source: channel.source, modeEpoch: epoch }))
+        if (!this.#sp1Store.sp1Latest({ tenantId: tenant, source: channel.source, modeEpoch: epoch }))
           throw Failure.invalid()
         this.drain(channel, epoch)
       }
@@ -81,7 +86,7 @@ export class Directory {
   }
   pending(channel: Channel, epoch: number) {
     return batches(
-      this.db.sp1.sp1Inbox({ tenantId: channel.tenant, source: channel.source, modeEpoch: epoch }),
+      this.#sp1Store.sp1Inbox({ tenantId: channel.tenant, source: channel.source, modeEpoch: epoch }),
     )
   }
   status(request: Request, proof: DeliveryProof) {
@@ -93,7 +98,7 @@ export class Directory {
     const receipt = this.db.transaction(() => {
       consume(this.db, 'space', proof)
       return found(
-        this.db.sp1.sp1Receipt({
+        this.#sp1Store.sp1Receipt({
           tenantId: proof.tenant,
           source: proof.source,
           modeEpoch: epoch,
@@ -109,7 +114,7 @@ export class Directory {
     const { tenant, source, epoch, id, external, revision, part } = event
     const apply = db.deny(() => {
       consume(db, 'space', proof)
-      const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+      const settings = found(this.#accessStore.spaceSettings({ tenantId: tenant }))
       const active = settings.space_mode === 'push'
       if (
         active
@@ -117,15 +122,15 @@ export class Directory {
           : epoch !== settings.pending_epoch || (event.type !== SNAPSHOT && event.type !== CHECKPOINT)
       )
         throw Failure.forbidden()
-      const previous = db.sp1.sp1Receipt({ tenantId: tenant, source, modeEpoch: epoch, eventId: id })
+      const previous = this.#sp1Store.sp1Receipt({ tenantId: tenant, source, modeEpoch: epoch, eventId: id })
       if (previous) {
         if (event.digest !== previous.digest) {
-          db.sp1.sp1Conflict({ tenantId: tenant, source, modeEpoch: epoch, eventId: id })
+          this.#sp1Store.sp1Conflict({ tenantId: tenant, source, modeEpoch: epoch, eventId: id })
           if (active) this.freeze(tenant, 'conflict')
         }
         return false
       }
-      const slot = db.sp1.sp1Slot({
+      const slot = this.#sp1Store.sp1Slot({
         tenantId: tenant,
         source,
         modeEpoch: epoch,
@@ -137,7 +142,7 @@ export class Directory {
       const state = !slot ? 'pending' : different ? 'conflict' : slot.status
       const ref = access.store(tenant, 'sp1.event', event.body)
       changed(
-        db.sp1.sp1Receive({
+        this.#sp1Store.sp1Receive({
           tenantId: tenant,
           source,
           modeEpoch: epoch,
@@ -165,23 +170,23 @@ export class Directory {
       return !slot
     })
     const receipt = db.transaction(() => {
-      const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+      const settings = found(this.#accessStore.spaceSettings({ tenantId: tenant }))
       if (apply && epoch === settings.mode_epoch && settings.space_mode === 'push')
         this.drain(this.channel(tenant), epoch)
-      return found(db.sp1.sp1Receipt({ tenantId: tenant, source, modeEpoch: epoch, eventId: id }))
+      return found(this.#sp1Store.sp1Receipt({ tenantId: tenant, source, modeEpoch: epoch, eventId: id }))
     })
     if (receipt.status === 'conflict') throw conflict()
     return Response.json(view(receipt), { status: receipt.status === 'applied' ? 200 : 202 })
   }
   private freeze(tenant: string, reason: string) {
-    this.db.sp1.sp1Freeze({ gap: reason, tenantId: tenant })
+    this.#sp1Store.sp1Freeze({ gap: reason, tenantId: tenant })
   }
   private mark(tenant: string, external: string, reason: string | null) {
-    this.db.sp1.sp1Mark({ sourceGap: reason, tenantId: tenant, externalId: external })
+    this.#sp1Store.sp1Mark({ sourceGap: reason, tenantId: tenant, externalId: external })
   }
   finish(channel: Channel, epoch: number, batch: Batch) {
     const { tenant, source } = channel
-    const affected = this.db.sp1.sp1Finish({
+    const affected = this.#sp1Store.sp1Finish({
       appliedMs: Date.now(),
       tenantId: tenant,
       source,
@@ -197,7 +202,7 @@ export class Directory {
     })
   }
   private block(channel: Channel, epoch: number, batch: Batch, reason: string) {
-    this.db.sp1.sp1Block({
+    this.#sp1Store.sp1Block({
       reason,
       tenantId: channel.tenant,
       source: channel.source,
@@ -210,8 +215,8 @@ export class Directory {
   }
   private drain(channel: Channel, epoch: number) {
     const queue = this.pending(channel, epoch)
-    const { tenant } = channel,
-      { db } = this
+    const { tenant } = channel
+
     if (queue.some(hasConflict)) {
       this.freeze(tenant, 'conflict')
       return
@@ -231,7 +236,7 @@ export class Directory {
       if (batch.external) continue
       const data = payload(this.access, batch.parts[0]),
         until = this.validUntil(channel, data)
-      const settings = found(db.access.spaceSettings({ tenantId: tenant }))
+      const settings = found(this.#accessStore.spaceSettings({ tenantId: tenant }))
       if (batch.revision <= settings.checkpoint_seq) {
         this.finish(channel, epoch, batch)
         continue
@@ -241,7 +246,7 @@ export class Directory {
         continue
       }
       changed(
-        db.sp1.sp1Checkpoint({
+        this.#sp1Store.sp1Checkpoint({
           validUntil: until,
           checkpointSeq: batch.revision,
           tenantId: tenant,
@@ -256,14 +261,17 @@ export class Directory {
     return Math.min(time(data, 'validUntil'), time(data, 'asOf') + channel.maxAge)
   }
   coverage(channel: Channel, data: Json) {
-    const { tenant } = channel,
-      { db } = this
+    const { tenant } = channel
+
     const spaces = list(data, 'spaces', 10000)
-    if (!integrity(data, spaces) || spaces.length !== db.sp1.sp1Spaces({ tenantId: tenant }).length)
+    if (!integrity(data, spaces) || spaces.length !== this.#sp1Store.sp1Spaces({ tenantId: tenant }).length)
       return false
     for (const raw of spaces) {
       const item = asObject(raw)
-      const space = db.sp1.sp1ByExternal({ tenantId: tenant, externalId: id(item, 'externalSpaceId') })
+      const space = this.#sp1Store.sp1ByExternal({
+        tenantId: tenant,
+        externalId: id(item, 'externalSpaceId'),
+      })
       if (
         !space ||
         space.source_gap !== null ||
@@ -273,7 +281,7 @@ export class Directory {
         space.source_rev !== item.revision
       )
         return false
-      const people = db.sp1
+      const people = this.#sp1Store
         .sp1People({ tenantId: tenant, spaceId: space.space_id })
         .map((row) => ({ issuer: row.issuer_key, subject: row.subject_key }))
       if (digest(people) !== item.digest) return false
@@ -281,7 +289,7 @@ export class Directory {
     return true
   }
   resolve(tenant: string, subject: Json) {
-    const current = this.db.access.identitySubject({
+    const current = this.#accessStore.identitySubject({
       tenantId: tenant,
       issuerKey: string(subject, 'issuer'),
       subjectKey: string(subject, 'subject'),
@@ -292,22 +300,22 @@ export class Directory {
   }
   reconcile(tenant: string, space: string, desired: Set<string>) {
     const remaining = new Set(desired)
-    for (const row of this.db.sp1.sp1People({ tenantId: tenant, spaceId: space })) {
+    for (const row of this.#sp1Store.sp1People({ tenantId: tenant, spaceId: space })) {
       const member = row.member_id
       if (!remaining.delete(member))
-        changed(this.db.access.spaceRemove({ tenantId: tenant, spaceId: space, memberId: member }))
+        changed(this.#accessStore.spaceRemove({ tenantId: tenant, spaceId: space, memberId: member }))
     }
     for (const member of remaining)
-      changed(this.db.access.spaceAdd({ tenantId: tenant, spaceId: space, memberId: member }))
+      changed(this.#accessStore.spaceAdd({ tenantId: tenant, spaceId: space, memberId: member }))
   }
   private apply(channel: Channel, batch: Batch) {
     const { db } = this,
       { tenant } = channel
-    const current = db.sp1.sp1ByExternal({ tenantId: tenant, externalId: batch.external })
+    const current = this.#sp1Store.sp1ByExternal({ tenantId: tenant, externalId: batch.external })
     const data = payload(this.access, batch.parts[0])
     if (!current && batch.type === CREATE && batch.revision === 1) {
       changed(
-        db.sp1.sp1Create({
+        this.#sp1Store.sp1Create({
           tenantId: tenant,
           spaceId: Database.id(),
           name: string(data, 'name'),
@@ -327,8 +335,9 @@ export class Directory {
         const member = this.resolve(tenant, data)
         if (!member && batch.type === ADD) return false
         if (member) {
-          if (batch.type === ADD) db.access.spaceAdd({ tenantId: tenant, spaceId: space, memberId: member })
-          else db.access.spaceRemove({ tenantId: tenant, spaceId: space, memberId: member })
+          if (batch.type === ADD)
+            this.#accessStore.spaceAdd({ tenantId: tenant, spaceId: space, memberId: member })
+          else this.#accessStore.spaceRemove({ tenantId: tenant, spaceId: space, memberId: member })
         }
         break
       }
@@ -341,7 +350,8 @@ export class Directory {
           if (!member || desired.has(member)) return false
           desired.add(member)
         }
-        if (desired.size * 2 < db.sp1.sp1People({ tenantId: tenant, spaceId: space }).length) return false
+        if (desired.size * 2 < this.#sp1Store.sp1People({ tenantId: tenant, spaceId: space }).length)
+          return false
         this.reconcile(tenant, space, desired)
         break
       }
@@ -354,10 +364,13 @@ export class Directory {
       default:
         return false
     }
-    if (state === 'active' && found(db.access.spaceGet({ tenantId: tenant, spaceId: space })).owner === null)
+    if (
+      state === 'active' &&
+      found(this.#accessStore.spaceGet({ tenantId: tenant, spaceId: space })).owner === null
+    )
       state = 'unclaimed'
     changed(
-      db.sp1.sp1Advance({
+      this.#sp1Store.sp1Advance({
         name,
         state,
         sourceRev: batch.revision,

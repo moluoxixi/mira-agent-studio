@@ -1,11 +1,12 @@
-import { isBrief, retainedLimits, restrictedActions, type AgentBrief } from '@mira/contracts/agent-brief'
+import { isBrief, restrictedActions, retainedLimits, type AgentBrief } from '@mira/contracts/agent-brief'
+import type { CreationDraft, CreationField, CreationKind } from '@mira/contracts/creation'
 import {
   isCreationSupport,
   isMcpSuggestion,
   mcpMaterialWarning,
   type CreationSupport,
 } from '@mira/contracts/creation'
-import type { CreationDraft, CreationField, CreationKind } from '@mira/contracts/creation'
+import { plain } from '../content/public.ts'
 import {
   Failure,
   amount,
@@ -21,11 +22,10 @@ import {
   text,
   type Json,
 } from '../core/public.ts'
-import { plain } from '../content/public.ts'
-import type { Db03Agents } from '../release/public.ts'
+import type { Agents } from '../release/public.ts'
 import { pinSkill, skillInstruction, type SkillState } from './skill.ts'
 
-export type Base = ReturnType<Db03Agents['creationDraft']>
+export type Base = ReturnType<Agents['creationDraft']>
 export type State = SkillState & {
   kind: CreationKind
   goal: string

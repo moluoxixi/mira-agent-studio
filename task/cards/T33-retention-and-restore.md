@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-[Java 留存与恢复](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRecovery.java)、[Hono 留存与恢复](../../apps/api-hono/src/modules/governance/recovery.ts)及[工作台](../../apps/web/src/modules/management/recovery/pages/platform/index.vue)管理保全、预览和清理。[DB03 备份工具](../../platform/tools/db03-backup.mjs)按[恢复手册](../../platform/v1/operations.md#db03-同安装隔离恢复)操作，复验[同安装隔离恢复](../../tests/platform/db03-governance-recovery.test.mjs)与[跨端拒绝](../../tests/platform/storage.test.mjs)。原有 `scripts/data.ts` 和 `scripts/central.ts` 不接管 DB03。
+[Java 留存与恢复](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceRecovery.java)、[Hono 留存与恢复](../../apps/api-hono/src/modules/governance/recovery.ts)及[工作台](../../apps/web/src/modules/management/recovery/pages/platform/index.vue)管理保全、预览和清理。[DB03 备份工具](../../platform/tools/db03-backup.mjs)按[恢复手册](../../spec/control/operations.md#db03-同安装隔离恢复)操作，复验[同安装隔离恢复](../../tests/platform/db03-governance-recovery.test.mjs)与[跨端拒绝](../../tests/platform/storage.test.mjs)。仅支持原安装的受信恢复。
 
 ## 存储、接口与约束
 
@@ -26,7 +26,7 @@
 1. 在一次备份后撤权、删除材料并生成未决发件。恢复到隔离区验证未复权、未恢复已删内容、未重发，保全项有据可查。重复清理不误删共享对象。
 2. 篡改内容、缺见证、错栈、外来卷、同时两写者和迟到清理均拒。恢复失败后旧现场与证据仍可核对。
 
-3. 按[演练归档的保全和退役](../../platform/v1/operations.md#演练归档的保全和退役)核同一份副本多重保全、分次解除、末份拦截、替代副本变更、独立复核和已退役副本拒绝恢复。仅对合成演练执行退役，外部备份另验。
+3. 按[演练归档的保全和退役](../../spec/control/operations.md#演练归档的保全和退役)核同一份副本多重保全、分次解除、末份拦截、替代副本变更、独立复核和已退役副本拒绝恢复。仅对合成演练执行退役，外部备份另验。
 
 ## 完成定义
 

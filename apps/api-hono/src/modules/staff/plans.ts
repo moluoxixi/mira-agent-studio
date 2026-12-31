@@ -1,7 +1,6 @@
+import type { Budget } from '../budget/public.ts'
 import type { Views } from '../core/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
 import {
-  requiredColumn,
   Failure,
   amount,
   bool,
@@ -12,19 +11,21 @@ import {
   hash,
   id,
   positive,
+  requiredColumn,
   revision,
   shape,
   space,
   string,
   text,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import type { StaffCases } from './cases.ts'
 import type { StaffDirectory } from './directory.ts'
-import type { StaffInventory, Proof } from './inventory.ts'
+import type { Proof, StaffInventory } from './inventory.ts'
 import { StaffSchedule } from './schedule.ts'
+import { StaffStore } from './store.generated.ts'
 
 const body = 'staff.schedule'
 function enabled(row: Views['StaffGetView']) {
@@ -75,21 +76,23 @@ function details(input: Json): Json {
 }
 
 export class StaffPlans {
+  readonly #staffStore: StaffStore
   private readonly staff: StaffDirectory
   private readonly cases: StaffCases
   private readonly inventory: StaffInventory
-  private readonly budget: Db03Budget
-  constructor(staff: StaffDirectory, cases: StaffCases, inventory: StaffInventory, budget: Db03Budget) {
+  private readonly budget: Budget
+  constructor(staff: StaffDirectory, cases: StaffCases, inventory: StaffInventory, budget: Budget) {
+    this.#staffStore = new StaffStore(staff.db)
     this.staff = staff
     this.cases = cases
     this.inventory = inventory
     this.budget = budget
   }
 
-  visible(a: Db03Actor, row: Views['StaffGetView'], supervisor: boolean) {
+  visible(a: Actor, row: Views['StaffGetView'], supervisor: boolean) {
     const { staff } = this
     const items: Json[] = []
-    for (const plan of staff.db.staff.staffPlans({ tenantId: a.tenant, staffId: row.staff_id })) {
+    for (const plan of this.#staffStore.staffPlans({ tenantId: a.tenant, staffId: row.staff_id })) {
       const role = staff.assignment(a, plan.assignment_id)
       if (role.mode === 'position' ? !supervisor : a.actor !== plan.recipient) continue
       const value = summary(plan)
@@ -98,7 +101,7 @@ export class StaffPlans {
         staff.executor(role, true)
         const spec = staff.access.content(a, body, plan.body_id)
         const skips = found(
-          staff.db.staff.staffSkips({ tenantId: a.tenant, staffId: row.staff_id, planId: plan.plan_id }),
+          this.#staffStore.staffSkips({ tenantId: a.tenant, staffId: row.staff_id, planId: plan.plan_id }),
         )
         if (skips.skippedCount > 0) {
           value.skippedCount = skips.skippedCount
@@ -127,13 +130,13 @@ export class StaffPlans {
     return items
   }
 
-  private lookup(a: Db03Actor, plan: string) {
-    return this.staff.db.staff.staffPlan({ tenantId: a.tenant, spaceId: space(a), planId: plan })
+  private lookup(a: Actor, plan: string) {
+    return this.#staffStore.staffPlan({ tenantId: a.tenant, spaceId: space(a), planId: plan })
   }
 
-  change(a: Db03Actor, op: string, input: Json, proof: Proof | null) {
+  change(a: Actor, op: string, input: Json, proof: Proof | null) {
     const { staff } = this,
-      { db, access } = staff
+      { access } = staff
     const toggle = op.endsWith('toggle')
     if (toggle) write(input, 'planId', 'enabled')
     else
@@ -170,7 +173,7 @@ export class StaffPlans {
     const kind = toggle ? found(previous).kind : choice(input, 'kind', 'daily', 'weekdays', 'weekly', 'event')
     const active = !toggle || bool(input, 'enabled')
     if (toggle && active === (found(previous).enabled === 1)) throw conflict()
-    if (!previous && db.staff.staffPlans({ tenantId: a.tenant, staffId: employee }).length >= 24)
+    if (!previous && this.#staffStore.staffPlans({ tenantId: a.tenant, staffId: employee }).length >= 24)
       throw new Failure(409, 'PLAN_LIMIT')
     const now = Date.now()
     const spec = toggle ? access.content(a, body, found(previous).body_id) : details(input)
@@ -193,10 +196,15 @@ export class StaffPlans {
     spec.budgetRevision = this.budget.balance(assignee).ruleRevision
     if (previous)
       changed(
-        db.staff.staffEndPlan({ supersededMs: now, tenantId: a.tenant, planId: plan, revision: next - 1 }),
+        this.#staffStore.staffEndPlan({
+          supersededMs: now,
+          tenantId: a.tenant,
+          planId: plan,
+          revision: next - 1,
+        }),
       )
     changed(
-      db.staff.staffBeginPlan({
+      this.#staffStore.staffBeginPlan({
         tenantId: a.tenant,
         spaceId: space(a),
         staffId: employee,
@@ -216,7 +224,7 @@ export class StaffPlans {
     return summary(found(this.lookup(a, plan)))
   }
 
-  trigger(a: Db03Actor, input: Json): Json {
+  trigger(a: Actor, input: Json): Json {
     const event = 'eventId' in input
     if (event) shape(input, 'requestId', 'planId', 'eventId', 'businessId', 'source')
     else shape(input, 'requestId', 'planId')
@@ -252,7 +260,7 @@ export class StaffPlans {
   }
 
   private original(plan: Views['StaffPlanView'], key: string) {
-    return this.staff.db.staff.staffReceipt({
+    return this.#staffStore.staffReceipt({
       tenantId: plan.tenant_id,
       staffId: plan.staff_id,
       planId: plan.plan_id,
@@ -270,7 +278,7 @@ export class StaffPlans {
     initiator: string,
   ) {
     const { staff } = this,
-      { db, access } = staff
+      { access } = staff
     const tenant = plan.tenant_id,
       scope = plan.space_id
     const old = this.original(plan, key)
@@ -279,7 +287,11 @@ export class StaffPlans {
       return receipt(old, true)
     }
     const role = found(
-      db.staff.staffAssignment({ tenantId: tenant, assignmentId: plan.assignment_id, spaceId: scope }),
+      this.#staffStore.staffAssignment({
+        tenantId: tenant,
+        assignmentId: plan.assignment_id,
+        spaceId: scope,
+      }),
     )
     const executor = staff.executor(role, true)
     if (plan.recipient !== (role.mode === 'position' ? employee.supervisor : role.principal_id))
@@ -305,7 +317,7 @@ export class StaffPlans {
       spec,
     )
     changed(
-      db.staff.staffAccept({
+      this.#staffStore.staffAccept({
         tenantId: tenant,
         staffId: plan.staff_id,
         planId: plan.plan_id,
@@ -334,13 +346,13 @@ export class StaffPlans {
     if (prior) return receipt(prior, true)
     if (slot < requiredColumn(plan.next_due)) {
       if (
-        this.staff.db.staff.staffPriorSkip({
+        this.#staffStore.staffPriorSkip({
           tenantId: tenant,
           staffId: plan.staff_id,
           planId: key,
           dueMs: slot,
         }) ||
-        this.staff.db.staff.staffSkipped({
+        this.#staffStore.staffSkipped({
           tenantId: tenant,
           staffId: plan.staff_id,
           planId: key,
@@ -354,7 +366,7 @@ export class StaffPlans {
       eligible = !late || (bool(spec, 'catchup') && now - slot < positive(spec, 'hours') * 3_600_000)
     const decision = !eligible ? 'skipped' : late ? 'caught_up' : 'accepted'
     const skip = (time: number, reason: string) =>
-      this.staff.db.staff.staffSkipSlot({
+      this.#staffStore.staffSkipSlot({
         tenantId: tenant,
         staffId: plan.staff_id,
         planId: key,
@@ -366,7 +378,7 @@ export class StaffPlans {
     for (const earlier of schedule.earlier(requiredColumn(plan.next_due), slot)) skip(earlier, 'earlier_slot')
     if (!eligible) skip(slot, bool(spec, 'catchup') ? 'deadline_elapsed' : 'catchup_disabled')
     changed(
-      this.staff.db.staff.staffCursor({
+      this.#staffStore.staffCursor({
         lastSlot: slot,
         nextDue: schedule.next(now),
         lastDecision: decision,
@@ -385,16 +397,20 @@ export class StaffPlans {
       const tenant = id(entry, 'tenant'),
         now = Date.now()
       const ready = db.transaction(() => {
-        db.staff.staffExpirePlans({ tenantId: tenant, expiresMs: now })
-        db.staff.staffExpireCases({ updatedMs: now, tenantId: tenant, expiresMs: now })
-        db.staff.staffOverdueCases({ updatedMs: now, tenantId: tenant, dueMs: now })
-        return db.staff.staffDue({ tenantId: tenant, nextDue: now })
+        this.#staffStore.staffExpirePlans({ tenantId: tenant, expiresMs: now })
+        this.#staffStore.staffExpireCases({ updatedMs: now, tenantId: tenant, expiresMs: now })
+        this.#staffStore.staffOverdueCases({ updatedMs: now, tenantId: tenant, dueMs: now })
+        return this.#staffStore.staffDue({ tenantId: tenant, nextDue: now })
       })
       for (const row of ready) {
         const plan = row.plan_id
         try {
           db.transaction(() => {
-            const current = db.staff.staffPlan({ tenantId: tenant, spaceId: row.space_id, planId: plan })
+            const current = this.#staffStore.staffPlan({
+              tenantId: tenant,
+              spaceId: row.space_id,
+              planId: plan,
+            })
             if (
               !current ||
               current.enabled === 0 ||
@@ -403,7 +419,11 @@ export class StaffPlans {
             )
               return
             const employee = found(
-              db.staff.staffGet({ tenantId: tenant, spaceId: row.space_id, staffId: current.staff_id }),
+              this.#staffStore.staffGet({
+                tenantId: tenant,
+                spaceId: row.space_id,
+                staffId: current.staff_id,
+              }),
             )
             this.due(current, employee, now)
           })
@@ -411,7 +431,7 @@ export class StaffPlans {
           if (!(error instanceof Failure)) throw error
           if (error.status < 500)
             db.transaction(() =>
-              db.staff.staffSuspendPlan({
+              this.#staffStore.staffSuspendPlan({
                 lastDecision: 'review_required',
                 tenantId: tenant,
                 planId: plan,

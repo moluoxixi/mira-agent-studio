@@ -1,3 +1,4 @@
+import type { Access } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
 import {
   Database,
@@ -17,25 +18,27 @@ import {
   shape,
   string,
   text,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { GovernanceJobs } from './services.ts'
-import { VerificationTable } from './table.ts'
 import { synthetic } from './retest.ts'
+import type { GovernanceJobs } from './services.ts'
+import { GovernanceStore } from './store.generated.ts'
+import { VerificationTable } from './table.ts'
 
 export class Quality {
+  readonly #governanceStore: GovernanceStore
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly jobs: GovernanceJobs
-  constructor(db: Database, access: Db03Access, jobs: GovernanceJobs) {
+  constructor(db: Database, access: Access, jobs: GovernanceJobs) {
+    this.#governanceStore = new GovernanceStore(db)
     this.db = db
     this.access = access
     this.jobs = jobs
   }
 
-  handle(actor: Db03Actor, op: string, input: Json) {
+  handle(actor: Actor, op: string, input: Json) {
     if (['quality.list', 'verification.progress', 'verification.batches'].includes(op))
       return this.db.transaction(() => {
         this.access.require(actor, op)
@@ -70,8 +73,8 @@ export class Quality {
       },
     )
   }
-  private read(actor: Db03Actor, op: string, input: Json) {
-    const { db, jobs } = this,
+  private read(actor: Actor, op: string, input: Json) {
+    const { jobs } = this,
       { tenant } = actor
     if (op === 'verification.progress') {
       only(input, 'batchId', 'after')
@@ -80,7 +83,11 @@ export class Quality {
       const after = Object.hasOwn(input, 'after') ? amount(input, 'after') : 0
       return {
         ...this.status(batch, table),
-        items: db.governance.verificationRows({ tenantId: tenant, batchId: batch.batch_id, dataRow: after }),
+        items: this.#governanceStore.verificationRows({
+          tenantId: tenant,
+          batchId: batch.batch_id,
+          dataRow: after,
+        }),
       }
     }
     if (op === 'verification.batches' && Object.hasOwn(input, 'view')) {
@@ -99,7 +106,9 @@ export class Quality {
     const job = id(input, 'jobId')
     const current = jobs.requireJob(actor, job)
     if (op === 'quality.list')
-      return { items: db.governance.qualityList({ tenantId: tenant, jobId: job, actor: actor.actor }) }
+      return {
+        items: this.#governanceStore.qualityList({ tenantId: tenant, jobId: job, actor: actor.actor }),
+      }
     const material = jobs.material(actor, job)
     const files = list(material, 'files', 10000)
       .map(asObject)
@@ -112,7 +121,7 @@ export class Quality {
     return {
       tables: VerificationTable.tables(string(material, 'text')),
       files,
-      items: db.governance
+      items: this.#governanceStore
         .verificationBatches({
           tenantId: tenant,
           jobId: job,
@@ -130,12 +139,12 @@ export class Quality {
         })),
     }
   }
-  private verifyAttempt(actor: Db03Actor, job: string, attempt: string) {
+  private verifyAttempt(actor: Actor, job: string, attempt: string) {
     const row = this.jobs.requireJob(actor, job)
     if (row.attempt_id !== attempt || row.state !== 'succeeded') throw Failure.mismatch()
     return row
   }
-  private submit(actor: Db03Actor, input: Json) {
+  private submit(actor: Actor, input: Json) {
     only(input, 'requestId', 'jobId', 'attemptId', 'category', 'comment')
     const job = id(input, 'jobId'),
       attempt = id(input, 'attemptId')
@@ -147,7 +156,7 @@ export class Quality {
     const feedback = Database.id(),
       caseId = Database.id()
     changed(
-      this.db.governance.qualityFeedback({
+      this.#governanceStore.qualityFeedback({
         tenantId: actor.tenant,
         feedbackId: feedback,
         jobId: job,
@@ -159,7 +168,7 @@ export class Quality {
       }),
     )
     changed(
-      this.db.governance.qualityOpen({
+      this.#governanceStore.qualityOpen({
         tenantId: actor.tenant,
         caseId,
         feedbackId: feedback,
@@ -170,12 +179,14 @@ export class Quality {
     )
     return { caseId, state: 'open', revision: 1 }
   }
-  private readCase(actor: Db03Actor, input: Json) {
-    const row = found(this.db.governance.qualityCase({ tenantId: actor.tenant, caseId: id(input, 'caseId') }))
+  private readCase(actor: Actor, input: Json) {
+    const row = found(
+      this.#governanceStore.qualityCase({ tenantId: actor.tenant, caseId: id(input, 'caseId') }),
+    )
     this.verifyAttempt(actor, row.job_id, row.attempt_id)
     return row
   }
-  private assess(actor: Db03Actor, op: string, input: Json) {
+  private assess(actor: Actor, op: string, input: Json) {
     const row = this.readCase(actor, input)
     const caseId = row.case_id,
       revision = row.revision
@@ -197,9 +208,11 @@ export class Quality {
       score = amount(input, 'score')
       if (score > 100) throw Failure.invalid()
     }
-    changed(this.db.governance.qualityRevise({ state: decision, tenantId: actor.tenant, caseId, revision }))
     changed(
-      this.db.governance.qualityAssess({
+      this.#governanceStore.qualityRevise({ state: decision, tenantId: actor.tenant, caseId, revision }),
+    )
+    changed(
+      this.#governanceStore.qualityAssess({
         tenantId: actor.tenant,
         caseId,
         revision: revision + 1,
@@ -214,7 +227,7 @@ export class Quality {
     if (retest) Object.assign(result, { scope: 'synthetic', sampleId: sample, modelAuthorized: false })
     return result
   }
-  private evidence(actor: Db03Actor, job: string, attempt: string, fileId: string | null, sheet: string) {
+  private evidence(actor: Actor, job: string, attempt: string, fileId: string | null, sheet: string) {
     this.verifyAttempt(actor, job, attempt)
     const material = this.jobs.material(actor, job)
     let source = string(material, 'text'),
@@ -235,7 +248,7 @@ export class Quality {
       answer: digest(answer),
     }
   }
-  private current(actor: Db03Actor, batch: Views['VerificationGetView']) {
+  private current(actor: Actor, batch: Views['VerificationGetView']) {
     const file = batch.file_id === null ? null : batch.file_id
     const evidence = this.evidence(actor, batch.job_id, batch.attempt_id, file, batch.sheet)
     if (
@@ -246,7 +259,7 @@ export class Quality {
       throw Failure.mismatch()
     return evidence
   }
-  private start(actor: Db03Actor, input: Json) {
+  private start(actor: Actor, input: Json) {
     only(
       input,
       'requestId',
@@ -270,7 +283,7 @@ export class Quality {
     if (first > last || last > evidence.table.size) throw Failure.invalid()
     const key = Database.id()
     changed(
-      this.db.governance.verificationStart({
+      this.#governanceStore.verificationStart({
         tenantId: actor.tenant,
         batchId: key,
         jobId: job,
@@ -289,20 +302,20 @@ export class Quality {
       }),
     )
     const batch = found(
-      this.db.governance.verificationGet({ tenantId: actor.tenant, batchId: key, actor: actor.actor }),
+      this.#governanceStore.verificationGet({ tenantId: actor.tenant, batchId: key, actor: actor.actor }),
     )
     return this.run(actor, input, batch, evidence.table)
   }
-  private batch(actor: Db03Actor, input: Json) {
+  private batch(actor: Actor, input: Json) {
     return found(
-      this.db.governance.verificationGet({
+      this.#governanceStore.verificationGet({
         tenantId: actor.tenant,
         batchId: id(input, 'batchId'),
         actor: actor.actor,
       }),
     )
   }
-  private resume(actor: Db03Actor, op: string, input: Json) {
+  private resume(actor: Actor, op: string, input: Json) {
     const batch = this.batch(actor, input)
     const { table } = this.current(actor, batch)
     const revision = batch.revision
@@ -317,7 +330,7 @@ export class Quality {
     const fields = table.correction(dataRow)
     const ref = this.access.putContent(actor, 'verification.correction', fields)
     changed(
-      this.db.governance.verificationFact({
+      this.#governanceStore.verificationFact({
         tenantId: actor.tenant,
         batchId: batch.batch_id,
         dataRow,
@@ -332,7 +345,7 @@ export class Quality {
     this.advance(batch, batch.next_row)
     return { dataRow, revision: revision + 1, fields }
   }
-  private run(actor: Db03Actor, input: Json, batch: Views['VerificationGetView'], table: VerificationTable) {
+  private run(actor: Actor, input: Json, batch: Views['VerificationGetView'], table: VerificationTable) {
     const size = Object.hasOwn(input, 'batchSize') ? positive(input, 'batchSize') : 20
     if (size > 1000) throw Failure.invalid()
     const first = batch.next_row,
@@ -341,7 +354,7 @@ export class Quality {
     for (let row = first; row <= last; row++) {
       const fact = table.check(row)
       changed(
-        this.db.governance.verificationFact({
+        this.#governanceStore.verificationFact({
           tenantId: actor.tenant,
           batchId: batch.batch_id,
           dataRow: row,
@@ -357,7 +370,7 @@ export class Quality {
     this.advance(batch, last + 1)
     return this.status(
       found(
-        this.db.governance.verificationGet({
+        this.#governanceStore.verificationGet({
           tenantId: actor.tenant,
           batchId: batch.batch_id,
           actor: actor.actor,
@@ -368,7 +381,7 @@ export class Quality {
   }
   private advance(batch: Views['VerificationGetView'], next: number) {
     changed(
-      this.db.governance.verificationAdvance({
+      this.#governanceStore.verificationAdvance({
         nextRow: next,
         tenantId: batch.tenant_id,
         batchId: batch.batch_id,
@@ -385,7 +398,7 @@ export class Quality {
       totalRows = batch.total_rows,
       remaining = last - next + 1
     const counts = Object.fromEntries(
-      this.db.governance
+      this.#governanceStore
         .verificationCounts({ tenantId: batch.tenant_id, batchId })
         .map((row) => [row.state, row.total]),
     )

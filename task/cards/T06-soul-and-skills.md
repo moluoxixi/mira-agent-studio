@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03Content](../../apps/api-java/src/main/java/io/mira/platform/Db03Content.java) 处理草稿、差异和版本冻结，[SkillPackage](../../apps/api-java/src/main/java/io/mira/platform/assets/SkillPackage.java) 校验整包。Hono 对照[内容服务](../../apps/api-hono/src/modules/content/public.ts)与[包校验](../../apps/api-hono/src/modules/content/skill-package.ts)。
+- Java 的 [Content](../../apps/api-java/src/main/java/io/mira/platform/content/Content.java) 处理草稿、差异和版本冻结，[SkillPackage](../../apps/api-java/src/main/java/io/mira/platform/assets/SkillPackage.java) 校验整包。Hono 对照[内容服务](../../apps/api-hono/src/modules/content/content.ts)与[包校验](../../apps/api-hono/src/modules/content/skill-package.ts)。
 - [Soul 编辑器](../../apps/web/src/modules/resources/prompts/pages/platform/index.vue)和[Skill 编辑器](../../apps/web/src/modules/resources/skills/pages/platform/index.vue)共用[版本操作](../../apps/web/src/modules/resources/catalog/composables/useAssetDesk.ts)，文件树沿用[领域规则](../../packages/domain/src/skill-files.ts)。回归核对[文件限制](../../apps/api-java/src/test/java/io/mira/platform/assets/SkillPackageTest.java)、[SOUL.md 字节往返](../../apps/web/src/modules/resources/prompts/soul.test.ts)、[显式删除](../../apps/web/src/modules/resources/skills/platformFiles.test.ts)与[发布后重开](../../tests/platform/db03-assets.test.mjs)。
 
 ## 存储、接口与约束

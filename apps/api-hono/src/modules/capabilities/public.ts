@@ -1,14 +1,14 @@
-export { Db03Capabilities } from './service.ts'
 export {
-  reference,
-  recordCapability,
   capabilityBatch,
   capabilityPageSize,
-  recordSnapshot,
-  type Fact,
-  localFact,
+  deploymentFact,
   knowledgeFact,
+  localFact,
   offerFact,
-  deploymentChanged,
+  recordCapability,
+  recordSnapshot,
+  reference,
   withdrawCapabilities,
+  type Fact,
 } from './events.ts'
+export { Capabilities } from './service.ts'

@@ -114,9 +114,9 @@
 - [创作与采纳](../../../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue`
 - [版本冻结](../../../../packages/contracts/src/tool-binding.ts)　`packages/contracts/src/tool-binding.ts`
 - [组合匹配](../../../../packages/domain/src/capability-plan.ts)　`packages/domain/src/capability-plan.ts`
-- [Java 发布检查](../../../../apps/api-java/src/main/java/io/mira/platform/AgentPlan.java)　`apps/api-java/src/main/java/io/mira/platform/AgentPlan.java`
+- [Java 发布检查](../../../../apps/api-java/src/main/java/io/mira/platform/release/AgentPlan.java)　`apps/api-java/src/main/java/io/mira/platform/release/AgentPlan.java`
 - [Hono 发布检查](../../../../apps/api-hono/src/modules/release/plan.ts)　`apps/api-hono/src/modules/release/plan.ts`
-- [Java 执行](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java`
+- [Java 执行](../../../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeTurns.java)　`apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeTurns.java`
 - [Hono 执行](../../../../apps/api-hono/src/modules/runtime/turns.ts)　`apps/api-hono/src/modules/runtime/turns.ts`
 - [网关投递](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
 - [节点回执](../../../../apps/executor/src/journal/worker-log.ts)　`apps/executor/src/journal/worker-log.ts`

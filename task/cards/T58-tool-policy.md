@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[动作策略](../../packages/contracts/src/tool-policy.ts)和 [Java 策略](../../apps/api-java/src/main/java/io/mira/platform/tools/Db03ToolPolicy.java)按已核操作确定确认与复核要求。[订单复核页](../../apps/web/src/modules/management/gateway/components/OrderReview/index.vue)展示原单内容。[Java 原单](../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)和 [Hono 原单](../../apps/api-hono/src/modules/enterprise/orders.ts)衔接本人确认与续办。G 在[订单审核](../../services/gateway/src/onboarding-orders.ts)和[调度](../../services/gateway/src/dispatch.ts)时复核最终参数、审批记录和调用资格。
+[动作策略](../../packages/contracts/src/tool-policy.ts)和 [Java 策略](../../apps/api-java/src/main/java/io/mira/platform/tools/ToolPolicy.java)按已核操作确定确认与复核要求。[订单复核页](../../apps/web/src/modules/management/gateway/components/OrderReview/index.vue)展示原单内容。[Java 原单](../../apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java)和 [Hono 原单](../../apps/api-hono/src/modules/enterprise/orders.ts)衔接本人确认与续办。G 在[订单审核](../../services/gateway/src/onboarding-orders.ts)和[调度](../../services/gateway/src/dispatch.ts)时复核最终参数、审批记录和调用资格。
 
 ## 存储、接口与红线
 

@@ -4,6 +4,8 @@
 
 [业务设计](../docs/设计/AI辅助创建与能力匹配.md) · [存储与接口](../docs/设计/评审稿/能力目录与创作契约.md) · [对象化规则](../.agents/rules/data-access.md) · [多角度评审](../docs/设计/方案多维度审核报告.md#creation-review) · [AI01–AI27](05-ai-creation-and-data-access.md) · [交付规则](#rules)
 
+控制面任务按[数据与契约附表](../docs/设计/技术设计/22-工程索引/03-数据与契约.md)定位双端仓储，在[领域边界](../.agents/rules/data-access.md#ownership)内完成变更。操作与直接调用者见[操作清单](evidence/db03/操作清单.csv)。
+
 <a id="ai-cards"></a>
 
 ## 新增 27 卡的实施顺序
@@ -37,7 +39,7 @@
 | [T53 迁移任务、租约和协作的原子读写](cards/T53-runtime-repositories.md) | 执行与协作 | `T50`、`T46`、`T13`、`T29` | [AI04](05-ai-creation-and-data-access.md#ai04) |
 | [T54 核对企业原单、岗位事项和结算](cards/T54-business-repositories.md) | 业务与计量 | `T50`、`T24`、`T30`、`T47` | [AI05](05-ai-creation-and-data-access.md#ai05) |
 | [T55 迁移核验、材料与网页并验证恢复](cards/T55-governance-repositories.md) | 治理与恢复 | `T50`、`T33`、`T47` | [AI06](05-ai-creation-and-data-access.md#ai06) |
-| [T56 清理独立服务与保留业务模块的无用读写](cards/T56-service-repositories.md) | 独立服务与存储 | `T50`、`T09`、`T23`、`T74`、`T75` | [AI07](05-ai-creation-and-data-access.md#ai07) |
+| [T56 清理独立服务的无用读写](cards/T56-service-repositories.md) | 独立服务与存储 | `T50`、`T09`、`T23`、`T74`、`T75` | [AI07](05-ai-creation-and-data-access.md#ai07) |
 
 ### 通用工具与发布上限
 
@@ -90,7 +92,7 @@
 | Java 控制面、工作台、独立网关、Fast | 37 | 从 [T43](cards/T43-java-release.md) 反查，含本卡。按申报组合单独核实，缺实机证据可交隔离结果，不能签真实运行 |
 | 阿里云极速版与 AgenticFS | 4 | [T40](cards/T40-aliyun-reconcile.md)、[T41](cards/T41-aliyun-agenticfs.md)、[T42](cards/T42-aliyun-custody.md) 离线先行。[T19](cards/T19-deferred-aliyun-sandbox.md) 待 AgenticFS 与原生引擎组合联验。它和 Fast 共用执行协议，双方不互为前置 |
 | 专项准备单、个人网页、AI 编辑 | 3 | [T28](cards/T28-intake.md)、[T16](cards/T16-personal-web-and-ai-dashboard.md)、[T34](cards/T34-site-ai-edit.md) 分别按能力开放。已选则追加到安装验收，关闭时验证不可越权进入 |
-| Hono 独立业务与双端对照 | 5 | [T44](cards/T44-hono-install.md)、[T45](cards/T45-hono-resources.md)、[T46](cards/T46-hono-execution.md)、[T47](cards/T47-hono-operations.md)、[T18](cards/T18-hono-backend-and-full-e2e.md) 已获本地实施授权。按 [DB03 独立安装](../platform/v1/db03.md)复核同一组样本。现场另验，未配置时仅 `GET /healthz` |
+| Hono 独立业务与双端对照 | 5 | [T44](cards/T44-hono-install.md)、[T45](cards/T45-hono-resources.md)、[T46](cards/T46-hono-execution.md)、[T47](cards/T47-hono-operations.md)、[T18](cards/T18-hono-backend-and-full-e2e.md) 已获本地实施授权。按 [DB03 独立安装](../spec/control/db03.md)复核同一组样本。现场另验，未配置时仅 `GET /healthz` |
 | 独立身份产品 | 1 | 选用自建签发端时由 [T49](cards/T49-identity-provider.md) 交付，第三方身份源走同组消费端验收 |
 
 这 50 张卡按直接依赖组织，阶段列用于派单。[逐卡验收结果](本地验收.md#cards)区分本机实现、协议模拟与待现场核验。原 T01–T19 的路径保留，职责变更从[分域入口](#acceptance)查。
@@ -209,7 +211,7 @@
 
 | 容易同时改动的位置 | 合入规则 |
 |---|---|
-| `platform/v1/`、`Db03Server.java`、`bootstrap/platform.ts` | T00 确立装配入口。各卡按域交付契约和迁移，串行登记版本、路由与摘要，每次重开验证 |
+| `spec/control/`、`ControlServer.java`、`bootstrap/platform.ts` | T00 确立装配入口。各卡按域交付契约和迁移，串行登记版本、路由与摘要，每次重开验证 |
 | 工作台路由、菜单、公共状态 | T03 维护导航与深链。业务卡交付领域页及权限样例，按入口逐个注册，回归直接访问与刷新 |
-| `Db03RuntimeLease`、`runtime/leases.ts`、节点回执日志与工作区头 | T36 负责领取和租约，T37 接保存，T38 接原生恢复。厂商卡只在执行包内适配，合入复跑丢响应、换代与旧写拒绝 |
+| `RuntimeLease`、`runtime/leases.ts`、节点回执日志与工作区头 | T36 负责领取和租约，T37 接保存，T38 接原生恢复。厂商卡只在执行包内适配，合入复跑丢响应、换代与旧写拒绝 |
 | `services/gateway`、门户与工作台确认 | T07 定入口，T08 定票据，T23 与 T09 分别交并发和业务原单，T24 只接工作台。共享写入点串行合入，复跑原单与撤权 |

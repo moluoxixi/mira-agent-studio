@@ -1,1 +1,2 @@
-export { Db03Staff } from './service.ts'
+export { StaffHistory } from './history.ts'
+export { Staff } from './service.ts'

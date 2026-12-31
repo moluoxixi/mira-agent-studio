@@ -19,7 +19,8 @@ function inputs() {
   return {
     source: sourceDigest(),
     web: digest(web),
-    db03: hash('platform/v1/migrations/db03/manifest.json'),
+    db03: hash('spec/control/manifest.json'),
+    capabilities: hash('spec/control/capabilities.json'),
     java: hash('apps/api-java/target/mira-api-java.jar'),
     built: digest(servers),
     gateway: digest(buildManifest('services/gateway/src')),

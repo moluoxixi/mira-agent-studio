@@ -10,12 +10,14 @@
 | --- | --- | --- |
 | Vue 开发 | `npm run dev` | Vite 单独启动前端。需要登录或业务数据时使用 Java 工作台。 |
 | Hono | `npm run dev:hono` 热重载，`npm start` 或 `npm run start:hono` 普通启动 | 默认监听 `127.0.0.1:4311`，未配置时仅提供 [GET /healthz](http://127.0.0.1:4311/healthz)。通过 `MIRA_HONO_PORT` 改端口。 |
-| DB03 本地独立安装 | 按[空库初始化与权限配置](platform/v1/db03.md)选择 Java 或 Hono | 分别配置 SQLite、独立见证和安装密钥。启用 `access` 后由所选后端托管同一份工作台构建。 |
+| DB03 本地独立安装 | 按[空库初始化与权限配置](spec/control/db03.md)选择 Java 或 Hono | 分别配置 SQLite、独立见证和安装密钥。启用 `access` 后由所选后端托管同一份工作台构建。 |
 | Java 工作台 | 按[授权部署与联验](docs/授权部署与联验.md)构建，执行 `npm run authorization -- init java` 首装，再执行 `npm run authorization -- java` 或双击 [启动 Mira.command](启动%20Mira.command) | 默认访问 [127.0.0.1:58150](http://127.0.0.1:58150/)，依赖 JDK 21、Maven 3.9 和独立仓储工程。 |
 | Hono 工作台 | `npm run authorization -- init hono` 后执行 `npm run authorization -- hono` | 默认访问 [127.0.0.1:58160](http://127.0.0.1:58160/)，与 Java 使用不同安装、密钥、数据库和见证。 |
 | 构建与测试 | `npm run build` 后用 `npm run start:built` 启动 Hono。`npm test` 跑常规回归，`npm run platform:verify` 和 `npm run authorization:verify` 分别验证平台与授权 | [测试入口](docs/设计/技术设计/22-工程索引/05-测试入口.md)列出各套件。[本轮回归](task/本轮本地验收.md) · [工程检查](task/本轮本地验收.md#engineering) · [能力匹配](task/本轮本地验收.md#matching) · [现场待验项](task/本轮本地验收.md#pending) · [原 50 卡记录](task/本地验收.md)。 |
 
-NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、协议客户端及[本机备份与恢复](scripts/data.ts)、[中心备份与恢复](scripts/central.ts)所需代码。原库不会自动迁移。Java 是当前正式入口。DB03 两端分库部署，不转发业务请求，不能共用安装。
+Java 是正式控制面，Hono 可独立安装。两个后端使用同一份[控制面契约](spec/control/README.md)，各自持有独立数据库、密钥与见证。部署先核对[能力依赖](spec/control/capabilities.json)和[迁移清单](spec/control/manifest.json)，备份与恢复见[同安装隔离恢复](spec/control/operations.md)。
+
+**控制面代码导航**　从 [Java 业务装配](apps/api-java/src/main/java/io/mira/platform/http/BusinessModules.java)与 [Hono 业务装配](apps/api-hono/src/bootstrap/platform.ts)查找领域服务。两端按同一[领域映射](platform/tools/db03-domains.ts)生成模块私有仓储。查询定义、仓储文件和迁移顺序可在[数据与契约附表](docs/设计/技术设计/22-工程索引/03-数据与契约.md)逐项对照。
 
 ## 产品与部署资料
 
@@ -41,7 +43,7 @@ NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、�
 
 ### 早期联调资料
 
-[企业部署与接入](platform/README.md) · [平台任务与验收条件](task/01-identity-and-space.md#ba) · [知识库适配表](platform/v1/providers.md) · [独立库存系统](platform/v1/inventory.md) · [阿里云沙箱接口模拟](platform/tools/aliyun-sandbox/README.md)
+[平台工具](platform/README.md) · [平台任务与验收条件](task/01-identity-and-space.md#ba) · [知识库适配表](spec/control/providers.md) · [独立库存系统](docs/授权部署与联验.md#可选的仓储授权配置) · [阿里云沙箱接口模拟](platform/tools/aliyun-sandbox/README.md)
 
 ## 查看任务进度和恢复记录
 
@@ -56,7 +58,7 @@ NestJS 和原 HTTP 入口已移除。`apps/api` 保留独立业务、存储、�
 - [平台演进方案（按模块交付）](docs/设计/平台演进方案.md) 和[方案多维度审核报告](docs/设计/方案多维度审核报告.md) 记录过往交付目标。当前实现范围见本页开头。
 - [企业接入后的数据库方案](docs/设计/评审稿/企业接入数据库设计.md)按已定 5.1 C 分批，按 DB03 目标模型实施，共 185 项。独立权限产品另计。[查看实施清单](docs/设计/评审稿/分阶段实施清单.md)。
 - [项目技术全景](docs/设计/技术设计/00-项目全景/README.md) 从运行进程、数据归属和系统边界讲起。[技术速览](docs/设计/技术设计/00-项目全景/技术速览.md) 提供请求、SSE 事件样例、执行协议和断线恢复路径。
-- [技术设计网页版](docs/设计/技术设计/index.html) 及 [技术卷 PDF](docs/设计/技术设计/Mira-技术设计.pdf) 包含工程结构、配置与存储映射、接口、表字段、部署参数和测试入口。
+- [技术设计网页版](docs/设计/技术设计/index.html) 及 [技术卷 PDF](docs/设计/技术设计/Mira-技术设计.pdf) 包含工程结构、能力依赖、接口路径、迁移清单、部署参数和测试入口。
 - [交互设计网页版](docs/设计/交互设计/index.html) 及 [交互卷 PDF](docs/设计/交互设计/Mira-交互设计.pdf) 从用户的目标、页面、操作与反馈展开。看完整示例可直接进入 [业务全流程](docs/设计/交互设计/13-业务全流程/README.md)。
 
 ## 历史版本的首次体验

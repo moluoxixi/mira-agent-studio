@@ -70,9 +70,9 @@
 - [发布审核](../../../../apps/web/src/modules/management/reviews/pages/db03/index.vue)　`apps/web/src/modules/management/reviews/pages/db03/index.vue`
 - [网关审核](../../../../apps/web/src/modules/management/gateway/components/OrderReview/index.vue)　`apps/web/src/modules/management/gateway/components/OrderReview/index.vue`
 - [任务取消](../../../../apps/web/src/modules/workbench/tasks/pages/db03/index.vue)　`apps/web/src/modules/workbench/tasks/pages/db03/index.vue`
-- [Java 企业操作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Enterprise.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Enterprise.java`
+- [Java 企业操作](../../../../apps/api-java/src/main/java/io/mira/platform/enterprise/Enterprise.java)　`apps/api-java/src/main/java/io/mira/platform/enterprise/Enterprise.java`
 - [Hono 企业操作](../../../../apps/api-hono/src/modules/enterprise/service.ts)　`apps/api-hono/src/modules/enterprise/service.ts`
-- [Java 订单](../../../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)　`apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java`
+- [Java 订单](../../../../apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java)　`apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java`
 - [Hono 订单](../../../../apps/api-hono/src/modules/enterprise/orders.ts)　`apps/api-hono/src/modules/enterprise/orders.ts`
 - [网关发送](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
 - [原单回归](../../../../tests/platform/db03-enterprise.test.mjs)　`tests/platform/db03-enterprise.test.mjs`

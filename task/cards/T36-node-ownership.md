@@ -11,9 +11,9 @@
 
 ## 代码落点与分工
 
-- [Java](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)和 [Hono](../../apps/api-hono/src/modules/runtime/leases.ts)按[运行域查询与命令](../../platform/v1/migrations/db03/runtime/queries.json)处理领取、双租约续期、原申请核对和清理权接管。接管仅授权核对与收尾。
+- [Java](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java)和 [Hono](../../apps/api-hono/src/modules/runtime/leases.ts)按[运行域查询与命令](../../spec/control/domains/runtime/queries.json)处理领取、双租约续期、原申请核对和清理权接管。接管仅授权核对与收尾。
 - [独立节点](../../apps/executor/src/transport/db03-runtime.ts)依[执行契约](../../packages/contracts/src/execution.ts)和[签名校验](../../packages/runner/src/runtime-wire.ts)限制可执行时段。[本机资源记录](../../apps/executor/src/transport/rehearsal-host.ts)与[回执日志](../../apps/executor/src/journal/worker-log.ts)供重启后核对。
-- [并发领取与断电回归](../../tests/platform/node-executor.test.mjs)核对唯一终态。[Java 时钟用例](../../apps/api-java/src/test/java/io/mira/platform/Db03RuntimeTest.java)与[执行包时钟用例](../../packages/runner/src/runtime-wire.test.ts)分别验证租约边界。[双端运行测试](../../tests/platform/db03-runtime.test.mjs)核对每次状态转换的申请、双租约和当前持有人。
+- [并发领取与断电回归](../../tests/platform/node-executor.test.mjs)核对唯一终态。[Java 时钟用例](../../apps/api-java/src/test/java/io/mira/platform/runtime/RuntimeTest.java)与[执行包时钟用例](../../packages/runner/src/runtime-wire.test.ts)分别验证租约边界。[双端运行测试](../../tests/platform/db03-runtime.test.mjs)核对每次状态转换的申请、双租约和当前持有人。
 
 常规回归用[受控时钟](../../tests/platform/db03-runtime-clock.mjs)推进 1,200 秒。独立执行器每 25 秒经回环 HTTP 续租，45 次后完成保存，模拟回执丢失并终止节点。到期后由另一节点按原申请收尾，核对双租约换代、版本头和单次结算。另在收到部分正文时拒绝续租，验证在途请求立即停止，旧节点不生成第二次也不再写入。
 

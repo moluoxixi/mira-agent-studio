@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[治理恢复](../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRecovery.java)与 [Hono 恢复](../../apps/api-hono/src/modules/governance/recovery.ts)先行。[Java 创作](../../apps/api-java/src/main/java/io/mira/platform/Db03Authoring.java)和 [Hono 创作](../../apps/api-hono/src/modules/authoring/public.ts)分别迁移准备单、站点、编辑，逐域核验安装条件。
+[治理恢复](../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceRecovery.java)与 [Hono 恢复](../../apps/api-hono/src/modules/governance/recovery.ts)先行。[Java 创作](../../apps/api-java/src/main/java/io/mira/platform/authoring/Authoring.java)和 [Hono 创作](../../apps/api-hono/src/modules/authoring/public.ts)分别迁移准备单、站点、编辑，逐域核验安装条件。
 
 ## 存储、接口与红线
 

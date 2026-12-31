@@ -11,7 +11,7 @@ AI 编辑期间访客继续看到原发布版，作者能从旧版另存新稿�
 
 ## 代码落点与分工
 
-- [Java 编辑](../../apps/api-java/src/main/java/io/mira/platform/Db03AuthoringEdit.java)和 [Hono 编辑](../../apps/api-hono/src/modules/authoring/edit.ts)核基版、期限和模型权限，保存候选。[Java 隔离执行](../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeIsolation.java)与 [Hono 隔离执行](../../apps/api-hono/src/modules/runtime/isolation.ts)负责预留和释放占用。[看板编辑页](../../apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue)将另存新稿与审核发布分开。
+- [Java 编辑](../../apps/api-java/src/main/java/io/mira/platform/authoring/AuthoringEdit.java)和 [Hono 编辑](../../apps/api-hono/src/modules/authoring/edit.ts)核基版、期限和模型权限，保存候选。[Java 隔离执行](../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeIsolation.java)与 [Hono 隔离执行](../../apps/api-hono/src/modules/runtime/isolation.ts)负责预留和释放占用。[看板编辑页](../../apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue)将另存新稿与审核发布分开。
 - 用[编辑与回滚用例](../../tests/platform/db03-sites.test.mjs)和[候选到期测试](../../apps/web/src/modules/resources/authoring/composables/useExpiration.test.ts)核对中断、撤权、旧修订和线上版本不变。本机只验证隔离演练，正式开放仍须取得 T17 或 T19 对应组合的编辑隔离证明。
 
 ## 存储、接口与约束

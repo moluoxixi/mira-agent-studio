@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [网关入口](../../services/gateway/src/main.ts)分流[外部 MCP](../../services/gateway/src/mcp.ts)和[内部调用与管理](../../services/gateway/src/internal.ts)。[工具配置](../../services/gateway/src/config.ts)限定工具版本和字段。[Java 管理入口](../../apps/api-java/src/main/java/io/mira/platform/Db03Enterprise.java)按职责裁剪响应，[发件回验](../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)消费单次许可，Hono 对照[回调处理](../../apps/api-hono/src/modules/enterprise/callbacks.ts)。
+- [网关入口](../../services/gateway/src/main.ts)分流[外部 MCP](../../services/gateway/src/mcp.ts)和[内部调用与管理](../../services/gateway/src/internal.ts)。[工具配置](../../services/gateway/src/config.ts)限定工具版本和字段。[Java 管理入口](../../apps/api-java/src/main/java/io/mira/platform/enterprise/Enterprise.java)按职责裁剪响应，[发件回验](../../apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java)消费单次许可，Hono 对照[回调处理](../../apps/api-hono/src/modules/enterprise/callbacks.ts)。
 - [授权编辑器](../../apps/web/src/modules/management/gateway/components/PolicyEditor/index.vue)分开复核工具与策略，[MCP 服务页](../../apps/web/src/modules/resources/mcp/pages/platform/index.vue)展示可用字段。回归核对[双端管理权限](../../tests/platform/db03-enterprise.test.mjs)、[资源地址与工具授权](../../tests/authorization/gateway.test.mjs)和[逐请求隔离](../../tests/authorization/isolation.test.mjs)。
 
 本卡原验收使用库存样本 `/api/mcp/t/{tenantRef}/svc-stock/v1`。后续新增服务按 [T57](T57-generic-mcp.md) 核验确切版本地址。真实企业服务和路由另验。

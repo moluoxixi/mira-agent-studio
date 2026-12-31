@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-在[原稿编辑器](../../apps/web/src/modules/workbench/agent/components/DraftEditor/index.vue)接入[业务要求](../../apps/web/src/modules/workbench/agent/components/BriefEditor/index.vue)、[创建建议](../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)和[匹配方案](../../apps/web/src/modules/workbench/agent/components/MatchingPanel/index.vue)。[Java](../../apps/api-java/src/main/java/io/mira/platform/CreationProposal.java) 与 [Hono](../../apps/api-hono/src/modules/creation/proposal.ts)按[交付说明契约](../../packages/contracts/src/agent-brief.ts)合并已选内容，沿用 [Java 草稿](../../apps/api-java/src/main/java/io/mira/platform/Db03Agents.java)和 [Hono 草稿](../../apps/api-hono/src/modules/release/agents.ts)保存及复核。
+在[原稿编辑器](../../apps/web/src/modules/workbench/agent/components/DraftEditor/index.vue)接入[业务要求](../../apps/web/src/modules/workbench/agent/components/BriefEditor/index.vue)、[创建建议](../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)和[匹配方案](../../apps/web/src/modules/workbench/agent/components/MatchingPanel/index.vue)。[Java](../../apps/api-java/src/main/java/io/mira/platform/creation/CreationProposal.java) 与 [Hono](../../apps/api-hono/src/modules/creation/proposal.ts)按[交付说明契约](../../packages/contracts/src/agent-brief.ts)合并已选内容，沿用 [Java 草稿](../../apps/api-java/src/main/java/io/mira/platform/release/Agents.java)和 [Hono 草稿](../../apps/api-hono/src/modules/release/agents.ts)保存及复核。
 
 ## 存储、接口与红线
 

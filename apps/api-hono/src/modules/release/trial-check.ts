@@ -1,3 +1,4 @@
+import { isToolSet } from '@mira/contracts/tool-binding'
 import {
   isTrialCheck,
   isTrialReport,
@@ -5,7 +6,6 @@ import {
   type TrialIssue,
   type TrialReport,
 } from '@mira/contracts/trial-check'
-import { isToolSet } from '@mira/contracts/tool-binding'
 import {
   asObject,
   digest,
@@ -14,10 +14,10 @@ import {
   list,
   parseObject,
   space,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Enterprise } from '../enterprise/public.ts'
+import type { Enterprise } from '../enterprise/public.ts'
 
 type RecordRow = TrialCheck['pages'][number]['rows'][number] & { store: string }
 const pair = (store: string, sku: string) => store + '/' + sku
@@ -34,7 +34,7 @@ export class TrialJudge {
   private readonly records: RecordRow[] = []
   private readonly outbox: { recipient: string; bodyDigest: string }[] = []
   private readonly unit: string | undefined
-  constructor(sample: Json, run: string, config: Json, a: Db03Actor, enterprise: Db03Enterprise | null) {
+  constructor(sample: Json, run: string, config: Json, a: Actor, enterprise: Enterprise | null) {
     if (!isTrialCheck(sample.check) || !isToolSet(config.tools)) throw Failure.invalid()
     const { binding, pages } = (this.check = sample.check)
     this.report = {

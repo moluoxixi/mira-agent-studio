@@ -12,7 +12,7 @@
 
 ## 代码落点与分工
 
-[原稿创建面板](../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)、[技能页](../../apps/web/src/modules/resources/skills/pages/platform/index.vue)和 [MCP 页](../../apps/web/src/modules/resources/mcp/pages/platform/index.vue)共用[补齐面板](../../apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue)。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03CreationDependencies.java) 和 [Hono](../../apps/api-hono/src/modules/creation/dependencies.ts) 按[子单契约](../../packages/contracts/src/dependencies.ts)和[原稿关联记录](../../platform/v1/migrations/db03/creation/002.sql)核对发起、转交、回读与采纳。
+[原稿创建面板](../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)、[技能页](../../apps/web/src/modules/resources/skills/pages/platform/index.vue)和 [MCP 页](../../apps/web/src/modules/resources/mcp/pages/platform/index.vue)共用[补齐面板](../../apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue)。[Java](../../apps/api-java/src/main/java/io/mira/platform/creation/CreationDependencies.java) 和 [Hono](../../apps/api-hono/src/modules/creation/dependencies.ts) 按[子单契约](../../packages/contracts/src/dependencies.ts)和[原稿关联记录](../../spec/control/domains/creation/002.sql)核对发起、转交、回读与采纳。
 
 ## 存储、接口与红线
 

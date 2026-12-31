@@ -8,7 +8,7 @@
 
 **首次安装。** 本机 Java 入口与已配置的 Hono 分别装配 DB03。Java 缺少安装配置时拒绝启动。Hono 未配置安装时只响应 `GET /healthz`。工作台只认当前部署提供的配置与会话，配置读取失败就在原页重试。
 
-Mira 的两个后端选型面向独立安装。当前正式业务按 Java 申报。本地 Java 与 Hono 按[DB03 手册](../../../../platform/v1/db03.md)各自建库、启动和取证。两端不在一笔业务中互相代理，也不同时持有同一安装的写权。工作台不识别后端技术栈。
+Mira 的两个后端选型面向独立安装。当前正式业务按 Java 申报。本地 Java 与 Hono 按[DB03 手册](../../../../spec/control/db03.md)各自建库、启动和取证。两端不在一笔业务中互相代理，也不同时持有同一安装的写权。工作台不识别后端技术栈。
 
 | 责任 | Java 企业后端 | Hono 后端 | 共同行为 |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Mira 的两个后端选型面向独立安装。当前正式业务按 Java 申报
 | 工程 | 输入和输出 | 不能承担的职责 |
 | --- | --- | --- |
 | `apps/web` | 表单、文件预览、选择、路由、当前身份与空间的可见状态、进度与交付 | 不自行授予访问权，不持有外部系统长期密钥，不裁决业务是否成功 |
-| `apps/api` | 离线业务、存储、协议客户端、备份与恢复 | 不注册 HTTP 路由 |
+| [控制面契约](../../../../spec/control/README.md) | 能力依赖、有序迁移、查询对象与协议 | Java 与 Hono 共读同一份定义，按安装配置分别建库 |
 | `apps/api-hono` | 独立 TypeScript 服务 | 无配置时仅 `GET /healthz`。指定 DB03 安装后开放已装配范围，配置不完整则拒绝启动 |
 | `apps/api-java` | 工作台、授权联验和平台 v1 服务 | 独立管理安装和数据库，不依赖另一个工作台后端 |
 | `apps/executor` | 工作区准备、受控步骤、进度和回收确认、节点日志 | 不直接维护租户业务库，不选择业务身份 |
@@ -45,7 +45,7 @@ Mira 的两个后端选型面向独立安装。当前正式业务按 Java 申报
 | `packages/domain` | 配置、可见性计算、知识权限、Skill 文件、工具规格等跨端规则 | 不挂载页面，不注册 HTTP 路由 |
 | `packages/runner` | 隔离控制、Harness、工作区、租约、节点消息和停机顺序 | 不依赖 Web 表单或业务控制器 |
 
-`apps/api-hono/src/bootstrap` 负责监听，`src/http` 装配 Hono。`apps/api/src/protocols` 保留 A2A 协议客户端。业务库的 `modules` 按业务域提供命令、查询和公开入口。`domain` 放服务端使用的上下文解析和约束。`infrastructure` 管理存储、对象、队列和可观测性。
+Hono 由 `src/bootstrap` 启动，`src/http` 注册路由。两端都在打开控制库前核对[直接前置](../../../../spec/control/capabilities.json)，按[迁移清单](../../../../spec/control/manifest.json)中的顺序执行已启用域的迁移。
 
 ## 02　一次配置请求
 
@@ -89,7 +89,7 @@ Mira 的两个后端选型面向独立安装。当前正式业务按 Java 申报
 
 ![多后端共同契约](04-多后端共同契约.svg)
 
-**安装边界。** 工作台直接访问当前部署，业务请求由本端独立完成。`apps/api` 保留业务库、外部协议客户端及备份工具，不注册 HTTP 路由。两套安装不能互相代理或共用业务数据库。
+**安装边界。** 工作台直接访问当前部署，业务请求由本端独立完成。两套安装不能互相代理或共用业务数据库。
 
 **完整交付**　本期按[申报安装](../../平台演进方案.md#delivery)独立核对初始化、企业身份、工作台状态、资源编辑发布、会话、任务、本人确认、企业进度、执行、业务回执、治理、恢复以及知识库、空间和环境管理。独立 MCP 网关负责业务工具、目标和原单，外部应用可不经过 Mira 直接代办。后端不得借用另一栈实现业务。停用另一后端后，冷启动和后台作业仍须独立完成。工作台、业务规则和验收标准共用，每个后端有自己的模块、构建、升级和回退方式。今后可按相同要求增加实现。部署方配置服务地址和兼容版本。首期每套部署由一套后端负责业务写入、调度与恢复，避免一笔业务被两边重复领取。
 
@@ -141,13 +141,13 @@ Java、Hono 各自对照同一预期，再比较有效权限、拒绝原因、�
 ### 实现入口
 
 - [Java 启动](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)　`apps/api-java/src/main/java/io/mira/platform/Main.java`
-- [DB03 装配](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Application.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Application.java`
-- [Java 请求分派](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Server.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Server.java`
+- [DB03 装配](../../../../apps/api-java/src/main/java/io/mira/platform/http/ControlApplication.java)　`apps/api-java/src/main/java/io/mira/platform/http/ControlApplication.java`
+- [Java 请求分派](../../../../apps/api-java/src/main/java/io/mira/platform/http/ControlServer.java)　`apps/api-java/src/main/java/io/mira/platform/http/ControlServer.java`
 - [Hono 进程](../../../../apps/api-hono/src/bootstrap/main.ts)　`apps/api-hono/src/bootstrap/main.ts`
 - [Hono 安装](../../../../apps/api-hono/src/bootstrap/platform.ts)　`apps/api-hono/src/bootstrap/platform.ts`
 - [Hono 请求分派](../../../../apps/api-hono/src/http/platform.ts)　`apps/api-hono/src/http/platform.ts`
 - [工作台装配](../../../../apps/web/src/main.ts)　`apps/web/src/main.ts`
-- [安装清单](../../../../platform/v1/migrations/db03/manifest.json)　`platform/v1/migrations/db03/manifest.json`
+- [安装清单](../../../../spec/control/manifest.json)　`spec/control/manifest.json`
 - [查询对象编译](../../../../platform/tools/query-objects.ts)　`platform/tools/query-objects.ts`
 - [生成一致性](../../../../tests/architecture/query-objects.test.ts)　`tests/architecture/query-objects.test.ts`
 - [独立安装回归](../../../../scripts/check-platform.mjs)　`scripts/check-platform.mjs`

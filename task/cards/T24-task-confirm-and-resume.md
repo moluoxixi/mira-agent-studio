@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03EnterpriseOrders](../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java) 绑定确认、发件许可和收件事件，[Db03Jobs](../../apps/api-java/src/main/java/io/mira/platform/Db03Jobs.java) 区分回执办结与续算。Hono 对照[原单](../../apps/api-hono/src/modules/enterprise/orders.ts)和[回调](../../apps/api-hono/src/modules/enterprise/callbacks.ts)。网关经[内部入口](../../services/gateway/src/internal.ts)回验并[投递进度](../../services/gateway/src/events.ts)。
+- Java 的 [EnterpriseOrders](../../apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java) 绑定确认、发件许可和收件事件，[Jobs](../../apps/api-java/src/main/java/io/mira/platform/jobs/Jobs.java) 区分回执办结与续算。Hono 对照[原单](../../apps/api-hono/src/modules/enterprise/orders.ts)和[回调](../../apps/api-hono/src/modules/enterprise/callbacks.ts)。网关经[内部入口](../../services/gateway/src/internal.ts)回验并[投递进度](../../services/gateway/src/events.ts)。
 - [任务操作](../../apps/web/src/modules/workbench/tasks/components/JobActions/index.vue)进入[业务回执页](../../apps/web/src/modules/management/business/pages/platform/index.vue)确认和查单。回归核对[页面中断与失权](../../apps/web/tests/integration/mcp/db03-enterprise.integration.ts)、[原单重试](../../tests/platform/db03-retry.test.mjs)、[停机期间回执与续办](../../tests/platform/db03-journey.test.mjs)和[单独撤单](../../tests/platform/db03-enterprise-cancel.test.mjs)。
 
 本地以回环仓储、采购样本和本机执行进程核对，真实企业审批及跨机算力释放仍需现场证据。

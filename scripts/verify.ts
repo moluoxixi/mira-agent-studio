@@ -59,7 +59,7 @@ async function run(
   const display = (line: string) => {
     if (/^\s*not ok /.test(line)) diagnostics = true
     if (/^\s*(ok |# Subtest: )/.test(line)) diagnostics = false
-    if (diagnostics || /^(ok |# (启动 |准备 |真实 HTTPS |已从 Langfuse ))/.test(line)) console.log(line)
+    if (diagnostics || /^(ok |# (启动 |准备 |真实 HTTPS ))/.test(line)) console.log(line)
   }
   proc.stdout.setEncoding('utf8')
   proc.stdout.on('data', (data: string) => {
@@ -118,22 +118,17 @@ if (env.MIRA_DIST) {
   serverFiles = serverManifest(env.MIRA_ACCEPTANCE_BUILD)
   uiFiles = buildManifest(env.MIRA_DIST)
 }
-if (scope !== 'stack') {
-  await run(['scripts/model.ts'])
-  await run(['scripts/model.ts', '--4b'])
-}
+if (scope === 'all') await run(['scripts/model.ts'])
 await run(['scripts/sandbox.ts', '--ensure'])
 if (scope === 'all') {
   await tests('业务规则和接口', 'test')
   await tests('本机推理', 'local')
 }
 if (scope === 'all' || scope === 'isolated') {
-  await tests('隔离策略与真实推理', 'isolated', {
-    MIRA_TEST_SANDBOX: '1',
-  })
+  await tests('隔离策略与节点接管', 'isolated')
 }
 if (scope !== 'isolated') await run(['tests/stack/prepare.ts'])
-if (scope !== 'isolated') await tests('存储、密钥与执行环境', 'stack')
+if (scope !== 'isolated') await tests('验收中断与资源回收', 'stack')
 check(sourceDigest() === sourceSha256, '验收过程中代码或测试有变动，请重跑以取得同一版本的结果。')
 if (env.MIRA_DIST && uiFiles)
   check(matchesBuild(uiFiles, buildManifest(env.MIRA_DIST)), '验收中构建文件有变化，请重新检查。')
@@ -167,11 +162,4 @@ if (target) {
   if (page && html) writeFileSync(page, html, { flag: 'wx', mode: 0o600 })
   console.log('报告已保存到 ' + resolve(page || target))
 }
-console.log(
-  '\n验收完成，' +
-    report.passed +
-    ' / ' +
-    report.total +
-    ' 项通过。' +
-    (scope === 'all' ? '包含同一组本机推理在不同模式下的重复检查。' : ''),
-)
+console.log('\n验收完成，' + report.passed + ' / ' + report.total + ' 项通过。')

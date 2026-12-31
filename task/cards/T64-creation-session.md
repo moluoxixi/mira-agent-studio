@@ -12,13 +12,13 @@
 
 ## 代码落点与分工
 
-助手、技能和 MCP 入口共用[创建面板](../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)、[客户端](../../apps/web/src/modules/workbench/agent/client.ts)和[进度契约](../../packages/contracts/src/creation.ts)。[Java](../../apps/api-java/src/main/java/io/mira/platform/Db03Creation.java) 与 [Hono](../../apps/api-hono/src/modules/creation/creation.ts)按[创建记录](../../platform/v1/migrations/db03/creation/001.sql)组织修订、计费和采纳，复用现有模型连接、预算预留和目标领域保存。
+助手、技能和 MCP 入口共用[创建面板](../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)、[客户端](../../apps/web/src/modules/workbench/agent/client.ts)和[进度契约](../../packages/contracts/src/creation.ts)。[Java](../../apps/api-java/src/main/java/io/mira/platform/creation/Creation.java) 与 [Hono](../../apps/api-hono/src/modules/creation/creation.ts)按[创建记录](../../spec/control/domains/creation/001.sql)组织修订、计费和采纳，复用现有模型连接、预算预留和目标领域保存。
 
 ## 存储、接口与红线
 
 `creation/start`、`read`、`revise`、`cancel`、`generate`、`accept` 按发起人、原空间、创建号、基稿修订和建议批次记录状态。`generate` 分 `prepare` 核价和 `send` 确认发送，只采纳确认差异。保存和处理回执同事务。外部调用独立防重，按处理方、实际传出字段、原付款方和用途预核，发出后未知转待核。
 
-MCP [批次迁移](../../platform/v1/migrations/db03/creation/004.sql)沿用原列。生成批次用带 `mcp:` 前缀的目标与禁令摘要作为 `draft_id`，在同一发起人和空间内查未决调用。采纳只记录选择，[接入表单](../../apps/web/src/modules/resources/mcp/components/OnboardingPanel/index.vue)保留人工修改，沿用 `onboarding/verifyTools` 和 `onboarding/publishService`。
+MCP [批次迁移](../../spec/control/domains/creation/004.sql)沿用原列。生成批次用带 `mcp:` 前缀的目标与禁令摘要作为 `draft_id`，在同一发起人和空间内查未决调用。采纳只记录选择，[接入表单](../../apps/web/src/modules/resources/mcp/components/OnboardingPanel/index.vue)保留人工修改，沿用 `onboarding/verifyTools` 和 `onboarding/publishService`。
 
 ## 必测正反例
 
@@ -28,9 +28,9 @@ MCP [批次迁移](../../platform/v1/migrations/db03/creation/004.sql)沿用原�
 
 ## 完成定义
 
-**本地核对**　[创建面板](../../apps/web/tests/integration/agents/db03-pages.integration.ts)在发送前展示处理方、出站字段和费用，确认后才发送，重开按原创建号核对。[采纳回归](../../tests/platform/db03-model.test.mjs)验证旧批次不能覆盖手改，[预算回归](../../tests/platform/db03-budget.test.mjs)验证未发取消释放预留，已发取消只结算一次，丢回执后重启仍不重复发出。
+**本地核对**　[创建面板](../../apps/web/tests/integration/agents/db03-pages.integration.ts)在发送前展示处理方、出站字段和费用，确认后才发送，重开按原创建号核对。[采纳回归](../../tests/platform/db03-creation.test.mjs)验证旧批次不能覆盖手改，[预算回归](../../tests/platform/db03-budget.test.mjs)验证未发取消释放预留，已发取消只结算一次，丢回执后重启仍不重复发出。
 
-[模型](../../tests/platform/db03-model.test.mjs)、[预算](../../tests/platform/db03-budget.test.mjs)及[工作台](../../tests/platform-ui/db03-workbench.test.mjs)核对创建号与模型原号的对应，断言草稿版本、实耗与未决账。区分手动可编辑、模型不可用和需人工核对。
+[创建](../../tests/platform/db03-creation.test.mjs)、[模型](../../tests/platform/db03-model.test.mjs)、[预算](../../tests/platform/db03-budget.test.mjs)及[工作台](../../tests/platform-ui/db03-workbench.test.mjs)核对创建号与模型原号的对应，断言草稿版本、实耗与未决账。区分手动可编辑、模型不可用和需人工核对。
 
 ```sh
 set -e

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-[Java 账本](../../apps/api-java/src/main/java/io/mira/platform/Db03Budget.java)、[费率与限额](../../apps/api-java/src/main/java/io/mira/platform/Db03Rates.java)、[费用归属](../../apps/api-java/src/main/java/io/mira/platform/Db03Funding.java)和 [Hono 预算模块](../../apps/api-hono/src/modules/budget/public.ts)共用[预算迁移与语句](../../platform/v1/migrations/db03/budget/)。[工作台用量与调额](../../apps/web/src/modules/management/usage/pages/)按权限分开。先跑[并发限额](../../tests/platform/db03-budget.test.mjs)与[代付](../../tests/platform/db03-sponsor.test.mjs)，再从[模型](../../tests/platform/db03-model.test.mjs)和[检索](../../tests/platform/db03-knowledge.test.mjs)复验未知预留和迟到账单。云端保管时长与实际账期须另验。
+[Java 账本](../../apps/api-java/src/main/java/io/mira/platform/budget/Budget.java)、[费率与限额](../../apps/api-java/src/main/java/io/mira/platform/budget/Rates.java)、[费用归属](../../apps/api-java/src/main/java/io/mira/platform/release/Funding.java)和 [Hono 预算模块](../../apps/api-hono/src/modules/budget/public.ts)共用[预算迁移与语句](../../spec/control/domains/budget/)。[工作台用量与调额](../../apps/web/src/modules/management/usage/pages/)按权限分开。先跑[并发限额](../../tests/platform/db03-budget.test.mjs)与[代付](../../tests/platform/db03-sponsor.test.mjs)，再从[模型](../../tests/platform/db03-model.test.mjs)和[检索](../../tests/platform/db03-knowledge.test.mjs)复验未知预留和迟到账单。云端保管时长与实际账期须另验。
 
 <a id="before-charge"></a>
 

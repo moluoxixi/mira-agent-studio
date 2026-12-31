@@ -1,17 +1,18 @@
-import { Failure, type Db03Actor, type Json } from '../core/public.ts'
+import { Failure, type Actor, type Json } from '../core/public.ts'
 import { AccessPolicy } from './access.ts'
 import { Identity } from './identity.ts'
 import { Spaces } from './spaces.ts'
 export type { DeliveryProof } from './delivery.ts'
+export { openJournal } from './journal.ts'
 
 const internal = (session: string) => /^(?:staff:|a2a:|w-)/.test(session)
 
-export class Db03Access extends AccessPolicy {
+export class Access extends AccessPolicy {
   private readonly spaces = new Spaces(this.db, this)
   readonly routes = this.spaces.routes
   private readonly auth = new Identity(this.db, this, this.spaces)
 
-  tenantChoice(actor: Db03Actor, action: string) {
+  tenantChoice(actor: Actor, action: string) {
     return this.auth.tenantChoice(actor, action)
   }
   loginHint(request: Request) {
@@ -26,27 +27,19 @@ export class Db03Access extends AccessPolicy {
   assignment(tenant: string, space: string, assignment: string) {
     return this.auth.assignment(tenant, space, assignment)
   }
-  handle(actor: Db03Actor, operation: string, input: Json) {
+  handle(actor: Actor, operation: string, input: Json) {
     return this.spaces.handle(actor, operation, input)
   }
 
-  async refreshIfExpiring(actor: Db03Actor) {
+  async refreshIfExpiring(actor: Actor) {
     if (this.db.inTransaction()) throw Failure.forbidden()
     if (internal(actor.sessionId)) return
     const now = Date.now()
-    const live = this.db.transaction(() =>
-      this.db.access.accessLive({
-        tenantId: actor.tenant,
-        memberId: actor.actor,
-        sessionId: actor.sessionId,
-        identityEpoch: actor.identityEpoch,
-        expiresMs: now,
-      }),
-    )
+    const live = this.db.transaction(() => this.live(actor, now))
     if (!live) throw Failure.unauthorized()
     if (live.rights_until <= now + 2000) await this.refreshPrincipal(actor)
   }
-  async refreshPrincipal(actor: Db03Actor) {
+  async refreshPrincipal(actor: Actor) {
     if (this.db.inTransaction()) throw Failure.forbidden()
     if (!internal(actor.sessionId)) await this.auth.refreshPrincipal(actor)
     this.db.transaction(() => this.permissions(actor))

@@ -1,17 +1,16 @@
 import { builtin } from '@mira/contracts/tool-binding'
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   changed,
   digest,
   hash,
-  found,
   id,
   positive,
+  requiredColumn,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import { wireDigest } from './gateway.ts'
@@ -28,10 +27,11 @@ import {
   type Ledger,
   type Outcome,
 } from './ledger.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 export type Plan = { call: string; permit: string; revision: number; probe: boolean; payload: string }
 
-export function price(ledger: Ledger, a: Db03Actor, item: Views['EnterpriseOriginalView']) {
+export function price(ledger: Ledger, a: Actor, item: Views['EnterpriseOriginalView']) {
   const tenant = ledger.access.config.tenants.find((t) => t.tenant === a.tenant)
   const prices = tenant?.enterprisePricesE8
   const value = prices && typeof prices === 'object' ? (prices as Json)[item.tool] : undefined
@@ -43,12 +43,13 @@ export function price(ledger: Ledger, a: Db03Actor, item: Views['EnterpriseOrigi
 
 export function reserve(
   ledger: Ledger,
-  a: Db03Actor,
+  a: Actor,
   item: Views['EnterpriseOriginalView'],
   probe: boolean,
   command: string,
   request: string,
 ): Plan {
+  const store = new EnterpriseStore(ledger.db)
   const { db, access, budget, endpoint } = ledger
   const call = item.call_id,
     permit = Database.id()
@@ -103,7 +104,7 @@ export function reserve(
   else if (!probe && item.intent_revision > 0) data.renew = true
   const payload = JSON.stringify(data)
   changed(
-    db.enterprise.enterpriseSend({
+    store.enterpriseSend({
       updatedMs: now,
       tenantId: a.tenant,
       callId: call,
@@ -113,7 +114,7 @@ export function reserve(
   )
   const cost = probe ? 0 : price(ledger, a, item)
   changed(
-    db.enterprise.enterprisePermit({
+    store.enterprisePermit({
       tenantId: a.tenant,
       outboxId: permit,
       callId: call,
@@ -134,7 +135,7 @@ export function reserve(
     const basis =
       site || !db.enabled('jobs')
         ? undefined
-        : found(db.jobs.jobGet({ tenantId: a.tenant, jobId: requiredColumn(item.job_id) })).basis_id
+        : ledger.sources.work.basis(a.tenant, requiredColumn(item.job_id))
     budget.reserve(
       a,
       'enterprise/' + permit,
@@ -149,7 +150,7 @@ export function reserve(
 
 export function envelope(
   ledger: Ledger,
-  a: Db03Actor,
+  a: Actor,
   item: Views['EnterpriseOriginalView'],
   ticket: Views['EnterpriseOriginalEnvelopeView'],
 ): Plan {
@@ -186,7 +187,7 @@ export function checkedRows(answer: Json, fields: string[]) {
   return rows
 }
 
-function stock(ledger: Ledger, a: Db03Actor, item: Views['EnterpriseOriginalView'], answer: Json) {
+function stock(ledger: Ledger, a: Actor, item: Views['EnterpriseOriginalView'], answer: Json) {
   const args = ledger.access.content(a, INPUT, item.input_ref)
   const registration = item.site_request_id ? null : ledger.jobs.toolBinding(a, item.job_id!, item.tool)
   if (registration && !builtin(registration)) {
@@ -204,7 +205,7 @@ function stock(ledger: Ledger, a: Db03Actor, item: Views['EnterpriseOriginalView
 
 function outcomeOf(
   ledger: Ledger,
-  a: Db03Actor,
+  a: Actor,
   item: Views['EnterpriseOriginalView'],
   plan: Plan,
   answer: Json,
@@ -257,25 +258,26 @@ function outcomeOf(
 
 function finish(
   ledger: Ledger,
-  a: Db03Actor,
+  a: Actor,
   item: Views['EnterpriseOriginalView'],
   plan: Plan,
   answer: Json | null,
 ) {
-  const { db } = ledger
-  const permit = db.enterprise.enterpriseLookup({
+  const store = new EnterpriseStore(ledger.db)
+
+  const permit = store.enterpriseLookup({
     tenantId: a.tenant,
     outboxId: plan.permit,
     callId: plan.call,
   })
   changed(
-    db.enterprise.enterpriseDelivered({
+    store.enterpriseDelivered({
       delivery: answer ? 'observed' : 'uncertain',
       tenantId: a.tenant,
       outboxId: plan.permit,
     }),
   )
-  const consumed = db.enterprise.enterpriseConsumed({ tenantId: a.tenant, callId: plan.call }),
+  const consumed = store.enterpriseConsumed({ tenantId: a.tenant, callId: plan.call }),
     action = item.action
   const value: Outcome = {
     state: 'unknown',
@@ -310,7 +312,7 @@ function finish(
   // An event can arrive before the HTTP response. Merge the latest committed
   // revision before deciding how to settle the one claim.
   if (value.operation && writing(action)) {
-    const progress = db.enterprise.enterpriseProgress({
+    const progress = store.enterpriseProgress({
       tenantId: a.tenant,
       installationRef: ledger.endpoint.client,
       callId: plan.call,
@@ -334,7 +336,7 @@ function finish(
     ledger.notify(a, plan.call)
 }
 
-export async function execute(ledger: Ledger, a: Db03Actor, plan: Plan, permission: string): Promise<Json> {
+export async function execute(ledger: Ledger, a: Actor, plan: Plan, permission: string): Promise<Json> {
   const { db, endpoint } = ledger
   const claimed = db.transaction(() => {
     const now = Date.now(),
@@ -345,7 +347,7 @@ export async function execute(ledger: Ledger, a: Db03Actor, plan: Plan, permissi
       ledger.jobs.requireReceipt(a, requiredColumn(item.job_id), item.tool)
     } else ledger.enabled(a, item)
     return (
-      db.enterprise.enterpriseClaim({
+      new EnterpriseStore(db).enterpriseClaim({
         claimedMs: now,
         tenantId: a.tenant,
         outboxId: plan.permit,

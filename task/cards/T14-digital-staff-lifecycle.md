@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 岗位](../../apps/api-java/src/main/java/io/mira/platform/Db03Staff.java)和[事项](../../apps/api-java/src/main/java/io/mira/platform/Db03StaffCases.java)核对试岗交付、主管验收和独立上岗确认。Hono 分别处理[岗位交接](../../apps/api-hono/src/modules/staff/lifecycle.ts)、[事项轮次](../../apps/api-hono/src/modules/staff/cases.ts)和[人工记忆](../../apps/api-hono/src/modules/staff/memory.ts)。
+- [Java 岗位](../../apps/api-java/src/main/java/io/mira/platform/staff/Staff.java)和[事项](../../apps/api-java/src/main/java/io/mira/platform/staff/StaffCases.java)核对试岗交付、主管验收和独立上岗确认。Hono 分别处理[岗位交接](../../apps/api-hono/src/modules/staff/lifecycle.ts)、[事项轮次](../../apps/api-hono/src/modules/staff/cases.ts)和[人工记忆](../../apps/api-hono/src/modules/staff/memory.ts)。
 - [数字员工页](../../apps/web/src/modules/workbench/staff/pages/platform/index.vue)按职责展示事项、记忆和接管提示。[岗位用例](../../tests/platform/db03-staff.test.mjs)和[工作台测试](../../apps/web/src/modules/workbench/staff/plan.test.ts)核对补件沿用事项、旧记忆失效、交接后原派工和私有材料不可用。
 
 ## 存储、接口与约束

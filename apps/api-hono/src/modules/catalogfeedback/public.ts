@@ -1,19 +1,19 @@
 import { isFeedbackInput, type FeedbackInput, type FeedbackRecord } from '@mira/contracts/catalog-maintenance'
 import type { MatchingPlan } from '@mira/contracts/matching'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Matching } from '../matching/public.ts'
+import type { Access } from '../access/public.ts'
+import { type CatalogOps } from '../catalogops/public.ts'
 import {
   Failure,
-  changed,
   conflict,
   digest,
   hash,
   space,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
+import type { Matching } from '../matching/public.ts'
 
 const op = 'creation.feedback'
 const path = (requirementId: string, kind: string) => requirementId + ':' + kind
@@ -21,27 +21,29 @@ const target = (
   item: Pick<MatchingPlan['selections'][number], 'ref' | 'digest'> | { expectedKind: string },
 ) => ('ref' in item ? hash('selection', digest(item.ref), item.digest) : hash('gap', item.expectedKind))
 
-export class Db03CatalogFeedback {
+export class CatalogFeedback {
+  private readonly ops: CatalogOps
   static readonly ROUTES: Routes = { creation: ['feedback'] }
   private readonly db: Database
-  private readonly access: Db03Access
-  private readonly matching: Db03Matching
+  private readonly access: Access
+  private readonly matching: Matching
 
-  constructor(db: Database, access: Db03Access, matching: Db03Matching) {
+  constructor(db: Database, access: Access, matching: Matching, ops: CatalogOps) {
+    this.ops = ops
     this.db = db
     this.access = access
     this.matching = matching
   }
 
-  private batch(a: Db03Actor, input: FeedbackInput) {
+  private batch(a: Actor, input: FeedbackInput) {
     this.access.require(a, op)
     const { creationId, planId } = input
     const plan = this.matching.current(a, creationId, planId)
     const targets = new Map<string, string>()
     for (const item of plan.selections) targets.set(path(item.requirementId, item.ref.kind), target(item))
     for (const item of plan.gaps) targets.set(path(item.requirementId, item.expectedKind), target(item))
-    const scope = { tenantId: a.tenant, spaceId: space(a), actor: a.actor, creationId, planId }
-    const items = this.db.catalogops.catalogOpsFeedback(scope).map((row) => {
+    const scope = { creationId, planId }
+    const items = this.ops.feedback(a, creationId, planId).map((row) => {
       if (
         row.revision !== plan.revision ||
         targets.get(path(row.requirement_id, row.kind)) !== row.target_hash
@@ -52,7 +54,7 @@ export class Db03CatalogFeedback {
     return { scope, plan, targets, items }
   }
 
-  private check(a: Db03Actor, input: FeedbackRecord) {
+  private check(a: Actor, input: FeedbackRecord) {
     const { scope, plan, targets, items } = this.batch(a, input)
     const { requirementId, reason } = input
     const kind = 'ref' in input ? input.ref.kind : input.expectedKind
@@ -69,7 +71,7 @@ export class Db03CatalogFeedback {
     }
   }
 
-  async handle(a: Db03Actor, operation: string, input: Json) {
+  async handle(a: Actor, operation: string, input: Json) {
     if (operation !== op) throw Failure.invisible()
     space(a)
     if (!isFeedbackInput(input)) throw Failure.invalid()
@@ -93,10 +95,7 @@ export class Db03CatalogFeedback {
       input,
       () => {
         const { scope, prior, targetHash, receipt } = this.check(a, input)
-        if (!prior)
-          changed(
-            this.db.catalogops.catalogOpsRecord({ ...scope, ...receipt, targetHash, createdMs: Date.now() }),
-          )
+        if (!prior) this.ops.recordFeedback(a, { ...scope, ...receipt, targetHash })
         return receipt
       },
       op,

@@ -1,30 +1,43 @@
-import { isCapabilityRef, type CapabilityRef, type CapabilityDescription } from '@mira/contracts/capabilities'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Enterprise } from '../enterprise/public.ts'
+import { isCapabilityRef, type CapabilityDescription, type CapabilityRef } from '@mira/contracts/capabilities'
+import type { Access } from '../access/public.ts'
 import {
   Failure,
   found,
   space,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
   type Views,
 } from '../core/public.ts'
+import type { Enterprise } from '../enterprise/public.ts'
 import { deploymentFact, knowledgeFact, localFact, offerFact, summary } from './events.ts'
 import { CapabilityGateway } from './gateway.ts'
+import { CapabilitiesStore } from './store.generated.ts'
 
-type Assets = { allowed(a: Db03Actor, target: string, item: string): Views['CatalogGetView'] }
+type Assets = {
+  assetVersion(
+    a: Actor,
+    kind: 'soul' | 'skill',
+    spaceId: string,
+    assetId: string,
+    revision: number,
+  ): Views['SoulLatestView']
+  transfer(a: Actor, ref: { itemId: string } | { id: string }): Views['CatalogTransferView'] | null
+  allowed(a: Actor, target: string, item: string): Views['CatalogGetView']
+}
 type Knowledge = {
   ready(
-    a: Db03Actor,
+    a: Actor,
     version: number,
     purpose: 'search',
   ): { binding: string | null; source: { title: string }; digest: string }
 }
 type Deployments = {
+  published(q: { tenantId: string; agentId: string; version: number }): Views['AgentReleaseView'] | null
+  grant(tenant: string, basis: string): Views['GrantGetView']
   current(
-    a: Db03Actor,
+    a: Actor,
     id: string,
     purpose: 'chat' | 'delegate',
     continuing: boolean,
@@ -32,16 +45,17 @@ type Deployments = {
 }
 
 type Descriptions = (
-  a: Db03Actor,
+  a: Actor,
   capabilityId: string,
   digest: string,
 ) => CapabilityDescription['description'] | null
 
 /** Consult one complete, current path to the exact resource before disclosing its summary. */
-export class Db03Capabilities {
+export class Capabilities {
+  readonly #capabilitiesStore: CapabilitiesStore
   static readonly ROUTES: Routes = { capabilities: ['describe'] }
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly knowledge: Knowledge | null
   private readonly content: Assets | null
   private readonly gateway: CapabilityGateway | null
@@ -50,17 +64,17 @@ export class Db03Capabilities {
 
   constructor(
     db: Database,
-    access: Db03Access,
+    access: Access,
     content: Assets | null,
     knowledge: Knowledge | null,
-    enterprise: Db03Enterprise | null,
+    enterprise: Enterprise | null,
   ) {
     this.db = db
+    this.#capabilitiesStore = new CapabilitiesStore(db)
     this.access = access
     this.knowledge = knowledge
     this.content = content
     this.gateway = db.enabled('onboarding') ? new CapabilityGateway(db, access, found(enterprise)) : null
-    if (!this.gateway && !content && !knowledge) throw Failure.invalid()
   }
   attach(deployments: Deployments) {
     this.deployments = deployments
@@ -68,26 +82,26 @@ export class Db03Capabilities {
   attachDescriptions(descriptions: Descriptions) {
     this.descriptions = descriptions
   }
-  reviewed(a: Db03Actor, result: CapabilityDescription) {
+  reviewed(a: Actor, result: CapabilityDescription) {
     const approval = this.descriptions?.(a, result.capabilityId, result.definition.digest)
     if (approval) result.description = approval
     return result
   }
 
-  handle(a: Db03Actor, operation: string, input: Json) {
+  handle(a: Actor, operation: string, input: Json) {
     if (operation !== 'capabilities.describe') throw Failure.invisible()
     return this.describe(a, input)
   }
-  async syncGateway(a: Db03Actor) {
+  async syncGateway(a: Actor) {
     return this.gateway ? this.gateway.sync(a) : false
   }
 
-  async lookupGateway(a: Db03Actor, refs: CapabilityRef[]) {
+  async lookupGateway(a: Actor, refs: CapabilityRef[]) {
     if (!refs.length || !this.gateway) return new Map<string, CapabilityDescription>()
     return this.gateway.lookup(a, refs)
   }
 
-  async lookup(a: Db03Actor, refs: CapabilityRef[]) {
+  async lookup(a: Actor, refs: CapabilityRef[]) {
     const results = await this.lookupGateway(a, refs)
     if (this.descriptions && results.size)
       this.db.transaction(() => {
@@ -96,7 +110,7 @@ export class Db03Capabilities {
     return results
   }
 
-  async describe(a: Db03Actor, ref: unknown, lookupOnly = false): Promise<CapabilityDescription> {
+  async describe(a: Actor, ref: unknown, lookupOnly = false): Promise<CapabilityDescription> {
     if (!isCapabilityRef(ref)) throw Failure.invalid()
     const scope = space(a)
     const guard = () => {
@@ -129,7 +143,7 @@ export class Db03Capabilities {
     }
   }
 
-  local(a: Db03Actor, ref: CapabilityRef) {
+  local(a: Actor, ref: CapabilityRef) {
     this.access.require(a, 'capabilities.describe')
     switch (ref.kind) {
       case 'skill':
@@ -144,29 +158,21 @@ export class Db03Capabilities {
     }
   }
 
-  private author(a: Db03Actor) {
+  private author(a: Actor) {
     return this.deployments !== null && this.access.permissions(a).has('agents.save')
   }
 
-  private version(a: Db03Actor, kind: 'soul' | 'skill', spaceId: string, assetId: string, revision: number) {
-    const query = { tenantId: a.tenant, spaceId, assetId, revision }
-    return found(kind === 'skill' ? this.db.content.skillVersion(query) : this.db.content.soulVersion(query))
-  }
-
-  private asset(a: Db03Actor, ref: Extract<CapabilityRef, { kind: 'skill' | 'soul' }>) {
+  private asset(a: Actor, ref: Extract<CapabilityRef, { kind: 'skill' | 'soul' }>) {
     const content = found(this.content)
     const { kind, version } = ref
     const target = { tenantId: a.tenant, spaceId: space(a) }
-    const transfer =
-      'itemId' in ref
-        ? this.db.content.catalogAccepted({ ...target, itemId: ref.itemId })
-        : this.db.content.catalogTransfer({ ...target, localId: ref.id })
+    const transfer = content.transfer(a, ref)
     if (transfer && transfer.state !== 'installed') throw Failure.invisible()
     const rights = this.access.permissions(a)
     const bind = this.author(a) && rights.has('catalog.resolve')
     if ('id' in ref && (!transfer || transfer.delivery_mode === 'copy')) {
       this.access.require(a, kind + 's.list')
-      const asset = this.version(a, kind, target.spaceId, ref.id, version)
+      const asset = content.assetVersion(a, kind, target.spaceId, ref.id, version)
       const fact = localFact(this.db, a, kind, ref.id, version, asset.title, asset.digest)
       return summary(this.db, fact, ref, transfer ? 'copy' : 'local', bind)
     }
@@ -179,7 +185,7 @@ export class Db03Capabilities {
       (transfer && transfer.delivery_mode !== offer.delivery_mode)
     )
       throw Failure.invisible()
-    const asset = this.version(a, kind, offer.space_id, offer.asset_id, version)
+    const asset = content.assetVersion(a, kind, offer.space_id, offer.asset_id, version)
     if (offer.asset_digest !== asset.digest || offer.title !== asset.title) throw Failure.invisible()
     const mode = offer.delivery_mode
     if (mode !== 'copy' && mode !== 'shared' && mode !== 'reference') throw Failure.invisible()
@@ -200,7 +206,7 @@ export class Db03Capabilities {
     )
   }
 
-  private source(a: Db03Actor, ref: Extract<CapabilityRef, { kind: 'knowledge' | 'service' }>) {
+  private source(a: Actor, ref: Extract<CapabilityRef, { kind: 'knowledge' | 'service' }>) {
     this.access.require(a, 'knowledge.status')
     this.access.require(a, 'knowledge.search')
     const check = found(this.knowledge).ready(a, ref.version, 'search')
@@ -209,18 +215,18 @@ export class Db03Capabilities {
     return summary(this.db, fact, ref, 'knowledge', this.author(a))
   }
 
-  private agent(a: Db03Actor, ref: Extract<CapabilityRef, { kind: 'agent' }>) {
+  private agent(a: Actor, ref: Extract<CapabilityRef, { kind: 'agent' }>) {
     const deployments = found(this.deployments)
     const { id: agentId, version, basisId } = ref
     const tenantId = a.tenant
     if (!basisId) {
       this.access.require(a, 'agents.list')
-      const release = found(this.db.release.agentRelease({ tenantId, agentId, version }))
+      const release = found(deployments.published({ tenantId, agentId, version }))
       if (release.state !== 'active' || release.space_id !== space(a)) throw Failure.invisible()
       const fact = localFact(this.db, a, 'agent', agentId, version, release.title, release.digest)
       return summary(this.db, fact, ref, 'local')
     }
-    const row = found(this.db.release.grantGet({ tenantId, basisId }))
+    const row = found(deployments.grant(tenantId, basisId))
     if (row.agent_id !== agentId || row.version !== version) throw Failure.invisible()
     const delegate = row.purpose === 'delegate'
     if (delegate && this.db.enabled('collaboration')) this.access.require(a, 'agents.collab.list')
@@ -229,5 +235,9 @@ export class Db03Capabilities {
     const selected = deployments.current(a, basisId, row.purpose, false)
     const fact = deploymentFact(this.db, a, row, selected.release)
     return summary(this.db, fact, ref, 'deployment', delegate && this.author(a))
+  }
+
+  fact(q: Readonly<{ tenantId: string; capabilityId: string }>) {
+    return this.#capabilitiesStore.capabilityGet(q)
   }
 }

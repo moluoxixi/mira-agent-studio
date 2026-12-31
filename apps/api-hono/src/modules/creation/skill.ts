@@ -7,7 +7,7 @@ import {
 import { isSkillRequirements, skillRequirementsFile } from '@mira/contracts/skills'
 import { importSkill } from '@mira/domain/skill'
 import { skillIssues } from '@mira/domain/skill-requirements'
-import { plain, type Db03Content } from '../content/public.ts'
+import { plain, type Content } from '../content/public.ts'
 import {
   Failure,
   asObject,
@@ -31,7 +31,7 @@ export type SkillState = {
   skipped?: string[]
 }
 
-export type SkillBase = ReturnType<Db03Content['skillDraft']>
+export type SkillBase = ReturnType<Content['skillDraft']>
 const main = 'SKILL.md'
 export const skillInstruction =
   '仅返回技能提案 JSON，可含 manifest（含 name 和 description 的 SKILL.md 全文）、requirements（schemaVersion=1、vocabularyRevision=1、confirmed=false、items 数组）、files 数组。文件项为 {name,text}、{name,remove:true} 或 {name,from}，仅限 references、assets、examples、tests 下的 md、txt、csv。写明参考、示例、正常和缺失输入的合成用例及禁止动作，不生成执行命令或外部链接。\n'

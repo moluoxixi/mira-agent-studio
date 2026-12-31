@@ -1,7 +1,8 @@
-import { deploymentChanged } from '../capabilities/public.ts'
+import type { Access } from '../access/public.ts'
+import { deploymentFact, recordCapability } from '../capabilities/public.ts'
+import { type Publication } from '../content/public.ts'
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   changed,
@@ -13,17 +14,18 @@ import {
   id,
   ids,
   positive,
+  requiredColumn,
   revision,
   shape,
   space,
   string,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
-import { requireSponsor } from '../budget/public.ts'
-import type { Db03Access } from '../access/public.ts'
+import { requireSponsor } from './funding.ts'
+import { ReleaseStore } from './store.generated.ts'
 
 const allowed = new Set(['text', 'files', 'knowledge', 'inventory', 'tools', 'delegate', 'deliver'])
 export function fields(row: Views['GrantGetView'] | Views['GrantListView']) {
@@ -77,64 +79,78 @@ function checkGrant(row: Views['GrantGetView']) {
   )
     throw Failure.forbidden()
 }
-function source(a: Db03Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
+function source(a: Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
   if (space(a) !== row.source) throw Failure.forbidden()
 }
 
-export class Db03Bindings {
+type JobImpact = {
+  basisImpact(q: Readonly<{ tenantId: string; basisId: string }>): Views['JobBasisImpactView'] | null
+}
+
+export class Bindings {
+  private readonly jobs: JobImpact
+  private readonly publication: Publication
+  readonly #releaseStore: ReleaseStore
   static readonly ROUTES: Routes = {
     grants: ['issue', 'approve', 'restrict', 'revoke', 'impact', 'list', 'sponsors', 'sponsor', 'unsponsor'],
     bindings: ['accept', 'narrow', 'withdraw', 'list'],
   }
   private readonly db: Database
-  private readonly access: Db03Access
-  constructor(db: Database, access: Db03Access) {
+  private readonly access: Access
+  constructor(db: Database, access: Access, publication: Publication, jobs: JobImpact) {
+    this.jobs = jobs
+    this.publication = publication
+    this.#releaseStore = new ReleaseStore(db)
     this.db = db
     this.access = access
   }
   get(tenant: string, basis: string) {
-    return found(this.db.release.grantGet({ tenantId: tenant, basisId: basis }))
+    return found(this.#releaseStore.grantGet({ tenantId: tenant, basisId: basis }))
   }
-  list(a: Db03Actor) {
-    return this.db.release.grantList({ tenantId: a.tenant, spaceId: a.space, targetIdAlternative: a.actor })
+  list(a: Actor) {
+    return this.#releaseStore.grantList({
+      tenantId: a.tenant,
+      spaceId: a.space,
+      targetIdAlternative: a.actor,
+    })
   }
-  audience(a: Db03Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
+  audience(a: Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
     return row.target_id === (direct(row) ? a.actor : a.space)
   }
-  receiver(a: Db03Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
+  receiver(a: Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
     if (!this.audience(a, row)) throw Failure.forbidden()
     if (direct(row)) return a.identityEpoch
     const member = found(
-      this.db.release.grantMember({ tenantId: a.tenant, spaceId: space(a), memberId: a.actor }),
+      this.#releaseStore.grantMember({ tenantId: a.tenant, spaceId: space(a), memberId: a.actor }),
     )
     if (member.role === 'member') throw Failure.forbidden()
     return member.membership_epoch
   }
-  private sponsorAdmin(a: Db03Actor) {
+  private sponsorAdmin(a: Actor) {
     const member = found(
-      this.db.release.grantMember({ tenantId: a.tenant, spaceId: space(a), memberId: a.actor }),
+      this.#releaseStore.grantMember({ tenantId: a.tenant, spaceId: space(a), memberId: a.actor }),
     )
     if (member.role === 'member') throw Failure.forbidden()
     return member
   }
-  current(a: Db03Actor, row: Views['GrantGetView'], continuing: boolean) {
+  current(a: Actor, row: Views['GrantGetView'], continuing: boolean) {
     checkSource(row)
-    if (!continuing) requireSponsor(this.db, this.access, row)
+    if (!continuing) requireSponsor(this.#releaseStore, this.access, row)
     if (row.state !== 'active' && !(continuing && row.finish_until != null && Date.now() < row.finish_until))
       throw Failure.forbidden()
     this.checkReceiver(a, row)
   }
-  receipt(a: Db03Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
+  receipt(a: Actor, row: Views['GrantGetView'] | Views['GrantListView']) {
     checkGrant(row)
     this.checkReceiver(a, row)
   }
-  private checkReceiver(a: Db03Actor, row: Views['GrantGetView']) {
+  private checkReceiver(a: Actor, row: Views['GrantGetView']) {
     if (!this.audience(a, row) || !['active', 'stopped'].includes(row.state)) throw Failure.forbidden()
     if (direct(row)) {
       if (a.identityEpoch !== row.receiver_epoch) throw Failure.forbidden()
     } else {
       this.access.member(a, row.target_id)
-      const receiver = this.db.release.grantMember({
+      const receiver = this.#releaseStore.grantMember({
         tenantId: a.tenant,
         spaceId: space(a),
         memberId: requiredColumn(row.receiver),
@@ -144,7 +160,7 @@ export class Db03Bindings {
     }
   }
 
-  handle(a: Db03Actor, op: string, input: Json): object {
+  handle(a: Actor, op: string, input: Json): object {
     const { db, access } = this,
       t = a.tenant
     if (op.endsWith('.list') || op === 'grants.impact' || op === 'grants.sponsors')
@@ -155,7 +171,7 @@ export class Db03Bindings {
           const row = this.get(t, id(input, 'basisId'))
           source(a, row)
           if (!db.enabled('jobs')) return { ...view(row, true), sessions: 0, unfinishedJobs: 0 }
-          const counts = found(db.jobs.jobBasisImpact({ tenantId: t, basisId: row.basis_id }))
+          const counts = found(this.jobs.basisImpact({ tenantId: t, basisId: row.basis_id }))
           return {
             ...view(row, true),
             sessions: counts.sessions,
@@ -166,7 +182,7 @@ export class Db03Bindings {
         if (op === 'grants.sponsors') {
           this.sponsorAdmin(a)
           return {
-            items: db.release
+            items: this.#releaseStore
               .grantSponsors({ tenantId: t, sponsorSpace: space(a) })
               .map((r) => view(this.get(t, r.basis_id), true)),
           }
@@ -201,39 +217,10 @@ export class Db03Bindings {
           Date.now() >= row.expires_ms
         )
           throw conflict()
+        this.publication.decide(a, row.review_id, 'grant', row.digest, 'approved', Date.now())
+        this.publication.transition(a, row.policy_id, 1, row.grant_id, 1, 'pending', 'active')
         changed(
-          db.content.reviewDecide({
-            state: 'approved',
-            reviewer: a.actor,
-            decidedMs: Date.now(),
-            tenantId: t,
-            spaceId: space(a),
-            reviewId: row.review_id,
-            kind: 'grant',
-            digest: row.digest,
-            author: a.actor,
-          }),
-        )
-        changed(
-          db.content.policyChange({
-            state: 'active',
-            tenantId: t,
-            policyId: row.policy_id,
-            policyRev: 1,
-            previousState: 'pending',
-          }),
-        )
-        changed(
-          db.content.policyChangeGrant({
-            state: 'active',
-            tenantId: t,
-            grantId: row.grant_id,
-            grantRev: 1,
-            previousState: 'pending',
-          }),
-        )
-        changed(
-          db.release.grantChange({
+          this.#releaseStore.grantChange({
             state: 'approved',
             tenantId: t,
             basisId: key,
@@ -258,7 +245,7 @@ export class Db03Bindings {
           )
             throw Failure.forbidden()
           changed(
-            db.release.grantSponsor({
+            this.#releaseStore.grantSponsor({
               tenantId: t,
               basisId: key,
               sponsorSpace: space(a),
@@ -269,9 +256,16 @@ export class Db03Bindings {
             }),
           )
         } else
-          changed(db.release.grantUnsponsor({ revokedMs: now, revoker: a.actor, tenantId: t, basisId: key }))
+          changed(
+            this.#releaseStore.grantUnsponsor({
+              revokedMs: now,
+              revoker: a.actor,
+              tenantId: t,
+              basisId: key,
+            }),
+          )
         changed(
-          db.release.grantChange({
+          this.#releaseStore.grantChange({
             state: row.state,
             tenantId: t,
             basisId: key,
@@ -284,7 +278,7 @@ export class Db03Bindings {
         const epoch = this.receiver(a, row)
         checkSource(row)
         if (op === 'bindings.accept' && row.sponsor_space != null) {
-          requireSponsor(db, access, row)
+          requireSponsor(this.#releaseStore, access, row)
           if (access.person(t, a.actor) === access.person(t, requiredColumn(row.sponsor_member)))
             throw Failure.forbidden()
         }
@@ -293,7 +287,7 @@ export class Db03Bindings {
         if (choices.split(',').some((key) => !granted.has(key))) throw Failure.forbidden()
         changed(
           op === 'bindings.accept'
-            ? db.release.grantAccept({
+            ? this.#releaseStore.grantAccept({
                 receiver: a.actor,
                 receiverEpoch: epoch,
                 acceptedFields: choices,
@@ -301,7 +295,7 @@ export class Db03Bindings {
                 basisId: key,
                 revision: previous,
               })
-            : db.release.grantNarrow({
+            : this.#releaseStore.grantNarrow({
                 acceptedFields: choices,
                 tenantId: t,
                 basisId: key,
@@ -325,7 +319,7 @@ export class Db03Bindings {
                 .sort()
                 .join(',')
         changed(
-          db.release.grantRestrict({
+          this.#releaseStore.grantRestrict({
             allowedFields: reduced,
             acceptedFields: accepted,
             tenantId: t,
@@ -340,7 +334,7 @@ export class Db03Bindings {
         if (pending) {
           if (a.actor !== row.author) throw Failure.forbidden()
           changed(
-            db.release.agentCancel({
+            this.#releaseStore.agentCancel({
               decidedMs: Date.now(),
               tenantId: t,
               reviewId: row.review_id,
@@ -349,26 +343,9 @@ export class Db03Bindings {
           )
         }
         const initial = pending ? 'pending' : 'active'
+        this.publication.transition(a, row.policy_id, 1, row.grant_id, 1, initial, 'revoked')
         changed(
-          db.content.policyChange({
-            state: 'revoked',
-            tenantId: t,
-            policyId: row.policy_id,
-            policyRev: 1,
-            previousState: initial,
-          }),
-        )
-        changed(
-          db.content.policyChangeGrant({
-            state: 'revoked',
-            tenantId: t,
-            grantId: row.grant_id,
-            grantRev: 1,
-            previousState: initial,
-          }),
-        )
-        changed(
-          db.release.grantChange({
+          this.#releaseStore.grantChange({
             state: 'revoked',
             tenantId: t,
             basisId: key,
@@ -381,7 +358,7 @@ export class Db03Bindings {
         this.receiver(a, row)
         if (!['accepted', 'active', 'stopped'].includes(row.state)) throw conflict()
         changed(
-          db.release.grantChange({
+          this.#releaseStore.grantChange({
             state: 'withdrawn',
             tenantId: t,
             basisId: key,
@@ -391,12 +368,12 @@ export class Db03Bindings {
         )
       } else throw Failure.invisible()
       const updated = this.get(t, key)
-      deploymentChanged(db, a, updated)
+      this.deploymentChanged(a, updated)
       return view(updated, op.startsWith('grants.'))
     })
   }
 
-  private issue(a: Db03Actor, input: Json) {
+  private issue(a: Actor, input: Json) {
     write(
       input,
       'agentId',
@@ -410,26 +387,23 @@ export class Db03Bindings {
       'expiresMs',
     )
     revision(input, 0)
-    const { db } = this,
-      t = a.tenant,
+
+    const t = a.tenant,
       agent = id(input, 'agentId'),
       version = positive(input, 'version')
-    const release = found(db.release.agentRelease({ tenantId: t, agentId: agent, version }))
+    const release = found(this.#releaseStore.agentRelease({ tenantId: t, agentId: agent, version }))
     if (space(a) !== release.space_id || release.state !== 'active') throw Failure.forbidden()
     const kind = choice(input, 'targetKind', 'space', 'member'),
       target = id(input, 'target')
-    found(
-      kind === 'space'
-        ? db.content.catalogActive({ tenantId: t, spaceId: target })
-        : db.release.grantDirect({ tenantId: t, memberId: target }),
-    )
+    if (kind === 'space') this.publication.requireActiveSpace({ tenantId: t, spaceId: target })
+    else found(this.#releaseStore.grantDirect({ tenantId: t, memberId: target }))
     const purpose = choice(input, 'purpose', 'chat', 'delegate', 'a2a', 'staff'),
       payer = choice(input, 'payer', 'source', 'consumer', 'sponsor')
     if ((payer === 'sponsor') !== Object.hasOwn(input, 'sponsorSpace')) throw Failure.invalid()
     const sponsor = payer === 'sponsor' ? id(input, 'sponsorSpace') : null
     if (sponsor !== null) {
       if (sponsor === a.space || (kind === 'space' && sponsor === target)) throw Failure.invalid()
-      found(db.content.catalogActive({ tenantId: t, spaceId: sponsor }))
+      this.publication.requireActiveSpace({ tenantId: t, spaceId: sponsor })
     }
     const allowed = projection(input),
       now = Date.now(),
@@ -440,42 +414,10 @@ export class Db03Bindings {
       review = Database.id(),
       grant = Database.id(),
       stamp = hash(digest(input), release.digest)
+    this.publication.submit(a, review, 'grant', basis, stamp, now)
+    this.publication.propose(a, grant, grant, 'agent', basis, purpose, kind, target, now, expires)
     changed(
-      db.content.reviewStart({
-        tenantId: t,
-        reviewId: review,
-        spaceId: space(a),
-        kind: 'grant',
-        target: basis,
-        digest: stamp,
-        author: a.actor,
-        submittedMs: now,
-      }),
-    )
-    changed(
-      db.content.policyStart({
-        tenantId: t,
-        policyId: grant,
-        resourceKind: 'agent',
-        resourceId: basis,
-        action: purpose,
-        state: 'pending',
-      }),
-    )
-    changed(
-      db.content.policyGrant({
-        tenantId: t,
-        grantId: grant,
-        policyId: grant,
-        targetKind: kind,
-        targetId: target,
-        state: 'pending',
-        validFrom: now,
-        expiresMs: expires,
-      }),
-    )
-    changed(
-      db.release.grantIssue({
+      this.#releaseStore.grantIssue({
         tenantId: t,
         basisId: basis,
         agentId: agent,
@@ -491,5 +433,15 @@ export class Db03Bindings {
       }),
     )
     return view(this.get(t, basis), true)
+  }
+
+  deploymentChanged(a: Actor, row: Views['GrantGetView']) {
+    const db = this.db
+    if (!db.enabled('capabilities') || row.automatic === null) return
+    const release = found(
+      this.#releaseStore.agentRelease({ tenantId: a.tenant, agentId: row.agent_id, version: row.version }),
+    )
+    const active = row.state === 'active' && release.state === 'active' && row.sponsor_revoked === null
+    recordCapability(db, deploymentFact(db, a, row, release), active, active)
   }
 }

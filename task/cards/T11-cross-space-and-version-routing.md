@@ -11,8 +11,8 @@
 
 ## 代码落点与分工
 
-- [Java 授权接收](../../apps/api-java/src/main/java/io/mira/platform/Db03Bindings.java)与 [Hono 授权接收](../../apps/api-hono/src/modules/release/bindings.ts)按依据收窄和撤回。代付方在[授权面板](../../apps/web/src/modules/workbench/agent/components/SharingBoard/index.vue)独立同意或终止代付。[Java 计费](../../apps/api-java/src/main/java/io/mira/platform/Db03Funding.java)和 [Hono 计费](../../apps/api-hono/src/modules/budget/funding.ts)分别核对付费依据。用[接收用例](../../tests/platform/db03-release.test.mjs)、[代付计量](../../tests/platform/db03-sponsor.test.mjs)和[代付交互](../../apps/web/tests/integration/agents/db03-sponsorship.integration.ts)核对费用、撤回和阅读权。
-- [Java 独立交付](../../apps/api-java/src/main/java/io/mira/platform/Db03JobRecipients.java)与 [Hono 独立交付](../../apps/api-hono/src/modules/jobs/recipients.ts)逐次核对原授权和接收人。[收件箱](../../apps/web/src/modules/workbench/tasks/components/ReceivedAnswers/index.vue)只展示获准的首轮纯文本整答。用[交付隔离](../../tests/platform/db03-recipients.test.mjs)和[收件交互](../../apps/web/tests/integration/tasks/db03-delivery.integration.ts)核对改收件人、旧链接失效和原会话隔离。
+- [Java 授权接收](../../apps/api-java/src/main/java/io/mira/platform/release/Bindings.java)与 [Hono 授权接收](../../apps/api-hono/src/modules/release/bindings.ts)按依据收窄和撤回。代付方在[授权面板](../../apps/web/src/modules/workbench/agent/components/SharingBoard/index.vue)独立同意或终止代付。[Java 计费](../../apps/api-java/src/main/java/io/mira/platform/release/Funding.java)和 [Hono 计费](../../apps/api-hono/src/modules/release/funding.ts)分别核对付费依据。用[接收用例](../../tests/platform/db03-release.test.mjs)、[代付计量](../../tests/platform/db03-sponsor.test.mjs)和[代付交互](../../apps/web/tests/integration/agents/db03-sponsorship.integration.ts)核对费用、撤回和阅读权。
+- [Java 独立交付](../../apps/api-java/src/main/java/io/mira/platform/jobs/JobRecipients.java)与 [Hono 独立交付](../../apps/api-hono/src/modules/jobs/recipients.ts)逐次核对原授权和接收人。[收件箱](../../apps/web/src/modules/workbench/tasks/components/ReceivedAnswers/index.vue)只展示获准的首轮纯文本整答。用[交付隔离](../../tests/platform/db03-recipients.test.mjs)和[收件交互](../../apps/web/tests/integration/tasks/db03-delivery.integration.ts)核对改收件人、旧链接失效和原会话隔离。
 
 ## 存储、接口与约束
 

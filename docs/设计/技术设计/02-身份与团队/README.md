@@ -85,11 +85,11 @@ Mira 从受信配置发现企业 OIDC 服务，核对签发方与回调，使用
 ### 实现入口
 
 - [企业登录](../../../../apps/web/src/modules/settings/access/components/EnterpriseLogin/index.vue)　`apps/web/src/modules/settings/access/components/EnterpriseLogin/index.vue`
-- [Java 身份](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Identity.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Identity.java`
+- [Java 身份](../../../../apps/api-java/src/main/java/io/mira/platform/access/Identity.java)　`apps/api-java/src/main/java/io/mira/platform/access/Identity.java`
 - [Hono 身份](../../../../apps/api-hono/src/modules/access/identity.ts)　`apps/api-hono/src/modules/access/identity.ts`
-- [Java 授权](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Authority.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Authority.java`
+- [Java 授权](../../../../apps/api-java/src/main/java/io/mira/platform/access/Authority.java)　`apps/api-java/src/main/java/io/mira/platform/access/Authority.java`
 - [Hono 授权](../../../../apps/api-hono/src/modules/access/authority.ts)　`apps/api-hono/src/modules/access/authority.ts`
-- [Java 空间](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Spaces.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Spaces.java`
+- [Java 空间](../../../../apps/api-java/src/main/java/io/mira/platform/access/Spaces.java)　`apps/api-java/src/main/java/io/mira/platform/access/Spaces.java`
 - [Hono 空间](../../../../apps/api-hono/src/modules/access/spaces.ts)　`apps/api-hono/src/modules/access/spaces.ts`
 - [成员和责任人](../../../../apps/web/src/modules/settings/team/pages/platform/index.vue)　`apps/web/src/modules/settings/team/pages/platform/index.vue`
 - [登录回归](../../../../tests/platform/db03-identity.test.mjs)　`tests/platform/db03-identity.test.mjs`

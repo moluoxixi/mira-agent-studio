@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 发布](../../apps/api-java/src/main/java/io/mira/platform/Db03Releases.java)和 [Hono 发布](../../apps/api-hono/src/modules/release/releases.ts)核对必过题、交付方式和候选修订。[Java 试跑收件](../../apps/api-java/src/main/java/io/mira/platform/Db03TrialEvents.java)与 [Hono 试跑收件](../../apps/api-hono/src/http/trials.ts)处理[编辑器回执](../../apps/web/src/modules/workbench/agent/trial.ts)，[审核中心](../../apps/web/src/modules/management/reviews/pages/db03/index.vue)按候选审核和发布。
+- [Java 发布](../../apps/api-java/src/main/java/io/mira/platform/release/Releases.java)和 [Hono 发布](../../apps/api-hono/src/modules/release/releases.ts)核对必过题、交付方式和候选修订。[Java 试跑收件](../../apps/api-java/src/main/java/io/mira/platform/http/TrialEvents.java)与 [Hono 试跑收件](../../apps/api-hono/src/http/trials.ts)处理[编辑器回执](../../apps/web/src/modules/workbench/agent/trial.ts)，[审核中心](../../apps/web/src/modules/management/reviews/pages/db03/index.vue)按候选审核和发布。
 - [双端发布用例](../../tests/platform/db03-release.test.mjs)和[工作台试跑用例](../../apps/web/tests/integration/agents/db03-trial.integration.ts)核对断流、过期证明、自审拒绝及预留版号乱序发布。本机隔离试跑只验证演练组合，实发仍需对应环境证明。
 
 ## 存储、接口与约束

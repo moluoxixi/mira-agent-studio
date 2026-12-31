@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import io.mira.platform.protocol.Failure;
 import io.mira.platform.protocol.Fields;
-import io.mira.platform.tools.Db03ToolPolicy;
+import io.mira.platform.tools.ToolPolicy;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -88,7 +88,7 @@ public final class ToolBinding {
         var policy = b.path("policy");
         if (!policy.isObject() || policy.size() != 8) throw Failure.invalid();
         String action = text(policy, "action", "[a-z]+\\.[a-z]+");
-        var minimum = Db03ToolPolicy.forAction(action);
+        var minimum = ToolPolicy.forAction(action);
         Fields.positive(policy, "revision");
         long votes = Fields.positive(policy, "reviews");
         if (denied.contains(action)
@@ -101,7 +101,7 @@ public final class ToolBinding {
         flag(policy, "intent", minimum.intent());
         flag(policy, "lookup", minimum.lookup());
         if (builtin(b)) {
-            if (!Db03ToolPolicy.warehouse(name).action().equals(action)
+            if (!ToolPolicy.warehouse(name).action().equals(action)
                     || "procurement".equals(service) != "procurement.fulfill".equals(action))
                 throw Failure.invalid();
         } else if (BUILTINS.contains(name)

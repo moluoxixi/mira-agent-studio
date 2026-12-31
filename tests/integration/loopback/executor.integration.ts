@@ -4,29 +4,18 @@ import { once } from 'node:events'
 import { createServer } from 'node:https'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import { certificate } from '../../fixtures/loopback-tls.ts'
-import { setTimeout as delay } from 'node:timers/promises'
 import type { AddressInfo } from 'node:net'
 import { mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { digest, uid } from '../../../apps/api/src/domain/core.ts'
+import { digest, uid } from '@mira/runner/guards'
 import { createWorkerService } from '../../../apps/executor/src/transport/worker-service.ts'
-import {
-  RemoteRunner,
-  workerCall,
-  remoteFromEnv,
-} from '../../../apps/api/src/modules/execution/remote-runner.ts'
+import { RemoteRunner, workerCall } from '@mira/runner/remote'
 import { mac, signed, target, type RunSpec } from '@mira/runner/worker-wire'
-import { claimJob } from '../../../apps/api/src/modules/jobs/job-ownership.ts'
-import { Store } from '../../../apps/api/src/infrastructure/storage/store.ts'
-import { Jobs } from '../../../apps/api/src/modules/jobs/jobs.ts'
-import { Runtime } from '../../../apps/api/src/modules/runtime/runtime.ts'
-import { eventPage } from '../../../apps/api/src/modules/job-events/public.ts'
 import { runtimeVersion, standardEnvironment } from '@mira/domain/execution'
-import { emptyConfig, type Run } from '@mira/domain/types'
-import type { Generate } from '../../../apps/api/src/modules/models/models.ts'
+import type { Run } from '@mira/domain/types'
+import type { Generate } from '@mira/runner/ports'
 import type { Sandboxes } from '@mira/runner/sandbox'
-import type { WorkItem } from '@mira/domain/web'
 import type { Command } from '@mira/runner/runtime-protocol'
 
 const image = 'sha256:' + digest('mock-worker')
@@ -171,6 +160,7 @@ test('ARCH-05/06 · 启动、同序请求与关闭幂等，节点鉴权与排空
   const result: Command = { type: 'result', text: '采购报价未发布', tokens: 11 }
   await action(2, result)
   const page = await workerCall(n, path + '/events?after=0', scope)
+  assert.ok(Array.isArray(page.events))
   assert.deepEqual(
     page.events.map((e: { seq: number }) => e.seq),
     [1, 2],
@@ -178,7 +168,7 @@ test('ARCH-05/06 · 启动、同序请求与关闭幂等，节点鉴权与排空
   assert.deepEqual((await workerCall(n, path + '/events?after=1', scope)).events, page.events.slice(1))
   assert.equal((await workerCall(n, path, scope)).head, 2)
   assert.equal((await workerCall(n, path + '/ack', scope, { seq: 1 })).ack, 1)
-  assert.equal((await workerCall(n, path + '/events?after=0', scope)).events.length, 1)
+  assert.deepEqual((await workerCall(n, path + '/events?after=0', scope)).events, page.events.slice(1))
   await assert.rejects(workerCall(n, path + '/ack', scope, { seq: 3 }))
   for (const file of readdirSync(dir))
     assert.doesNotMatch(readFileSync(join(dir, file)).toString(), /内部采购计划|采购报价未发布|仅供内部阅读/)
@@ -189,11 +179,10 @@ test('ARCH-05/06 · 启动、同序请求与关闭幂等，节点鉴权与排空
   for (let i = 0; i < 2; i++) assert.equal((await workerCall(n, path + '/cancel', scope, {})).released, true)
   await assert.rejects(start())
   assert.deepEqual(stats(), { opened: 1, closed: 1, steps: 2 })
-  assert.throws(() => remoteFromEnv({ MIRA_WORKERS: '[]' }))
+  assert.throws(() => new RemoteRunner([], 'docker', image, 1))
 })
 test('ARCH-09 · 启动未送达时先登记取消，迟到的启动不能再开工作区，已启动却缺少记录的仍需核对', async (t) => {
   const { endpoint: n, stats } = await node(t)
-  const { store, j } = claim(t)
   const remote = new RemoteRunner([n], 'docker', image, 2)
   const spec = request(),
     scope = mac(n, 'spec', JSON.stringify(spec))
@@ -201,7 +190,7 @@ test('ARCH-09 · 启动未送达时先登记取消，迟到的启动不能再开
   const saved = (ref: typeof receipt) =>
     ({
       id: uid(),
-      job: j.id,
+      job: uid(),
       at: Date.now(),
       status: 'error',
       isolation: {
@@ -213,107 +202,57 @@ test('ARCH-09 · 启动未送达时先登记取消，迟到的启动不能再开
     }) as Run
   const missing = saved({ ...receipt, id: uid(), opened: true })
   const delayed = saved(receipt)
-  store.saveRun(j.team, missing)
-  store.saveRun(j.team, delayed)
-  await remote.restore(store)
-  assert.deepEqual(
-    store.pendingCleanup().map((r) => r.id),
-    [missing.id],
-  )
+  await remote.restore({
+    pendingCleanup: () => [missing, delayed],
+    confirmCleanup(rows) {
+      assert.deepEqual(rows, [missing, delayed])
+    },
+  })
+  assert.equal(missing.isolation?.remote?.[0].closed, undefined)
+  assert.equal(delayed.isolation?.remote?.[0].closed, true)
   assert.equal(remote.info().cleanup, 1)
   assert.equal((await workerCall(n, '/runs/' + spec.id, scope)).state, 'released')
   await assert.rejects(workerCall(n, '/runs', scope, spec))
   assert.equal(stats().opened, 0)
-  const audit = JSON.parse(String(store.db.prepare('SELECT body FROM runs WHERE id=?').get(delayed.id)?.body))
-  assert.equal(audit.isolation.remote[0].closed, true)
-  assert.equal(audit.isolation.state, 'failed')
 })
 
-test('ARCH-09 · 正式任务接管完成后，旧节点待回收单独显示，复核只增加一次回收记录', async (t) => {
-  const a = await node(t),
-    b = await node(t, 'beta')
-  const store = new Store(':memory:', () => [
-    { id: 'local', name: '联测', provider: 'local', ready: true, context: 8192 },
-  ])
-  const user = store.onboard().user,
-    team = store.profile(user).teams[1].id
-  const agent = String(
-    store.execute(user, {
-      team,
-      op: 'agent.save',
-      config: { ...emptyConfig('local'), name: '交接', prompt: '请回答' },
-    }),
-  )
-  store.execute(user, { team, op: 'agent.publish', id: agent, rev: 1, note: '', audience: 'team' })
-  const remote = new RemoteRunner([a.endpoint, b.endpoint], 'docker', image, 3)
-  await remote.health()
-  let calls = 0
-  const jobs = new Jobs(
-    new Runtime(
-      store,
-      async () => {
-        calls++
-        a.cleanup(false)
-        a.fail()
-        return { text: '已接管', tokens: 3 }
-      },
-      remote,
-    ),
-  )
-  t.after(async () => {
-    await jobs.close()
-    store.db.close()
-  })
-  const { id } = jobs.start(user, { op: 'send', team, agent, v: 1, text: '核对' })
-  jobs.pump()
-  const current = () => jobs.read(user, team, id)
-  for (let i = 0; i < 300 && ['queued', 'running'].includes(current().status); i++) await delay(10)
-  assert.equal(current().status, 'done', current().error)
-  const timeline = () => eventPage(store.db, current(), 0).events.map((e) => e.type)
-  assert.equal(current().answer, '已接管')
-  assert.equal(calls, 1)
-  assert.ok(timeline().includes('takeover'))
-  assert.ok(timeline().includes('cleanup'))
-  assert.ok(!timeline().includes('released'))
-  assert.equal(store.pendingCleanup().length, 1)
-  await remote.restore(store)
-  assert.equal(store.pendingCleanup().length, 1)
-  a.cleanup(true)
-  await remote.restore(store)
-  await remote.restore(store)
-  assert.equal(store.pendingCleanup().length, 0)
-  assert.equal(timeline().filter((type) => type === 'released').length, 1)
-  assert.equal(timeline().at(-1), 'released')
-  assert.equal(calls, 1)
+test('ARCH-09 · 原节点回收待核时保持待核，恢复后幂等关闭且不重开工作区', async (t) => {
+  const host = await node(t)
+  const spec = request()
+  const scope = mac(host.endpoint, 'spec', JSON.stringify(spec))
+  await workerCall(host.endpoint, '/runs', scope, spec)
+  const cancel = () => workerCall(host.endpoint, '/runs/' + spec.id + '/cancel', scope, {})
+  host.cleanup(false)
+  assert.equal((await cancel()).released, false)
+  assert.equal((await cancel()).released, false)
+  host.cleanup(true)
+  assert.equal((await cancel()).released, true)
+  assert.equal((await cancel()).released, true)
+  assert.deepEqual(host.stats(), { opened: 1, closed: 1, steps: 0 })
 })
 
-function claim(t: TestContext) {
-  const store = new Store(':memory:')
-  t.after(() => store.db.close())
-  const j = {
-    id: uid(),
-    team: uid(),
-    owner: uid(),
-    session: uid(),
-    status: 'queued',
-    attempt: 1,
-    updated: 1,
-    due: 0,
-  } as WorkItem
-  store.db
-    .prepare('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?)')
-    .run(j.id, j.team, j.owner, j.session, j.status, 0, 1, JSON.stringify(j))
-  return { store, j }
-}
 test('ARCH-07/09 · 第二次模型返回时节点中断，新节点重建离线进度，模型和已完成的操作均不重发', async (t) => {
   const a = await node(t),
     b = await node(t, 'beta')
-  const { store, j } = claim(t)
   const remote = new RemoteRunner([a.endpoint, b.endpoint], 'docker', image, 2)
   await remote.health()
   const slots = remote.reserve(1)
-  slots.ownership = claimJob(store, j)!
-  const run = { id: uid(), job: j.id } as Run
+  const run = { id: uid(), job: uid() } as Run
+  let epoch = 1
+  slots.ownership = {
+    owner: uid(),
+    attempt: 1,
+    get epoch() {
+      return epoch
+    },
+    verify() {
+      assert.ok(epoch <= 2)
+    },
+    async transfer(id) {
+      assert.equal(id, run.id)
+      epoch++
+    },
+  }
   let calls = 0,
     operations = 0,
     writes = 0
@@ -344,7 +283,6 @@ test('ARCH-07/09 · 第二次模型返回时节点中断，新节点重建离线
     assert.equal(calls, 2)
     assert.equal(operations, 1)
     assert.equal(slots.ownership.epoch, 2)
-    assert.equal(store.db.prepare('SELECT count(*) AS n FROM jobEvents').get()?.n, 1)
     assert.ok(writes >= 7)
     const [old, next] = run.isolation!.remote!
     assert.equal(old.cursor, 3)
@@ -411,8 +349,8 @@ test('ARCH-05/08 · HTTPS 入口丢掉启动和两次动作响应，补传原事
   const { name, key } = host.endpoint
   const endpoint = target(name, key, 'https://127.0.0.1:' + (proxy.address() as AddressInfo).port)
   const remote = new RemoteRunner([endpoint], 'docker', image, 1)
-  const { store, j } = claim(t)
-  const run = { id: uid(), job: j.id, at: Date.now(), status: 'running' } as Run
+  const run = { id: uid(), job: uid(), at: Date.now(), status: 'running' } as Run
+  const checkpoints: number[] = []
   const lease = await remote.start(
     run,
     input.signal,
@@ -421,7 +359,9 @@ test('ARCH-05/08 · HTTPS 入口丢掉启动和两次动作响应，补传原事
       return { text: '原编号补传', tokens: 3 }
     },
     undefined,
-    async () => store.saveRun(j.team, run),
+    async () => {
+      checkpoints.push(run.isolation?.remote?.[0].cursor ?? -1)
+    },
   )
   try {
     assert.equal((await lease.generate(input)).text, '原编号补传')
@@ -429,6 +369,7 @@ test('ARCH-05/08 · HTTPS 入口丢掉启动和两次动作响应，补传原事
     assert.equal(await lease.close(), true)
   }
   assert.ifError(failure)
+  assert.deepEqual(checkpoints, [0, 1, 2])
   assert.deepEqual({ starts, actions, reads, model }, { starts: 2, actions: 2, reads: 2, model: 1 })
   assert.deepEqual(host.stats(), { opened: 1, closed: 1, steps: 2 })
   const ref = run.isolation!.remote![0]

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03Knowledge](../../apps/api-java/src/main/java/io/mira/platform/Db03Knowledge.java) 锁定来源并复核引用，[Db03KnowledgeCalls](../../apps/api-java/src/main/java/io/mira/platform/Db03KnowledgeCalls.java) 处理计量和原号查回，[Products](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java) 适配[供应商契约](../../platform/v1/providers.md)。Hono 对照[知识服务](../../apps/api-hono/src/modules/knowledge/public.ts)和[产品适配](../../apps/api-hono/src/modules/knowledge/products.ts)。
+- Java 的 [Knowledge](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Knowledge.java) 锁定来源并复核引用，[KnowledgeCalls](../../apps/api-java/src/main/java/io/mira/platform/knowledge/KnowledgeCalls.java) 处理计量和原号查回，[Products](../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java) 适配[供应商契约](../../spec/control/providers.md)。Hono 对照[知识服务](../../apps/api-hono/src/modules/knowledge/knowledge.ts)和[产品适配](../../apps/api-hono/src/modules/knowledge/products.ts)。
 - [企业知识库页](../../apps/web/src/modules/resources/knowledge/pages/platform/index.vue)经[页面客户端](../../apps/web/src/modules/resources/knowledge/pages/platform/client.ts)复用[企业契约校验](../../apps/web/src/modules/resources/knowledge/enterprise.ts)。回归覆盖[绑定、分页、撤权和计费](../../tests/platform/db03-knowledge.test.mjs)与[重开后按原号核对](../../apps/web/tests/integration/knowledge/db03-search.integration.ts)。
 
 三种产品在本地分别使用协议回环，真实数据集、企业授权和付费账单待现场核验。

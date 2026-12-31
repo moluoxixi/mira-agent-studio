@@ -1,1 +1,1 @@
-export { Db03Governance } from './governance.ts'
+export { Governance } from './governance.ts'

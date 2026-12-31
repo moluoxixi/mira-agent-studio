@@ -26,7 +26,7 @@
 | 事件、会话和登录定位 | `delivery.consume`、`identity.attempt`、`identity.session`、`access.session` |
 | 安装包与回执占用 | `kb.package`、`runtime.findReceipt` |
 
-`core.install` 只由 Java 首装使用，`core.installHono` 只由 Hono 首装使用。其余 756 项可在两端生产代码中找到依赖者。Java 列记录编译后引用具体命令或查询类型的外部类，Hono 列按 TypeScript 声明追踪到 1,194 个生产代码引用位置。两列均排除单测，并核对每个操作至少有一端调用。代码引用数不表示运行次数。
+`core.install` 只由 Java 首装使用，`core.installHono` 只由 Hono 首装使用。其余 756 项可在两端生产代码中找到依赖者。Java 列按编译产物记录引用具体命令或查询类型的顶层类，类名相对 `io.mira.platform`，按操作去重共 910 处。Hono 列按 TypeScript 声明追踪到 1,136 个生产代码引用位置，路径相对 `apps/api-hono/src`。两端的直接调用者都位于[所属模块](../../../.agents/rules/data-access.md#ownership)。两列均排除单测，并核对每个操作至少有一端调用。代码引用数不表示运行次数。
 
 <a id="changes"></a>
 
@@ -60,9 +60,9 @@
 
 移除 `trace.origins`、`trace.toolOwners`、`trace.candidateJobs`。治理模块不再把整个租户的费用原号读入内存，也不逐个任务查业务步骤、委派和引用。以下六个查询替代原先的三处全量读取。
 
-- `trace.charge` 按租户和原号查待收回执，按租户和摘要查费用告警，再核摘要和预留时间。查不到依据时不猜测归属。新增[费用索引](../../../platform/v1/migrations/db03/budget/004.sql)与费用预留同事务生效。历史上没有摘要的记录保留原账，不补造关联。
+- `trace.charge` 按租户和原号查待收回执，按租户和摘要查费用告警，再核摘要和预留时间。查不到依据时不猜测归属。新增[费用索引](../../../spec/control/domains/budget/004.sql)与费用预留同事务生效。历史上没有摘要的记录保留原账，不补造关联。
 - `enterprise.billedCall` 和 `trace.toolOwner` 只认已消费的原单、同一调用号和任务号。`collab.traceOwners` 按委派号或子运行号找内部委派，核对运行实例、任务和原尝试。遇到歧义就不附加归属。
-- `kb.traceJobs` 用[引用索引](../../../platform/v1/migrations/db03/knowledge/002.sql)从已完成的知识访问出发。按任务号去重翻页，每页最多 50 个。`trace.citationOwners` 从本页候选出发，按租户与任务主键定位，再核对使用人和空间。跨页出现第二个匹配任务时不指定归属。可选模块只在安装后参与，治理模块可独立于这些模块启动。
+- `kb.traceJobs` 用[引用索引](../../../spec/control/domains/knowledge/002.sql)从已完成的知识访问出发。按任务号去重翻页，每页最多 50 个。`trace.citationOwners` 从本页候选出发，按租户与任务主键定位，再核对使用人和空间。跨页出现第二个匹配任务时不指定归属。可选模块只在安装后参与，治理模块可独立于这些模块启动。
 
 | 单笔费用，计入账目定位 | 改前 10 / 100 / 1,000 个任务 | 改后 10 / 100 / 1,000 / 12,000 个任务 |
 |---|---|---|
@@ -70,15 +70,15 @@
 | 知识引用未命中 | 23 / 203 / 2,003 | 2 / 2 / 2 / 2 |
 | 知识引用唯一命中 | 23 / 203 / 2,003 | 3 / 3 / 3 / 3 |
 
-表中为 [Hono 归属判断](../../../apps/api-hono/src/modules/governance/origins.ts)的仓储读次数。合成内存库使用正式表、索引、查询与绑定，仅构造相关行。单笔引用确有两页候选时读 5 次，分别核对第 50、51 项及跨页多任务。耗时原样保存，不据此推算整次巡检耗时。实测与复跑工具在 `~/workspace/Mira-验收/本地工程检查-20261228/追溯/`。用[委派](../../../tests/platform/db03-collab.test.mjs)与[费用告警](../../../tests/platform/db03-governance.test.mjs)在 [Java](../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceOrigins.java) 和 Hono 独立安装，核对来源撤权、共用引用、重复告警、原单与重开。
+表中为 [Hono 归属判断](../../../apps/api-hono/src/modules/governance/origins.ts)的仓储读次数。合成内存库使用正式表、索引、查询与绑定，仅构造相关行。单笔引用确有两页候选时读 5 次，分别核对第 50、51 项及跨页多任务。耗时原样保存，不据此推算整次巡检耗时。实测与复跑工具在 `~/workspace/Mira-验收/本地工程检查-20261228/追溯/`。用[委派](../../../tests/platform/db03-collab.test.mjs)与[费用告警](../../../tests/platform/db03-governance.test.mjs)在 [Java](../../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceOrigins.java) 和 Hono 独立安装，核对来源撤权、共用引用、重复告警、原单与重开。
 
 <a id="catalog-page"></a>
 
 ## 存量目录如何回填
 
-上架和投放分别按租户、状态和行号取最多 100 条。[上架索引](../../../platform/v1/migrations/db03/content/002.sql)只覆盖已批准的条目，[投放索引](../../../platform/v1/migrations/db03/release/006.sql)只覆盖已生效的授权。分页查询沿用单条读取的授权关联与策略判断，发现目标或策略错配时回滚该页。已过期的上架条目直接跳过。
+上架和投放分别按租户、状态和行号取最多 100 条。[上架索引](../../../spec/control/domains/content/002.sql)只覆盖已批准的条目，[投放索引](../../../spec/control/domains/release/006.sql)只覆盖已生效的授权。分页查询沿用单条读取的授权关联与策略判断，发现目标或策略错配时回滚该页。已过期的上架条目直接跳过。
 
-[Java](../../../apps/api-java/src/main/java/io/mira/platform/CapabilityEvents.java)和 [Hono](../../../apps/api-hono/src/modules/capabilities/events.ts)按本页能力标识调用 `capability.batch`，再按原顺序处理。存量来源可创建尚不存在的能力，增量事件和索引修复仍要求原能力存在。查询、回执、变更事件和推进水位沿用原事务。批量读取没有取消逐条校验或写入。
+[Java](../../../apps/api-java/src/main/java/io/mira/platform/capabilities/CapabilityEvents.java)和 [Hono](../../../apps/api-hono/src/modules/capabilities/events.ts)按本页能力标识调用 `capability.batch`，再按原顺序处理。存量来源可创建尚不存在的能力，增量事件和索引修复仍要求原能力存在。查询、回执、变更事件和推进水位沿用原事务。批量读取没有取消逐条校验或写入。
 
 在本机分别用两个后端创建 3 条上架和 3 条部署记录。重置测试库单个来源的回填水位，再与已完成回填的相同搜索比较。两端的 6 条可见结果均保持一致。计数包括水位和事务相关语句，不等于网络请求数或耗时。
 
@@ -99,7 +99,7 @@
 
 ## 十万项目录重开
 
-[Java](../../../apps/api-java/src/main/java/io/mira/platform/Db03Migrations.java) 与 [Hono](../../../apps/api-hono/src/modules/core/migrations.ts) 每次建连设 `PRAGMA cache_size=-32768`。依照 [SQLite 页缓存说明](https://www.sqlite.org/pragma.html#pragma_cache_size)，负数单位为 KiB，当前连接的默认页缓存按需分配，32 MiB 是建议值。进程还有其他内存开销。保留完整外键检查、`trusted_schema=OFF` 和 30 秒测试启动时限。
+[Java](../../../apps/api-java/src/main/java/io/mira/platform/core/Migrations.java) 与 [Hono](../../../apps/api-hono/src/modules/core/migrations.ts) 每次建连设 `PRAGMA cache_size=-32768`。依照 [SQLite 页缓存说明](https://www.sqlite.org/pragma.html#pragma_cache_size)，负数单位为 KiB，当前连接的默认页缓存按需分配，32 MiB 是建议值。进程还有其他内存开销。保留完整外键检查、`trusted_schema=OFF` 和 30 秒测试启动时限。
 
 一次十万项评测在首个冷启动超时。单独建库复现，索引就绪后有 94,000 份文档、65,650 份向量。对 1,363,349,504 字节的同一副本只读运行完整外键检查。SQLite 命令行 3.51.0 六档均为 23,380,004 步，页写入均为 0。32 MiB 较原设置减少 85.75% 的页缓存未命中。增至 64 MiB 还可减少 32,378 次，代价是每连接的建议值翻倍。
 
@@ -111,7 +111,8 @@
 
 ## 核对方法
 
-1. 读取基线和当前[迁移清单](../../../platform/v1/migrations/db03/manifest.json)，逐文件比对摘要。在 SQLite 3.51.0 内存库按同一份现行结构编译新旧语句。等计划表示两次 `EXPLAIN` 的指令行一致，不能单凭指令认定权限边界或并发行为正确。
+1. 读取基线和当前[迁移清单](../../../spec/control/manifest.json)，逐文件比对摘要。在 SQLite 3.51.0 内存库按同一份现行结构编译新旧语句。等计划表示两次 `EXPLAIN` 的指令行一致，不能单凭指令认定权限边界或并发行为正确。
 2. 从各域 `queries.json` 经[仓储生成器](../../../platform/tools/db03-repositories.mjs)复核 SQL、参数顺序、类型和结果投影。执行 `node platform/tools/db03-manifest.mjs` 和 `npm run test:architecture`，再核[双端业务断言](../../../tests/platform/)。
-3. 用 JDK 21 执行 `mvn -f apps/api-java/pom.xml clean test`，从仓库根执行 `python3 -B "$HOME/workspace/Mira-验收/远端复核-20261228/db03/check.py"`。脚本读取本地 Git 对象和编译结果，默认逐字节核对 CSV。2026-12-29 复核使用该脚本的临时副本，将现行定义数与四类差异计数更新为上表合计，原包的断言仍对应 754 个操作。复查脚本随本地验收包交付。
-4. 独立服务与保留的 TypeScript 业务模块见 [T56](../../cards/T56-service-repositories.md)。这部分有单独的原始位置、生成方法与驱动清单，未与 DB03 的操作数相加。
+3. 用 JDK 21 执行 `mvn -f apps/api-java/pom.xml clean test` 和 `jdeps -q -verbose:class -filter:none apps/api-java/target/classes`，按包内仓储的命令、查询嵌套类型反查调用方。Hono 按 `apps/api-hono/tsconfig.json` 解析方法声明，记录指向 `store.generated.ts` 的调用位置。排除生成物与测试，复核[领域映射](../../../platform/tools/db03-domains.ts)和未使用操作。
+4. 2026-12-29 的本地验收包只用于复核原批次的查询定义、执行计划与变更计数。归档脚本对应拆包前的路径和行号，不能用于逐字节核对现行调用者列。
+4. 独立服务仓储见 [T56](../../cards/T56-service-repositories.md)。这部分有单独的原始位置、生成方法与驱动清单，未与 DB03 的操作数相加。

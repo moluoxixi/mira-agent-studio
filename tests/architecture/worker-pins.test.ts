@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { digest } from '../../apps/api/src/domain/core.ts'
+import { digest } from '@mira/runner/guards'
 import { publishWorker, retainWorker, workerTag } from '../../scripts/worker-pins.ts'
 
 function machine(t: TestContext) {

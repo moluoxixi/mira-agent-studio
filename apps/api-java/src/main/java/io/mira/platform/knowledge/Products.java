@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Transport and product registry. Callers must establish authorization before sending. */
-public final class Products implements AutoCloseable {
+final class Products implements AutoCloseable {
     public static final String PROBE = "mira-connectivity-probe";
     private final Map<String, Provider> providers = new LinkedHashMap<>();
     private final HttpClient client =

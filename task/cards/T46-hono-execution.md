@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-[Hono 工程规范](../../apps/api-hono/AGENTS.md) · [外部工程基准](../../.agents/rules/standards.md)。[运行时](../../apps/api-hono/src/modules/runtime/public.ts)和[任务执行](../../apps/api-hono/src/modules/jobs/execution.ts)通过[事件传输](../../apps/api-hono/src/http/events.ts)提供补读。[企业原单](../../apps/api-hono/src/modules/enterprise/orders.ts)、[子委托](../../apps/api-hono/src/modules/collaboration/public.ts)、[外部互通](../../apps/api-hono/src/modules/a2a/public.ts)各自复核归属。按[工作台断线重连](../../tests/platform-ui/db03-workbench.test.mjs)、[两单续办](../../tests/platform/db03-journey.test.mjs)、[恢复](../../tests/platform/harness-resume.test.mjs)核对。
+[Hono 工程规范](../../apps/api-hono/AGENTS.md) · [外部工程基准](../../.agents/rules/standards.md)。[运行时](../../apps/api-hono/src/modules/runtime/runtime.ts)和[任务执行](../../apps/api-hono/src/modules/jobs/execution.ts)通过[事件传输](../../apps/api-hono/src/http/events.ts)提供补读。[企业原单](../../apps/api-hono/src/modules/enterprise/orders.ts)、[子委托](../../apps/api-hono/src/modules/collaboration/collaboration.ts)、[外部互通](../../apps/api-hono/src/modules/a2a/a2a.ts)各自复核归属。按[工作台断线重连](../../tests/platform-ui/db03-workbench.test.mjs)、[两单续办](../../tests/platform/db03-journey.test.mjs)、[恢复](../../tests/platform/harness-resume.test.mjs)核对。
 
 ## 存储、接口与约束
 

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- [Java 事件入口](../../apps/api-java/src/main/java/io/mira/platform/Db03Events.java)与 [Hono 事件入口](../../apps/api-hono/src/http/events.ts)按现权提供 SSE 和分页。[Java 快照](../../apps/api-java/src/main/java/io/mira/platform/Db03JobEvents.java)和 [Hono 快照](../../apps/api-hono/src/modules/jobs/events.ts)将正文更新与任务事件序号分开。
+- [Java 事件入口](../../apps/api-java/src/main/java/io/mira/platform/http/Events.java)与 [Hono 事件入口](../../apps/api-hono/src/http/events.ts)按现权提供 SSE 和分页。[Java 快照](../../apps/api-java/src/main/java/io/mira/platform/jobs/JobEvents.java)和 [Hono 快照](../../apps/api-hono/src/modules/jobs/events.ts)将正文更新与任务事件序号分开。
 - [任务客户端](../../apps/web/src/modules/workbench/tasks/client.ts)按[事件契约](../../packages/contracts/src/jobs/platform.ts)核序号，[对话传输](../../apps/web/src/modules/workbench/chat/transport.ts)接入 `@ai-sdk/vue`，断线后只补读原任务。用[任务用例](../../tests/platform/db03-jobs.test.mjs)、[断流交互](../../apps/web/tests/integration/tasks/db03-transport.integration.ts)和[工作台联验](../../tests/platform-ui/db03-workbench.test.mjs)核对前缀更正、迟到帧与撤权清屏。
 
 ## 存储、接口与约束

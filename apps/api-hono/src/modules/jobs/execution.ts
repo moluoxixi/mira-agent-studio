@@ -1,35 +1,37 @@
-import type { Views } from '../core/public.ts'
 import { savedReview } from '../collaboration/public.ts'
 import { plain } from '../content/public.ts'
+import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
-  Failure,
   changed,
   conflict,
+  Failure,
   found,
   hash,
   ids,
+  requiredColumn,
   space,
   string,
-  type Db03Actor,
+  type Actor,
 } from '../core/public.ts'
 import { future } from './events.ts'
+import { IntakeReport, type Manifest } from './intake.ts'
 import { purchase, recorded } from './purchase.ts'
 import { collaborative, JobRecords } from './records.ts'
-import { IntakeReport } from './intake.ts'
+import { JobsStore } from './store.generated.ts'
 
-type Evidence = (actor: Db03Actor, job: string) => void
+type Evidence = (actor: Actor, job: string) => void
 
 export class JobExecution extends JobRecords {
-  private checkManifest?: Evidence
+  readonly #jobsStore = new JobsStore(this.db)
+  private checkManifest?: Manifest
   private checkStaff?: Evidence
-  manifest(check: Evidence) {
+  manifest(check: Manifest) {
     this.checkManifest = check
   }
   staffEvidence(check: Evidence) {
     this.checkStaff = check
   }
-  override requireJob(a: Db03Actor, job: string, receiptOnly = false) {
+  override requireJob(a: Actor, job: string, receiptOnly = false) {
     const row = super.requireJob(a, job, receiptOnly)
     if (row.channel === 'intake') {
       if (!this.checkManifest) throw Failure.invisible()
@@ -44,13 +46,23 @@ export class JobExecution extends JobRecords {
     }
     return row
   }
-  protected report(a: Db03Actor, row: Views['JobGetView']) {
-    return new IntakeReport(this.db, this.access, this.files, this.events, a, row)
+  protected report(a: Actor, row: Views['JobGetView']) {
+    if (!this.checkManifest) throw Failure.invisible()
+    return new IntakeReport(
+      this.db,
+      this.access,
+      this.files,
+      this.events,
+      a,
+      row,
+      this.models,
+      this.checkManifest,
+    )
   }
 
-  protected receipt(a: Db03Actor, row: Views['JobGetView']) {
+  protected receipt(a: Actor, row: Views['JobGetView']) {
     const step = found(
-      this.db.jobs.jobStepInfo({
+      this.#jobsStore.jobStepInfo({
         tenantId: a.tenant,
         jobId: row.job_id,
         stepId: purchase(row) ? 'ship' : 'tool',
@@ -60,7 +72,11 @@ export class JobExecution extends JobRecords {
     return this.enterprise.receiptText(a, requiredColumn(step.call_id))
   }
   private execution(tenant: string, execution: string) {
-    return found(this.db.jobs.jobByExecution({ tenantId: tenant, executionId: execution }))
+    return found(this.#jobsStore.jobByExecution({ tenantId: tenant, executionId: execution }))
+  }
+  usage(tenant: string, execution: string) {
+    const job = this.execution(tenant, execution)
+    return { basisId: job.basis_id, jobId: job.job_id }
   }
   prompt(tenant: string, execution: string) {
     const row = this.execution(tenant, execution)
@@ -80,7 +96,7 @@ export class JobExecution extends JobRecords {
     this.requireJob(actor, current.job_id)
     return this.question(actor, row)
   }
-  private question(a: Db03Actor, row: Views['JobGetView']) {
+  private question(a: Actor, row: Views['JobGetView']) {
     const job = row.job_id
     this.requireJob(a, job)
     if (row.channel === 'staff') {
@@ -107,8 +123,8 @@ export class JobExecution extends JobRecords {
   protected waitFor(t: string, job: string, tool: string | null, now: number) {
     const step = tool ? 'tool' : 'input',
       state = tool ? 'waiting' : 'needs_input'
-    changed(this.db.jobs.jobStep({ tenantId: t, jobId: job, stepId: step, kind: step, state }))
-    changed(this.db.jobs.jobWait({ tenantId: t, jobId: job, stepId: step, enteredMs: now, reason: state }))
+    changed(this.#jobsStore.jobStep({ tenantId: t, jobId: job, stepId: step, kind: step, state }))
+    changed(this.#jobsStore.jobWait({ tenantId: t, jobId: job, stepId: step, enteredMs: now, reason: state }))
   }
   async refresh(tenant: string, execution: string) {
     const a = this.db.transaction(() => this.sender(this.execution(tenant, execution)))
@@ -135,7 +151,7 @@ export class JobExecution extends JobRecords {
         const attempt = row.attempt_id,
           job = row.job_id
         changed(
-          db.jobs.jobNode({
+          this.#jobsStore.jobNode({
             tenantId: tenant,
             attemptId: attempt,
             executionId: execution,
@@ -215,7 +231,7 @@ export class JobExecution extends JobRecords {
       const job = row.job_id,
         tool = row.tool == null ? null : row.tool
       changed(
-        this.db.jobs.jobChangeStep({
+        this.#jobsStore.jobChangeStep({
           callId: null,
           operationId: null,
           state: 'saved',
@@ -231,7 +247,7 @@ export class JobExecution extends JobRecords {
       this.events.transition(row, row.attempt_id, tool ? 'waiting' : 'needs_input')
       return
     }
-    const receipt = found(this.db.model.modelDelivery({ tenantId: tenant, origin: 'job-' + row.attempt_id }))
+    const receipt = found(this.models.delivery({ tenantId: tenant, origin: 'job-' + row.attempt_id }))
     if (
       receipt.state !== 'done' ||
       answer !== this.access.content(a, 'generation', requiredColumn(receipt.response_id)).answer
@@ -243,7 +259,7 @@ export class JobExecution extends JobRecords {
       })
     if (purchase(row) && !this.purchases.current(row)) {
       changed(
-        this.db.jobs.jobReceipt({
+        this.#jobsStore.jobReceipt({
           tenantId: tenant,
           attemptId: row.attempt_id,
           answerDigest: hash(answer),
@@ -260,7 +276,7 @@ export class JobExecution extends JobRecords {
     const step = this.purchases.dispatch(row)
     if (step) return this.purchases.settle(row, step)
     const attempt = row.attempt_id,
-      sent = this.db.model.modelDelivery({ tenantId: tenant, origin: 'job-' + attempt })
+      sent = this.models.delivery({ tenantId: tenant, origin: 'job-' + attempt })
     const unknown = sent && ['sent', 'unknown'].includes(sent.state)
     this.events.transition(row, attempt, unknown ? 'unknown' : 'failed', retryable && !sent)
   }

@@ -11,7 +11,7 @@
 
 ## 代码落点与分工
 
-- Java 的 [Db03Directory](../../apps/api-java/src/main/java/io/mira/platform/Db03Directory.java) 分开收件、验证完整性与应用，[Db03Switch](../../apps/api-java/src/main/java/io/mira/platform/Db03Switch.java) 负责预览、撤销和独立复核。Hono 对照[目录收件](../../apps/api-hono/src/modules/access/directory.ts)与[来源切换](../../apps/api-hono/src/modules/access/switch.ts)。
+- Java 的 [Directory](../../apps/api-java/src/main/java/io/mira/platform/access/Directory.java) 分开收件、验证完整性与应用，[Switch](../../apps/api-java/src/main/java/io/mira/platform/access/Switch.java) 负责预览、撤销和独立复核。Hono 对照[目录收件](../../apps/api-hono/src/modules/access/directory.ts)与[来源切换](../../apps/api-hono/src/modules/access/switch.ts)。
 - [企业接入页](../../apps/web/src/modules/settings/team/pages/integration/index.vue)展示差异、有效期和补发号，[业务空间页](../../apps/web/src/modules/settings/team/pages/platform/index.vue)限制手工变更。[SP-1 回归](../../tests/platform/db03-spaces.test.mjs)核分片乱序、双向切换、取消与缺口修复。
 
 本地用签名目录样本投递，实际企业来源和补发链路待现场核验。
