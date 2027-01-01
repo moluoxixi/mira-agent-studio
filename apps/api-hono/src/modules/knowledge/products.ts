@@ -1,14 +1,9 @@
 import { readFileSync } from 'node:fs'
-import {
-  type Adapter,
-  type Connection,
-  ProviderError,
-  scoped,
-} from '@mira/domain/knowledge-providers/contract'
-import { dify } from '@mira/domain/knowledge-providers/dify'
-import { fastgpt } from '@mira/domain/knowledge-providers/fastgpt'
-import { ragflow } from '@mira/domain/knowledge-providers/ragflow'
-import { pagePath, readPage } from '@mira/domain/knowledge-providers/pages'
+import { type Adapter, type Connection, ProviderError, scoped } from './providers/contract.ts'
+import { dify } from './providers/dify.ts'
+import { fastgpt } from './providers/fastgpt.ts'
+import { ragflow } from './providers/ragflow.ts'
+import { pagePath, readPage } from './providers/pages.ts'
 import { Failure, hash, sha256 } from '../core/public.ts'
 import { fetchObject } from '../outbound/public.ts'
 import type { ModelTarget } from '../model/public.ts'
@@ -20,8 +15,8 @@ const products: ReadonlyMap<string, Adapter> = new Map([
 ])
 const code = (path: string) => sha256(readFileSync(new URL(path)))
 export function packageDigests() {
-  const part = (name: string) => code(import.meta.resolve('@mira/domain/knowledge-providers/' + name))
   const ext = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
+  const part = (name: string) => code(new URL('./providers/' + name + ext, import.meta.url).href)
   const common = hash(
     code(import.meta.url),
     code(new URL('../outbound/public' + ext, import.meta.url).href),

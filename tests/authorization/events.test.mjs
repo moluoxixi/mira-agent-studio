@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { stack, portalClient, lookup, continueCall, confirmed, approve } from './stack.mjs'
 import { browser, basic, random, eventually, data } from './support.mjs'
-import { serveGateway } from '../../services/gateway/src/main.ts'
+import { serveGateway } from '../../apps/gateway/src/main.ts'
 
 const admin = async (s) => {
   const b = browser()
@@ -185,8 +185,8 @@ test('AC28/68 同一用户的第二个应用须独立同意，入口来源、原
   assert.equal(s.count('dispatch'), 3)
 })
 test('AC49/83 全局重新启用不得抵消单独撤销的应用，同秒新授权按资格修订核验', async (t) => {
-  const { Journal } = await import('../../services/gateway/src/journal.ts')
-  const { config } = await import('../../services/gateway/src/config.ts')
+  const { Journal } = await import('../../apps/gateway/src/journal.ts')
+  const { config } = await import('../../apps/gateway/src/config.ts')
   const s = await stack(t, { events: true })
   const j = new Journal(config(s.cfg))
   t.after(() => j.db.close())

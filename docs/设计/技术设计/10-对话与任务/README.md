@@ -83,7 +83,7 @@
 
 ![会话与执行尝试](05-会话与执行尝试.svg)
 
-本节区分平台持久化的任务记录、执行节点回执和环境的恢复条件。按所选套件分别验证，具体部署范围见[运行环境](../11-运行环境/README.md)。正式受理与跨版本切换见[交叉验收](../../../../task/03-agent-versions-and-sharing.md)。
+本节区分平台持久化的任务记录、执行节点回执和环境的恢复条件。按所选套件分别验证，具体部署范围见[运行环境](../11-运行环境/README.md)。正式受理与跨版本切换见[交叉验收](../../../tasks/03-agent-versions-and-sharing.md)。
 
 ### 会话记录各 Agent 的发布绑定
 
@@ -286,9 +286,9 @@ SSE 与快照保持一致。`end` 仅结束本次观察，`seq` 跨尝试延续�
 - [任务操作](../../../../apps/web/src/modules/workbench/tasks/components/JobActions/index.vue)　`apps/web/src/modules/workbench/tasks/components/JobActions/index.vue`
 - [提交与续读](../../../../apps/web/src/modules/workbench/tasks/client.ts)　`apps/web/src/modules/workbench/tasks/client.ts`
 - [订阅解析](../../../../apps/web/src/utils/request/platform.ts)　`apps/web/src/utils/request/platform.ts`
-- [Java 任务](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Jobs.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Jobs.java`
-- [Hono 任务](../../../../apps/api-hono/src/modules/jobs/public.ts)　`apps/api-hono/src/modules/jobs/public.ts`
-- [Java 事件](../../../../apps/api-java/src/main/java/io/mira/platform/Db03JobEvents.java)　`apps/api-java/src/main/java/io/mira/platform/Db03JobEvents.java`
+- [Java 任务](../../../../apps/api-java/src/main/java/io/mira/platform/jobs/Jobs.java)　`apps/api-java/src/main/java/io/mira/platform/jobs/Jobs.java`
+- [Hono 任务](../../../../apps/api-hono/src/modules/jobs/jobs.ts)　`apps/api-hono/src/modules/jobs/jobs.ts`
+- [Java 事件](../../../../apps/api-java/src/main/java/io/mira/platform/jobs/JobEvents.java)　`apps/api-java/src/main/java/io/mira/platform/jobs/JobEvents.java`
 - [Hono 事件](../../../../apps/api-hono/src/modules/jobs/events.ts)　`apps/api-hono/src/modules/jobs/events.ts`
 - [Hono 任务明细](../../../../apps/api-hono/src/modules/jobs/records.ts)　`apps/api-hono/src/modules/jobs/records.ts`
 - [执行节点交付凭证](../../../../apps/executor/src/journal/worker-log.ts)　`apps/executor/src/journal/worker-log.ts`

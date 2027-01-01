@@ -8,7 +8,7 @@ import { data } from './support.mjs'
 test('AZ10 两套 Java 验收安装隔离，重复初始化不得覆盖配置或账号', (t) => {
   const root = data(t)
   const seed = (home, port, ...args) =>
-    spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', ...args], {
+    spawnSync(process.execPath, ['tools/dev/authorization.mjs', 'init', ...args], {
       env: { ...process.env, MIRA_ACCESS_HOME: home, MIRA_PLATFORM_PORT: port },
       encoding: 'utf-8',
     })
@@ -77,7 +77,7 @@ test('AZ10 两套 Java 验收安装隔离，重复初始化不得覆盖配置或
 
 test('AC30 仅显式登记时创建受管 MCP 单独配置，两个服务分开保管权限', (t) => {
   const root = data(t)
-  const first = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', 'java'], {
+  const first = spawnSync(process.execPath, ['tools/dev/authorization.mjs', 'init', 'java'], {
     env: { ...process.env, MIRA_ACCESS_HOME: root, MIRA_PLATFORM_PORT: '58300', MIRA_REMOTE_STOCK_MCP: '1' },
     encoding: 'utf8',
   })
@@ -109,7 +109,7 @@ test('AC30 仅显式登记时创建受管 MCP 单独配置，两个服务分开�
 for (const mode of ['dpop', 'rotation', 'assigned']) {
   test('独立安装 ' + mode + ' 只生成所选能力且默认不授权', (t) => {
     const root = data(t)
-    const seed = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', 'java'], {
+    const seed = spawnSync(process.execPath, ['tools/dev/authorization.mjs', 'init', 'java'], {
       env: { ...process.env, MIRA_ACCESS_HOME: root, MIRA_PLATFORM_PORT: '58300', MIRA_STOCK_PROFILE: mode },
       encoding: 'utf-8',
     })

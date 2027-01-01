@@ -6,6 +6,66 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 import { db03Fixture } from './db03-fixture.mjs'
 
+test('DB03 | missing capability prerequisites fail before acquiring the writer or creating storage', async (t) => {
+  const f = await db03Fixture(t)
+  for (const selection of [
+    ['sp1'],
+    ['access', 'budget', 'creation'],
+    ['access', 'catalogops'],
+    ['access', 'capabilities'],
+    ['access', 'onboarding'],
+    ['access', 'budget', 'model', 'content', 'runtime', 'release', 'jobs', 'siteedit'],
+  ]) {
+    f.config.capabilities = selection
+    await f.refuseStart()
+    for (const suffix of ['', '.writer', '.witness'])
+      assert.equal(existsSync(f.database + suffix), false, selection.join(',') + suffix)
+  }
+  f.config.capabilities = ['sp1', 'access']
+  await f.start()
+  await f.stop()
+  await f.start()
+})
+
+test('DB03 | each catalog source can be the only enabled source', async (t) => {
+  for (const source of [['content'], ['budget', 'model', 'knowledge'], ['enterprise', 'onboarding']]) {
+    const f = await db03Fixture(t)
+    f.config.capabilities = ['catalogops', 'catalog', 'capabilities', ...source, 'access']
+    await f.start()
+    assert.equal((await f.ok('/api/v1/spaces/list')).settingsRevision, 1)
+    await f.stop()
+  }
+})
+
+test('DB03 | both installers enforce the published graph including disabled domains on reopen', async (t) => {
+  const f = await db03Fixture(t)
+  const file = join(f.dir, 'spec/control/capabilities.json')
+  const graph = JSON.parse(readFileSync(file, 'utf8'))
+  assert.equal(Object.keys(graph).length, 23)
+  await f.start()
+  await f.stop()
+  const state = () => [f.database, f.database + '.witness'].map((path) => digest(readFileSync(path)))
+  const original = state()
+  for (const change of [
+    { budget: { allOf: ['content'] } },
+    { catalog: { allOf: ['catalogops'] }, catalogops: { allOf: ['catalog'] } },
+    { capabilities: { anyOf: ['content', 'catalog'] } },
+    { capabilities: { anyOf: [] } },
+    { runtime: { allOf: ['missing'] } },
+    { knowledge: { allOf: ['model', 'model'] } },
+    { model: { allOf: ['access'], anyOf: ['budget', 'runtime'] } },
+    { upgrade: undefined },
+    { extra: { allOf: ['access'] } },
+  ]) {
+    writeFileSync(file, JSON.stringify({ ...graph, ...change }))
+    await f.refuseStart()
+    assert.deepEqual(state(), original)
+  }
+  writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(graph).reverse())))
+  await f.start()
+  assert.equal((await f.ok('/api/v1/spaces/list')).settingsRevision, 1)
+})
+
 test('T74 | incomplete and incompatible profiles cannot create a control store or a second login service', async (t) => {
   const f = await db03Fixture(t)
   const valid = structuredClone(f.config)
@@ -313,11 +373,11 @@ test('MCP AI | creation upgrade preserves existing revisions, linked plans and t
   const f = await db03Fixture(t, { capabilities: [...workflow, 'creation'] })
   allow(f, 'admin', 'creation', 'start read')
   allow(f, 'admin', 'agents', 'save draft')
-  const manifest = join(f.dir, 'platform/v1/migrations/db03/manifest.json')
+  const manifest = join(f.dir, 'spec/control/manifest.json')
   const current = readFileSync(manifest, 'utf8')
   const old = JSON.parse(current)
-  assert.ok(old.files.some(({ name }) => name === 'creation/004.sql'))
-  old.files = old.files.filter(({ name }) => name !== 'creation/004.sql')
+  assert.ok(old.files.some(({ name }) => name === 'domains/creation/004.sql'))
+  old.files = old.files.filter(({ name }) => name !== 'domains/creation/004.sql')
   writeFileSync(manifest, JSON.stringify(old))
   await f.start()
   await f.ok(creation + 'start', begin)
@@ -346,7 +406,7 @@ test('MCP AI | creation upgrade preserves existing revisions, linked plans and t
 test('PF07 DB03 | clean install, independent migration closure and additive upgrade', async (t) => {
   const f = await db03Fixture(t)
   f.config.capabilities = ['access']
-  const location = join(f.dir, 'platform/v1/migrations/db03')
+  const location = join(f.dir, 'spec/control')
   const plan = JSON.parse(readFileSync(join(location, 'manifest.json'), 'utf8'))
   const schema = (db) =>
     db
@@ -357,7 +417,7 @@ test('PF07 DB03 | clean install, independent migration closure and additive upgr
   t.after(() => expected.close())
   const active = new Set(['core', 'access'])
   for (const entry of plan.files) {
-    if (!active.has(entry.name.split('/')[0])) continue
+    if (!active.has(entry.name.split('/')[1])) continue
     const sql = readFileSync(join(location, entry.name), 'utf8')
     assert.equal(digest(sql), entry.sha256)
     if (!entry.name.endsWith('/statements.sql')) expected.exec(sql)
@@ -370,13 +430,13 @@ test('PF07 DB03 | clean install, independent migration closure and additive upgr
   assert.equal(installed.format_no, 3)
   assert.equal(installed.capabilities, 'access,core')
   assert.equal(existsSync(f.database + '.authorization'), false)
-  const old = readFileSync(join(location, 'access/001.sql'), 'utf8')
-  appendFileSync(join(location, 'access/001.sql'), '-- drift')
+  const old = readFileSync(join(location, 'domains/access/001.sql'), 'utf8')
+  appendFileSync(join(location, 'domains/access/001.sql'), '-- drift')
   await f.refuseStart()
-  writeFileSync(join(location, 'access/001.sql'), old)
-  const entry = plan.files.findIndex((item) => item.name === 'access/statements.sql')
+  writeFileSync(join(location, 'domains/access/001.sql'), old)
+  const entry = plan.files.findIndex((item) => item.name === 'domains/access/statements.sql')
   const next =
-    'access/' + String(Number(plan.files[entry - 1].name.slice(7, 10)) + 1).padStart(3, '0') + '.sql'
+    'domains/access/' + String(Number(plan.files[entry - 1].name.slice(-7, -4)) + 1).padStart(3, '0') + '.sql'
   const sql = 'CREATE INDEX ix_approved_space_name ON m_space(tenant_id,name);\n'
   writeFileSync(join(location, next), sql)
   plan.files.splice(entry, 0, { name: next, sha256: digest(sql) })
@@ -412,21 +472,27 @@ const grantAdditions = ['release/003.sql', 'jobs/003.sql', 'budget/003.sql', 'bu
 // The archived 001/002 schema predates sponsor, recipient and charging scopes. Make a disposable
 // installation with only its compatible named queries. No released DDL is edited or rehashed.
 function priorGrantPlan(f) {
-  const root = join(f.dir, 'platform/v1/migrations/db03')
+  const root = join(f.dir, 'spec/control')
   const path = join(root, 'manifest.json')
   const current = readFileSync(path, 'utf8')
   const plan = JSON.parse(current)
   const originals = new Map()
   assert.equal(
-    plan.files.filter((entry) => grantAdditions.includes(entry.name)).length,
+    plan.files.filter((entry) => grantAdditions.includes(entry.name.slice('domains/'.length))).length,
     grantAdditions.length,
   )
   plan.files = plan.files.filter(({ name }) => {
-    const migration = /^(?:release|jobs|budget)\/(\d{3})\.sql$/.exec(name)
+    const migration = /^domains\/(?:release|jobs|budget)\/(\d{3})\.sql$/.exec(name)
     return !migration || Number(migration[1]) <= 2
   })
   for (const entry of plan.files) {
-    if (!['jobs/statements.sql', 'release/statements.sql', 'budget/statements.sql'].includes(entry.name))
+    if (
+      ![
+        'domains/jobs/statements.sql',
+        'domains/release/statements.sql',
+        'domains/budget/statements.sql',
+      ].includes(entry.name)
+    )
       continue
     const file = join(root, entry.name)
     const original = readFileSync(file, 'utf8')
@@ -556,7 +622,7 @@ test('PF07 T18/T55 | grant and charge migrations retain historic payers, session
     assert.equal(migrated.installed_ms, installed.installed_ms)
     assert.equal(migrated.writer_epoch, installed.writer_epoch + i + 1)
     for (const entry of grantAdditions) {
-      const script = readFileSync(join(f.dir, 'platform/v1/migrations/db03', entry))
+      const script = readFileSync(join(f.dir, 'spec/control/domains', entry))
       assert.equal(
         migrated.baseline.split('\n').filter((key) => key === entry + '@' + digest(script)).length,
         1,

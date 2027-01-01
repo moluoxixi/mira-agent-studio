@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { stack } from './stack.mjs'
 import { basic, browser, random, sha, eventually, origin } from './support.mjs'
-import { validate, rules, packageHash } from '../../services/gateway/src/config.ts'
+import { validate, rules, packageHash } from '../../apps/gateway/src/config.ts'
 
 async function schedule(t) {
   const secret = random()
@@ -164,7 +164,7 @@ test('AC17/65 岗位派工与个人委托按主体、应用、空间及期限独
   assert.equal(s.gdb.prepare('SELECT COUNT(*) AS n FROM interactions').get().n, 0)
 })
 test('AC22/51 · 重派期间暂时离线的个人委托不能被新派工继承，删除岗位登记拒启', async (t) => {
-  const { serveIdentity } = await import('../../services/identity/src/main.ts')
+  const { serveIdentity } = await import('../../apps/identity/src/main.ts')
   const { s, approve, check } = await schedule(t)
   // Replacing the issuer on the same port can leave a socket from the old
   // server in the HTTP pool. Wait on public discovery, never retry consent.

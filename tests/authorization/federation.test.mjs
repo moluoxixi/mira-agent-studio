@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createLocalJWKSet, jwtVerify } from 'jose'
 import { authorize, authority, basic, browser, data, origin, random, token } from './support.mjs'
-import { initialize, serveIdentity } from '../../services/identity/src/main.ts'
+import { initialize, serveIdentity } from '../../apps/identity/src/main.ts'
 import { workspace } from './workbench.mjs'
 import { stack } from './stack.mjs'
 

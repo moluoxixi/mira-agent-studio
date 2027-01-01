@@ -69,7 +69,7 @@ test('T61 显式空清单可发布，未确认只暂存，配套文件不得替�
   assert.equal(publish(one).context, '只核对已登记资料。')
 })
 
-import { brokenSkillLinks } from '@mira/domain/skill-links'
+import { brokenSkillLinks } from '@mira/skills/links'
 import { validateSkillFiles } from './skill-package.ts'
 
 test('T66 · references are resolved relative to each selected document without treating examples as live links', () => {

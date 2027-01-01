@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { browser, data } from './support.mjs'
 import { approve, stack } from './stack.mjs'
-import { servePortal } from '../../services/portal/src/main.ts'
+import { servePortal } from '../../apps/portal/src/main.ts'
 
 test('外部采购门户不依赖任一后端，可确认订单、查单和注销，授权回调不发件', async (t) => {
   const s = await stack(t),

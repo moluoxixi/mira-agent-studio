@@ -105,15 +105,15 @@ G 提供受保护资源元数据。门户按受信发现结果完成授权码和
 
 ### 实现入口
 
-- [独立进程](../../../../services/gateway/src/main.ts)　`services/gateway/src/main.ts`
-- [获准能力](../../../../services/gateway/src/capabilities.ts)　`services/gateway/src/capabilities.ts`
-- [内部请求](../../../../services/gateway/src/internal.ts)　`services/gateway/src/internal.ts`
-- [外部协议](../../../../services/gateway/src/mcp.ts)　`services/gateway/src/mcp.ts`
-- [服务事件](../../../../services/gateway/src/onboarding-events.ts)　`services/gateway/src/onboarding-events.ts`
-- [受控发送](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
-- [原单和回执](../../../../services/gateway/src/journal.ts)　`services/gateway/src/journal.ts`
-- [采购编排](../../../../services/gateway/src/procurement.ts)　`services/gateway/src/procurement.ts`
-- [撤销和事件](../../../../services/gateway/src/events.ts)　`services/gateway/src/events.ts`
+- [独立进程](../../../../apps/gateway/src/main.ts)　`apps/gateway/src/main.ts`
+- [获准能力](../../../../apps/gateway/src/capabilities.ts)　`apps/gateway/src/capabilities.ts`
+- [内部请求](../../../../apps/gateway/src/internal.ts)　`apps/gateway/src/internal.ts`
+- [外部协议](../../../../apps/gateway/src/mcp.ts)　`apps/gateway/src/mcp.ts`
+- [服务事件](../../../../apps/gateway/src/onboarding-events.ts)　`apps/gateway/src/onboarding-events.ts`
+- [受控发送](../../../../apps/gateway/src/dispatch.ts)　`apps/gateway/src/dispatch.ts`
+- [原单和回执](../../../../apps/gateway/src/journal.ts)　`apps/gateway/src/journal.ts`
+- [采购编排](../../../../apps/gateway/src/procurement.ts)　`apps/gateway/src/procurement.ts`
+- [撤销和事件](../../../../apps/gateway/src/events.ts)　`apps/gateway/src/events.ts`
 - [网关联验](../../../../tests/authorization/gateway.test.mjs)　`tests/authorization/gateway.test.mjs`
 
 ---

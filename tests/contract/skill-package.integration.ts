@@ -1,20 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { unzipSync, zipSync, strToU8 } from 'fflate'
-import { exportSkill } from '@mira/domain/skill'
+import { exportSkill } from '@mira/skills/manifest'
 import { packSnapshot } from '../../apps/web/src/modules/resources/skills/platformFiles.ts'
 import { openSkillPackage } from '../../apps/web/src/modules/resources/skills/skillPackage.ts'
-import { Store } from '../../apps/api/src/infrastructure/storage/store.ts'
 
-test('技能包导出后可再导入，保留文字附录，拒绝歧义清单并忽略程序文件', (t) => {
-  const store = new Store(':memory:')
-  t.after(() => store.db.close())
-  const skill = store.state(store.onboard().user).team.skills[0]
+test('技能包导出后可再导入，保留文字附录，拒绝歧义清单并忽略程序文件', () => {
+  const skill = { slug: 'stock-check' }
   const files = [
     { name: 'references/凭证.md', text: '门店凭证' },
     { name: 'assets/示例.csv', text: '编号,姓名\n001,小张' },
   ]
-  const version = { ...skill.versions[0], files }
+  const version = { description: '核对门店凭证', content: '按编号核对库存。' }
   const bytes = packSnapshot({
     manifest: exportSkill(skill, version),
     requirements: { schemaVersion: 1, vocabularyRevision: 1, confirmed: true, items: [] },

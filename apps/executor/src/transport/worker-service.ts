@@ -1,11 +1,10 @@
-import { closeInOrder } from '@mira/runner/shutdown'
+import { closeInOrder } from '../runner/shutdown.ts'
 import { createServer, type IncomingMessage } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
-import { AppError, allow, check, required } from '@mira/runner/guards'
-import { standardEnvironment } from '@mira/domain/execution'
-import type { Run } from '@mira/domain/types'
-import type { Sandboxes } from '@mira/runner/sandbox'
-import { maxFrame, validateCommand, type OpenChannel } from '@mira/runner/runtime-protocol'
+import { AppError, allow, check, required } from '@mira/server/guards'
+import { standardEnvironment, type Run } from '../runner/execution.ts'
+import type { Sandboxes } from '../runner/sandbox.ts'
+import { maxFrame, validateCommand, type OpenChannel } from '../runner/runtime-protocol.ts'
 import { WorkerLog } from '../journal/worker-log.ts'
 import {
   evidence,
@@ -14,7 +13,7 @@ import {
   verifySignature,
   type RunSpec,
   type WorkerIdentity,
-} from '@mira/runner/worker-wire'
+} from '../runner/worker-wire.ts'
 
 type Slot = {
   run: Run
@@ -64,7 +63,7 @@ export function createWorkerService(dir: string, node: WorkerIdentity, pool: Poo
     if (!prior) {
       check(!draining, '执行节点已停止接单', 503)
       check(active.size < pool.info().limit, '执行节点已满', 429)
-      const run = { id: spec.run } as Run
+      const run: Run = { id: spec.run }
       const ctl = new AbortController()
       ledger.start(id, scope, Date.now() + 150000)
       const opening = pool.open(run, ctl.signal, undefined, undefined, {

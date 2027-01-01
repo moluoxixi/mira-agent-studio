@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildManifest, webOutput, hash } from '../../scripts/fingerprint.ts'
+import { buildManifest, webOutput, hash } from '../../tools/build/fingerprint.ts'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { onboard, form, publishInput, proposal, onboarding } from '../authorization/onboarding.mjs'
@@ -16,7 +16,7 @@ function builds() {
     java: hash(process.env.MIRA_TEST_JAVA_JAR || join(root, 'apps/api-java/target/mira-api-java.jar')),
     hono: digest(join(root, 'apps/api-hono/dist')),
     web: digest(webOutput()),
-    gateway: digest(join(root, 'services/gateway/src')),
+    gateway: digest(join(root, 'apps/gateway/src')),
   }
 }
 test('T57 AI08 固定构建新增门店查询，断发布响应按原号恢复，控制面离线仍能独立读', async (t) => {

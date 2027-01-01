@@ -1,8 +1,6 @@
+import type { Access } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
 import {
-  space,
-  requiredColumn,
   Database,
   Failure,
   changed,
@@ -10,14 +8,17 @@ import {
   found,
   hash,
   id,
+  requiredColumn,
   revision,
   shape,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
+import { type ModelService } from '../model/public.ts'
 import type { JobEvents } from './events.ts'
 import type { JobFiles } from './files.ts'
+import { JobsStore } from './store.generated.ts'
 
 const extract =
   '\n逐份整理本批原件。每份只输出一行，保留两位编号，空格后逐字摘录一段与要求有关的原文，不得改写或省略编号。格式为 [01] 原文摘录。每份不超过 256 个 UTF-8 字节。'
@@ -54,12 +55,19 @@ function sufficient(condition: unknown): asserts condition {
 
 // A summary attempt and the final report have separate model receipts. The
 // approved scope stays on the original job through a restart or a new browser.
+export type Manifest = (
+  a: Actor,
+  job: string,
+) => { intakeId: string; digest: string | null; batches: number[] }
+
 export class IntakeReport {
-  private readonly db: Database
-  private readonly access: Db03Access
+  private readonly source: Manifest
+  private readonly models: ModelService
+  readonly #jobsStore: JobsStore
+  private readonly access: Access
   private readonly files: JobFiles
   private readonly events: JobEvents
-  private readonly a: Db03Actor
+  private readonly a: Actor
   private readonly row: Views['JobGetView']
   private readonly job: string
   private readonly head: Views['JobStepInfoView']
@@ -67,30 +75,34 @@ export class IntakeReport {
   private readonly uses: Views['JobFilesView'][]
   constructor(
     db: Database,
-    access: Db03Access,
+    access: Access,
     files: JobFiles,
     events: JobEvents,
-    a: Db03Actor,
+    a: Actor,
     row: Views['JobGetView'],
+    models: ModelService,
+    source: Manifest,
   ) {
+    this.source = source
+    this.models = models
+    this.#jobsStore = new JobsStore(db)
     if (row.channel !== 'intake') throw Failure.invisible()
-    this.db = db
     this.access = access
     this.files = files
     this.events = events
     this.a = a
     this.row = row
     this.job = row.job_id
-    this.head = found(db.jobs.jobStepInfo({ tenantId: a.tenant, jobId: this.job, stepId: 'intake' }))
+    this.head = found(this.#jobsStore.jobStepInfo({ tenantId: a.tenant, jobId: this.job, stepId: 'intake' }))
     this.phase = this.head.state
-    this.uses = db.jobs.jobFiles({ tenantId: a.tenant, jobId: this.job })
+    this.uses = this.#jobsStore.jobFiles({ tenantId: a.tenant, jobId: this.job })
     sufficient(this.uses.length === 13 && this.uses.every((f, i) => f.ordinal === i + 1))
   }
   private receipt(step: string) {
-    const row = this.db.jobs.jobStepInfo({ tenantId: this.a.tenant, jobId: this.job, stepId: step })
+    const row = this.#jobsStore.jobStepInfo({ tenantId: this.a.tenant, jobId: this.job, stepId: step })
     if (!row) return null
     const call = requiredColumn(row.call_id)
-    const delivery = found(this.db.model.modelDelivery({ tenantId: this.a.tenant, origin: call }))
+    const delivery = found(this.models.delivery({ tenantId: this.a.tenant, origin: call }))
     const answer = string(
       this.access.content(this.a, 'generation', requiredColumn(delivery.response_id)),
       'answer',
@@ -99,15 +111,11 @@ export class IntakeReport {
     return { call, answer }
   }
   private evidence() {
-    const { phase, job, uses, a, db } = this
-    const manifest = found(
-      db.intake.intakeConfirmed({ tenantId: a.tenant, spaceId: space(a), actor: a.actor, jobId: job }),
-    )
-    const intakeId = manifest.intake_id
-    const original = db.intake.intakeLines({ tenantId: a.tenant, spaceId: space(a), intakeId })
+    const { phase, job, uses, a } = this
+    const { intakeId, digest, batches } = this.source(a, job)
     const first = this.receipt('intake-first'),
       last = this.receipt('intake-last')
-    const proof = [requiredColumn(manifest.manifest_digest)]
+    const proof = [requiredColumn(digest)]
     const texts = uses.map((f) => this.files.source(a, f).text)
     const excerpts = new Map<number, string>()
     for (const [batch, receipt] of [first, last].entries()) {
@@ -136,7 +144,7 @@ export class IntakeReport {
         position,
         fileId: file.file_id,
         batch: position === 13 ? 2 : 1,
-        batchRevision: original[i].batch_revision,
+        batchRevision: batches[i],
         digest: file.digest,
         ...(excerpt ? { excerpt } : {}),
         ...(phase === 'done' && included?.has(position)
@@ -181,7 +189,7 @@ export class IntakeReport {
   }
   private change(state: string, digest: string | null = null) {
     changed(
-      this.db.jobs.jobChangeStep({
+      this.#jobsStore.jobChangeStep({
         callId: null,
         operationId: digest,
         state,
@@ -194,12 +202,12 @@ export class IntakeReport {
     )
   }
   private queue(enqueue: (next: string) => void) {
-    const { db, row, job } = this,
+    const { row, job } = this,
       tenant = this.a.tenant,
       attempt = row.attempt_id
-    const previous = found(db.jobs.jobExecution({ tenantId: tenant, jobId: job, attemptId: attempt }))
+    const previous = found(this.#jobsStore.jobExecution({ tenantId: tenant, jobId: job, attemptId: attempt }))
     changed(
-      db.jobs.jobAttemptState({
+      this.#jobsStore.jobAttemptState({
         state: 'succeeded',
         retryable: 0,
         tenantId: tenant,
@@ -209,7 +217,7 @@ export class IntakeReport {
     )
     const next = Database.id()
     changed(
-      db.jobs.jobAttempt({
+      this.#jobsStore.jobAttempt({
         tenantId: tenant,
         jobId: job,
         attemptId: next,
@@ -223,7 +231,7 @@ export class IntakeReport {
   }
   act(input: Json, enqueue: (next: string) => void) {
     shape(input, 'jobId', 'expectedRevision', 'requestId', 'operation', 'evidenceDigest')
-    const { row, phase, a, job, db } = this
+    const { row, phase, a, job } = this
     revision(input, row.revision)
     this.access.require(a, 'jobs.submit')
     this.access.require(a, 'models.use')
@@ -232,7 +240,7 @@ export class IntakeReport {
     if (id(input, 'evidenceDigest') !== evidenceDigest) throw new Failure(409, 'INTAKE_SOURCE_CHANGED')
     sufficient(row.state === 'waiting')
     changed(
-      db.jobs.jobCommand({
+      this.#jobsStore.jobCommand({
         tenantId: a.tenant,
         jobId: job,
         requestId: id(input, 'requestId'),
@@ -254,19 +262,27 @@ export class IntakeReport {
       sufficient((phase === 'review' || phase === 'incomplete') && missing.length)
       this.change(!missing.includes(13) ? 'first' : missing.length === 1 ? 'last' : 'both')
     }
-    changed(db.jobs.jobEndWait({ closedMs: Date.now(), tenantId: a.tenant, jobId: job }))
+    changed(this.#jobsStore.jobEndWait({ closedMs: Date.now(), tenantId: a.tenant, jobId: job }))
     return this.queue(enqueue)
   }
   complete(answer: string, enqueue: (next: string) => void) {
-    const { row, a, job, phase, db, events } = this
+    const { row, a, job, phase, events } = this
     const step = phase === 'report' ? 'intake-report' : phase === 'last' ? 'intake-last' : 'intake-first'
     const attempt = row.attempt_id,
       tenant = a.tenant
-    const saved = db.jobs.jobStepInfo({ tenantId: tenant, jobId: job, stepId: step })
+    const saved = this.#jobsStore.jobStepInfo({ tenantId: tenant, jobId: job, stepId: step })
     if (!saved)
-      changed(db.jobs.jobStep({ tenantId: tenant, jobId: job, stepId: step, kind: 'intake', state: 'open' }))
+      changed(
+        this.#jobsStore.jobStep({
+          tenantId: tenant,
+          jobId: job,
+          stepId: step,
+          kind: 'intake',
+          state: 'open',
+        }),
+      )
     changed(
-      db.jobs.jobChangeStep({
+      this.#jobsStore.jobChangeStep({
         callId: 'job-' + attempt,
         operationId: hash(answer),
         state: 'saved',
@@ -294,7 +310,7 @@ export class IntakeReport {
       }
     }
     changed(
-      db.jobs.jobReceipt({
+      this.#jobsStore.jobReceipt({
         tenantId: tenant,
         attemptId: attempt,
         answerDigest: hash(answer),
@@ -309,10 +325,16 @@ export class IntakeReport {
     const status = phase === 'report' ? 'incomplete' : 'review'
     this.change(status)
     changed(
-      db.jobs.jobStep({ tenantId: tenant, jobId: job, stepId: attempt, kind: 'intake', state: 'waiting' }),
+      this.#jobsStore.jobStep({
+        tenantId: tenant,
+        jobId: job,
+        stepId: attempt,
+        kind: 'intake',
+        state: 'waiting',
+      }),
     )
     changed(
-      db.jobs.jobWait({
+      this.#jobsStore.jobWait({
         tenantId: tenant,
         jobId: job,
         stepId: attempt,

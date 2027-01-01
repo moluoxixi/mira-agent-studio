@@ -1,7 +1,8 @@
-import type { ActiveService } from '@mira/contracts/mcp'
 import type { CapabilityDescription, CapabilityRef } from '@mira/contracts/capabilities'
-import type { UpgradeKey, UpgradeSuggestion, UpgradeDifference } from '@mira/contracts/upgrades'
+import type { ActiveService } from '@mira/contracts/mcp'
 import { bindingKey, fromService, isToolSet } from '@mira/contracts/tool-binding'
+import type { UpgradeDifference, UpgradeKey, UpgradeSuggestion } from '@mira/contracts/upgrades'
+import type { Capabilities } from '../capabilities/public.ts'
 import {
   Failure,
   asObject,
@@ -12,12 +13,11 @@ import {
   list,
   positive,
   space,
+  type Actor,
   type Json,
   type Views,
-  type Db03Actor,
 } from '../core/public.ts'
-import type { Db03Capabilities } from '../capabilities/public.ts'
-import type { Db03Agents } from '../release/public.ts'
+import type { Agents } from '../release/public.ts'
 
 export type Option = Views['UpgradeOptionsView']
 export type GatewayProof = {
@@ -134,11 +134,11 @@ function toolChange(row: Option, proof: GatewayProof) {
   }
 }
 export function inspect(
-  a: Db03Actor,
+  a: Actor,
   row: Option,
   proof: GatewayProof,
-  capabilities: Db03Capabilities,
-  agents: Db03Agents,
+  capabilities: Capabilities,
+  agents: Agents,
   cache = new Map<string, CapabilityDescription>(),
 ): UpgradeSuggestion {
   const common = {
@@ -172,7 +172,7 @@ export function inspect(
 }
 
 // Change only the proven version. No grant, output field or argument value can be added by an upgrade.
-export function replace(a: Db03Actor, row: Option, config: Json, proof: GatewayProof) {
+export function replace(a: Actor, row: Option, config: Json, proof: GatewayProof) {
   if (row.kind === 'tool') {
     const tools = config.tools
     if (!isToolSet(tools)) throw conflict()

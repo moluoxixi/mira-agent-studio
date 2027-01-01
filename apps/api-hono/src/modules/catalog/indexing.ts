@@ -1,6 +1,6 @@
-import { catalogText, type CatalogTerm, type CatalogText } from '@mira/domain/catalog-search'
+import { catalogText, type CatalogTerm, type CatalogText } from './search.ts'
 import { capabilityBatch, capabilityPageSize } from '../capabilities/public.ts'
-import type { Db03CatalogOps } from '../catalogops/public.ts'
+import type { CatalogOps } from '../catalogops/public.ts'
 import {
   Failure,
   asObject,
@@ -17,6 +17,8 @@ import {
   type Views,
 } from '../core/public.ts'
 import { snapshot } from './snapshot.ts'
+import { type CatalogSources } from './sources.ts'
+import { CatalogStore } from './store.generated.ts'
 
 type Fact = Views['CapabilityGetView']
 type Slice = { tenantId: string; targetSpace: string }
@@ -58,10 +60,14 @@ export function token(plan: Slice, word: string) {
 }
 
 export class CatalogIndex {
+  private readonly sources: CatalogSources
+  readonly #catalogStore: CatalogStore
   readonly db: Database
-  readonly ops: Db03CatalogOps | null
+  readonly ops: CatalogOps | null
   private readonly policies = new Map<string, Policy>()
-  constructor(db: Database, ops: Db03CatalogOps | null) {
+  constructor(db: Database, ops: CatalogOps | null, sources: CatalogSources) {
+    this.sources = sources
+    this.#catalogStore = new CatalogStore(db)
     this.db = db
     this.ops = ops
     for (const tenant of db.config.tenants) this.policies.set(id(tenant, 'tenant'), policy(tenant))
@@ -92,7 +98,7 @@ export class CatalogIndex {
     revision: number,
     workKey: string | null,
   ) {
-    const store = this.db.catalog
+    const store = this.#catalogStore
     changed(store.indexRemove({ tenantId, capabilityId, generation, revision }))
     store.indexCleanup({
       tenantId,
@@ -106,7 +112,7 @@ export class CatalogIndex {
   }
 
   private clear(tenantId: string, capabilityId: string) {
-    for (const item of this.db.catalog.indexInstalled({
+    for (const item of this.#catalogStore.indexInstalled({
       tenantId,
       capabilityId,
     }))
@@ -134,7 +140,7 @@ export class CatalogIndex {
     if (!plan.approved || !vector.length || !plan.maxVectors) return null
     const { tenantId, targetSpace, dimensions, processorGeneration: generation } = plan
     const workKey = this.work(plan, fact, title)
-    const store = this.db.catalog
+    const store = this.#catalogStore
     const existing = store.indexVector({ tenantId, workKey })
     if (existing && (!repair || this.matches(plan, existing, vector))) return workKey
     if (!store.indexWork({ tenantId, workKey })) {
@@ -175,7 +181,7 @@ export class CatalogIndex {
     const keys = new Set<string>()
     for (const hit of visible.keys()) if (hit.work_key) keys.add(hit.work_key)
     if (!keys.size) return result
-    for (const row of this.db.catalog.indexVectors({ ...plan, workKeys: JSON.stringify([...keys]) }))
+    for (const row of this.#catalogStore.indexVectors({ ...plan, workKeys: JSON.stringify([...keys]) }))
       result.set(row.work_key, this.vector(plan, row))
     return result
   }
@@ -224,28 +230,30 @@ export class CatalogIndex {
       (doc.work_key !== this.work(plan, fact, title.text) ||
         !this.matches(
           plan,
-          this.db.catalog.indexVector({ tenantId: plan.tenantId, workKey: doc.work_key }),
+          this.#catalogStore.indexVector({ tenantId: plan.tenantId, workKey: doc.work_key }),
           title.vector,
         ))
     )
       return false
     const expected = this.postings(fact, title, !!doc.work_key)
     const existing = new Set(
-      this.db.catalog.indexTokens({ ...plan, capabilityId: fact.capability_id }).map((row) => row.token_hash),
+      this.#catalogStore
+        .indexTokens({ ...plan, capabilityId: fact.capability_id })
+        .map((row) => row.token_hash),
     )
     return existing.size === expected.size && [...expected].every((word) => existing.has(token(plan, word)))
   }
 
   check(plan: Plan, fact: Fact) {
     const key = { tenantId: plan.tenantId, capabilityId: fact.capability_id }
-    const doc = this.db.catalog.indexDocument({
+    const doc = this.#catalogStore.indexDocument({
       ...key,
       generation: plan.generation,
     })
     if (!doc) return 'backlog'
     const approved =
       this.ops &&
-      this.db.catalogops.catalogOpsApproved({
+      this.ops.description({
         ...key,
         spaceId: plan.targetSpace,
         digest: fact.digest,
@@ -262,7 +270,7 @@ export class CatalogIndex {
       revision = fact.revision
     const approval =
       this.ops &&
-      this.db.catalogops.catalogOpsApproved({
+      this.ops.description({
         tenantId,
         spaceId: targetSpace,
         capabilityId,
@@ -270,7 +278,7 @@ export class CatalogIndex {
       })
     const title = approval?.title ?? fact.title
     const descriptionDigest = hash(fact.digest, title, String(approval?.revision ?? 0))
-    const store = this.db.catalog
+    const store = this.#catalogStore
     const before = store.indexDocument({ tenantId, capabilityId, generation })
     if (before) {
       if (before.revision === revision && before.description_digest === descriptionDigest && !repair) return
@@ -305,7 +313,7 @@ export class CatalogIndex {
 
   // Check the original ordered event against its authoritative, immutable resource version.
   private drain(tenantId: string, repairSpace?: string) {
-    const store = this.db.catalog
+    const store = this.#catalogStore
     const plans = new Map<string, Plan>()
     for (const row of store.indexStreams({ tenantId })) {
       if (repairSpace && row.source_space !== repairSpace) continue
@@ -379,8 +387,8 @@ export class CatalogIndex {
     if (!this.ops) return false
     const { tenantId, targetSpace: spaceId } = plan
     const family = 'change-' + spaceId
-    const after = this.db.catalog.indexLoad({ tenantId, family })?.position ?? 0
-    const changes = this.db.catalogops.catalogOpsChanges({
+    const after = this.#catalogStore.indexLoad({ tenantId, family })?.position ?? 0
+    const changes = this.ops.changes({
       tenantId,
       spaceId,
       after,
@@ -402,7 +410,7 @@ export class CatalogIndex {
     }
     if (position > after)
       changed(
-        this.db.catalog.indexAdvance({
+        this.#catalogStore.indexAdvance({
           tenantId,
           family,
           position,
@@ -414,9 +422,9 @@ export class CatalogIndex {
 
   prepare(tenantId: string, targetSpace: string, repair = false) {
     const tenant = found(this.db.config.tenants.find((t) => t.tenant === tenantId))
-    let pending = !repair && snapshot(this.db, tenant)
+    let pending = !repair && snapshot(this.db, tenant, this.sources)
     this.drain(tenantId, repair ? targetSpace : undefined)
-    const store = this.db.catalog
+    const store = this.#catalogStore
     const plan = this.plan({ tenantId, targetSpace })
     pending = this.reviews(plan) || pending
     const { generation } = plan

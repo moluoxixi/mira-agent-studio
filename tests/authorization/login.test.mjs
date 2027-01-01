@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createPrivateKey } from 'node:crypto'
 import { SignJWT } from 'jose'
-import { Directory, settings } from '../../services/identity/src/store.ts'
+import { Directory, settings } from '../../apps/identity/src/store.ts'
 import { authorizationProbe, workspace } from './workbench.mjs'
 import { browser, random } from './support.mjs'
 
@@ -49,7 +49,7 @@ for (const backend of backends) {
       assert.ok(otherHash && firstHash !== otherHash)
       const dir = new Directory(settings.parse(s.config))
       const [jwk] = dir.keys()
-      const { open } = await import('../../services/shared/src/authority.ts')
+      const { open } = await import('@mira/server/authority')
       const [sid, otherSid] = dir.db
         .prepare(
           "SELECT locator, data FROM sessions WHERE kind='Session' AND account='operator' ORDER BY rowid",

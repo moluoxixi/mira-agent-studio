@@ -56,7 +56,7 @@ test('AC76/80 错误交互号与新意图不得提前替换原意图或关闭正
 })
 
 test('AC82 已提交发送意图但应答丢失，换实例按原号查询，不能再次发件', async (t) => {
-  const { Journal } = await import('../../services/gateway/src/journal.ts')
+  const { Journal } = await import('../../apps/gateway/src/journal.ts')
   const { continueCall } = await import('./stack.mjs')
   const s = await stack(t),
     p = await portalClient(s),
@@ -84,7 +84,7 @@ test('AC82 已提交发送意图但应答丢失，换实例按原号查询，不
 for (const shared of [false, true]) {
   test('AC53 网关旧快照、失联见证与已消费授权重放均拒绝，最新原单可查，共享保管=' + shared, async (t) => {
     const { copyFileSync } = await import('node:fs')
-    const { serveGateway } = await import('../../services/gateway/src/main.ts')
+    const { serveGateway } = await import('../../apps/gateway/src/main.ts')
     const folder = data(t),
       path = join(folder, 'vault.sqlite')
     const s = await stack(t, { gateway: shared ? { sharedVault: { path, key: random() } } : {} })
@@ -119,7 +119,7 @@ for (const shared of [false, true]) {
 }
 
 test('AC133 同一读键跨副本只占用一次，异文冲突，重放仅读状态', async (t) => {
-  const { toolRules } = await import('../../services/gateway/src/config.ts')
+  const { toolRules } = await import('../../apps/gateway/src/config.ts')
   const s = await stack(t, {
     configure(cfg) {
       cfg.tools = toolRules(cfg)

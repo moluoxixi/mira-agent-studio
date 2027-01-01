@@ -1,3 +1,4 @@
+import type { Access } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
 import {
   Database,
@@ -14,10 +15,11 @@ import {
   positive,
   shape,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
+import { type RecoverySources } from './services.ts'
+import { GovernanceStore } from './store.generated.ts'
 
 const day = 86400000
 const days: Record<string, number> = {
@@ -49,13 +51,17 @@ function category(input: Json) {
   return name
 }
 export class Recovery {
+  private readonly inputs: RecoverySources
+  readonly #governanceStore: GovernanceStore
   private readonly db: Database
-  private readonly access: Db03Access
-  constructor(db: Database, access: Db03Access) {
+  private readonly access: Access
+  constructor(db: Database, access: Access, inputs: RecoverySources) {
+    this.inputs = inputs
+    this.#governanceStore = new GovernanceStore(db)
     this.db = db
     this.access = access
   }
-  handle(actor: Db03Actor, op: string, input: Json) {
+  handle(actor: Actor, op: string, input: Json) {
     if (op === 'recovery.status')
       return this.db.transaction(() => {
         this.access.require(actor, op)
@@ -75,7 +81,7 @@ export class Recovery {
       },
     )
   }
-  private status(actor: Db03Actor, afterCreatedMs: number, afterHoldId: string) {
+  private status(actor: Actor, afterCreatedMs: number, afterHoldId: string) {
     const { db } = this,
       { tenant } = actor
     const policies = new Map(
@@ -83,7 +89,7 @@ export class Recovery {
         .sort()
         .map((name) => [name, { category: name, days: days[name], automatic: false, revision: 0 }]),
     )
-    for (const row of db.governance.recoveryPlans({ tenantId: tenant })) {
+    for (const row of this.#governanceStore.recoveryPlans({ tenantId: tenant })) {
       const category = row.category
       policies.set(category, {
         category,
@@ -92,7 +98,7 @@ export class Recovery {
         revision: row.revision,
       })
     }
-    const install = found(db.core.installation())
+    const install = db.checkpoint()
     let ready = true
     try {
       db.requireRecovery()
@@ -102,10 +108,14 @@ export class Recovery {
     }
     if (
       afterCreatedMs &&
-      !db.governance.recoveryHoldCursor({ tenantId: tenant, createdMs: afterCreatedMs, holdId: afterHoldId })
+      !this.#governanceStore.recoveryHoldCursor({
+        tenantId: tenant,
+        createdMs: afterCreatedMs,
+        holdId: afterHoldId,
+      })
     )
       throw Failure.mismatch()
-    const holds = db.governance.recoveryHolds({
+    const holds = this.#governanceStore.recoveryHolds({
       tenantId: tenant,
       createdMs: afterCreatedMs,
       holdId: afterHoldId,
@@ -120,8 +130,8 @@ export class Recovery {
       more: holds.length > 100,
     }
   }
-  private change(actor: Db03Actor, op: string, input: Json) {
-    const { db, access } = this,
+  private change(actor: Actor, op: string, input: Json) {
+    const { access } = this,
       { tenant } = actor,
       now = Date.now()
     switch (op) {
@@ -133,10 +143,10 @@ export class Recovery {
         const automatic = bool(input, 'automatic')
         if (automatic) access.require(actor, 'recovery.cleanup')
         const revision = expected(input),
-          current = db.governance.recoveryPolicy({ tenantId: tenant, category: name })
+          current = this.#governanceStore.recoveryPolicy({ tenantId: tenant, category: name })
         if (revision !== (current?.revision ?? 0)) throw conflict()
         changed(
-          db.governance.recoverySet({
+          this.#governanceStore.recoverySet({
             tenantId: tenant,
             category: name,
             days,
@@ -158,7 +168,7 @@ export class Recovery {
           throw Failure.invisible()
         const reason = choice(input, 'reason', 'dispute', 'billing', 'investigation', 'legal')
         changed(
-          db.governance.recoveryHold({
+          this.#governanceStore.recoveryHold({
             tenantId: tenant,
             holdId,
             scope: name,
@@ -174,7 +184,7 @@ export class Recovery {
         shape(input, 'requestId', 'holdId', 'expectedRevision')
         const revision = positive(input, 'expectedRevision')
         changed(
-          db.governance.recoveryRelease({
+          this.#governanceStore.recoveryRelease({
             releasedMs: now,
             releasedBy: actor.actor,
             tenantId: tenant,
@@ -205,7 +215,7 @@ export class Recovery {
         shape(input, 'requestId', 'previewId', 'digest')
         const previewId = id(input, 'previewId')
         const preview = found(
-          db.governance.recoveryPlan({ tenantId: tenant, workId: previewId, actor: actor.actor }),
+          this.#governanceStore.recoveryPlan({ tenantId: tenant, workId: previewId, actor: actor.actor }),
         )
         if (
           preview.completed_ms !== null ||
@@ -226,32 +236,32 @@ export class Recovery {
     switch (category) {
       case 'attachments':
         return db.enabled('intake')
-          ? db.intake.recoveryIntakeFiles({ tenantId: tenant, createdMs: cutoff })
-          : db.governance.recoveryFiles({ tenantId: tenant, createdMs: cutoff })
+          ? this.inputs.intake.files({ tenantId: tenant, createdMs: cutoff })
+          : this.#governanceStore.recoveryFiles({ tenantId: tenant, createdMs: cutoff })
       case 'chats':
       case 'samples':
-        return db.governance.recoveryEvidence({ tenantId: tenant, category, cutoff })
+        return this.#governanceStore.recoveryEvidence({ tenantId: tenant, category, cutoff })
       case 'memories':
-        return db.enabled('staff') ? db.staff.recoveryMemory({ tenantId: tenant, category, cutoff }) : []
+        return db.enabled('staff') ? this.inputs.staff.memory({ tenantId: tenant, category, cutoff }) : []
       case 'documents':
       case 'receipts':
         return db.enabled('enterprise')
-          ? db.enterprise.recoveryDocuments({ tenantId: tenant, category, cutoff })
+          ? this.inputs.enterprise.documents({ tenantId: tenant, category, cutoff })
           : []
       case 'knowledge':
         return db.enabled('knowledge')
-          ? db.knowledge.recoveryKnowledge({ tenantId: tenant, category, cutoff })
+          ? this.inputs.knowledge.documents({ tenantId: tenant, category, cutoff })
           : []
       default:
         throw Failure.invalid()
     }
   }
   private plan(tenant: string, category: string, now: number): Plan {
-    const { db } = this
-    const current = db.governance.recoveryPolicy({ tenantId: tenant, category })
+    const current = this.#governanceStore.recoveryPolicy({ tenantId: tenant, category })
     const revision = current?.revision ?? 0
     const age = current?.days ?? days[category]
-    const pending = found(db.governance.recoveryUncertain({ tenantId: tenant, nowMs: now })).pending === 1
+    const pending =
+      found(this.#governanceStore.recoveryUncertain({ tenantId: tenant, nowMs: now })).pending === 1
     const targets: (
         | Views['RecoveryDocumentsView']
         | Views['RecoveryFilesView']
@@ -262,7 +272,7 @@ export class Recovery {
       decisions: string[] = []
     for (const row of this.objects(tenant, category, now - age * day)) {
       const key = row.object_id
-      const holds = db.governance
+      const holds = this.#governanceStore
         .recoveryRetained({ tenantId: tenant, scope: category, objectId: key })
         .map((hold) => hold.hold_id)
       const reason = holds.length
@@ -289,7 +299,7 @@ export class Recovery {
   private save(tenant: string, operator: string, category: string, plan: Plan, now: number) {
     const key = Database.id()
     changed(
-      this.db.governance.recoveryWork({
+      this.#governanceStore.recoveryWork({
         tenantId: tenant,
         workId: key,
         category,
@@ -311,14 +321,19 @@ export class Recovery {
       if (plan.category === 'attachments') {
         this.access.load(tenant, 'file', ref)
         changed(
-          db.governance.recoveryUnbind({ tenantId: tenant, fileId: key, contentId: ref, digest: row.digest }),
+          this.#governanceStore.recoveryUnbind({
+            tenantId: tenant,
+            fileId: key,
+            contentId: ref,
+            digest: row.digest,
+          }),
         )
-        changed(db.governance.recoveryErase({ tenantId: tenant, contentId: ref }))
+        changed(this.#governanceStore.recoveryErase({ tenantId: tenant, contentId: ref }))
       } else {
         const purpose = row.purpose
         this.access.load(tenant, purpose, ref)
         changed(
-          db.governance.recoveryEraseUnlinked({
+          this.#governanceStore.recoveryEraseUnlinked({
             tenantId: tenant,
             contentId: ref,
             purpose,
@@ -327,7 +342,7 @@ export class Recovery {
         )
       }
       changed(
-        db.governance.recoveryGc({
+        this.#governanceStore.recoveryGc({
           tenantId: tenant,
           objectId: key,
           category: plan.category,
@@ -338,7 +353,7 @@ export class Recovery {
       )
     }
     changed(
-      db.governance.recoveryComplete({
+      this.#governanceStore.recoveryComplete({
         completedMs: now,
         removed: plan.targets.length,
         tenantId: tenant,
@@ -354,7 +369,7 @@ export class Recovery {
       const tenant = id(company, 'tenant')
       db.transaction(() => {
         const now = Date.now()
-        for (const row of db.governance.recoveryDue({ tenantId: tenant, nextCheckMs: now })) {
+        for (const row of this.#governanceStore.recoveryDue({ tenantId: tenant, nextCheckMs: now })) {
           const operator = row.operator
           if (
             !access.eligible(tenant, operator, 'recovery.cleanup') ||
@@ -367,7 +382,7 @@ export class Recovery {
           const result = this.cleanup(tenant, work, plan, now)
           access.audit(tenant, operator, 'recovery.scheduled', work, plan.digest, result)
           changed(
-            db.governance.recoveryDelay({
+            this.#governanceStore.recoveryDelay({
               nextCheckMs: now + day,
               tenantId: tenant,
               category,

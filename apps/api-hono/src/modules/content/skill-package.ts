@@ -1,6 +1,6 @@
 import { isSkillRequirements, skillRequirementsFile } from '@mira/contracts/skills'
-import { skillIssues } from '@mira/domain/skill-requirements'
-import { importSkill } from '@mira/domain/skill'
+import { skillIssues } from '@mira/skills/requirements'
+import { importSkill } from '@mira/skills/manifest'
 import { Failure, asObject, list, string, type Json } from '../core/public.ts'
 
 const credential =

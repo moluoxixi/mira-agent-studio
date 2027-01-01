@@ -1,14 +1,16 @@
+import type { RuntimeGrant } from '@mira/contracts/execution'
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import test, { type TestContext } from 'node:test'
-import type { RuntimeGrant } from '@mira/contracts/execution'
+import { fileURLToPath } from 'node:url'
+import { billing } from '../../bootstrap/billing.ts'
+import { Access, openJournal } from '../access/public.ts'
+import { Budget } from '../budget/public.ts'
 import { Database, Failure, hash, type Json } from '../core/public.ts'
-import { Db03Access } from '../access/public.ts'
-import { Db03Budget } from '../budget/public.ts'
-import { Db03Runtime } from './public.ts'
+import { RuntimeControl } from './public.ts'
+import { RuntimeStore } from './store.generated.ts'
 import { Workspace } from './workspace.ts'
 
 function fixture(t: TestContext) {
@@ -81,16 +83,16 @@ function fixture(t: TestContext) {
       ],
     }),
   )
-  const db = Database.open(env)
+  const db = Database.open(openJournal, env)
   active = db
   db.transaction(() => {
-    assert.throws(() => db.runtime.runtimeOccupied({ tenantId: 'unknown' }), Failure)
-    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 0)
-    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'south' })?.n, 0)
+    assert.throws(() => new RuntimeStore(db).runtimeOccupied({ tenantId: 'unknown' }), Failure)
+    assert.equal(new RuntimeStore(db).runtimeOccupied({ tenantId: 'north' })?.n, 0)
+    assert.equal(new RuntimeStore(db).runtimeOccupied({ tenantId: 'south' })?.n, 0)
   })
-  const access = new Db03Access(db)
-  const budget = new Db03Budget(db, access)
-  const runtime = new Db03Runtime(db, access, budget)
+  const access = new Access(db)
+  const budget = new Budget(db, access, billing(db))
+  const runtime = new RuntimeControl(db, access, budget)
   const authenticate = (token: string) =>
     db.transaction(() => access.authenticate(new Headers({ Authorization: 'Bearer ' + token })))
   const actor = authenticate(env.USER)
@@ -120,7 +122,7 @@ test('演练安装未装配业务任务时不能按部署排队或预留费用',
       (e) => e instanceof Failure && e.code === 'CAPABILITY_UNAVAILABLE',
     )
     assert.equal(budget.balance(actor).heldE8, 0)
-    assert.equal(db.runtime.runtimeOccupied({ tenantId: actor.tenant })?.n, 0)
+    assert.equal(new RuntimeStore(db).runtimeOccupied({ tenantId: actor.tenant })?.n, 0)
   })
 })
 
@@ -155,15 +157,15 @@ test('T46 · 一次按租户统计实例和独立工作区，无工作时不占�
   const first = db.transaction(() => runtime.isolated(actor, 'one', 'local', 'trial'))
   const second = db.transaction(() => runtime.isolated(actor, 'two', 'local', 'edit'))
   db.transaction(() => {
-    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 2)
-    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'south' })?.n, 0)
+    assert.equal(new RuntimeStore(db).runtimeOccupied({ tenantId: 'north' })?.n, 2)
+    assert.equal(new RuntimeStore(db).runtimeOccupied({ tenantId: 'south' })?.n, 0)
     assert.equal(runtime.isolated(actor, 'one', 'local', 'trial'), first)
     runtime.releaseIsolated(actor, first, true)
     runtime.releaseIsolated(actor, first, true)
     assert.equal(existsSync(join(dir, '.mira-isolated-' + first)), false)
     assert.equal(existsSync(join(dir, '.mira-isolated-' + second)), true)
     runtime.releaseIsolated(actor, second, false)
-    assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 0)
+    assert.equal(new RuntimeStore(db).runtimeOccupied({ tenantId: 'north' })?.n, 0)
   })
 })
 
@@ -173,7 +175,7 @@ test('T46 · 续期至保存边界，两证中一证到期即换代，只能核�
   const { db, runtime, budget, actor, first, second } = fixture(t)
   const capacity = () =>
     db.transaction(() => ({
-      occupied: db.runtime.runtimeOccupied({ tenantId: 'north' })?.n,
+      occupied: new RuntimeStore(db).runtimeOccupied({ tenantId: 'north' })?.n,
       held: budget.balance(actor).heldE8,
       spent: budget.balance(actor).spentE8,
     }))
@@ -305,7 +307,7 @@ for (const frozen of [false, true])
     assert.deepEqual(await runtime.handle(second, 'runtime.release', close), { state: 'aborted' })
     assert.deepEqual(await runtime.handle(second, 'runtime.release', close), { state: 'aborted' })
     db.transaction(() => {
-      assert.equal(db.runtime.runtimeOccupied({ tenantId: 'north' })?.n, 0)
+      assert.equal(new RuntimeStore(db).runtimeOccupied({ tenantId: 'north' })?.n, 0)
       assert.equal(budget.balance(actor).heldE8, 0)
       assert.equal(budget.balance(actor).spentE8, 60)
     })

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "vue-tsc -p tsconfig.json --noEmit",
-    "build": "node ../../scripts/build.ts --project apps/web",
+    "build": "node ../../tools/build/build.ts --project apps/web",
     "test": "npm --prefix ../.. run test:web",
     "dev": "vite --host 127.0.0.1"
   },
@@ -16,7 +16,7 @@
     "@ai-sdk/vue": "4.0.210",
     "@lucide/vue": "1.90.0",
     "@mira/contracts": "0.4.0",
-    "@mira/domain": "0.4.0",
+    "@mira/skills": "0.4.0",
     "ai": "7.1.20",
     "fflate": "0.8.4",
     "markstream-vue": "2.0.43",

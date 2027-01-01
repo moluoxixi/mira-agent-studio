@@ -11,9 +11,10 @@ import {
   sha256,
   string,
   text,
-  type Db03Config,
+  type ControlConfig,
   type Json,
 } from '../core/public.ts'
+import { AccessStore } from './store.generated.ts'
 
 type Domain = 'identity' | 'space' | 'a2a'
 type Channel = { epoch: number; source: string; audience: string; key: string }
@@ -62,7 +63,7 @@ export function time(input: Json, key: string) {
 
 export class Delivery {
   private readonly channels = new Map<string, Channel>()
-  constructor(config: Db03Config) {
+  constructor(config: ControlConfig) {
     const keys = new Set<string>()
     for (const tenant of config.tenants) {
       const name = id(tenant, 'tenant')
@@ -142,7 +143,7 @@ export class Delivery {
 }
 export function consume(db: Database, domain: Domain, proof: DeliveryProof) {
   if (
-    db.access.deliveryConsume({
+    new AccessStore(db).deliveryConsume({
       eventId: proof.nonce,
       action: domain + '.delivery',
       digest: proof.digest,

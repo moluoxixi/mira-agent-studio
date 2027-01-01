@@ -93,7 +93,7 @@ MCP 网关在 tools/list 时返回实际使用关系、执行主体、适用的�
 
 [接入流程](../../AI辅助创建与能力匹配.md#mcp)以网关提交的确切版本为准。`onboarding/readResult` 按权限列出可见服务，按服务号与版本回读地址、无密钥配置、工具输入输出及说明。发布响应丢失，由原操作人用原操作号核对。可重新测试样例或从原稿另行修改。目录同步不影响已获准客户端取得配置。
 
-每项操作由受信适配器解释固定方法、路由、类型、返回投影、业务动作、风险和回执处理。AI 仅建议候选映射并标明出处，不能改变协议执行器。新服务复用现有审批体系，具体审核强度随已核策略确定。工具新增、改名、换源、换字段用[具体消费关系](../../评审稿/能力目录与创作契约.md#binding)核对。新工具不改平台代码的首个验收样例见 [T57](../../../../task/cards/T57-generic-mcp.md)。
+每项操作由受信适配器解释固定方法、路由、类型、返回投影、业务动作、风险和回执处理。AI 仅建议候选映射并标明出处，不能改变协议执行器。新服务复用现有审批体系，具体审核强度随已核策略确定。工具新增、改名、换源、换字段用[具体消费关系](../../评审稿/能力目录与创作契约.md#binding)核对。新工具不改平台代码的首个验收样例见 [T57](../../../tasks/cards/T57-generic-mcp.md)。
 
 ### 实现入口
 
@@ -103,10 +103,10 @@ MCP 网关在 tools/list 时返回实际使用关系、执行主体、适用的�
 - [网关管理](../../../../apps/web/src/modules/management/gateway/pages/platform/index.vue)　`apps/web/src/modules/management/gateway/pages/platform/index.vue`
 - [工具绑定](../../../../packages/contracts/src/tool-binding.ts)　`packages/contracts/src/tool-binding.ts`
 - [动作与后果](../../../../packages/contracts/src/tool-policy.ts)　`packages/contracts/src/tool-policy.ts`
-- [Java 接入](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Onboarding.java`
+- [Java 接入](../../../../apps/api-java/src/main/java/io/mira/platform/onboarding/Onboarding.java)　`apps/api-java/src/main/java/io/mira/platform/onboarding/Onboarding.java`
 - [Hono 接入](../../../../apps/api-hono/src/modules/onboarding/service.ts)　`apps/api-hono/src/modules/onboarding/service.ts`
-- [来源定义](../../../../services/gateway/src/onboarding-source.ts)　`services/gateway/src/onboarding-source.ts`
-- [服务核验和发布](../../../../services/gateway/src/onboarding.ts)　`services/gateway/src/onboarding.ts`
+- [来源定义](../../../../apps/gateway/src/onboarding-source.ts)　`apps/gateway/src/onboarding-source.ts`
+- [服务核验和发布](../../../../apps/gateway/src/onboarding.ts)　`apps/gateway/src/onboarding.ts`
 - [双端接入](../../../../tests/platform/db03-onboarding.test.mjs)　`tests/platform/db03-onboarding.test.mjs`
 
 ---

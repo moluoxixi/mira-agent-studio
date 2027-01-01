@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
-import { testEnvironment } from '../../scripts/test-suites.ts'
+import { testEnvironment } from '../../tools/verify/test-suites.ts'
 import { backends, workspace } from './workbench.mjs'
 import { approve } from './stack.mjs'
 import { browser, data, eventually, random } from './support.mjs'
@@ -37,7 +37,7 @@ async function launch(env, mode, ...args) {
   const desktop = mode === 'desktop'
   const child = spawn(
     desktop ? './启动 Mira.command' : process.execPath,
-    desktop ? [] : ['scripts/authorization.mjs', mode, ...args],
+    desktop ? [] : ['tools/dev/authorization.mjs', mode, ...args],
     { env, stdio: ['ignore', 'pipe', 'pipe'] },
   )
   const closed = once(child, 'close')
@@ -85,7 +85,7 @@ async function installed(t, backend) {
     [backend === 'java' ? 'MIRA_PLATFORM_PORT' : 'MIRA_HONO_PORT']: port,
   }
   const home = join(parent, backend)
-  const seed = spawnSync(process.execPath, ['scripts/authorization.mjs', 'init', backend], { env })
+  const seed = spawnSync(process.execPath, ['tools/dev/authorization.mjs', 'init', backend], { env })
   assert.equal(seed.status, 0)
   const login = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8'))
   assert.equal(login.workbench, 'http://127.0.0.1:' + port)
@@ -249,7 +249,10 @@ test('T74 AI25 · 启动时版本、方言、密钥错误均保留原件且不�
     const before = readFileSync(path)
     const invalid = JSON.stringify({ ...JSON.parse(before), ...change })
     writeFileSync(path, invalid)
-    const failure = spawnSync(process.execPath, ['scripts/authorization.mjs', 'java'], { env, timeout: 5000 })
+    const failure = spawnSync(process.execPath, ['tools/dev/authorization.mjs', 'java'], {
+      env,
+      timeout: 5000,
+    })
     assert.equal(failure.status, 1)
     assert.equal(readFileSync(path, 'utf8'), invalid)
     for (const name of [
@@ -293,7 +296,7 @@ for (const backend of backends)
   test(backend + ' AC12 上游注销实际超时前已拒旧会话，重试注销幂等，独立门户授权仍可用', async (t) => {
     const { createServer } = await import('node:http')
     const { once } = await import('node:events')
-    const { serveIdentity } = await import('../../services/identity/src/main.ts')
+    const { serveIdentity } = await import('../../apps/identity/src/main.ts')
     const { portalClient, lookup, continueCall } = await import('./stack.mjs')
     const { s, b, login, post, base } = await workspace(t, backend)
     await b.go(await login())

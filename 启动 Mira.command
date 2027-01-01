@@ -15,7 +15,7 @@ if (( !found )); then
   print '未找到兼容的 Node.js，请安装 Node.js 24.12 或更新版本后重试。'
   exit 1
 fi
-if ! node scripts/installation.ts; then
+if ! node tools/build/installation.ts; then
   print '正在按锁定的版本安装项目依赖…'
   npm ci
 fi
@@ -49,4 +49,4 @@ for source in apps/web/{src,public}/**/*(.N) packages/{contracts,domain}/src/**/
   fi
 done
 print '正在启动 Java DB03 工作台。使用期间请保留这个窗口，按 Control + C 停止。'
-exec node scripts/authorization.mjs java
+exec node tools/dev/authorization.mjs java

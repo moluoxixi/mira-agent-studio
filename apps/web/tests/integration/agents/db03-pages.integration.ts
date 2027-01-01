@@ -297,7 +297,7 @@ import { ref } from 'vue'
 import { PlatformError } from '../../../src/utils/request/platform.ts'
 import * as currency from '../../../src/modules/management/usage/public.ts'
 import * as definitions from '@mira/contracts/skills'
-import * as checks from '@mira/domain/skill-requirements'
+import * as checks from '@mira/skills/requirements'
 
 test('T68 恢复原费用和附加需求，重新匹配不丢候选，授权改变或撤回后不得采纳迟到结果', async (t) => {
   const { imports, mount } = visit(t, 'agents/edit/helper/first')
@@ -306,7 +306,7 @@ test('T68 恢复原费用和附加需求，重新匹配不丢候选，授权改�
   imports['composables/useOperation'] = { useOperation }
   imports['modules/management/usage/public'] = currency
   imports['@mira/contracts/skills'] = definitions
-  imports['@mira/domain/skill-requirements'] = checks
+  imports['@mira/skills/requirements'] = checks
   imports[root + 'studio'] = studio
   const tool = { kind: 'tool', id: 'lookup', serviceId: 'shops', serviceVersion: 1, version: 2 }
   const selection = {
@@ -433,7 +433,7 @@ test('T67/T69 只读恢复旧方案，重配保留原需求与费用，确切交
   imports['composables/useOperation'] = { useOperation }
   imports['modules/management/usage/public'] = currency
   imports['@mira/contracts/skills'] = definitions
-  imports['@mira/domain/skill-requirements'] = checks
+  imports['@mira/skills/requirements'] = checks
   imports[root + 'studio'] = studio
   const requirements = {
     schemaVersion: 1,

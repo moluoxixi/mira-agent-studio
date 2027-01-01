@@ -1,4 +1,4 @@
-import { warehouseBinding } from './tool-binding.ts'
+import { isToolSet, warehouseBinding } from './tool-binding.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -164,4 +164,13 @@ test('授权对象、部署修订和试点的回执按范围校验，不能凭�
   assert.ok(!isDeployment({ ...d, pilot: true, pilotPaused: true, pilotExpiresMs: path.expiresMs }))
   assert.ok(isDeployment({ ...d, pilot: true, pilotExpiresMs: path.expiresMs }))
   assert.ok(!isDeployment({ ...d, pilot: true, pilotExpiresMs: path.expiresMs + 1 }))
+})
+
+test('工具按来源唯一绑定，移除其他工具不会扩大授权或忽略禁用动作', () => {
+  const read = warehouseBinding('stock_lookup', 'workbench', 'sales')
+  const write = warehouseBinding('submit_outbound', 'workbench', 'sales')
+  assert.ok(isToolSet([read, write]))
+  assert.ok(isToolSet([read]))
+  assert.ok(!isToolSet([read, { ...read, grantRevision: 2 }]))
+  assert.ok(!isToolSet([{ ...read, forbidden: [write.policy.action] }, write]))
 })

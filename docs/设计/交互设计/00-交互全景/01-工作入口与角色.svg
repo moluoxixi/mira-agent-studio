@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="756" viewBox="0 0 1440 756" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">谁在工作台做什么</title><desc id="desc">企业授予功能，可用资源和可读内容还要单独核对。原工作台 / 部署选择 Java 或 NestJS，员工只使用同一套页面。使用者 → 对话、核对意图 → 查询企业申请及回执。资源维护者 → 配置 Agent 和运行环境 → 提交发布审核。接入管理者 → 核对空间和准入来源 → 维护已授权连接。人员和应用权限归企业。进入管理页面不能取得业务系统操作权。</desc>
+<title id="title">谁在工作台做什么</title><desc id="desc">企业授予功能，可用资源和可读内容还要单独核对。Mira 工作台 / 部署选择 Java 或 Hono，员工只使用同一套页面。使用者 → 对话、核对意图 → 查询企业申请及回执。资源维护者 → 配置 Agent 和运行环境 → 提交发布审核。接入管理者 → 核对空间和准入来源 → 维护已授权连接。人员和应用权限归企业。进入管理页面不能取得业务系统操作权。</desc>
 <rect x="0" y="0" width="1440" height="756" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    交互全景</text>
@@ -11,8 +11,8 @@
 <rect x="50" y="701" width="7" height="24" rx="3" fill="#5142bd"></rect>
 <text x="76" y="720" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">人员和应用权限归企业。进入管理页面不能取得业务系统操作权。</text>
 <rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
-<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">原工作台</text>
-<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">部署选择 Java 或 NestJS，员工只使用同一套页面</text>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">Mira 工作台</text>
+<text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">部署选择 Java 或 Hono，员工只使用同一套页面</text>
 <line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="266.66666666666663" y1="330" x2="1173.3333333333333" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="266.66666666666663" y1="330" x2="266.66666666666663" y2="363" stroke="#4f6581" stroke-width="2.3"></line>

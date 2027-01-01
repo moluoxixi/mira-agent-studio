@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { db03Fixture } from './db03-fixture.mjs'
 import { queueTestRun, runNode, runtimeFaults } from './db03-runtime-helper.mjs'
-import { startSandboxMock } from '../../platform/tools/aliyun-sandbox/mock.mjs'
+import { startSandboxMock } from '../../tools/deploy/aliyun-sandbox/mock.mjs'
 
 const runtime = '/api/v1/runtime/'
 async function setup(t, options) {

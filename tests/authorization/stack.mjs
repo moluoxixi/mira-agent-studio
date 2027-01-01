@@ -1,11 +1,11 @@
-import { packages, packageHash, resourcePath } from '../../services/gateway/src/config.ts'
+import { packages, packageHash, resourcePath } from '../../apps/gateway/src/config.ts'
 import { generateKeyPairSync } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import assert from 'node:assert/strict'
-import { serveIdentity, initialize } from '../../services/identity/src/main.ts'
-import { serveGateway, initializeGateway } from '../../services/gateway/src/main.ts'
+import { serveIdentity, initialize } from '../../apps/identity/src/main.ts'
+import { serveGateway, initializeGateway } from '../../apps/gateway/src/main.ts'
 import { authority, origin, data, browser, random, basic, authorize, token, sha } from './support.mjs'
 
 export const inventoryRoot =

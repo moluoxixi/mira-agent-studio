@@ -34,7 +34,7 @@
 2. Mira 核对动作、空间、资源、意图及委托，登记稳定步骤键。按企业认可的单据行与发生批次，或受信的首次业务意图，先核是否同一次办理。独立 G 在首次发件前唯一绑定 `operationId` 和摘要，核对目标、交易证明与本次使用许可后代发。重复同键同文仅按权读原状态，异文冲突。换实例、换版、换计划或改入口均不另办同一笔。申请号未回也查原号，同一发生异文先停。另一次同文采购必须有独立发生依据和新确认。
 3. 仓储受理后由企业决定免审或交 V 审批。G 验来源、受众、原号、摘要和顺序，回调或查单均按来源修订保存，向相应 Mira 安装可靠投递。批准不等于执行。
 
-   员工离职后，按企业对已受理动作的约定判定后续执行。离职人员不能查阅或领取结果，另获受限核对资格的主体才可查原号。只补事实不启动新动作。详见[交易确认和离职分支](../../../../task/02-mcp-gateway-and-reuse.md)。
+   员工离职后，按企业对已受理动作的约定判定后续执行。离职人员不能查阅或领取结果，另获受限核对资格的主体才可查原号。只补事实不启动新动作。详见[交易确认和离职分支](../../../tasks/02-mcp-gateway-and-reuse.md)。
 4. Mira 在 066 去重并登记进度，等待条件满足才消费一次。取消或失权仍核原单，不自动交付、重启或撤销。外部门户代表用户时，G 按稳定客户端和实际用户登记业务键、核参数意图，门户直接查单，不借用以上任务或平台确认。
 
 下游需要本人追加同意时，G 先冻结本次发送。已证实未发才释放预留，保留适用的原业务号。授权回调不得自动申请。A 委托 B 的步骤已释放后，只剩原提交则按[限定续办](../../MCP统一授权网关.md#dispatch)核本人继续、原委托、当前意图和发件代次。查单另核读权，可信终态可补交付时不再次请求企业。
@@ -61,7 +61,7 @@
 | 已出库，汇总中断 | 匹配原号与正式回执。无剩余步骤才可补记办结。仍需计算则恢复原会话，跳过已完成步骤 |
 | 取消与扣库竞争 | 平台取消和外部办理分别记录。撤销或冲正须由企业另行受理，关联原单并保留两份证据 |
 
-在隔离安装中，按[身份与空间验收](../../../../task/01-identity-and-space.md)和[网关专项验收](../../../../task/02-mcp-gateway-and-reuse.md)核对各入口。企业审批、实际扣减与原号查单分别取证。演练记录不能替代真实仓储环境的验收。
+在隔离安装中，按[身份与空间验收](../../../tasks/01-identity-and-space.md)和[网关专项验收](../../../tasks/02-mcp-gateway-and-reuse.md)核对各入口。企业审批、实际扣减与原号查单分别取证。演练记录不能替代真实仓储环境的验收。
 
 ### 实现入口
 
@@ -70,11 +70,11 @@
 - [发布审核](../../../../apps/web/src/modules/management/reviews/pages/db03/index.vue)　`apps/web/src/modules/management/reviews/pages/db03/index.vue`
 - [网关审核](../../../../apps/web/src/modules/management/gateway/components/OrderReview/index.vue)　`apps/web/src/modules/management/gateway/components/OrderReview/index.vue`
 - [任务取消](../../../../apps/web/src/modules/workbench/tasks/pages/db03/index.vue)　`apps/web/src/modules/workbench/tasks/pages/db03/index.vue`
-- [Java 企业操作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Enterprise.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Enterprise.java`
+- [Java 企业操作](../../../../apps/api-java/src/main/java/io/mira/platform/enterprise/Enterprise.java)　`apps/api-java/src/main/java/io/mira/platform/enterprise/Enterprise.java`
 - [Hono 企业操作](../../../../apps/api-hono/src/modules/enterprise/service.ts)　`apps/api-hono/src/modules/enterprise/service.ts`
-- [Java 订单](../../../../apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java)　`apps/api-java/src/main/java/io/mira/platform/Db03EnterpriseOrders.java`
+- [Java 订单](../../../../apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java)　`apps/api-java/src/main/java/io/mira/platform/enterprise/EnterpriseOrders.java`
 - [Hono 订单](../../../../apps/api-hono/src/modules/enterprise/orders.ts)　`apps/api-hono/src/modules/enterprise/orders.ts`
-- [网关发送](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
+- [网关发送](../../../../apps/gateway/src/dispatch.ts)　`apps/gateway/src/dispatch.ts`
 - [原单回归](../../../../tests/platform/db03-enterprise.test.mjs)　`tests/platform/db03-enterprise.test.mjs`
 
 ---

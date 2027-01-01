@@ -1,7 +1,5 @@
 import type { Views } from '../core/public.ts'
 import {
-  space,
-  requiredColumn,
   Database,
   Failure,
   amount,
@@ -11,17 +9,20 @@ import {
   found,
   id,
   positive,
+  requiredColumn,
   revision,
   shape,
+  space,
   string,
   text,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import type { StaffDirectory, StaffJobs } from './directory.ts'
 import type { StaffInventory } from './inventory.ts'
 import { requireSelection, select } from './memory.ts'
+import { StaffStore } from './store.generated.ts'
 
 const terminal = new Set(['succeeded', 'failed', 'cancelled', 'rejected'])
 function memory(input: Json) {
@@ -39,18 +40,20 @@ function summary(item: Views['StaffCaseView'], job: string) {
   }
 }
 export class StaffCases {
+  readonly #staffStore: StaffStore
   private readonly staff: StaffDirectory
   private readonly jobs: StaffJobs
   private readonly inventory: StaffInventory
 
   constructor(staff: StaffDirectory, jobs: StaffJobs, inventory: StaffInventory) {
+    this.#staffStore = new StaffStore(staff.db)
     this.staff = staff
     this.jobs = jobs
     this.inventory = inventory
     jobs.staffEvidence((actor, job) => requireSelection(staff, actor, job, true))
   }
 
-  open(a: Db03Actor, input: Json) {
+  open(a: Actor, input: Json) {
     write(input, 'staffId', 'assignmentId', 'text', 'useMemory', 'tool')
     revision(input, 0)
     const { staff } = this
@@ -77,14 +80,13 @@ export class StaffCases {
   create(
     row: Views['StaffGetView'],
     role: Views['StaffAssignmentView'],
-    executor: Db03Actor,
+    executor: Actor,
     initiator: string,
     question: string,
     useMemory: boolean,
     deadline: number,
     spec: Json | null,
   ) {
-    const { db } = this.staff
     const tenant = executor.tenant,
       caseId = Database.id()
     const trial = row.state === 'trial',
@@ -92,7 +94,7 @@ export class StaffCases {
     if ((trial && personal) || deadline <= Date.now()) throw Failure.forbidden()
     const now = Date.now()
     changed(
-      db.staff.staffOpen({
+      this.#staffStore.staffOpen({
         tenantId: tenant,
         spaceId: space(executor),
         staffId: row.staff_id,
@@ -106,14 +108,14 @@ export class StaffCases {
         updatedMs: now,
       }),
     )
-    const item = found(db.staff.staffCase({ tenantId: tenant, spaceId: space(executor), caseId }))
+    const item = found(this.#staffStore.staffCase({ tenantId: tenant, spaceId: space(executor), caseId }))
     return this.dispatch(item, role, executor, initiator, question, useMemory, 1, 'open', spec)
   }
 
   private dispatch(
     item: Views['StaffCaseView'],
     role: Views['StaffAssignmentView'],
-    executor: Db03Actor,
+    executor: Actor,
     from: string,
     question: string,
     useMemory: boolean,
@@ -121,7 +123,7 @@ export class StaffCases {
     kind: string,
     spec: Json | null,
   ) {
-    const { db, access } = this.staff
+    const { access } = this.staff
     const tenant = executor.tenant,
       caseId = item.case_id
     const used: Json[] = []
@@ -155,7 +157,7 @@ export class StaffCases {
     }
     const job = id(this.jobs.submit(executor, input, 'staff'), 'jobId')
     changed(
-      db.staff.staffRound({
+      this.#staffStore.staffRound({
         tenantId: tenant,
         staffId: item.staff_id,
         caseId,
@@ -172,7 +174,7 @@ export class StaffCases {
 
   private record(tenant: string, caseId: string, actor: string, kind: string, job: string, content: Json) {
     changed(
-      this.staff.db.staff.staffAction({
+      this.#staffStore.staffAction({
         tenantId: tenant,
         caseId,
         actionId: Database.id(),
@@ -185,9 +187,9 @@ export class StaffCases {
     )
   }
 
-  authorize(a: Db03Actor, caseId: string) {
+  authorize(a: Actor, caseId: string) {
     const { staff } = this
-    const item = found(staff.db.staff.staffCase({ tenantId: a.tenant, spaceId: space(a), caseId }))
+    const item = found(this.#staffStore.staffCase({ tenantId: a.tenant, spaceId: space(a), caseId }))
     const employee = staff.profile(a, item.staff_id)
     if (item.private_owner != null) {
       if (a.actor !== item.private_owner) throw Failure.invisible()
@@ -196,21 +198,21 @@ export class StaffCases {
     return item
   }
 
-  projected(a: Db03Actor, item: Views['StaffCaseView']) {
+  projected(a: Actor, item: Views['StaffCaseView']) {
     if (item.state !== 'working') return item.state
-    const current = found(this.staff.db.staff.staffCurrentRound({ tenantId: a.tenant, caseId: item.case_id }))
+    const current = found(this.#staffStore.staffCurrentRound({ tenantId: a.tenant, caseId: item.case_id }))
     const result: Json = { state: 'working' }
     this.project(a, item, current, result, false)
     return string(result, 'state')
   }
 
-  read(a: Db03Actor, input: Json) {
+  read(a: Actor, input: Json) {
     shape(input, 'caseId')
     const { staff } = this,
-      { db, access } = staff
+      { access } = staff
     const caseId = id(input, 'caseId'),
       item = this.authorize(a, caseId)
-    const rounds = db.staff.staffRounds({ tenantId: a.tenant, caseId })
+    const rounds = this.#staffStore.staffRounds({ tenantId: a.tenant, caseId })
     const current = found(rounds.at(-1)),
       job = current.job_id
     const result: Json = { ...summary(item, job), personal: item.private_owner != null }
@@ -219,7 +221,7 @@ export class StaffCases {
       round: row.round,
       createdMs: row.created_ms,
     }))
-    result.actions = db.staff.staffActions({ tenantId: a.tenant, caseId }).map((row) => {
+    result.actions = this.#staffStore.staffActions({ tenantId: a.tenant, caseId }).map((row) => {
       const action: Json = {
         action: row.action,
         actor: row.actor,
@@ -235,7 +237,7 @@ export class StaffCases {
   }
 
   private project(
-    a: Db03Actor,
+    a: Actor,
     item: Views['StaffCaseView'],
     current: Views['StaffCurrentRoundView'] | Views['StaffRoundsView'],
     result: Json,
@@ -277,7 +279,7 @@ export class StaffCases {
       result.state = state
   }
 
-  purchase(a: Db03Actor, operation: string, input: Json, replay = false) {
+  purchase(a: Actor, operation: string, input: Json, replay = false) {
     write(input, 'jobId', 'caseId')
     const { staff, jobs } = this
     const job = id(input, 'jobId'),
@@ -286,7 +288,7 @@ export class StaffCases {
     const retry = operation === 'staff.cases.retry'
     staff.access.require(a, retry ? 'jobs.retry' : 'jobs.resume')
     staff.access.require(a, retry ? 'enterprise.write' : 'enterprise.receipt')
-    if (job !== found(staff.db.staff.staffRounds({ tenantId: a.tenant, caseId }).at(-1)).job_id)
+    if (job !== found(this.#staffStore.staffRounds({ tenantId: a.tenant, caseId }).at(-1)).job_id)
       throw Failure.forbidden()
     const buyer = this.inventory.buyer(a, job, !replay)
     if (!buyer) throw Failure.forbidden()
@@ -299,21 +301,21 @@ export class StaffCases {
     return jobs.purchaseState(actor, job)
   }
 
-  verifyDelivery(a: Db03Actor, assignee: Db03Actor, trial: Views['StaffCaseView']) {
+  verifyDelivery(a: Actor, assignee: Actor, trial: Views['StaffCaseView']) {
     const job = trial.verified_job
     requireSelection(this.staff, assignee, requiredColumn(job))
     const report = this.jobs.staffResult(a, assignee, requiredColumn(job))
     if (report.state !== 'succeeded' || trial.verified_digest !== report.answerDigest) throw conflict()
   }
 
-  advance(a: Db03Actor, op: string, input: Json) {
+  advance(a: Actor, op: string, input: Json) {
     const { staff } = this,
-      { db, access } = staff
+      { access } = staff
     const caseId = id(input, 'caseId'),
       item = this.authorize(a, caseId)
     revision(input, item.revision)
     if (['closed', 'cancelled'].includes(item.state)) throw conflict()
-    const rounds = db.staff.staffRounds({ tenantId: a.tenant, caseId })
+    const rounds = this.#staffStore.staffRounds({ tenantId: a.tenant, caseId })
     const current = found(rounds.at(-1)),
       job = current.job_id,
       now = Date.now()
@@ -322,7 +324,7 @@ export class StaffCases {
       if (item.state !== 'human') throw conflict()
       this.record(a.tenant, caseId, a.actor, 'close', job, { evidence: text(input, 'evidence', 2000) })
       changed(
-        db.staff.staffAdvance({
+        this.#staffStore.staffAdvance({
           state: 'closed',
           updatedMs: now,
           verifiedJob: null,
@@ -359,7 +361,7 @@ export class StaffCases {
       if ('reviewMs' in input) {
         if (item.trial || item.private_owner !== null) throw Failure.invalid()
         changed(
-          db.staff.staffCostReview({
+          this.#staffStore.staffCostReview({
             reviewMs: amount(input, 'reviewMs'),
             tenantId: a.tenant,
             spaceId: space(a),
@@ -373,7 +375,7 @@ export class StaffCases {
         digest,
       })
       changed(
-        db.staff.staffAdvance({
+        this.#staffStore.staffAdvance({
           state: 'closed',
           updatedMs: now,
           verifiedJob: job,
@@ -391,7 +393,7 @@ export class StaffCases {
       throw conflict()
     const executor = staff.executor(role, true)
     changed(
-      db.staff.staffAdvance({
+      this.#staffStore.staffAdvance({
         state: 'working',
         updatedMs: now,
         verifiedJob: null,

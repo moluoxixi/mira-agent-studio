@@ -1,4 +1,4 @@
-import type { Db03Access } from '../access/public.ts'
+import type { Access } from '../access/public.ts'
 import {
   Failure,
   amount,
@@ -15,11 +15,12 @@ import {
   shape,
   string,
   write,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
+import { ModelStore } from './store.generated.ts'
 
 export type ModelTarget = Readonly<{
   kind: string
@@ -46,7 +47,7 @@ function endpoint(raw: string, rehearsal: boolean) {
   return raw
 }
 
-function targetOf(access: Db03Access, input: Json): ModelTarget {
+function targetOf(access: Access, input: Json): ModelTarget {
   shape(input, 'ref', 'kind', 'url', 'keyEnv', 'timeoutMs', 'unitE8')
   const kind = choice(input, 'kind', 'local', 'openai', 'ragflow', 'dify', 'fastgpt', 'a2a')
   const token = access.config.environment[envName(input, 'keyEnv')]
@@ -73,14 +74,16 @@ function fingerprint(target: ModelTarget) {
   return hash(target.kind, target.baseUrl, target.token, String(target.timeoutMs), String(target.unitE8))
 }
 
-export class Db03Connections {
+export class Connections {
+  readonly #modelStore: ModelStore
   static readonly ROUTES: Routes = {
     connections: ['register', 'rotate', 'grant', 'revoke', 'list', 'disable', 'impact'],
   }
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly targets = new Map<string, Map<string, ModelTarget>>()
-  constructor(db: Database, access: Db03Access) {
+  constructor(db: Database, access: Access) {
+    this.#modelStore = new ModelStore(db)
     this.db = db
     this.access = access
     for (const tenant of access.config.tenants) {
@@ -104,8 +107,10 @@ export class Db03Connections {
     return target
   }
 
-  version(a: Db03Actor, key: string, version: number): ModelTarget {
-    const row = found(this.db.model.connVersion({ tenantId: a.tenant, connectionId: key, connRev: version }))
+  version(a: Actor, key: string, version: number): ModelTarget {
+    const row = found(
+      this.#modelStore.connVersion({ tenantId: a.tenant, connectionId: key, connRev: version }),
+    )
     const target = this.installed(a.tenant, row.target_ref)
     if (row.state !== 'active' || fingerprint(target) !== row.fingerprint)
       throw new Failure(409, 'CONNECTION_UNAVAILABLE')
@@ -113,7 +118,7 @@ export class Db03Connections {
   }
 
   grant(
-    a: Db03Actor,
+    a: Actor,
     key: string,
     version: number,
     source: string,
@@ -124,9 +129,9 @@ export class Db03Connections {
     return { target, revision: this.grantRevision(a, key, version, source, purpose, agent) }
   }
 
-  grantRevision(a: Db03Actor, key: string, version: number, source: string, purpose: string, agent: string) {
+  grantRevision(a: Actor, key: string, version: number, source: string, purpose: string, agent: string) {
     const find = (who: string) =>
-      this.db.model.connGrant({
+      this.#modelStore.connGrant({
         tenantId: a.tenant,
         connectionId: key,
         connRev: version,
@@ -140,11 +145,11 @@ export class Db03Connections {
     return row.revision
   }
 
-  private impact(a: Db03Actor, key: string) {
-    return this.db.model.connImpact({ tenantId: a.tenant, connectionId: key })
+  private impact(a: Actor, key: string) {
+    return this.#modelStore.connImpact({ tenantId: a.tenant, connectionId: key })
   }
 
-  handle(a: Db03Actor, operation: string, input: Json): object {
+  handle(a: Actor, operation: string, input: Json): object {
     const { db, access } = this
     if (operation === 'connections.impact' || operation === 'connections.list')
       return db.transaction(() => {
@@ -160,8 +165,8 @@ export class Db03Connections {
           ? Array.from(this.targets.get(a.tenant) ?? [], ([ref, target]) => ({ ref, kind: target.kind }))
           : []
         return {
-          items: db.model.connList({ tenantId: a.tenant }),
-          grants: db.model.connGrants({ tenantId: a.tenant }),
+          items: this.#modelStore.connList({ tenantId: a.tenant }),
+          grants: this.#modelStore.connGrants({ tenantId: a.tenant }),
           targets,
         }
       })
@@ -169,17 +174,17 @@ export class Db03Connections {
       const key = id(input, 'id')
       if (operation === 'connections.grant' || operation === 'connections.revoke')
         return this.changeGrant(a, input, key, operation === 'connections.revoke')
-      const current = db.model.connHead({ tenantId: a.tenant, connectionId: key })
+      const current = this.#modelStore.connHead({ tenantId: a.tenant, connectionId: key })
       const next = revision(input, current?.revision ?? 0)
       const disabled = operation === 'connections.disable'
       if (disabled) write(input, 'id')
       else write(input, 'id', 'ref')
       if (operation === 'connections.register') {
         if (current) throw conflict()
-        changed(db.model.connStart({ tenantId: a.tenant, connectionId: key }))
+        changed(this.#modelStore.connStart({ tenantId: a.tenant, connectionId: key }))
       } else if (disabled || operation === 'connections.rotate') {
         changed(
-          db.model.connChange({
+          this.#modelStore.connChange({
             state: disabled ? 'disabled' : 'active',
             tenantId: a.tenant,
             connectionId: key,
@@ -187,12 +192,12 @@ export class Db03Connections {
           }),
         )
       } else throw Failure.invisible()
-      if (disabled) db.model.connClear({ tenantId: a.tenant, connectionId: key })
+      if (disabled) this.#modelStore.connClear({ tenantId: a.tenant, connectionId: key })
       else {
         const ref = id(input, 'ref'),
           target = this.installed(a.tenant, ref)
         changed(
-          db.model.connSave({
+          this.#modelStore.connSave({
             tenantId: a.tenant,
             connectionId: key,
             connRev: next,
@@ -207,7 +212,7 @@ export class Db03Connections {
     })
   }
 
-  private changeGrant(a: Db03Actor, input: Json, key: string, revoke: boolean) {
+  private changeGrant(a: Actor, input: Json, key: string, revoke: boolean) {
     write(input, 'id', 'version', 'purpose', 'agentId', 'target', 'expiresMs')
     const purpose = choice(
       input,
@@ -225,7 +230,7 @@ export class Db03Connections {
       target = id(input, 'target'),
       version = positive(input, 'version')
     this.access.member(a, target)
-    const old = this.db.model.connGrant({
+    const old = this.#modelStore.connGrant({
       tenantId: a.tenant,
       connectionId: key,
       connRev: version,
@@ -241,7 +246,7 @@ export class Db03Connections {
     if (!revoke && expires <= Date.now()) throw Failure.invalid()
     const state = revoke ? 'revoked' : 'active'
     changed(
-      this.db.model.connIssue({
+      this.#modelStore.connIssue({
         tenantId: a.tenant,
         connectionId: key,
         connRev: version,
@@ -254,5 +259,9 @@ export class Db03Connections {
       }),
     )
     return { id: key, revision: next, state }
+  }
+
+  definition(q: Readonly<{ tenantId: string; connectionId: string; connRev: number }>) {
+    return this.#modelStore.connVersion(q)
   }
 }

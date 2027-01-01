@@ -2,9 +2,28 @@ import { stockBinding } from '../platform/db03-tool-samples.mjs'
 import { backends } from './workbench.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser } from './support.mjs'
+import { basic, browser } from './support.mjs'
 import { lookup, portalClient, stack } from './stack.mjs'
-import { probe } from '../../services/gateway/src/capabilities.ts'
+import { probe } from '../../apps/gateway/src/capabilities.ts'
+
+test('IAM-2 I8 取证契约按已登记验证方、租户、撤权水位提供，非验证客户端不可继承', async (t) => {
+  const s = await stack(t, { events: true })
+  const endpoint = s.issuer + '/iam/v1/capabilities'
+  const read = (client) => fetch(endpoint, { headers: { authorization: basic(client.id, client.secret) } })
+  const response = await read(s.cfg.downstream)
+  assert.equal(response.status, 200)
+  const result = await response.json()
+  assert.deepEqual(
+    [result.binding, result.appId, result.tenant, result.issuer],
+    ['IAM-2', 'gateway', 'org', s.issuer],
+  )
+  assert.equal(result.evidence.introspection, 'online')
+  assert.equal(result.evidence.lowRiskReadSeconds, 5)
+  assert.ok(result.evidence.expiresMs > result.evidence.issuedMs)
+  assert.equal((await read(s.cfg.screen)).status, 403)
+  assert.equal((await fetch(endpoint)).status, 403)
+  assert.ok(!JSON.stringify(result).includes(s.cfg.downstream.secret))
+})
 
 for (const fault of ['missing', 'plain', 'different'])
   test('AC61/62 普通登录可用，MCP 授权元数据不合格 ' + fault, async (t) => {

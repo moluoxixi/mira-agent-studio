@@ -1,9 +1,9 @@
-import type { Views } from '../core/public.ts'
 import type { RuntimeGrant } from '@mira/contracts/execution'
-import { grantSignature } from '@mira/runner/runtime-wire'
-import { requiredColumn, Failure, type Db03Actor } from '../core/public.ts'
+import { grantSignature } from '@mira/server/runtime-grant'
+import type { Views } from '../core/public.ts'
+import { Failure, requiredColumn, type Actor } from '../core/public.ts'
 
-export function plan(a: Db03Actor, r: Views['RuntimeActiveView'], reuse: boolean) {
+export function plan(a: Actor, r: Views['RuntimeActiveView'], reuse: boolean) {
   if (!a.node || !/^w-[a-f0-9]{64}$/.test(a.sessionId)) throw Failure.forbidden()
   const body = {
     ticket: {

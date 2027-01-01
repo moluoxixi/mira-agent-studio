@@ -119,7 +119,7 @@ export async function db03Fixture(t, options = {}) {
       rmSync(dir, { recursive: true, force: true })
     }
   })
-  const migrations = 'platform/v1/migrations/db03'
+  const migrations = 'spec/control'
   cpSync(join(root, migrations), join(dir, migrations), { recursive: true })
   const run = process.env.MIRA_TEST_DB03_RUN
   if (run) assert.ok(!process.env.MIRA_TEST_JAVA_JAR, '正式对照不得使用替代产物')

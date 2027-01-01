@@ -600,7 +600,7 @@ export async function checkInstallation(root, backend, size) {
 async function verify(root, forms) {
   const report = read(root, 'report.json')
   const name = 'summary-' + fingerprint(report).slice(0, 12) + '.json'
-  assert.deepEqual(report, read('task/evidence/matching', name))
+  assert.deepEqual(report, read('docs/tasks/evidence/matching', name))
   assert.deepEqual(report.contract, read(root, 'freeze.json'))
   assert.equal(report.manual, 'pending')
   assert.equal(report.contract.manualReview.reviewers, 0)

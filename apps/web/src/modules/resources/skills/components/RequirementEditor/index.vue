@@ -11,7 +11,7 @@ import {
   type SkillRequirement,
   type SkillRequirements,
 } from '@mira/contracts/skills'
-import { skillIssues, type SkillIssueCode } from '@mira/domain/skill-requirements'
+import { skillIssues, type SkillIssueCode } from '@mira/skills/requirements'
 
 const props = defineProps<{ readonly: boolean; previous: SkillRequirements; matching?: boolean }>()
 const model = defineModel<SkillRequirements>({ required: true })

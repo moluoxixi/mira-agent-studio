@@ -208,7 +208,7 @@ for (const backend of backends) {
 }
 
 test('AC10 网关本人同意绑定登录客户端，额外受众和不符的授权方均不得通过', async (t) => {
-  const { Authority } = await import('../../services/gateway/src/provider.ts')
+  const { Authority } = await import('../../apps/gateway/src/provider.ts')
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const kid = random(),
     nonce = random(),

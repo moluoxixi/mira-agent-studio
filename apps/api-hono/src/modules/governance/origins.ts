@@ -1,9 +1,15 @@
 import { Database, hash, type Json } from '../core/public.ts'
+import { type TraceSources } from './services.ts'
+import { GovernanceStore } from './store.generated.ts'
 
 export class Origins {
+  private readonly audit: TraceSources
+  readonly #governanceStore: GovernanceStore
   private readonly db: Database
   private readonly tenant: string
-  constructor(db: Database, tenant: string) {
+  constructor(db: Database, tenant: string, audit: TraceSources) {
+    this.audit = audit
+    this.#governanceStore = new GovernanceStore(db)
     this.db = db
     this.tenant = tenant
   }
@@ -19,7 +25,7 @@ export class Origins {
     const alert = category.startsWith('budget.')
     if (!alert && category !== 'meter.pending') return
     const reference = String(source.origin)
-    const bill = this.db.governance.traceCharge({
+    const bill = this.#governanceStore.traceCharge({
       tenantId: this.tenant,
       origin: alert ? null : reference,
       reference: alert ? reference : null,
@@ -48,7 +54,7 @@ export class Origins {
       this.citation(source, key)
     } else {
       if (purpose.startsWith('model.')) source.required = 'models.use'
-      const owners = this.db.governance.traceExecutionOwner({ tenantId: this.tenant, origin: key })
+      const owners = this.#governanceStore.traceExecutionOwner({ tenantId: this.tenant, origin: key })
       if (owners.length === 1)
         Object.assign(source, { jobId: owners[0].job_id, attemptId: owners[0].attempt_id })
     }
@@ -57,23 +63,27 @@ export class Origins {
   private enterprise(source: Json, outboxId: string) {
     const { db, tenant } = this
     if (!db.enabled('enterprise')) return
-    const out = db.enterprise.enterpriseBilledCall({ tenantId: tenant, outboxId })
+    const out = this.audit.enterprise.billed({ tenantId: tenant, outboxId })
     if (!out) return
     const jobId = out.job_id
     const callId = out.call_id
-    const step = db.governance.traceToolOwner({ tenantId: tenant, callId, jobId })
+    const step = this.#governanceStore.traceToolOwner({ tenantId: tenant, callId, jobId })
     if (!step) return
     Object.assign(source, { jobId, outboxId, stepId: step.step_id, callId })
     const operation = out.operation_id ?? step.operation_id
     if (operation != null) source.operationId = operation
-    const attempts = db.governance.traceSentAttempt({ tenantId: tenant, job: jobId, sent: out.consumed_ms })
+    const attempts = this.#governanceStore.traceSentAttempt({
+      tenantId: tenant,
+      job: jobId,
+      sent: out.consumed_ms,
+    })
     if (attempts.length === 1) source.attemptId = attempts[0].attempt_id
   }
 
   private delegation(source: Json, key: string) {
     const { db, tenant } = this
     if (!db.enabled('collaboration')) return
-    const owners = db.collaboration.collabTraceOwners({
+    const owners = this.audit.collaboration.originOwners({
       tenantId: tenant,
       delegationId: key.startsWith('delegate-') ? key.slice('delegate-'.length) : null,
       origin: key,
@@ -81,7 +91,7 @@ export class Origins {
     if (owners.length !== 1) return
     const child = owners[0]
     source.jobId = child.job_id
-    const root = db.governance
+    const root = this.#governanceStore
       .traceAttempts({ tenantId: tenant, jobId: child.job_id })
       .find((a) => a.run_id === child.root_run)
     if (root) source.attemptId = root.attempt_id
@@ -95,9 +105,9 @@ export class Origins {
     let after = ''
     let owner: string | undefined
     for (;;) {
-      const rows = db.knowledge.kbTraceJobs({ tenantId: tenant, useId: key, after, take })
+      const rows = this.audit.knowledge.traceJobs({ tenantId: tenant, useId: key, after, take })
       if (!rows.length) break
-      const jobs = db.governance.traceCitationOwners({
+      const jobs = this.#governanceStore.traceCitationOwners({
         tenantId: tenant,
         actor: rows[0].actor,
         spaceId: rows[0].space_id,

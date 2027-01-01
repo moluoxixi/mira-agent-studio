@@ -5,8 +5,8 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { arch, cpus, platform, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildManifest, hash } from '../../../scripts/fingerprint.ts'
-import { testEnvironment } from '../../../scripts/test-suites.ts'
+import { buildManifest, hash } from '../../../tools/build/fingerprint.ts'
+import { testEnvironment } from '../../../tools/verify/test-suites.ts'
 import { seed, sizes, fingerprint } from './corpus.mjs'
 import { allocate, freeze, inventory, json, jsonLines } from './evidence.mjs'
 import { independentCatalog } from './fixture.mjs'
@@ -27,12 +27,13 @@ function pin() {
     platform: platform(),
     arch: arch(),
     node: process.version,
-    migration: hash('platform/v1/migrations/db03/manifest.json'),
+    migration: hash('spec/control/manifest.json'),
+    capabilities: hash('spec/control/capabilities.json'),
     java: hash('apps/api-java/target/mira-api-java.jar'),
     hono: manifest('apps/api-hono/dist'),
-    domain: manifest('packages/domain/dist'),
+    skills: manifest('packages/skills/dist'),
     contracts: manifest('packages/contracts/dist'),
-    runner: manifest('packages/runner/dist'),
+    server: manifest('packages/server/dist'),
     testJvm: ['-XX:ActiveProcessorCount=2', '-XX:TieredStopAtLevel=1'],
     evaluation: manifest('tests/platform/matching'),
     loader: hash('tests/platform/db03-fixture.mjs'),
@@ -182,7 +183,7 @@ function run() {
   const machine = results.every((r) => r.safe && r.complete && r.qualityMet && r.latencyMet)
   const report = { machine, manual: 'pending', contract, files, results }
   json(output, 'report.json', report)
-  const folder = 'task/evidence/matching'
+  const folder = 'docs/tasks/evidence/matching'
   mkdirSync(folder, { recursive: true })
   json(folder, 'summary-' + fingerprint(report).slice(0, 12) + '.json', report)
   console.log('原始记录与摘要', output, '人工盲审待完成')

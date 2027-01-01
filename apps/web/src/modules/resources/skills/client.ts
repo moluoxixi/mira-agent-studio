@@ -4,7 +4,7 @@ import { PlatformError, post } from '../../../utils/request/platform'
 import { skillApi } from './api'
 import type { Asset } from '../catalog/public'
 import { changes, type SkillSnapshot } from './platformFiles'
-import { skillFilesIssue } from '@mira/domain/skill-files'
+import { skillFilesIssue } from '@mira/skills/files'
 
 export async function openPlatformSkill(row: Asset, exporting = false) {
   const draft = row.state === 'draft'

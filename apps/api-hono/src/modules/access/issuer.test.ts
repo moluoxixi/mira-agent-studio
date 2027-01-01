@@ -7,8 +7,9 @@ import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Database, Failure, hash, type Json } from '../core/public.ts'
-import { Db03Access } from './public.ts'
 import { Issuer } from './issuer.ts'
+import { Access, openJournal } from './public.ts'
+import { AccessStore } from './store.generated.ts'
 
 async function withIssuer(t: TestContext, profile: 'B' | 'C') {
   const dir = mkdtempSync(join(tmpdir(), 'mira-hono-issuer-'))
@@ -83,8 +84,8 @@ async function withIssuer(t: TestContext, profile: 'B' | 'C') {
       ],
     }),
   )
-  const db = (writer = Database.open(env))
-  const access = new Db03Access(db)
+  const db = (writer = Database.open(openJournal, env))
+  const access = new Access(db)
   const issuer = new Issuer(db.config, db.config.tenants[0])
   const now = Math.floor(Date.now() / 1000)
   actions.grant = {
@@ -130,10 +131,10 @@ test('T01 · a queued operation refreshes only its own live session and never re
   const { db, access, actions } = await withIssuer(t, 'C')
   const actor = db.transaction(() => {
     const id = Database.id()
-    const binding = db.access.identityBinding({ tenantId: 'north' })!
-    const epoch = db.access.accessCurrent({ tenantId: 'north', memberId: 'person' })!.identity_epoch
+    const binding = new AccessStore(db).identityBinding({ tenantId: 'north' })!
+    const epoch = new AccessStore(db).accessCurrent({ tenantId: 'north', memberId: 'person' })!.identity_epoch
     const ref = access.store('north', 'oidc.sid', { sid: 'same-device' })
-    db.access.identityLogin({
+    new AccessStore(db).identityLogin({
       tenantId: 'north',
       memberId: 'person',
       sessionId: id,
@@ -153,7 +154,7 @@ test('T01 · a queued operation refreshes only its own live session and never re
   assert.throws(current, Failure)
   await access.refreshPrincipal(actor)
   assert.deepEqual(current(), ['spaces.list'])
-  const position = () => db.transaction(() => db.core.installation()!.recovery_point)
+  const position = () => db.transaction(() => db.checkpoint().recovery_point)
   const refreshed = position()
   await access.refreshPrincipal(actor)
   assert.equal(position(), refreshed)
@@ -163,7 +164,11 @@ test('T01 · a queued operation refreshes only its own live session and never re
   await assert.rejects(access.refreshPrincipal({ ...actor, sessionId: 'another-session' }), Failure)
   actions.beforeReply = () =>
     db.deny(() =>
-      db.access.identityLogout({ revokedMs: Date.now(), tenantId: 'north', tokenHash: hash('test') }),
+      new AccessStore(db).identityLogout({
+        revokedMs: Date.now(),
+        tenantId: 'north',
+        tokenHash: hash('test'),
+      }),
     )
   await assert.rejects(access.refreshPrincipal(actor), Failure)
   actions.beforeReply = undefined

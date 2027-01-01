@@ -14,7 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.mira.platform.protocol.Failure;
 import io.mira.platform.protocol.Fields;
 import io.mira.platform.protocol.Json;
-import io.mira.platform.tools.Db03ToolPolicy;
+import io.mira.platform.tools.ToolPolicy;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -130,7 +130,7 @@ public record SkillRequirements(
             if (!pinned.serviceId().matches("[a-z][a-z0-9_-]{1,47}")) throw Failure.invalid();
         }
         shape(row, names);
-        var policy = Db03ToolPolicy.forAction(string(row, "action"));
+        var policy = ToolPolicy.forAction(string(row, "action"));
         String effect = choice(row, "effect", "read", "write");
         long freshness = expected(row, "freshnessSeconds");
         long count = positive(row, "count");
@@ -163,7 +163,7 @@ public record SkillRequirements(
         var forbidden = new HashSet<String>();
         for (var value : list(row, "forbidden", 3)) {
             if (!value.isTextual()
-                    || !"write".equals(Db03ToolPolicy.forAction(value.asText()).effect())
+                    || !"write".equals(ToolPolicy.forAction(value.asText()).effect())
                     || !forbidden.add(value.asText())) throw Failure.invalid();
         }
         return new Requirement(

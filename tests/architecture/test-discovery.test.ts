@@ -3,7 +3,13 @@ import test from 'node:test'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { discover, platformSuites, suiteNames, testArgs, testEnvironment } from '../../scripts/test-suites.ts'
+import {
+  discover,
+  platformSuites,
+  suiteNames,
+  testArgs,
+  testEnvironment,
+} from '../../tools/verify/test-suites.ts'
 
 test('所有套件递归发现，单次命令不重复执行，普通回归不拉起模型、容器或浏览器', () => {
   const files = discover()
@@ -19,10 +25,13 @@ test('所有套件递归发现，单次命令不重复执行，普通回归不�
   const regular = files('test')
   for (const key of [
     'web',
-    'api',
     'hono',
     'executor',
-    'domain',
+    'skills',
+    'server',
+    'gateway',
+    'portal',
+    'stock-mcp',
     'runner',
     'contracts',
     'contract',
@@ -42,7 +51,7 @@ test('所有套件递归发现，单次命令不重复执行，普通回归不�
   }
   assert.deepEqual(
     files('isolated').filter((file) => files('local').includes(file)),
-    files('local'),
+    [],
   )
   assert.deepEqual(
     files('integration').filter((file) => regular.includes(file)),
@@ -80,35 +89,45 @@ test('空套件、未归属用例和重复辅助目录不能悄悄变成成功',
     put('apps/web/src/' + dir + '/child.test.ts')
   const files = discover(root)
   assert.deepEqual(files('web'), [deep])
-  assert.throws(() => files('api'), /为空/)
+  assert.throws(() => files('hono'), /为空/)
   assert.throws(() => files('test'), /为空/)
   assert.throws(() => files('missing'), /未注册/)
   put('tests/stray/deep/new.integration.ts')
   assert.throws(() => discover(root), /未归入任何套件/)
 })
 test('本地测试与完整验收隔离部署环境', () => {
-  const env = testEnvironment()
-  for (const name of [
-    'MIRA_DATA_DIR',
-    'MIRA_PG_HOST',
+  const names = [
+    'MIRA_PLATFORM_ROOT',
+    'MIRA_PLATFORM_CONFIG',
+    'MIRA_PLATFORM_DB',
+    'MIRA_DB03_WITNESS_DB',
+    'MIRA_WORKER_DIR',
     'MIRA_DIST',
-    'MIRA_MODEL_FILE',
     'PGUSER',
     'VITE_ORIGIN',
     'OPENAI_API_KEY',
     'NODE_OPTIONS',
-  ])
-    assert.equal(env[name], undefined)
-  assert.equal(env.NODE_DISABLE_COMPILE_CACHE, '1')
+  ]
+  const original = process.env
+  try {
+    process.env = { ...original, ...Object.fromEntries(names.map((key) => [key, 'fixture'])) }
+    const env = testEnvironment()
+    for (const name of names) assert.equal(env[name], undefined)
+    assert.equal(env.NODE_DISABLE_COMPILE_CACHE, '1')
+  } finally {
+    process.env = original
+  }
 })
 
-test('DB03 对照仅选同一批固定样本，协议和离线归档独立执行', () => {
+test('DB03 对照仅选同一批固定样本，协议和存储独立执行', () => {
   const { groups, independent } = platformSuites('platform')
   const auth = platformSuites('authorization')
   const names = groups.map((group) => group.group)
-  for (const name of ['evidence', 'operations', 'storage', 'reference-node', 'aliyun-sandbox'])
+  for (const name of ['evidence', 'storage', 'reference-node', 'aliyun-sandbox'])
     assert.ok(independent.includes('tests/platform/' + name + '.test.mjs'))
   assert.ok(independent.includes('tests/platform-ui/library.test.mjs'))
+  assert.ok(independent.includes('apps/api-hono/src/modules/knowledge/products.test.ts'))
+  assert.ok(independent.includes('apps/api-hono/src/modules/knowledge/providers/ragflow.test.ts'))
   assert.equal(new Set(independent).size, independent.length)
   assert.ok(independent.every((path) => !path.includes('/db03-')))
   assert.equal(new Set(names).size, names.length)
@@ -128,6 +147,7 @@ test('DB03 对照仅选同一批固定样本，协议和离线归档独立执行
     'recipients',
   ])
     assert.ok(auth.groups.some((item) => item.group === required))
+  assert.ok(names.includes('creation'))
   assert.ok(names.includes('workbench'))
   assert.ok(names.includes('runtime'))
 })

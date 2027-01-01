@@ -1,0 +1,27 @@
+{
+  "name": "@mira/identity",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "node ../../tools/build/build.ts --project apps/identity",
+    "test": "node --test ../../tests/authorization/identity.test.mjs",
+    "start": "node src/main.ts",
+    "start:built": "node --conditions=mira-built dist/main.js"
+  },
+  "dependencies": {
+    "@mira/server": "0.4.0",
+    "jose": "6.3.1",
+    "oidc-provider": "9.16.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3",
+    "@types/oidc-provider": "9.16.1"
+  }
+}

@@ -2,15 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { Lab, docker, until } from './engine.ts'
-import { digest } from '../../apps/api/src/domain/core.ts'
-import { testProcess } from '../../scripts/acceptance.ts'
+import { digest } from '@mira/server/guards'
+import { testProcess } from '../../tools/verify/acceptance.ts'
 
 test(
   '中途停止验收可回收本次服务、网络、工作区和临时目录，保留同时运行的另一实例',
   { timeout: 180000 },
   async (t) => {
     const sibling = new Lab(t)
-    const held = await sibling.service('redis', { mem: 160 })
+    const held = await sibling.service()
     const stage = testProcess(['--test', '--test-reporter=tap', 'tests/stack/fixtures/acceptance.ts'], {
       ...process.env,
       NODE_TEST_CONTEXT: undefined,

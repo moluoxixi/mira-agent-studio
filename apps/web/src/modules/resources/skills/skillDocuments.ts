@@ -1,4 +1,4 @@
-import { importSkill } from '@mira/domain/skill'
+import { importSkill } from '@mira/skills/manifest'
 import {
   maxSkillFiles,
   maxSkillBytes,
@@ -6,7 +6,7 @@ import {
   maxSkillArchive,
   packagePath,
   splitSkillFiles,
-} from '@mira/domain/skill-files'
+} from '@mira/skills/files'
 import { skillRequirementsFile, type SkillDocument, type SkillRequirements } from '@mira/contracts/skills'
 import { readRequirements } from './platformFiles.ts'
 import { fileIssue, identical, readDocument } from './documentBytes.ts'

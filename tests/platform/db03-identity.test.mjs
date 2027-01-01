@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { initialize, serveIdentity } from '../../services/identity/src/main.ts'
+import { initialize, serveIdentity } from '../../apps/identity/src/main.ts'
 import { authority, browser, data, eventually, origin, random } from '../authorization/support.mjs'
 import { db03Fixture } from './db03-fixture.mjs'
 

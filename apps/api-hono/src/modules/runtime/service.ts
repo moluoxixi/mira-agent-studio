@@ -1,11 +1,12 @@
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
 import type { Views } from '../core/public.ts'
-import { Database, Failure, hash, type Db03Actor } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
+import { Database, Failure, hash, type Actor } from '../core/public.ts'
 
-export type RuntimeSelection = { executor: Db03Actor; release: Views['AgentReleaseView']; id: string }
+export type RuntimeSelection = { executor: Actor; release: Views['AgentReleaseView']; id: string }
 
 export type RuntimeJobs = {
+  usage(tenant: string, execution: string): { basisId: string; jobId: string }
   refresh(tenant: string, execution: string): Promise<void>
   prompt(tenant: string, execution: string): string
   historyPrompt(tenant: string, execution: string, prior: string): string
@@ -39,11 +40,11 @@ export const engine = (suite: string) => (suite === 'E1' || suite === 'E3' ? 'co
 
 export class RuntimeService {
   readonly db: Database
-  readonly access: Db03Access
-  readonly budget: Db03Budget
+  readonly access: Access
+  readonly budget: Budget
   jobs?: RuntimeJobs
 
-  constructor(db: Database, access: Db03Access, budget: Db03Budget) {
+  constructor(db: Database, access: Access, budget: Budget) {
     this.db = db
     this.access = access
     this.budget = budget

@@ -1,6 +1,5 @@
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -13,14 +12,16 @@ import {
   id,
   list,
   positive,
+  requiredColumn,
   shape,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import type { AccessPolicy } from './access.ts'
 import type { Channel, Directory } from './directory.ts'
 import { CHECKPOINT, hasConflict, integrity, payload, snapshot, type Batch } from './facts.ts'
+import { AccessStore, Sp1Store } from './store.generated.ts'
 
 type Desired = {
   id: string
@@ -33,23 +34,25 @@ type Desired = {
 }
 
 export class Switch {
-  private readonly db: Database
+  readonly #accessStore: AccessStore
+  readonly #sp1Store: Sp1Store
   private readonly access: AccessPolicy
   private readonly directory: Directory
   constructor(db: Database, access: AccessPolicy, directory: Directory) {
-    this.db = db
+    this.#accessStore = new AccessStore(db)
+    this.#sp1Store = new Sp1Store(db)
     this.access = access
     this.directory = directory
   }
-  handle(actor: Db03Actor, op: string, input: Json) {
+  handle(actor: Actor, op: string, input: Json) {
     const permission = op === 'spaces.mode.commit' ? 'spaces.mode.review' : 'spaces.mode'
     return this.access.command(actor, op, input, () => this.change(actor, op, input), permission)
   }
-  private change(actor: Db03Actor, op: string, input: Json) {
-    const { db, access, directory } = this,
+  private change(actor: Actor, op: string, input: Json) {
+    const { access, directory } = this,
       { tenant } = actor
     const channel = directory.channel(tenant)
-    const st = found(db.access.spaceSettings({ tenantId: tenant }))
+    const st = found(this.#accessStore.spaceSettings({ tenantId: tenant }))
     const expected = positive(input, 'expectedRevision')
     if (expected !== st.settings_rev) throw conflict()
     const previous = st.manifest_ref
@@ -71,7 +74,7 @@ export class Switch {
       const evidence = { ...report, proposer: person, actor: actor.actor, identityEpoch: actor.identityEpoch }
       const previewId = access.store(tenant, 'space.preview', evidence)
       changed(
-        db.sp1.sp1Preview({
+        this.#sp1Store.sp1Preview({
           manifestRef: previewId,
           pendingEpoch: epoch,
           lastCandidate: epoch,
@@ -88,7 +91,7 @@ export class Switch {
     if (op === 'spaces.mode.cancel') {
       if (person !== pending.proposer) throw Failure.forbidden()
       changed(
-        db.sp1.sp1Cancel({
+        this.#sp1Store.sp1Cancel({
           tenantId: tenant,
           settingsRev: expected,
           pendingEpoch: epoch,
@@ -103,7 +106,7 @@ export class Switch {
       person === pending.proposer ||
       !access.eligible(tenant, proposer, 'spaces.mode') ||
       access.person(tenant, proposer) !== pending.proposer ||
-      db.access.accessCurrent({ tenantId: tenant, memberId: proposer })?.identity_epoch !==
+      this.#accessStore.accessCurrent({ tenantId: tenant, memberId: proposer })?.identity_epoch !==
         pending.identityEpoch
     )
       throw Failure.forbidden()
@@ -120,7 +123,7 @@ export class Switch {
       for (const next of review.spaces) {
         directory.reconcile(tenant, next.id, next.members)
         changed(
-          db.sp1.sp1Assign({
+          this.#sp1Store.sp1Assign({
             name: next.name,
             state: next.state,
             sourceRev: next.sourceRev,
@@ -132,9 +135,9 @@ export class Switch {
         )
       }
       for (const batch of review.inbox) directory.finish(channel, epoch, batch)
-    } else db.sp1.sp1Detach({ tenantId: tenant })
+    } else this.#sp1Store.sp1Detach({ tenantId: tenant })
     changed(
-      db.sp1.sp1Commit({
+      this.#sp1Store.sp1Commit({
         spaceMode: mode,
         modeEpoch: epoch,
         checkpointSeq: mode === 'push' ? review.checkpoint : 0,
@@ -148,7 +151,7 @@ export class Switch {
     return { mode, modeEpoch: epoch, settingsRevision: expected + 1 }
   }
   private inspect(channel: Channel, settings: Views['SpaceSettingsView'], epoch: number, mode: string) {
-    const { db, access, directory } = this,
+    const { access, directory } = this,
       { tenant } = channel
     const push = mode === 'push',
       activeEpoch = settings.mode_epoch
@@ -159,16 +162,17 @@ export class Switch {
       unmatched: string[] = [],
       affectedOwners: string[] = [],
       desired: Desired[] = []
-    for (const space of db.sp1.sp1Spaces({ tenantId: tenant })) {
+    for (const space of this.#sp1Store.sp1Spaces({ tenantId: tenant })) {
       const key = space.space_id
       local.set(key, space)
       facts.push(digest(space))
-      for (const person of db.sp1.sp1People({ tenantId: tenant, spaceId: key })) facts.push(digest(person))
+      for (const person of this.#sp1Store.sp1People({ tenantId: tenant, spaceId: key }))
+        facts.push(digest(person))
     }
     const snapshots = new Map<string, Batch>()
     let latest = push
       ? null
-      : db.sp1.sp1Latest({ tenantId: tenant, source: channel.source, modeEpoch: activeEpoch })
+      : this.#sp1Store.sp1Latest({ tenantId: tenant, source: channel.source, modeEpoch: activeEpoch })
     for (const batch of queue) {
       for (const part of batch.parts) facts.push(part.digest)
       if (!push || hasConflict(batch)) unmatched.push('unresolved')
@@ -223,7 +227,7 @@ export class Switch {
             if (!person || members.has(person)) unmatched.push(key)
             else members.add(person)
           }
-          const old = db.sp1.sp1People({ tenantId: tenant, spaceId: key })
+          const old = this.#sp1Store.sp1People({ tenantId: tenant, spaceId: key })
           const retained = old.filter((row) => members.has(row.member_id)).length
           const name = string(item, 'name')
           changes.push({

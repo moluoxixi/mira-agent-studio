@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { once } from 'node:events'
-import { acquireInstance } from '@mira/runner/instance'
-import { closeInOrder } from '@mira/runner/shutdown'
-import { makeRunner } from '@mira/runner/controller'
-import { workerIdentity } from '@mira/runner/worker-wire'
+import { acquireInstance } from './runner/instance.ts'
+import { closeInOrder } from './runner/shutdown.ts'
+import { makeRunner } from './runner/controller.ts'
+import { workerIdentity } from './runner/worker-wire.ts'
 import { createWorkerService } from './transport/worker-service.ts'
-import { check, AppError } from '@mira/runner/guards'
+import { check, AppError } from '@mira/server/guards'
 
 process.umask(0o077)
 async function main() {

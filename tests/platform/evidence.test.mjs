@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createHash } from 'node:crypto'
-import { compareInstallations, readSuite } from '../../scripts/platform-evidence.mjs'
+import { compareInstallations, readSuite } from '../../tools/verify/platform-evidence.mjs'
 
 const sample = {
   group: 'acceptance',

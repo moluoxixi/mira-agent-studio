@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
-import { openAliyun, agenticMetadata, type StorageWitness } from '@mira/runner/aliyun'
-import { allow, check, uid } from '@mira/runner/guards'
+import { openAliyun, agenticMetadata, type StorageWitness } from '../runner/aliyun.ts'
+import { allow, check, uid } from '@mira/server/guards'
 import type { LocalAdapter } from './db03-runtime.ts'
 
 type Account = Parameters<typeof openAliyun>[0]

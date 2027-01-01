@@ -6,7 +6,7 @@
 
 **一套运行环境由沙箱与 Harness 组成。** 模板、镜像、通道、步骤和权限上限随绑定固定。当前从 Agent 配置里选择已有环境。第 06 节描述配置 Agent 时按两项组合选择已有的已发布环境。发起对话只使用这个 Agent 的绑定。沙箱提供工作区，Harness 在其中协调回合，控制端核验权限、预算、工具和数据交付。
 
-**本轮目标与现场。** 阿里云极速版采用自动浅休眠、超时销毁和 AgenticFS。当前仅准[本机接口模拟](../../../../platform/tools/aliyun-sandbox/README.md)，旧暂停样例仅作对照。OpenSandbox 首选 Fast Sandbox，按运行新建与销毁。现有 Docker 控制器不代表 Fast。下文前四节的实现说明保留现状，第 05–08 节与[沙箱专项](../../沙箱生命周期与会话恢复.md)描述目标。
+**本轮目标与现场。** 阿里云极速版采用自动浅休眠、超时销毁和 AgenticFS。当前仅准[本机接口模拟](../../../../tools/deploy/aliyun-sandbox/README.md)，旧暂停样例仅作对照。OpenSandbox 首选 Fast Sandbox，按运行新建与销毁。现有 Docker 控制器不代表 Fast。下文前四节的实现说明保留现状，第 05–08 节与[沙箱专项](../../沙箱生命周期与会话恢复.md)描述目标。
 
 ## 01　一套运行环境包含什么
 
@@ -227,7 +227,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 | 任务与尝试 | `m_job`、`m_job_attempt`、`m_job_lease` | 按 `sessionId`、`jobId`、`attemptId` 区分任务及持有者 |
 | 执行与实例 | `m_execution_run`、`m_runtime_instance`、`m_instance_lease` | 核实运行、套件、实例和有效持有者 |
 | 资源与收尾 | `m_provider_resource`、`m_resource_observation`、`m_release_intent` | 依据原分配号检查资源去向，区分未发、未知、已释放和待结案 |
-| 节点传输 | `packages/runner/src/runtime-protocol.ts` | 校验握手、帧、回合和控制端确认。传输回执不代替任务、业务或文件的持久化记录 |
+| 节点传输 | `apps/executor/src/runner/runtime-protocol.ts` | 校验握手、帧、回合和控制端确认。传输回执不代替任务、业务或文件的持久化记录 |
 
 ### 不变量与未决验证项
 
@@ -338,7 +338,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 ### 要在什么位置验证上下文
 
-现行 `deploy/sandbox/worker.py` 在沙箱内核对最后一条获准输入，向控制端发送 `generate` 和摘要。`packages/runner/src/harness.ts` 在摘要一致后，使用控制端的 `system`、`text` 和 `history` 调用模型网关。即使引擎能恢复原生历史，实际模型也未必收到这些内容。
+现行 `apps/executor/sandbox/worker.py` 在沙箱内核对最后一条获准输入，向控制端发送 `generate` 和摘要。`apps/executor/src/runner/harness.ts` 在摘要一致后，使用控制端的 `system`、`text` 和 `history` 调用模型网关。即使引擎能恢复原生历史，实际模型也未必收到这些内容。
 
 | 位置 | 恢复时发送什么 | 验收观察点 |
 | --- | --- | --- |
@@ -354,7 +354,7 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 阿里云极速版与 OpenSandbox Fast Sandbox 分别核准入和恢复。现有 Docker 执行记录、阿里云模拟与节点副本演练分开留证。正式环境管理由申报安装按同一套件清单校验。可直连受信执行节点，无须另一业务后端提供调度。节点不决定用户权限、企业批准或最终结案。只验已存在的工具进程，也不能替代从原工作台发起的独立安装验收。
 
-[BA39–BA45](../../../../task/01-identity-and-space.md)分别证明实例分配、挂载与文件校验、原生会话与工具上下文、历史现场写者隔离、等待和接管。两种 Harness 分别记录。阿里云[单实例协议实测](../../沙箱生命周期与会话恢复.md#aliyun-probe)覆盖创建、文件、命令和清场。DB03 仍运行回环演练。云卷与两种引擎的原生恢复待组合联验。
+[BA39–BA45](../../../tasks/01-identity-and-space.md)分别证明实例分配、挂载与文件校验、原生会话与工具上下文、历史现场写者隔离、等待和接管。两种 Harness 分别记录。阿里云[单实例协议实测](../../沙箱生命周期与会话恢复.md#aliyun-probe)覆盖创建、文件、命令和清场。DB03 仍运行回环演练。云卷与两种引擎的原生恢复待组合联验。
 
 **到期策略。** `timeoutSeconds` 为必填执行超时，按提供方确认的到期时刻管理，阿里云显式配置到期销毁。`saveReserveSeconds` 为正且小于可用时限，预留封写、校验和清理时间。只允许活跃执行持有效双租约、在预算与总时限内按策略请求续期。未证生效仍按旧截止。审批、补件、协作和 Fast 全部按保存后实退处理。
 
@@ -366,22 +366,22 @@ cleanup-pending -> failed (never allocated, no late creation)
 
 **浅休眠与回收。** 云端自行判断浅休眠。无信号不推断已休眠，读取历史不唤醒，不保活，不主动暂停。仍计物理占用及适用费用。追问按新任务核原主体、会话、工作区、版本与权限，以资源修订排他认领，核原挂载和目录后启动新的 Harness。销毁先登记意图，已进入清理不得再领。再领先赢则旧计时器不得调云端。无法证明历史现场写者隔离时禁止重用，实退核清后才可重建。
 
-按[专项用例](../../../../task/04-sandbox-and-recovery.md)分端记录保管命中、到期重建、Fast 换节点、原生位置与业务查单。算力可以更换，任务进度、确认、企业决定、协作与费用各有权威回执。
+按[专项用例](../../../tasks/04-sandbox-and-recovery.md)分端记录保管命中、到期重建、Fast 换节点、原生位置与业务查单。算力可以更换，任务进度、确认、企业决定、协作与费用各有权威回执。
 
 ### 实现入口
 
 - [运行环境](../../../../apps/web/src/modules/settings/environments/pages/platform/index.vue)　`apps/web/src/modules/settings/environments/pages/platform/index.vue`
 - [环境目录](../../../../apps/web/src/modules/settings/runtime-catalog/pages/platform/index.vue)　`apps/web/src/modules/settings/runtime-catalog/pages/platform/index.vue`
-- [Java 运行控制](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Runtime.java`
+- [Java 运行控制](../../../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeControl.java)　`apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeControl.java`
 - [Hono 运行控制](../../../../apps/api-hono/src/modules/runtime/service.ts)　`apps/api-hono/src/modules/runtime/service.ts`
-- [Java 双租约](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeLease.java`
+- [Java 双租约](../../../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java)　`apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeLease.java`
 - [Hono 双租约](../../../../apps/api-hono/src/modules/runtime/leases.ts)　`apps/api-hono/src/modules/runtime/leases.ts`
 - [独立节点](../../../../apps/executor/src/main.ts)　`apps/executor/src/main.ts`
-- [运行协议](../../../../packages/runner/src/runtime-protocol.ts)　`packages/runner/src/runtime-protocol.ts`
-- [回合管理](../../../../packages/runner/src/harness.ts)　`packages/runner/src/harness.ts`
-- [Fast 适配](../../../../packages/runner/src/fast.ts)　`packages/runner/src/fast.ts`
-- [阿里云适配](../../../../packages/runner/src/aliyun.ts)　`packages/runner/src/aliyun.ts`
-- [工作区校验](../../../../packages/runner/src/checkpoint.ts)　`packages/runner/src/checkpoint.ts`
+- [运行协议](../../../../apps/executor/src/runner/runtime-protocol.ts)　`apps/executor/src/runner/runtime-protocol.ts`
+- [回合管理](../../../../apps/executor/src/runner/harness.ts)　`apps/executor/src/runner/harness.ts`
+- [Fast 适配](../../../../apps/executor/src/runner/fast.ts)　`apps/executor/src/runner/fast.ts`
+- [阿里云适配](../../../../apps/executor/src/runner/aliyun.ts)　`apps/executor/src/runner/aliyun.ts`
+- [工作区校验](../../../../apps/executor/src/runner/checkpoint.ts)　`apps/executor/src/runner/checkpoint.ts`
 - [隔离回归](../../../../tests/platform/db03-runtime.test.mjs)　`tests/platform/db03-runtime.test.mjs`
 - [原会话恢复样本](../../../../tests/platform/harness-resume.test.mjs)　`tests/platform/harness-resume.test.mjs`
 

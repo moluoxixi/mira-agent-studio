@@ -45,7 +45,7 @@ import {
   watchJob,
 } from '../../apps/web/src/modules/workbench/tasks/client.ts'
 
-import { initialize, serveIdentity } from '../../services/identity/src/main.ts'
+import { initialize, serveIdentity } from '../../apps/identity/src/main.ts'
 import { authority, browser, data, origin, random } from '../authorization/support.mjs'
 import { beginEnterpriseLogin, leaveEnterprise } from '../../apps/web/src/modules/settings/access/client.ts'
 import {
