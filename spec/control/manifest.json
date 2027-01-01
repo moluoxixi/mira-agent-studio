@@ -1,0 +1,321 @@
+{
+  "version": "DB03",
+  "files": [
+    {
+      "name": "domains/core/001.sql",
+      "sha256": "2dec51b4ee39055ec4092b504970446c587d08242b6a1a47bfdeb33ef95bd370"
+    },
+    {
+      "name": "domains/core/statements.sql",
+      "sha256": "fa405fb535e36f08aa22cec5e8d44ff96c04b04e9ae8b47154c9c266ad7409d4"
+    },
+    {
+      "name": "domains/access/001.sql",
+      "sha256": "ead740d08d3b8d0891efc3cf9220fac59edef8eed25db7e3e5439e4ab36737e8"
+    },
+    {
+      "name": "domains/access/002.sql",
+      "sha256": "fff6e3eeb683709ec3d1a4c6b82f728cfd577aaa2b022860dca6d33f12ad67ab"
+    },
+    {
+      "name": "domains/access/003.sql",
+      "sha256": "b7bf8cffe97d3d7607dbf765aca3f7cdcf13ebf7d7376468ccd56d17f96808e0"
+    },
+    {
+      "name": "domains/access/004.sql",
+      "sha256": "40be5a7519f4a871d52232ffdd9ccec1e1d8ccc803560bd9a2e915ab738de9d5"
+    },
+    {
+      "name": "domains/access/005.sql",
+      "sha256": "87a0e148c720c2c619ec0cd64474b13133b3cc8799b7ba8229b00994e406be53"
+    },
+    {
+      "name": "domains/access/006.sql",
+      "sha256": "75ed9e6929e4faa9bd5e7f06b127d703b14304f0d5a16296f8835ad1fd072487"
+    },
+    {
+      "name": "domains/access/007.sql",
+      "sha256": "75d85e0cb06f9ae7a259e877feff96d282781be9902b0bc3eed46defb115c212"
+    },
+    {
+      "name": "domains/access/statements.sql",
+      "sha256": "445d64265bbe3b5690084218357c2f45074ee85f9aba88f380183a7913145887"
+    },
+    {
+      "name": "domains/budget/001.sql",
+      "sha256": "68f3263c733d62f0bb1d7255e7496c7159c5449a3e5acf64c838353f0cc1d05f"
+    },
+    {
+      "name": "domains/budget/002.sql",
+      "sha256": "bb12fe0323895740536095aba27b832d5cafdb2c4cbb18054d94ee8dc9e392b9"
+    },
+    {
+      "name": "domains/budget/003.sql",
+      "sha256": "8f51b6914f1b0e860fdcef7843175d6efb71ae754531d6c424a6c2e295fd5daf"
+    },
+    {
+      "name": "domains/budget/004.sql",
+      "sha256": "49d817bd7cebe886a43688b05cf658eb7a750d19a808ca0e2de55821b7786828"
+    },
+    {
+      "name": "domains/budget/statements.sql",
+      "sha256": "8b470397daf265534995528908ce8ad3d308fcd2c871145a832ca04296a24067"
+    },
+    {
+      "name": "domains/a2a/001.sql",
+      "sha256": "9034331b6d7f49ebbe1ef809ac4391ddc3d2f549303709f846b857ad4348279e"
+    },
+    {
+      "name": "domains/a2a/statements.sql",
+      "sha256": "9770d2e5d44cdbb8cc63aaf6a31f3f5db356f1ff86d58b0eefb3f5a65adba260"
+    },
+    {
+      "name": "domains/capabilities/001.sql",
+      "sha256": "47b836eeea1df2c9dc2c36aa3b0564c62463c728a0a7a5a09c504ab8c5783b45"
+    },
+    {
+      "name": "domains/capabilities/statements.sql",
+      "sha256": "b6e96aceae5ba6408fdb93df21481e09bc29768ba593924e3caa0a13ee9e163c"
+    },
+    {
+      "name": "domains/catalog/001.sql",
+      "sha256": "7bceadfaedd160b870b47fb13547964cecf1f5d669c5d7f797110f920f86ec19"
+    },
+    {
+      "name": "domains/catalog/statements.sql",
+      "sha256": "e9e7abc9eec726df9a07c684315db97fa92dc29562d542d83959b8f27541f1ff"
+    },
+    {
+      "name": "domains/catalogops/001.sql",
+      "sha256": "a02be55768354be24978466b5acb46c78c433c3b416d3e6f4d0843d9347748e2"
+    },
+    {
+      "name": "domains/catalogops/statements.sql",
+      "sha256": "accbd718a51395bdf0c8619bb28cbbef39b1900d20da87c0443341b31a601030"
+    },
+    {
+      "name": "domains/collaboration/001.sql",
+      "sha256": "b3ad365dc16d32510d2828a2ec84802fe1a8f5b60af5c578647709a32f6b17d3"
+    },
+    {
+      "name": "domains/collaboration/statements.sql",
+      "sha256": "c89abba32ac3a334b1d8401e79a2ae06054d31b58d1e1958c1f2fc2179f28b43"
+    },
+    {
+      "name": "domains/content/001.sql",
+      "sha256": "512960979634641a696633997fa2bf2280a7ea8b607696ab672a89fa2d4f7f0c"
+    },
+    {
+      "name": "domains/content/002.sql",
+      "sha256": "8dd365a5594179f2d5f93dc728e7b3d04a51d2d08f40a980fb2b123dbf866e58"
+    },
+    {
+      "name": "domains/content/statements.sql",
+      "sha256": "064aac72e919aa196b45f3e2058a10c3317feffb4070712758f8ccd82f75eae8"
+    },
+    {
+      "name": "domains/creation/001.sql",
+      "sha256": "2d5207f691db79a333e4b5684bed50200357e3bc683462e3bf682b3bfd558931"
+    },
+    {
+      "name": "domains/creation/002.sql",
+      "sha256": "fa56fac3b41196acc3ed4169ccf1cba251e00da6a91b0b22e5714f7860b6ee21"
+    },
+    {
+      "name": "domains/creation/003.sql",
+      "sha256": "ef8bd859da85bcac55d5b75bfc803d1a145dea6b566c8ef17413eb9002b15325"
+    },
+    {
+      "name": "domains/creation/004.sql",
+      "sha256": "b09161ca603b12a978836bafb5a8b33cec2923f00a2e3d506183f6fc34993b3f"
+    },
+    {
+      "name": "domains/creation/statements.sql",
+      "sha256": "8520bdce016e2f78d307e41a61000023a31bf0031869a137c88c3f73dd5e4059"
+    },
+    {
+      "name": "domains/enterprise/001.sql",
+      "sha256": "efa2f0470b6d94b47b2f8c9b8256384498395c79fe7fb765f1dc65569587e40d"
+    },
+    {
+      "name": "domains/enterprise/002.sql",
+      "sha256": "b5728614c63f0aaf61e626dc8c4c578605d5bf0923772031e82034d892de1ad7"
+    },
+    {
+      "name": "domains/enterprise/003.sql",
+      "sha256": "1b63aac1d00ac50e33c4cb8955df3a7d8246a0ab7d818ba4862aff1e1d367969"
+    },
+    {
+      "name": "domains/enterprise/statements.sql",
+      "sha256": "2a271975a79db79a9758807ef7d1b8cb94eda605a17ac15291026b6d17a001b5"
+    },
+    {
+      "name": "domains/governance/001.sql",
+      "sha256": "73da5fd7de6cbce26c0f99bcd368a07f9fc2d0de39aa5a03a9171c5182f67a23"
+    },
+    {
+      "name": "domains/governance/002.sql",
+      "sha256": "17e456c98476533521d940a2b66f183159294141e54dca2991d12737ff35f564"
+    },
+    {
+      "name": "domains/governance/003.sql",
+      "sha256": "93da4bd20f6aceab307609cb1f0744b84ed8f83aeae03f4fb2a54f4ce052cdb1"
+    },
+    {
+      "name": "domains/governance/004.sql",
+      "sha256": "ec0ce2fee3f1fc746b0dfccc9258aece577ec4af841b4be91c37dc75e328a771"
+    },
+    {
+      "name": "domains/governance/005.sql",
+      "sha256": "281cb7db2582d7f9e30d269257f0bd29ebea00eff77ba68673f99cf683025afb"
+    },
+    {
+      "name": "domains/governance/006.sql",
+      "sha256": "328f85f55baa2adeec683371dbb2be1c598aad446f967c1ac68acf648a49269c"
+    },
+    {
+      "name": "domains/governance/statements.sql",
+      "sha256": "4b61785e7c9f657feb52e9d350a8c1d38a5db16cb6e5c566605a132c0297ce14"
+    },
+    {
+      "name": "domains/intake/001.sql",
+      "sha256": "33ed59c8f83da84e08674555004883220de6b202648b2fd772dc2bcfa6af6f60"
+    },
+    {
+      "name": "domains/intake/statements.sql",
+      "sha256": "3b835b00665098e89e52a24bd3149b5231c2231428e38cb3bffcb9a3faacef8c"
+    },
+    {
+      "name": "domains/jobs/001.sql",
+      "sha256": "68bc45d1da3246ffde725eb4503e4abb41d96373a09b005bc8c7aedac3de1f54"
+    },
+    {
+      "name": "domains/jobs/002.sql",
+      "sha256": "1a81d4e7056f79afc9b73b5bcffcd626a360c1791def920758c46a607008d5ec"
+    },
+    {
+      "name": "domains/jobs/003.sql",
+      "sha256": "631b88d32e4129aa3b655c097aa0ef5f143344c26aac2d1353bddba4c52ecd67"
+    },
+    {
+      "name": "domains/jobs/statements.sql",
+      "sha256": "625c9a2b675ba1d3f3376b06f8dd594ec633066fd38144b6c82898fcc016d4b6"
+    },
+    {
+      "name": "domains/knowledge/001.sql",
+      "sha256": "df488fa8d4486bd27e31a6abaa153314486e47b4a407062ac1c33ef0dcc1475b"
+    },
+    {
+      "name": "domains/knowledge/002.sql",
+      "sha256": "b0230d4a42ec21ec655ae87932265944637eb2896971578d2d4aec73b1851124"
+    },
+    {
+      "name": "domains/knowledge/statements.sql",
+      "sha256": "bdf298000c4797ea3990e932a665da2a6c4079c51e2b2ff1824e110e54fa9cdf"
+    },
+    {
+      "name": "domains/model/001.sql",
+      "sha256": "06f5c3b185b1d8dc0cf254ca40238dd4330568e6201353f01d178103706e3155"
+    },
+    {
+      "name": "domains/model/statements.sql",
+      "sha256": "10e5c4f261d51f5a6c017ae0a651b35edb0536b01fe0e3c425c926c83b094f23"
+    },
+    {
+      "name": "domains/onboarding/001.sql",
+      "sha256": "ee68f6ba2f6a8a89d22065887e5b51c6b15e95a2836d48d6aebb4f35b31c47ad"
+    },
+    {
+      "name": "domains/onboarding/002.sql",
+      "sha256": "da3ec5e5de4cd0d2bfe2b042ca6df537aa461e5b16c21b5ce166dd241c553055"
+    },
+    {
+      "name": "domains/onboarding/statements.sql",
+      "sha256": "0fc2ff783eb3d1a95ae29462510a06f3eb6764e64705a115873c3618f974d2b4"
+    },
+    {
+      "name": "domains/release/001.sql",
+      "sha256": "3ae721149de0b152684cf82c587ad5c09567fb8ca8d786c4ff4e86919bd4ac3a"
+    },
+    {
+      "name": "domains/release/002.sql",
+      "sha256": "1f47db0bbd0f28ce844e6092e3530375cc9866e4afa0ec91cb8a9d8949fc29df"
+    },
+    {
+      "name": "domains/release/003.sql",
+      "sha256": "c90551d084de4a53441480dfd6aa4e0b9fe8c1468dc402d5a569c7755ad69ae3"
+    },
+    {
+      "name": "domains/release/004.sql",
+      "sha256": "75aa0a1aa1bd8dcd2e4202fa51c41a3164f399a7ade07c701fbf1f653185695f"
+    },
+    {
+      "name": "domains/release/005.sql",
+      "sha256": "ee78b41c4d170ef9fafc1146ab164a021088e544c1d2f0a2e39ce9daf5e02fa3"
+    },
+    {
+      "name": "domains/release/006.sql",
+      "sha256": "f409ada73866e619e27805cecd132101bd6470b2803641877a25ad029c6a3e60"
+    },
+    {
+      "name": "domains/release/statements.sql",
+      "sha256": "7ccab9633f698a4efb882b2f4871666bc5d1c6b4497521784cc02d4087023313"
+    },
+    {
+      "name": "domains/runtime/001.sql",
+      "sha256": "8b2e1a9ef270ab883630ead99ee4da1c29d5555f720beb4be1aad406549aec21"
+    },
+    {
+      "name": "domains/runtime/statements.sql",
+      "sha256": "87bbe9fae263b27eea95f392fdb023fb4383245db54bf7b8a7dc4ddbdf2726f7"
+    },
+    {
+      "name": "domains/siteedit/001.sql",
+      "sha256": "8345a57870252cbc5e5c2fa2d63c30e04f6ac09486db8bfd610af37de149fe7c"
+    },
+    {
+      "name": "domains/siteedit/statements.sql",
+      "sha256": "ece17ef5a6c06244aa9b0edf177820b1e35827a002a1c34677dbba578748885d"
+    },
+    {
+      "name": "domains/sites/001.sql",
+      "sha256": "07c565db05a8366061dac3c8019784709d4a5cf94e6fd3bd60bdc6f4b83d33ac"
+    },
+    {
+      "name": "domains/sites/statements.sql",
+      "sha256": "0268c2768d77c938b1f0afd3ae13d639dc6e53fd2ae8820750af91456a7c1596"
+    },
+    {
+      "name": "domains/sp1/001.sql",
+      "sha256": "5cd6d7dccbf6149c736f55fe1932581f07cfe6c7471507d81d5405d38524836a"
+    },
+    {
+      "name": "domains/sp1/statements.sql",
+      "sha256": "6db29bc3694a2292967edb9a66ff59b0690935e06f61ef4ab65162301e111f67"
+    },
+    {
+      "name": "domains/staff/001.sql",
+      "sha256": "c6e4073f84b414436ee6f995493cc9cf51e0c5487f799a84c49555be4b98bf1e"
+    },
+    {
+      "name": "domains/staff/002.sql",
+      "sha256": "a12162dd9a952f57383ce6c23b9b4f31d51ed051f731b6cdaca655afd41a982e"
+    },
+    {
+      "name": "domains/staff/003.sql",
+      "sha256": "66adcc51b85b4368558e9630aafd57da6887888576783887bba6a6943d1b0cb8"
+    },
+    {
+      "name": "domains/staff/statements.sql",
+      "sha256": "445738ff185ac1b3d94a384b2e2b11d081006330f5ec24eb6a4a8f56f76b4643"
+    },
+    {
+      "name": "domains/upgrade/001.sql",
+      "sha256": "ac11fc8017591e2155d4eb0bea91157ede35c1f15cb0d9ac0360bcd9b31f8f13"
+    },
+    {
+      "name": "domains/upgrade/statements.sql",
+      "sha256": "9b0ddc6b84713d64f97a4355e3fc2b67a5da7819510aac4e174aa0b3d44dfca6"
+    }
+  ]
+}

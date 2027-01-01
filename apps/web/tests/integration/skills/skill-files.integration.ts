@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { shallowRef } from 'vue'
 import { zipSync, strToU8 } from 'fflate'
-import * as skillFiles from '@mira/domain/skill-files'
-import * as manifest from '@mira/domain/skill'
+import * as skillFiles from '@mira/skills/files'
+import * as manifest from '@mira/skills/manifest'
 import * as declarations from '@mira/contracts/skills'
 import * as capabilities from '@mira/contracts/capabilities'
 const requirements: declarations.SkillRequirements = {
@@ -91,8 +91,8 @@ async function workspace(t: TestContext, rights = ['read', 'draft', 'save'], pat
   Object.assign(browser, { confirm: prompt })
   imports['@mira/contracts/skills'] = declarations
   imports['@mira/contracts/capabilities'] = capabilities
-  imports['@mira/domain/skill-files'] = skillFiles
-  imports['@mira/domain/skill'] = manifest
+  imports['@mira/skills/files'] = skillFiles
+  imports['@mira/skills/manifest'] = manifest
   imports['modules/resources/skills/documentBytes'] = encoding
   imports['modules/resources/skills/skillTree'] = tree
   imports['modules/resources/skills/skillDocuments'] = documents

@@ -9,7 +9,7 @@ export async function replica(t, s) {
   const cfg = join(data(t), 'gateway.json')
   writeFileSync(cfg, JSON.stringify(s.cfg), { mode: 0o600 })
   const other = await origin()
-  const proc = spawn(process.execPath, ['services/gateway/src/main.ts'], {
+  const proc = spawn(process.execPath, ['apps/gateway/src/main.ts'], {
     stdio: ['ignore', 'ignore', 'inherit'],
     env: { GATEWAY_CONFIG: cfg, MIRA_GATEWAY_PORT: new URL(other).port },
   })

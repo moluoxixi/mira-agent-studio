@@ -1,10 +1,8 @@
-import { isUpgradeKey, type UpgradeKey, type UpgradePage, type UpgradeResult } from '@mira/contracts/upgrades'
 import type { CapabilityDescription } from '@mira/contracts/capabilities'
 import type { ActiveService } from '@mira/contracts/mcp'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Capabilities } from '../capabilities/public.ts'
-import type { Db03Agents } from '../release/public.ts'
-import type { Db03Enterprise } from '../enterprise/public.ts'
+import { isUpgradeKey, type UpgradeKey, type UpgradePage, type UpgradeResult } from '@mira/contracts/upgrades'
+import type { Access } from '../access/public.ts'
+import type { Capabilities } from '../capabilities/public.ts'
 import {
   Database,
   Failure,
@@ -23,11 +21,14 @@ import {
   shape,
   space,
   text,
-  type Db03Actor,
+  type Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
-import { inspect, replace, ref, versionKey, type Option, type GatewayProof } from './proof.ts'
+import type { Enterprise } from '../enterprise/public.ts'
+import type { Agents } from '../release/public.ts'
+import { inspect, ref, replace, versionKey, type GatewayProof, type Option } from './proof.ts'
+import { UpgradeStore } from './store.generated.ts'
 
 const operation = 'creation.upgradeDrafts'
 const purpose = 'upgrade-batch'
@@ -45,27 +46,29 @@ function key(value: unknown): UpgradeKey {
   if (!isUpgradeKey(value)) throw Failure.invalid()
   return value
 }
-export class Db03Upgrades {
+export class Upgrades {
+  readonly #upgradeStore: UpgradeStore
   static readonly ROUTES: Routes = { creation: ['upgradeDrafts'] }
   readonly db: Database
-  readonly access: Db03Access
-  readonly agents: Db03Agents
-  readonly capabilities: Db03Capabilities
-  readonly enterprise: Db03Enterprise | null
+  readonly access: Access
+  readonly agents: Agents
+  readonly capabilities: Capabilities
+  readonly enterprise: Enterprise | null
   constructor(
     db: Database,
-    access: Db03Access,
-    agents: Db03Agents,
-    capabilities: Db03Capabilities,
-    enterprise: Db03Enterprise | null,
+    access: Access,
+    agents: Agents,
+    capabilities: Capabilities,
+    enterprise: Enterprise | null,
   ) {
+    this.#upgradeStore = new UpgradeStore(db)
     this.db = db
     this.access = access
     this.agents = agents
     this.capabilities = capabilities
     this.enterprise = enterprise
   }
-  private scope(a: Db03Actor) {
+  private scope(a: Actor) {
     if (a.node || a.sessionId.startsWith('staff:')) throw Failure.forbidden()
     const grants = this.access.permissions(a)
     if (rights.some((right) => !grants.has(right))) throw Failure.forbidden()
@@ -78,7 +81,7 @@ export class Db03Upgrades {
       membershipEpoch: this.access.member(a, spaceId),
     }
   }
-  private gateway(a: Db03Actor) {
+  private gateway(a: Actor) {
     const rights = this.access.permissions(a)
     return (
       !!this.enterprise &&
@@ -87,13 +90,13 @@ export class Db03Upgrades {
       rights.has('onboarding.readResult')
     )
   }
-  private option(a: Db03Actor, pick: UpgradeKey) {
+  private option(a: Actor, pick: UpgradeKey) {
     const { eventId, agentId, version, sourceId } = pick
-    const row = this.db.upgrade.upgradeOption({ ...this.scope(a), eventId, agentId, version, sourceId })
+    const row = this.#upgradeStore.upgradeOption({ ...this.scope(a), eventId, agentId, version, sourceId })
     if (!row || row.target_id !== pick.targetId || (row.kind === 'tool' && !this.gateway(a))) return
     return row
   }
-  private async proof(a: Db03Actor, rows: Option[]): Promise<GatewayProof> {
+  private async proof(a: Actor, rows: Option[]): Promise<GatewayProof> {
     const tools = rows.filter((r) => r.kind === 'tool')
     if (!tools.length || !this.db.transaction(() => this.gateway(a)))
       return { descriptions: new Map(), services: [] }
@@ -118,14 +121,12 @@ export class Db03Upgrades {
     })
     return { descriptions, services: list(response, 'items', 50) as ActiveService[] }
   }
-  private pageRows(a: Db03Actor, input: Json) {
+  private pageRows(a: Actor, input: Json) {
     const scope = this.scope(a),
       aad = hash(operation, this.db.config.installationId, digest(scope))
     const initial = { eventId: '', agentId: '', version: 0, sourceId: '' }
     const secrets = this.db.config.secrets
-    const revision = found(
-      this.db.release.agentVersionRevision({ tenantId: a.tenant, spaceId: space(a) }),
-    ).revision
+    const revision = found(this.agents.draftRevisions({ tenantId: a.tenant, spaceId: space(a) })).revision
     if ('pageToken' in input) {
       const token = text(input, 'pageToken', 1024),
         encoded = token.slice(64),
@@ -145,7 +146,7 @@ export class Db03Upgrades {
         sourceId: id(cursor, 'sourceId'),
       })
     }
-    const rows = this.db.upgrade.upgradeOptions({ ...scope, ...initial })
+    const rows = this.#upgradeStore.upgradeOptions({ ...scope, ...initial })
     let next: string | undefined
     if (rows.length > 20) {
       const { eventId, agentId, version, sourceId } = versionKey(rows[19])
@@ -156,7 +157,7 @@ export class Db03Upgrades {
     }
     return { rows: rows.slice(0, 20), next }
   }
-  private async page(a: Db03Actor, input: Json): Promise<UpgradePage> {
+  private async page(a: Actor, input: Json): Promise<UpgradePage> {
     only(input, 'step', 'pageToken')
     if (this.db.transaction(() => this.gateway(a)) && (await this.capabilities.syncGateway(a)))
       return { items: [], partial: true }
@@ -178,7 +179,7 @@ export class Db03Upgrades {
     })
   }
   private record(
-    a: Db03Actor,
+    a: Actor,
     row: Option,
     phase: 'created' | 'ignored',
     reason: string | null,
@@ -186,7 +187,7 @@ export class Db03Upgrades {
   ) {
     const { eventId, agentId, version, sourceId, targetId, stamp } = versionKey(row)
     changed(
-      this.db.upgrade.upgradeDecide({
+      this.#upgradeStore.upgradeDecide({
         ...this.scope(a),
         eventId,
         agentId,
@@ -202,7 +203,7 @@ export class Db03Upgrades {
       }),
     )
   }
-  private async ignore(a: Db03Actor, input: Json) {
+  private async ignore(a: Actor, input: Json) {
     shape(input, 'step', 'key', 'reason', 'requestId')
     const pick = key(input.key),
       reason = choice(input, 'reason', 'not_needed', 'defer', 'incompatible')
@@ -227,7 +228,7 @@ export class Db03Upgrades {
       visible,
     )
   }
-  private start(a: Db03Actor, input: Json) {
+  private start(a: Actor, input: Json) {
     shape(input, 'step', 'items', 'requestId')
     const items = list(input, 'items', 20).map(key)
     if (
@@ -243,7 +244,7 @@ export class Db03Upgrades {
         const batchId = Database.id()
         const count = items.length
         changed(
-          this.db.upgrade.upgradeBegin({
+          this.#upgradeStore.upgradeBegin({
             ...this.scope(a),
             batchId,
             requestId: id(input, 'requestId'),
@@ -255,15 +256,16 @@ export class Db03Upgrades {
         return { batchId, count }
       },
       operation,
-      (receipt) => found(this.db.upgrade.upgradeBatch({ ...this.scope(a), batchId: id(receipt, 'batchId') })),
+      (receipt) =>
+        found(this.#upgradeStore.upgradeBatch({ ...this.scope(a), batchId: id(receipt, 'batchId') })),
     )
   }
-  private history(a: Db03Actor, input: Json) {
+  private history(a: Actor, input: Json) {
     only(input, 'step', 'batchId', 'requestId')
     const batchId = 'batchId' in input ? id(input, 'batchId') : ''
     const requestId = 'requestId' in input ? id(input, 'requestId') : ''
     return this.db.transaction(() => ({
-      items: this.db.upgrade.upgradeHistory({ ...this.scope(a), batchId, requestId }).map((row) => ({
+      items: this.#upgradeStore.upgradeHistory({ ...this.scope(a), batchId, requestId }).map((row) => ({
         batchId: row.batch_id,
         count: row.item_count,
         createdMs: row.created_ms,
@@ -271,15 +273,15 @@ export class Db03Upgrades {
       })),
     }))
   }
-  private slot(a: Db03Actor, batchId: string, slot: number) {
+  private slot(a: Actor, batchId: string, slot: number) {
     const scope = this.scope(a)
-    const batch = found(this.db.upgrade.upgradeBatch({ ...scope, batchId }))
+    const batch = found(this.#upgradeStore.upgradeBatch({ ...scope, batchId }))
     if (slot >= batch.item_count) throw Failure.invalid()
     const pick = key(list(this.access.content(a, purpose, batch.content_id), 'items', 20)[slot])
-    const result = this.db.upgrade.upgradeResult({ tenantId: a.tenant, spaceId: space(a), batchId, slot })
+    const result = this.#upgradeStore.upgradeResult({ tenantId: a.tenant, spaceId: space(a), batchId, slot })
     return { scope, pick, row: this.option(a, pick), result }
   }
-  private check(a: Db03Actor, state: ReturnType<Db03Upgrades['slot']>, proof: GatewayProof): Check {
+  private check(a: Actor, state: ReturnType<Upgrades['slot']>, proof: GatewayProof): Check {
     const { scope, pick, row, result } = state
     if (!row) return { phase: 'denied' }
     try {
@@ -306,7 +308,7 @@ export class Db03Upgrades {
       return { phase: error.status === 409 ? 'review' : 'denied' }
     }
   }
-  private async item(a: Db03Actor, input: Json): Promise<UpgradeResult> {
+  private async item(a: Actor, input: Json): Promise<UpgradeResult> {
     const readOnly = input.step === 'result'
     if (readOnly) shape(input, 'step', 'batchId', 'slot')
     else shape(input, 'step', 'requestId', 'batchId', 'slot')
@@ -355,7 +357,7 @@ export class Db03Upgrades {
             this.record(a, visible, 'created', null, draftId)
           }
           changed(
-            this.db.upgrade.upgradeFinish({
+            this.#upgradeStore.upgradeFinish({
               tenantId: a.tenant,
               spaceId: space(a),
               batchId,
@@ -374,7 +376,7 @@ export class Db03Upgrades {
     )
     return this.result(a, batchId, slot, proof)
   }
-  private result(a: Db03Actor, batchId: string, slot: number, proof: GatewayProof): UpgradeResult {
+  private result(a: Actor, batchId: string, slot: number, proof: GatewayProof): UpgradeResult {
     return this.db.transaction(() => {
       const state = this.slot(a, batchId, slot)
       const { phase } = this.check(a, state, proof)
@@ -391,7 +393,7 @@ export class Db03Upgrades {
       }
     })
   }
-  async handle(a: Db03Actor, op: string, input: Json) {
+  async handle(a: Actor, op: string, input: Json) {
     if (op !== operation) throw Failure.invisible()
     this.db.transaction(() => this.scope(a))
     switch (choice(input, 'step', 'list', 'ignore', 'start', 'history', 'result', 'advance')) {

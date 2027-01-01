@@ -1,6 +1,5 @@
 import { builtin, type ToolBinding } from '@mira/contracts/tool-binding'
 import {
-  requiredColumn,
   Database,
   Failure,
   asObject,
@@ -11,16 +10,18 @@ import {
   hash,
   id,
   positive,
+  requiredColumn,
   shape,
   space,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import { Purchase, TOOL } from './purchase.ts'
-import { Shipment } from './shipment.ts'
 import { checkedRows, envelope, execute, reserve } from './delivery.ts'
 import { INPUT, OUTPUT, RECEIPT, WRITE, actionFor, expect, writing, type Ledger } from './ledger.ts'
+import { Purchase, TOOL } from './purchase.ts'
+import { Shipment } from './shipment.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 function registeredAction(binding: ToolBinding, args: Json) {
   if (binding.policy.action === 'stock.submit') actionFor('submit_outbound', args)
@@ -37,20 +38,22 @@ function registeredAction(binding: ToolBinding, args: Json) {
   return binding.policy.action
 }
 export class Orders {
+  readonly #enterpriseStore: EnterpriseStore
   readonly ledger: Ledger
   readonly purchase: Purchase
   readonly shipment: Shipment
   constructor(ledger: Ledger) {
+    this.#enterpriseStore = new EnterpriseStore(ledger.db)
     this.ledger = ledger
     this.purchase = new Purchase(ledger)
     this.shipment = new Shipment(this.purchase)
   }
 
-  todo(a: Db03Actor) {
-    const { db, jobs, access } = this.ledger
+  todo(a: Actor) {
+    const { jobs, access } = this.ledger
     const permissions = access.permissions(a),
       items: Json[] = []
-    for (const row of db.jobs.enterpriseTodo({
+    for (const row of this.ledger.sources.work.inbox({
       tenantId: a.tenant,
       spaceId: space(a),
       actor: a.actor,
@@ -80,7 +83,7 @@ export class Orders {
     return items
   }
 
-  async handle(a: Db03Actor, operation: string, input: Json) {
+  async handle(a: Actor, operation: string, input: Json) {
     const ledger = this.ledger
     space(a)
     let isPurchase = input.tool === TOOL
@@ -113,7 +116,7 @@ export class Orders {
     }
   }
 
-  async assigned(a: Db03Actor, job: string) {
+  async assigned(a: Actor, job: string) {
     if (!a.sessionId.startsWith('staff:')) throw Failure.forbidden()
     const duty = this.ledger.db.transaction(() => this.ledger.validator.require(a, job))
     const prepared = this.prepare(a, {
@@ -131,7 +134,7 @@ export class Orders {
     })
   }
 
-  private prepare(a: Db03Actor, input: Json): Json {
+  private prepare(a: Actor, input: Json): Json {
     shape(input, 'requestId', 'jobId', 'step', 'ordinal', 'tool', 'args')
     const args = asObject(input.args)
     const job = id(input, 'jobId'),
@@ -151,7 +154,7 @@ export class Orders {
         ledger.jobs.requireTool(a, job, tool)
         if (action === 'stock.receipt') access.require(a, RECEIPT)
         if (action === 'stock.cancel') ledger.original(a, args, false)
-        const prior = db.enterprise.enterpriseOriginal({
+        const prior = this.#enterpriseStore.enterpriseOriginal({
           tenantId: a.tenant,
           installationRef: endpoint.client,
           jobId: job,
@@ -165,7 +168,7 @@ export class Orders {
         }
         const call = Database.id()
         changed(
-          db.enterprise.enterprisePrepare({
+          this.#enterpriseStore.enterprisePrepare({
             tenantId: a.tenant,
             callId: call,
             installationRef: endpoint.client,
@@ -195,12 +198,12 @@ export class Orders {
     )
   }
 
-  private confirm(a: Db03Actor, input: Json) {
+  private confirm(a: Actor, input: Json) {
     shape(input, 'requestId', 'id', 'expectedRevision', 'decision')
     const call = id(input, 'id'),
       decision = choice(input, 'decision', 'confirm', 'reject')
     const ledger = this.ledger,
-      { db, access } = ledger
+      { access } = ledger
     return access.command(
       a,
       'enterprise.confirm',
@@ -228,16 +231,7 @@ export class Orders {
               intentExpires: Math.floor(expires / 1000),
             }
             const orderRef = access.putContent(a, 'onboarding-order', order)
-            changed(
-              db.onboarding.onboardingCapture({
-                tenantId: a.tenant,
-                spaceId: space(a),
-                callId: call,
-                intentRef: intent,
-                orderRef,
-                expiresMs: expires,
-              }),
-            )
+            ledger.sources.intents.capture(a, call, intent, orderRef, expires)
           }
         }
         return ledger.notify(a, call)
@@ -251,7 +245,7 @@ export class Orders {
     )
   }
 
-  private async checkReady(a: Db03Actor, call: string, input: Json) {
+  private async checkReady(a: Actor, call: string, input: Json) {
     const ledger = this.ledger
     const request = ledger.db.transaction(() => {
       const item = ledger.owned(a, call)
@@ -266,7 +260,7 @@ export class Orders {
       throw new Failure(409, 'AUTHORIZATION_PENDING')
   }
 
-  private async dispatch(a: Db03Actor, operation: string, input: Json) {
+  private async dispatch(a: Actor, operation: string, input: Json) {
     shape(input, 'requestId', 'id', 'expectedRevision')
     const call = id(input, 'id'),
       resume = operation === 'enterprise.continue',
@@ -282,20 +276,14 @@ export class Orders {
       )
         return null
       ledger.enabled(a, item)
-      const pending = db.onboarding.onboardingPending({
-        tenantId: a.tenant,
-        spaceId: space(a),
-        callId: call,
-        intentRef: requiredColumn(item.intent_ref),
-        nowMs: Date.now(),
-      })
+      const pending = ledger.sources.intents.pending(a, call, requiredColumn(item.intent_ref), Date.now())
       if (!pending) throw new Failure(409, 'RECONFIRM_REQUIRED')
       return {
         ...ledger.endpoint.context(a),
         identityEpoch: a.identityEpoch,
         membershipEpoch: access.member(a, space(a)),
         op: 'checkReviews',
-        input: access.content(a, 'onboarding-order', pending.order_ref),
+        input: access.content(a, 'onboarding-order', pending),
       }
     })
     if (check && (await ledger.endpoint.post('onboarding', check)).state !== 'verified')
@@ -322,7 +310,7 @@ export class Orders {
     )
     const plan = db.transaction(() => {
       const item = ledger.owned(a, call)
-      const ticket = db.enterprise.enterpriseOriginalEnvelope({
+      const ticket = this.#enterpriseStore.enterpriseOriginalEnvelope({
         tenantId: a.tenant,
         callId: call,
         command: operation,
@@ -335,7 +323,7 @@ export class Orders {
     return plan ? execute(ledger, a, plan, WRITE) : db.transaction(() => ledger.response(a, call, WRITE))
   }
 
-  private async checkReadBinding(a: Db03Actor, call: string) {
+  private async checkReadBinding(a: Actor, call: string) {
     const { endpoint, db, access, jobs } = this.ledger
     const proof = db.transaction(() => {
       const item = this.ledger.owned(a, call)
@@ -355,7 +343,7 @@ export class Orders {
 
   // A receipt lookup may reconcile an already-sent write. It can never send an
   // operation that was not previously confirmed and authorized.
-  private async receipt(a: Db03Actor, input: Json) {
+  private async receipt(a: Actor, input: Json) {
     const key = 'receiptId' in input ? 'receiptId' : 'operationId' in input ? 'operationId' : 'id'
     shape(input, key)
     const ledger = this.ledger,
@@ -366,14 +354,14 @@ export class Orders {
             access.require(a, RECEIPT)
             return found(
               key === 'receiptId'
-                ? db.enterprise.enterpriseByReceipt({
+                ? this.#enterpriseStore.enterpriseByReceipt({
                     tenantId: a.tenant,
                     installationRef: ledger.endpoint.client,
                     spaceId: space(a),
                     memberId: a.actor,
                     receiptId: id(input, key),
                   })
-                : db.enterprise.enterpriseByOperation({
+                : this.#enterpriseStore.enterpriseByOperation({
                     tenantId: a.tenant,
                     installationRef: ledger.endpoint.client,
                     spaceId: space(a),
@@ -393,11 +381,11 @@ export class Orders {
         write = writing(item.action)
       let stale = false
       if (state === 'sending') {
-        const pending = found(db.enterprise.enterpriseLatest({ tenantId: a.tenant, callId: call }))
+        const pending = found(this.#enterpriseStore.enterpriseLatest({ tenantId: a.tenant, callId: call }))
         stale = pending.expires_ms <= now
         if (stale) {
           changed(
-            db.enterprise.enterpriseDelivered({
+            this.#enterpriseStore.enterpriseDelivered({
               delivery: 'closed',
               tenantId: a.tenant,
               outboxId: pending.outbox_id,
@@ -445,7 +433,7 @@ export class Orders {
     })
   }
 
-  private async disclosure(a: Db03Actor, call: string) {
+  private async disclosure(a: Actor, call: string) {
     const { access, db, jobs, endpoint } = this.ledger
     const operation = db.transaction(() => {
       access.require(a, RECEIPT)
@@ -473,7 +461,7 @@ export class Orders {
     }
   }
 
-  receiptText(a: Db03Actor, call: string) {
+  receiptText(a: Actor, call: string) {
     const ledger = this.ledger,
       { access } = ledger
     access.require(a, RECEIPT)

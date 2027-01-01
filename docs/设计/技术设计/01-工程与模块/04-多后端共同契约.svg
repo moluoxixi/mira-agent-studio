@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="842" viewBox="0 0 1440 842" role="img" aria-labelledby="title desc" font-family="PingFang SC, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
-<title id="title">多后端共同契约</title><desc id="desc">完整交付目标。部署选择一套业务后端，另一套不启动。两端分别从空库完成办理。同一份原 Vue 工作台 / 统一请求、权限、错误、能力与事件契约。NestJS 后端 → 独立登录、授权与发布 → 确认、执行和回执 → 独立结案与恢复。Java 后端 → 独立登录、授权与发布 → 确认、执行和回执 → 独立结案与恢复。共同验收 → 权限与可见内容 → 重试、补读和回执 → 与同一独立网关联验。两端先各自核对预期和外部台账，再比较结果。请求失败不跨后端重发，同一事实只有一个写入方。</desc>
+<title id="title">多后端共同契约</title><desc id="desc">部署选择一套业务后端。两端分别从空库完成办理，再对照权限、结果与回执。同一套 Vue 工作台 / 统一请求、权限、错误、能力与事件契约。Hono 后端 → 独立登录、授权与发布 → 确认、执行和回执 → 独立结案与恢复。Java 后端 → 独立登录、授权与发布 → 确认、执行和回执 → 独立结案与恢复。共同验收 → 权限与可见内容 → 重试、补读和回执 → 与同一独立网关联验。两端先各自核对预期和外部台账，再比较结果。请求失败不跨后端重发，同一事实只有一个写入方。</desc>
 <rect x="0" y="0" width="1440" height="842" rx="0" fill="#f6f8fc"></rect>
 <rect x="0" y="0" width="1440" height="6" rx="0" fill="#594bcd"></rect>
 <text x="50" y="47" fill="#5142bd" font-size="17" font-weight="bold" text-anchor="start">MIRA    /    工程与模块</text>
 <text x="1390" y="47" fill="#4f6581" font-size="17" font-weight="bold" text-anchor="end">分解    /    01.04</text>
 <text x="48" y="100" fill="#192f50" font-size="38" font-weight="bold" text-anchor="start">多后端共同契约</text>
-<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">完整交付目标。部署选择一套业务后端，另一套不启动。两端分别从空库完成办理。</text>
+<text x="50" y="144" fill="#4f6581" font-size="21" font-weight="normal" text-anchor="start">部署选择一套业务后端。两端分别从空库完成办理，再对照权限、结果与回执。</text>
 <line x1="50" y1="176" x2="1390" y2="176" stroke="#cdd9e7" stroke-width="1.4"></line>
 <line x1="50" y1="759" x2="1390" y2="759" stroke="#cdd9e7" stroke-width="1.4"></line>
 <rect x="50" y="787" width="7" height="24" rx="3" fill="#5142bd"></rect>
 <text x="76" y="806" fill="#253d5c" font-size="19" font-weight="normal" text-anchor="start">两端先各自核对预期和外部台账，再比较结果。请求失败不跨后端重发，同一事实只有一个写入方。</text>
 <rect x="297" y="201" width="846" height="94" rx="13" fill="#192f50"></rect>
-<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">同一份原 Vue 工作台</text>
+<text x="720" y="238" fill="#ffffff" font-size="25" font-weight="bold" text-anchor="middle">同一套 Vue 工作台</text>
 <text x="720" y="271" fill="#d7e4f9" font-size="19" font-weight="normal" text-anchor="middle">统一请求、权限、错误、能力与事件契约</text>
 <line x1="720" y1="295" x2="720" y2="330" stroke="#4f6581" stroke-width="2"></line>
 <line x1="266.66666666666663" y1="330" x2="1173.3333333333333" y2="330" stroke="#4f6581" stroke-width="2"></line>
@@ -19,7 +19,7 @@
 <polygon points="266.7,363 272.7,350.0 260.7,350.0" fill="#4f6581"></polygon>
 <rect x="50.0" y="370" width="433.3333333333333" height="363" rx="14" fill="white" stroke="#cdd9e7" stroke-width="1.6"></rect>
 <rect x="60.0" y="380" width="413.3333333333333" height="60" rx="10" fill="#eeedff"></rect>
-<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">NestJS 后端</text>
+<text x="266.7" y="419" fill="#5142bd" font-size="23" font-weight="bold" text-anchor="middle">Hono 后端</text>
 <circle cx="78.0" cy="480" r="4" fill="#5142bd"></circle>
 <text x="93.0" y="487" fill="#253d5c" font-size="20" font-weight="normal" text-anchor="start">独立登录、授权与发布</text>
 <line x1="71.0" y1="538" x2="462.3333333333333" y2="538" stroke="#e0e7f0" stroke-width="1.4"></line>

@@ -1,48 +1,52 @@
-import type { Db03Budget } from '../budget/public.ts'
-import { TrialJudge } from './trial-check.ts'
-import { planEvidence } from './plan.ts'
-import { validateBrief, protectBrief, checkRecipient } from './brief.ts'
-import { isToolSet } from '@mira/contracts/tool-binding'
-import type { Views } from '../core/public.ts'
 import {
-  isAgentSample,
-  type AgentSample,
   agentPageSize,
   isAgentListQuery,
+  isAgentSample,
+  type AgentSample,
 } from '@mira/contracts/agent-studio'
+import { isToolSet } from '@mira/contracts/tool-binding'
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
+import { plain } from '../content/public.ts'
+import type { Views } from '../core/public.ts'
 import {
-  Database,
-  Failure,
-  type Json,
-  type Db03Actor,
-  type Routes,
   asObject,
   bool,
   changed,
   choice,
   conflict,
+  Database,
   digest,
+  Failure,
   found,
   hash,
-  sha256,
   id,
   list,
   only,
   positive,
   revision,
+  sha256,
   shape,
   space,
   string,
   text,
   write,
+  type Actor,
+  type Json,
+  type Routes,
 } from '../core/public.ts'
-import { plain } from '../content/public.ts'
-import type { Db03Model } from '../model/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Knowledge } from '../knowledge/public.ts'
-import type { Db03Runtime } from '../runtime/public.ts'
+import type { Knowledge } from '../knowledge/public.ts'
+import type { ModelService } from '../model/public.ts'
+import type { RuntimeControl } from '../runtime/public.ts'
 import { binding, type AgentContent } from './agent-content.ts'
-import type { Collaborators } from './collaborators.ts'
+import { checkRecipient, protectBrief, validateBrief } from './brief.ts'
+import { planEvidence, type PlanHistory } from './plan.ts'
+import { ReleaseStore } from './store.generated.ts'
+import { TrialJudge } from './trial-check.ts'
+type DelegationRules = {
+  validate(a: Actor, agent: string, config: Json, version: number, continuing: boolean): string
+  freeze(a: Actor, agent: string, version: number, config: Json): void
+}
 
 function validate(config: Json, complete: boolean) {
   only(
@@ -104,7 +108,9 @@ function validate(config: Json, complete: boolean) {
   }
 }
 
-export class Db03Agents {
+export class Agents {
+  private readonly history: PlanHistory
+  readonly #releaseStore: ReleaseStore
   static readonly ROUTES: Routes = {
     agents: [
       'save',
@@ -120,24 +126,27 @@ export class Db03Agents {
     ],
   }
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   readonly assets: AgentContent
-  private readonly models: Db03Model
-  private readonly runtime: Db03Runtime
-  private readonly knowledge: Db03Knowledge | null
-  private readonly budget: Db03Budget
-  readonly collaborators: Collaborators
+  private readonly models: ModelService
+  private readonly runtime: RuntimeControl
+  private readonly knowledge: Knowledge | null
+  private readonly budget: Budget
+  readonly collaborators: DelegationRules
 
   constructor(
     db: Database,
-    access: Db03Access,
+    access: Access,
     assets: AgentContent,
-    models: Db03Model,
-    runtime: Db03Runtime,
-    knowledge: Db03Knowledge | null,
-    collaborators: Collaborators,
-    budget: Db03Budget,
+    models: ModelService,
+    runtime: RuntimeControl,
+    knowledge: Knowledge | null,
+    collaborators: DelegationRules,
+    budget: Budget,
+    history: PlanHistory,
   ) {
+    this.history = history
+    this.#releaseStore = new ReleaseStore(db)
     this.db = db
     this.access = access
     this.assets = assets
@@ -147,7 +156,7 @@ export class Db03Agents {
     this.collaborators = collaborators
     this.budget = budget
   }
-  handle(a: Db03Actor, op: string, input: Json): object {
+  handle(a: Actor, op: string, input: Json): object {
     const { db, access } = this
     space(a)
     if (['agents.save', 'agents.start', 'agents.rollback'].includes(op))
@@ -168,7 +177,7 @@ export class Db03Agents {
         const row = this.draft(a, id(input, 'agentId'), id(input, 'draftId'))
         revision(input, row.draft_rev)
         changed(
-          db.release.agentArchive({
+          this.#releaseStore.agentArchive({
             tenantId: a.tenant,
             draftId: row.draft_id,
             draftRev: row.draft_rev,
@@ -211,9 +220,9 @@ export class Db03Agents {
     })
   }
 
-  private page(a: Db03Actor, input: Json) {
+  private page(a: Actor, input: Json) {
     if (!isAgentListQuery(input)) throw Failure.invalid()
-    const { db, access } = this,
+    const { access } = this,
       { kind, state, pageToken } = input,
       size = agentPageSize(input),
       s = space(a),
@@ -243,15 +252,15 @@ export class Db03Agents {
     // Each appended revision and each irreversible archive or withdrawal advances this list.
     const stamp = found(
       kind === 'drafts'
-        ? db.release.agentDraftRevision({ tenantId: a.tenant, spaceId: s, author: a.actor })
-        : db.release.agentVersionRevision({ tenantId: a.tenant, spaceId: s }),
+        ? this.#releaseStore.agentDraftRevision({ tenantId: a.tenant, spaceId: s, author: a.actor })
+        : this.#releaseStore.agentVersionRevision({ tenantId: a.tenant, spaceId: s }),
     ).revision
     if (cursor && (cursor.revision !== stamp || positive(cursor, 'expiresMs') <= Date.now())) throw conflict()
     const beforeMs = cursor ? positive(cursor, 'ms') : Number.MAX_SAFE_INTEGER
     const beforeId = cursor ? id(cursor, 'id') : '~'
     const rows =
       kind === 'drafts'
-        ? db.release.agentDrafts({
+        ? this.#releaseStore.agentDrafts({
             tenantId: a.tenant,
             spaceId: s,
             author: a.actor,
@@ -259,7 +268,7 @@ export class Db03Agents {
             beforeDraftId: beforeId,
             take: size + 1,
           })
-        : db.release.agentVersions({
+        : this.#releaseStore.agentVersions({
             tenantId: a.tenant,
             spaceId: s,
             state: state ?? null,
@@ -279,17 +288,17 @@ export class Db03Agents {
     return { kind, items, nextPageToken: sha256(bytes) + secrets.seal(scope, bytes).toString('base64url') }
   }
 
-  private options(a: Db03Actor, agent: string) {
-    const { access, db } = this,
+  private options(a: Actor, agent: string) {
+    const { access } = this,
       t = a.tenant,
       source = space(a)
-    const owner = db.release.agentGet({ tenantId: t, agentId: agent })
+    const owner = this.#releaseStore.agentGet({ tenantId: t, agentId: agent })
     if (owner && source !== owner.space_id) throw Failure.invisible()
     const models: Json[] = [],
       environments: Json[] = []
     if (access.permissions(a).has('models.use')) {
-      const settings = found(db.model.modelSettings({ tenantId: t }))
-      for (const row of db.model.modelList({ tenantId: t })) {
+      const settings = found(this.models.preferences({ tenantId: t }))
+      for (const row of this.models.availableModels({ tenantId: t })) {
         if (row.state !== 'enabled') continue
         const key = row.id,
           version = row.version
@@ -305,8 +314,12 @@ export class Db03Agents {
         }
       }
     }
-    const preferred = db.release.agentDefaultEnvironment({ tenantId: t, spaceId: source })
-    for (const row of db.runtime.runtimeBindings({ tenantId: t, spaceId: source, expiresMs: Date.now() })) {
+    const preferred = this.#releaseStore.agentDefaultEnvironment({ tenantId: t, spaceId: source })
+    for (const row of this.runtime.availableEnvironments({
+      tenantId: t,
+      spaceId: source,
+      expiresMs: Date.now(),
+    })) {
       const environmentId = row.environmentId
       try {
         const revision = this.runtime.requireEnvironment(a, environmentId)
@@ -323,30 +336,30 @@ export class Db03Agents {
     return { models, environments, received: this.assets.content.received(a) }
   }
 
-  ownSpace(a: Db03Actor, agent: string) {
-    const row = found(this.db.release.agentGet({ tenantId: a.tenant, agentId: agent }))
+  ownSpace(a: Actor, agent: string) {
+    const row = found(this.#releaseStore.agentGet({ tenantId: a.tenant, agentId: agent }))
     if (space(a) !== row.space_id) throw Failure.invisible()
     return row
   }
-  draft(a: Db03Actor, agent: string, key: string) {
-    const row = found(this.db.release.agentDraft({ tenantId: a.tenant, draftId: key }))
+  draft(a: Actor, agent: string, key: string) {
+    const row = found(this.#releaseStore.agentDraft({ tenantId: a.tenant, draftId: key }))
     return this.requireDraft(a, agent, row)
   }
-  private requireDraft(a: Db03Actor, agent: string, row: Views['AgentDraftView']) {
+  private requireDraft(a: Actor, agent: string, row: Views['AgentDraftView']) {
     if (space(a) !== row.space_id || row.archived || agent !== row.agent_id) throw Failure.invisible()
     if (a.actor !== row.author) throw Failure.forbidden()
     return row
   }
   creationDraft(
-    a: Db03Actor,
+    a: Actor,
     agentId: string,
     draftId: string,
   ): { title: string; revision: number; config: Json } {
     this.access.require(a, 'agents.draft')
     const tenantId = a.tenant
-    const row = this.db.release.agentDraft({ tenantId, draftId })
+    const row = this.#releaseStore.agentDraft({ tenantId, draftId })
     if (!row) {
-      if (this.db.release.agentGet({ tenantId, agentId })) throw Failure.invisible()
+      if (this.#releaseStore.agentGet({ tenantId, agentId })) throw Failure.invisible()
       return { title: '', revision: 0, config: { tools: [] } }
     }
     if (row.archived || row.space_id !== space(a) || row.agent_id !== agentId) throw Failure.invisible()
@@ -357,20 +370,13 @@ export class Db03Agents {
       config: this.assets.config(a, row),
     }
   }
-  dependencySkill(a: Db03Actor, binding: Json) {
+  dependencySkill(a: Actor, binding: Json) {
     return this.assets.content.dependencySkill(a, binding)
   }
-  saveCreation(a: Db03Actor, input: Json) {
+  saveCreation(a: Actor, input: Json) {
     return this.save(a, 'agents.save', input, true).revision
   }
-  saveUpgrade(
-    a: Db03Actor,
-    requestId: string,
-    agentId: string,
-    version: number,
-    title: string,
-    config: Json,
-  ) {
+  saveUpgrade(a: Actor, requestId: string, agentId: string, version: number, title: string, config: Json) {
     this.access.require(a, 'agents.start')
     const draftId = Database.id()
     this.save(
@@ -382,21 +388,15 @@ export class Db03Agents {
     )
     return draftId
   }
-  private save(
-    a: Db03Actor,
-    op: string,
-    input: Json,
-    fromCreation = false,
-    upgradeFrom: number | null = null,
-  ) {
-    const { access, db } = this,
+  private save(a: Actor, op: string, input: Json, fromCreation = false, upgradeFrom: number | null = null) {
+    const { access } = this,
       t = a.tenant,
       s = space(a)
     access.require(a, 'agents.save')
     const agent = id(input, 'agentId'),
       draft = id(input, 'draftId'),
       now = Date.now()
-    const previous = db.release.agentDraft({ tenantId: t, draftId: draft })
+    const previous = this.#releaseStore.agentDraft({ tenantId: t, draftId: draft })
     if (previous) this.requireDraft(a, agent, previous)
     const next = revision(input, previous?.draft_rev ?? 0)
     let sourceVersion = previous ? previous.source_version : upgradeFrom
@@ -405,11 +405,11 @@ export class Db03Agents {
       write(input, 'agentId', 'draftId', 'title', 'config')
       title = plain(text(input, 'title', 100), 100)
       config = asObject(input.config)
-      if (!db.release.agentGet({ tenantId: t, agentId: agent })) {
-        if (found(db.release.agentCount({ tenantId: t, spaceId: s })).n >= 250)
+      if (!this.#releaseStore.agentGet({ tenantId: t, agentId: agent })) {
+        if (found(this.#releaseStore.agentCount({ tenantId: t, spaceId: s })).n >= 250)
           throw new Failure(409, 'AGENT_LIMIT')
         changed(
-          db.release.agentStart({
+          this.#releaseStore.agentStart({
             tenantId: t,
             agentId: agent,
             spaceId: s,
@@ -422,7 +422,9 @@ export class Db03Agents {
       write(input, 'agentId', 'draftId', 'version')
       if (previous) throw conflict()
       sourceVersion = positive(input, 'version')
-      const release = found(db.release.agentRelease({ tenantId: t, agentId: agent, version: sourceVersion }))
+      const release = found(
+        this.#releaseStore.agentRelease({ tenantId: t, agentId: agent, version: sourceVersion }),
+      )
       if (a.actor !== release.publisher) throw Failure.forbidden()
       title = release.title
       config = this.assets.config(a, release)
@@ -434,7 +436,7 @@ export class Db03Agents {
       previous && this.assets.config(a, previous).brief,
       fromCreation || op !== 'agents.save',
     )
-    checkRecipient(db, access, a, config)
+    checkRecipient(access, a, config)
     if (Array.isArray(config.collaborators) && config.collaborators.length)
       this.collaborators.validate(a, agent, config, 0, false)
     if ('environmentId' in config) this.runtime.requireEnvironment(a, id(config, 'environmentId'))
@@ -446,7 +448,7 @@ export class Db03Agents {
     const stamp = hash(s, agent, title, digest(config))
     const content = access.putContent(a, 'agent', config)
     changed(
-      db.release.agentSave({
+      this.#releaseStore.agentSave({
         draftId: draft,
         nextRevision: next,
         author: a.actor,
@@ -464,18 +466,18 @@ export class Db03Agents {
     return { agentId: agent, draftId: draft, revision: next, digest: stamp }
   }
 
-  judge(a: Db03Actor, sample: Json, run: string, config: Json) {
+  judge(a: Actor, sample: Json, run: string, config: Json) {
     return new TrialJudge(sample, run, config, a, this.assets.enterprise)
   }
 
-  async refreshTools(a: Db03Actor, op: string, input: Json, activeTrial = false) {
+  async refreshTools(a: Actor, op: string, input: Json, activeTrial = false) {
     const required = this.db.transaction(() => {
       if (op === 'agents.readiness') this.access.require(a, 'agents.submit')
       else {
         this.access.require(a, op)
         if (
           !activeTrial &&
-          this.db.access.accessReceipt({
+          this.access.priorReceipt({
             tenantId: a.tenant,
             actor: a.actor,
             action: op,
@@ -487,7 +489,7 @@ export class Db03Agents {
       const row =
         'reviewId' in input
           ? found(
-              this.db.release.agentCandidate({
+              this.#releaseStore.agentCandidate({
                 tenantId: a.tenant,
                 spaceId: space(a),
                 reviewId: id(input, 'reviewId'),
@@ -505,13 +507,13 @@ export class Db03Agents {
   }
 
   evidence(
-    a: Db03Actor,
+    a: Actor,
     draft: Views['AgentCandidateView'] | Views['AgentDraftView'],
     config: Json,
     sampleRevision: number,
   ) {
     validate(config, true)
-    checkRecipient(this.db, this.access, a, config)
+    checkRecipient(this.access, a, config)
     const s = space(a),
       agent = draft.agent_id
     if (s !== draft.space_id) throw Failure.invisible()
@@ -542,28 +544,37 @@ export class Db03Agents {
       knowledge,
       tools,
       links,
-      planEvidence(this.db, this.access, this.budget, this.assets.enterprise, a, draft, config),
+      planEvidence(
+        this.history,
+        (tenantId, spaceId, memberId) => this.#releaseStore.grantMember({ tenantId, spaceId, memberId }),
+        this.access,
+        this.budget,
+        this.assets.enterprise,
+        a,
+        draft,
+        config,
+      ),
       hash(this.assets.instructions(a, s, config)),
     )
   }
 
-  private verifySample?: (a: Db03Actor, agent: string, sample: AgentSample) => void
+  private verifySample?: (a: Actor, agent: string, sample: AgentSample) => void
 
-  attachSamples(verify: (a: Db03Actor, agent: string, sample: AgentSample) => void) {
+  attachSamples(verify: (a: Actor, agent: string, sample: AgentSample) => void) {
     this.verifySample = verify
   }
 
-  samples(a: Db03Actor, agent: string, author?: string) {
+  samples(a: Actor, agent: string, author?: string) {
     const tenantId = a.tenant
-    const revision = found(this.db.release.agentSampleRev({ tenantId, agentId: agent })).revision
+    const revision = found(this.#releaseStore.agentSampleRev({ tenantId, agentId: agent })).revision
     const items: Json[] = []
-    for (const row of this.db.release.agentSamples({ tenantId, agentId: agent, revision })) {
+    for (const row of this.#releaseStore.agentSamples({ tenantId, agentId: agent, revision })) {
       if (!row.sample_id) continue
       const sample = this.access.content(a, 'test-sample', row.content_id)
       if (author && sample.holdout) {
         const curator = row.curator
         const member =
-          curator && this.db.release.grantMember({ tenantId, spaceId: space(a), memberId: curator })
+          curator && this.#releaseStore.grantMember({ tenantId, spaceId: space(a), memberId: curator })
         if (
           !curator ||
           !member ||
@@ -579,14 +590,14 @@ export class Db03Agents {
     return { revision, items }
   }
 
-  private changeSamples(a: Db03Actor, input: Json) {
+  private changeSamples(a: Actor, input: Json) {
     write(input, 'agentId', 'samples')
     const agentId = id(input, 'agentId'),
       tenantId = a.tenant
     const { creator } = this.ownSpace(a, agentId)
-    const next = revision(input, found(this.db.release.agentSampleRev({ tenantId, agentId })).revision)
+    const next = revision(input, found(this.#releaseStore.agentSampleRev({ tenantId, agentId })).revision)
     const previous = new Map(
-      this.db.release
+      this.#releaseStore
         .agentSamples({ tenantId, agentId, revision: next - 1 })
         .filter((r) => r.sample_id)
         .map((r) => [r.sample_id, r]),
@@ -615,10 +626,10 @@ export class Db03Agents {
         }
       }
       const contentId = same ? old.content_id : this.access.putContent(a, 'test-sample', value)
-      changed(this.db.release.agentSample({ ...stamp, position, sampleId, fingerprint, contentId }))
+      changed(this.#releaseStore.agentSample({ ...stamp, position, sampleId, fingerprint, contentId }))
       if (!same && value.holdout)
         changed(
-          this.db.release.agentCurate({
+          this.#releaseStore.agentCurate({
             tenantId,
             agentId,
             contentId,
@@ -640,7 +651,7 @@ export class Db03Agents {
     }
     if (!samples.length)
       changed(
-        this.db.release.agentSample({
+        this.#releaseStore.agentSample({
           ...stamp,
           sampleId: '',
           position: 0,
@@ -649,5 +660,9 @@ export class Db03Agents {
         }),
       )
     return { revision: next, count: samples.length }
+  }
+
+  draftRevisions(q: Readonly<{ tenantId: string; spaceId: string }>) {
+    return this.#releaseStore.agentVersionRevision(q)
   }
 }

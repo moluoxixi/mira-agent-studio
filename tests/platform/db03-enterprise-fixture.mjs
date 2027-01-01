@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { stack, approve } from '../authorization/stack.mjs'
 import { origin, random, browser, sha } from '../authorization/support.mjs'
-import { config, rules, toolRules, packageHash } from '../../services/gateway/src/config.ts'
+import { config, rules, toolRules, packageHash } from '../../apps/gateway/src/config.ts'
 
 const installations = new WeakMap()
 

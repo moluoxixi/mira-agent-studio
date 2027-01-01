@@ -10,7 +10,7 @@
 
 ## 模块边界与注册
 
-- **单向依赖与公开入口**：`api.ts` 声明端点，`client.ts` 封装具名调用与返回值契约校验（不弹窗、不控制路由）。跨端类型走 `@mira/contracts`，纯领域计算走 `@mira/domain`；工作台严禁导入后端源码、Node 内置模块或 `@mira/runner`。跨模块只从对方根 `public.ts` 或 `ui.ts` 具名导入，禁止 `export *`。公共层（`components/`、`composables/`、`router/`、`permissions/`、`utils/`、`types/`、`constants/`、`styles/`、`assets/`）不回引布局或业务模块。
+- **单向依赖与公开入口**：`api.ts` 声明端点，`client.ts` 封装具名调用与返回值契约校验（不弹窗、不控制路由）。跨端类型走 `@mira/contracts`，Skill 文件和依赖校验走 `@mira/skills`。工作台严禁导入后端源码、Node 内置模块或 `@mira/server`。跨模块只从对方根 `public.ts` 或 `ui.ts` 具名导入，禁止 `export *`。公共层（`components/`、`composables/`、`router/`、`permissions/`、`utils/`、`types/`、`constants/`、`styles/`、`assets/`）不回引布局或业务模块。
 - **声明式路由与权限**：[main.ts](src/main.ts) 自动收集 `src/modules/*/*/route.ts` 具名导出的 `platform` 声明，`load` 必须延迟动态导入；[路由表](src/router/routes.ts) 按当前权限、空间及 `detail` 声明核对确切地址，无权入口隐藏且深链直达重新鉴权；空管理分组自动隐藏；前端显隐绝不替代服务端鉴权。
 - **登录与页面装配**　未登录状态由[企业登录页](src/modules/settings/access/components/EnterpriseLogin/index.vue)引导企业 OIDC 登录。布局通过模块 `ui.ts` 引入登录页，使用 [lazyView](src/router/lazyView.ts) 按需加载业务页面。
 - **单一事实状态**　新页面复用[地址解析与离开保护](src/router/navigation.ts)和[会话、空间切换与共享请求](src/utils/request/platform.ts)。切换空间或退出后，历史记录不能在新范围内重开旧目标。

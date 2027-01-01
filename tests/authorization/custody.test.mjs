@@ -6,8 +6,8 @@ import { stack, portalClient, lookup, confirmed, omitCustodyAudience } from './s
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { browser, random, eventually } from './support.mjs'
-import { config, rules, packageHash } from '../../services/gateway/src/config.ts'
-import { serveGateway } from '../../services/gateway/src/main.ts'
+import { config, rules, packageHash } from '../../apps/gateway/src/config.ts'
+import { serveGateway } from '../../apps/gateway/src/main.ts'
 
 async function custody(
   t,
@@ -93,7 +93,7 @@ async function custody(
       cfg.maxWaiters = maxWaiters
       cfg.quota = quota
       if (narrow) {
-        const { toolRules } = await import('../../services/gateway/src/config.ts')
+        const { toolRules } = await import('../../apps/gateway/src/config.ts')
         cfg.tools = toolRules(config(cfg))
         cfg.tools.find((x) => x.mode === 'portal' && x.tool === 'stock_availability').enabled = true
       }
@@ -405,7 +405,7 @@ test('AC05/18 自省证据缺失、超范围、错主体、错受托人及持钥
 for (const group of ['single', 'abort', 'late-abort', 'replicas'])
   test('AC35/98 合并期间每个调用单独计量和取消 ' + group, async (t) => {
     const { replica } = await import('./replica.mjs')
-    const { Dispatch } = await import('../../services/gateway/src/dispatch.ts')
+    const { Dispatch } = await import('../../apps/gateway/src/dispatch.ts')
     const { p, s, activate, count, unblock } = await custody(t, 'existing', { merge: true, cache: 60 })
     await activate('allow')
     const second = group === 'replicas' ? await replica(t, s) : null
@@ -790,7 +790,7 @@ test('AC67 仅替换仓储自省得到的经办人、原应用、网关客户端
 })
 
 test('AC15/67 采购门户遇到保管绑定缺失提示排查目标授权，不提示修改商品', async (t) => {
-  const { servePortal } = await import('../../services/portal/src/main.ts')
+  const { servePortal } = await import('../../apps/portal/src/main.ts')
   const { data } = await import('./support.mjs')
   const { s, activate } = await custody(t, 'exchange')
   await activate('allow')
@@ -862,7 +862,7 @@ for (const [reuseMode, merge, acquired] of [
       await activate('allow')
       // Keep all cold readers at the adapter entry. The test barrier must
       // not consume the operational timeout of a real HTTP request.
-      const { adapters } = await import('../../services/gateway/src/adapters.ts')
+      const { adapters } = await import('../../apps/gateway/src/adapters.ts')
       const exchange = adapters.exchange
       const { promise: cold, resolve: release } = Promise.withResolvers()
       let started = 0
@@ -952,7 +952,7 @@ for (const events of [true, false])
 
 for (const overlapping of [false, true])
   test('AC98 全部等待者退出，迟到的旧材料不能供下一笔复用，跨轮在途=' + overlapping, async (t) => {
-    const { Dispatch } = await import('../../services/gateway/src/dispatch.ts')
+    const { Dispatch } = await import('../../apps/gateway/src/dispatch.ts')
     const { p, s, activate, count, unblock } = await custody(t, 'exchange', { cache: 300, merge: true })
     await activate('allow')
     const active = []

@@ -1,6 +1,6 @@
+import type { Access } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
 import {
-  space,
   Database,
   Failure,
   changed,
@@ -12,26 +12,32 @@ import {
   id,
   only,
   shape,
-  type Db03Actor,
+  space,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { GovernanceJobs } from './services.ts'
 import { Origins } from './origins.ts'
+import type { GovernanceJobs } from './services.ts'
+import { type TraceSources } from './services.ts'
+import { GovernanceStore } from './store.generated.ts'
 
 type Segment = { kind: string; status: string; items: Json[] }
 
 export class Trace {
+  private readonly audit: TraceSources
+  readonly #governanceStore: GovernanceStore
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly jobs: GovernanceJobs
-  constructor(db: Database, access: Db03Access, jobs: GovernanceJobs) {
+  constructor(db: Database, access: Access, jobs: GovernanceJobs, audit: TraceSources) {
+    this.audit = audit
+    this.#governanceStore = new GovernanceStore(db)
     this.db = db
     this.access = access
     this.jobs = jobs
   }
 
-  handle(actor: Db03Actor, op: string, input: Json) {
+  handle(actor: Actor, op: string, input: Json) {
     if (op === 'governance.traceExport') {
       shape(input, 'jobId', 'requestId')
       const job = id(input, 'jobId')
@@ -43,7 +49,7 @@ export class Trace {
           const summary = this.trace(actor, job),
             exportId = Database.id()
           changed(
-            this.db.governance.traceExport({
+            this.#governanceStore.traceExport({
               tenantId: actor.tenant,
               exportId,
               actor: actor.actor,
@@ -70,8 +76,8 @@ export class Trace {
     })
   }
 
-  private pendingJobs(actor: Db03Actor, after: string) {
-    return this.db.governance.tracePending({
+  private pendingJobs(actor: Actor, after: string) {
+    return this.#governanceStore.tracePending({
       tenantId: actor.tenant,
       actor: actor.actor,
       spaceId: actor.space,
@@ -79,7 +85,7 @@ export class Trace {
     })
   }
 
-  private search(actor: Db03Actor, input: Json, pending: boolean) {
+  private search(actor: Actor, input: Json, pending: boolean) {
     const { tenant, actor: user, space } = actor
     const after = Object.hasOwn(input, 'after') ? id(input, 'after') : ''
     const items: Json[] = []
@@ -109,13 +115,13 @@ export class Trace {
           actor,
           value,
           this.access.permissions(actor),
-          new Origins(this.db, tenant),
+          new Origins(this.db, tenant, this.audit),
         )
         if (typeof job !== 'string') return { items, more: false }
         kind = 'job'
         value = job
       }
-      candidates = this.db.governance.traceSearch({
+      candidates = this.#governanceStore.traceSearch({
         tenantId: tenant,
         actor: user,
         space,
@@ -146,8 +152,12 @@ export class Trace {
     }
   }
 
-  private incidentJob(actor: Db03Actor, trace: string, rights: ReadonlySet<string>, origins: Origins) {
-    const row = this.db.governance.traceSource({ tenantId: actor.tenant, owner: actor.actor, traceId: trace })
+  private incidentJob(actor: Actor, trace: string, rights: ReadonlySet<string>, origins: Origins) {
+    const row = this.#governanceStore.traceSource({
+      tenantId: actor.tenant,
+      owner: actor.actor,
+      traceId: trace,
+    })
     if (!row) return
     const context = this.access.content(actor, 'incident.source', row.source_ref)
     const category = row.category
@@ -155,11 +165,11 @@ export class Trace {
     return Origins.allowed(rights, category, context) ? context.jobId : undefined
   }
 
-  private trace(actor: Db03Actor, job: string) {
+  private trace(actor: Actor, job: string) {
     const { db, access } = this,
       { tenant } = actor
     const row = this.jobs.requireJob(actor, job)
-    const basis = found(db.governance.traceBasis({ tenantId: tenant, jobId: job }))
+    const basis = found(this.#governanceStore.traceBasis({ tenantId: tenant, jobId: job }))
     const segments: Segment[] = []
     const section = (kind: string, allowed = true) => {
       const items: Json[] = []
@@ -173,7 +183,7 @@ export class Trace {
       runs = section('runtime'),
       models = section('model', perms.has('models.use')),
       deliveries = section('delivery')
-    for (const item of db.governance.traceAttempts({ tenantId: tenant, jobId: job })) {
+    for (const item of this.#governanceStore.traceAttempts({ tenantId: tenant, jobId: job })) {
       const attempt = item.attempt_id
       attempts.push({ id: attempt, state: item.state, ordinal: item.attempt_no })
       for (const category of ['job.unknown', 'job.enterprise_pending'])
@@ -204,12 +214,12 @@ export class Trace {
       citations = perms.has('knowledge.citation')
     const sources = section('knowledge', !kb || citations)
     if (kb && citations)
-      for (const citation of db.knowledge.kbChatSources({
+      for (const citation of this.audit.knowledge.citations({
         tenantId: tenant,
         jobIds: JSON.stringify([job]),
       })) {
         const id = citation.citation_id,
-          use = db.knowledge.kbCite({
+          use = this.audit.knowledge.citation({
             tenantId: tenant,
             citationId: id,
             actor: actor.actor,
@@ -233,16 +243,16 @@ export class Trace {
       receipts = perms.has('enterprise.receipt')
     const calls = section('mcp', !enterprise || receipts)
     if (enterprise && receipts)
-      for (const step of db.governance.traceSteps({ tenantId: tenant, jobId: job })) {
+      for (const step of this.#governanceStore.traceSteps({ tenantId: tenant, jobId: job })) {
         if (step.call_id == null) continue
         const id = step.call_id
-        if (db.enterprise.enterpriseCall({ tenantId: tenant, callId: id })?.job_id !== job) {
+        if (this.audit.enterprise.order({ tenantId: tenant, callId: id })?.job_id !== job) {
           calls.push({ id, state: 'unknown' })
           continue
         }
         const line: Json = { id, state: step.state, kind: step.step_id }
         if (step.operation_id != null) line.related = step.operation_id
-        const sent = db.enterprise.enterpriseConsumed({ tenantId: tenant, callId: id })
+        const sent = this.audit.enterprise.delivered({ tenantId: tenant, callId: id })
         if (sent) {
           line.atMs = sent.consumed_ms
           origins.add('enterprise/' + sent.outbox_id)
@@ -253,7 +263,7 @@ export class Trace {
       readChildren = perms.has('agents.collab.read')
     const children = section('collaboration', !collab || readChildren)
     if (collab && readChildren)
-      for (const child of db.collaboration.collabItems({ tenantId: tenant, jobId: job })) {
+      for (const child of this.audit.collaboration.children({ tenantId: tenant, jobId: job })) {
         const id = child.delegation_id
         children.push({
           id,
@@ -273,7 +283,7 @@ export class Trace {
       references.push(reference)
       if (!ledger) continue
       traces.add(hash('incident', tenant, 'meter.pending', origin, origin))
-      const bill = db.budget.budgetCall({ tenantId: tenant, originKey: origin })
+      const bill = this.audit.budget.charge({ tenantId: tenant, originKey: origin })
       if (!bill) continue
       charges.push({
         id: reference,
@@ -285,7 +295,7 @@ export class Trace {
       })
     }
     if (perms.has('budget.alerts') && references.length)
-      for (const alert of db.governance.traceAlerts({
+      for (const alert of this.#governanceStore.traceAlerts({
         tenantId: tenant,
         originRefs: JSON.stringify(references),
       }))
@@ -294,9 +304,9 @@ export class Trace {
       list = inspect && perms.has('notices.list')
     const incidents = section('incident', inspect),
       notices = section('notice', list)
-    const links = new Origins(db, tenant)
+    const links = new Origins(db, tenant, this.audit)
     if (inspect)
-      for (const item of db.governance.traceIncidents({
+      for (const item of this.#governanceStore.traceIncidents({
         tenantId: tenant,
         owner: actor.actor,
         traceIds: JSON.stringify([...traces]),
@@ -316,7 +326,7 @@ export class Trace {
           atMs: item.occurred_ms,
         })
         if (!list) continue
-        for (const notice of db.governance.traceNotices({
+        for (const notice of this.#governanceStore.traceNotices({
           tenantId: tenant,
           incidentId: id,
           recipient: actor.actor,

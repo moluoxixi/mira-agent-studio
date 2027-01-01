@@ -6,8 +6,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { stack, portalClient, continueCall, lookup } from './stack.mjs'
 import { replica } from './replica.mjs'
 import { random, data, token } from './support.mjs'
-import { rules, validate } from '../../services/gateway/src/config.ts'
-import { serveGateway } from '../../services/gateway/src/main.ts'
+import { rules, validate } from '../../apps/gateway/src/config.ts'
+import { serveGateway } from '../../apps/gateway/src/main.ts'
 
 const tool = 'stock_lookup'
 async function setup(t, cache = 0) {

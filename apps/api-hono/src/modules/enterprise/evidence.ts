@@ -1,4 +1,4 @@
-import type { SkillEvidence } from '@mira/domain/skill-requirements'
+import type { SkillEvidence } from '@mira/skills/requirements'
 import {
   Failure,
   amount,

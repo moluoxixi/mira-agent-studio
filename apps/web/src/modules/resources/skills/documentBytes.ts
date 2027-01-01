@@ -1,5 +1,5 @@
 import type { SkillDocument } from '@mira/contracts/skills'
-import { isReference, skillFilesIssue, splitSkillFiles } from '@mira/domain/skill-files'
+import { isReference, skillFilesIssue, splitSkillFiles } from '@mira/skills/files'
 
 export function asBytes(file: SkillDocument) {
   if (file.encoding === 'base64') return Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))

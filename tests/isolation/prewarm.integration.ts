@@ -3,11 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { uid } from '../../apps/api/src/domain/core.ts'
+import { uid } from '@mira/server/guards'
 import { setTimeout as wait } from 'node:timers/promises'
-import { makeRunner } from '@mira/runner/controller'
-import type { Run } from '@mira/domain/types'
-import { standardEnvironment } from '@mira/domain/execution'
+import { makeRunner } from '@mira/executor/runner/controller'
+import { standardEnvironment, type Run } from '@mira/executor/runner/execution'
 for (const mode of ['docker', 'opensandbox'])
   test(
     'ARCH-11/12 · ' + mode + ' 预热两个空白容器，示例引擎验证提议和二次反馈，用后销毁，排空无遗留',
@@ -23,7 +22,7 @@ for (const mode of ['docker', 'opensandbox'])
       assert.equal(pool.info().warm?.idle, 2)
       const ids = new Set<string>()
       for (let i = 0; i < 2; i++) {
-        const run = { id: uid() } as Run
+        const run: Run = { id: uid() }
         const signal = AbortSignal.timeout(30000)
         let calls = 0
         const lease = await pool.start(

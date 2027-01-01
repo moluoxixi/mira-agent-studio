@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 export type Json = Record<string, unknown>
-export type Db03Actor = Readonly<{
+export type Actor = Readonly<{
   tenant: string
   actor: string
   space: string | null
@@ -10,7 +10,7 @@ export type Db03Actor = Readonly<{
   node: boolean
 }>
 export type Routes = Record<string, readonly string[]>
-export type Handler = (actor: Db03Actor, operation: string, input: Json) => object | Promise<object>
+export type Handler = (actor: Actor, operation: string, input: Json) => object | Promise<object>
 export type Env = Readonly<Record<string, string | undefined>>
 export type SqlValue = string | number | Uint8Array | null
 
@@ -180,7 +180,7 @@ export function found<T>(value: T | null | undefined): T {
   if (value == null) throw Failure.invisible()
   return value
 }
-export function space(actor: Db03Actor) {
+export function space(actor: Actor) {
   if (!actor.space) throw Failure.forbidden()
   return actor.space
 }

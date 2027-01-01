@@ -149,7 +149,7 @@ AI 可以写 HTML、CSS 和 JavaScript。自由代码一旦读到库存，就可
 
 ## 06　用 AI 在线编辑库存看板
 
-本机按 [T34](../../../../task/cards/T34-site-ai-edit.md) 验证从获准版本建立私稿、修订冲突、审批和撤权。下文云端及多文件部署条件现场另验。
+本机按 [T34](../../../tasks/cards/T34-site-ai-edit.md) 验证从获准版本建立私稿、修订冲突、审批和撤权。下文云端及多文件部署条件现场另验。
 
 **甲在云端改副本，乙继续用已发布版。** 首次对话生成的库存表经预览后可「保存为私有资源」。以下假设隔离已验证，「门店运营」已发布 v1 且保留可编辑源稿。甲从已发布版本原址点「用 Mira AI 编辑」，选择从 v1 另起一稿或继续已有草稿。另起一稿时，平台按 v1 的源码、静态资源和配置锁创建私有工作副本，不覆盖旧稿。
 
@@ -202,14 +202,14 @@ AI 可以写 HTML、CSS 和 JavaScript。自由代码一旦读到库存，就可
 ### 实现入口
 
 - [浏览器提取](../../../../apps/web/src/utils/files/extract.ts)　`apps/web/src/utils/files/extract.ts`
-- [Java 附件](../../../../apps/api-java/src/main/java/io/mira/platform/Db03JobFiles.java)　`apps/api-java/src/main/java/io/mira/platform/Db03JobFiles.java`
+- [Java 附件](../../../../apps/api-java/src/main/java/io/mira/platform/jobs/JobFiles.java)　`apps/api-java/src/main/java/io/mira/platform/jobs/JobFiles.java`
 - [Hono 附件](../../../../apps/api-hono/src/modules/jobs/files.ts)　`apps/api-hono/src/modules/jobs/files.ts`
-- [Java 工作区](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeWorkspace.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeWorkspace.java`
+- [Java 工作区](../../../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeWorkspace.java)　`apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeWorkspace.java`
 - [Hono 工作区](../../../../apps/api-hono/src/modules/runtime/workspace.ts)　`apps/api-hono/src/modules/runtime/workspace.ts`
 - [材料准备](../../../../apps/web/src/modules/resources/authoring/pages/platform/IntakeDesk.vue)　`apps/web/src/modules/resources/authoring/pages/platform/IntakeDesk.vue`
 - [个人网页](../../../../apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue)　`apps/web/src/modules/resources/authoring/pages/platform/SiteDesk.vue`
 - [隔离外框](../../../../apps/web/public/site-frame.html)　`apps/web/public/site-frame.html`
-- [Java 看板编辑](../../../../apps/api-java/src/main/java/io/mira/platform/Db03AuthoringEdit.java)　`apps/api-java/src/main/java/io/mira/platform/Db03AuthoringEdit.java`
+- [Java 看板编辑](../../../../apps/api-java/src/main/java/io/mira/platform/authoring/AuthoringEdit.java)　`apps/api-java/src/main/java/io/mira/platform/authoring/AuthoringEdit.java`
 - [Hono 看板编辑](../../../../apps/api-hono/src/modules/authoring/edit.ts)　`apps/api-hono/src/modules/authoring/edit.ts`
 - [网页回归](../../../../tests/platform/db03-sites.test.mjs)　`tests/platform/db03-sites.test.mjs`
 - [材料回归](../../../../tests/platform/db03-intake.test.mjs)　`tests/platform/db03-intake.test.mjs`

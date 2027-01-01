@@ -1,5 +1,7 @@
 package io.mira.platform;
 
+import io.mira.platform.core.ControlConfig;
+import io.mira.platform.http.ControlApplication;
 import io.mira.platform.protocol.Failure;
 
 import java.io.IOException;
@@ -30,7 +32,7 @@ public final class Main {
                         env.getOrDefault(
                                 "MIRA_PLATFORM_ROOT", Path.of("").toAbsolutePath().toString()));
         Path profile = absolute(env.get("MIRA_PLATFORM_CONFIG"));
-        Db03Application.start(
-                root, absolute(env.get("MIRA_PLATFORM_DB")), Db03Config.load(profile, env));
+        ControlApplication.start(
+                root, absolute(env.get("MIRA_PLATFORM_DB")), ControlConfig.load(profile, env));
     }
 }

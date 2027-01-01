@@ -68,11 +68,11 @@
 
 - [回答质量](../../../../apps/web/src/modules/management/quality/pages/platform/index.vue)　`apps/web/src/modules/management/quality/pages/platform/index.vue`
 - [数据核验](../../../../apps/web/src/modules/management/verification/pages/platform/index.vue)　`apps/web/src/modules/management/verification/pages/platform/index.vue`
-- [Java 质量](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceQuality.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceQuality.java`
+- [Java 质量](../../../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceQuality.java)　`apps/api-java/src/main/java/io/mira/platform/governance/GovernanceQuality.java`
 - [Hono 质量](../../../../apps/api-hono/src/modules/governance/quality.ts)　`apps/api-hono/src/modules/governance/quality.ts`
-- [Java 复测](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRetest.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRetest.java`
+- [Java 复测](../../../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceRetest.java)　`apps/api-java/src/main/java/io/mira/platform/governance/GovernanceRetest.java`
 - [Hono 复测](../../../../apps/api-hono/src/modules/governance/retest.ts)　`apps/api-hono/src/modules/governance/retest.ts`
-- [Java 结构化判分](../../../../apps/api-java/src/main/java/io/mira/platform/TrialCheck.java)　`apps/api-java/src/main/java/io/mira/platform/TrialCheck.java`
+- [Java 结构化判分](../../../../apps/api-java/src/main/java/io/mira/platform/release/TrialCheck.java)　`apps/api-java/src/main/java/io/mira/platform/release/TrialCheck.java`
 - [Hono 结构化判分](../../../../apps/api-hono/src/modules/release/trial-check.ts)　`apps/api-hono/src/modules/release/trial-check.ts`
 - [隔离试跑](../../../../tests/platform/db03-trial-check.test.mjs)　`tests/platform/db03-trial-check.test.mjs`
 - [治理回归](../../../../tests/platform/db03-governance.test.mjs)　`tests/platform/db03-governance.test.mjs`

@@ -728,7 +728,7 @@ body{background:#f7f9fc}.home{width:min(1200px,100%);padding:0 clamp(20px,5vw,62
 <div class="status-grid">
 <div class="status-card is-base"><strong>现行落地基线（默认无后缀章节）</strong>
 当前入口采用独立安装与单一工作台。技术卷可查类型化仓储、授权网关、能力目录、执行和恢复。交互卷可按角色复核从创建到发布的流程。阿里云沙箱、Fast 双节点与客户系统只做本地隔离验证。
-<div class="role-links"><a href="./技术设计/index.html#tech">看技术速览</a><a href="./技术设计/index.html#a02">工作台与企业服务接口</a><a href="./技术设计/index.html#a03">物理表与契约</a></div></div>
+<div class="role-links"><a href="./技术设计/index.html#tech">看技术速览</a><a href="./技术设计/index.html#a02">工作台与企业服务接口</a><a href="./技术设计/index.html#a03">迁移与契约</a></div></div>
 
 <div class="status-card is-prop"><strong>演进设计提案 <span class="badge badge-proposal">（设计提案）</span> <span class="badge badge-proposal">（拟议）</span></strong>
 提案标记指向尚需确认的产品范围和部署条件。各安装按已启用能力、授权和审核状态开放。对真实业务系统的写入与外发须另行核验。

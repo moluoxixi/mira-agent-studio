@@ -1,9 +1,11 @@
-import type { Views } from '../core/public.ts'
 import { request } from 'node:http'
+import type { Access } from '../access/public.ts'
+import type { Views } from '../core/public.ts'
 import {
   Database,
   Failure,
   asObject,
+  bool,
   changed,
   choice,
   conflict,
@@ -12,19 +14,18 @@ import {
   found,
   hash,
   id,
-  positive,
-  bool,
   parseObject,
+  positive,
   shape,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
+import { GovernanceStore } from './store.generated.ts'
 
 type Receiver = { port: number; token: string; reference: string }
 type Delivery = { id: string; send: boolean; state: string }
 
-function exchange(actor: Db03Actor, receiver: Receiver, delivery: Delivery): Promise<string> {
+function exchange(actor: Actor, receiver: Receiver, delivery: Delivery): Promise<string> {
   const body: Json = { deliveryId: delivery.id }
   if (delivery.send) body.recipient = hash(receiver.reference, actor.actor)
   return new Promise<string>((resolve) => {
@@ -78,9 +79,11 @@ function exchange(actor: Db03Actor, receiver: Receiver, delivery: Delivery): Pro
 }
 
 export class Reminders {
+  readonly #governanceStore: GovernanceStore
   private readonly db: Database
-  private readonly access: Db03Access
-  constructor(db: Database, access: Db03Access) {
+  private readonly access: Access
+  constructor(db: Database, access: Access) {
+    this.#governanceStore = new GovernanceStore(db)
     this.db = db
     this.access = access
     for (const tenant of db.config.tenants) this.receiver(id(tenant, 'tenant'))
@@ -110,9 +113,9 @@ export class Reminders {
     return !!(route && receiver && route.enabled === 1 && route.receiver_ref === receiver.reference)
   }
 
-  private settings(actor: Db03Actor, receiver?: Receiver) {
-    const route = this.db.governance.reminderRoute({ tenantId: actor.tenant })
-    const consent = this.db.governance.reminderConsent({ tenantId: actor.tenant, actor: actor.actor })
+  private settings(actor: Actor, receiver?: Receiver) {
+    const route = this.#governanceStore.reminderRoute({ tenantId: actor.tenant })
+    const consent = this.#governanceStore.reminderConsent({ tenantId: actor.tenant, actor: actor.actor })
     const enabled = this.enabled(route, receiver)
     const active = !!(
       enabled &&
@@ -131,7 +134,7 @@ export class Reminders {
     }
   }
 
-  handle(actor: Db03Actor, op: string, input: Json) {
+  handle(actor: Actor, op: string, input: Json) {
     if (input.channel !== 'enterprise') throw Failure.invalid()
     const { db, access } = this
     const { tenant } = actor
@@ -150,11 +153,11 @@ export class Reminders {
       shape(input, 'requestId', 'channel', 'enabled', 'expectedRevision')
       const enabled = bool(input, 'enabled'),
         revision = expected(input)
-      const route = db.governance.reminderRoute({ tenantId: tenant })
+      const route = this.#governanceStore.reminderRoute({ tenantId: tenant })
       if (op === 'notices.route') {
         if (revision !== (route?.revision ?? 0)) throw conflict()
         changed(
-          db.governance.reminderSetRoute({
+          this.#governanceStore.reminderSetRoute({
             tenantId: tenant,
             receiverRef: receiver.reference,
             enabled: Number(enabled),
@@ -162,11 +165,11 @@ export class Reminders {
           }),
         )
       } else {
-        const consent = db.governance.reminderConsent({ tenantId: tenant, actor: actor.actor })
+        const consent = this.#governanceStore.reminderConsent({ tenantId: tenant, actor: actor.actor })
         if (revision !== (consent?.revision ?? 0)) throw conflict()
         if (!route || (enabled && !this.enabled(route, receiver))) throw conflict()
         changed(
-          db.governance.reminderSetConsent({
+          this.#governanceStore.reminderSetConsent({
             tenantId: tenant,
             actor: actor.actor,
             routeRevision: route.revision,
@@ -180,12 +183,12 @@ export class Reminders {
     })
   }
 
-  private authorize(actor: Db03Actor, receiver: Receiver, notice: string, sending: boolean) {
+  private authorize(actor: Actor, receiver: Receiver, notice: string, sending: boolean) {
     this.access.require(actor, 'governance.inspect')
     this.access.require(actor, 'notices.receipt')
     if (sending) this.access.require(actor, 'notices.send')
     found(
-      this.db.governance.noticesCurrent({
+      this.#governanceStore.noticesCurrent({
         tenantId: actor.tenant,
         noticeId: notice,
         recipient: actor.actor,
@@ -196,10 +199,14 @@ export class Reminders {
     if (!state.consent) throw Failure.forbidden()
     return state
   }
-  private current(actor: Db03Actor, receiver: Receiver, notice: string, sending: boolean) {
+  private current(actor: Actor, receiver: Receiver, notice: string, sending: boolean) {
     const state = this.authorize(actor, receiver, notice, sending)
     const row = found(
-      this.db.governance.reminderItem({ tenantId: actor.tenant, noticeId: notice, recipient: actor.actor }),
+      this.#governanceStore.reminderItem({
+        tenantId: actor.tenant,
+        noticeId: notice,
+        recipient: actor.actor,
+      }),
     )
     if (
       row.receiver_ref !== receiver.reference ||
@@ -209,13 +216,7 @@ export class Reminders {
       throw Failure.forbidden()
     return row
   }
-  private async deliver(
-    actor: Db03Actor,
-    input: Json,
-    receiver: Receiver,
-    send: boolean,
-    automatic: boolean,
-  ) {
+  private async deliver(actor: Actor, input: Json, receiver: Receiver, send: boolean, automatic: boolean) {
     if (send) shape(input, 'requestId', 'noticeId', 'channel')
     else shape(input, 'noticeId', 'channel')
     const { db, access } = this,
@@ -228,7 +229,7 @@ export class Reminders {
         input,
         () => {
           const grant = this.authorize(actor, receiver, notice, true)
-          db.governance.reminderPrepare({
+          this.#governanceStore.reminderPrepare({
             tenantId: tenant,
             noticeId: notice,
             deliveryId: Database.id(),
@@ -250,7 +251,7 @@ export class Reminders {
       const claim = send && state === 'prepared'
       if (claim) {
         db.requireRecovery()
-        changed(db.governance.reminderClaim({ tenantId: tenant, noticeId: notice }))
+        changed(this.#governanceStore.reminderClaim({ tenantId: tenant, noticeId: notice }))
       }
       return { id: item.delivery_id, send: claim, state }
     })
@@ -258,7 +259,7 @@ export class Reminders {
       const state = await exchange(actor, receiver, delivery)
       db.transaction(() => {
         const now = Date.now()
-        db.governance.reminderObserve({
+        this.#governanceStore.reminderObserve({
           state,
           checkedMs: now,
           deliveredMs: state === 'delivered' ? now : null,
@@ -278,7 +279,7 @@ export class Reminders {
     })
   }
 
-  async flush(actor: Db03Actor) {
+  async flush(actor: Actor) {
     const receiver = this.receiver(actor.tenant)
     if (!receiver) return
     try {
@@ -289,7 +290,7 @@ export class Reminders {
           !this.settings(actor, receiver).consent
         )
           return []
-        return this.db.governance.reminderPending({
+        return this.#governanceStore.reminderPending({
           tenantId: actor.tenant,
           recipient: actor.actor,
           expiresMs: Date.now(),

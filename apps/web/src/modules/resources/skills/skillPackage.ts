@@ -1,7 +1,7 @@
 import { skillRequirementsFile } from '@mira/contracts/skills'
 import { readRequirements } from './platformFiles.ts'
 import { unzipSync } from 'fflate'
-import { importSkill } from '@mira/domain/skill'
+import { importSkill } from '@mira/skills/manifest'
 import {
   maxSkillArchive,
   maxSkillFileBytes,
@@ -9,7 +9,7 @@ import {
   maxSkillBytes,
   packagePath,
   splitSkillFiles,
-} from '@mira/domain/skill-files'
+} from '@mira/skills/files'
 import { readDocument, fileIssue } from './documentBytes.ts'
 
 // Read the archive in memory. Preserve file bytes without writing paths to

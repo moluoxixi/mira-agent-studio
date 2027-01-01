@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [17 文件与数据](../17-文件与数据/README.md)　/　下一章 [19 日志与治理](../19-日志与治理/README.md)　/　交互对应 [12 用量日志与恢复](../../交互设计/12-用量日志与恢复/README.md)
 
-**企业接入规则。** 平台只维护 AI 资源预算，企业决定业务限额。个人用量、运营汇总和改配额分别授权。[本地计价与独立权限](../../../../platform/v1/db03.md#4-扩展身份与业务能力)和[预留、补账用例](../../../../task/cards/T31-budget-settlement.md)说明 DB03 的实际范围。
+**企业接入规则。** 平台只维护 AI 资源预算，企业决定业务限额。个人用量、运营汇总和改配额分别授权。[本地计价与独立权限](../../../../spec/control/db03.md#4-扩展身份与业务能力)和[预留、补账用例](../../../tasks/cards/T31-budget-settlement.md)说明 DB03 的实际范围。
 
 G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调用预留并按受信事件与调用号记一次 188。外部应用直接调用不计为 Mira 任务成本。共享资源固定核准的预算归属，成员调动不改历史。
 
@@ -100,11 +100,11 @@ G 管理外部应用额度和 084 调用明细。Mira 仅为自己的收费调�
 - [个人用量](../../../../apps/web/src/modules/management/usage/pages/mine/index.vue)　`apps/web/src/modules/management/usage/pages/mine/index.vue`
 - [租户用量](../../../../apps/web/src/modules/management/usage/pages/platform/index.vue)　`apps/web/src/modules/management/usage/pages/platform/index.vue`
 - [配额管理](../../../../apps/web/src/modules/management/usage/pages/quota/index.vue)　`apps/web/src/modules/management/usage/pages/quota/index.vue`
-- [Java 预算](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Budget.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Budget.java`
+- [Java 预算](../../../../apps/api-java/src/main/java/io/mira/platform/budget/Budget.java)　`apps/api-java/src/main/java/io/mira/platform/budget/Budget.java`
 - [Hono 预算](../../../../apps/api-hono/src/modules/budget/budget.ts)　`apps/api-hono/src/modules/budget/budget.ts`
-- [Java 付款方](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Funding.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Funding.java`
-- [Hono 付款方](../../../../apps/api-hono/src/modules/budget/funding.ts)　`apps/api-hono/src/modules/budget/funding.ts`
-- [Java 费率](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Rates.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Rates.java`
+- [Java 付款方](../../../../apps/api-java/src/main/java/io/mira/platform/release/Funding.java)　`apps/api-java/src/main/java/io/mira/platform/release/Funding.java`
+- [Hono 付款方](../../../../apps/api-hono/src/modules/release/funding.ts)　`apps/api-hono/src/modules/release/funding.ts`
+- [Java 费率](../../../../apps/api-java/src/main/java/io/mira/platform/budget/Rates.java)　`apps/api-java/src/main/java/io/mira/platform/budget/Rates.java`
 - [Hono 费率](../../../../apps/api-hono/src/modules/budget/rates.ts)　`apps/api-hono/src/modules/budget/rates.ts`
 - [预留与结算](../../../../tests/platform/db03-budget.test.mjs)　`tests/platform/db03-budget.test.mjs`
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { origin, random, basic } from './support.mjs'
 import { backends, workspace } from './workbench.mjs'
 import { lookup, approve } from './stack.mjs'
-import { serveStockMcp } from '../../services/stock-mcp/src/main.ts'
+import { serveStockMcp } from '../../apps/stock-mcp/src/main.ts'
 
 for (const backend of backends)
   test(backend + ' AC30 受管远端 MCP 一次性回调，隔离凭据、原请求和库存结果', async (t) => {

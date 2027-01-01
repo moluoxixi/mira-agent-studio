@@ -1,18 +1,18 @@
-import type { Db03Access } from '../modules/access/public.ts'
+import type { Access } from '../modules/access/public.ts'
 import {
   Database,
   Failure,
   choice,
   parseObject,
   shape,
-  type Db03Actor,
+  type Actor,
   type Handler,
   type Json,
   type Routes,
 } from '../modules/core/public.ts'
+import type { TrialCall } from '../modules/release/public.ts'
 import { jobEvents } from './events.ts'
 import { TrialEvents } from './trials.ts'
-import type { TrialCall } from '../modules/release/public.ts'
 import { createWorkbench } from './workbench.ts'
 
 const gatewayPaths = new Set([
@@ -53,7 +53,7 @@ async function payload(request: Request, path: string) {
 
 export class Platform {
   private readonly db: Database
-  private readonly access: Db03Access | null
+  private readonly access: Access | null
   private readonly workbench: ReturnType<typeof createWorkbench> | null
   private readonly routes = new Map<string, Handler>()
   private readonly trials = new TrialEvents()
@@ -62,7 +62,7 @@ export class Platform {
   gateway?: (path: string, headers: Headers, input: Json) => Promise<object>
   a2a?: (request: Request) => Promise<object>
 
-  constructor(db: Database, access: Db03Access | null) {
+  constructor(db: Database, access: Access | null) {
     this.db = db
     this.access = access
     this.workbench = access
@@ -98,7 +98,7 @@ export class Platform {
     return actor
   }
 
-  private session(actor: Db03Actor) {
+  private session(actor: Actor) {
     const taskViews = ['governance.search', 'governance.trace', 'notices.tasks']
     const permissions = this.db.transaction(() =>
       [...this.access!.permissions(actor)].filter(
@@ -135,7 +135,11 @@ export class Platform {
       const events = this.routes.get('/api/v1/jobs/events')
       if (job && events)
         return jobEvents(request, job, url.search, async (after, options) =>
-          events(await this.authenticate(request), 'jobs.events', { jobId: job, after_seq: after, ...options }),
+          events(await this.authenticate(request), 'jobs.events', {
+            jobId: job,
+            after_seq: after,
+            ...options,
+          }),
         )
     }
     if (request.method !== 'POST') throw Failure.invisible()

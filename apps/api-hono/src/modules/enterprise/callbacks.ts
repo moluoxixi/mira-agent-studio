@@ -1,14 +1,14 @@
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Failure,
   amount,
   changed,
   id,
   positive,
+  requiredColumn,
   shape,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import { wireDigest } from './gateway.ts'
@@ -23,12 +23,13 @@ import {
   writing,
   type Ledger,
 } from './ledger.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 export function caller(
   ledger: Ledger,
   item: Views['EnterpriseOriginalView'],
   ticket: Views['EnterpriseOriginalEnvelopeView'],
-): Db03Actor {
+): Actor {
   const owner = {
     tenant: item.tenant_id,
     actor: item.member_id,
@@ -63,7 +64,11 @@ function binding(ledger: Ledger, input: Json) {
   if (tenant !== ledger.endpoint.tenant || ledger.endpoint.client !== id(input, 'client'))
     throw Failure.forbidden()
   const item = ledger.row(tenant, call)
-  const ticket = ledger.db.enterprise.enterpriseLookup({ tenantId: tenant, outboxId: permit, callId: call })
+  const ticket = new EnterpriseStore(ledger.db).enterpriseLookup({
+    tenantId: tenant,
+    outboxId: permit,
+    callId: call,
+  })
   if (
     !ticket ||
     ticket.delivery !== 'sending' ||
@@ -79,7 +84,7 @@ function binding(ledger: Ledger, input: Json) {
   return { actor: caller(ledger, item, ticket), item, ticket }
 }
 
-function verify(ledger: Ledger, input: Json, consume: boolean, a: Db03Actor) {
+function verify(ledger: Ledger, input: Json, consume: boolean, a: Actor) {
   const { actor, item, ticket } = binding(ledger, input)
   if (
     actor.sessionId !== a.sessionId ||
@@ -117,7 +122,7 @@ function verify(ledger: Ledger, input: Json, consume: boolean, a: Db03Actor) {
         expect(operation === id(ledger.access.content(a, INPUT, item.input_ref), 'operationId'))
       } else expect(!operation && revision === 0)
       changed(
-        ledger.db.enterprise.enterpriseConsume({
+        new EnterpriseStore(ledger.db).enterpriseConsume({
           consumedMs: now,
           dispatchEpoch: epoch,
           operationId: operation || null,
@@ -143,6 +148,7 @@ function verify(ledger: Ledger, input: Json, consume: boolean, a: Db03Actor) {
 // A committed enterprise event is historical evidence. It does not authorize a
 // new call and can still close a pending operation after the user logged out.
 function receive(ledger: Ledger, input: Json) {
+  const store = new EnterpriseStore(ledger.db)
   shape(
     input,
     'eventId',
@@ -157,7 +163,7 @@ function receive(ledger: Ledger, input: Json) {
     'payloadHash',
     ...('receiptId' in input ? ['receiptId'] : []),
   )
-  const { db, endpoint } = ledger
+  const { endpoint } = ledger
   const eventId = id(input, 'eventId'),
     tenant = id(input, 'tenantRef'),
     client = id(input, 'installationRef')
@@ -190,13 +196,13 @@ function receive(ledger: Ledger, input: Json) {
     digest !== id(input, 'payloadHash')
   )
     throw Failure.forbidden()
-  const prior = db.enterprise.enterpriseEvent({ tenantId: tenant, installationRef: client, eventId })
+  const prior = store.enterpriseEvent({ tenantId: tenant, installationRef: client, eventId })
   if (prior) {
     expect(digest === prior.digest)
     return { eventId }
   }
   const item = ledger.row(tenant, call)
-  const consumed = db.enterprise.enterpriseConsumed({ tenantId: tenant, callId: call })
+  const consumed = store.enterpriseConsumed({ tenantId: tenant, callId: call })
   if (!writing(item.action) || !consumed || operation !== consumed.operation_id) throw Failure.invisible()
   const previous = item.operation_revision,
     business = item.operation_status
@@ -204,7 +210,7 @@ function receive(ledger: Ledger, input: Json) {
   expect(revision <= Math.max(1, previous) + 1)
   if (receipt) ledger.rememberTicket(item, operation, revision, status, receipt)
   changed(
-    db.enterprise.enterpriseReceive({
+    store.enterpriseReceive({
       tenantId: tenant,
       installationRef: client,
       eventId,

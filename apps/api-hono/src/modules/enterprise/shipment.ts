@@ -1,6 +1,5 @@
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   changed,
@@ -8,9 +7,10 @@ import {
   found,
   id,
   positive,
+  requiredColumn,
   shape,
   string,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import { caller } from './callbacks.ts'
@@ -18,20 +18,23 @@ import { price, type Plan } from './delivery.ts'
 import { wireDigest } from './gateway.ts'
 import { ENVELOPE, OUTPUT, RECEIPT, SESSION, WRITE, expect, type Ledger } from './ledger.ts'
 import { TOOL, type Buyer, type Purchase } from './purchase.ts'
+import { EnterpriseStore } from './store.generated.ts'
 
 // Only the original job execution can create a dispatch permit. A probe reads
 // an already issued business number and has no dispatch capability or price.
 export class Shipment {
+  readonly #enterpriseStore: EnterpriseStore
   private readonly purchase: Purchase
   private readonly ledger: Ledger
   constructor(purchase: Purchase) {
+    this.#enterpriseStore = new EnterpriseStore(purchase.ledger.db)
     this.purchase = purchase
     this.ledger = purchase.ledger
   }
 
   private evidence(item: Views['EnterpriseOriginalView']) {
     const proof = found(
-      this.ledger.db.enterprise.enterpriseIntentEvidence({
+      this.#enterpriseStore.enterpriseIntentEvidence({
         tenantId: item.tenant_id,
         callId: item.call_id,
         confirmationId: requiredColumn(item.intent_ref),
@@ -52,7 +55,7 @@ export class Shipment {
       tenant = item.tenant_id,
       scope = item.space_id
     const session = access.load(tenant, 'enterprise-confirmation', proof.confirmation_id)
-    const a: Db03Actor = {
+    const a: Actor = {
       tenant,
       actor: proof.member_id,
       space: scope,
@@ -78,7 +81,7 @@ export class Shipment {
     attempt: string,
     probe: boolean,
   ): Plan {
-    const { db, access, budget, endpoint } = this.ledger,
+    const { access, budget, endpoint } = this.ledger,
       a = buyer.actor,
       proof = this.evidence(item)
     if (!probe) this.signer(item, attempt)
@@ -113,7 +116,7 @@ export class Shipment {
     const payload = JSON.stringify(data),
       cost = probe ? 0 : price(this.ledger, a, item)
     changed(
-      db.enterprise.enterpriseSend({
+      this.#enterpriseStore.enterpriseSend({
         updatedMs: now,
         tenantId: a.tenant,
         callId: call,
@@ -122,7 +125,7 @@ export class Shipment {
       }),
     )
     changed(
-      db.enterprise.enterprisePermit({
+      this.#enterpriseStore.enterprisePermit({
         tenantId: a.tenant,
         outboxId: permit,
         callId: call,
@@ -140,11 +143,16 @@ export class Shipment {
       }),
     )
     changed(
-      db.enterprise.enterpriseClaim({ claimedMs: now, tenantId: a.tenant, outboxId: permit, expiresMs: now }),
+      this.#enterpriseStore.enterpriseClaim({
+        claimedMs: now,
+        tenantId: a.tenant,
+        outboxId: permit,
+        expiresMs: now,
+      }),
     )
     if (!probe) {
       budget.reserve(a, 'enterprise/' + permit, 'enterprise.purchase_fulfillment', cost, {
-        basisId: found(db.jobs.jobGet({ tenantId: a.tenant, jobId: requiredColumn(item.job_id) })).basis_id,
+        basisId: this.ledger.sources.work.basis(a.tenant, requiredColumn(item.job_id)),
         jobId: requiredColumn(item.job_id),
       })
       budget.sent(a, 'enterprise/' + permit)
@@ -152,7 +160,7 @@ export class Shipment {
     return { call, permit, revision, probe, payload }
   }
 
-  async execute(a: Db03Actor, job: string, attempt: string) {
+  async execute(a: Actor, job: string, attempt: string) {
     await this.ledger.access.refreshPrincipal(a)
     const plan = this.ledger.db.transaction(() => {
       const state = this.ledger.jobs.purchaseState(a, job)
@@ -166,14 +174,14 @@ export class Shipment {
     await this.deliver(a, plan)
   }
 
-  async receipt(a: Db03Actor, call: string) {
+  async receipt(a: Actor, call: string) {
     const { db, access } = this.ledger
     const plan = db.transaction(() => {
       access.require(a, RECEIPT)
       let item = this.ledger.row(a.tenant, call)
       const buyer = this.purchase.owner(a, item, false)
       if (item.state === 'sending') {
-        const pending = found(db.enterprise.enterpriseLatest({ tenantId: a.tenant, callId: call }))
+        const pending = found(this.#enterpriseStore.enterpriseLatest({ tenantId: a.tenant, callId: call }))
         if (pending.expires_ms > Date.now()) return null
         this.finish(buyer.actor, item, pending, null)
         item = this.ledger.row(a.tenant, call)
@@ -189,7 +197,7 @@ export class Shipment {
     })
   }
 
-  private async deliver(a: Db03Actor, plan: Plan) {
+  private async deliver(a: Actor, plan: Plan) {
     let reply: Json | null = null,
       denied = false
     try {
@@ -202,7 +210,7 @@ export class Shipment {
       const item = this.ledger.row(a.tenant, plan.call)
       if (item.revision !== plan.revision) return
       const ticket = found(
-        this.ledger.db.enterprise.enterpriseLookup({
+        this.#enterpriseStore.enterpriseLookup({
           tenantId: a.tenant,
           outboxId: plan.permit,
           callId: plan.call,
@@ -213,7 +221,7 @@ export class Shipment {
   }
 
   private finish(
-    a: Db03Actor,
+    a: Actor,
     item: Views['EnterpriseOriginalView'],
     ticket: Views['EnterpriseOriginalEnvelopeView'],
     response: Json | null,
@@ -256,7 +264,7 @@ export class Shipment {
       business = requiredColumn(item.operation_status)
     }
     changed(
-      this.ledger.db.enterprise.enterpriseDelivered({
+      this.#enterpriseStore.enterpriseDelivered({
         delivery: response ? 'observed' : 'uncertain',
         tenantId: a.tenant,
         outboxId: ticket.outbox_id,
@@ -281,12 +289,14 @@ export class Shipment {
   }
 
   private validate(input: Json, consume: boolean, commit: boolean) {
-    const { db, endpoint } = this.ledger
+    const { endpoint } = this.ledger
     const tenant = id(input, 'tenant'),
       call = id(input, 'callId'),
       permit = id(input, 'permitId')
     const item = this.ledger.row(tenant, call),
-      ticket = found(db.enterprise.enterpriseLookup({ tenantId: tenant, outboxId: permit, callId: call }))
+      ticket = found(
+        this.#enterpriseStore.enterpriseLookup({ tenantId: tenant, outboxId: permit, callId: call }),
+      )
     const operation = id(input, 'operationId')
     if (
       endpoint.client !== input.client ||
@@ -311,7 +321,7 @@ export class Shipment {
     if (commit) {
       const now = Date.now()
       changed(
-        db.enterprise.enterpriseConsume({
+        this.#enterpriseStore.enterpriseConsume({
           consumedMs: now,
           dispatchEpoch: id(input, 'dispatchEpoch'),
           operationId: operation,

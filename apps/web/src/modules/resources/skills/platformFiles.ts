@@ -4,9 +4,9 @@ import {
   type SkillDocument,
   type SkillRequirements,
 } from '@mira/contracts/skills'
-import { skillIssues } from '@mira/domain/skill-requirements'
-import { brokenSkillLinks } from '@mira/domain/skill-links'
-import { importSkill } from '@mira/domain/skill'
+import { skillIssues } from '@mira/skills/requirements'
+import { brokenSkillLinks } from '@mira/skills/links'
+import { importSkill } from '@mira/skills/manifest'
 import { isFileSuggestion, type SkillFileSuggestion } from '@mira/contracts/creation'
 import { strToU8, zipSync } from 'fflate'
 import { identical, asBytes, fileIssue } from './documentBytes.ts'

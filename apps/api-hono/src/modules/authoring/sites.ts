@@ -1,6 +1,7 @@
+import type { Access } from '../access/public.ts'
+import { type Publication } from '../content/public.ts'
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   bool,
@@ -12,17 +13,19 @@ import {
   id,
   ids,
   positive,
+  requiredColumn,
   revision,
   shape,
   space,
   string,
   text,
   write,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
+import { type Deployments } from '../release/public.ts'
 import { AuthoringPart, type AuthoringEnterprise, type AuthoringJobs } from './services.ts'
+import { SitesStore } from './store.generated.ts'
 
 const content = 'sites.version'
 const header =
@@ -34,7 +37,7 @@ export function frame(raw: string) {
 export function requireInventorySku(data: Json) {
   if (!/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(id(data, 'sku'))) throw Failure.invalid()
 }
-function owner(a: Db03Actor, site: Views['SitesGetView']) {
+function owner(a: Actor, site: Views['SitesGetView']) {
   return a.actor === site.author
 }
 function liveVersion(site: Views['SitesGetView']) {
@@ -43,18 +46,26 @@ function liveVersion(site: Views['SitesGetView']) {
 
 // The outer page can request an approved projection. Published HTML has no gateway credentials.
 export class Sites extends AuthoringPart {
+  private readonly deployments: Deployments
+  private readonly publication: Publication
+  readonly #sitesStore: SitesStore
   private readonly enterprise?: AuthoringEnterprise | null
   constructor(
     db: Database,
-    access: Db03Access,
+    access: Access,
     jobs: AuthoringJobs,
-    enterprise?: AuthoringEnterprise | null,
+    enterprise: AuthoringEnterprise | null,
+    publication: Publication,
+    deployments: Deployments,
   ) {
     super(db, access, jobs)
+    this.deployments = deployments
+    this.publication = publication
+    this.#sitesStore = new SitesStore(db)
     this.enterprise = enterprise
   }
 
-  handle(a: Db03Actor, op: string, input: Json) {
+  handle(a: Actor, op: string, input: Json) {
     if (op === 'sites.query') return this.query(a, input)
     if (op === 'sites.list' || op === 'sites.read') {
       return this.db.transaction(() => {
@@ -104,11 +115,11 @@ export class Sites extends AuthoringPart {
     })
   }
 
-  private site(a: Db03Actor, key: string) {
-    return found(this.db.sites.sitesGet({ tenantId: a.tenant, spaceId: space(a), siteId: key }))
+  private site(a: Actor, key: string) {
+    return found(this.#sitesStore.sitesGet({ tenantId: a.tenant, spaceId: space(a), siteId: key }))
   }
 
-  edit(a: Db03Actor, input: Json) {
+  edit(a: Actor, input: Json) {
     const site = this.site(a, id(input, 'siteId'))
     if (!owner(a, site)) throw Failure.invisible()
     revision(input, site.revision)
@@ -116,26 +127,28 @@ export class Sites extends AuthoringPart {
     return site
   }
 
-  private independent(a: Db03Actor, site: Views['SitesGetView']) {
+  private independent(a: Actor, site: Views['SitesGetView']) {
     return this.access.person(a.tenant, a.actor) !== this.access.person(a.tenant, site.author)
   }
 
-  private reviewer(a: Db03Actor, site: Views['SitesGetView']) {
+  private reviewer(a: Actor, site: Views['SitesGetView']) {
     this.access.require(a, 'sites.review')
     if (!this.independent(a, site) || site.state !== 'pending') throw Failure.forbidden()
   }
 
-  version(a: Db03Actor, site: Views['SitesGetView'], version: number) {
+  version(a: Actor, site: Views['SitesGetView'], version: number) {
     const t = a.tenant,
       s = space(a),
       author = site.author,
       now = Date.now()
-    const row = found(this.db.sites.sitesVersion({ tenantId: t, spaceId: s, siteId: site.site_id, version }))
-    const identity = found(this.db.access.accessCurrent({ tenantId: t, memberId: author }))
-    const member = found(
-      this.db.access.accessSpace({ tenantId: t, spaceId: s, memberId: author, validUntil: now }),
+    const row = found(
+      this.#sitesStore.sitesVersion({ tenantId: t, spaceId: s, siteId: site.site_id, version }),
     )
-    const grant = found(this.db.release.grantGet({ tenantId: t, basisId: row.basis_id }))
+    const identity = found(this.access.currentMember({ tenantId: t, memberId: author }))
+    const member = found(
+      this.access.membershipAt({ tenantId: t, spaceId: s, memberId: author, validUntil: now }),
+    )
+    const grant = found(this.deployments.grant(t, row.basis_id))
     if (
       author !== row.actor ||
       identity.identity_epoch !== site.identity_epoch ||
@@ -155,18 +168,18 @@ export class Sites extends AuthoringPart {
     return row
   }
 
-  body(a: Db03Actor, r: Views['SitesVersionView']) {
+  body(a: Actor, r: Views['SitesVersionView']) {
     const data = this.access.content(a, content, r.content_id)
     if (digest(data) !== r.digest) throw Failure.unavailable()
     return data
   }
 
-  private live(a: Db03Actor, site: Views['SitesGetView'], version: number) {
+  private live(a: Actor, site: Views['SitesGetView'], version: number) {
     this.access.require(a, 'sites.read')
     if (site.live_version !== version) throw Failure.invisible()
     const v = this.version(a, site, version)
     const publication = found(
-      this.db.sites.sitesPublication({
+      this.#sitesStore.sitesPublication({
         tenantId: a.tenant,
         spaceId: space(a),
         siteId: site.site_id,
@@ -188,7 +201,7 @@ export class Sites extends AuthoringPart {
   }
 
   private describe(
-    a: Db03Actor,
+    a: Actor,
     site: Views['SitesGetView'],
     v: Views['SitesVersionView'],
     html: boolean,
@@ -214,7 +227,7 @@ export class Sites extends AuthoringPart {
     }
   }
 
-  stamp(a: Db03Actor, key: string) {
+  stamp(a: Actor, key: string) {
     const row = this.site(a, key)
     return {
       siteId: key,
@@ -225,7 +238,7 @@ export class Sites extends AuthoringPart {
     }
   }
 
-  draft(a: Db03Actor, receipt: ReturnType<Sites['stamp']>) {
+  draft(a: Actor, receipt: ReturnType<Sites['stamp']>) {
     const site = this.site(a, receipt.siteId)
     if (!owner(a, site)) throw Failure.invisible()
     const version = this.version(a, site, positive(receipt, 'version'))
@@ -238,10 +251,10 @@ export class Sites extends AuthoringPart {
     }
   }
 
-  private list(a: Db03Actor) {
+  private list(a: Actor) {
     const items = [],
       review = this.access.permissions(a).has('sites.review')
-    for (const row of this.db.sites.sitesList({
+    for (const row of this.#sitesStore.sitesList({
       tenantId: a.tenant,
       spaceId: space(a),
       author: a.actor,
@@ -262,7 +275,7 @@ export class Sites extends AuthoringPart {
     return { items }
   }
 
-  append(a: Db03Actor, site: Views['SitesGetView'], job: string, data: Json, origin: string, base: number) {
+  append(a: Actor, site: Views['SitesGetView'], job: string, data: Json, origin: string, base: number) {
     const key = site.site_id
     const source = this.jobs.requireJob(a, job)
     if (source.state !== 'succeeded') throw new Failure(409, 'ANSWER_PENDING')
@@ -273,7 +286,7 @@ export class Sites extends AuthoringPart {
     text(data, 'html', 131072)
     text(data, 'title', 128)
     changed(
-      this.db.sites.sitesCreateVersion({
+      this.#sitesStore.sitesCreateVersion({
         tenantId: a.tenant,
         spaceId: space(a),
         siteId: key,
@@ -288,7 +301,7 @@ export class Sites extends AuthoringPart {
       }),
     )
     changed(
-      this.db.sites.sitesDraft({
+      this.#sitesStore.sitesDraft({
         tenantId: a.tenant,
         spaceId: space(a),
         siteId: key,
@@ -299,7 +312,7 @@ export class Sites extends AuthoringPart {
     return key
   }
 
-  private change(a: Db03Actor, op: string, input: Json) {
+  private change(a: Actor, op: string, input: Json) {
     const t = a.tenant,
       s = space(a)
     if (op === 'sites.saveDraft') {
@@ -312,7 +325,7 @@ export class Sites extends AuthoringPart {
         revision(input, 0)
         const key = Database.id()
         changed(
-          this.db.sites.sitesStart({
+          this.#sitesStore.sitesStart({
             tenantId: t,
             spaceId: s,
             siteId: key,
@@ -339,7 +352,7 @@ export class Sites extends AuthoringPart {
       this.version(a, site, site.current_version)
       if (owner(a, site))
         changed(
-          this.db.sites.sitesPreview({
+          this.#sitesStore.sitesPreview({
             tenantId: t,
             spaceId: s,
             siteId: key,
@@ -361,7 +374,7 @@ export class Sites extends AuthoringPart {
       shape(input, 'requestId', 'siteId', 'expectedRevision')
       this.withdraw(a, site)
       changed(
-        this.db.sites.sitesWithdraw({
+        this.#sitesStore.sitesWithdraw({
           tenantId: t,
           spaceId: s,
           siteId: key,
@@ -377,13 +390,13 @@ export class Sites extends AuthoringPart {
       throw new Failure(409, 'PREVIEW_REQUIRED')
     const v = this.version(a, site, version)
     requireInventorySku(this.body(a, v))
-    const grant = found(this.db.release.grantGet({ tenantId: t, basisId: v.basis_id }))
+    const grant = found(this.deployments.grant(t, v.basis_id))
     const review = Database.id(),
       policy = Database.id(),
       audience = Database.id(),
       now = Date.now()
     changed(
-      this.db.sites.sitesSubmit({
+      this.#sitesStore.sitesSubmit({
         tenantId: t,
         spaceId: s,
         siteId: key,
@@ -391,42 +404,10 @@ export class Sites extends AuthoringPart {
         author: a.actor,
       }),
     )
+    this.publication.submit(a, review, 'site', key, v.digest, now)
+    this.publication.propose(a, policy, audience, 'site', key, 'read', 'space', s, now, grant.expires_ms)
     changed(
-      this.db.content.reviewStart({
-        tenantId: t,
-        reviewId: review,
-        spaceId: s,
-        kind: 'site',
-        target: key,
-        digest: v.digest,
-        author: a.actor,
-        submittedMs: now,
-      }),
-    )
-    changed(
-      this.db.content.policyStart({
-        tenantId: t,
-        policyId: policy,
-        resourceKind: 'site',
-        resourceId: key,
-        action: 'read',
-        state: 'pending',
-      }),
-    )
-    changed(
-      this.db.content.policyGrant({
-        tenantId: t,
-        grantId: audience,
-        policyId: policy,
-        targetKind: 'space',
-        targetId: s,
-        state: 'pending',
-        validFrom: now,
-        expiresMs: grant.expires_ms,
-      }),
-    )
-    changed(
-      this.db.sites.sitesRequest({
+      this.#sitesStore.sitesRequest({
         tenantId: t,
         spaceId: s,
         siteId: key,
@@ -440,29 +421,12 @@ export class Sites extends AuthoringPart {
     return key
   }
 
-  private transition(a: Db03Actor, p: Views['SitesPublicationView'], next: string) {
+  private transition(a: Actor, p: Views['SitesPublicationView'], next: string) {
     const t = a.tenant,
       prior = p.state
+    this.publication.transition(a, p.policy_id, p.policy_rev, p.grant_id, p.grant_rev, prior, next)
     changed(
-      this.db.content.policyChange({
-        state: next,
-        tenantId: t,
-        policyId: p.policy_id,
-        policyRev: p.policy_rev,
-        previousState: prior,
-      }),
-    )
-    changed(
-      this.db.content.policyChangeGrant({
-        state: next,
-        tenantId: t,
-        grantId: p.grant_id,
-        grantRev: p.grant_rev,
-        previousState: prior,
-      }),
-    )
-    changed(
-      this.db.sites.sitesDecision({
+      this.#sitesStore.sitesDecision({
         state: next,
         endedMs: next === 'active' ? null : Date.now(),
         tenantId: t,
@@ -473,12 +437,12 @@ export class Sites extends AuthoringPart {
     )
   }
 
-  private withdraw(a: Db03Actor, site: Views['SitesGetView']) {
+  private withdraw(a: Actor, site: Views['SitesGetView']) {
     if (site.live_version == null) throw conflict()
     this.transition(
       a,
       found(
-        this.db.sites.sitesPublication({
+        this.#sitesStore.sitesPublication({
           tenantId: a.tenant,
           spaceId: space(a),
           siteId: site.site_id,
@@ -489,33 +453,28 @@ export class Sites extends AuthoringPart {
     )
   }
 
-  private decide(a: Db03Actor, site: Views['SitesGetView'], approve: boolean) {
+  private decide(a: Actor, site: Views['SitesGetView'], approve: boolean) {
     const t = a.tenant,
       s = space(a),
       key = site.site_id
     const pending = found(
-      this.db.sites.sitesPublication({ tenantId: t, spaceId: s, siteId: key, state: 'pending' }),
+      this.#sitesStore.sitesPublication({ tenantId: t, spaceId: s, siteId: key, state: 'pending' }),
     )
     const snapshot = this.version(a, site, site.current_version)
     if (approve) requireInventorySku(this.body(a, snapshot))
     if (snapshot.digest !== pending.digest || snapshot.version !== pending.version) throw conflict()
-    changed(
-      this.db.content.reviewDecide({
-        state: approve ? 'approved' : 'rejected',
-        reviewer: a.actor,
-        decidedMs: Date.now(),
-        tenantId: t,
-        spaceId: s,
-        reviewId: pending.review_id,
-        kind: 'site',
-        digest: snapshot.digest,
-        author: a.actor,
-      }),
+    this.publication.decide(
+      a,
+      pending.review_id,
+      'site',
+      snapshot.digest,
+      approve ? 'approved' : 'rejected',
+      Date.now(),
     )
     if (approve && site.live_version != null) this.withdraw(a, site)
     this.transition(a, pending, approve ? 'active' : 'rejected')
     changed(
-      this.db.sites.sitesReview({
+      this.#sitesStore.sitesReview({
         state: approve ? 'published' : 'draft',
         approve: approve ? 1 : 0,
         tenantId: t,
@@ -527,7 +486,7 @@ export class Sites extends AuthoringPart {
     )
   }
 
-  private async query(a: Db03Actor, input: Json) {
+  private async query(a: Actor, input: Json) {
     shape(input, 'requestId', 'siteId', 'version', 'fields', ...('lookupOnly' in input ? ['lookupOnly'] : []))
     const fields = ids(input, 'fields', 2)
     if (!fields.length || fields.some((key) => !['sku', 'quantity'].includes(key))) throw Failure.invalid()

@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.mira.platform.assets.PlainText;
 import io.mira.platform.protocol.Failure;
 import io.mira.platform.protocol.Fields;
-import io.mira.platform.tools.Db03ToolPolicy;
+import io.mira.platform.tools.ToolPolicy;
 
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -97,7 +97,7 @@ public final class AgentBrief {
         var result = new HashSet<String>();
         for (var item : config.path("brief").path("restrictions")) {
             if (!item.isTextual()
-                    || !result.add(Db03ToolPolicy.forAction(item.textValue()).action()))
+                    || !result.add(ToolPolicy.forAction(item.textValue()).action()))
                 throw Failure.invalid();
         }
         return result;

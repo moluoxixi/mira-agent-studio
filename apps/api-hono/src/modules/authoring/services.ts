@@ -1,28 +1,28 @@
-import type { Views } from '../core/public.ts'
-import type { Database, Db03Actor, Json } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
+import type { Access } from '../access/public.ts'
+import type { Actor, Database, Json, Views } from '../core/public.ts'
 
 export type AuthoringJobs = {
-  resolveIntake(a: Db03Actor, input: Json): { basis: Views['GrantGetView'] }
-  requireJob(a: Db03Actor, job: string): Views['JobGetView']
-  intakeReport(a: Db03Actor, job: string, input?: Json): Json
-  file(a: Db03Actor, id: string): Json
+  startIntake(a: Actor, job: string): void
+  resolveIntake(a: Actor, input: Json): { basis: Views['GrantGetView'] }
+  requireJob(a: Actor, job: string): Views['JobGetView']
+  intakeReport(a: Actor, job: string, input?: Json): Json
+  file(a: Actor, id: string): Json
   intakeRemaining(
-    a: Db03Actor,
+    a: Actor,
     route: Json,
     text: string,
     lines: Views['IntakeLinesView'][],
     slots: number,
   ): { contextRemaining: number; modelRemainingBytes: number }
-  submit(a: Db03Actor, input: Json, channel: 'intake'): Json
-  answer(a: Db03Actor, job: string): Json
+  submit(a: Actor, input: Json, channel: 'intake'): Json
+  answer(a: Actor, job: string): Json
 }
 
 export type Binding = { source: string; agent: string; id: string; version: number }
 export type AuthoringModel = {
-  authorize(a: Db03Actor, binding: Binding, purpose: 'edit'): unknown
+  authorize(a: Actor, binding: Binding, purpose: 'edit'): unknown
   generate(
-    a: Db03Actor,
+    a: Actor,
     origin: string,
     purpose: 'edit',
     binding: Binding,
@@ -33,7 +33,7 @@ export type AuthoringModel = {
 
 export type AuthoringEnterprise = {
   siteInventory(
-    a: Db03Actor,
+    a: Actor,
     origin: string,
     sku: string,
     lookupOnly: boolean,
@@ -43,9 +43,9 @@ export type AuthoringEnterprise = {
 
 export class AuthoringPart {
   protected readonly db: Database
-  protected readonly access: Db03Access
+  protected readonly access: Access
   protected readonly jobs: AuthoringJobs
-  constructor(db: Database, access: Db03Access, jobs: AuthoringJobs) {
+  constructor(db: Database, access: Access, jobs: AuthoringJobs) {
     this.db = db
     this.access = access
     this.jobs = jobs

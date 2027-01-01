@@ -4,7 +4,6 @@ import static io.mira.platform.assets.SkillRequirements.Conversion;
 import static io.mira.platform.assets.SkillRequirements.Evidence;
 import static io.mira.platform.assets.SkillRequirements.Output;
 import static io.mira.platform.assets.SkillRequirements.Source;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 

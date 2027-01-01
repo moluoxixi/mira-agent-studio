@@ -194,7 +194,7 @@
 
 **维护影响**　依赖按确定版本反查到草稿、候选、投放、共享、父 Agent、计划、岗位、会话、未发动作和待交付结果。协作链保持现有限制，循环按稳定 Agent 身份判断，A v1 → B v2 → A v3 也应阻断。必需依赖失效时阻断其依赖的业务，可选项只能按已批准的降级规则跳过。不得把必需核验标成可选来继续写入。
 
-所有者、指定人员、空间和经核准的全企业受众分别审核。多空间路径先按[授权条件](../../业务空间与成员消息.md#decision)确定使用范围，交互见[版本管理](../../交互设计/02-Agent与Soul/README.md#02-库存助手的多个正式版怎样并行)。[数据关系](../../评审稿/企业接入数据库设计.md#release-model)与[验收 MV01–MV20](../../../../task/03-agent-versions-and-sharing.md)使用同一组身份与版本。原[单正式版流程图](04-一份配置怎样上线.svg)仅为历史快照。
+所有者、指定人员、空间和经核准的全企业受众分别审核。多空间路径先按[授权条件](../../业务空间与成员消息.md#decision)确定使用范围，交互见[版本管理](../../交互设计/02-Agent与Soul/README.md#02-库存助手的多个正式版怎样并行)。[数据关系](../../评审稿/企业接入数据库设计.md#release-model)与[验收 MV01–MV20](../../../tasks/03-agent-versions-and-sharing.md)使用同一组身份与版本。原[单正式版流程图](04-一份配置怎样上线.svg)仅为历史快照。
 
 ### 知识与环境的配置边界
 
@@ -231,13 +231,13 @@ Agent 只声明是否需要知识和所需能力。实际检索取当前租户�
 - [依赖交接](../../../../apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/DependencyPanel/index.vue`
 - [独立核题](../../../../apps/web/src/modules/workbench/agent/components/Checks/index.vue)　`apps/web/src/modules/workbench/agent/components/Checks/index.vue`
 - [升级稿](../../../../apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue)　`apps/web/src/modules/workbench/agent/components/UpgradePanel/index.vue`
-- [Java 创作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Creation.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Creation.java`
+- [Java 创作](../../../../apps/api-java/src/main/java/io/mira/platform/creation/Creation.java)　`apps/api-java/src/main/java/io/mira/platform/creation/Creation.java`
 - [Hono 创作](../../../../apps/api-hono/src/modules/creation/creation.ts)　`apps/api-hono/src/modules/creation/creation.ts`
-- [Java 匹配](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Matching.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Matching.java`
+- [Java 匹配](../../../../apps/api-java/src/main/java/io/mira/platform/matching/Matching.java)　`apps/api-java/src/main/java/io/mira/platform/matching/Matching.java`
 - [Hono 匹配](../../../../apps/api-hono/src/modules/matching/service.ts)　`apps/api-hono/src/modules/matching/service.ts`
-- [Java 草稿](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Agents.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Agents.java`
+- [Java 草稿](../../../../apps/api-java/src/main/java/io/mira/platform/release/Agents.java)　`apps/api-java/src/main/java/io/mira/platform/release/Agents.java`
 - [Hono 草稿](../../../../apps/api-hono/src/modules/release/agents.ts)　`apps/api-hono/src/modules/release/agents.ts`
-- [Java 发布](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Releases.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Releases.java`
+- [Java 发布](../../../../apps/api-java/src/main/java/io/mira/platform/release/Releases.java)　`apps/api-java/src/main/java/io/mira/platform/release/Releases.java`
 - [Hono 发布](../../../../apps/api-hono/src/modules/release/releases.ts)　`apps/api-hono/src/modules/release/releases.ts`
 - [双端发布](../../../../tests/platform/db03-release.test.mjs)　`tests/platform/db03-release.test.mjs`
 - [隔离试跑](../../../../tests/platform/db03-trial-check.test.mjs)　`tests/platform/db03-trial-check.test.mjs`

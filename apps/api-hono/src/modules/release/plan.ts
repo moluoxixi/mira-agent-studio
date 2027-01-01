@@ -1,10 +1,15 @@
 import { isMatchingPlan } from '@mira/contracts/matching'
 import { isToolSet } from '@mira/contracts/tool-binding'
-import { supplyMismatch, type SkillEvidence } from '@mira/domain/skill-requirements'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
-import type { Db03Enterprise } from '../enterprise/public.ts'
-import { Failure, space, type Db03Actor, type Database, type Json, type Views } from '../core/public.ts'
+import { supplyMismatch, type SkillEvidence } from '@mira/skills/requirements'
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
+import { Failure, space, type Actor, type Json, type Views } from '../core/public.ts'
+import type { Enterprise } from '../enterprise/public.ts'
+
+export type PlanHistory = {
+  pinned(a: Actor, author: string, draft: string): Views['MatchingDraftView'] | null
+  current(a: Actor, author: string, pin: Views['MatchingDraftView']): boolean
+}
 
 type Draft = Views['AgentCandidateView'] | Views['AgentDraftView']
 const changed = () => new Failure(409, 'MATCH_PLAN_CHANGED')
@@ -12,21 +17,22 @@ const missing = () => new Failure(409, 'MATCH_REQUIREMENTS_MISSING')
 
 // Reviewers inspect the author's frozen plan, never a fresh search in the reviewer's space.
 export function planEvidence(
-  db: Database,
-  access: Db03Access,
-  budget: Db03Budget,
-  enterprise: Db03Enterprise | null,
-  a: Db03Actor,
+  history: PlanHistory,
+  memberFor: (tenantId: string, spaceId: string, memberId: string) => Views['GrantMemberView'] | null,
+  access: Access,
+  budget: Budget,
+  enterprise: Enterprise | null,
+  a: Actor,
   draft: Draft,
   config: Json,
 ) {
-  if (!db.enabled('creation')) return ''
+  if (!access.config.capabilities.has('creation')) return ''
   const tenantId = a.tenant,
     spaceId = space(a),
     actor = draft.author
-  const pin = db.creation.matchingDraft({ tenantId, spaceId, actor, draftId: draft.draft_id })
+  const pin = history.pinned(a, actor, draft.draft_id)
   if (!pin) return ''
-  const member = db.release.grantMember({ tenantId, spaceId, memberId: actor })
+  const member = memberFor(tenantId, spaceId, actor)
   if (
     !member ||
     member.identity_epoch !== pin.identity_epoch ||
@@ -40,15 +46,7 @@ export function planEvidence(
     ])
   )
     throw changed()
-  const current = db.creation.creationGet({
-    tenantId,
-    spaceId,
-    actor,
-    creationId: pin.creation_id,
-    identityEpoch: pin.identity_epoch,
-    membershipEpoch: pin.membership_epoch,
-  })
-  if (!current || current.revision !== pin.creation_revision || current.phase === 'cancelled') throw changed()
+  if (!history.current(a, actor, pin)) throw changed()
   const { plan, blocked } = access.content(a, 'creation.plan', pin.content_id)
   if (
     !isMatchingPlan(plan) ||

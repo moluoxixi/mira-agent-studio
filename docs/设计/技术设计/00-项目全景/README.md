@@ -18,7 +18,7 @@ Java 采用 Spring Boot 模块化单体配 Spring AI，Hono 采用 Vercel AI SDK
 
 ![系统全景](01-系统全景.svg)
 
-从上往下读图。顶部三类入口（前端工作台 `apps/web`、协作与企业系统 `A2A/OA`、获批外部应用）分别进入中间控制与授权层：左侧 `services/identity`、`services/portal` 承接企业 OIDC 登录与 I2/I3/I5 身份准入，中间 `apps/api-java`（`:58150`）作为当前正式控制面负责业务空间、多版本 Agent、双租约任务编排与最终回验（`apps/api-hono` 可作独立 DB03 安装，无配置时仅 `/healthz`，`apps/api` 仅留 TS 业务与备份恢复库），右侧 `services/gateway` 独立部署建库，负责逐次验权、I6 业务 Token 适配（读默认 `C` 按业务系统复用、写默认逐笔独占）与原单回执。底部将 DB03 数据模型（逻辑 185 项 = Mira 171 + 网关独立库 14）、独立执行节点与双沙箱（阿里云极速版 + AgenticFS / OpenSandbox Fast + 持久副本，内含 Codex/DSH 且零业务 Token）和外部模型/知识库/企业系统清晰隔开。
+从上往下读图。顶部三类入口（前端工作台 `apps/web`、协作与企业系统 `A2A/OA`、获批外部应用）分别进入中间控制与授权层：左侧 `apps/identity`、`apps/portal` 承接企业 OIDC 登录与 I2/I3/I5 身份准入，中间 `apps/api-java`（`:58150`）作为当前正式控制面负责业务空间、多版本 Agent、双租约任务编排与最终回验（`apps/api-hono` 可作独立 DB03 安装，无配置时仅 `/healthz`，两端共用 `spec/control/`），右侧 `apps/gateway` 独立部署建库，负责逐次验权、I6 业务 Token 适配（读默认 `C` 按业务系统复用、写默认逐笔独占）与原单回执。底部将 DB03 数据模型（逻辑 185 项 = Mira 171 + 网关独立库 14）、独立执行节点与双沙箱（阿里云极速版 + AgenticFS / OpenSandbox Fast + 持久副本，内含 Codex/DSH 且零业务 Token）和外部模型/知识库/企业系统清晰隔开。
 
 ### 三条入口分别做什么
 
@@ -69,7 +69,7 @@ Mira 保存可用资源、授权关系、运行过程、交付结果和审计线
 | 网关授权和发件 | 独立 G 的数据库 | 固定服务版本、原操作号、当前授权与企业回执 |
 | 工作文件和执行记录 | 工作区保存点及节点日志 | 运行代次、原生会话和已确认的写入范围 |
 
-[安装手册](../../../../platform/v1/db03.md)列出当前配置。原业务库的本机和中心备份命令仍服务各自的数据格式，不能据此为 DB03 启用 PostgreSQL、Redis 或多写入者。
+[安装手册](../../../../spec/control/db03.md)列出当前配置。DB03 使用 SQLite 单写入者。[备份与恢复手册](../../../../spec/control/operations.md)说明如何核对原安装、独立见证和未决操作。
 
 ## 03　版本与实时授权
 
@@ -95,10 +95,10 @@ Mira 保存可用资源、授权关系、运行过程、交付结果和审计线
 - [工作台](../../../../apps/web/src/layouts/Workbench/Platform.vue)　`apps/web/src/layouts/Workbench/Platform.vue`
 - [Java 入口](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)　`apps/api-java/src/main/java/io/mira/platform/Main.java`
 - [Hono 入口](../../../../apps/api-hono/src/bootstrap/main.ts)　`apps/api-hono/src/bootstrap/main.ts`
-- [独立网关](../../../../services/gateway/src/main.ts)　`services/gateway/src/main.ts`
+- [独立网关](../../../../apps/gateway/src/main.ts)　`apps/gateway/src/main.ts`
 - [执行节点](../../../../apps/executor/src/main.ts)　`apps/executor/src/main.ts`
-- [运行协议](../../../../packages/runner/src/runtime-protocol.ts)　`packages/runner/src/runtime-protocol.ts`
-- [安装与启用范围](../../../../platform/v1/db03.md)　`platform/v1/db03.md`
+- [运行协议](../../../../apps/executor/src/runner/runtime-protocol.ts)　`apps/executor/src/runner/runtime-protocol.ts`
+- [安装与启用范围](../../../../spec/control/db03.md)　`spec/control/db03.md`
 
 ---
 

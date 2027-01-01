@@ -2,7 +2,7 @@
 
 [系统设计总入口](../../README.md)　/　[本卷目录](../README.md)　/　上一章 [07 MCP网关](../07-MCP网关/README.md)　/　下一章 [09 模型与连接](../09-模型与连接/README.md)　/　交互对应 [05 知识库与文档](../../交互设计/05-知识库与文档/README.md)
 
-**企业服务每租户最多一个知识源。** 企业可不接入，首次启用后固定。当前安装按统一授权与来源协议验收。新部署看第 06 节和[产品包清单](../../../../platform/v1/providers.md)。文档及索引均在原知识产品维护。
+**企业服务每租户最多一个知识源。** 企业可不接入，首次启用后固定。当前安装按统一授权与来源协议验收。新部署看第 06 节和[产品包清单](../../../../spec/control/providers.md)。文档及索引均在原知识产品维护。
 
 **空间范围。** 在同一绑定内按上游用户或已核实的文档范围检索。商品中心只分享商品说明时，门店不得触发包含采购成本的整库查询。适配包不能预先约束且不能证明整库均可读时不发送请求。结果、文档版本、引用、历史和导出再核现权。单源、空间使用授权和正文管理三者独立。
 
@@ -105,11 +105,11 @@ RAGFlow 可以使用明确文档标识或已验证的元数据过滤。Dify、Fa
 | 权限与内容 | 分别声明正文归属、过滤粒度、目录、原件、版本、写入和索引维护。控制端先核权并在交付前复核 | 无法满足文档权限时不发送查询。整库来源只能对全部内容均可见的人员开放 |
 | 运维与追溯 | 记录租户、来源标识、连接修订、适配包版本、文档和片段标识。引用按原来源与访问修订核验 | 引用无法按原身份核验时标明不可用，不以同名资料替代，不捏造外部版本 |
 
-新包按[产品协议](../../../../platform/v1/providers.md)和相同验收输入核对。Agent、对话和权限判断只使用通用能力。返回文档编号不能证明上游能按允许清单过滤。三种包都要求整库可读。
+新包按[产品协议](../../../../spec/control/providers.md)和相同验收输入核对。Agent、对话和权限判断只使用通用能力。返回文档编号不能证明上游能按允许清单过滤。三种包都要求整库可读。
 
 ### 双后端的产品包验收
 
-Java 与 Hono 分别在独立 DB03 安装核对产品协议。下表列出[回环样本](../../../../tests/platform/db03-knowledge.test.mjs)覆盖范围，未接触真实企业资料。实际产品、部署和版本需按 [BA17–BA20](../../../../task/01-identity-and-space.md)逐格另行验证。
+Java 与 Hono 分别在独立 DB03 安装核对产品协议。下表列出[回环样本](../../../../tests/platform/db03-knowledge.test.mjs)覆盖范围，未接触真实企业资料。实际产品、部署和版本需按 [BA17–BA20](../../../tasks/01-identity-and-space.md)逐格另行验证。
 
 | 产品 | 本地核对 | 企业环境另验 |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ Java 与 Hono 分别在独立 DB03 安装核对产品协议。下表列出[回�
 | Dify | 数据集标识、文档与片段、授权和引用回读 | 企业实际权限与版本更新传播 |
 | FastGPT | 检索、引用与无浏览能力时的限制 | 真实数据集与命中归属、越权拒绝和断连 |
 
-每格独立记录后端、包和产品版本、真实测试范围及证据。分别用独立测试租户核对首次绑定、同源续连、授权命中、越权拒绝、引用回读、限流或断连和同来源版本回退。[验收结论](../../../../task/01-identity-and-space.md)以实测版本为限。没有文档过滤能力时仅允许经核实拥有整库访问权的主体使用，不声称具备上游未验证的能力。
+每格独立记录后端、包和产品版本、真实测试范围及证据。分别用独立测试租户核对首次绑定、同源续连、授权命中、越权拒绝、引用回读、限流或断连和同来源版本回退。[验收结论](../../../tasks/01-identity-and-space.md)以实测版本为限。没有文档过滤能力时仅允许经核实拥有整库访问权的主体使用，不声称具备上游未验证的能力。
 
 ### 首次启用、维护与阻断
 
@@ -139,12 +139,12 @@ Java 与 Hono 分别在独立 DB03 安装核对产品协议。下表列出[回�
 ### 实现入口
 
 - [知识库工作台](../../../../apps/web/src/modules/resources/knowledge/pages/platform/index.vue)　`apps/web/src/modules/resources/knowledge/pages/platform/index.vue`
-- [Java 授权与检索](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Knowledge.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Knowledge.java`
-- [Java 来源调用](../../../../apps/api-java/src/main/java/io/mira/platform/Db03KnowledgeCalls.java)　`apps/api-java/src/main/java/io/mira/platform/Db03KnowledgeCalls.java`
+- [Java 授权与检索](../../../../apps/api-java/src/main/java/io/mira/platform/knowledge/Knowledge.java)　`apps/api-java/src/main/java/io/mira/platform/knowledge/Knowledge.java`
+- [Java 来源调用](../../../../apps/api-java/src/main/java/io/mira/platform/knowledge/KnowledgeCalls.java)　`apps/api-java/src/main/java/io/mira/platform/knowledge/KnowledgeCalls.java`
 - [Java 产品适配](../../../../apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java)　`apps/api-java/src/main/java/io/mira/platform/knowledge/Products.java`
-- [Hono 授权与检索](../../../../apps/api-hono/src/modules/knowledge/public.ts)　`apps/api-hono/src/modules/knowledge/public.ts`
+- [Hono 授权与检索](../../../../apps/api-hono/src/modules/knowledge/knowledge.ts)　`apps/api-hono/src/modules/knowledge/knowledge.ts`
 - [Hono 产品适配](../../../../apps/api-hono/src/modules/knowledge/products.ts)　`apps/api-hono/src/modules/knowledge/products.ts`
-- [来源协议](../../../../platform/v1/providers.md)　`platform/v1/providers.md`
+- [来源协议](../../../../spec/control/providers.md)　`spec/control/providers.md`
 - [双端知识回归](../../../../tests/platform/db03-knowledge.test.mjs)　`tests/platform/db03-knowledge.test.mjs`
 
 ---

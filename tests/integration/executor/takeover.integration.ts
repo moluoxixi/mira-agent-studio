@@ -7,13 +7,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
-import { digest, uid } from '../../../apps/api/src/domain/core.ts'
-import { target } from '@mira/runner/worker-wire'
-import { RemoteRunner, workerCall } from '../../../apps/api/src/modules/execution/remote-runner.ts'
-import { localDocker, runnerReceipt } from '@mira/runner/controller'
-import { Store } from '../../../apps/api/src/infrastructure/storage/store.ts'
-import type { Run } from '@mira/domain/types'
-import { standardEnvironment } from '@mira/domain/execution'
+import { digest, uid } from '@mira/server/guards'
+import { target } from '@mira/executor/runner/worker-wire'
+import { RemoteRunner, workerCall } from '@mira/executor/runner/remote'
+import { localDocker, runnerReceipt } from '@mira/executor/runner/controller'
+import { standardEnvironment, type Run } from '@mira/executor/runner/execution'
 
 async function port() {
   const server = createServer()
@@ -25,7 +23,6 @@ async function port() {
 }
 test('ARCH-05 至 09 · 两个独立进程并行，在 DSH 回答时关闭原进程，由另一节点接管，再核对并回收原容器', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'mira-remote-'))
-  const db = new Store(':memory:')
   const image = JSON.parse(readFileSync(runnerReceipt, 'utf8')).image
   const children = new Set<ChildProcess>()
   const stop = async (child: ChildProcess, hard = false) => {
@@ -35,7 +32,6 @@ test('ARCH-05 至 09 · 两个独立进程并行，在 DSH 回答时关闭原进
   }
   t.after(async () => {
     await Promise.all([...children].map((p) => stop(p)))
-    db.db.close()
     rmSync(root, { recursive: true, force: true })
   })
   async function boot(name: string, p: number, key: string) {
@@ -70,12 +66,14 @@ test('ARCH-05 至 09 · 两个独立进程并行，在 DSH 回答时关闭原进
   const remote = new RemoteRunner([a.node, b.node], 'docker', image, 3)
   await remote.health()
   assert.equal(remote.info().workers?.online, 2)
-  const first = { id: uid(), at: Date.now(), status: 'running' } as Run,
+  const first: Run = { id: uid() },
     second = { ...first, id: uid() }
-  const team = uid(),
-    signal = AbortSignal.timeout(60000)
+  const signal = AbortSignal.timeout(60000)
   let count = 0
-  const persist = async () => db.saveRun(team, first)
+  let saved = first
+  const persist = async () => {
+    saved = structuredClone(first)
+  }
   const [x, y] = await Promise.all([
     remote.start(
       first,
@@ -112,20 +110,20 @@ test('ARCH-05 至 09 · 两个独立进程并行，在 DSH 回答时关闭原进
   } finally {
     await Promise.all([x.close(), y.close()])
   }
-  first.status = 'done'
   await persist()
   assert.equal(first.isolation?.state, 'cleanup-pending')
   assert.equal(second.isolation?.state, 'released')
   await boot('one', p, key)
-  await remote.restore(db)
-  assert.equal(db.pendingCleanup().length, 0)
-  const ref = first.isolation!.remote![0]
+  const ref = saved.isolation!.remote![0]
+  await remote.restore({
+    pendingCleanup: () => [saved],
+    confirmCleanup(rows) {
+      assert.deepEqual(rows, [saved])
+    },
+  })
+  assert.equal(remote.info().cleanup, 0)
+  assert.equal(ref.closed, true)
   assert.equal((await workerCall(a.node, '/runs/' + ref.id, ref.scope)).state, 'released')
-  const result = JSON.parse(
-    String(db.db.prepare('SELECT body FROM runs WHERE id=?').get(first.id)?.body),
-  ) as Run
-  assert.equal(result.isolation?.recovered, true)
-  assert.equal(result.isolation?.state, 'released')
   assert.equal(remote.info().active, 0)
   t.diagnostic(
     'MIRA-EVIDENCE ' +

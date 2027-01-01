@@ -4,8 +4,8 @@ import { stack, portalClient, lookup, continueCall } from './stack.mjs'
 import { browser, origin, random } from './support.mjs'
 
 test('AC134 · 预留清理按到期时间定位，只释放未发送的过期记录，重开不重建索引', async (t) => {
-  const { Journal } = await import('../../services/gateway/src/journal.ts')
-  const { config } = await import('../../services/gateway/src/config.ts')
+  const { Journal } = await import('../../apps/gateway/src/journal.ts')
+  const { config } = await import('../../apps/gateway/src/config.ts')
   const s = await stack(t)
   const cfg = config(s.cfg)
   const j = new Journal(cfg)
@@ -44,8 +44,8 @@ test('AC134 · 预留清理按到期时间定位，只释放未发送的过期�
 })
 
 test('AC85 · 代次按已批策略和客户范围推进，跨实例重开、回滚与损坏历史均重验', async (t) => {
-  const { Journal } = await import('../../services/gateway/src/journal.ts')
-  const { config } = await import('../../services/gateway/src/config.ts')
+  const { Journal } = await import('../../apps/gateway/src/journal.ts')
+  const { config } = await import('../../apps/gateway/src/config.ts')
   const { sha } = await import('./support.mjs')
   const s = await stack(t, {
     installations: await Promise.all(
@@ -143,8 +143,8 @@ test('AC85 · 代次按已批策略和客户范围推进，跨实例重开、回
 })
 
 test('AC131 原号核对未发先封存旧代，晚到的发送与失败不能覆盖新许可', async (t) => {
-  const { Journal } = await import('../../services/gateway/src/journal.ts')
-  const { config } = await import('../../services/gateway/src/config.ts')
+  const { Journal } = await import('../../apps/gateway/src/journal.ts')
+  const { config } = await import('../../apps/gateway/src/config.ts')
   const s = await stack(t, {
     installations: [
       {
@@ -356,7 +356,7 @@ test('无 URL 能力、交叉改参、撤权和回调重放均不额外发送', 
 })
 
 test('AC85/86 旧策略、缺少相容证明、高敏工具 C 和过宽的授权不得发布', async (t) => {
-  const { config, rules, validate } = await import('../../services/gateway/src/config.ts')
+  const { config, rules, validate } = await import('../../apps/gateway/src/config.ts')
   const s = await stack(t)
   const cfg = config(s.cfg),
     policy = rules(cfg)
@@ -384,13 +384,13 @@ test('AC85/86 旧策略、缺少相容证明、高敏工具 C 和过宽的授权
   assert.throws(() => config({ ...s.cfg, externalDays: 91 }))
   const allA = policy.map((r) => ({ ...r, reuseMode: 'A' }))
   const replacement = config({ ...s.cfg, compatibility: undefined, toolBound: ['stock.read'], policy: allA })
-  const { Journal } = await import('../../services/gateway/src/journal.ts')
+  const { Journal } = await import('../../apps/gateway/src/journal.ts')
   assert.throws(() => new Journal(replacement), /deployment_changed/)
   new Journal(cfg).db.close()
 })
 
 test('AC86 复核工具时限制到已登记的具体应用，同行应用不能继承', async (t) => {
-  const { config, toolRules, validateTools } = await import('../../services/gateway/src/config.ts')
+  const { config, toolRules, validateTools } = await import('../../apps/gateway/src/config.ts')
   const s = await stack(t)
   const cfg = config({
     ...s.cfg,

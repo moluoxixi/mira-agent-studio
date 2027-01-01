@@ -1,10 +1,12 @@
 import type { CapabilityDescription, CapabilityPath, CapabilityRef } from '@mira/contracts/capabilities'
-import { Failure, changed, found, hash, space, type Database, type Db03Actor } from '../core/public.ts'
+import type { Views } from '../core/public.ts'
+import { Failure, changed, hash, space, type Actor, type Database } from '../core/public.ts'
+import { CapabilitiesStore } from './store.generated.ts'
 
-type Offer = NonNullable<ReturnType<Database['content']['catalogGet']>>
-type Grant = NonNullable<ReturnType<Database['release']['grantGet']>>
-type Release = NonNullable<ReturnType<Database['release']['agentRelease']>>
-type Projection = NonNullable<ReturnType<Database['capabilities']['capabilityGet']>>
+type Offer = Views['CatalogGetView']
+type Grant = Views['GrantGetView']
+type Release = Views['AgentReleaseView']
+type Projection = Views['CapabilityGetView']
 export type Source = {
   tenantId: string
   sourceInstallation: string
@@ -23,7 +25,7 @@ export type Fact = Source & {
   digest: string
 }
 
-function source(db: Database, a: Db03Actor, sourceSpace: string): Source {
+function source(db: Database, a: Actor, sourceSpace: string): Source {
   return { tenantId: a.tenant, sourceInstallation: db.config.installationId, sourceEpoch: '1', sourceSpace }
 }
 
@@ -48,7 +50,7 @@ export function capabilityBatch(db: Database, tenantId: string, ids: string[]) {
   if (ids.length > capabilityPageSize) throw Failure.unavailable()
   const prior = new Map<string, Projection>()
   if (ids.length) {
-    const rows = db.capabilities.capabilityBatch({ tenantId, capabilityIds: JSON.stringify(ids) })
+    const rows = new CapabilitiesStore(db).capabilityBatch({ tenantId, capabilityIds: JSON.stringify(ids) })
     for (const row of rows) prior.set(row.capability_id, row)
   }
   return prior
@@ -57,10 +59,11 @@ export function capabilityBatch(db: Database, tenantId: string, ids: string[]) {
 export function recordSnapshot(db: Database, tenantId: string, facts: Fact[]) {
   const ids = facts.map((fact) => identity(fact).capabilityId)
   const prior = capabilityBatch(db, tenantId, ids)
+  const store = new CapabilitiesStore(db)
   const now = Date.now()
   for (const [i, fact] of facts.entries()) {
     if (fact.tenantId !== tenantId) throw Failure.invisible()
-    recordCapability(db, fact, true, false, now, prior.get(ids[i]) ?? null)
+    if (db.enabled('capabilities')) writeFact(store, fact, true, false, now, prior.get(ids[i]) ?? null)
   }
 }
 
@@ -71,13 +74,21 @@ export function recordCapability(
   active: boolean,
   refresh = false,
   changedMs = Date.now(),
+) {
+  if (db.enabled('capabilities')) writeFact(new CapabilitiesStore(db), fact, active, refresh, changedMs)
+}
+
+function writeFact(
+  store: CapabilitiesStore,
+  fact: Fact,
+  active: boolean,
+  refresh: boolean,
+  changedMs: number,
   known?: Projection | null,
 ) {
-  if (!db.enabled('capabilities')) return
   const { tenantId, sourceInstallation, sourceEpoch, sourceSpace, kind } = fact
   const { capabilityId, scopeId } = identity(fact)
   const state = active ? 'active' : 'revoked'
-  const store = db.capabilities
   // A missing row in a complete snapshot page is already known to be absent.
   const prior = known === undefined ? store.capabilityGet({ tenantId, capabilityId }) : known
   if (prior) {
@@ -109,7 +120,7 @@ export function recordCapability(
 
 export function localFact(
   db: Database,
-  a: Db03Actor,
+  a: Actor,
   kind: string,
   resourceId: string,
   version: number,
@@ -130,7 +141,7 @@ export function localFact(
     referenceVersion: version,
   }
 }
-export function offerFact(db: Database, a: Db03Actor, row: Offer): Fact {
+export function offerFact(db: Database, a: Actor, row: Offer): Fact {
   return {
     ...source(db, a, row.space_id),
     kind: row.kind,
@@ -146,7 +157,7 @@ export function offerFact(db: Database, a: Db03Actor, row: Offer): Fact {
 }
 export function knowledgeFact(
   db: Database,
-  a: Db03Actor,
+  a: Actor,
   resourceId: string,
   version: number,
   targetSpace: string,
@@ -165,7 +176,7 @@ export function knowledgeFact(
     referenceVersion: version,
   }
 }
-export function deploymentFact(db: Database, a: Db03Actor, row: Grant, release: Release): Fact {
+export function deploymentFact(db: Database, a: Actor, row: Grant, release: Release): Fact {
   return {
     ...source(db, a, row.source),
     kind: 'agent',
@@ -180,18 +191,9 @@ export function deploymentFact(db: Database, a: Db03Actor, row: Grant, release: 
   }
 }
 
-export function deploymentChanged(db: Database, a: Db03Actor, row: Grant) {
-  if (!db.enabled('capabilities') || row.automatic === null) return
-  const release = found(
-    db.release.agentRelease({ tenantId: a.tenant, agentId: row.agent_id, version: row.version }),
-  )
-  const active = row.state === 'active' && release.state === 'active' && row.sponsor_revoked === null
-  recordCapability(db, deploymentFact(db, a, row, release), active, active)
-}
-
 export function withdrawCapabilities(
   db: Database,
-  a: Db03Actor,
+  a: Actor,
   sourceSpace: string,
   kind: string,
   resourceId: string,
@@ -201,11 +203,12 @@ export function withdrawCapabilities(
   const filter = { ...source(db, a, sourceSpace), kind, resourceId, version }
   const time = Date.now()
   let after = ''
+  const store = new CapabilitiesStore(db)
   for (;;) {
-    const rows = db.capabilities.capabilityScopes({ ...filter, after })
+    const rows = store.capabilityScopes({ ...filter, after })
     for (const row of rows) {
-      recordCapability(
-        db,
+      writeFact(
+        store,
         {
           ...filter,
           targetSpace: row.target_space,
@@ -237,7 +240,7 @@ export function summary(
   copy = false,
 ): CapabilityDescription {
   const { capabilityId } = identity(fact)
-  const row = db.capabilities.capabilityGet({ tenantId: fact.tenantId, capabilityId })
+  const row = new CapabilitiesStore(db).capabilityGet({ tenantId: fact.tenantId, capabilityId })
   if (row && (row.state !== 'active' || row.digest !== fact.digest || row.source_epoch !== fact.sourceEpoch))
     throw Failure.invisible()
   return {

@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { startSandboxMock } from '../../platform/tools/aliyun-sandbox/mock.mjs'
+import { startSandboxMock } from '../../tools/deploy/aliyun-sandbox/mock.mjs'
 
 test('阿里云模拟 | 从 npm 中断本地服务后清除本次临时配置', { timeout: 15000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'mira-mock-cli-'))
@@ -240,7 +240,7 @@ test('阿里云模拟 | 只保留外挂卷内的字节，终止使旧地址和�
 
 test('阿里云模拟 | 创建成功后连接中断，先按操作标记查找唯一匹配，歧义或查不到都不再次创建', async (t) => {
   const { create, mock, api } = await fixture(t)
-  const { openTrial } = await import('../../platform/tools/aliyun-sandbox/trial.mjs')
+  const { openTrial } = await import('../../tools/deploy/aliyun-sandbox/trial.mjs')
   const config = { apiUrl: mock.apiUrl, apiKey: mock.keys[0] }
   assert.throws(() => openTrial({ ...config, apiUrl: 'https://api.invalid' }))
   assert.throws(() => openTrial({ ...config, apiKey: 'real-key-not-allowed' }))
@@ -276,7 +276,7 @@ test('阿里云模拟 | 创建成功后连接中断，先按操作标记查找�
 
 test('阿里云模拟 | 恢复查空也不能改为重发创建，卷访问与工作区及已核对实例绑定', async (t) => {
   const { mock, api } = await fixture(t)
-  const { openTrial } = await import('../../platform/tools/aliyun-sandbox/trial.mjs')
+  const { openTrial } = await import('../../tools/deploy/aliyun-sandbox/trial.mjs')
   const trial = openTrial({ apiUrl: mock.apiUrl, apiKey: mock.keys[0] })
   const req = { runId: 'uncertain', instanceId: 'pending', workspaceId: 'a' }
   await assert.rejects(trial.recover(req), /NO_CONFIRMED_INSTANCE/)
@@ -297,7 +297,7 @@ test('阿里云模拟 | 恢复查空也不能改为重发创建，卷访问与�
 })
 
 test('SA05–08/26/28 · a separate AgenticFS witness verifies both directions, stale channels cannot read reused compute', async (t) => {
-  const { openAliyun, agenticMetadata } = await import('@mira/runner/aliyun')
+  const { openAliyun, agenticMetadata } = await import('@mira/executor/runner/aliyun')
   let at = 1000,
     epoch = 1
   const cloud = await startSandboxMock({ now: () => at, teams: 2 })
@@ -391,7 +391,7 @@ test('SA26/41 · unknown or extended connect and lost delete never give executio
       region: 'cn-test',
       templateID: 'template-aliyun',
     }
-    const { openAliyun } = await import('@mira/runner/aliyun')
+    const { openAliyun } = await import('@mira/executor/runner/aliyun')
     const plan = { requestId: 'one', binding: 'b'.repeat(64), timeoutSeconds: 60, deadline: 61000 }
     const opts = { now: () => time, authorize: () => true }
     const created = await openAliyun(account, plan, opts).create()

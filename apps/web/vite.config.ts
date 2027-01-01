@@ -28,7 +28,7 @@ export default defineConfig({
   },
   server: {
     fs: {
-      allow: ['.', '../../packages/contracts', '../../packages/domain', '../../node_modules'],
+      allow: ['.', '../../packages/contracts', '../../packages/skills', '../../node_modules'],
       deny: [
         '.env',
         '.env.*',
@@ -45,12 +45,12 @@ export default defineConfig({
         '**/*.key',
         '**/backups/**',
         '**/*.gguf',
-        '**/apps/api/**',
         '**/apps/executor/**',
-        '**/packages/runner/**',
+        '**/packages/server/**',
         '**/*.test.ts',
         '**/tests/**',
-        '**/scripts/**',
+        '**/tools/**',
+        '**/spec/**',
         '*.{crt,pem,p12,pfx,cer,der}',
       ],
     },

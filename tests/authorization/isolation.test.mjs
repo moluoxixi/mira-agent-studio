@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { stack, lookup, portalClient, continueCall, confirmed } from './stack.mjs'
 import { backends, workspace } from './workbench.mjs'
 import { browser, random } from './support.mjs'
-import { serveGateway } from '../../services/gateway/src/main.ts'
+import { serveGateway } from '../../apps/gateway/src/main.ts'
 
 test('AC26/32/58 两家企业同名用户、同一商品与业务键，登录票、会话、原单和库存全部隔离', async (t) => {
   const a = await stack(t, { tenant: 'shopA' })

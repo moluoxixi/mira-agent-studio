@@ -1,37 +1,22 @@
-import type { JobReceipt, JobSubmission } from '../../src/jobs.ts'
-import type { RunEvent } from '../../src/sessions.ts'
-import type { PolicyVerification } from '../../src/policies.ts'
-import type { Connector } from '../../src/connections.ts'
-import type { JobEvent, Frames } from '../../src/jobs/events.ts'
-import type { AgentConfig } from '../../src/agents.ts'
-import type { ApiProblem } from '../../src/http.ts'
-import type { ImpactPreview } from '../../src/impact.ts'
+import type { AgentConfiguration, DraftContent } from '../../src/agent-studio.ts'
+import type { RuntimeCheckRequest, RuntimeCheckReceipt } from '../../src/execution.ts'
+import type { FirstTurn, Progress, ProgressPage } from '../../src/jobs/platform.ts'
+import type { ToolConnection } from '../../src/mcp.ts'
+import type { PlatformPrincipal } from '../../src/platform.ts'
+import type { ToolBinding } from '../../src/tool-binding.ts'
 
-import type { EventPlanReceipt, EventPlanRequest } from '../../src/staff.ts'
 type Assert<T extends true> = T
+type NoFields<T, K extends string> = Extract<keyof T, K> extends never ? true : false
+type ServerOnly = 'owner' | 'approvedBy' | 'resourceStamp' | 'approvalSeal' | 'assignment'
+type Secret = 'key' | 'token' | 'cookie' | 'credential' | 'password'
 export type WireChecks = [
-  Assert<EventPlanRequest['lane'] extends 'post' ? true : false>,
-  Assert<Extract<keyof EventPlanRequest, 'eventKey' | 'token' | 'approvalSeal'> extends never ? true : false>,
-  Assert<EventPlanReceipt extends { id: string; path: string; token: string } ? true : false>,
-  Assert<JobReceipt extends { id: string; session: string } ? true : false>,
-  Assert<
-    Extract<
-      keyof JobSubmission,
-      'owner' | 'approvedBy' | 'resourceStamp' | 'approvalSeal' | 'assignment'
-    > extends never
-      ? true
-      : false
-  >,
-  Assert<
-    NonNullable<Extract<RunEvent, { type: 'done' }>['policyVerification']> extends PolicyVerification
-      ? true
-      : false
-  >,
-  Assert<'key' extends keyof Connector ? false : true>,
-  Assert<
-    Extract<keyof JobEvent, 'text' | 'answer' | 'approvalSeal' | 'resourceStamp'> extends never ? true : false
-  >,
-  Assert<Frames['job'] extends JobEvent ? true : false>,
-  Assert<AgentConfig['services'][number] extends { id: string; caps: string[] } ? true : false>,
-  Assert<NonNullable<ApiProblem['impactPreview']> extends ImpactPreview ? true : false>,
+  Assert<NoFields<FirstTurn, ServerOnly>>,
+  Assert<NoFields<DraftContent, ServerOnly>>,
+  Assert<NoFields<RuntimeCheckRequest, ServerOnly | Secret | 'ticket' | 'signature'>>,
+  Assert<RuntimeCheckReceipt extends { jobId: string; revision: number; sequence: number } ? true : false>,
+  Assert<NoFields<PlatformPrincipal, Secret>>,
+  Assert<NoFields<ToolConnection, Secret>>,
+  Assert<NoFields<Progress, 'text' | 'answer' | ServerOnly>>,
+  Assert<ProgressPage['items'][number] extends Progress ? true : false>,
+  Assert<AgentConfiguration['tools'][number] extends ToolBinding ? true : false>,
 ]

@@ -5,12 +5,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { Db03Access } from '../access/public.ts'
-import { Db03Budget } from '../budget/public.ts'
+import { billing } from '../../bootstrap/billing.ts'
+import { Access, openJournal } from '../access/public.ts'
+import { Budget } from '../budget/public.ts'
 import { Database, Failure, asObject, id, parseObject, type Json } from '../core/public.ts'
+import { JobHistory } from '../jobs/public.ts'
+import { OrderIntents } from '../onboarding/public.ts'
 import { checkedRows } from './delivery.ts'
 import { wireDigest } from './gateway.ts'
-import { Db03Enterprise } from './public.ts'
+import { Enterprise } from './public.ts'
 
 const check = '/api/gateway/dispatch-authorizations/check'
 const consume = '/api/gateway/dispatch-authorizations/consume'
@@ -101,14 +104,14 @@ function installation(t: TestContext) {
     }),
     { mode: 0o600 },
   )
-  const db = Database.open(env)
+  const db = Database.open(openJournal, env)
   active = db
-  const access = new Db03Access(db),
-    budget = new Db03Budget(db, access)
+  const access = new Access(db),
+    budget = new Budget(db, access, billing(db))
   const actor = db.transaction(() =>
     access.authenticate(new Headers({ Authorization: 'Bearer ' + env.USER })),
   )
-  const api = new Db03Enterprise(db, access, budget)
+  const api = new Enterprise(db, access, budget, { work: new JobHistory(db), intents: new OrderIntents(db) })
   return { api, db, actor, balance: () => db.transaction(() => budget.balance(actor)) }
 }
 

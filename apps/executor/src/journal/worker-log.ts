@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite'
-import { spaceAvailable } from '@mira/runner/space'
+import { spaceAvailable } from '../runner/space.ts'
 import { resolve } from 'node:path'
-import { check, required, allow } from '@mira/runner/guards'
-import type { Reply } from '@mira/runner/worker-wire'
+import { check, required, allow } from '@mira/server/guards'
+import type { Reply } from '../runner/worker-wire.ts'
 
 type Row = { id: string; scope: string; state: string; expires: number; ack: number; head: number }
 type Claim = { requestId: string; provider: 'aliyun' | 'fast'; jobId?: string }

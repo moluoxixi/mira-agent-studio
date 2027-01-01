@@ -1,3 +1,4 @@
+import type { Access, DeliveryProof } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
 import {
   Failure,
@@ -13,12 +14,12 @@ import {
   shape,
   string,
   text,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access, DeliveryProof } from '../access/public.ts'
 import { message } from './protocol.ts'
+import { A2aStore } from './store.generated.ts'
 
 type Client = {
   key: string
@@ -35,18 +36,19 @@ type Client = {
 }
 export type A2aDeployments = {
   current(
-    a: Db03Actor,
+    a: Actor,
     basisId: string,
     purpose: 'a2a',
     continuing: boolean,
   ): { basis: Views['GrantGetView']; agent: string; version: number; config: Json }
-  visible(a: Db03Actor, agent: string | null, purpose: 'a2a'): { config: Json; summary: () => Json }[]
+  visible(a: Actor, agent: string | null, purpose: 'a2a'): { config: Json; summary: () => Json }[]
 }
 export type A2aJobs = {
-  submit(a: Db03Actor, input: Json, channel: 'a2a'): Json
-  cancelInbound(a: Db03Actor, job: string, requestId: string): void
-  requireJob(a: Db03Actor, job: string): Views['JobGetView']
-  answer(a: Db03Actor, job: string): Json
+  sessionForInbound(q: Readonly<{ tenantId: string; sessionId: string }>): Views['ChatGetView'] | null
+  submit(a: Actor, input: Json, channel: 'a2a'): Json
+  cancelInbound(a: Actor, job: string, requestId: string): void
+  requireJob(a: Actor, job: string): Views['JobGetView']
+  answer(a: Actor, job: string): Json
 }
 
 const states = new Map([
@@ -66,12 +68,14 @@ export function standalone(config: Json) {
 
 // The installation binds an external subject to a member, a space and an exact release. No browser session is minted.
 export class Inbound {
+  readonly #a2aStore: A2aStore
   private readonly clients = new Map<string, Client>()
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly deployments: A2aDeployments
   private readonly jobs: A2aJobs
-  constructor(db: Database, access: Db03Access, deployments: A2aDeployments, jobs: A2aJobs) {
+  constructor(db: Database, access: Access, deployments: A2aDeployments, jobs: A2aJobs) {
+    this.#a2aStore = new A2aStore(db)
     this.db = db
     this.access = access
     this.deployments = deployments
@@ -126,7 +130,7 @@ export class Inbound {
     access.registerA2aValidator((a) => this.validate(a))
   }
 
-  private validate(a: Db03Actor) {
+  private validate(a: Actor) {
     const client = this.clients.get(a.sessionId.slice(4))
     if (
       !a.sessionId.startsWith('a2a:') ||
@@ -140,7 +144,7 @@ export class Inbound {
       throw Failure.forbidden()
   }
 
-  private actor(proof: DeliveryProof, meta: Json): Db03Actor {
+  private actor(proof: DeliveryProof, meta: Json): Actor {
     shape(meta, 'application', 'audience', 'subject', 'agentId', 'version', 'basisId')
     if (proof.source !== id(meta, 'application') || proof.audience !== id(meta, 'audience'))
       throw Failure.forbidden()
@@ -163,7 +167,7 @@ export class Inbound {
       }
     }
     if (!matched) throw Failure.forbidden()
-    const member = found(this.db.access.accessCurrent({ tenantId: proof.tenant, memberId: matched.actor }))
+    const member = found(this.access.currentMember({ tenantId: proof.tenant, memberId: matched.actor }))
     const a = {
       tenant: proof.tenant,
       actor: matched.actor,
@@ -205,7 +209,7 @@ export class Inbound {
           if (msg.role !== 'ROLE_USER') throw Failure.invalid()
           const key = id(msg, 'messageId'),
             sum = digest(params)
-          const previous = this.db.a2a.a2aInbound({
+          const previous = this.#a2aStore.a2aInbound({
             tenantId: a.tenant,
             channelHash: a.sessionId,
             messageId: key,
@@ -218,7 +222,7 @@ export class Inbound {
             const ask: Json = { submissionId: hash(a.sessionId, key), text: message(msg) }
             if ('contextId' in msg) {
               const session = found(
-                this.db.jobs.chatGet({ tenantId: a.tenant, sessionId: id(msg, 'contextId') }),
+                this.jobs.sessionForInbound({ tenantId: a.tenant, sessionId: id(msg, 'contextId') }),
               )
               if (session.channel !== 'a2a' || basis !== session.basis_id) throw Failure.invisible()
               this.jobs.requireJob(a, session.latest_job)
@@ -231,7 +235,7 @@ export class Inbound {
             }
             job = id(this.jobs.submit(a, ask, 'a2a'), 'jobId')
             changed(
-              this.db.a2a.a2aAccept({
+              this.#a2aStore.a2aAccept({
                 tenantId: a.tenant,
                 channelHash: a.sessionId,
                 messageId: key,
@@ -252,7 +256,7 @@ export class Inbound {
           shape(params, 'id', 'metadata')
           const job = id(params, 'id')
           found(
-            this.db.a2a.a2aByJob({
+            this.#a2aStore.a2aByJob({
               tenantId: a.tenant,
               channelHash: a.sessionId,
               jobId: job,
@@ -267,7 +271,7 @@ export class Inbound {
           const after = 'pageToken' in params ? id(params, 'pageToken') : ''
           const count = 'pageSize' in params ? positive(params, 'pageSize') : 20
           if (count > 100) throw Failure.invalid()
-          const rows = this.db.a2a.a2aTasks({
+          const rows = this.#a2aStore.a2aTasks({
             tenantId: a.tenant,
             channelHash: a.sessionId,
             basisId: basis,
@@ -290,7 +294,7 @@ export class Inbound {
     })
   }
 
-  private task(a: Db03Actor, job: string) {
+  private task(a: Actor, job: string) {
     const item = this.jobs.requireJob(a, job)
     const state = states.get(item.state) ?? 'WORKING'
     return {

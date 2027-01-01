@@ -1,6 +1,6 @@
 # 数据访问对象与 SQL 纪律
 
-适用新功能、改动的读写路径及其测试。现有命名语句和驱动调用按[分批迁移表](../../docs/设计/评审稿/双后端一致性与防漂移.md#object-rollout)收口。DB03 与独立服务均以类型化仓储为业务入口，按[操作清单](../../task/evidence/db03/README.md)复核生成结果和实际调用方。上游依据见[工程基准](standards.md#engineering)。业务行为、权限与交易顺序服从[跨端红线](invariants.md)。
+适用新功能、改动的读写路径及其测试。现有命名语句和驱动调用按[分批迁移表](../../docs/设计/评审稿/双后端一致性与防漂移.md#object-rollout)收口。DB03 与独立服务均以类型化仓储为业务入口，按[操作清单](../../docs/tasks/evidence/db03/README.md)复核生成结果和实际调用方。上游依据见[工程基准](standards.md#engineering)。业务行为、权限与交易顺序服从[跨端红线](invariants.md)。
 
 <a id="objects"></a>
 
@@ -14,6 +14,16 @@
 | 受控数据库适配器 | 从受审对象定义生成固定形状的参数化语句，按类型绑定与解码，显式接入当前事务。Java 与 Hono 各自在本进程执行 | 接口收取任意 SQL、拼接外部值或标识符、隐式跨库、未登记的原生语句、自动改表 |
 
 **对象化同时约束调用方式和查询定义。** 新增常规读写用查询对象或类型安全构造器表达。条件、列、排序只能从编译期定义或受审生成的有限集合选择。不能把 SQL 塞入对象字段后声称完成迁移。禁止开放给调用方的“万能查询 JSON”。同一业务含义只有一个维护源，双端生成物可复现并审查差异。验收核对生成物的语义和可复现性，不指定具体生成工具或 ORM。
+
+<a id="ownership"></a>
+
+## 控制面仓储归属
+
+[领域映射](../../tools/database/db03-domains.ts)为两端指定同一个模块。安装单元仍按[能力依赖](../../spec/control/capabilities.json)分别启用。`sp1` 归 `access`，`intake`、`sites`、`siteedit` 归 `authoring`，其他单元使用同名模块。改动查询对象后运行 `node tools/database/db03-manifest.mjs --write`，复核生成差异与已登记 SQL 摘要。
+
+- 仓储构造器只接收 `BoundStatements`。Java 将仓储与命令限制在所属包内。Hono 的 `store.generated.ts` 只由本模块内部导入，公开入口禁止直接或间接转出。数据库负责连接、执行、事务和安装一致性，业务层禁止调用底层绑定方法。
+- 跨域调用由数据所属模块提供具体的只读投影或受控命令，在 [Java 装配](../../apps/api-java/src/main/java/io/mira/platform/http/BusinessModules.java)和 [Hono 装配](../../apps/api-hono/src/bootstrap/platform.ts)注入。反向协作通过调用方声明的窄接口收取，包和模块依赖保持无环。调用方须在原事务内核权并检查可选能力，持有接口不授予访问权。
+- 例如预算只核对计费来源，任务模块提供任务归属。审批与策略变更由内容模块一次完成条件更新。治理可追溯费用、列出恢复候选，清理仍须复核范围、状态与见证。入口与正反例见[仓储门禁](../../tests/architecture/query-objects.test.ts)、[模块门禁](../../tests/architecture/module-boundaries.test.ts)及 [ArchUnit](../../apps/api-java/src/test/java/io/mira/platform/PackageDependenciesTest.java)。
 
 <a id="scope"></a>
 
@@ -40,6 +50,6 @@
 
 ## 提交前可核对的证据
 
-- 代码审核追踪到实际仓储、映射、SQL 产物和调用者。自动检查按作用域识别直接驱动、原始片段、命名语句和别名绕行，校验生成结果、例外及旧调用数量。正例包括迁移、测试夹具、合法适配器。反例包括把原生语句藏进对象和跨模块借用驱动。新增检查随 [T50](../../task/cards/T50-object-query-pilot.md) 交付。
+- 代码审核追踪到实际仓储、映射、SQL 产物和调用者。自动检查按作用域识别直接驱动、原始片段、命名语句和别名绕行，校验生成结果、例外及旧调用数量。正例包括迁移、测试夹具、合法适配器。反例包括把原生语句藏进对象和跨模块借用驱动。新增检查随 [T50](../../docs/tasks/cards/T50-object-query-pilot.md) 交付。
 - 用独立空库、同版重开和同安装受信恢复验证。覆盖两租户同资源号、跨空间关联、主键同值、分页并列键、空条件、越界值、撤权、零行冲突、部分失败、重复提交和断回执。断言结果、字段、影响行、错误与外部副作用。Java 与 Hono 对照同一组预期，任一端不符即不能切换。
-- 统一入口为 [架构测试](../../tests/architecture/)、[平台对照](../../scripts/check-platform.mjs)及所在域规定的构建和测试。测试通过需附新增样本实际被收集的证据。运行既有命令不能代替新增断言。
+- 统一入口为 [架构测试](../../tests/architecture/)、[平台对照](../../tools/verify/check-platform.mjs)及所在域规定的构建和测试。测试通过需附新增样本实际被收集的证据。运行既有命令不能代替新增断言。

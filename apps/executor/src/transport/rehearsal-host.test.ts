@@ -15,8 +15,8 @@ import {
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import test from 'node:test'
-import { uid, digest } from '@mira/runner/guards'
-import { acquireInstance } from '@mira/runner/instance'
+import { uid, digest } from '@mira/server/guards'
+import { acquireInstance } from '../runner/instance.ts'
 import { forgetHost, rehearsalHost } from './rehearsal-host.ts'
 
 test('T40/42 · 来宾启用前须核原始预约，启用后不能用预约替代缺失或被改写的实例回执', (t) => {

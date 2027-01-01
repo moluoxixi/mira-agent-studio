@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { stack, portalClient, lookup, approve, confirmed, startConsent } from './stack.mjs'
 import { random, data, eventually } from './support.mjs'
-import { serveGateway } from '../../services/gateway/src/main.ts'
-import { FirstUse } from '../../services/gateway/src/first-use.ts'
-import { installJournal } from '../../services/gateway/src/schema.ts'
+import { serveGateway } from '../../apps/gateway/src/main.ts'
+import { FirstUse } from '../../apps/gateway/src/first-use.ts'
+import { installJournal } from '../../apps/gateway/src/schema.ts'
 const ask = async (p, sku = 'MILK-01') => (await p.call('stock_lookup', { sku })).error.data.elicitations[0]
 const status = async (p, i) =>
   (await p.rpc('mira/interactions/status', { interactionId: i.elicitationId })).data
@@ -164,7 +164,7 @@ test('AC72 领取首用凭据后响应丢失，旧轮不可重复领取，重新
   const p = await portalClient(s),
     i = await ask(p)
   await approve(p.b, s, i.url)
-  const { Credentials } = await import('../../services/gateway/src/credentials.ts')
+  const { Credentials } = await import('../../apps/gateway/src/credentials.ts')
   const original = Credentials.prototype.resolve
   let lost = false
   t.mock.method(Credentials.prototype, 'resolve', async function (...args) {

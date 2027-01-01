@@ -137,4 +137,4 @@ export function sheetText(bytes: Uint8Array) {
   if (!parts.length) throw Error('未找到可读的 Excel 数据。请保留可见的单元格和公式计算结果。')
   return parts.join('\n\n')
 }
-export { workbook } from '@mira/domain/workbook'
+export { workbook } from './workbook.ts'

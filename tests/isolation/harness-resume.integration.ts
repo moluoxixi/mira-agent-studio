@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { localDocker, runnerReceipt } from '@mira/runner/controller'
-import { dockerEnv, offlineContainerArgs } from '@mira/runner/sandbox'
-import { digest } from '@mira/runner/guards'
+import { localDocker, runnerReceipt } from '@mira/executor/runner/controller'
+import { dockerEnv, offlineContainerArgs } from '@mira/executor/runner/sandbox'
+import { digest } from '@mira/server/guards'
 
 type Snapshot = {
   threadId: string
@@ -23,7 +23,7 @@ function native(engine: string, payload: string, text: string, previous?: Snapsh
   assert.match(image, /^sha256:[0-9a-f]{64}$/)
   const stage = process.env.MIRA_ACCEPTANCE_ID
   if (stage !== undefined) assert.match(stage, /^[a-f0-9]{32}$/)
-  const code = readFileSync(new URL('../../deploy/sandbox/native.py', import.meta.url), 'utf8')
+  const code = readFileSync(new URL('../../apps/executor/sandbox/native.py', import.meta.url), 'utf8')
   const args = [
     'run',
     '--pull=never',

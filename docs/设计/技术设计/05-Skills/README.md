@@ -68,7 +68,7 @@
 
 **跨空间的生效条件。** 草稿发现、候选试用、正式绑定、受控运行、读取原件、复制与导出各有依据。来源授权必须覆盖目标版本、允许文件、实际用途和最终人群。本地接收不能扩展上限。候选授权到期不转成正式许可。来源撤回时按原边阻断未发和未交付，必要依赖失效即停相关能力。不可披露的规则应在受控端执行。独立副本按可携带清单另立归属及许可，保留来源与后续处置义务。
 
-**两个版本的差异。** 先对左右两份分别检查可查看的文件名、路径、正文及附件。无权的一侧不提供补丁、原文片段、受限名称或可推断内容的统计。仅有受控引用不能从对比、另存、历史恢复、导出或模板安装得到副本。撤授权后清理预览，核对[交付方式](../16-资源广场与分发/README.md#共享引用复制与任务委托)与[引用和复制对照](../../../../task/03-agent-versions-and-sharing.md)。
+**两个版本的差异。** 先对左右两份分别检查可查看的文件名、路径、正文及附件。无权的一侧不提供补丁、原文片段、受限名称或可推断内容的统计。仅有受控引用不能从对比、另存、历史恢复、导出或模板安装得到副本。撤授权后清理预览，核对[交付方式](../16-资源广场与分发/README.md#共享引用复制与任务委托)与[引用和复制对照](../../../tasks/03-agent-versions-and-sharing.md)。
 
 ## 05 可复用的业务依赖
 
@@ -81,17 +81,17 @@
 - [技能编辑器](../../../../apps/web/src/modules/resources/skills/pages/platform/index.vue)　`apps/web/src/modules/resources/skills/pages/platform/index.vue`
 - [依赖编辑](../../../../apps/web/src/modules/resources/skills/components/RequirementEditor/index.vue)　`apps/web/src/modules/resources/skills/components/RequirementEditor/index.vue`
 - [逐文件差异](../../../../apps/web/src/modules/resources/skills/components/SkillProposal/index.vue)　`apps/web/src/modules/resources/skills/components/SkillProposal/index.vue`
-- [文件树](../../../../packages/domain/src/skill-files.ts)　`packages/domain/src/skill-files.ts`
-- [相对链接](../../../../packages/domain/src/skill-links.ts)　`packages/domain/src/skill-links.ts`
+- [文件树](../../../../packages/skills/src/files.ts)　`packages/skills/src/files.ts`
+- [相对链接](../../../../packages/skills/src/links.ts)　`packages/skills/src/links.ts`
 - [文件与依赖契约](../../../../packages/contracts/src/skills.ts)　`packages/contracts/src/skills.ts`
 - [Java 依赖核验](../../../../apps/api-java/src/main/java/io/mira/platform/assets/SkillRequirements.java)　`apps/api-java/src/main/java/io/mira/platform/assets/SkillRequirements.java`
-- [共享依赖核验](../../../../packages/domain/src/skill-requirements.ts)　`packages/domain/src/skill-requirements.ts`
-- [Java 采纳](../../../../apps/api-java/src/main/java/io/mira/platform/SkillProposal.java)　`apps/api-java/src/main/java/io/mira/platform/SkillProposal.java`
+- [共享依赖核验](../../../../packages/skills/src/requirements.ts)　`packages/skills/src/requirements.ts`
+- [Java 采纳](../../../../apps/api-java/src/main/java/io/mira/platform/creation/SkillProposal.java)　`apps/api-java/src/main/java/io/mira/platform/creation/SkillProposal.java`
 - [Hono 采纳](../../../../apps/api-hono/src/modules/creation/skill.ts)　`apps/api-hono/src/modules/creation/skill.ts`
 - [Java 文件包](../../../../apps/api-java/src/main/java/io/mira/platform/assets/SkillPackage.java)　`apps/api-java/src/main/java/io/mira/platform/assets/SkillPackage.java`
 - [Hono 文件包](../../../../apps/api-hono/src/modules/content/skill-package.ts)　`apps/api-hono/src/modules/content/skill-package.ts`
-- [保存与发布](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Content.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Content.java`
-- [Hono 内容命令](../../../../apps/api-hono/src/modules/content/public.ts)　`apps/api-hono/src/modules/content/public.ts`
+- [保存与发布](../../../../apps/api-java/src/main/java/io/mira/platform/content/Content.java)　`apps/api-java/src/main/java/io/mira/platform/content/Content.java`
+- [Hono 内容命令](../../../../apps/api-hono/src/modules/content/content.ts)　`apps/api-hono/src/modules/content/content.ts`
 - [资产回归](../../../../tests/platform/db03-assets.test.mjs)　`tests/platform/db03-assets.test.mjs`
 
 ---

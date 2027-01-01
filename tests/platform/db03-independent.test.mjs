@@ -405,7 +405,7 @@ async function sealInstallation(f) {
       execFileSync(
         process.execPath,
         [
-          join(root, 'platform/tools/db03-backup.mjs'),
+          join(root, 'tools/database/db03-backup.mjs'),
           action,
           f.database,
           witness,

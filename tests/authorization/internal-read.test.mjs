@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import test from 'node:test'
-import { config, packageHash, rules, toolRules } from '../../services/gateway/src/config.ts'
+import { config, packageHash, rules, toolRules } from '../../apps/gateway/src/config.ts'
 import { basic, browser, random, sha } from './support.mjs'
 import { lookup, stack } from './stack.mjs'
 

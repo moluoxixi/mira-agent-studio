@@ -62,7 +62,7 @@ Java 和 Hono 按同一边界独立验证，默认直连企业批准的提供方
 | 限流、超时、断流、供应商未确认 | 标明是否已发，保留请求与预留，未知先核对。部分正文不冒充终态，未核清不自动重投 |
 | 用量缺失、报告冲突 | 区分已知为零、未提供、估算和权威结算。保留争议及迟报，按调用号核实，不以 SDK 回调次数计费 |
 
-运维只记录脱敏调用标识、模型配置版、适配版本、耗时、首个可交付片段、错误类别、用量与停止情况。调试、链路追踪和指标默认不采集正文、密钥、原始工具参数或未裁剪供应商响应。详见[管理操作](../../交互设计/11-团队与平台设置/README.md#模型管理)、[DB03 关系](../../评审稿/企业接入数据库设计.md#model-data)、[模型验收分支](../../../../task/01-identity-and-space.md)。
+运维只记录脱敏调用标识、模型配置版、适配版本、耗时、首个可交付片段、错误类别、用量与停止情况。调试、链路追踪和指标默认不采集正文、密钥、原始工具参数或未裁剪供应商响应。详见[管理操作](../../交互设计/11-团队与平台设置/README.md#模型管理)、[DB03 关系](../../评审稿/企业接入数据库设计.md#model-data)、[模型验收分支](../../../tasks/01-identity-and-space.md)。
 
 ### 创建建议、向量和精排
 
@@ -147,13 +147,13 @@ Java 和 Hono 按同一边界独立验证，默认直连企业批准的提供方
 - [连接维护](../../../../apps/web/src/modules/settings/connections/pages/platform/index.vue)　`apps/web/src/modules/settings/connections/pages/platform/index.vue`
 - [模型管理](../../../../apps/web/src/modules/settings/models/pages/platform/index.vue)　`apps/web/src/modules/settings/models/pages/platform/index.vue`
 - [创建建议](../../../../packages/contracts/src/creation.ts)　`packages/contracts/src/creation.ts`
-- [Java 连接](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Connections.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Connections.java`
+- [Java 连接](../../../../apps/api-java/src/main/java/io/mira/platform/model/Connections.java)　`apps/api-java/src/main/java/io/mira/platform/model/Connections.java`
 - [Hono 连接](../../../../apps/api-hono/src/modules/model/connections.ts)　`apps/api-hono/src/modules/model/connections.ts`
-- [Java 模型](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Model.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Model.java`
+- [Java 模型](../../../../apps/api-java/src/main/java/io/mira/platform/model/ModelService.java)　`apps/api-java/src/main/java/io/mira/platform/model/ModelService.java`
 - [Hono 模型](../../../../apps/api-hono/src/modules/model/models.ts)　`apps/api-hono/src/modules/model/models.ts`
-- [Java 预算](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Budget.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Budget.java`
+- [Java 预算](../../../../apps/api-java/src/main/java/io/mira/platform/budget/Budget.java)　`apps/api-java/src/main/java/io/mira/platform/budget/Budget.java`
 - [Hono 预算](../../../../apps/api-hono/src/modules/budget/budget.ts)　`apps/api-hono/src/modules/budget/budget.ts`
-- [本地目录评分](../../../../packages/domain/src/catalog-search.ts)　`packages/domain/src/catalog-search.ts`
+- [本地目录评分](../../../../apps/api-hono/src/modules/catalog/search.ts)　`apps/api-hono/src/modules/catalog/search.ts`
 - [模型回归](../../../../tests/platform/db03-model.test.mjs)　`tests/platform/db03-model.test.mjs`
 
 ---

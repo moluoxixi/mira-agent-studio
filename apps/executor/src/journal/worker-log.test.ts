@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { digest, uid } from '@mira/runner/guards'
+import { digest, uid } from '@mira/server/guards'
 import { WorkerLog } from './worker-log.ts'
 
 function temp(t: TestContext) {

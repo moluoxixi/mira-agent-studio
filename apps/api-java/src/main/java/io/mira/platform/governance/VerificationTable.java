@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Verifies only explicit, comparable tabular claims. The input is approved visible text, never a workbook. */
-public final class VerificationTable {
+final class VerificationTable {
     public record Result(int sourceRow, String state, String reason) {}
     private record Line(int number, List<String> fields) {}
     private record Column(String name, int scale) {}

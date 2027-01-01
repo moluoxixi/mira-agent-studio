@@ -1,7 +1,5 @@
 import type { Views } from '../core/public.ts'
 import {
-  space,
-  requiredColumn,
   asObject,
   bool,
   changed,
@@ -9,12 +7,15 @@ import {
   hash,
   id,
   positive,
+  requiredColumn,
   shape,
-  type Db03Actor,
+  space,
+  type Actor,
   type Json,
 } from '../core/public.ts'
 import { proved, type Leases } from './leases.ts'
 import { RuntimePart, state, type RuntimeService } from './service.ts'
+import { RuntimeStore } from './store.generated.ts'
 import type { Turns } from './turns.ts'
 
 function deadline(r: Views['RuntimeActiveView'], expires: number) {
@@ -24,6 +25,7 @@ function deadline(r: Views['RuntimeActiveView'], expires: number) {
 
 // Checkpoint candidates are immutable. Only confirmed delivery advances the workspace head.
 export class Workspace extends RuntimePart {
+  readonly #runtimeStore = new RuntimeStore(this.db)
   private readonly leases: Leases
   private readonly turns: Turns
   constructor(runtime: RuntimeService, leases: Leases, turns: Turns) {
@@ -32,7 +34,7 @@ export class Workspace extends RuntimePart {
     this.turns = turns
   }
 
-  connect(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
+  connect(a: Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'providerReceipt', 'expiresAt')
     state(
       r.provider === 'aliyun' &&
@@ -42,7 +44,7 @@ export class Workspace extends RuntimePart {
     const previous = deadline(r, positive(input, 'expiresAt'))
     state(r.acquired_epoch > 1 && previous === r.expires_ms)
     changed(
-      this.db.runtime.runtimeConnectIntent({
+      this.#runtimeStore.runtimeConnectIntent({
         tenantId: a.tenant,
         spaceId: space(a),
         runId: r.run_id,
@@ -55,7 +57,7 @@ export class Workspace extends RuntimePart {
     return { state: 'connecting', deadline: previous }
   }
 
-  mount(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
+  mount(a: Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'mountId', 'baseVersion', 'proof', 'expiresAt', 'providerReceipt')
     const reuse = r.acquired_epoch > 1,
       base = r.base_version,
@@ -82,7 +84,7 @@ export class Workspace extends RuntimePart {
       expires = deadline(r, positive(input, 'expiresAt'))
     if (reuse)
       changed(
-        this.db.runtime.runtimeConnected({
+        this.#runtimeStore.runtimeConnected({
           newExpiry: expires,
           connectedMs: Date.now(),
           tenantId: t,
@@ -92,7 +94,7 @@ export class Workspace extends RuntimePart {
         }),
       )
     changed(
-      this.db.runtime.runtimeWindow({
+      this.#runtimeStore.runtimeWindow({
         expiresMs: expires,
         tenantId: t,
         spaceId: s,
@@ -104,10 +106,16 @@ export class Workspace extends RuntimePart {
       }),
     )
     changed(
-      this.db.runtime.runtimeMount({ proof: expected, tenantId: t, spaceId: s, runId: run, mountId: mount }),
+      this.#runtimeStore.runtimeMount({
+        proof: expected,
+        tenantId: t,
+        spaceId: s,
+        runId: run,
+        mountId: mount,
+      }),
     )
     changed(
-      this.db.runtime.runtimeRestore({
+      this.#runtimeStore.runtimeRestore({
         tenantId: t,
         spaceId: s,
         runId: run,
@@ -120,7 +128,7 @@ export class Workspace extends RuntimePart {
     return { state: 'active', deadline: expires }
   }
 
-  save(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
+  save(a: Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'checkpoint', 'nativePosition', 'retain', 'quiescent')
     state(r.state === 'finalizing' && r.finish_kind === 'complete' && bool(input, 'quiescent'))
     const ref = asObject(input.checkpoint),
@@ -148,7 +156,7 @@ export class Workspace extends RuntimePart {
           : offset === requiredColumn(r.native_offset) + 1 && thread === r.thread_id),
     )
     changed(
-      this.db.runtime.runtimeCopy({
+      this.#runtimeStore.runtimeCopy({
         tenantId: a.tenant,
         spaceId: space(a),
         copyId: copy,
@@ -171,7 +179,7 @@ export class Workspace extends RuntimePart {
     return Math.min(now + 1000 * idleSeconds, provider, proof, policy)
   }
 
-  handback(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
+  handback(a: Actor, r: Views['RuntimeActiveView'], input: Json) {
     shape(input, 'ticket', 'requestId', 'stop', 'detached', 'cleaned', 'channelRevoked', 'providerReceipt')
     state(
       r.provider === 'aliyun' &&
@@ -193,7 +201,7 @@ export class Workspace extends RuntimePart {
       )
     state(until > now && r.expires_ms > now + 1000 * r.reserve_seconds)
     changed(
-      this.db.runtime.runtimeHandback({
+      this.#runtimeStore.runtimeHandback({
         holdUntilMs: until,
         tenantId: a.tenant,
         spaceId: space(a),
@@ -209,14 +217,14 @@ export class Workspace extends RuntimePart {
     return { state: 'done', holdUntil: until, ownerEpoch: r.owner_epoch + 1 }
   }
 
-  release(a: Db03Actor, r: Views['RuntimeActiveView'], input: Json) {
+  release(a: Actor, r: Views['RuntimeActiveView'], input: Json) {
     state(r.state === 'releasing')
     if ('dispatch' in input) {
       shape(input, 'ticket', 'requestId', 'dispatch')
       state(r.provider === 'aliyun' && bool(input, 'dispatch'))
       const key = r.resource_key
       const intent = found(
-        this.db.runtime.runtimeOwned({ tenantId: a.tenant, spaceId: space(a), resourceKey: key }),
+        this.#runtimeStore.runtimeOwned({ tenantId: a.tenant, spaceId: space(a), resourceKey: key }),
       )
       state(
         intent.owner_kind === 'cleaning' &&
@@ -227,7 +235,7 @@ export class Workspace extends RuntimePart {
       const first = intent.dispatched_ms == null
       if (first)
         changed(
-          this.db.runtime.runtimeDispatchCleanup({
+          this.#runtimeStore.runtimeDispatchCleanup({
             dispatchedMs: Date.now(),
             tenantId: a.tenant,
             spaceId: space(a),

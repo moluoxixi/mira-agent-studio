@@ -112,14 +112,14 @@
 
 - [协作选择](../../../../apps/web/src/modules/workbench/agent/components/DraftResources/index.vue)　`apps/web/src/modules/workbench/agent/components/DraftResources/index.vue`
 - [A2A 管理](../../../../apps/web/src/modules/resources/a2a/pages/platform/index.vue)　`apps/web/src/modules/resources/a2a/pages/platform/index.vue`
-- [Java 协作](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Collaboration.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Collaboration.java`
-- [Hono 协作](../../../../apps/api-hono/src/modules/collaboration/public.ts)　`apps/api-hono/src/modules/collaboration/public.ts`
-- [Java 子运行](../../../../apps/api-java/src/main/java/io/mira/platform/Db03ChildRuns.java)　`apps/api-java/src/main/java/io/mira/platform/Db03ChildRuns.java`
+- [Java 协作](../../../../apps/api-java/src/main/java/io/mira/platform/collaboration/Collaboration.java)　`apps/api-java/src/main/java/io/mira/platform/collaboration/Collaboration.java`
+- [Hono 协作](../../../../apps/api-hono/src/modules/collaboration/collaboration.ts)　`apps/api-hono/src/modules/collaboration/collaboration.ts`
+- [Java 子运行](../../../../apps/api-java/src/main/java/io/mira/platform/collaboration/ChildRuns.java)　`apps/api-java/src/main/java/io/mira/platform/collaboration/ChildRuns.java`
 - [Hono 子运行](../../../../apps/api-hono/src/modules/collaboration/children.ts)　`apps/api-hono/src/modules/collaboration/children.ts`
-- [Java 入站](../../../../apps/api-java/src/main/java/io/mira/platform/Db03A2aInbound.java)　`apps/api-java/src/main/java/io/mira/platform/Db03A2aInbound.java`
+- [Java 入站](../../../../apps/api-java/src/main/java/io/mira/platform/a2a/A2aInbound.java)　`apps/api-java/src/main/java/io/mira/platform/a2a/A2aInbound.java`
 - [Hono 入站](../../../../apps/api-hono/src/modules/a2a/inbound.ts)　`apps/api-hono/src/modules/a2a/inbound.ts`
-- [Java 委托](../../../../apps/api-java/src/main/java/io/mira/platform/Db03A2a.java)　`apps/api-java/src/main/java/io/mira/platform/Db03A2a.java`
-- [Hono 委托](../../../../apps/api-hono/src/modules/a2a/public.ts)　`apps/api-hono/src/modules/a2a/public.ts`
+- [Java 委托](../../../../apps/api-java/src/main/java/io/mira/platform/a2a/A2a.java)　`apps/api-java/src/main/java/io/mira/platform/a2a/A2a.java`
+- [Hono 委托](../../../../apps/api-hono/src/modules/a2a/a2a.ts)　`apps/api-hono/src/modules/a2a/a2a.ts`
 - [委托回归](../../../../tests/platform/db03-a2a.test.mjs)　`tests/platform/db03-a2a.test.mjs`
 
 ---

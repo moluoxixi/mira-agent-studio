@@ -31,7 +31,7 @@
 
 ### 安装与入口
 
-工作区使用 Node.js 24.12 及以上版本，Java 使用 JDK 21 和 Maven 3.9。按[DB03 独立安装](../../../../platform/v1/db03.md)从空目录准备 `MIRA_PLATFORM_CONFIG`、`MIRA_PLATFORM_DB`、安装密钥与见证，先执行 `node platform/tools/db03-manifest.mjs` 验清单。`npm run dev` 仅启 Vue 开发服务。完整工作台按[授权部署与联验](../../../授权部署与联验.md)选择安装。
+工作区使用 Node.js 24.12 及以上版本，Java 使用 JDK 21 和 Maven 3.9。按[DB03 独立安装](../../../../spec/control/db03.md)从空目录准备 `MIRA_PLATFORM_CONFIG`、`MIRA_PLATFORM_DB`、安装密钥与见证，先执行 `node tools/database/db03-manifest.mjs` 验清单。`npm run dev` 仅启 Vue 开发服务。完整工作台按[授权部署与联验](../../../授权部署与联验.md)选择安装。
 
 Java 直接启动默认监听 `127.0.0.1:4310`，通过 `MIRA_PLATFORM_PORT` 设置。Hono 默认监听 `127.0.0.1:4311`，通过 `MIRA_HONO_PORT` 设置。Hono 无安装配置时只提供 `GET /healthz`，指定配置或库路径后两者均须有效。授权演练脚本的 Java、Hono 工作台分别使用 58150 和 58160 端口。独立执行节点使用私有通道，不能暴露为工作台入口。
 
@@ -83,7 +83,7 @@ DB03 恢复要把控制库、原件、外部对象和可信见证作为同一安
 
 工作台、门户及 G 下游分别登记客户端、精确回调、可用受众和最小权限。先验证标准发现、签发者与撤销，按企业需求启用[独立权限产品](../../统一权限系统与接入契约.md)。G 更换包时复核目标与复用范围，清除旧缓存并校验未决原号。恢复先核签发代次和撤权水位，不能从备份找回可用令牌。
 
-以[验收现场](../../../../task/01-identity-and-space.md)核查进程、监听、外连、静态资源摘要与存储。关闭本端时工作台应明确提示服务不可用。禁止把请求转交另一端。构建工具、独立模型、仓储和按协议工作的节点不充当业务代理。
+以[验收现场](../../../tasks/01-identity-and-space.md)核查进程、监听、外连、静态资源摘要与存储。关闭本端时工作台应明确提示服务不可用。禁止把请求转交另一端。构建工具、独立模型、仓储和按协议工作的节点不充当业务代理。
 
 本期一次部署由唯一获准的业务后端承担写入、调度和恢复。先核对契约版本、包版本、空间来源、网关契约及可用环境，再启用指定范围。申报安装独立构建、初始化 DB03、验证和回退。跨后端迁移、热切换和故障自动改投不在本期范围。
 
@@ -106,12 +106,12 @@ DB03 恢复要把控制库、原件、外部对象和可信见证作为同一安
 
 ### 实现入口
 
-- [安装手册](../../../../platform/v1/db03.md)　`platform/v1/db03.md`
+- [安装手册](../../../../spec/control/db03.md)　`spec/control/db03.md`
 - [Java 启动](../../../../apps/api-java/src/main/java/io/mira/platform/Main.java)　`apps/api-java/src/main/java/io/mira/platform/Main.java`
 - [Hono 启动](../../../../apps/api-hono/src/bootstrap/main.ts)　`apps/api-hono/src/bootstrap/main.ts`
-- [Java 见证](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Witness.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Witness.java`
+- [Java 见证](../../../../apps/api-java/src/main/java/io/mira/platform/core/Witness.java)　`apps/api-java/src/main/java/io/mira/platform/core/Witness.java`
 - [Hono 见证](../../../../apps/api-hono/src/modules/core/witness.ts)　`apps/api-hono/src/modules/core/witness.ts`
-- [Java 恢复](../../../../apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRecovery.java)　`apps/api-java/src/main/java/io/mira/platform/Db03GovernanceRecovery.java`
+- [Java 恢复](../../../../apps/api-java/src/main/java/io/mira/platform/governance/GovernanceRecovery.java)　`apps/api-java/src/main/java/io/mira/platform/governance/GovernanceRecovery.java`
 - [Hono 恢复](../../../../apps/api-hono/src/modules/governance/recovery.ts)　`apps/api-hono/src/modules/governance/recovery.ts`
 - [恢复工作台](../../../../apps/web/src/modules/management/recovery/pages/platform/index.vue)　`apps/web/src/modules/management/recovery/pages/platform/index.vue`
 - [执行节点](../../../../apps/executor/src/main.ts)　`apps/executor/src/main.ts`

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { digest } from '../../apps/api/src/domain/core.ts'
-import { publishWorker, retainWorker, workerTag } from '../../scripts/worker-pins.ts'
+import { digest } from '@mira/server/guards'
+import { publishWorker, retainWorker, workerTag } from '../../tools/deploy/worker-pins.ts'
 
 function machine(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'mira-install-'))

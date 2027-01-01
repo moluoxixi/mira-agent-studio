@@ -4,16 +4,18 @@
 
 ## 目录与职责分层
 
-采用 Maven 标准布局，生产包根为 [src/main/java/io/mira/platform/](src/main/java/io/mira/platform/)，新功能按领域拆独立小写子包（如 `knowledge/`、`model/`、`agents/`、`sharing/`、`staff/`、`governance/`、`sites/`）：
+采用 Maven 标准布局，生产包根为 [src/main/java/io/mira/platform/](src/main/java/io/mira/platform/)，根包只保留 `Main.java`。HTTP 装配放在 `http`，安装与执行放在 `core`，共用协议放在 `protocol`。其余业务按[仓储归属](../../.agents/rules/data-access.md#ownership)分包。
 
 | 层次 | 位置与强约束 |
 | --- | --- |
 | HTTP 装配与协议层 | [Main.java](src/main/java/io/mira/platform/Main.java) 与各入口处理器只负责解析输入（复用 [Json.java](src/main/java/io/mira/platform/protocol/Json.java)、[Fields.java](src/main/java/io/mira/platform/protocol/Fields.java)）、鉴权上下文提取、错误转换（[Failure.java](src/main/java/io/mira/platform/protocol/Failure.java)）与响应序列化，不写 SQL 或供应商协议细节 |
-| 领域服务与权限层 | 按领域归属组织（如 [Db03Knowledge.java](src/main/java/io/mira/platform/Db03Knowledge.java)、[Db03Jobs.java](src/main/java/io/mira/platform/Db03Jobs.java)），全部依赖经构造器显式注入。每个入口先验身份、租户、资源范围与撤权水位，再执行业务状态机 |
-| 存储与事务层 | 各领域以 Java 不可变查询、命令和结果对象调用仓储。按[对象化规范](../../.agents/rules/data-access.md)组合类型化谓词和投影，复用 [Database.java](src/main/java/io/mira/platform/Database.java) 的连接、Spring JDBC 事务及受控参数化执行。生成仓储只依赖 [BoundStatements](src/main/java/io/mira/platform/BoundStatements.java)，不得暴露执行器、数据库或原始结果集。租户与安装上下文独立 |
+| 领域服务与权限层 | 按领域归属组织（如 [Knowledge.java](src/main/java/io/mira/platform/knowledge/Knowledge.java)、[Jobs.java](src/main/java/io/mira/platform/jobs/Jobs.java)），全部依赖经构造器显式注入。每个入口先验身份、租户、资源范围与撤权水位，再执行业务状态机 |
+| 存储与事务层 | 各领域以 Java 不可变查询、命令和结果对象调用仓储。按[对象化规范](../../.agents/rules/data-access.md)组合类型化谓词和投影，复用 [Database.java](src/main/java/io/mira/platform/core/Database.java) 的连接、Spring JDBC 事务及受控参数化执行。生成的 `*Store` 仅同包可见，只依赖 [BoundStatements](src/main/java/io/mira/platform/core/BoundStatements.java)，不得暴露执行器、数据库或原始结果集。租户与安装上下文独立 |
 | 外部协议适配层 | 独立放在所属业务子包（如 `knowledge/Provider.java`、`Products.java`），供应商专有字段绝不透传至 HTTP 入口或数据库主表 |
-| 共享契约与迁移 | 平台 v1 协议见[独立安装](../../platform/v1/db03.md)，有序迁移以 [DB03 清单](../../platform/v1/migrations/db03/manifest.json)为准。空库、同版重开、受信恢复与拒绝错误摘要必测 |
+| 共享契约与迁移 | 共享[能力依赖图](../../spec/control/capabilities.json)，配置见[独立安装](../../spec/control/db03.md)，有序迁移以 [DB03 清单](../../spec/control/manifest.json)为准。空库、同版重开、受信恢复与拒绝错误摘要必测 |
 | 自动化测试 | [src/test/java/io/mira/platform/](src/test/java/io/mira/platform/) 镜像生产包路径以 `*Test.java` 命名；跨进程接口样例归 [tests/platform/](../../tests/platform/) |
+
+[业务装配](src/main/java/io/mira/platform/http/BusinessModules.java)只向使用者注入所需能力。调用方通过领域方法读取[只读投影](src/main/java/io/mira/platform/projection/Projections.java)或提交具体命令。生成查询、命令和仓储均留在所属包，禁止放入公共签名。
 
 ## 工程强约束
 

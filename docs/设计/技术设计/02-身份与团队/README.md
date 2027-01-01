@@ -80,16 +80,16 @@ Mira 从受信配置发现企业 OIDC 服务，核对签发方与回调，使用
 | 手动创建 | 获授权管理员创建空间，指定负责人，从已核用户中加入或移出成员 | 无企业组织接口也能操作。企业推送不写入，身份停用仍优先 |
 | 企业消息同步 | 只收 SP-1 的空间与成员事实，核来源、事件号、模式代次、修订和完整性。角色仍由 Mira 分配 | 禁止人工增删、目录拉取或自动降级。缺口、冲突、过期封闭受影响范围，等企业补发 |
 
-切换前核完整映射、截止证明、名单差异及负责人。设置与成员同代次生效，旧消息不能复权。明确撤销即阻断，先收后用时区分接收与应用状态。详见[专项验收](../../../../task/01-identity-and-space.md)。
+切换前核完整映射、截止证明、名单差异及负责人。设置与成员同代次生效，旧消息不能复权。明确撤销即阻断，先收后用时区分接收与应用状态。详见[专项验收](../../../tasks/01-identity-and-space.md)。
 
 ### 实现入口
 
 - [企业登录](../../../../apps/web/src/modules/settings/access/components/EnterpriseLogin/index.vue)　`apps/web/src/modules/settings/access/components/EnterpriseLogin/index.vue`
-- [Java 身份](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Identity.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Identity.java`
+- [Java 身份](../../../../apps/api-java/src/main/java/io/mira/platform/access/Identity.java)　`apps/api-java/src/main/java/io/mira/platform/access/Identity.java`
 - [Hono 身份](../../../../apps/api-hono/src/modules/access/identity.ts)　`apps/api-hono/src/modules/access/identity.ts`
-- [Java 授权](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Authority.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Authority.java`
+- [Java 授权](../../../../apps/api-java/src/main/java/io/mira/platform/access/Authority.java)　`apps/api-java/src/main/java/io/mira/platform/access/Authority.java`
 - [Hono 授权](../../../../apps/api-hono/src/modules/access/authority.ts)　`apps/api-hono/src/modules/access/authority.ts`
-- [Java 空间](../../../../apps/api-java/src/main/java/io/mira/platform/Db03Spaces.java)　`apps/api-java/src/main/java/io/mira/platform/Db03Spaces.java`
+- [Java 空间](../../../../apps/api-java/src/main/java/io/mira/platform/access/Spaces.java)　`apps/api-java/src/main/java/io/mira/platform/access/Spaces.java`
 - [Hono 空间](../../../../apps/api-hono/src/modules/access/spaces.ts)　`apps/api-hono/src/modules/access/spaces.ts`
 - [成员和责任人](../../../../apps/web/src/modules/settings/team/pages/platform/index.vue)　`apps/web/src/modules/settings/team/pages/platform/index.vue`
 - [登录回归](../../../../tests/platform/db03-identity.test.mjs)　`tests/platform/db03-identity.test.mjs`

@@ -1,14 +1,15 @@
-import { Failure, type Database, type Db03Actor, type Json } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
-import type { GovernanceJobs, GovernanceModel } from './services.ts'
-import { Retest } from './retest.ts'
-import { Recovery } from './recovery.ts'
-import { Quality } from './quality.ts'
+import type { Access } from '../access/public.ts'
+import { Failure, type Actor, type Database, type Json } from '../core/public.ts'
 import { GovernanceLog } from './log.ts'
-import { Trace } from './trace.ts'
+import { Quality } from './quality.ts'
+import { Recovery } from './recovery.ts'
 import { Reminders } from './reminders.ts'
+import { Retest } from './retest.ts'
+import type { GovernanceJobs, GovernanceModel } from './services.ts'
+import { type RecoverySources, type TraceSources } from './services.ts'
+import { Trace } from './trace.ts'
 
-export class Db03Governance {
+export class Governance {
   static readonly ROUTES = {
     log: ['read', 'export', 'exportReceipt'],
     quality: ['submit', 'list', 'review', 'retest', 'history', 'run'],
@@ -23,19 +24,26 @@ export class Db03Governance {
   private readonly log: GovernanceLog
   private readonly trace: Trace
   private readonly reminders: Reminders
-  constructor(db: Database, access: Db03Access, models: GovernanceModel, jobs: GovernanceJobs) {
+  constructor(
+    db: Database,
+    access: Access,
+    models: GovernanceModel,
+    jobs: GovernanceJobs,
+    audit: TraceSources,
+    inputs: RecoverySources,
+  ) {
     if (!models || !jobs) throw Failure.invalid()
-    this.recovery = new Recovery(db, access)
+    this.recovery = new Recovery(db, access, inputs)
     this.quality = new Quality(db, access, jobs)
     this.retest = new Retest(db, access, models, jobs)
-    this.log = new GovernanceLog(db, access, jobs)
-    this.trace = new Trace(db, access, jobs)
+    this.log = new GovernanceLog(db, access, jobs, audit)
+    this.trace = new Trace(db, access, jobs, audit)
     this.reminders = new Reminders(db, access)
   }
   tick() {
     this.recovery.tick()
   }
-  async handle(actor: Db03Actor, op: string, input: Json) {
+  async handle(actor: Actor, op: string, input: Json) {
     if (op.startsWith('notices.') && Object.hasOwn(input, 'channel'))
       return this.reminders.handle(actor, op, input)
     if (['governance.search', 'governance.trace', 'governance.traceExport', 'notices.tasks'].includes(op))

@@ -78,7 +78,7 @@ test('T50 | tied drafts and releases use scoped, revision-bound pages and filter
   f.sql((db) => {
     db.prepare('UPDATE m_agent_draft SET changed_ms=?').run(ms)
     db.prepare('UPDATE m_agent_release SET published_ms=?').run(ms)
-    const queries = readFileSync(join(f.dir, 'platform/v1/migrations/db03/release/statements.sql'), 'utf8')
+    const queries = readFileSync(join(f.dir, 'spec/control/domains/release/statements.sql'), 'utf8')
     for (const [key, index, args] of [
       ['agent.drafts', 'ix_agent_draft_page', ['north', 'sales', 'admin', ms, 'd22', 21]],
       ['agent.versions', 'ix_agent_release_page', ['north', 'sales', 'active', ms, agentId, 22, 21]],

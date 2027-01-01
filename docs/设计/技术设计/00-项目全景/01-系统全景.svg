@@ -54,7 +54,7 @@ text{font-family:"PingFang SC","Source Han Sans SC","Noto Sans CJK SC","Microsof
 <path stroke="#48617f" stroke-width="1.5" d="M514 330v96M1006 330v96"/>
 <text x="538" y="348" class="h inv">正式控制面 · apps/api-java</text>
 <text x="538" y="384" class="t ice">默认 :58150 · 空间 · 多版本 · 任务 · 双租约</text>
-<text x="538" y="418" class="muted">api-hono (:4311) 仅骨架 · apps/api 留 TS 业务库</text>
+<text x="538" y="418" class="muted">Hono :4311 · 独立 DB03 · 共用 spec/control</text>
 <text x="1030" y="348" class="h inv">MCP 统一授权网关 · gateway</text>
 <text x="1030" y="384" class="t ice">逐次验权 · I6 适配包 · 读默认 C 复用</text>
 <text x="1030" y="418" class="muted">独立部署建库 · Mira 停机外部照常办理</text>
@@ -104,21 +104,21 @@ text{font-family:"PingFang SC","Source Han Sans SC","Noto Sans CJK SC","Microsof
 <text x="22" y="38" class="h">DB03 数据模型与审计</text>
 <text x="22" y="76" class="t">逻辑 185 项：Mira 171 + 网关独立库 14</text>
 <text x="22" y="112" class="small">常规 153 + 条件 14（未开放不建表）+ 见证/节点 4</text>
-<text x="22" y="140" class="small">物理表按职责合并，空库首装不带旧 team_id</text>
+<text x="22" y="140" class="small">物理表按职责合并，空库首装按能力建表</text>
 </g>
 <g transform="translate(540 860)">
 <rect width="440" height="156" rx="14" fill="#e6f5f2" stroke="#a6d8d1" stroke-width="1.7"/>
 <text x="22" y="38" class="h">执行节点与沙箱 · apps/executor</text>
-<text x="22" y="76" class="t">Codex / DSH 运行在沙箱，依赖 @mira/runner</text>
+<text x="22" y="76" class="t">沙箱运行 Codex / DSH · @mira/runner</text>
 <text x="22" y="112" class="tag">固定目录只存文件与历史，零业务 Token</text>
 <text x="22" y="140" class="small">沙箱仅持受限调用引用，不可直连企业换票端</text>
 </g>
 <g transform="translate(1032 860)">
 <rect width="440" height="156" rx="14" class="box"/>
 <text x="22" y="38" class="h">外部能力与企业业务系统</text>
-<text x="22" y="76" class="t">模型（云端 / llama.cpp）· 知识（RAGFlow/Dify/FastGPT）</text>
+<text x="22" y="76" class="small">云端 / llama.cpp · RAGFlow、Dify、FastGPT</text>
 <text x="22" y="112" class="small">企业仓储 / ERP / OA 始终保有最终业务裁决权</text>
-<text x="22" y="140" class="small">共享包 @mira/contracts 与 @mira/domain 多端复用</text>
+<text x="22" y="140" class="small">多端共用 @mira/contracts 与 @mira/domain</text>
 </g>
 
 <text x="48" y="1062" class="small">阅读提示　单次任务调用多次 MCP 时，逐笔决策、内部最终回验与业务端鉴权不可省略；I6 取票（默认 C）与低风险读核权证据可按策略独立降压。</text>

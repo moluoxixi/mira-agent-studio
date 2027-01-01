@@ -1,12 +1,12 @@
-import { Database, Failure, id, shape, type Db03Actor, type Json } from '../modules/core/public.ts'
+import { Database, Failure, id, shape, type Actor, type Json } from '../modules/core/public.ts'
 import type { TrialCall, TrialDelivery } from '../modules/release/public.ts'
 
-type Pending = { actor: Db03Actor; runId: string; receive: () => void }
+type Pending = { actor: Actor; runId: string; receive: () => void }
 
 export class TrialEvents {
   private readonly receipts = new Map<string, Pending>()
 
-  confirm(actor: Db03Actor, input: Json) {
+  confirm(actor: Actor, input: Json) {
     shape(input, 'runId', 'receiptId')
     const pending = this.receipts.get(id(input, 'receiptId'))
     if (
@@ -24,7 +24,7 @@ export class TrialEvents {
     return { runId: pending.runId, received: true }
   }
 
-  async serve(request: Request, actor: Db03Actor, trial: TrialCall) {
+  async serve(request: Request, actor: Actor, trial: TrialCall) {
     const format = request.headers
       .get('accept')
       ?.split(',')

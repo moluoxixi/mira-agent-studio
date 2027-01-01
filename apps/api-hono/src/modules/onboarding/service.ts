@@ -1,5 +1,4 @@
-import type { Db03Access } from '../access/public.ts'
-import { type Db03Enterprise, management } from '../enterprise/public.ts'
+import type { Access } from '../access/public.ts'
 import {
   Failure,
   bool,
@@ -9,14 +8,17 @@ import {
   positive,
   shape,
   space,
-  type Db03Actor,
+  type Actor,
   type Database,
   type Json,
   type Routes,
 } from '../core/public.ts'
+import { management, type Enterprise } from '../enterprise/public.ts'
+import { OnboardingStore } from './store.generated.ts'
 
 // A local reservation is not a successful publication. The gateway owns the version and receipt.
-export class Db03Onboarding {
+export class Onboarding {
+  readonly #onboardingStore: OnboardingStore
   static readonly ROUTES: Routes = {
     onboarding: [
       'importTools',
@@ -28,16 +30,17 @@ export class Db03Onboarding {
     ],
   }
   private readonly db: Database
-  private readonly access: Db03Access
-  private readonly enterprise: Db03Enterprise
+  private readonly access: Access
+  private readonly enterprise: Enterprise
 
-  constructor(db: Database, access: Db03Access, enterprise: Db03Enterprise) {
+  constructor(db: Database, access: Access, enterprise: Enterprise) {
+    this.#onboardingStore = new OnboardingStore(db)
     this.db = db
     this.access = access
     this.enterprise = enterprise
   }
 
-  private scope(a: Db03Actor, requestId: string) {
+  private scope(a: Actor, requestId: string) {
     const spaceId = space(a)
     return {
       tenantId: a.tenant,
@@ -48,7 +51,7 @@ export class Db03Onboarding {
       membershipEpoch: this.access.member(a, spaceId),
     }
   }
-  private require(a: Db03Actor, operation: string, input: Json) {
+  private require(a: Actor, operation: string, input: Json) {
     this.access.require(a, operation)
     this.access.require(a, 'enterprise.read')
     if (operation === 'onboarding.verifyTools' && 'imported' in input)
@@ -66,7 +69,7 @@ export class Db03Onboarding {
     if (operation === 'onboarding.readResult') {
       if ('requestId' in input) {
         shape(input, 'requestId')
-        const row = found(this.db.onboarding.onboardingRequest(this.scope(a, id(input, 'requestId'))))
+        const row = found(this.#onboardingStore.onboardingRequest(this.scope(a, id(input, 'requestId'))))
         this.access.require(a, 'onboarding.' + row.operation)
         if (row.operation === 'reviewOrder') {
           this.access.require(a, 'enterprise.review')
@@ -89,7 +92,7 @@ export class Db03Onboarding {
     this.access.require(a, right)
   }
 
-  async handle(a: Db03Actor, operation: string, input: Json) {
+  async handle(a: Actor, operation: string, input: Json) {
     const endpoint = this.enterprise.endpoint(a)
     const op = operation.slice('onboarding.'.length)
     if (op !== 'readResult') {
@@ -101,8 +104,8 @@ export class Db03Onboarding {
         () => {
           this.require(a, operation, input)
           const scope = this.scope(a, requestId)
-          if (this.db.onboarding.onboardingRequest(scope)) throw new Failure(409, 'SUBMISSION_CONFLICT')
-          changed(this.db.onboarding.onboardingReserve({ ...scope, operation: op, createdMs: Date.now() }))
+          if (this.#onboardingStore.onboardingRequest(scope)) throw new Failure(409, 'SUBMISSION_CONFLICT')
+          changed(this.#onboardingStore.onboardingReserve({ ...scope, operation: op, createdMs: Date.now() }))
           return { requestId }
         },
         operation,
@@ -120,7 +123,7 @@ export class Db03Onboarding {
         const callId = id(input, 'callId'),
           tenantId = a.tenant,
           spaceId = space(a)
-        const row = found(this.db.enterprise.enterpriseCall({ tenantId, callId }))
+        const row = found(this.enterprise.callForReview({ tenantId, callId }))
         if (
           spaceId !== row.space_id ||
           endpoint.client !== row.installation_ref ||
@@ -129,7 +132,7 @@ export class Db03Onboarding {
         )
           throw Failure.invisible()
         const pending = found(
-          this.db.onboarding.onboardingPending({
+          this.#onboardingStore.onboardingPending({
             tenantId,
             spaceId,
             callId,

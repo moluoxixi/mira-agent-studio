@@ -1,29 +1,26 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decodeFrame, encodeFrame, parseCursor, type JobEvent } from './events.ts'
+import { isProgressPage, progressFrame } from './platform.ts'
 
-test('任务事件游标只接受可精确表示的十进制非负整数', () => {
-  for (const s of ['', '01', '-1', '1e2', '1.0', '9007199254740992', ' 0'])
-    assert.equal(parseCursor(s), undefined)
-  for (const n of [0, 9, Number.MAX_SAFE_INTEGER]) assert.equal(parseCursor(String(n)), n)
+const item = { seq: 8, attemptId: 'first', type: 'running', occurredMs: 5 }
+function frame(id: string) {
+  return 'event: running\r\nid: ' + id + '\r\ndata: ' + JSON.stringify(item)
+}
+
+test('进度帧只接受精确匹配的正整数游标，心跳不推进进度', () => {
+  assert.deepEqual(progressFrame(frame('8'), 'job'), { name: 'progress', data: item })
+  assert.equal(progressFrame(': ping', 'job'), undefined)
+  for (const id of ['', '0', '-1', '08', '8e0', '8.0', '8 ', '9007199254740992', '7'])
+    assert.throws(() => progressFrame(frame(id), 'job'))
+  assert.throws(() => progressFrame(frame('8') + '\nid: 8', 'job'))
+  assert.throws(() => progressFrame(frame('8').replace('event: running', 'event: done'), 'job'))
 })
-test('事件记录可通过 SSE 往返，心跳和未识别的事件不影响游标', () => {
-  const event: JobEvent = {
-    job: '任务',
-    session: 's',
-    id: 'id',
-    seq: 8,
-    status: 'done',
-    attempt: 1,
-    at: 5,
-    type: 'done',
-  }
-  const frame = encodeFrame('job', event, event.seq)
-  assert.deepEqual(decodeFrame(frame), { name: 'job', data: event })
-  assert.equal(decodeFrame(': ping'), undefined)
-  assert.equal(decodeFrame('event: future\ndata: abc'), undefined)
-  assert.deepEqual(decodeFrame('event: answer\r\ndata: {\r\ndata: "text":"你好"}')?.data, { text: '你好' })
-  assert.throws(() => decodeFrame(frame.replace('id: 8', 'id: 7')))
-  assert.throws(() => decodeFrame('event: reset\ndata: {"oldest":-1}'))
-  assert.throws(() => decodeFrame('event: job\ndata: {"job":"s","seq":"1"}'))
+
+test('续接页必须承接已确认游标，不能跳号、重放或用缺少快照的重置覆盖记录', () => {
+  const page = { lastSeq: 8, terminal: false, items: [item] }
+  assert.ok(isProgressPage(page, 'job', 7))
+  assert.ok(!isProgressPage(page, 'job', 6))
+  assert.ok(!isProgressPage(page, 'job', 8))
+  assert.ok(!isProgressPage({ ...page, reset: true, items: [] }, 'job', 7))
+  assert.ok(isProgressPage({ ...page, items: [] }, 'job', 8))
 })

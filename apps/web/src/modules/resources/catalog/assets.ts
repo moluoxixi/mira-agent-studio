@@ -1,4 +1,4 @@
-import { skillFilesIssue } from '@mira/domain/skill-files'
+import { skillFilesIssue } from '@mira/skills/files'
 
 export type Kind = 'skill' | 'soul'
 export type Asset = {

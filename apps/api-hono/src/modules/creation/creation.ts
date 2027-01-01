@@ -1,12 +1,10 @@
+import { isBrief, restrictedActions, retainedLimits } from '@mira/contracts/agent-brief'
 import type { AgentSample } from '@mira/contracts/agent-studio'
-import { isBrief, retainedLimits, restrictedActions } from '@mira/contracts/agent-brief'
 import type { CreationReceipt } from '@mira/contracts/creation'
-import type { Db03Access } from '../access/public.ts'
-import type { Db03Budget } from '../budget/public.ts'
-import { management } from '../enterprise/public.ts'
-import type { Db03Model, ModelBinding } from '../model/public.ts'
-import type { Db03Agents } from '../release/public.ts'
-import { plain, type Db03Content } from '../content/public.ts'
+import type { Access } from '../access/public.ts'
+import type { Budget } from '../budget/public.ts'
+import { plain, type Content } from '../content/public.ts'
+import type { Views } from '../core/public.ts'
 import {
   Failure,
   amount,
@@ -24,11 +22,14 @@ import {
   space,
   string,
   write,
+  type Actor,
   type Database,
-  type Db03Actor,
   type Json,
   type Routes,
 } from '../core/public.ts'
+import { management } from '../enterprise/public.ts'
+import type { ModelBinding, ModelService } from '../model/public.ts'
+import type { Agents } from '../release/public.ts'
 import {
   decision,
   fields,
@@ -50,8 +51,10 @@ import {
   rememberSkill,
   type SkillBase,
 } from './skill.ts'
+import { CreationStore } from './store.generated.ts'
 
-type Head = NonNullable<ReturnType<Database['creation']['creationGet']>>
+type PlanScope = ReturnType<Creation['planScope']>
+type Head = Views['CreationGetView']
 type Session = { creationId: string; row: Head; state: State; base?: Base; skill?: SkillBase }
 function draftId(state: State) {
   // MCP has no saved draft. Scope pending deliveries to the same reviewed request.
@@ -64,23 +67,25 @@ function outdated({ base, skill, state }: Session) {
 }
 type Phase = 'editing' | 'reserved' | 'generating' | 'completed' | 'cancelled'
 
-export class Db03Creation {
+export class Creation {
+  readonly #creationStore: CreationStore
   static readonly ROUTES: Routes = { creation: ['start', 'read', 'revise', 'cancel', 'generate', 'accept'] }
   private readonly db: Database
-  private readonly access: Db03Access
-  private readonly budget: Db03Budget
-  private readonly models: Db03Model
-  private readonly agents: Db03Agents
-  private readonly content: Db03Content
+  private readonly access: Access
+  private readonly budget: Budget
+  private readonly models: ModelService
+  private readonly agents: Agents
+  private readonly content: Content
 
   constructor(
     db: Database,
-    access: Db03Access,
-    budget: Db03Budget,
-    models: Db03Model,
-    agents: Db03Agents,
-    content: Db03Content,
+    access: Access,
+    budget: Budget,
+    models: ModelService,
+    agents: Agents,
+    content: Content,
   ) {
+    this.#creationStore = new CreationStore(db)
     this.db = db
     this.access = access
     this.budget = budget
@@ -89,7 +94,7 @@ export class Db03Creation {
     this.content = content
   }
 
-  async handle(a: Db03Actor, op: string, input: Json) {
+  async handle(a: Actor, op: string, input: Json) {
     const creationId = id(input, 'creationId')
     if (op === 'creation.read')
       return this.db.transaction(() => {
@@ -109,7 +114,7 @@ export class Db03Creation {
     return receipt
   }
 
-  private scope(a: Db03Actor, creationId: string) {
+  planScope(a: Actor, creationId: string) {
     const spaceId = space(a)
     return {
       tenantId: a.tenant,
@@ -120,7 +125,7 @@ export class Db03Creation {
       membershipEpoch: this.access.member(a, spaceId),
     }
   }
-  private target(a: Db03Actor, state: State) {
+  private target(a: Actor, state: State) {
     if (state.kind === 'skill') this.access.require(a, 'skills.save')
     if (state.kind === 'mcp') {
       if (!this.db.enabled('onboarding')) throw Failure.unavailable()
@@ -132,8 +137,8 @@ export class Db03Creation {
     const draft = found(state.draft)
     return this.agents.creationDraft(a, draft.agentId, draft.draftId)
   }
-  private load(a: Db03Actor, creationId: string): Session {
-    const row = found(this.db.creation.creationGet(this.scope(a, creationId)))
+  private load(a: Actor, creationId: string): Session {
+    const row = found(this.#creationStore.creationGet(this.planScope(a, creationId)))
     const state = this.access.content(a, 'creation', row.content_id) as State
     if (row.kind !== state.kind || (row.origin_key && !row.billing)) throw Failure.unavailable()
     return {
@@ -144,7 +149,7 @@ export class Db03Creation {
       skill: state.skillDraft && this.content.skillDraft(a, state.skillDraft.id),
     }
   }
-  verifySample(a: Db03Actor, agent: string, sample: AgentSample) {
+  verifySample(a: Actor, agent: string, sample: AgentSample) {
     this.access.require(a, 'creation.read')
     const { creationId, batch, index } = found(sample.origin)
     const progress: Json = this.progress(a, this.load(a, creationId))
@@ -164,7 +169,7 @@ export class Db03Creation {
     )
       throw Failure.mismatch()
   }
-  planning(a: Db03Actor, creationId: string) {
+  planning(a: Actor, creationId: string) {
     this.access.require(a, 'creation.read')
     const session = this.load(a, creationId)
     const { row, base, state } = session
@@ -179,7 +184,7 @@ export class Db03Creation {
   }
 
   private append(
-    a: Db03Actor,
+    a: Actor,
     creationId: string,
     expectedRevision: number,
     state: State,
@@ -189,8 +194,8 @@ export class Db03Creation {
   ): CreationReceipt {
     const contentId = this.access.putContent(a, 'creation', state)
     changed(
-      this.db.creation.creationAppend({
-        ...this.scope(a, creationId),
+      this.#creationStore.creationAppend({
+        ...this.planScope(a, creationId),
         expectedRevision,
         kind: state.kind,
         contentId,
@@ -209,7 +214,7 @@ export class Db03Creation {
       ...(batch && origin && { batch, origin }),
     }
   }
-  private change(a: Db03Actor, op: string, input: Json, creationId: string): CreationReceipt {
+  private change(a: Actor, op: string, input: Json, creationId: string): CreationReceipt {
     if (op === 'creation.start') {
       const state = initial(input),
         base = this.target(a, state)
@@ -366,7 +371,7 @@ export class Db03Creation {
       row.origin_key,
     )
   }
-  private binding(a: Db03Actor, state: State, modelId: string, modelVersion: number): ModelBinding {
+  private binding(a: Actor, state: State, modelId: string, modelVersion: number): ModelBinding {
     return {
       source: space(a),
       agent: state.draft?.agentId ?? '',
@@ -374,7 +379,7 @@ export class Db03Creation {
       version: modelVersion,
     }
   }
-  private authorize(a: Db03Actor, state: State) {
+  private authorize(a: Actor, state: State) {
     this.access.require(a, 'creation.generate')
     this.access.require(a, 'models.use')
     const model = found(state.model)
@@ -383,7 +388,7 @@ export class Db03Creation {
     if (grant.revision !== model.grant) throw Failure.forbidden()
     return binding
   }
-  private prepare(a: Db03Actor, session: Session, input: Json) {
+  private prepare(a: Actor, session: Session, input: Json) {
     const { row, state, creationId } = session
     write(input, 'creationId', 'step', 'modelId', 'modelVersion', ...(state.draft ? ['focus'] : []))
     if ('focus' in input) {
@@ -394,9 +399,9 @@ export class Db03Creation {
       modelVersion = positive(input, 'modelVersion')
     const binding = this.binding(a, state, modelId, modelVersion)
     const grant = this.models.authorize(a, binding, 'creation')
-    const model = found(this.db.creation.creationModel({ tenantId: a.tenant, modelId, modelVersion }))
+    const model = found(this.#creationStore.creationModel({ tenantId: a.tenant, modelId, modelVersion }))
     // A new creation number cannot bypass a pending delivery of the same draft.
-    const pending = this.db.creation.creationPending({
+    const pending = this.#creationStore.creationPending({
       tenantId: a.tenant,
       spaceId: space(a),
       actor: a.actor,
@@ -430,7 +435,7 @@ export class Db03Creation {
   private expired({ row, state }: Session) {
     return Date.now() >= (row.billing === 'held' ? found(row.send_deadline) : found(state.model).expiresMs)
   }
-  private async send(a: Db03Actor, receipt: CreationReceipt) {
+  private async send(a: Actor, receipt: CreationReceipt) {
     // A replay may resume a confirmed command interrupted before the model transaction.
     // Once that transaction has marked the call sent, only its original receipt is read.
     const check = () => {
@@ -458,7 +463,7 @@ export class Db03Creation {
         throw error
     }
   }
-  private answer(a: Db03Actor, session: Session, preview = false) {
+  private answer(a: Actor, session: Session, preview = false) {
     const { row, state } = session
     if (
       (row.phase !== 'generating' && !(preview && row.phase === 'completed')) ||
@@ -471,7 +476,7 @@ export class Db03Creation {
     const output = this.access.content(a, 'generation', found(row.response_id))
     return string(output, 'answer')
   }
-  private progress(a: Db03Actor, session: Session) {
+  private progress(a: Actor, session: Session) {
     const { row, state, base, creationId } = session
     const { kind, goal, forbidden, draft, confirmed } = state
     const result: Json = {
@@ -542,5 +547,35 @@ export class Db03Creation {
       if (!(error instanceof Failure)) throw error
       return { ...result, state: 'failed' }
     }
+  }
+
+  latestPlan(key: PlanScope) {
+    return this.#creationStore.matchingLatest(key)
+  }
+  adoptions(key: PlanScope, planId: string) {
+    const { tenantId, spaceId, actor: author, creationId } = key
+    return this.#creationStore.creationAdoptions({ tenantId, spaceId, author, creationId, planId })
+  }
+  confirmed(key: PlanScope, requirementId: string, kind: string) {
+    return this.#creationStore.creationConfirmed({ ...key, requirementId, kind })
+  }
+  recordPlan(
+    key: PlanScope,
+    requirementRevision: number,
+    planId: string,
+    base: { revision: number; draftRevision: number },
+    contentId: string,
+  ) {
+    changed(
+      this.#creationStore.matchingRecord({
+        ...key,
+        requirementRevision,
+        planId,
+        creationRevision: base.revision,
+        draftRevision: base.draftRevision,
+        contentId,
+        createdMs: Date.now(),
+      }),
+    )
   }
 }

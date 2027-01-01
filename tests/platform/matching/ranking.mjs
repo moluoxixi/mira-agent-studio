@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { catalogScores, catalogText } from '@mira/domain/catalog-search'
+import { catalogScores, catalogText } from '@mira/api-hono/modules/catalog/search'
 import { fingerprint, hex, limits } from './corpus.mjs'
 import { visible } from './fixture.mjs'
 

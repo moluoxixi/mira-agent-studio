@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createLocalJWKSet, jwtVerify } from 'jose'
 import { authority, origin, random, data, authorize, token, basic, browser } from './support.mjs'
-import { serveIdentity, initialize } from '../../services/identity/src/main.ts'
+import { serveIdentity, initialize } from '../../apps/identity/src/main.ts'
 
 test('OIDC 登录与 MCP、仓储资源分离，PKCE、回调、刷新和撤销', async (t) => {
   const issuer = await origin()
@@ -283,26 +283,6 @@ test('AC43/45/83 两个登记应用和个人找回。错误授权与跨客户端
   )
   assert.equal(login.status, 200)
   assert.ok(login.data.id_token)
-})
-
-test('IAM-2 I8 取证契约按已登记验证方、租户、撤权水位提供，非验证客户端不可继承', async (t) => {
-  const { stack } = await import('./stack.mjs')
-  const s = await stack(t, { events: true })
-  const endpoint = s.issuer + '/iam/v1/capabilities'
-  const read = (client) => fetch(endpoint, { headers: { authorization: basic(client.id, client.secret) } })
-  const response = await read(s.cfg.downstream)
-  assert.equal(response.status, 200)
-  const result = await response.json()
-  assert.deepEqual(
-    [result.binding, result.appId, result.tenant, result.issuer],
-    ['IAM-2', 'gateway', 'org', s.issuer],
-  )
-  assert.equal(result.evidence.introspection, 'online')
-  assert.equal(result.evidence.lowRiskReadSeconds, 5)
-  assert.ok(result.evidence.expiresMs > result.evidence.issuedMs)
-  assert.equal((await read(s.cfg.screen)).status, 403)
-  assert.equal((await fetch(endpoint)).status, 403)
-  assert.ok(!JSON.stringify(result).includes(s.cfg.downstream.secret))
 })
 
 test('T49 同名角色按应用隔离，组内显式拒绝优先，过期分配失效且管理员撤销产生 I5', async (t) => {

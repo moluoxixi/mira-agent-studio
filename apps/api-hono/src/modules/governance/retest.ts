@@ -1,6 +1,6 @@
+import type { Access } from '../access/public.ts'
 import type { Views } from '../core/public.ts'
 import {
-  requiredColumn,
   Database,
   Failure,
   changed,
@@ -10,12 +10,13 @@ import {
   found,
   id,
   positive,
+  requiredColumn,
   shape,
-  type Db03Actor,
+  type Actor,
   type Json,
 } from '../core/public.ts'
-import type { Db03Access } from '../access/public.ts'
 import type { GovernanceJobs, GovernanceModel } from './services.ts'
+import { GovernanceStore } from './store.generated.ts'
 
 export function synthetic(input: Json, category: string) {
   const rule = Object.hasOwn(input, 'rule')
@@ -35,18 +36,20 @@ export function synthetic(input: Json, category: string) {
 }
 
 export class Retest {
+  readonly #governanceStore: GovernanceStore
   private readonly db: Database
-  private readonly access: Db03Access
+  private readonly access: Access
   private readonly models: GovernanceModel
   private readonly jobs: GovernanceJobs
-  constructor(db: Database, access: Db03Access, models: GovernanceModel, jobs: GovernanceJobs) {
+  constructor(db: Database, access: Access, models: GovernanceModel, jobs: GovernanceJobs) {
+    this.#governanceStore = new GovernanceStore(db)
     this.db = db
     this.access = access
     this.models = models
     this.jobs = jobs
   }
-  private source(actor: Db03Actor, caseId: string) {
-    const row = found(this.db.governance.qualityEvaluation({ tenantId: actor.tenant, caseId }))
+  private source(actor: Actor, caseId: string) {
+    const row = found(this.#governanceStore.qualityEvaluation({ tenantId: actor.tenant, caseId }))
     const job = row.job_id
     const original = this.jobs.requireJob(actor, job)
     if (
@@ -61,14 +64,14 @@ export class Retest {
     if (feedback.answerDigest !== digest(this.jobs.answer(actor, job))) throw Failure.mismatch()
     return row
   }
-  private sample(actor: Db03Actor, row: Views['QualityEvaluationView']) {
+  private sample(actor: Actor, row: Views['QualityEvaluationView']) {
     if (row.state !== 'sample_created' || row.sample_ref == null) throw conflict()
     const source = this.access.content(actor, 'quality.synthetic', row.sample_ref)
     const expected = synthetic(source, row.category)
     if (digest(source) !== digest(expected)) throw Failure.mismatch()
     return expected
   }
-  history(actor: Db03Actor, input: Json) {
+  history(actor: Actor, input: Json) {
     return this.db.transaction(() => {
       this.access.require(actor, 'quality.history')
       shape(input, 'caseId')
@@ -88,7 +91,7 @@ export class Retest {
       }
       if (row.sample_ref == null) return result
       const sample = this.sample(actor, row)
-      const runs = this.db.governance.qualityRuns({ tenantId: actor.tenant, caseId }).map((run) => {
+      const runs = this.#governanceStore.qualityRuns({ tenantId: actor.tenant, caseId }).map((run) => {
         const target = this.jobs.requireJob(actor, run.target_job_id)
         if (target.attempt_id !== run.target_attempt_id || target.version !== run.version)
           throw Failure.mismatch()
@@ -108,7 +111,7 @@ export class Retest {
       return { ...result, rule: sample.rule, question: sample.question, expected: sample.expected, runs }
     })
   }
-  private authorized(actor: Db03Actor, caseId: string, targetJob: string) {
+  private authorized(actor: Actor, caseId: string, targetJob: string) {
     for (const permission of ['quality.run', 'quality.retest', 'agents.trial', 'models.use'])
       this.access.require(actor, permission)
     const row = this.source(actor, caseId)
@@ -118,9 +121,9 @@ export class Retest {
     const grant = this.models.authorize(actor, target.model, 'quality').revision
     return { row, sample, target, grant }
   }
-  private current(actor: Db03Actor, caseId: string, job: string, version: number) {
+  private current(actor: Actor, caseId: string, job: string, version: number) {
     const { row, sample, target, grant } = this.authorized(actor, caseId, job)
-    const run = found(this.db.governance.qualityRunForVersion({ tenantId: actor.tenant, caseId, version }))
+    const run = found(this.#governanceStore.qualityRunForVersion({ tenantId: actor.tenant, caseId, version }))
     if (
       run.operator !== actor.actor ||
       run.target_job_id !== job ||
@@ -138,7 +141,7 @@ export class Retest {
       throw Failure.mismatch()
     return { run, sample, target }
   }
-  async run(actor: Db03Actor, input: Json) {
+  async run(actor: Actor, input: Json) {
     shape(input, 'requestId', 'caseId', 'targetJobId', 'expectedRevision')
     const caseId = id(input, 'caseId'),
       job = id(input, 'targetJobId'),
@@ -147,7 +150,7 @@ export class Retest {
       const { row, sample, target, grant } = this.authorized(actor, caseId, job)
       const revision = positive(input, 'expectedRevision')
       if (revision !== row.revision || revision >= 103) throw conflict()
-      const previous = this.db.governance.qualityRunForVersion({
+      const previous = this.#governanceStore.qualityRunForVersion({
         tenantId: tenant,
         caseId,
         version: target.version,
@@ -157,7 +160,7 @@ export class Retest {
         return { version: target.version }
       }
       changed(
-        this.db.governance.qualityPlan({
+        this.#governanceStore.qualityPlan({
           tenantId: tenant,
           caseId,
           revision: revision + 1,
@@ -179,7 +182,7 @@ export class Retest {
         }),
       )
       changed(
-        this.db.governance.qualityRevise({ state: 'sample_created', tenantId: tenant, caseId, revision }),
+        this.#governanceStore.qualityRevise({ state: 'sample_created', tenantId: tenant, caseId, revision }),
       )
       return { version: target.version }
     })
@@ -209,7 +212,7 @@ export class Retest {
       const latest = current().run
       if (latest.state === 'pending')
         changed(
-          this.db.governance.qualityComplete({
+          this.#governanceStore.qualityComplete({
             state,
             finishedMs: Date.now(),
             tenantId: tenant,

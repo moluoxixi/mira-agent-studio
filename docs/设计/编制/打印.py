@@ -91,6 +91,7 @@ def draw_svg(c,filename,x0,y0,scale):
            't':{'font-size':'20','fill':'#314969'},
            'small':{'font-size':'17','fill':'#506380'},
            'inv':{'fill':PAPER},'ice':{'fill':'#d2dff7'},
+           'muted':{'font-size':'16','fill':'#9fb7dc'},
            'tag':{'font-size':'17','font-weight':'bold','fill':'#117464'}}
     def arrow(a,b):
         dx=b[0]-a[0]

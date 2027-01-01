@@ -17,14 +17,14 @@
 | 恢复与交付 | 逐项核原依据的连续性与子委托受理。停止新增后仅办清单内原步骤，取各项最早截止。门店路径撤回时未发即停，已发按独立资格核单 | 借个人 v2 复活旧任务，或把已完成业务重新发出 |
 | 审计与费用 | 原号、投递、业务结果、交付和费用分别保留，按现权查阅。仅撤赞助停止新增收费，已发仍归原方 | 从汇总、通知或运维资格取得受限正文 |
 
-[联合验收](../../../../task/03-agent-versions-and-sharing.md) · [交互走查](../../交互设计/13-业务全流程/README.md#06-同一库存助手在三个空间长期并行) · [数据库检查](../../评审稿/数据库验收场景.md#multi-version)
+[联合验收](../../../tasks/03-agent-versions-and-sharing.md) · [交互走查](../../交互设计/13-业务全流程/README.md#06-同一库存助手在三个空间长期并行) · [数据库检查](../../评审稿/数据库验收场景.md#multi-version)
 
 ### 在同一事实链上复查
 
 1. **发布与选用。** 先走[版本上限](../04-Agent与Soul/README.md#三个范围分开保存)和[接收及实际依据](../../业务空间与成员消息.md#decision)。同一内容可有多份投放。同版不同责任须重选。受理后保留首次明确选择与实际命中，停一条不调换路径。只换负责人和整项移交分别走[权属变更](../../业务空间与成员消息.md#ownership-change)。
 2. **模型与工具。** 按[模型调用](../09-模型与连接/README.md#两个后端遵守的模型调用契约)核本次模型配置版、处理方、可用能力、预算和最小材料。Spring AI 与 Vercel AI SDK 只处理获准的模型交互。工具提议回 Mira，按步骤、当前范围和必要确认交 G。门户直调、入站 A2A、出站委托各自核准，不套用同一套助手前提。
 3. **业务和恢复。** 把提交号、计划时段、子委托号、[业务发生与原号](../../MCP统一授权网关.md#occurrence)、实际投递及模型调用号分开。可能已发只核原号。换版不得发第二单。[Vue 重连](../03-前端架构/README.md#vue-与-mira-的任务事件)不触发生成，补件按原受理和最早截止。交付前重新核最终收件人及不可分离的派生材料。
-4. **结论。** 逐项对照[页面结果](../../交互设计/13-业务全流程/README.md#按同一笔事实走查八组变化)、[版本与授权记录](../../评审稿/企业接入数据库设计.md#version-evidence)、[八组数据库断言](../../评审稿/数据库验收场景.md#cross-eight)及[模型与传输验收](../../../../task/01-identity-and-space.md)。发生、受理、投递、企业执行、交付和计费分别判定。缺一项证据保留待核。
+4. **结论。** 逐项对照[页面结果](../../交互设计/13-业务全流程/README.md#按同一笔事实走查八组变化)、[版本与授权记录](../../评审稿/企业接入数据库设计.md#version-evidence)、[八组数据库断言](../../评审稿/数据库验收场景.md#cross-eight)及[模型与传输验收](../../../tasks/01-identity-and-space.md)。发生、受理、投递、企业执行、交付和计费分别判定。缺一项证据保留待核。
 
 ## 01　发布依据经过的模块
 
@@ -32,7 +32,7 @@
 
 ### 配置保存与发布为什么有多次校验
 
-当前范围按[放行条件](../../平台演进方案.md#delivery)逐项核验。[BA62–BA64](../../../../task/01-identity-and-space.md)要求每次完整运行都能通过原业务号追到仓储台账。下表列工作台入口和服务端应核实的事实。
+当前范围按[放行条件](../../平台演进方案.md#delivery)逐项核验。[BA62–BA64](../../../tasks/01-identity-and-space.md)要求每次完整运行都能通过原业务号追到仓储台账。下表列工作台入口和服务端应核实的事实。
 
 | 阶段 | 调用位置 | 需要固定的依据 |
 | --- | --- | --- |
@@ -113,12 +113,12 @@
 
 - [创作与采纳](../../../../apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue)　`apps/web/src/modules/workbench/agent/components/CreationPanel/index.vue`
 - [版本冻结](../../../../packages/contracts/src/tool-binding.ts)　`packages/contracts/src/tool-binding.ts`
-- [组合匹配](../../../../packages/domain/src/capability-plan.ts)　`packages/domain/src/capability-plan.ts`
-- [Java 发布检查](../../../../apps/api-java/src/main/java/io/mira/platform/AgentPlan.java)　`apps/api-java/src/main/java/io/mira/platform/AgentPlan.java`
+- [组合匹配](../../../../apps/api-hono/src/modules/matching/plan.ts)　`apps/api-hono/src/modules/matching/plan.ts`
+- [Java 发布检查](../../../../apps/api-java/src/main/java/io/mira/platform/release/AgentPlan.java)　`apps/api-java/src/main/java/io/mira/platform/release/AgentPlan.java`
 - [Hono 发布检查](../../../../apps/api-hono/src/modules/release/plan.ts)　`apps/api-hono/src/modules/release/plan.ts`
-- [Java 执行](../../../../apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java)　`apps/api-java/src/main/java/io/mira/platform/Db03RuntimeTurns.java`
+- [Java 执行](../../../../apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeTurns.java)　`apps/api-java/src/main/java/io/mira/platform/runtime/RuntimeTurns.java`
 - [Hono 执行](../../../../apps/api-hono/src/modules/runtime/turns.ts)　`apps/api-hono/src/modules/runtime/turns.ts`
-- [网关投递](../../../../services/gateway/src/dispatch.ts)　`services/gateway/src/dispatch.ts`
+- [网关投递](../../../../apps/gateway/src/dispatch.ts)　`apps/gateway/src/dispatch.ts`
 - [节点回执](../../../../apps/executor/src/journal/worker-log.ts)　`apps/executor/src/journal/worker-log.ts`
 - [双端工作台联验](../../../../tests/platform-ui/db03-workbench.test.mjs)　`tests/platform-ui/db03-workbench.test.mjs`
 

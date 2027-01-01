@@ -13,8 +13,8 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { RuntimeGrant } from '@mira/contracts/execution'
-import { allow, check } from '@mira/runner/guards'
-import { acquireInstance } from '@mira/runner/instance'
+import { allow, check } from '@mira/server/guards'
+import { acquireInstance } from '../runner/instance.ts'
 
 type Receipt = { runId: string; instanceId: string }
 type Plan = Pick<RuntimeGrant, 'scope' | 'allocationId' | 'resourceKey' | 'providerReceipt'> & {
